@@ -2347,6 +2347,7 @@ export const en = {
     hint: 'Tap a drink to log {amount}. Hold to choose the amount.',
     row: 'Drinks: a tap logs {amount}',
     log: '{name}, add {amount}',
+    hold_hint: 'Press and hold for another amount',
     log_no_water: '{name}, not counted as water, add {amount}',
     more: '{name}: choose the amount',
     menu: '{name}: amount',

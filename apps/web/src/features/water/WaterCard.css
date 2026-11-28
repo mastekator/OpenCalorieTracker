@@ -137,7 +137,7 @@
   position: absolute;
   top: 0;
   inset-inline-end: 0;
-  display: none;
+  display: grid;
   place-items: center;
   width: var(--icon-size);
   height: var(--icon-size);
@@ -155,9 +155,20 @@
   height: var(--icon-size-sm);
 }
 
+/* Visually hidden, not display:none: touch screen readers must still find it. */
+.drink-tile__more:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 @media (hover: hover) {
   .water-card__drinks > li:hover .drink-tile__more {
-    display: grid;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    overflow: visible;
+    clip-path: none;
   }
 }
 
