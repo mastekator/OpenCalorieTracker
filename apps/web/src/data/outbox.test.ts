@@ -755,6 +755,57 @@ describe('flush', () => {
     expect(await db.count('photos')).toBe(0);
     expect(await db.get('meals', A)).toMatchObject({ photo: { id: 'p1' } });
   });
+
+  /** Fails the photos put as a Safari private window does; `all` fails the bytes too. */
+  function refusePhotos(all: boolean) {
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      value: unknown,
+      key?: IDBValidKey,
+    ) {
+      if (this.name === 'photos' && (all || value instanceof Blob))
+        throw new DOMException('no blobs', 'DataCloneError');
+      return put.call(this, value, key);
+    });
+  }
+
+  it('keeps the photo as bytes where a Blob cannot be stored', async () => {
+    refusePhotos(false);
+    expect(
+      await createMeal(
+        db,
+        input(A),
+        new Blob(['jpeg'], { type: 'image/jpeg' }),
+      ),
+    ).toBeUndefined();
+    vi.restoreAllMocks();
+    await settle();
+    expect((await ops()).map((o) => o.kind)).toEqual([
+      'uploadPhoto',
+      'createMeal',
+    ]);
+    expect(await db.count('meals')).toBe(1);
+    serve({
+      'POST /api/photos': () =>
+        Response.json({ photoId: 'p1' }, { status: 201 }),
+      'POST /api/meals': created,
+    });
+    await flush(db);
+    const body = calls[0]![1] as Blob;
+    expect([body.type, await body.text()]).toEqual(['image/jpeg', 'jpeg']);
+    expect(calls[1]![1]).toMatchObject({ clientId: A, photoId: 'p1' });
+  });
+
+  it('saves the meal without the photo when it cannot be stored at all', async () => {
+    refusePhotos(true);
+    expect(await createMeal(db, input(A), new Blob(['jpeg']))).toBe('noPhoto');
+    vi.restoreAllMocks();
+    await settle();
+    expect((await ops()).map((o) => o.kind)).toEqual(['createMeal']);
+    expect(await db.count('meals')).toBe(1);
+    expect(await db.count('photos')).toBe(0);
+  });
 });
 
 describe('weighings', () => {

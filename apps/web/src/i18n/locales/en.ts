@@ -1955,6 +1955,8 @@ export const en = {
     macro: { left: '{n}\u00a0g left', over: '{n}\u00a0g over' },
     week_left: '{n} kcal left this week',
     week_over: '{n} kcal over this week',
+    saved_no_photo:
+      'Saved without the photo: this browser can’t keep it offline',
     remembered: 'Saved “{name}” for next time',
     empty: {
       title: 'Nothing logged yet',

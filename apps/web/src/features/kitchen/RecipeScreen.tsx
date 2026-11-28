@@ -59,7 +59,9 @@ export function RecipeScreen({ id }: { id: string }) {
       lighter={
         online && !!ai.status && ai.status.recognition !== 'not_configured'
       }
-      onLog={(item, when) => logPortion(db, item, when)}
+      onLog={async (item, when) => {
+        await logPortion(db, item, when);
+      }}
       onDelete={async () => {
         try {
           await deleteRecipe(db, recipe.id);

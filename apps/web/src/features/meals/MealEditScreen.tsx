@@ -2004,7 +2004,7 @@ export function MealEditRoute() {
             }),
           );
         const meal = input.items.length > 0;
-        if (meal) await createMeal(db, input, photo);
+        const lost = meal && (await createMeal(db, input, photo)) === 'noPhoto';
         // A new meal only: an edit of a saved one says nothing (AC-4.5).
         const names = input.items.filter(remembers).map((i) => i.name);
         if (date) navigate(`/diary/${date}`, { replace: true });
@@ -2015,7 +2015,8 @@ export function MealEditRoute() {
               state: { saved: input.clientId } satisfies TodayState,
             }),
           });
-        if (names.length)
+        if (lost) toast({ text: t('today.saved_no_photo') });
+        else if (names.length)
           toast({ text: t('today.remembered', { name: names.join(', ') }) });
         // Drinks only: nothing new in the list says where they went (OCT-147 4.5).
         else if (!meal)
