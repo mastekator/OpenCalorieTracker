@@ -305,7 +305,6 @@ describe('MealEditExisting (/meal/:clientId)', () => {
 
   function setup(meal: Meal, path = `/meal/${meal.clientId}`) {
     sent = [];
-    let first = true;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -344,10 +343,11 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         const page = {
           rev: 1,
           more: false,
-          meals: first ? [meal] : [],
+          // Only this test's first, full pull: a pull the previous test's queue
+          // sends after its POST can land here, and must not take the meal (OCT-575).
+          meals: url === '/api/sync?since=0' ? [meal] : [],
           deletedMealClientIds: [],
         };
-        first = false;
         return Response.json(page);
       }),
     );
@@ -644,7 +644,6 @@ describe('recalculation from the photo (OCT-62)', () => {
   ) {
     sent = [];
     statusCalls = 0;
-    let first = true;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -678,10 +677,11 @@ describe('recalculation from the photo (OCT-62)', () => {
         const page = {
           rev: 1,
           more: false,
-          meals: first ? [meal] : [],
+          // Only this test's first, full pull: a pull the previous test's queue
+          // sends after its POST can land here, and must not take the meal (OCT-575).
+          meals: url === '/api/sync?since=0' ? [meal] : [],
           deletedMealClientIds: [],
         };
-        first = false;
         return Response.json(page);
       }),
     );
