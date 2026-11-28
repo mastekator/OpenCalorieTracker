@@ -6,7 +6,7 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/mastekator/OpenCalorieTracker/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/mastekator/OpenCalorieTracker/actions/workflows/ci.yml)
 
-Take a photo of your plate. A vision model of your choice lists the dishes with grams, kcal, protein, fat and carbs. Fix what's off, save it to your diary. No AI? Type it in.
+Take a photo of your plate. A vision model of your choice lists the dishes with grams, kcal, protein, fat and carbs. Fix what's off, save it to your diary. No AI? Type it in. Works offline too: the diary, edits, weight, recipes and your own foods keep working and sync when you're back online. Photo recognition and barcode lookup need a connection.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/steps-dark.png">
@@ -44,6 +44,7 @@ On the free tier of Google Gemini, Google may use your requests to improve its p
 | A quick estimate from a photo, often within 20–30% | Medical or dietary advice          |
 | A diary for you and the people you invite          | An account in someone else's cloud |
 | Free and open source, one Docker container         | Ads, subscriptions or upsells      |
+| Offline-first: the diary works without a network   | AI or barcode lookup offline       |
 
 Daily goals are approximate. Talk to a doctor or dietitian about your nutrition.
 
