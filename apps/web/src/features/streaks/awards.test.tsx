@@ -233,6 +233,29 @@ describe('New award strip (OCT-184 1.2)', () => {
     vi.useRealTimers();
     expect(strip()).toBe(null);
   });
+
+  it('holds the timer while hovered or focused (WCAG 2.2.1)', async () => {
+    await seed(true, [NEW], live);
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['setTimeout', 'clearTimeout'],
+    });
+    await wrap(<AwardCelebration />);
+    const view = await screen.findByRole('button', { name: 'View' });
+    await act(async () => {});
+    const inner = view.parentElement!;
+    fireEvent.pointerEnter(inner);
+    act(() => vi.advanceTimersByTime(AWARD_TOAST_MS * 2));
+    expect(screen.queryByText('New award')).toBeTruthy();
+    fireEvent.focus(view);
+    fireEvent.pointerLeave(inner);
+    act(() => vi.advanceTimersByTime(AWARD_TOAST_MS * 2));
+    expect(screen.queryByText('New award')).toBeTruthy();
+    fireEvent.blur(view, { relatedTarget: document.body });
+    act(() => vi.advanceTimersByTime(AWARD_TOAST_MS));
+    vi.useRealTimers();
+    expect(strip()).toBe(null);
+  });
 });
 
 describe('«N new» on the Week row (OCT-184 1.1)', () => {
