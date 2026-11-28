@@ -3,7 +3,7 @@ name: Docker
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
     tags: ['v*']
 
 permissions:
@@ -151,9 +151,14 @@ jobs:
           healthy && login
 
   # Multi-arch build; pushed to GHCR only from main (edge) and v* tags.
+  # Skipped on PRs (a skipped required check passes): the slow arm64 build runs on main and release/** instead.
   image:
     needs: smoke
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      # release/** has no tag to push under, so it only builds.
+      PUBLISH: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
@@ -167,7 +172,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=edge,branch=main
-      - if: github.event_name != 'pull_request'
+      - if: env.PUBLISH == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -177,7 +182,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
