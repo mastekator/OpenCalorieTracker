@@ -18,6 +18,7 @@ import {
   putChallengeMonth,
   putWeighing,
 } from './outbox';
+import { AWARDS_CATALOG, streaks } from './streaks';
 import { pull, storeProfile } from './sync';
 import { clearLocal } from './user';
 
@@ -257,10 +258,10 @@ describe('pull', () => {
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('/api/sync?since=41');
   });
 
-  it('applies awards and months but keeps the ones with a queued op', async () => {
+  it('merges awards and keeps the months with a queued op', async () => {
     await open();
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
-    const mine = { key: 'days_1', earnedOn: '2026-11-02', seen: false };
+    const mine = { key: 'days_1', earnedOn: '2026-11-02', seen: true };
     await putAwards(db, [mine]);
     await putChallengeMonth(db, '2026-11', {
       keys: ['days_20'],
@@ -276,7 +277,10 @@ describe('pull', () => {
     };
     serve(
       page({
-        awards: [{ key: 'days_30', earnedOn: '2026-11-01', seen: true }],
+        awards: [
+          { key: 'days_1', earnedOn: '2026-11-03', seen: false },
+          { key: 'days_30', earnedOn: '2026-11-01', seen: true },
+        ],
         challengeMonths: [
           october,
           { month: '2026-11', keys: ['photo_20'], done: {}, closed: false },
@@ -284,7 +288,15 @@ describe('pull', () => {
       }),
     );
     await pull(db);
-    expect(await db.getAll('awards')).toEqual([mine]);
+    // Ours does not roll back to unseen; the other device's lands and neither is congratulated.
+    expect(await db.getAll('awards')).toEqual([
+      mine,
+      { key: 'days_30', earnedOn: '2026-11-01', seen: true },
+    ]);
+    await db.put('kv', Date.now(), 'fullSyncAt');
+    await db.put('kv', AWARDS_CATALOG, 'awardsCatalog');
+    const s = await streaks(db, '2026-11-02');
+    expect(s.celebrate).toEqual([]);
     expect(await db.getAll('challengeMonths')).toEqual([
       october,
       { month: '2026-11', keys: ['days_20'], done: {}, closed: false },

@@ -29,7 +29,13 @@ import { api, ApiError } from '../api/client';
 import { emitChange } from './changes';
 import { refreshMyProducts } from './products';
 import type { Choices, Conflict, Db, Op, OctDb, StoredPhoto } from './db';
-import { followLatest, pull, settingsQueued, weighingsQueued } from './sync';
+import {
+  followLatest,
+  mergeAward,
+  pull,
+  settingsQueued,
+  weighingsQueued,
+} from './sync';
 
 const MIN_DELAY = 5_000;
 const MAX_DELAY = 5 * 60_000;
@@ -441,12 +447,7 @@ export const putAwards = (db: Db, awards: StoredAward[]) =>
       ),
     );
     for (const a of awards) {
-      const old = await store.get(a.key);
-      const next = {
-        key: a.key,
-        earnedOn: old && old.earnedOn < a.earnedOn ? old.earnedOn : a.earnedOn,
-        seen: !!old?.seen || a.seen,
-      };
+      const next = mergeAward(await store.get(a.key), a);
       await store.put(next);
       body.set(a.key, next);
     }

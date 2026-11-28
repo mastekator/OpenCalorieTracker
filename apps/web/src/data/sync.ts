@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import type { IDBPTransaction, StoreNames } from 'idb';
-import type { ProfileResponse, SyncResponse } from '@oct/shared';
+import type { ProfileResponse, StoredAward, SyncResponse } from '@oct/shared';
 import { api } from '../api/client';
 import { emitChange } from './changes';
 import type { Choices, Db, OctDb } from './db';
 
 // Our own server: trust the shape, no full Meal schema on the client.
 const syncResponse = z.custom<SyncResponse>();
+
+/** As on the server, an award is never taken back: the earlier day and `seen` win (ADR-0032 §3). */
+export const mergeAward = (
+  old: StoredAward | undefined,
+  a: StoredAward,
+): StoredAward => ({
+  key: a.key,
+  earnedOn: old && old.earnedOn < a.earnedOn ? old.earnedOn : a.earnedOn,
+  seen: !!old?.seen || a.seen,
+});
 
 const running = new WeakMap<Db, Promise<void>>();
 
@@ -102,10 +112,10 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   const recipes = tx.objectStore('recipes');
   for (const recipe of page.recipes ?? []) await recipes.put(recipe);
   for (const id of page.deletedRecipeIds ?? []) await recipes.delete(id);
-  // A queued op wins until it is sent; its answer brings the server's merge.
-  if (!(await pending.count('awards')))
-    for (const award of page.awards ?? [])
-      await tx.objectStore('awards').put(award);
+  // Merged, not skipped while a putAwards is queued: the merge is idempotent (ADR-0032 §3).
+  const awards = tx.objectStore('awards');
+  for (const award of page.awards ?? [])
+    await awards.put(mergeAward(await awards.get(award.key), award));
   for (const month of page.challengeMonths ?? [])
     if (!(await pending.count(`challenge:${month.month}`)))
       await tx.objectStore('challengeMonths').put(month);
