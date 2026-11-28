@@ -134,3 +134,37 @@ export const DesktopNewbieDark: Story = {
   globals: { ...desktop, ...dark },
 };
 export const NewbieRussian: Story = { ...Newbie, globals: { locale: 'ru' } };
+
+/** OCT-562: without awards, past months move up into the second row on desktop. */
+export const NoAwards: Story = { args: { awards: undefined } };
+export const NoAwardsDark: Story = { ...NoAwards, globals: dark };
+export const DesktopNoAwards: Story = { ...NoAwards, globals: desktop };
+export const DesktopNoAwardsDark: Story = {
+  ...NoAwards,
+  globals: { ...desktop, ...dark },
+};
+export const DesktopLoading: Story = { ...Loading, globals: desktop };
+export const DesktopLoadingDark: Story = {
+  ...Loading,
+  globals: { ...desktop, ...dark },
+};
+export const DesktopRussian: Story = {
+  globals: { ...desktop, locale: 'ru' },
+};
+
+/** OCT-562: «Next» with a four-digit target, numbers by locale. */
+export const BigNumbers: Story = {
+  args: {
+    awards: awardItems(streaksOf(RUNNING, true, AWARDS_SOME)).filter(
+      (a) => a.got || a.key === 'days_1000',
+    ),
+  },
+};
+export const BigNumbersRussian: Story = {
+  ...BigNumbers,
+  globals: { locale: 'ru' },
+};
+export const DesktopBigNumbersDark: Story = {
+  ...BigNumbers,
+  globals: { ...desktop, ...dark },
+};

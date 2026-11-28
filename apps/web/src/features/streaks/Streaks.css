@@ -248,18 +248,40 @@
   white-space: nowrap;
 }
 
-.streaks__side:empty {
-  display: none;
-}
-
-/* D.1: two columns; the right one holds awards and past months. */
+/* D.1: the map on top; below, the streak column and awards over past months. */
 @media (min-width: 1024px) {
   .streaks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* 1fr: a tall streak column grows the last row, not the gap under awards */
+    grid-template-rows: auto auto 1fr;
   }
 
-  .streaks__side:empty {
-    display: block;
+  .streaks__main {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
+
+  .streaks > .aw-block {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .streaks > .past-months {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .streaks:not(:has(> .aw-block)) > .past-months {
+    grid-row: 2;
+  }
+
+  /* Loading: no map yet, so nothing waits in the first row. */
+  .streaks:not(:has(> .amap)) > .streaks__main {
+    grid-row: 1 / span 2;
+  }
+
+  .streaks:not(:has(> .amap)) > .aw-block {
+    grid-row: 1;
   }
 
   /* D.1: the whole year on top, 14px cells, no scrolling. */
@@ -651,11 +673,6 @@ svg.challenge__value {
 }
 
 /* OCT-184 2.1, 5, D.2: awards block, «All awards», award card. */
-.streaks__side {
-  display: grid;
-  gap: var(--space-4);
-}
-
 .awards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

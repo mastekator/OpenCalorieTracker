@@ -29,8 +29,12 @@ function useAwardText() {
   const fmt = useFormatDay();
   const name = (a: AwardItem) =>
     t(`award.${a.key}.name` as 'award.weeks_1.name');
-  const value = (a: AwardItem) =>
-    t('awards.value', { value: Math.min(a.value, a.target), target: a.target });
+  const num = new Intl.NumberFormat(locale);
+  const parts = (a: AwardItem) => ({
+    value: num.format(Math.min(a.value, a.target)),
+    target: num.format(a.target),
+  });
+  const value = (a: AwardItem) => t('awards.value', parts(a));
   const label = (a: AwardItem) => {
     if (hidden(a)) return t('awards.label_secret');
     const rarity = t(`award.rarity.${a.rarity}`).toLocaleLowerCase(locale);
@@ -40,10 +44,10 @@ function useAwardText() {
           rarity,
           date: fmt(a.got.earnedOn),
         })
-      : t('awards.label_ahead', { name: name(a), rarity, value: value(a) });
+      : t('awards.label_ahead', { name: name(a), rarity, ...parts(a) });
     return a.got && !a.got.seen ? t('awards.label_new', { label: base }) : base;
   };
-  return { t, fmt, name, value, label };
+  return { t, locale, fmt, name, value, label };
 }
 
 /** Marks the shown «New» awards seen when the screen goes away (AC-3.5). */
@@ -69,17 +73,20 @@ export function useSeenOnLeave(shown: AwardItem[]) {
 
 /** A medal with its name and date or progress (OCT-184 5.1); opens the card. */
 export function AwardTile({ item, onOpen }: { item: AwardItem; onOpen: Open }) {
-  const { t, fmt, name, label } = useAwardText();
+  const { t, locale, fmt, name, value, label } = useAwardText();
   const secret = hidden(item);
   const sub = item.got
-    ? t('awards.got_on', { date: fmt(item.got.earnedOn) })
+    ? t('awards.got_on', {
+        // en: «Got November 16» wraps to three lines in a 390px tile
+        date: fmt(
+          item.got.earnedOn,
+          locale === 'en' ? { day: 'numeric', month: 'short' } : undefined,
+        ),
+      })
     : secret
       ? null
       : item.target > 1
-        ? t('awards.value', {
-            value: Math.min(item.value, item.target),
-            target: item.target,
-          })
+        ? value(item)
         : t('awards.not_yet');
   return (
     <button
@@ -119,7 +126,7 @@ export function AwardsBlock({
   const recent = recentAwards(items);
   const next = nextAward(items);
   return (
-    <section className="wcard" aria-label={t('awards.title')}>
+    <section className="wcard aw-block" aria-label={t('awards.title')}>
       <div className="challenges__head">
         <h2 className="challenges__title">{t('awards.title')}</h2>
         <span className="challenges__count">

@@ -30,7 +30,7 @@ export function PastMonths({ months, month, today }: Props) {
   const name = (key: string) =>
     t(`streaks.challenge.${key}` as 'streaks.challenge.profile');
   return (
-    <section className="wcard" aria-label={t('streaks.past.title')}>
+    <section className="wcard past-months" aria-label={t('streaks.past.title')}>
       <h2 className="challenges__title">{t('streaks.past.title')}</h2>
       <ul className="past">
         {(all ? rows : rows.slice(0, SHOWN)).map((m) => {
