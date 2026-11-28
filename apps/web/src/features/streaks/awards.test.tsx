@@ -256,6 +256,15 @@ describe('New award strip (OCT-184 1.2)', () => {
     vi.useRealTimers();
     expect(strip()).toBe(null);
   });
+
+  it('«Close» still works while held', async () => {
+    await seed(true, [NEW], live);
+    await wrap(<AwardCelebration />);
+    const view = await screen.findByRole('button', { name: 'View' });
+    fireEvent.pointerEnter(view.parentElement!);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(strip()).toBe(null);
+  });
 });
 
 describe('«N new» on the Week row (OCT-184 1.1)', () => {
