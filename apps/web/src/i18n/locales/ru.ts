@@ -2072,6 +2072,7 @@ const ru: DeepPartial<typeof en> = {
     macro: { left: 'осталось {n}\u00a0г', over: 'перебор {n}\u00a0г' },
     week_left: 'На неделю осталось {n} ккал',
     week_over: 'Перебор за неделю {n} ккал',
+    saved_no_photo: 'Сохранено без фото: этот браузер не хранит его без сети',
     remembered: 'Запомнили «{name}»',
     empty: {
       title: 'Сегодня пока пусто',

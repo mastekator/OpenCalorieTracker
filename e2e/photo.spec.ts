@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { serverMeals, shellCached, signIn } from './app';
 
-// A new context is a private window; WebKit stores no Blob in IndexedDB there.
+// A new context is a private window; WebKit stores no Blob in IndexedDB there, so the photo is queued as bytes.
 for (const profile of [true, false]) {
   test(`a photo without a network opens manual entry and is sent later (${profile ? 'profile' : 'private window'})`, async ({
     browser,
@@ -12,10 +12,6 @@ for (const profile of [true, false]) {
     browserName,
     baseURL,
   }) => {
-    test.fixme(
-      !profile && browserName === 'webkit',
-      'OCT-555 finding: a Safari private window cannot queue the photo offline («Couldn’t save»)',
-    );
     const meal = `Offline photo pie ${browserName} ${profile ? 'profile' : 'private'}`;
     const dir = profile ? await mkdtemp(join(tmpdir(), 'oct-e2e-')) : null;
     const context: BrowserContext = dir

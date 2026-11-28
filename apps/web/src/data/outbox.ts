@@ -28,7 +28,7 @@ import {
 import { api, ApiError } from '../api/client';
 import { emitChange } from './changes';
 import { refreshMyProducts } from './products';
-import type { Choices, Conflict, Db, Op, OctDb } from './db';
+import type { Choices, Conflict, Db, Op, OctDb, StoredPhoto } from './db';
 import { followLatest, pull, settingsQueued, weighingsQueued } from './sync';
 
 const MIN_DELAY = 5_000;
@@ -86,7 +86,19 @@ async function local<T>(db: Db, change: (tx: Tx) => Promise<T>) {
     ],
     'readwrite',
   );
-  const result = await change(tx);
+  let result: T;
+  try {
+    result = await change(tx);
+  } catch (e) {
+    // Nothing of a failed change stays: a retry starts clean.
+    tx.done.catch(() => {});
+    try {
+      tx.abort();
+    } catch {
+      // already aborted by the failed request
+    }
+    throw e;
+  }
   await tx.done;
   emitChange();
   void flush(db).catch(() => {}); // offline: retried on backoff or the next trigger
@@ -184,32 +196,47 @@ async function rememberPacks(tx: Tx, items: MealInput['items'] | undefined) {
  * Saves a new meal. `photo` is a photo taken offline: it is uploaded first
  * and its photoId goes into the meal (ADR-0008); until then `photo` is null.
  */
-export function createMeal(db: Db, input: MealInput, photo?: Blob) {
-  return local(db, async (tx) => {
-    const { clientId, photoId, items, recalcOffer, ...when } = input;
-    const meal: Meal = {
-      id: 0,
-      clientId,
-      ...when,
-      recalcOffer: recalcOffer ?? false,
-      photo: photoId ? { id: photoId, full: true } : null,
-      items: [],
-      kcal: 0,
-      proteinG: 0,
-      fatG: 0,
-      carbsG: 0,
-    };
-    await tx
-      .objectStore('meals')
-      .put(withChange(meal, { items }, await choicesOf(tx)));
-    await rememberPacks(tx, items);
-    const outbox = tx.objectStore('outbox');
-    if (photo) {
-      await tx.objectStore('photos').put(photo, clientId);
-      await outbox.add({ kind: 'uploadPhoto', clientId });
-    }
-    await outbox.add({ kind: 'createMeal', clientId, body: input });
-  });
+export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
+  const save = (stored?: StoredPhoto) =>
+    local(db, async (tx) => {
+      const { clientId, photoId, items, recalcOffer, ...when } = input;
+      const meal: Meal = {
+        id: 0,
+        clientId,
+        ...when,
+        recalcOffer: recalcOffer ?? false,
+        photo: photoId ? { id: photoId, full: true } : null,
+        items: [],
+        kcal: 0,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+      };
+      await tx
+        .objectStore('meals')
+        .put(withChange(meal, { items }, await choicesOf(tx)));
+      await rememberPacks(tx, items);
+      const outbox = tx.objectStore('outbox');
+      if (stored) {
+        await tx.objectStore('photos').put(stored, clientId);
+        await outbox.add({ kind: 'uploadPhoto', clientId });
+      }
+      await outbox.add({ kind: 'createMeal', clientId, body: input });
+    });
+  if (!photo) return save();
+  try {
+    return await save(photo);
+  } catch {
+    // a Safari private window keeps no Blob in IndexedDB (OCT-567)
+  }
+  const data = await photo.arrayBuffer(); // outside a transaction: awaiting it would close one
+  try {
+    return await save({ data, type: photo.type });
+  } catch {
+    // no room even for the bytes: the meal goes without the photo
+  }
+  await save();
+  return 'noPhoto' as const;
 }
 
 /**
@@ -733,7 +760,11 @@ async function merged<S extends 'awards' | 'challengeMonths'>(
 }
 
 async function upload(db: Db, op: Op) {
-  const blob = await db.get('photos', op.clientId);
+  const stored = await db.get('photos', op.clientId);
+  const blob =
+    stored && 'data' in stored
+      ? new Blob([stored.data], { type: stored.type })
+      : stored;
   // shortcut: a break after the upload sends the photo again; sweepPhotos removes the orphan.
   const photoId = blob
     ? (await api('/api/photos', photoSchema, { method: 'POST', body: blob }))

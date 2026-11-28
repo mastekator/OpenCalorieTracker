@@ -27,6 +27,9 @@ import type {
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
 export const DB_VERSION = 6;
 
+/** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
+export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
+
 export interface OctDb extends DBSchema {
   meals: { key: string; value: Meal; indexes: { localDate: string } };
   /** Unsent changes, in order (OCT-77). */
@@ -66,7 +69,7 @@ export interface OctDb extends DBSchema {
       | string[];
   };
   /** Photos taken offline, by meal clientId (OCT-77). */
-  photos: { key: string; value: Blob };
+  photos: { key: string; value: StoredPhoto };
   /** The weight diary, one weighing per day (ADR-0016 §4). */
   weighings: { key: string; value: Weighing };
   /** Recipes, read-only offline (ADR-0023 §4). */
