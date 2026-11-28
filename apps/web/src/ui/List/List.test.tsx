@@ -84,6 +84,16 @@ describe('ListRow', () => {
         </ListRow>
       </List>,
     );
+    const on = screen.getByRole('switch', { name: 'On' });
+    expect(
+      document.getElementById(on.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ).toBe('Sub');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Off' })
+        .hasAttribute('aria-describedby'),
+    ).toBe(false);
     fireEvent.click(screen.getByText('Sub'));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
     fireEvent.click(screen.getByRole('switch', { name: 'On' }));

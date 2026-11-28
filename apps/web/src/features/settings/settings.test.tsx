@@ -358,6 +358,7 @@ describe('Water and drinks switch (ADR-0028 §5)', () => {
     const sw = await screen.findByRole('switch', { name: 'Water and drinks' });
     expect(sw.getAttribute('aria-checked')).toBe('false');
     expect((sw as HTMLButtonElement).disabled).toBe(true);
+    expect(descriptionOf(sw)).toMatch(/^A card on Today/);
   });
 
   it('online, turning it on sends the setting', async () => {
@@ -395,6 +396,8 @@ describe('Streaks and awards switch (ADR-0032 §5)', () => {
       name: 'Streaks and awards',
     });
     await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
+    // Its own caption, not the water one (OCT-561).
+    expect(descriptionOf(sw)).toMatch(/Turn it off and streaks/);
     fireEvent.click(sw);
     await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
     expect(await outbox()).toEqual([
@@ -403,9 +406,18 @@ describe('Streaks and awards switch (ADR-0032 §5)', () => {
         body: expect.objectContaining({ streaksEnabled: false }),
       }),
     ]);
-    expect(screen.getByText(/Turn it on and the whole history/)).toBeTruthy();
+    // The id now points at the off-state text, not the stale on-state one.
+    expect(descriptionOf(sw)).toMatch(/Turn it on and the whole history/);
   });
 });
+
+/** Text of the element(s) aria-describedby points at. */
+function descriptionOf(el: HTMLElement) {
+  return (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+}
 
 describe('Offline (4.8)', () => {
   it('banner, local rows active, sign-in and admin rows not, last AI status shown', async () => {

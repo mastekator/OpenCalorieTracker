@@ -321,16 +321,14 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           />
         </List>
 
-        <List
-          title={t('settings.group.extra')}
-          footer={`${t(
-            streaksOn
-              ? 'settings.streaks.hint_on'
-              : 'settings.streaks.hint_off',
-          )} ${t(water ? 'settings.water.hint_on' : 'settings.water.hint_off')}`}
-        >
+        <List title={t('settings.group.extra')}>
           <ListRow
             icon={<Flame />}
+            description={t(
+              streaksOn
+                ? 'settings.streaks.hint_on'
+                : 'settings.streaks.hint_off',
+            )}
             value={
               <Switch
                 checked={streaksOn}
@@ -346,6 +344,9 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           </ListRow>
           <ListRow
             icon={<Droplet />}
+            description={t(
+              water ? 'settings.water.hint_on' : 'settings.water.hint_off',
+            )}
             value={
               <Switch
                 checked={water}
