@@ -2490,6 +2490,7 @@ const ru: DeepPartial<typeof en> = {
     hint: 'Коснитесь напитка — отметим {amount}. Подержите — выберите объём.',
     row: 'Напитки: касание — {amount}',
     log: '{name}, добавить {amount}',
+    hold_hint: 'Удерживайте для другого объёма',
     log_no_water: '{name}, не в воду, добавить {amount}',
     more: '{name}: выбрать объём',
     menu: '{name}: объём',

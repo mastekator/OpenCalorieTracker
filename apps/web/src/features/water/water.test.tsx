@@ -285,6 +285,24 @@ describe('Water on Today (OCT-147)', () => {
     ]);
   });
 
+  it('the tile is a plain button with a hold hint; «more» is reachable by role and opens the menu (OCT-574)', async () => {
+    serve();
+    await seed(true);
+    renderToday();
+    const tile = await screen.findByRole('button', { name: /^Juice, add/ });
+    expect(tile.hasAttribute('aria-haspopup')).toBe(false);
+    expect(tile.getAttribute('aria-keyshortcuts')).toBe('Shift+F10');
+    expect(tile.getAttribute('aria-description')).toBe(
+      'Press and hold for another amount',
+    );
+    const more = screen.getByRole('button', {
+      name: 'Juice: choose the amount',
+    });
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    fireEvent.click(more);
+    expect(screen.getByText('Juice · 45 kcal per 100 ml')).toBeTruthy();
+  });
+
   it('«Hide from the row» hides a built-in; water has no such item', async () => {
     serve();
     await seed(true);

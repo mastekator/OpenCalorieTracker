@@ -355,7 +355,8 @@ export function WaterCard({
                   amount: volume(TAP_ML),
                 },
               )}
-              aria-haspopup="menu"
+              aria-keyshortcuts="Shift+F10"
+              aria-description={t('water.hold_hint')}
               {...tileEvents(d)}
             >
               <DishIllustration
@@ -369,11 +370,12 @@ export function WaterCard({
                 {d.name}
               </span>
             </button>
-            {/* Desktop hover (D.1); the keyboard has Shift+F10, so no extra Tab stop. */}
+            {/* Desktop hover (D.1), visually hidden otherwise so screen readers still reach it; the keyboard has Shift+F10, so no extra Tab stop. */}
             <button
               type="button"
               className="drink-tile__more"
               tabIndex={-1}
+              aria-haspopup="menu"
               aria-label={t('water.more', { name: d.name })}
               onClick={(event) =>
                 openMenu(d, event.currentTarget.parentElement!)
