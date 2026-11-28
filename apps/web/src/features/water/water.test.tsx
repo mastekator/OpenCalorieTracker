@@ -547,6 +547,35 @@ describe('WaterCard', () => {
     expect(localStorage.getItem(SPARKS_KEY)).toBe(TODAY);
   });
 
+  it('keeps ru digit groups in the large number (OCT-569)', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+    const view = render(
+      <I18nProvider>
+        <WaterCard {...props} ml={1500} />
+      </I18nProvider>,
+    );
+    const big = async () => {
+      const el = await screen.findByText((_, e) =>
+        Boolean(e?.classList.contains('water-card__big')),
+      );
+      return [el.firstChild?.textContent, el.lastChild?.textContent];
+    };
+    await screen.findByText('мл');
+    expect(await big()).toEqual(['1\u00a0500', 'мл']);
+    view.rerender(
+      <I18nProvider>
+        <WaterCard {...props} ml={2000} />
+      </I18nProvider>,
+    );
+    expect(await big()).toEqual(['2\u00a0000', 'мл']);
+    view.rerender(
+      <I18nProvider>
+        <WaterCard {...props} ml={500} />
+      </I18nProvider>,
+    );
+    expect(await big()).toEqual(['500', 'мл']);
+  });
+
   it('shows fl oz with US units', async () => {
     render(
       <I18nProvider>

@@ -96,8 +96,11 @@ export function WaterCard({
   const pct = Math.round((ml / goalMl) * 100);
   const done = ml >= goalMl;
   const y = levelY(pct);
-  // «750» large, «ml» small (OCT-147 1.1).
-  const [big, unit] = volume(ml).split('\u00a0');
+  // «750» large, «ml» small (OCT-147 1.1); the last NBSP, as ru groups digits with one too.
+  const shown = volume(ml);
+  const cut = shown.lastIndexOf('\u00a0');
+  const big = shown.slice(0, cut);
+  const unit = shown.slice(cut + 1);
 
   // A rise replays the pour: drop, slosh and bubbles restart under a new key.
   const prev = useRef(ml);
