@@ -110,7 +110,7 @@ Turn this off with **Allow personal API keys** on the AI provider screen: it del
 
 ### Reverse proxy and HTTPS
 
-Passkeys work only over HTTPS and only on the exact domain in `PUBLIC_URL`, and invite and recovery links are built from it. So the proxy must serve the app over HTTPS at that address, and `PUBLIC_URL` must match what users type, scheme and port included. Plain `http://` is accepted only for `http://localhost`.
+Passkeys work only over HTTPS and only on the exact domain in `PUBLIC_URL`, and invite and recovery links are built from it. Offline mode needs HTTPS too: browsers run the service worker only over HTTPS or on localhost. So the proxy must serve the app over HTTPS at that address, and `PUBLIC_URL` must match what users type, scheme and port included. Plain `http://` is accepted only for `http://localhost`.
 
 A minimal [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) setup on the same host gets a certificate automatically. `Caddyfile`:
 
