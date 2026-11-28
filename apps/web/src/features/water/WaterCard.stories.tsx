@@ -50,6 +50,21 @@ export const EmptyDark: Story = { ...Empty, globals: dark };
 export const FluidOunces: Story = { args: { units: 'us' } };
 export const Russian: Story = { globals: { locale: 'ru' } };
 
+/** D.1: the right column on desktop — the wheel scrolls the row, its right edge fades while more is left. */
+const column = {
+  decorators: [
+    (Story: () => React.JSX.Element) => (
+      <div style={{ width: 360 }}>{Story()}</div>
+    ),
+  ],
+  globals: { viewport: { value: 'desktop' } },
+};
+export const DesktopColumn: Story = column;
+export const DesktopColumnDark: Story = {
+  ...column,
+  globals: { ...column.globals, ...dark },
+};
+
 /** 1.2: held «Coffee with milk» — the amount menu with kcal, «Hide from the row». */
 const menuOf = (at: number) => ({
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
