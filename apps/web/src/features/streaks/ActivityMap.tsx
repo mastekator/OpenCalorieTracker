@@ -23,6 +23,15 @@ const STEP: Record<string, number> = {
   ArrowDown: 1,
 };
 
+/** The day whose month labels a column: the 1st, or any drawn day of the first column; null for no label. */
+export function monthLabelDate(
+  days: readonly ({ date: string } | null)[],
+  index: number,
+): string | null {
+  const first = days.find((d) => d?.date.endsWith('-01'));
+  return (first ?? (index === 0 ? days.find(Boolean) : null))?.date ?? null;
+}
+
 /** «Entries this year» (OCT-184 2.1, 3.1, 3.4, D.1): a cell per day, shade by meals, the picked day below. */
 export function ActivityMap({ days, today, asOf }: Props) {
   const { t } = useT();
@@ -110,12 +119,10 @@ export function ActivityMap({ days, today, asOf }: Props) {
             onMouseOver={(e) => pick(dateOf(e))}
           >
             {map.weeks.map((w, i) => {
-              const first = w.days.find((d) => d?.date.endsWith('-01'));
+              const label = monthLabelDate(w.days, i);
               return [
                 <span key={w.from} className="amap__month" aria-hidden="true">
-                  {first || i === 0
-                    ? month(first?.date ?? w.days.find(Boolean)?.date ?? w.from)
-                    : ''}
+                  {label ? month(label) : ''}
                 </span>,
                 ...w.days.map((d, j) => (
                   <i
