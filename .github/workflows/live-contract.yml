@@ -1,20 +1,11 @@
 name: Live contract
 
 # One real Gemini call per AI operation through the production code (OCT-438). Not a required check.
+# Costs real API calls, so it runs only on release branches and by hand, not on every PR.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 5 * * *'
-  pull_request:
-    paths:
-      - apps/server/src/ai/**
-      - apps/server/scripts/live-contract.ts
-      - packages/shared/src/recognition*
-      - packages/shared/src/refine.ts
-      - packages/shared/src/recipes/**
-      - packages/shared/src/norm/**
-      - packages/shared/src/barcodes/**
-      - .github/workflows/live-contract.yml
+  push:
+    branches: ['release/**']
 
 permissions:
   contents: read
