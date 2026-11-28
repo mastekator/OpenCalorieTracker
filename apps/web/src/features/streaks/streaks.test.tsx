@@ -23,13 +23,16 @@ import { renderLoaded } from '../../test-utils';
 import { localToday } from '../diary/useToday';
 import { periodPath } from '../week/period';
 import { WeekScreen } from '../week/WeekScreen';
-import { ActivityMap } from './ActivityMap';
+import { ActivityMap, monthLabelDate } from './ActivityMap';
+import { awardItems } from './awards';
 import { ChallengeList } from './ChallengeList';
 import {
+  AWARDS_SOME,
   FROZEN,
   FROZEN_DAYS,
   NEWBIE,
   NEWBIE_CHALLENGES,
+  PAST_MONTHS,
   RUNNING,
   streaksOf,
   TODAY,
@@ -556,5 +559,73 @@ describe('Activity map (OCT-184 2.1, 3.1, D.1)', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('group')).toBe(null);
+  });
+});
+
+describe('Streak screen: order, award numbers and dates (OCT-562)', () => {
+  // Earned ones and «1000 days» (241 of 1000) as the only open award, so it is «Next».
+  const awards = awardItems({ ...AWARDS_SOME, photoAi: true }).filter(
+    (a) => a.got || a.key === 'days_1000',
+  );
+  const screenOf = () => (
+    <I18nProvider>
+      <StreaksScreen
+        streaks={streaksOf(RUNNING, true, { months: PAST_MONTHS })}
+        today={TODAY}
+        rulesOpen={false}
+        onCloseRules={() => {}}
+        onEnable={() => {}}
+        onCloseFreezeNotice={() => {}}
+        awards={awards}
+        onOpenAward={() => {}}
+        onAllAwards={() => {}}
+      />
+    </I18nProvider>
+  );
+
+  it('phone order (2.1): awards before the year map, past months last', async () => {
+    await renderLoaded(screenOf());
+    const names = (await screen.findAllByRole('region'))
+      .map((r) => r.getAttribute('aria-label'))
+      .filter((n) =>
+        ['Awards', 'Entries this year', 'Past months'].includes(n!),
+      );
+    expect(names).toEqual(['Awards', 'Entries this year', 'Past months']);
+  });
+
+  it('en: progress by locale, short date under the medal', async () => {
+    await renderLoaded(screenOf());
+    const block = await screen.findByRole('region', { name: 'Awards' });
+    expect(within(block).getByText('241 of 1,000')).toBeTruthy();
+    expect(within(block).getByText('Got Nov 16')).toBeTruthy();
+  });
+
+  it('ru: progress by locale, the date as before', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+    await renderLoaded(screenOf());
+    const block = await screen.findByRole('region', { name: 'Награды' });
+    // Testing Library folds NBSP into a space; check the real separator.
+    expect(within(block).getByText(/^241 из 1/).textContent).toBe(
+      '241 из 1\u00a0000',
+    );
+    expect(within(block).getByText('Получена 16 ноября')).toBeTruthy();
+  });
+});
+
+describe('monthLabelDate', () => {
+  const d = (date: string) => ({ date });
+  it('no label over an empty first column', () => {
+    expect(monthLabelDate([null, null, null], 0)).toBe(null);
+  });
+  it('the first column takes its first drawn day', () => {
+    expect(monthLabelDate([null, d('2026-11-18'), d('2026-11-19')], 0)).toBe(
+      '2026-11-18',
+    );
+  });
+  it('a later column only with the 1st of a month', () => {
+    expect(monthLabelDate([d('2026-11-30'), d('2026-12-01')], 3)).toBe(
+      '2026-12-01',
+    );
+    expect(monthLabelDate([d('2026-11-23'), d('2026-11-24')], 3)).toBe(null);
   });
 });

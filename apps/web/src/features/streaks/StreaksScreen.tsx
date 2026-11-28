@@ -132,27 +132,20 @@ export function StreaksScreen({
           </Delayed>
         )}
       </div>
-      {/* D.1: the map spans both columns above them. */}
+      {/* 2.1: on the phone awards come before the map; on desktop the grid places them (D.1). */}
+      {awards && (
+        <AwardsBlock items={awards} onOpen={onOpenAward} onAll={onAllAwards} />
+      )}
       {streaks && (
         <ActivityMap days={streaks.days} today={today} asOf={pulled} />
       )}
-      {/* D.1: awards and past months. */}
-      <div className="streaks__side">
-        {awards && (
-          <AwardsBlock
-            items={awards}
-            onOpen={onOpenAward}
-            onAll={onAllAwards}
-          />
-        )}
-        {streaks && (
-          <PastMonths
-            months={streaks.months}
-            month={streaks.month}
-            today={today}
-          />
-        )}
-      </div>
+      {streaks && (
+        <PastMonths
+          months={streaks.months}
+          month={streaks.month}
+          today={today}
+        />
+      )}
       <Sheet
         open={rulesOpen}
         onClose={onCloseRules}
