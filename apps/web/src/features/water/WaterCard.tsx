@@ -7,7 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { Check, ChevronDown, Droplet, Plus } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Droplet, Plus } from 'lucide-react';
 import type { IllustrationId, Macros, Units } from '@oct/shared';
 import { useT } from '../../i18n';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
@@ -75,6 +75,9 @@ const BUBBLES = [
   [38, 1.4, 0.55, 4],
 ] as const;
 
+const hasMore = (el: HTMLElement) =>
+  el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+
 /** OCT-147 §1: the «Water» card on Today — glass, amount, and the drinks row. */
 export function WaterCard({
   today,
@@ -116,6 +119,35 @@ export function WaterCard({
     localStorage.setItem(SPARKS_KEY, today);
     setSparkle(true);
   }, [done, today]);
+
+  // D.1: the vertical wheel scrolls the row sideways until it hits an edge; the right edge fades while more is left.
+  const row = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = row.current!;
+    const update = () => setMore(hasMore(el));
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const end = el.scrollWidth - el.clientWidth;
+      if (e.deltaY < 0 ? el.scrollLeft <= 1 : el.scrollLeft >= end - 1) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+      update();
+    };
+    update();
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('scroll', update);
+    const ro =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, []);
+  // Showing or hiding a drink changes the row's content width but not its box, so ResizeObserver misses it.
+  useEffect(() => setMore(hasMore(row.current!)), [drinks]);
 
   const [menu, setMenu] = useState<{
     drink: DrinkTileInfo;
@@ -293,6 +325,7 @@ export function WaterCard({
           <span className="water-card__big">
             {big}
             <span className="water-card__unit">{unit}</span>
+            <ChevronRight className="water-card__chevron" aria-hidden="true" />
           </span>
           <span className="water-card__of">
             {t('water.of', { goal: volume(goalMl), pct })}
@@ -306,7 +339,8 @@ export function WaterCard({
         </button>
       </div>
       <ul
-        className="water-card__drinks"
+        ref={row}
+        className={`water-card__drinks${more ? ' water-card__drinks--more' : ''}`}
         aria-label={t('water.row', { amount: volume(TAP_ML) })}
       >
         {drinks.map((d) => (

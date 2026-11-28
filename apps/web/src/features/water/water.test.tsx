@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -558,7 +559,10 @@ describe('WaterCard', () => {
       const el = await screen.findByText((_, e) =>
         Boolean(e?.classList.contains('water-card__big')),
       );
-      return [el.firstChild?.textContent, el.lastChild?.textContent];
+      return [
+        el.firstChild?.textContent,
+        el.querySelector('.water-card__unit')?.textContent,
+      ];
     };
     await screen.findByText('мл');
     expect(await big()).toEqual(['1\u00a0500', 'мл']);
@@ -574,6 +578,42 @@ describe('WaterCard', () => {
       </I18nProvider>,
     );
     expect(await big()).toEqual(['500', 'мл']);
+  });
+
+  it('scrolls the drinks row sideways with the wheel, fading while more is left (OCT-564)', async () => {
+    render(
+      <I18nProvider>
+        <WaterCard {...props} ml={750} />
+      </I18nProvider>,
+    );
+    const row = await screen.findByRole('list');
+    // jsdom has no layout: a 300 px row of 500 px of tiles.
+    Object.defineProperties(row, {
+      clientWidth: { value: 300 },
+      scrollWidth: { value: 500 },
+      scrollLeft: { value: 0, writable: true },
+    });
+    const wheel = (init: WheelEventInit) => {
+      const e = new WheelEvent('wheel', { cancelable: true, ...init });
+      row.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    act(() => void row.dispatchEvent(new Event('scroll')));
+    expect(row.classList.contains('water-card__drinks--more')).toBe(true);
+
+    expect(wheel({ deltaY: -40 })).toBe(false); // at the start: the page scrolls
+    expect(wheel({ deltaY: 40, ctrlKey: true })).toBe(false); // pinch zoom
+    expect(wheel({ deltaX: 40, deltaY: 10 })).toBe(false); // trackpad swipe
+    act(() => void expect(wheel({ deltaY: 40 })).toBe(true));
+    expect(row.scrollLeft).toBe(40);
+
+    act(() => {
+      row.scrollLeft = 199.5;
+      row.dispatchEvent(new Event('scroll'));
+    });
+    expect(row.classList.contains('water-card__drinks--more')).toBe(false);
+    expect(wheel({ deltaY: 40 })).toBe(false); // at the end: the page scrolls
+    expect(row.scrollLeft).toBe(199.5);
   });
 
   it('shows fl oz with US units', async () => {
