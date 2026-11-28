@@ -1,4 +1,10 @@
-import { isValidElement, type MouseEvent, type ReactNode } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Switch } from '../Switch/Switch';
 import './List.css';
@@ -65,16 +71,21 @@ export function ListRow({
   action,
   current,
 }: RowProps) {
+  const descriptionId = useId();
   // A plain row whose value is a Switch: the whole row is its <label>, so a tap anywhere toggles it.
   const toggle =
     href === undefined &&
     !onClick &&
-    isValidElement<{ disabled?: boolean }>(value) &&
+    isValidElement<{ disabled?: boolean; 'aria-describedby'?: string }>(
+      value,
+    ) &&
     value.type === Switch;
   const interactive =
     href !== undefined ||
     onClick !== undefined ||
     (toggle && !value.props.disabled);
+  // The Switch's aria-label hides the row text, so link its description explicitly.
+  const linked = toggle && Boolean(description);
   const className = `list-row${danger ? ' list-row--danger' : ''}${accent ? ' list-row--accent' : ''}${icon ? ' list-row--icon' : ''}${interactive ? ' list-row--interactive' : ''}`;
   const content = (
     <>
@@ -83,13 +94,20 @@ export function ListRow({
         {children}
         {description && (
           <span
+            id={linked ? descriptionId : undefined}
             className={`list-row__description${descriptionNowrap ? ' list-row__description--nowrap' : ''}`}
           >
             {description}
           </span>
         )}
       </span>
-      {value !== undefined && <span className="list-row__value">{value}</span>}
+      {value !== undefined && (
+        <span className="list-row__value">
+          {linked
+            ? cloneElement(value, { 'aria-describedby': descriptionId })
+            : value}
+        </span>
+      )}
       {(chevron ?? (interactive && !toggle && !accent && !disabled)) && (
         <ChevronRight className="list-row__chevron" aria-hidden="true" />
       )}
