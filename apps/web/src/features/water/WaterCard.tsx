@@ -75,6 +75,9 @@ const BUBBLES = [
   [38, 1.4, 0.55, 4],
 ] as const;
 
+const hasMore = (el: HTMLElement) =>
+  el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+
 /** OCT-147 §1: the «Water» card on Today — glass, amount, and the drinks row. */
 export function WaterCard({
   today,
@@ -122,8 +125,7 @@ export function WaterCard({
   const [more, setMore] = useState(false);
   useEffect(() => {
     const el = row.current!;
-    const update = () =>
-      setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    const update = () => setMore(hasMore(el));
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
       const end = el.scrollWidth - el.clientWidth;
@@ -144,6 +146,8 @@ export function WaterCard({
       ro?.disconnect();
     };
   }, []);
+  // Showing or hiding a drink changes the row's content width but not its box, so ResizeObserver misses it.
+  useEffect(() => setMore(hasMore(row.current!)), [drinks]);
 
   const [menu, setMenu] = useState<{
     drink: DrinkTileInfo;
