@@ -21,6 +21,7 @@ export function AwardCelebration() {
   const celebrate = useStreaks(useToday())?.celebrate;
   const [shown, setShown] = useState<StoredAward[] | null>(null);
   const [modal, setModal] = useState(modalOpen);
+  const [held, setHeld] = useState(false);
   // Marked this session: the read after markSeen may land later than the strip goes.
   const marked = useRef(new Set<string>());
   const [location, navigate] = useLocation();
@@ -48,11 +49,13 @@ export function AwardCelebration() {
     markSeen(db, fresh).catch(() => {});
   }, [celebrate, shown, modal, db]);
 
+  // Held while hovered or focused; on release the full time starts again.
   useEffect(() => {
-    if (!shown) return;
+    if (!shown) return setHeld(false);
+    if (held) return;
     const timer = setTimeout(() => setShown(null), AWARD_TOAST_MS);
     return () => clearTimeout(timer);
-  }, [shown]);
+  }, [shown, held]);
 
   // Leaving the screen closes it.
   useEffect(() => {
@@ -69,6 +72,7 @@ export function AwardCelebration() {
         navigate(AWARDS_PATH);
       }}
       onClose={() => setShown(null)}
+      onHold={setHeld}
     />
   );
 }

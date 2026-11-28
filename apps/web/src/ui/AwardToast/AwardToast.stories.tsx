@@ -3,11 +3,11 @@ import { fn } from 'storybook/test';
 import type { AwardKey } from '@oct/shared';
 import { AwardToast } from './AwardToast';
 
-/** The «New award» strip (OCT-184 1.2): one award or several. Desktop: shifted right of the sidebar. */
+/** The «New award» strip (OCT-184 1.2): one award or several. Phone: a swipe handle. Desktop: shifted right of the sidebar, no handle. Hover or focus fires onHold. */
 const meta = {
   title: 'UI/AwardToast',
   component: AwardToast,
-  args: { awards: ['weeks_4'], onOpen: fn(), onClose: fn() },
+  args: { awards: ['weeks_4'], onOpen: fn(), onClose: fn(), onHold: fn() },
 } satisfies Meta<typeof AwardToast>;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -63,6 +63,15 @@
   :root .award-toast {
     left: calc(50% + var(--sidebar-width) / 2);
   }
+
+  /* No swipe on desktop: no handle, and no room left for it. */
+  :root .award-toast__inner {
+    padding-bottom: var(--space-3);
+  }
+
+  :root .award-toast__inner::after {
+    display: none;
+  }
 }
 
 /* App shell (app/AppShell): tab bar below 1024px, sidebar from 1024px. */

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { AwardKey } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -18,17 +18,29 @@ export function AwardToast({
   awards,
   onOpen,
   onClose,
+  onHold,
 }: {
   /** Nothing to show: an empty region. */
   awards: AwardKey[];
   /** «View» / «All awards». */
   onOpen: () => void;
   onClose: () => void;
+  /** The pointer is over the strip or focus is inside it: the caller holds its timer (WCAG 2.2.1). */
+  onHold?: (held: boolean) => void;
 }) {
   const { t } = useT();
   const start = useRef<number | null>(null);
   const [dy, setDy] = useState(0);
   const one = awards.length === 1 ? awards[0] : undefined;
+  const held = useRef({ hover: false, focus: false });
+  const hold = (k: 'hover' | 'focus', on: boolean) => {
+    held.current[k] = on;
+    onHold?.(held.current.hover || held.current.focus);
+  };
+  // The strip unmounts without leave or blur events.
+  useEffect(() => {
+    if (!awards.length) held.current = { hover: false, focus: false };
+  }, [awards.length]);
   const end = () => {
     start.current = null;
     setDy(0);
@@ -40,6 +52,13 @@ export function AwardToast({
         <div
           className="award-toast__inner"
           style={dy ? { translate: `0 ${dy}px` } : undefined}
+          onPointerEnter={() => hold('hover', true)}
+          onPointerLeave={() => hold('hover', false)}
+          onFocus={() => hold('focus', true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget))
+              hold('focus', false);
+          }}
           onPointerDown={(e) => {
             if ((e.target as Element).closest('button')) return;
             start.current = e.clientY;
