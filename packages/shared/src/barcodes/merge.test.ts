@@ -81,6 +81,23 @@ describe('mergePackages', () => {
     expect(plain).toMatchObject({ unit: 'ml', source: 'ai' });
   });
 
+  it('OCT-593: AI and label dishes keep the drink mark, a product has none', () => {
+    const [plain, label, found, food] = mergePackages(
+      [
+        ai({ unit: 'ml', drink: true }),
+        ai({ barcode: B, label: true, drink: true }),
+        ai({ barcode: A, drink: true }),
+        ai({ drink: false }),
+      ],
+      [hit(A, product()), hit(B, null)],
+    );
+    expect(plain).toMatchObject({ drink: true, source: 'ai' });
+    expect(label).toMatchObject({ drink: true, source: 'label' });
+    expect(found).toMatchObject({ source: 'barcode' });
+    expect(found).not.toHaveProperty('drink');
+    expect(food).not.toHaveProperty('drink');
+  });
+
   it('a plain AI dish keeps the gross → edible the server applied', () => {
     const edible = {
       grossG: 772,

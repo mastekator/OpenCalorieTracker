@@ -1500,6 +1500,42 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     return save;
   }
 
+  it('OCT-593: «Same as last time» on a drink keeps ml and the drink mark', async () => {
+    const fetch = historyApi({
+      Latte: {
+        mealId: 7,
+        eatenAt: '2026-11-12T12:30:00.000Z',
+        grams: 300,
+        unit: 'g',
+        kcal: 150,
+        proteinG: 7,
+        fatG: 6,
+        carbsG: 12,
+        illustration: 'grains',
+      },
+    });
+    vi.stubGlobal('fetch', fetch);
+    const save = await open(true);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Same as last time' }),
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Volume of Latte' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Drink. Save as food' }),
+    ).toBeTruthy();
+    const { input, drinks } = await save();
+    expect(input.items.map((i) => i.name)).toEqual(['Buckwheat']);
+    expect(drinks).toEqual([
+      expect.objectContaining({
+        ml: 300,
+        photo: expect.objectContaining({ name: 'Latte', kcal: 150 }),
+      }),
+    ]);
+  });
+
   it('a drink row goes to drinks, the food to the meal with the photo', async () => {
     const save = await open(true);
     // Only the drink has the chip: food the AI never called a drink stays plain.
