@@ -2518,6 +2518,7 @@ const ru: DeepPartial<typeof en> = {
     day_empty_past: 'В этот день отметок нет',
     logged: '+{amount} · {name}',
     logged_kcal: '+{amount} · {name} · {kcal}\u00a0ккал',
+    log_failed: 'Не удалось сохранить напиток. Попробуйте ещё раз',
     undo: 'Отменить',
     drinks: 'Напитки',
     until: 'до {time}',
