@@ -1941,6 +1941,18 @@ export const en = {
       copy_failed: 'The address is selected — copy it from the menu.',
     },
   },
+  crash: {
+    title: 'This screen didn’t open',
+    body: 'Your entries are safe on this device. Try again or go to Today.',
+    today: 'Go to Today',
+    update_title: 'The app has been updated',
+    update_body: 'Update it to open this screen. Your entries are safe.',
+    update: 'Update app',
+    details: 'Details',
+    copy: 'Copy',
+    copied: 'Copied',
+    copy_failed: 'Couldn’t copy. The text is selected, copy it from the menu.',
+  },
   update: {
     stale: 'The app has been updated · please save again',
   },

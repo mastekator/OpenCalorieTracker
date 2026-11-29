@@ -13,6 +13,7 @@ import { useBarVariant } from './connection';
 import type { NavItem } from '../ui/nav';
 import { OfflineBar } from '../ui/OfflineBar/OfflineBar';
 import { Sidebar } from '../ui/Sidebar/Sidebar';
+import { ScreenBoundary } from './ErrorBoundary';
 import { TabBar } from '../ui/TabBar/TabBar';
 
 /** Signed-in layout: tab bar below 1024px, sidebar from 1024px (styles/layout.css). */
@@ -58,7 +59,8 @@ export function AppShell({
       <div className="app-shell__content">
         {/* Desktop: full width of the main area, above the title (OCT-25 §7). */}
         <OfflineBar variant={useBarVariant()} />
-        {children}
+        {/* Screens without their own boundary, and a crash in a Screen's nav bar. */}
+        <ScreenBoundary>{children}</ScreenBoundary>
       </div>
       <TabBar items={tabs} onAdd={capture.camera} onLongPress={capture.menu} />
     </div>
