@@ -46,7 +46,9 @@ const STATUS: AiStatus = {
 };
 
 /** /api/ai/own* answers; any other call goes to the consents mock. */
-type OwnAnswer = (call: Call) => [unknown, number?];
+type OwnAnswer = (
+  call: Call,
+) => [unknown, number?] | Promise<[unknown, number?]>;
 const noKey: OwnAnswer = () => [null];
 const status = (s: Partial<AiStatus> = {}) => ({ ...STATUS, ...s });
 
@@ -70,7 +72,7 @@ function serve(
           body: init?.body ? JSON.parse(String(init.body)) : undefined,
         };
         ownCalls.push(call);
-        const [answer, code = 200] = own(call);
+        const [answer, code = 200] = await own(call);
         return Response.json(answer, { status: code });
       }
       calls.push({ url, method });
@@ -303,6 +305,25 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete key' })).toBeNull();
     expect(localStorage.getItem(`oct.ownAi.${user.id}`)).toBe('null');
+  });
+
+  it('a late first load keeps the draft the user already changed', async () => {
+    let release!: () => void;
+    const held = new Promise<[unknown]>((r) => (release = () => r([null])));
+    serve(CONSENTS, 204, ({ method }) => (method === 'GET' ? held : [null]));
+    wrap();
+    fireEvent.click(
+      await screen.findByRole('radio', { name: /My own API key/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Provider/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^OpenAI-compatible/ }));
+    type('Address', 'https://10.0.0.5/v1');
+    await waitFor(() => expect(ownCalls).toHaveLength(1));
+    release();
+    await waitFor(() =>
+      expect(localStorage.getItem(`oct.ownAi.${user.id}`)).toBe('null'),
+    );
+    expect(field('Address').value).toBe('https://10.0.0.5/v1');
   });
 
   it('400 ai_base_url_private shows at the address field', async () => {

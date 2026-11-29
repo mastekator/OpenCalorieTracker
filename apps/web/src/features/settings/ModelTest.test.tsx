@@ -192,7 +192,9 @@ describe('Model test', () => {
     ).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Run test' }));
     expect(await screen.findByText('Photo 2 of 3')).toBeTruthy();
-    expect(screen.getByText('A model test is already running')).toBeTruthy();
+    expect(
+      await screen.findByText('A model test is already running'),
+    ).toBeTruthy();
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(JSON.parse(post![1]!.body as string)).toEqual({
       provider: 'google',

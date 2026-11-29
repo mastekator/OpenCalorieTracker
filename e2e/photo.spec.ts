@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { serverMeals, shellCached, signIn } from './app';
+import { saveToday, serverMeals, shellCached, signIn } from './app';
 
 // A new context is a private window; WebKit stores no Blob in IndexedDB there, so the photo is queued as bytes.
 for (const profile of [true, false]) {
@@ -38,7 +38,7 @@ for (const profile of [true, false]) {
       await page.getByLabel(/^Weight/).fill('150');
       await page.getByRole('textbox', { name: /^Calories/ }).fill('300');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await saveToday(page);
       await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
       await expect(page.getByText(meal)).toBeVisible();
 

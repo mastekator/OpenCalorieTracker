@@ -96,6 +96,8 @@ export function AiSource({ userId, server, onChanged }: Props) {
   const [busy, setBusy] = useState<'check' | 'save' | null>(null);
   const [failed, setFailed] = useState<AiCheckResult | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The user has edited the form: the first load must not take their draft away.
+  const touched = useRef(false);
   const {
     models,
     load: loadModels,
@@ -140,6 +142,11 @@ export function AiSource({ userId, server, onChanged }: Props) {
         const next = await api(OWN_AI_PATH, ownAiSchema);
         if (!live) return;
         setForbidden(false);
+        if (touched.current) {
+          setOwn(next);
+          localStorage.setItem(ownKey(userId), JSON.stringify(next));
+          return;
+        }
         show(next);
         // The copy had a key the server no longer has.
         if (!next && cached) setSource('server');
@@ -167,6 +174,7 @@ export function AiSource({ userId, server, onChanged }: Props) {
     !!draft.baseUrl.trim();
 
   function change(patch: Partial<AiDraftState>) {
+    touched.current = true;
     setDraft((d) => ({ ...d, ...patch }));
     if ('provider' in patch || 'apiKey' in patch || 'baseUrl' in patch)
       resetModels();
