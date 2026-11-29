@@ -95,6 +95,49 @@ describe('octExportSchema', () => {
     ).toBe(false);
   });
 
+  it('accepts drinks and water goals, and a file without them', () => {
+    const r = octExportSchema.parse({
+      ...valid,
+      settings: {
+        ...valid.settings,
+        waterEnabled: true,
+        hiddenDrinks: ['soda'],
+      },
+      drinkEntries: [
+        {
+          clientId: '3c1f2d9e-8a4b-4f6e-9b1a-2d7c5e8f0a12',
+          date: '2026-11-20',
+          takenAt: '2026-11-20T09:30:00.000Z',
+          drinkKey: null,
+          name: 'Smoothie',
+          illustration: 'drinks',
+          ml: 300,
+          countsWater: false,
+          kcal: 180,
+          proteinG: 3,
+          fatG: 1,
+          carbsG: 40,
+        },
+      ],
+      drinks: [
+        {
+          key: 'custom:7',
+          name: 'Latte',
+          illustration: 'coffee',
+          kcal: 50,
+          proteinG: 3,
+          fatG: 2,
+          carbsG: 5,
+          countsWater: false,
+        },
+      ],
+      waterGoals: [{ fromDate: '2026-10-01', goalMl: null }],
+    });
+    expect(r.drinkEntries).toHaveLength(1);
+    expect(r.drinks![0]!.key).toBe('custom:7');
+    expect(octExportSchema.parse(valid)).not.toHaveProperty('drinkEntries');
+  });
+
   it('drops unknown keys of future modules instead of failing', () => {
     const r = octExportSchema.parse({
       ...valid,

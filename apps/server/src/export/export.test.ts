@@ -214,6 +214,105 @@ describe('GET /api/export', () => {
     });
   });
 
+  it('exports drink entries, own drinks and water goals; the day total matches /api/days', async () => {
+    const t = await setup();
+    t.db
+      .prepare(
+        "UPDATE users SET time_zone = 'UTC' WHERE email = 'admin@example.com'",
+      )
+      .run();
+    const call = (method: string, path: string, body: unknown) =>
+      t.app.request(`/api${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', cookie: t.cookie },
+        body: JSON.stringify(body),
+      });
+    const log = (fields: Record<string, unknown>) =>
+      call('POST', '/drink-entries', {
+        clientId: randomUUID(),
+        date: '2026-11-20',
+        takenAt: '2026-11-20T09:30:00.000Z',
+        ml: 250,
+        ...fields,
+      });
+    await t.post(meal());
+    const latte = (await (
+      await call('POST', '/drinks', {
+        name: 'Latte',
+        illustration: 'coffee',
+        kcal: 50,
+        proteinG: 3,
+        fatG: 2,
+        carbsG: 5,
+        countsWater: false,
+      })
+    ).json()) as { id: number };
+    const gone = (await (
+      await call('POST', '/drinks', {
+        name: 'Gone',
+        illustration: 'drinks',
+        kcal: 1,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+        countsWater: true,
+      })
+    ).json()) as { id: number };
+    expect((await call('DELETE', `/drinks/${gone.id}`, undefined)).status).toBe(
+      204,
+    );
+    expect((await log({ drinkKey: `custom:${latte.id}` })).status).toBe(201);
+    expect((await log({ drinkKey: 'juice', ml: 200 })).status).toBe(201);
+    const deleted = randomUUID();
+    await log({ clientId: deleted, drinkKey: 'milk' });
+    expect(
+      (await call('DELETE', `/drink-entries/${deleted}`, undefined)).status,
+    ).toBe(204);
+    await log({ drinkKey: 'water', date: '2026-10-01' });
+    await call('PUT', '/water/goal', { date: '2026-10-01', goalMl: 2500 });
+
+    const file = octExportSchema.parse(
+      JSON.parse(
+        (
+          await t.download('/export?from=2026-11-01&to=2026-11-30')
+        ).body.toString(),
+      ),
+    );
+    expect(file.drinkEntries!.map((e) => [e.drinkKey, e.name])).toEqual([
+      [`custom:${latte.id}`, 'Latte'],
+      ['juice', undefined],
+    ]);
+    expect(file.drinks).toEqual([
+      expect.objectContaining({ key: `custom:${latte.id}`, name: 'Latte' }),
+    ]);
+    // Whole history: the October goal is still the goal of November.
+    expect(file.waterGoals).toEqual([{ fromDate: '2026-10-01', goalMl: 2500 }]);
+    expect(file.settings).toMatchObject({ hiddenDrinks: [] });
+
+    const sum = (xs: { kcal: number }[]) => xs.reduce((a, x) => a + x.kcal, 0);
+    const day = (await (await t.get('/days/2026-11-20')).json()) as {
+      total: { kcal: number };
+    };
+    expect(
+      sum(file.meals.flatMap((m) => m.dishes)) + sum(file.drinkEntries!),
+    ).toBeCloseTo(day.total.kcal, 6);
+    expect(
+      (
+        await (
+          await t.get('/export/summary?from=2026-10-01&to=2026-10-31')
+        ).json()
+      ).days,
+    ).toBe(1);
+
+    const zip = (await t.download('/export?format=csv')).body;
+    expect(await entry(zip, 'drinks.csv')).toBe(
+      '\ufeffdate,time,drink,ml,kcal,protein_g,fat_g,carbs_g\r\n' +
+        '2026-10-01,09:30,water,250,0,0,0,0\r\n' +
+        '2026-11-20,09:30,Latte,250,125,7.5,5,12.5\r\n' +
+        '2026-11-20,09:30,juice,200,90,1,0.2,20.8\r\n',
+    );
+  });
+
   it('counts photos always, adds them only when asked: the full one, else the preview', async () => {
     const t = await setup();
     const full = await t.upload();

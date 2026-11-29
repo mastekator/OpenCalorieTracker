@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Database } from 'better-sqlite3';
 import {
+  DRINKS_CSV_HEADER,
   MEALS_CSV_HEADER,
   OCT_EXPORT_VERSION,
   WEIGHINGS_CSV_HEADER,
@@ -10,6 +11,12 @@ import {
   type OctExportMeal,
 } from '@oct/shared';
 import { readSettings } from '../account/routes.js';
+import {
+  toDrink,
+  toDrinkEntry,
+  type DrinkRow,
+  type EntryRow,
+} from '../drinks/routes.js';
 import { photoPath, type PhotoSize } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import { appVersion } from '../version.js';
@@ -132,6 +139,33 @@ export async function planExport(
        WHERE user_id = @userId AND weight_kg IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
     )
     .all(params) as OctExport['weighings'];
+  // `deleted: undefined` drops the key from the JSON.
+  const drinkEntries = (
+    db
+      .prepare(
+        `SELECT * FROM drink_entries
+         WHERE user_id = @userId AND deleted = 0 AND ${inPeriod('date')} ORDER BY date, taken_at, id`,
+      )
+      .all(params) as EntryRow[]
+  ).map((r) => ({ ...toDrinkEntry(r), deleted: undefined }));
+  // Own drinks and goals are settings, exported whole: a period's first-day goal may come from an earlier row.
+  const drinks = (
+    db
+      .prepare(
+        'SELECT * FROM drinks WHERE user_id = ? AND deleted = 0 ORDER BY id',
+      )
+      .all(userId) as DrinkRow[]
+  ).map((r) => ({
+    key: `custom:${r.id}`,
+    ...toDrink(r),
+    id: undefined,
+    deleted: undefined,
+  }));
+  const waterGoals = db
+    .prepare(
+      'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ? ORDER BY from_date',
+    )
+    .all(userId) as NonNullable<OctExport['waterGoals']>;
   const { profile, manual } = readProfile(db, userId);
   const settings = readSettings(db, userId);
 
@@ -169,9 +203,14 @@ export async function planExport(
         theme: settings.theme,
         units: settings.units,
         offEnabled: settings.offEnabled,
+        waterEnabled: settings.waterEnabled,
+        hiddenDrinks: settings.hiddenDrinks,
       },
       meals,
       weighings,
+      drinkEntries,
+      drinks,
+      waterGoals,
     };
     text.push({
       name: 'oct-export.json',
@@ -209,10 +248,39 @@ export async function planExport(
           weighings.map((w) => csvLine([w.date, w.weightKg])).join(''),
       ),
     });
+    // Entries keep no offset: local time in the account's zone, as the public API reads it.
+    const hhmm = (iso: string) =>
+      new Date(iso)
+        .toLocaleTimeString('sv', { timeZone: settings.timeZone ?? undefined })
+        .slice(0, 5);
+    text.push({
+      name: 'drinks.csv',
+      data: Buffer.from(
+        BOM +
+          csvLine([...DRINKS_CSV_HEADER]) +
+          drinkEntries
+            .map((e) =>
+              csvLine([
+                e.date,
+                hhmm(e.takenAt),
+                e.name ?? e.drinkKey ?? '',
+                e.ml,
+                e.kcal,
+                e.proteinG,
+                e.fatG,
+                e.carbsG,
+              ]),
+            )
+            .join(''),
+      ),
+    });
   }
 
   const counts = {
-    days: new Set(meals.map((m) => m.localDate)).size,
+    days: new Set([
+      ...meals.map((m) => m.localDate),
+      ...drinkEntries.map((e) => e.date),
+    ]).size,
     dishes,
     photos: photos.length,
   };
