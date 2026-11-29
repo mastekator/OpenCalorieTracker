@@ -28,6 +28,20 @@ import { UndoDeleteProvider } from '../diary/undoDelete';
 import { amountMl } from './AmountSheet';
 import { HOLD_MS, levelY, SPARKS_KEY, WaterCard } from './WaterCard';
 
+// One-shot failure of a local write: a full storage, say (OCT-573).
+const fail = vi.hoisted(() => ({ entry: false }));
+vi.mock('../../data/outbox', async (original) => {
+  const real = await original<typeof import('../../data/outbox')>();
+  return {
+    ...real,
+    createDrinkEntry: (...a: Parameters<typeof real.createDrinkEntry>) => {
+      if (!fail.entry) return real.createDrinkEntry(...a);
+      fail.entry = false;
+      return Promise.reject(new Error('QuotaExceededError'));
+    },
+  };
+});
+
 const USER = { id: 7 } as MeResponse;
 const TODAY = '2026-11-14';
 
@@ -194,6 +208,21 @@ describe('Water on Today (OCT-147)', () => {
         expect.objectContaining({ method: 'DELETE' }),
       ),
     );
+  });
+
+  it('a failed log says so instead of the «+250 ml» toast (OCT-573)', async () => {
+    serve();
+    await seed(true);
+    renderToday();
+    fail.entry = true;
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Tea, add 250\sml$/ }),
+    );
+    expect(
+      await screen.findByText('Couldn’t save the drink. Try again'),
+    ).toBeTruthy();
+    expect(screen.queryByText('+250 ml · Tea')).toBeNull();
+    expect(await localEntries()).toEqual([]);
   });
 
   it('shows kcal drinks as one row among the meals, opening in place (AC-3.5)', async () => {
@@ -479,6 +508,39 @@ describe('Water on Today (OCT-147)', () => {
     await waitFor(async () =>
       expect((await localEntries()).map((e) => e.drinkKey)).toEqual(['water']),
     );
+  });
+
+  it('«Water today»: an entry the server refused says «not saved» and deletes offline (OCT-573)', async () => {
+    serve({ offline: true });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const refused = entry({ drinkKey: 'tea', illustration: 'drinks' });
+    await seed(true, [refused]);
+    const db = await openUserDb(USER.id);
+    await db.add('outbox', {
+      kind: 'createDrinkEntry',
+      clientId: `drink:${refused.clientId}`,
+      body: {
+        clientId: refused.clientId,
+        drinkKey: 'tea',
+        ml: 250,
+        date: TODAY,
+        takenAt: refused.takenAt,
+      },
+      sent: true,
+      error: 'date_in_future',
+    });
+    db.close();
+    renderToday();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /of 2,000\sml/ }),
+    );
+    const sheet = await screen.findByRole('dialog', { name: 'Water today' });
+    expect(await within(sheet).findByText('not saved')).toBeTruthy();
+    expect(
+      within(sheet)
+        .getByRole('button', { name: /^Delete: Tea,/ })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
   });
 
   it('with the module off shows no card and no drinks row, the kcal stay in the total', async () => {

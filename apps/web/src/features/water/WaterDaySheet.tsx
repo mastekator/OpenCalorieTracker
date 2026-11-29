@@ -1,4 +1,4 @@
-import { CloudOff, Trash2 } from 'lucide-react';
+import { CircleAlert, CloudOff, Trash2 } from 'lucide-react';
 import type { DrinkEntry, Units } from '@oct/shared';
 import { useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
@@ -103,9 +103,10 @@ function EntryRow({
 }) {
   const { t, num, locale } = useT();
   const volume = useVolume(units);
-  // Not sent yet: the delete just drops it from the queue, so it works offline.
-  const pending = useMealStatus(`drink:${entry.clientId}`) === 'pending';
-  const can = online || pending;
+  const status = useMealStatus(`drink:${entry.clientId}`);
+  const pending = status === 'pending';
+  // Not sent yet or refused there: the delete just drops it from the queue, so it works offline.
+  const can = online || pending || status === 'error';
   const { dragging, bind, confirm } = useSwipeDelete(
     can ? onDelete : undefined,
   );
@@ -134,6 +135,12 @@ function EntryRow({
               <Badge>
                 <CloudOff aria-hidden="true" />
                 {t('meal.status.pending')}
+              </Badge>
+            )}
+            {status === 'error' && (
+              <Badge tone="err">
+                <CircleAlert aria-hidden="true" />
+                {t('meal.status.error')}
               </Badge>
             )}
           </span>

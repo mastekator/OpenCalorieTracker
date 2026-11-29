@@ -404,12 +404,19 @@ function useWater(today: string, units: Units) {
   });
 
   const log = async (key: string, ml: number) => {
-    const clientId = await createDrinkEntry(db, {
-      drinkKey: key,
-      ml,
-      date: today,
-      takenAt: new Date().toISOString(),
-    });
+    let clientId: string;
+    try {
+      clientId = await createDrinkEntry(db, {
+        drinkKey: key,
+        ml,
+        date: today,
+        takenAt: new Date().toISOString(),
+      });
+    } catch {
+      // An unknown drink after a sync, a full storage: nothing was logged (OCT-573).
+      toast({ text: t('water.log_failed') });
+      return;
+    }
     const entry = await db.get('drinkEntries', clientId);
     const name = tiles.find((d) => d.key === key)!.name;
     const amount = volume(ml);

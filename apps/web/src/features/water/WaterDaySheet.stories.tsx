@@ -28,9 +28,15 @@ const OFFLINE = [
 
 // Not sent yet: what the sheet reads from the outbox for «waiting to sync».
 const QUEUED = new Set(['drink:q1', 'drink:q2']);
+// Refused by the server (a clock ahead, say): «not saved» (OCT-573).
+const REFUSED = 'drink:r1';
 const stubDb = {
   getAllFromIndex: async (_store: string, _index: string, id: string) =>
-    QUEUED.has(id) ? [{ kind: 'createDrinkEntry' } as Partial<Op>] : [],
+    id === REFUSED
+      ? [{ kind: 'createDrinkEntry', error: 'date_in_future' } as Partial<Op>]
+      : QUEUED.has(id)
+        ? [{ kind: 'createDrinkEntry' } as Partial<Op>]
+        : [],
 } as unknown as Db;
 
 const meta = {
@@ -69,3 +75,15 @@ export const PastDayEmpty: Story = {
   args: { day: '2026-11-12', entries: [], ml: 0 },
 };
 export const PastDayDark: Story = { ...PastDay, globals: dark };
+/** A refused entry: «not saved», and it can go offline too (OCT-573). */
+export const Refused: Story = {
+  args: {
+    entries: [
+      entry({ ...water, clientId: 'r1', takenAt: at('14:40') }),
+      ...ENTRIES,
+    ],
+    ml: 750,
+    online: false,
+  },
+};
+export const RefusedDark: Story = { ...Refused, globals: dark };

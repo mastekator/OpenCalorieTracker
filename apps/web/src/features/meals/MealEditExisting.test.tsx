@@ -45,6 +45,24 @@ vi.mock('./prepareImage', async (original) => ({
   prepareImage: async (file: Blob) => file,
 }));
 
+// One-shot failures of a local write: a full storage on the photo, say (OCT-573).
+const fail = vi.hoisted(() => ({ meal: false, drink: false }));
+vi.mock('../../data/outbox', async (original) => {
+  const real = await original<typeof import('../../data/outbox')>();
+  const once =
+    <A extends unknown[], R>(key: 'meal' | 'drink', fn: (...a: A) => R) =>
+    (...a: A) => {
+      if (!fail[key]) return fn(...a);
+      fail[key] = false;
+      return Promise.reject(new Error('QuotaExceededError'));
+    };
+  return {
+    ...real,
+    createMeal: once('meal', real.createMeal),
+    createDrinkEntry: once('drink', real.createDrinkEntry),
+  };
+});
+
 type Patch = Omit<MealPatch, 'editedAt'> | null;
 
 const saved = (over: Partial<Meal> = {}): Meal => ({
@@ -488,7 +506,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     };
     const posted = (url: string) => sent.filter((s) => s.url === url);
 
-    async function save(dishes: unknown[]) {
+    async function save(dishes: unknown[], failing = false) {
       const db = await openUserDb(9);
       await db.put(
         'kv',
@@ -510,11 +528,30 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         { timeout: 5000 },
       );
       fireEvent.click(button('Save'));
+      if (failing) {
+        // The screen stays with its error; a second «Save» retries (OCT-573).
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Try again' }),
+        );
+      }
       await waitFor(() => expect(at.history.at(-1)).toBe('/'));
       history.replaceState(null, '');
       // The queue sends it before the next test clears the local copy.
       await waitFor(() => expect(posted('/api/drink-entries')).toHaveLength(1));
     }
+
+    it.each(['meal', 'drink'] as const)(
+      'a retry after a failed %s write stores each one once (OCT-573)',
+      async (step) => {
+        fail[step] = true;
+        await save([food, latte], true);
+        const db = await openUserDb(9);
+        await waitFor(async () => expect(await db.count('outbox')).toBe(0));
+        db.close();
+        expect(posted('/api/meals')).toHaveLength(1);
+        expect(posted('/api/drink-entries')).toHaveLength(1);
+      },
+    );
 
     it('food and a drink: a meal without the drink and a drink entry', async () => {
       await save([food, latte]);
