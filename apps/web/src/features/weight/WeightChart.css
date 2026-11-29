@@ -113,6 +113,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  /* An absolute box near the right edge shrinks to the space left of it; translate pulls it back. */
+  width: max-content;
   min-height: var(--tap-min);
   padding: var(--space-2) var(--space-3);
   border: none;
@@ -128,6 +130,7 @@
 .wchart__tip-go {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   margin-left: var(--space-2);
   font-weight: 600;
 }
