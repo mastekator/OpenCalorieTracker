@@ -1,0 +1,45 @@
+.error-screen summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  color: var(--color-accent);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.error-screen summary::-webkit-details-marker {
+  display: none;
+}
+
+.error-screen__chevron {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.error-screen[open] .error-screen__chevron {
+  transform: rotate(180deg);
+}
+
+.error-screen__body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.error-screen__text {
+  max-width: 100%;
+  max-height: calc(var(--space-12) * 4);
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

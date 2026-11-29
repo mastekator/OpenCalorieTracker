@@ -9,6 +9,7 @@ import { closeFreezeNotice, markSeen, type Streaks } from '../data/streaks';
 import { getLastUser, pendingOf } from '../data/user';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
 import { useT } from '../i18n';
+import { ScreenBoundary } from './ErrorBoundary';
 import { NavBar } from '../ui/NavBar/NavBar';
 import { PasskeysScreen } from '../features/settings/PasskeysScreen';
 import { AiProviderScreen } from '../features/settings/AiProviderScreen';
@@ -105,7 +106,9 @@ function Screen({
   return (
     <div className={`screen${wide ? ' screen--wide' : ''}`}>
       <NavBar {...nav} />
-      <main className="screen__body">{children}</main>
+      <main className="screen__body">
+        <ScreenBoundary>{children}</ScreenBoundary>
+      </main>
     </div>
   );
 }
