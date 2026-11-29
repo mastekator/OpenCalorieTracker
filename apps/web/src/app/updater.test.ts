@@ -70,4 +70,14 @@ describe('createUpdater', () => {
     updater.needRefresh();
     expect(sw.apply).toHaveBeenCalledOnce();
   });
+
+  it('tells the app once it has asked the new version to take over', async () => {
+    vi.resetModules();
+    const { createUpdater, updateApplied } = await import('./updater');
+    const updater = createUpdater(setup().sw, () => time);
+    updater.needRefresh();
+    expect(updateApplied()).toBe(false);
+    updater.visible();
+    expect(updateApplied()).toBe(true);
+  });
 });

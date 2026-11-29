@@ -141,10 +141,6 @@ test('an open tab moves to the new build when shown again, and opens offline', a
   browser,
   browserName,
 }) => {
-  test.fixme(
-    browserName === 'chromium',
-    'OCT-555 finding: the app posts SKIP_WAITING but the new worker never activates in Chromium',
-  );
   const meal = `Update bagel ${browserName}`;
   await deploy('v1');
   const context = await browser.newContext({ baseURL, locale: 'en-US' });
@@ -159,16 +155,15 @@ test('an open tab moves to the new build when shown again, and opens offline', a
   expect(await waiting(page)).toBe(true);
 
   // The silent policy applies a waiting build when the tab becomes visible.
-  // Workbox reports the waiting worker 200 ms after it installs, so show the tab until it reloads.
+  // Workbox reports the waiting worker 200 ms after it installs, and Chromium takes about
+  // a second to swap workers, so show the tab until it runs the new build.
   await expect(async () => {
-    const reloaded = page.waitForEvent('load', { timeout: 1000 });
-    await page
-      .evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-      .catch(() => {}); // the reload can cut it short
-    await reloaded;
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    );
+    expect(await build(page)).toBe('v2');
   }).toPass({ timeout: 15_000 });
   await todayShows(page, meal);
-  expect(await build(page)).toBe('v2');
 
   await context.setOffline(true);
   await page.reload();
