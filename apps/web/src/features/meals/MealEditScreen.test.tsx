@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useLocation } from 'wouter';
+import { mergePackages } from '@oct/shared';
 import type {
   MealInput,
   PreviousDishesInput,
@@ -1470,7 +1471,10 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     confidence: 0.8,
     drink: true,
   };
-  async function open(waterEnabled: boolean) {
+  async function open(
+    waterEnabled: boolean,
+    dishes: Parameters<typeof MealEditScreen>[0]['dishes'] = [buckwheat, latte],
+  ) {
     const onSave = vi.fn(
       async (input: MealInput, photo?: Blob, drinks?: unknown[]) =>
         void [input, photo, drinks],
@@ -1479,7 +1483,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       <I18nProvider>
         <ToastProvider>
           <MealEditScreen
-            dishes={[buckwheat, latte]}
+            dishes={dishes}
             photoId="p1"
             units="metric"
             onSave={onSave}
@@ -1532,6 +1536,45 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       expect.objectContaining({
         ml: 300,
         photo: expect.objectContaining({ name: 'Latte', kcal: 150 }),
+      }),
+    ]);
+  });
+
+  it('OCT-597: a bottle found by its barcode goes to drinks', async () => {
+    const [juice] = mergePackages(
+      [],
+      [
+        {
+          code: '4006381333931',
+          result: {
+            product: {
+              code: '4006381333931',
+              name: 'Orange juice',
+              brand: null,
+              kcal100: 45,
+              protein100: 0.7,
+              fat100: 0.2,
+              carbs100: 10,
+              per: 'ml',
+              servingG: 500,
+              servingText: '500 ml',
+            },
+            from: 'off',
+            off: 'found',
+          },
+        },
+      ],
+    );
+    const save = await open(true, [buckwheat, juice!]);
+    expect(
+      screen.getByRole('button', { name: 'Drink. Save as food' }),
+    ).toBeTruthy();
+    const { input, drinks } = await save();
+    expect(input.items.map((i) => i.name)).toEqual(['Buckwheat']);
+    expect(drinks).toEqual([
+      expect.objectContaining({
+        ml: 500,
+        photo: expect.objectContaining({ name: 'Orange juice' }),
       }),
     ]);
   });
