@@ -7,5 +7,9 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["**/*.ts", "../playwright.config.ts", "../playwright.readme.config.ts"]
+  "include": [
+    "**/*.ts",
+    "../playwright.config.ts",
+    "../playwright.readme.config.ts"
+  ]
 }
