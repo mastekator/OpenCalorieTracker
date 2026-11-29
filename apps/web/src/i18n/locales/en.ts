@@ -2375,6 +2375,7 @@ export const en = {
     day_empty_past: 'No entries that day',
     logged: '+{amount} · {name}',
     logged_kcal: '+{amount} · {name} · {kcal}\u00a0kcal',
+    log_failed: 'Couldn’t save the drink. Try again',
     undo: 'Undo',
     drinks: 'Drinks',
     until: 'until {time}',

@@ -40,7 +40,11 @@ export function WaterGoalSheet({
   const [text, setText] = useState(manual ? shown(goalMl) : '');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const ml = amountMl(text, units, WATER_GOAL_ML);
+  // The rounded fl oz shown back unchanged keeps the exact ml: 67.6 fl oz is not 1999 ml (OCT-573).
+  const ml =
+    text.trim() === shown(goalMl)
+      ? goalMl
+      : amountMl(text, units, WATER_GOAL_ML);
   const range = t('water.range', {
     min: volume(WATER_GOAL_ML.min),
     max: volume(WATER_GOAL_ML.max),

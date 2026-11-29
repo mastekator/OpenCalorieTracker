@@ -1943,6 +1943,9 @@ export function MealEditRoute() {
   const products = useProducts();
   const { t, num } = useT();
   const toast = useToast();
+  const written = useRef<{ lost?: boolean; drinks: Map<string, string> }>({
+    drinks: new Map(),
+  });
   if (!state && photoId)
     return <Redirect to={`${MEAL_NEW_PATH}?${search}`} replace />;
   // Read once on open: hints are matched then (the local copy answers within a frame).
@@ -1994,17 +1997,26 @@ export function MealEditRoute() {
       onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
       waterEnabled={settings?.waterEnabled ?? false}
       onSave={async (input, photo, drinks = []) => {
+        const meal = input.items.length > 0;
+        // A retry after a failed step writes only what is not stored yet (OCT-573).
+        const done = written.current;
+        if (meal && done.lost === undefined)
+          done.lost = (await createMeal(db, input, photo)) === 'noPhoto';
+        const lost = done.lost === true;
         const ids: string[] = [];
-        for (const d of drinks)
-          ids.push(
-            await createDrinkEntry(db, {
+        for (const [i, d] of drinks.entries()) {
+          const key = `${i}:${JSON.stringify(d)}`;
+          let id = done.drinks.get(key);
+          if (!id) {
+            id = await createDrinkEntry(db, {
               ...d,
               date: input.localDate,
               takenAt: input.eatenAt,
-            }),
-          );
-        const meal = input.items.length > 0;
-        const lost = meal && (await createMeal(db, input, photo)) === 'noPhoto';
+            });
+            done.drinks.set(key, id);
+          }
+          ids.push(id);
+        }
         // A new meal only: an edit of a saved one says nothing (AC-4.5).
         const names = input.items.filter(remembers).map((i) => i.name);
         if (date) navigate(`/diary/${date}`, { replace: true });
