@@ -102,7 +102,13 @@ export function DiaryDay({
           </div>
           <div className="diary__list">
             {meals.length || drinkRow.length ? (
-              <List title={t('diary.count', { count: meals.length })}>
+              <List
+                title={
+                  meals.length
+                    ? t('diary.count', { count: meals.length })
+                    : t('today.meals')
+                }
+              >
                 {withDrinks(
                   meals.map((meal) => (
                     <MealRow
@@ -173,11 +179,16 @@ function WaterLine({
 }) {
   const { t } = useT();
   const volume = useVolume(units);
+  // «750 of 2 500 ml»: the unit once, after the goal; the last NBSP, as ru groups digits with one too.
+  const shown = volume(ml);
   return (
     <button type="button" className="day-total__water" onClick={onOpen}>
       <Droplet aria-hidden="true" />
       <span>
-        {t('water.diary_line', { ml: volume(ml), goal: volume(goalMl) })}
+        {t('water.diary_line', {
+          ml: shown.slice(0, shown.lastIndexOf('\u00a0')),
+          goal: volume(goalMl),
+        })}
       </span>
       <ChevronRight aria-hidden="true" />
     </button>
