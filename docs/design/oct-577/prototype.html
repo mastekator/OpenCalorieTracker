@@ -209,6 +209,7 @@ figure > .png { outline: 1px solid var(--color-separator); border-radius: var(--
 .input.bad { border-color: var(--color-danger); }
 .input span { flex: 1; min-width: 0; }
 .input .ph { color: var(--color-text-disabled); }
+.input .paste { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; font-weight: 600; }
 .err { margin: var(--space-2) 0 0 var(--space-4); font-size: var(--text-footnote-size); color: var(--color-danger); }
 .or { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--color-separator); }
@@ -437,7 +438,7 @@ const plusSheet = () => `<div class="scrim"></div><div class="sheet" role="dialo
   <li><a class="row" href="#">${I.fileIn}<span class="row__text"><span>${L('Импортировать рецепт', 'Import recipe')}</span><span class="row__desc">${L('По ссылке или из файла', 'From a link or a file')}</span></span></a></li></ul></div>`;
 
 const importScr = (o = {}) => `${nav(backTo(L('Кухня', 'Kitchen')), L('Импортировать рецепт', 'Import recipe'), '')}<div class="body">
-  <div><p class="cap">${L('По ссылке', 'From link')}</p><div class="input${o.bad ? ' bad' : ''}"><span class="${o.url ? 'ell' : 'ph'}">${o.url || L('Ссылка на рецепт', 'Recipe link')}</span>${o.url ? '' : `<button class="btn btn--tonal btn--sm">${I.paste}${L('Вставить', 'Paste')}</button>`}</div>
+  <div><p class="cap">${L('По ссылке', 'From link')}</p><div class="input${o.bad ? ' bad' : ''}"><span class="${o.url ? 'ell' : 'ph'}">${o.url || L('Ссылка на рецепт', 'Recipe link')}</span>${o.url ? '' : `<button class="plain paste">${I.paste}${L('Вставить', 'Paste')}</button>`}</div>
   ${o.bad ? `<p class="err" role="alert">${L('Это не ссылка на рецепт', 'This isn’t a recipe link')}</p>` : ''}</div>
   ${o.busy ? `<button class="btn btn--primary" aria-busy="true"><span class="spin" aria-hidden="true"></span>${L('Получаем рецепт…', 'Getting the recipe…')}</button>` : `<button class="btn btn--primary"${o.url && !o.bad ? '' : ' disabled'}>${L('Получить рецепт', 'Get recipe')}</button>`}
   ${o.failed ? hint('err', I.alert, L('Не удалось получить рецепт по ссылке. Попросите файл рецепта', 'Couldn’t get the recipe from this link. Ask for the recipe file')) : ''}
