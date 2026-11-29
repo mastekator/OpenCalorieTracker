@@ -122,16 +122,21 @@ export function drinkRoutes({ db }: AppDeps) {
       )
       .get(userId, clientId) as EntryRow | undefined;
 
-  /** The snapshot of a drink by key; a missing, deleted or another user's own drink → 404. */
+  /**
+   * The snapshot of a drink by key. An own drink, deleted too, takes the client's `snapshot`
+   * when sent (older clients send none); a missing or another user's own drink → 404.
+   */
   const snapshotOf = (
     userId: number,
     key: string,
     ml: number,
+    snapshot?: Omit<DrinkSnapshot, 'ml'>,
   ): DrinkSnapshot => {
     const builtin = BUILTIN_DRINKS.find((d) => d.key === key);
     if (builtin) return entryFrom(builtin, ml);
     const own = findDrink(userId, key.slice('custom:'.length));
-    if (!own || own.deleted) throw new ApiError(404, 'not_found');
+    if (!own) throw new ApiError(404, 'not_found');
+    if (snapshot) return { ...snapshot, ml };
     return entryFrom(
       {
         name: own.name,
@@ -241,7 +246,7 @@ export function drinkRoutes({ db }: AppDeps) {
         checkDate(input.date);
         const snap: DrinkSnapshot =
           'drinkKey' in input
-            ? snapshotOf(userId, input.drinkKey, input.ml)
+            ? snapshotOf(userId, input.drinkKey, input.ml, input.snapshot)
             : { ...input.photo, ml: input.ml };
         db.transaction(() =>
           db

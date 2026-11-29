@@ -515,12 +515,17 @@ export function createDrinkEntry(
     else {
       const source = await drinkSource(tx, body.drinkKey);
       if (!source) throw new Error(`unknown drink ${body.drinkKey}`);
+      const { ml, ...snapshot } = entryFrom(source, body.ml);
       entry = {
-        ...entryFrom(source, body.ml),
+        ...snapshot,
         ...base,
+        ml,
         drinkKey: body.drinkKey,
         deleted: false,
       };
+      // The server keeps what was logged here, even if the drink changes before the send.
+      if (snapshot.name !== undefined)
+        body.snapshot = { ...snapshot, name: snapshot.name };
     }
     await tx.objectStore('drinkEntries').put(entry);
     await tx
