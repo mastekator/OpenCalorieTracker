@@ -718,7 +718,8 @@ export function MealEditScreen({
               original: {
                 name: r.original.name,
                 grams,
-                ...unitOf(unit),
+                // A drink stays in ml; only the numbers come from last time (OCT-593).
+                ...unitOf(r.drink === true ? r.original.unit : unit),
                 kcal,
                 proteinG,
                 fatG,

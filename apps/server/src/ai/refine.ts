@@ -24,7 +24,7 @@ import {
 import { DRINK_RULE, modelUnit, sanitizeDish, UNIT_RULE } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 6;
+export const REFINE_PROMPT_VERSION = 7;
 export const REFINE_TIMEOUT_MS = 60_000;
 
 export interface RefineInput {
