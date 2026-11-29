@@ -700,7 +700,7 @@ const edibleRu = {
       options: edibleQuestion.questions[0]!.options.map((o) => ({
         ...o,
         name: 'Саподилла',
-        label: o.label.replace('%', ' %'),
+        label: o.label.replaceAll('%', ' %'),
       })),
     },
   ],
