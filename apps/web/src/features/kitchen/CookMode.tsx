@@ -124,7 +124,7 @@ export function CookScreen({ id }: { id: string }) {
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
-            void logPortion(db, item, when).then(
+            void logPortion(db, item, when, recipe.photoId).then(
               () => {
                 toast({
                   text: t('portion.logged', {
