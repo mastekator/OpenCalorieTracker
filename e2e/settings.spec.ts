@@ -28,6 +28,13 @@ async function screenShows(page: Page, errors: Error[]) {
   expect(errors).toEqual([]);
 }
 
+/** In-app navigation, as a tap does: a page.goto cuts running fetches short, and WebKit reports those. */
+const openInApp = (page: Page, to: string) =>
+  page.evaluate((to) => {
+    history.pushState(null, '', to);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, to);
+
 function collectErrors(page: Page) {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
@@ -37,12 +44,8 @@ function collectErrors(page: Page) {
 test('every settings screen opens without an error', async ({ page }) => {
   const errors = collectErrors(page);
   await signIn(page);
-  // In-app navigation, as a tap does: a page.goto would cut the running sync short.
   for (const route of ROUTES) {
-    await page.evaluate((to) => {
-      history.pushState(null, '', to);
-      dispatchEvent(new PopStateEvent('popstate'));
-    }, route);
+    await openInApp(page, route);
     await expect(page).toHaveURL(route);
     await screenShows(page, errors);
   }
@@ -75,7 +78,7 @@ test('integrations open over an old cached summary', async ({ page }) => {
   });
   // The cached summary is all there is until the server answers.
   await page.route('**/api/integrations', (r) => r.abort());
-  await page.goto('/settings/integrations');
+  await openInApp(page, '/settings/integrations');
   await expect(
     page.getByRole('heading', { name: 'Integrations' }),
   ).toBeVisible();
