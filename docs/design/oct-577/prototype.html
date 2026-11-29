@@ -108,7 +108,7 @@ svg { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
 /* Hints */
 .hint { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2);
   font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text); }
-.hint > svg { margin-top: 2px; color: var(--color-text-secondary); }
+.hint > svg { height: 1lh; color: var(--color-text-secondary); } /* icon box = one text line: centred on single-line hints, top line on multi-line */
 .hint--warn { background: var(--color-warning-soft); }
 .hint--warn > svg { color: var(--color-warning); }
 .hint--err { background: var(--color-danger-soft); }
