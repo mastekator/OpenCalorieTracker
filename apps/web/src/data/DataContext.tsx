@@ -28,6 +28,7 @@ import {
 import { z } from 'zod';
 import { api, ApiError } from '../api/client';
 import { applyTheme, savedTheme } from '../app/theme';
+import { updateApplied } from '../app/updater';
 import { useT } from '../i18n';
 import { useOnline } from '../ui/OfflineBar/OfflineBar';
 import { useToast } from '../ui/Toast/Toast';
@@ -80,8 +81,11 @@ export function DataProvider({
       if (closed) return; // unmounted meanwhile: the cleanup closed it
       setDb(d);
       // Send the queue when the app comes back (ADR-0011 §4); the network coming back is below.
+      // Not while a new version takes over: its reload sends the queue (updateApplied).
       const onVisible = () =>
-        document.visibilityState === 'visible' && void flush(d).catch(() => {});
+        document.visibilityState === 'visible' &&
+        !updateApplied() &&
+        void flush(d).catch(() => {});
       document.addEventListener('visibilitychange', onVisible);
       unlisten = () =>
         document.removeEventListener('visibilitychange', onVisible);
