@@ -409,9 +409,11 @@ export function SecretSheet({
   onClose: () => void;
 }) {
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
+  // Which secret was copied, not a flag reset by an effect: a late effect
+  // could clear a copy that had already finished.
+  const [copiedSecret, setCopiedSecret] = useState<string | null>(null);
+  const copied = secret !== null && copiedSecret === secret;
   const [asking, setAsking] = useState(false);
-  useEffect(() => setCopied(false), [secret]);
   const done = () => (copied ? onClose() : setAsking(true));
   return (
     <>
@@ -427,7 +429,7 @@ export function SecretSheet({
                 // No clipboard (webview, http): the token stays selectable by hand.
                 secret &&
                 navigator.clipboard?.writeText(secret).then(
-                  () => setCopied(true),
+                  () => setCopiedSecret(secret),
                   () => {},
                 )
               }
