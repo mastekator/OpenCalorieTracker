@@ -210,6 +210,22 @@ describe('IntegrationsScreen (OCT-313 §4)', () => {
     await wrap(<IntegrationsScreen />);
     expect(await screen.findByText('Turned off by your admin')).toBeTruthy();
   });
+
+  it('a summary cached by an older version is ignored, not read (OCT-581)', async () => {
+    offline();
+    await seed(true);
+    const db = await openUserDb(user.id);
+    await db.put(
+      'kv',
+      // An old shape the kv type no longer allows.
+      { barcode: { enabled: true, blocked: true } } as never,
+      'integrations',
+    );
+    db.close();
+    await wrap(<IntegrationsScreen />);
+    expect(await screen.findByText('On')).toBeTruthy();
+    expect(screen.queryByText('Turned off by your admin')).toBeNull();
+  });
 });
 
 describe('BarcodeIntegrationScreen', () => {
