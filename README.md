@@ -8,17 +8,40 @@
 
 Take a photo of your plate. A vision model of your choice lists the dishes with grams, kcal, protein, fat and carbs. Fix what's off, save it to your diary. No AI? Type it in. Works offline too: the diary, edits, weight, recipes and your own foods keep working and sync when you're back online. Photo recognition and barcode lookup need a connection.
 
+## How it works
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/steps-dark.png">
-  <img alt="Three steps. Snap: photo of a plate. Check: buckwheat 180 g, chicken breast 120 g, tomato salad 150 g. Save: 1,240 of 2,100 kcal today." src="docs/assets/readme/steps-light.png">
+  <img alt="Three phone screens. Snap: the photo of crepes and a salad is being recognized. Check: crepes with salmon 320 g, 640 kcal, vegetable salad 180 g, 110 kcal, ready to fix and save. Save: Today shows dinner 750 kcal and 494 kcal left." src="docs/assets/readme/steps-light.png">
 </picture>
 
-## Screens
+<details>
+<summary>More screenshots: tablet, desktop and phone</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/screens-dark.png">
-  <img alt="App screens: Today with what's left of the goal; recognized dishes with grams to check; the week with calories by day." src="docs/assets/readme/screens-light.png">
+  <img alt="The app on a tablet, a desktop and a phone: the week with calories by day and what's left of the weekly goal; Today with kcal left, protein, fat and carbs, meals and weight." src="docs/assets/readme/screens-light.png">
 </picture>
+
+</details>
+
+## Run it in one command
+
+```sh
+mkdir opencalorietracker && cd opencalorietracker && curl -fsSLO https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/docker-compose.yml && curl -fsSL -o .env https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/.env.example && docker compose up -d
+```
+
+Open http://localhost:3000 on the same machine and create the admin account with the setup code from `docker compose logs opencalorietracker | grep "Setup code"`. Connect an AI provider in Settings → AI provider, or skip it and type food in. On a server, with your own domain and HTTPS: [Installation](docs/SELF_HOSTING.md#installation). Images for amd64 and arm64: home server, NAS, Raspberry Pi or VPS.
+
+## Why it's different
+
+- **For a household.** Each person has their own diary and goal. Invite links, passwords or passkeys.
+- **Your server, no telemetry.** No analytics, no account in someone else's cloud.
+- **AI set up in the app.** Pick a provider and model in Settings and check models on test photos, or let each person use their own key. No AI? Everything works by hand.
+- **Plays with your tools.** REST API, webhooks, an MCP server for AI assistants, CSV import from other trackers, full export.
+- **More than a photo log.** Recipes and your kitchen, water and drinks, barcodes, weight, streaks and awards.
+- **Offline-first.** If a meal was changed on two devices, you choose which version to keep.
+- **English and Russian**, metric and US units.
 
 ## Where your data lives
 
@@ -47,18 +70,6 @@ On the free tier of Google Gemini, Google may use your requests to improve its p
 | Offline-first: the diary works without a network   | AI or barcode lookup offline       |
 
 Daily goals are approximate. Talk to a doctor or dietitian about your nutrition.
-
-## Run it
-
-```sh
-curl -O https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/docker-compose.yml
-curl -o .env https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/.env.example
-# edit .env: PUBLIC_URL
-docker compose up -d
-docker compose logs opencalorietracker | grep "Setup code"
-```
-
-Open `PUBLIC_URL` and create the admin account with that code. Then connect an AI provider, if you want one, in Settings → AI provider. Put it behind a reverse proxy with HTTPS. Runs on a home server, NAS, Raspberry Pi or VPS. Step by step, with HTTPS, AI, updates and backups: [Installation](docs/SELF_HOSTING.md#installation).
 
 ## Questions
 
