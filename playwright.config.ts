@@ -8,6 +8,8 @@ const DATA_DIR = resolve('.e2e-data');
 
 export default defineConfig({
   testDir: 'e2e',
+  // README screenshots run only through playwright.readme.config.ts.
+  testIgnore: 'readme/**',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
