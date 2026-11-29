@@ -549,7 +549,20 @@ describe('POST /api/imports/:id/commit', () => {
       meal('2026-01-11', '2026-01-11T07:00:00.000Z', 333.33),
     ])
       expect((await t.call('POST', '/meals', m)).status).toBe(201);
+    // Drink keys of the export do not break the import, which carries meals only.
+    expect(
+      (
+        await t.call('POST', '/drink-entries', {
+          clientId: randomUUID(),
+          date: '2026-01-10',
+          takenAt: '2026-01-10T10:00:00.000Z',
+          drinkKey: 'juice',
+          ml: 200,
+        })
+      ).status,
+    ).toBe(201);
     const file = await (await t.call('GET', '/export?format=json')).text();
+    expect(file).toContain('"drinkEntries":[{');
 
     const other = await t.addUser('b@example.com');
     const draft = (await (await t.upload('oct', file, other)).json()) as {

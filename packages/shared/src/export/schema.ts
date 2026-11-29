@@ -6,6 +6,12 @@ import {
   mealTypeSchema,
 } from '../meals.js';
 import { illustrationIdSchema } from '../illustrations/dictionary.js';
+import {
+  builtinDrinkKeySchema,
+  drinkInputSchema,
+  drinkKeySchema,
+  waterGoalSchema,
+} from '../drinks/drinks.js';
 import { manualNormSchema, profileSchema } from '../norm/schemas.js';
 import { localeSchema, themeSchema } from '../settings.js';
 import { unitSchema, unitsSchema } from '../units.js';
@@ -50,6 +56,26 @@ export const octExportMealSchema = z.object({
 });
 export type OctExportMeal = z.infer<typeof octExportMealSchema>;
 
+/** A drink entry as stored (ADR-0028 §1): kcal and macros of the whole entry. */
+export const octExportDrinkEntrySchema = z.object({
+  clientId: z.string().min(1),
+  date: z.iso.date(),
+  takenAt: z.iso.datetime({ offset: true }),
+  /** Null for a drink from a photo. */
+  drinkKey: drinkKeySchema.nullable(),
+  /** Snapshot name; absent for a built-in drink, which is named by its key. */
+  name: z.string().min(1).optional(),
+  illustration: illustrationIdSchema,
+  ml: z.number().int(),
+  countsWater: z.boolean(),
+  // A photo drink may hold up to 20000 kcal, more than a dish.
+  kcal: z.number().min(0),
+  proteinG: z.number().min(0),
+  fatG: z.number().min(0),
+  carbsG: z.number().min(0),
+});
+export type OctExportDrinkEntry = z.infer<typeof octExportDrinkEntrySchema>;
+
 export const octExportSchema = z.object({
   format: z.literal('oct-export'),
   version: z.number().int().min(1).max(OCT_EXPORT_VERSION),
@@ -67,9 +93,23 @@ export const octExportSchema = z.object({
     theme: themeSchema,
     units: unitsSchema,
     offEnabled: z.boolean(),
+    waterEnabled: z.boolean().optional(),
+    /** Built-in drinks the user hid. */
+    hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
   }),
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
+  drinkEntries: z.array(octExportDrinkEntrySchema).optional(),
+  /** The user's own drinks, whole; `key` is what `drinkEntries[].drinkKey` holds. */
+  drinks: z
+    .array(
+      drinkInputSchema.extend({ key: z.string().regex(/^custom:[1-9]\d*$/) }),
+    )
+    .optional(),
+  /** Goal history, whole: the goal of day D is the latest `fromDate <= D`. */
+  waterGoals: z
+    .array(z.object({ fromDate: z.iso.date(), goalMl: waterGoalSchema }))
+    .optional(),
 });
 export type OctExport = z.infer<typeof octExportSchema>;
 
@@ -90,6 +130,18 @@ export const MEALS_CSV_HEADER = [
 ] as const;
 
 export const WEIGHINGS_CSV_HEADER = ['date', 'weight_kg'] as const;
+
+/** `drinks.csv`: one row per drink entry; `drink` is the name, or the key of a built-in drink. */
+export const DRINKS_CSV_HEADER = [
+  'date',
+  'time',
+  'drink',
+  'ml',
+  'kcal',
+  'protein_g',
+  'fat_g',
+  'carbs_g',
+] as const;
 
 export const exportFormatSchema = z.enum(['json', 'csv']);
 export type ExportFormat = z.infer<typeof exportFormatSchema>;
