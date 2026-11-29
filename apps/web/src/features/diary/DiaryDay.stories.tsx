@@ -152,5 +152,13 @@ export const WaterDesktopDark: Story = {
 export const OnlyDrinks: Story = {
   args: { meals: [], drinks: DRINKS, water: WATER },
 };
+export const OnlyDrinksDark: Story = {
+  ...OnlyDrinks,
+  globals: { theme: 'dark' },
+};
+export const OnlyDrinksRussian: Story = {
+  ...OnlyDrinks,
+  globals: { locale: 'ru' },
+};
 /** Module off: no rows, the juice kcal stay in the total. */
 export const WaterOff: Story = { args: { drinks: DRINKS } };

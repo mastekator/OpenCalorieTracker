@@ -255,11 +255,16 @@ const drinkEntry = (
 });
 
 /** Settings, water goals and the day's drink entries in the local copy. */
-async function seedWater(waterEnabled: boolean, entries: DrinkEntry[]) {
+async function seedWater(
+  waterEnabled: boolean,
+  entries: DrinkEntry[],
+  { units = 'metric', locale = 'en' }: Partial<AccountSettings> = {},
+) {
+  localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   const db = await openUserDb(USER.id);
   await db.put(
     'kv',
-    { units: 'metric', locale: 'en', waterEnabled } as AccountSettings,
+    { units, locale, waterEnabled } as AccountSettings,
     'settings',
   );
   await db.put('waterGoals', { fromDate: addDays(today, -30), goalMl: 2500 });
@@ -285,12 +290,43 @@ describe('DiaryScreen water (OCT-147 4.3–4.4)', () => {
     await seedWater(true, ENTRIES);
     setup(`/diary/${yesterday}`);
     const line = await screen.findByRole('button', {
-      name: 'Water: 250\u00a0ml of 2,500\u00a0ml',
+      name: 'Water: 250 of 2,500\u00a0ml',
     });
     fireEvent.click(line);
     const sheet = await screen.findByRole('dialog', { name: /^Water on / });
     expect(sheet.textContent).toContain('Juice');
   });
+
+  it.each([
+    ['en', 'metric', 'Water: 250 of 2,500\u00a0ml'],
+    ['en', 'us', 'Water: 8.5 of 84.5\u00a0fl oz'],
+    ['ru', 'metric', 'Вода: 250 из 2\u00a0500\u00a0мл'],
+    ['ru', 'us', 'Вода: 8,5 из 84,5\u00a0fl oz'],
+  ] as const)(
+    'the water line names the unit once (%s, %s)',
+    async (locale, units, line) => {
+      await seedWater(true, ENTRIES, { locale, units });
+      setup(`/diary/${yesterday}`);
+      const button = await screen.findByRole('button', {
+        name: /^(Water|Вода):/,
+      });
+      expect(button.textContent).toBe(line);
+    },
+  );
+
+  it.each([
+    ['en', 'Meals'],
+    ['ru', 'Приёмы пищи'],
+  ] as const)(
+    'a day with only drinks titles the list without «0» (%s)',
+    async (locale, title) => {
+      await seedWater(true, ENTRIES, { locale });
+      setup(`/diary/${yesterday}`);
+      await screen.findByRole('button', { name: /^(Drinks|Напитки)/ });
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.queryByText(/^0 /)).toBeNull();
+    },
+  );
 
   it('«Drinks» stands by the last kcal drink among the meals, without 0 kcal ones, and opens', async () => {
     await seedWater(true, ENTRIES);
