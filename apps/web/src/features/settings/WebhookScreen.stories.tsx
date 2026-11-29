@@ -71,7 +71,7 @@ const serve =
       if (url.endsWith('/secret'))
         return Response.json({
           ...hook,
-          secret: 'whsec_Q2xhdWRlIG1hZGUgdGhpcyBzZWNyZXQgZm9yIGEgc3Rvcnk',
+          secret: 'whsec_story-example-not-a-real-secret',
         });
       if (url.startsWith('/api/webhooks')) return Response.json([hook]);
       return new Response(null, { status: 204 });
