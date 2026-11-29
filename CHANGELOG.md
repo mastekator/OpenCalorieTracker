@@ -4,6 +4,47 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.5.0 — 2026-11-29
+
+Your own AI, water and drinks, streaks and awards, and a sturdier offline start.
+
+### AI per user
+
+- Settings → AI: choose the AI source for yourself — the server's AI or your own API key; the admin can turn own keys off (`ALLOW_USER_AI_KEYS`), which deletes the saved keys
+- New `chatgpt` provider: the admin can use a ChatGPT subscription instead of an API key (sign in on the AI provider screen)
+- AI data consent before the first AI use on every entry point, with revoke in settings; a device switch turns AI off on this device, and photos then open manual entry
+- AI error messages say whose AI failed: your key or the server's
+
+### Water and drinks
+
+- Water card on Today with a glass that fills up, and a drinks row: one tap logs a drink, with undo
+- Hold or right-click a drink for other amounts; «Water today» sheet with delete and undo
+- Own drinks, hidden built-ins and a water goal in the profile (manual or reset to the reference, with a disclaimer)
+- Drinks from a photo: recognition marks drinks, a Drink / Food chip, saved as drink entries
+- Drink kcal count in Today, diary, week, the public API, MCP and `day.closed`; drinks and water lines in the day diary; drinks in the data export
+
+### Streaks and awards
+
+- A streak of logged days with freezes and a week trail, on Week and on its own screen with the rules
+- Month challenges and a 12-month activity map
+- Awards with medals, an «All awards» screen and a banner for a new award
+- Water and streaks can each be turned off in settings
+
+### Offline
+
+- The app starts from the local copy without waiting for the server, so a slow or hanging network no longer leaves it on the loading screen
+- An offline photo is queued even where the browser can't store it as a file (Safari private mode)
+- Playwright end-to-end tests for offline use, a cold start without network, a bad network and a service worker update run on every PR
+
+### Security
+
+- Own AI addresses are refused when the lookup fails and in 100.64.0.0/10
+- Code of conduct, security policy (private vulnerability reporting) and accessibility statement
+
+### Upgrade from 0.4.1
+
+Set `image: ghcr.io/mastekator/opencalorietracker:0.5.0` in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Database migrations run on start. New optional variable: `ALLOW_USER_AI_KEYS` (see `.env.example`).
+
 ## 0.4.1 — 2026-11-27
 
 Fix for Google Gemini after 0.4.0.
