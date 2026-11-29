@@ -290,7 +290,9 @@ export function useAiStatus(ask = true) {
   const online = useOnline();
   const stored = useLocal(
     'aiStatus',
-    (d) => d.get('kv', 'aiStatus') as Promise<AiStatus | undefined>,
+    // Cached by an older version: an old shape counts as none (OCT-581).
+    (d) =>
+      d.get('kv', 'aiStatus').then((v) => aiStatusSchema.safeParse(v).data),
   );
   // null: the request failed.
   const [fresh, setFresh] = useState<AiStatus | null>();
@@ -337,7 +339,11 @@ export function useIntegrations() {
   const online = useOnline();
   const stored = useLocal(
     'integrations',
-    (d) => d.get('kv', 'integrations') as Promise<Integrations | undefined>,
+    // Cached by an older version: fields added since would be missing (OCT-581).
+    (d) =>
+      d
+        .get('kv', 'integrations')
+        .then((v) => integrationsSchema.safeParse(v).data),
   );
   // Only for when kv can't be written; otherwise `stored` follows every refresh.
   const [fresh, setFresh] = useState<Integrations>();
