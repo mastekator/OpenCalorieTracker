@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.5.1 — 2026-11-29
+
+Fixes for a crash in Settings → Integrations after 0.5.0.
+
+- Settings → Integrations no longer shows a white screen on devices that ran older versions: the integrations summary and the AI status kept in the local copy are checked when read, and a copy in an older shape is ignored until the server answers
+- A screen that fails now shows an error screen instead of a white page: the header and tab bar stay, with «Try again», «Go to Today» and copyable details for a bug report; your data and offline queue are untouched
+- Streak legend swatches have the same size; the «Edit ›» chevron in the weight chart tip has room
+- End-to-end tests open every settings screen in Chromium and WebKit
+
+### Upgrade from 0.5.0
+
+Set `image: ghcr.io/mastekator/opencalorietracker:0.5.1` in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. No database migrations; nothing else is required.
+
 ## 0.5.0 — 2026-11-29
 
 Your own AI, water and drinks, streaks and awards, and a sturdier offline start.
