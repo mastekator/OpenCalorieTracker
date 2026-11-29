@@ -65,6 +65,13 @@ export const QuarterDark: Story = { globals: dark };
 /** A weighing picked: line, ring, tip. */
 export const Picked: Story = { args: { selected: POINTS[20]!.date } };
 export const PickedDark: Story = { ...Picked, globals: dark };
+/** The last weighing: the tip sits at the right edge, its padding and chevron intact. */
+export const PickedLast: Story = { args: { selected: POINTS.at(-1)!.date } };
+export const PickedLastDark: Story = { ...PickedLast, globals: dark };
+export const PickedLastRussian: Story = {
+  ...PickedLast,
+  globals: { locale: 'ru' },
+};
 /** The goal far below the data: the axis widens to it (AC-9.24). */
 export const FarGoal: Story = { args: { target: 65 } };
 export const NoGoal: Story = { args: { target: null } };

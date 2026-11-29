@@ -172,14 +172,13 @@
 .streak__w--frozen {
   background: var(--color-freeze-soft);
   color: var(--color-freeze);
-  outline: var(--streak-line-width) solid var(--color-freeze);
-  outline-offset: calc(-1 * var(--streak-line-width));
+  border: var(--streak-line-width) solid var(--color-freeze);
 }
 
 .streak__w--short {
   background: transparent;
-  outline: var(--streak-line-width) dashed var(--color-border-strong);
-  outline-offset: calc(-1 * var(--streak-line-width));
+  /* border, not outline: WebKit lays dashes out evenly and follows the radius only on a border */
+  border: var(--streak-line-width) dashed var(--color-border-strong);
 }
 
 .streak__w--current {
@@ -224,9 +223,11 @@
 }
 
 .streak__legend i {
-  width: var(--space-3);
-  height: var(--space-2);
-  border-radius: 2px;
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-3);
+  /* the week cell's radius, scaled to the swatch */
+  border-radius: calc(var(--radius-sm) / 2);
 }
 
 .streaks,
