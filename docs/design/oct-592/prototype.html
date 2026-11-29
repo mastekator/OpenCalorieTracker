@@ -202,12 +202,13 @@ table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, mono
 .srcline svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-accent); }
 /* menu list + manual sheet row */
 .mlist { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
-.mlist li { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); font-size: var(--text-body-size); }
+.mlist li { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding-block: var(--space-3); font-size: var(--text-body-size); }
+.mlist li > span { flex: 1; min-width: 0; }
 .mlist li + li { border-top: 1px solid var(--color-separator); }
 .mlist li > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
 .mlist li > svg.chev { margin-left: auto; color: var(--color-text-secondary); width: var(--icon-size-sm); }
 .mlist .new { font-weight: 600; }
-.mlist li span small { display: block; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.mlist li span small { display: block; margin-top: var(--space-1); font-weight: 400; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
 .input .ph { flex: 1; }
 .input > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-text-secondary); }
 .sec-l { margin: var(--space-2) 0 0; font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); }
@@ -355,7 +356,7 @@ const menuSheet = () => `${editUnder()}<div class="sheet" role="dialog" aria-mod
 // manual dish sheet (stand-in from OCT-587) with the «Just kcal» row
 const manualSheet = () => `${under()}<div class="sheet full" role="dialog" aria-modal="true" aria-labelledby="h-man">${sheetH(L('Блюдо вручную', 'Add dish manually'), 'h-man')}
   <label class="field"><span class="field__l">${L('Название · или поиск по базе', 'Name · or search the database')}</span><span class="input">${J.search}<span class="ph" style="margin-left:var(--space-2)">${L('Гречка, яблоко, творог…', 'Buckwheat, apple, cottage cheese…')}</span></span></label>
-  <ul class="mlist"><li class="new">${J.zap}<span>${L('Только ккал', 'Just kcal')}<small>${L('Без названия и граммов — например, в ресторане', 'No name or grams — e.g. eating out')}</small></span>${J.chev}</li></ul>
+  <ul class="mlist"><li class="new">${J.zap}<span>${L('Только ккал', 'Just kcal')}<small>${L('Без названия и граммов', 'No name or grams')}</small></span>${J.chev}</li></ul>
   <p class="sec-l">${L('Ранее', 'Earlier')}</p><ul class="mlist"><li><span>${L('Гречка', 'Buckwheat')}<small>${n(200)}${NB}${L('г', 'g')} · ${kc(250)}</small></span></li><li><span>${L('Творог 5%', 'Cottage cheese 5%')}<small>${n(180)}${NB}${L('г', 'g')} · ${kc(218)}</small></span></li></ul>${kbd()}</div>`;
 
 // copy sheets
@@ -429,7 +430,7 @@ function render592() {
     ['quick.mismatch', 'По БЖУ выходит ~{kcal}. Сохраним ваше число — проверьте, если ошиблись.', 'Macros add up to ~{kcal}. We’ll keep your number — check it if it’s a typo.'],
     ['quick.source / quick.delete', 'Источник: быстрая запись · Удалить запись', 'Source: quick entry · Delete entry'],
     ['meal.dish.quick', 'Быстрая запись', 'Quick entry'],
-    ['manual_dish.quick / quick_sub', 'Только ккал · Без названия и граммов — например, в ресторане', 'Just kcal · No name or grams — e.g. eating out'],
+    ['manual_dish.quick / quick_sub', 'Только ккал · Без названия и граммов', 'Just kcal · No name or grams'],
     ['meal.copy / copy_sub', 'Копировать в… · В другой день или приём пищи', 'Copy to… · To another day or meal'],
     ['copy.which_day / which_meal / other_day', 'В какой день · В какой приём · Другой день', 'Which day · Which meal · Other day'],
     ['copy.merge', 'В этот день уже есть {meal} — блюда добавятся к нему', 'This day already has {meal} — the dishes will be added to it'],
