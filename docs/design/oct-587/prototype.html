@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-587 · Product search by name</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<link rel="stylesheet" href="../oct-378/oct378.css">
+<style>
+/* Prototype-only page chrome. Screen parts use tokens only; new tokens: --step-mark-size. */
+:root { --step-mark-size: 24px; /* OCT-313: status mark of a recognition step */ }
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 86ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; min-height: 740px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--screen-gutter) var(--space-6); }
+.desk { width: 1040px; height: 720px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-scrim); display: grid; place-items: center; }
+.desk + figcaption, .desk ~ figcaption { width: 640px; }
+
+.nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--navbar-height); padding: var(--space-6) var(--space-2) 0; }
+.nav__title { font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); text-align: center; }
+.nav__l { justify-self: start; } .nav__r { justify-self: end; }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: none; color: var(--color-accent); }
+.ibtn svg, .btn svg { width: var(--icon-size); height: var(--icon-size); }
+.ibtn--soft { background: var(--color-surface-2); color: var(--color-text); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font: 600 var(--text-body-size) var(--font-sans); background: none; color: var(--color-accent); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); min-height: var(--control-height-lg); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: 36px; padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--danger { color: var(--color-danger); }
+.btn--wide { width: 100%; }
+.btn[disabled] { background: var(--color-surface-2); color: var(--color-text-disabled); }
+.foot { margin-top: auto; display: grid; gap: var(--space-2); }
+
+/* ---- photo (a drawn stand-in for the user's photo) ---- */
+.photo { position: relative; height: var(--photo-preview-height); border-radius: var(--radius-lg); overflow: hidden; background: var(--illo-tile); }
+.photo svg { width: 100%; height: 100%; display: block; }
+.photo--sm { height: calc(var(--photo-preview-height) * .6); }
+.photo__mark { position: absolute; border: 2px solid var(--color-accent); border-radius: var(--radius-sm); box-shadow: 0 0 0 999px rgb(0 0 0 / 0); }
+.thumb { flex: none; width: var(--thumb-size); height: var(--thumb-size); border-radius: var(--radius-md); overflow: hidden; background: var(--illo-tile); }
+.thumb svg { width: 100%; height: 100%; display: block; }
+
+/* ---- recognition steps (new: RecognitionSteps) ---- */
+.status { display: grid; gap: 2px; text-align: center; }
+.status__t { font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.status__s { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.steps { margin: 0; padding: var(--space-1) var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.step { display: grid; grid-template-columns: var(--step-mark-size) 1fr; column-gap: var(--space-3); align-items: center; min-height: var(--control-height-lg); padding: var(--space-2) 0; }
+.step + .step { border-top: 1px solid var(--color-separator); }
+.step__t { font: 500 var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.step__s { display: block; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.mark { display: grid; place-items: center; width: var(--step-mark-size); height: var(--step-mark-size); border-radius: var(--radius-full); box-sizing: border-box; }
+.mark svg { width: 14px; height: 14px; }
+.mark--wait { border: 2px solid var(--color-border-strong); }
+.mark--run { border: 2.5px solid var(--color-accent-soft); border-top-color: var(--color-accent); animation: spin 0.9s linear infinite; }
+.mark--done { background: var(--color-accent); color: var(--color-on-accent); }
+.mark--skip { background: var(--color-surface-2); color: var(--color-text-secondary); }
+.mark--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.step--skip .step__t, .step--wait .step__t { color: var(--color-text-secondary); }
+.step--run .step__t { font-weight: 600; }
+.step--warn .step__s { color: var(--color-warning); }
+.step--done .step__s b { color: var(--color-text); font-weight: 500; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mark--run { animation: none; border-color: var(--color-accent); border-style: dotted; } }
+
+/* ---- edit screen ---- */
+.head { display: flex; gap: var(--space-3); align-items: center; }
+.total { display: grid; }
+.total__k { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.total__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.macros { display: flex; gap: var(--space-3); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 36px; border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.cap { display: flex; gap: var(--space-2); margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.cap svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.list { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.dish { display: grid; gap: var(--space-1); padding: var(--space-3) 0; }
+.dish + .dish { border-top: 1px solid var(--color-separator); }
+.dish__1 { display: flex; justify-content: space-between; gap: var(--space-3); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.dish__1 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dish__2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.dish__3 { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-1); }
+.stepper { display: flex; align-items: center; gap: var(--space-2); }
+.stepper .ibtn { background: var(--color-surface-2); color: var(--color-text); }
+.stepper__v { display: grid; place-items: center; width: var(--stepper-value-width); height: var(--tap-min); box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  font: 600 var(--text-body-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; }
+.badge svg { width: 12px; height: 12px; }
+.badge--src { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--n { background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.badge--ok { background: var(--color-accent-soft); color: var(--color-accent); }
+.hint { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.hint--warn { background: var(--color-warning-soft); }
+.hint--n { background: var(--color-notice); }
+.hint__row { display: flex; gap: var(--space-2); align-items: flex-start; }
+.hint__row > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-accent); }
+.hint--warn .hint__row > svg { color: var(--color-warning); }
+.hint--n .hint__row > svg { color: var(--color-text-secondary); }
+.hint__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: calc(18px + var(--space-2)); }
+.inline-hint { margin: calc(-1 * var(--space-1)) 0 var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warning-soft);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.inline-hint .btn { margin-left: calc(-1 * var(--space-2)); }
+
+/* ---- sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 92%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.sheet__h .nav__title { grid-column: 2; }
+.sheet__h .nav__r { grid-column: 3; }
+.under { position: absolute; inset: 0; padding: 0 var(--screen-gutter); opacity: 1; }
+
+/* ---- form ---- */
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); }
+.field__l i { font-style: normal; font-weight: 400; }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-lg); padding: 0 var(--space-2) 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); font-variant-numeric: tabular-nums; }
+.input__v { flex: 1; min-width: 0; }
+.input__v.ph { color: var(--color-text-disabled); }
+.input__sfx { color: var(--color-text-secondary); padding-right: var(--space-2); }
+.input--mono .input__v { font-family: var(--font-numeric, var(--font-sans)); letter-spacing: .04em; }
+.field__h { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.field__h--warn { color: var(--color-warning); }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg2 span { display: grid; place-items: center; min-height: 36px; border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg2 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.sum { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.spin { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--color-accent-soft); border-top-color: var(--color-accent); animation: spin .9s linear infinite; }
+
+/* ---- source block in the dish sheet ---- */
+.src { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.src__h { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.src__h svg { width: 18px; height: 18px; color: var(--color-accent); }
+.src__l { color: var(--color-text-secondary); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); font-variant-numeric: tabular-nums; }
+.src a { color: var(--color-accent); font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap-min); }
+.src a svg { width: 14px; height: 14px; }
+
+/* ---- settings ---- */
+.cell-group { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.cell { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-2) 0; }
+.cell + .cell { border-top: 1px solid var(--color-separator); }
+.cell__m { flex: 1; display: grid; gap: 2px; }
+.cell__t { font-weight: 500; }
+.cell__s { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-accent); }
+.ico svg { width: 18px; height: 18px; }
+.sw { flex: none; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-surface); box-shadow: var(--shadow-toast); }
+.sw.on { background: var(--color-accent); }
+.sw.on::after { left: auto; right: 2px; }
+.sw.dis { background: var(--color-surface-2); }
+.sw.dis::after { background: var(--color-bg); box-shadow: none; }
+.statusline { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-subhead-size); font-weight: 600; }
+.statusline svg { width: 16px; height: 16px; }
+.st-ok { color: var(--color-accent); } .st-off { color: var(--color-text-secondary); } .st-lock { color: var(--color-text-secondary); }
+.kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.kv dt { color: var(--color-text-secondary); }
+.kv dd { margin: 0; }
+.note { margin: 0; padding: 0 var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.sec-h { margin: var(--space-2) 0 calc(-1 * var(--space-2)); padding: 0 var(--space-1); font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .02em; }
+.offline { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 32px; background: var(--color-notice); font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); }
+.offline svg { width: 14px; height: 14px; }
+.toast { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- desktop modal ---- */
+.modal { width: min(var(--modal-flow-max-width), 900px); height: 560px; display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr auto; border-radius: var(--radius-xl);
+  background: var(--color-bg); box-shadow: var(--shadow-sheet); overflow: hidden; }
+.modal__h { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--color-separator); }
+.modal__l { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border-right: 1px solid var(--color-separator); }
+.modal__l .photo { height: 180px; }
+.modal__r { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); overflow: hidden; }
+.modal__f { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--color-separator); }
+.dialog { width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+.dialog .foot { flex-direction: row; display: flex; justify-content: flex-end; }
+
+/* ---- OCT-380: amount switch in the dish card (reuses the OCT-160/OCT-333 portion sheet layout). Tokens only. ---- */
+.seg.modes { grid-template-columns: repeat(var(--n), 1fr); }
+.qty { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-4); }
+.qty .ibtn { width: var(--control-height-lg); height: var(--control-height-lg); background: var(--color-surface-2); color: var(--color-text); }
+.qty .ibtn[disabled] { color: var(--color-text-disabled); }
+.qv { display: flex; flex-direction: column; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.qv b { font-size: var(--text-large-title-size); line-height: var(--text-large-title-lh); font-weight: 700; letter-spacing: var(--tracking-tight); }
+.qv small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.chips { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); }
+.chip { border: 0; color: var(--color-text); display: grid; place-items: center; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0 var(--space-3); box-sizing: border-box; border-radius: var(--radius-full);
+  background: var(--color-surface-2); font: 600 var(--text-subhead-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--color-accent); color: var(--color-on-accent); }
+.res { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.res b { font-size: var(--text-headline-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.packline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.packline .btn { margin-right: calc(-1 * var(--space-2)); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.stepper__v.auto { width: auto; padding: 0 var(--space-3); white-space: nowrap; }
+.input.focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
+.input.bad { border-color: var(--color-danger); }
+.field__h--err { color: var(--color-danger); }
+
+/* ---- OCT-420: edible part (gross → edible). Tokens only, no new tokens. ---- */
+.edcap { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: var(--tap-min); margin: calc(-1 * var(--space-2)) 0; padding: 0; border: 0; background: none; text-align: left;
+  font: var(--text-footnote-size)/var(--text-footnote-lh) var(--font-sans); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.edcap > span { flex: 1; min-width: 0; }
+.edcap .l2 { display: block; }
+.edcap b { color: var(--color-text); font-weight: 600; }
+.edcap .s { color: var(--color-accent); font-weight: 600; white-space: nowrap; }
+.edcap .s.ai { color: var(--color-text-secondary); }
+.edcap > svg { flex: none; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.edcap--man { justify-content: space-between; }
+.edcap--man .btn { margin-right: calc(-1 * var(--space-2)); }
+.edline { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); font-variant-numeric: tabular-nums; }
+.edline__m { flex: 1; display: grid; gap: 2px; }
+.edline__m b { font-size: var(--text-headline-size); }
+.edline__m span { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.edline__m .s { color: var(--color-accent); font-weight: 600; }
+.edline__m .s.ai { color: var(--color-text-secondary); }
+.res small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 400; }
+/* AI question in the dish row (OCT-234 pattern) */
+.ask { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-1); }
+.ask-q { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-weight: 600; }
+.ask-q svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-accent); }
+.ask-c { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.achip { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: var(--tap-min); padding: var(--space-1) var(--space-3); box-sizing: border-box; border: 0;
+  border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text); font: 500 var(--text-subhead-size)/var(--text-subhead-lh) var(--font-sans); text-align: left; }
+.achip small { font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.achip.on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--color-accent); }
+.achip.on small { color: var(--color-accent); }
+.achip.other { background: transparent; color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.ask-l { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.dish.answered { margin: 0 calc(-1 * var(--space-4)); padding-left: var(--space-4); padding-right: var(--space-4); background: var(--color-accent-soft); }
+.list > .dish.answered:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.was { font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-decoration: line-through; }
+.rowsonly .list { margin-top: var(--space-4); }
+.tag { display: block; margin: var(--space-3) 0 0; font-size: var(--text-caption-size); font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .02em; }
+code { font-size: var(--text-caption-size); }
+
+/* ---- OCT-435: recipe ingredients by barcode and by photo. Tokens only, no new tokens. ---- */
+.phone { height: auto; }
+.rnav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--navbar-height); padding: var(--space-6) var(--space-2) 0; }
+.rnav .nav__title { font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); text-align: center; }
+.rnav > :last-child { justify-self: end; }
+.rnav .btn { color: var(--color-accent); background: none; }
+.grp { display: flex; justify-content: space-between; margin: 0 0 calc(-1 * var(--space-2)); padding: 0 var(--space-1); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.grp b { font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+/* IngredientRow as in the app + an optional caption line (share / source / edible part) */
+.irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding: var(--space-3) 0; }
+.irow + .irow, .irow + .addrow, .irow + .lim { border-top: 1px solid var(--color-separator); }
+.irow__m { display: grid; gap: 2px; min-height: var(--tap-min); align-content: center; }
+.irow__n { overflow-wrap: anywhere; }
+.irow__n .badge { margin-left: var(--space-1); vertical-align: 1px; }
+.irow__k, .irow__c { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.irow__c { display: flex; align-items: center; gap: var(--space-1); }
+.irow__c svg { width: 14px; height: 14px; color: var(--color-accent); }
+.irow__c b { color: var(--color-text); font-weight: 600; }
+.irow__c .s { color: var(--color-accent); font-weight: 600; }
+.irow__c .s.ai { color: var(--color-text-secondary); }
+.gbox { display: flex; align-items: center; gap: var(--space-1); min-width: 76px; height: var(--tap-min); box-sizing: border-box; padding: 0 var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-surface-2); font-variant-numeric: tabular-nums; justify-content: flex-end; }
+.gbox small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.irow--new { margin: 0 calc(-1 * var(--space-4)); padding-left: var(--space-4); padding-right: var(--space-4); background: var(--color-accent-soft); }
+.irow--new .gbox { background: var(--color-surface); }
+.irow--out .irow__n, .irow--out .gbox { color: var(--color-text-secondary); }
+.irow--out .gbox { text-decoration: line-through; }
+.addrow { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); color: var(--color-accent); font-weight: 500; }
+.addrow svg { width: var(--icon-size); height: var(--icon-size); }
+.lim { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.lim svg { width: 18px; height: 18px; flex: none; }
+/* «+ Ingredient» sheet rows */
+.plist { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.prow { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-2) 0; }
+.prow + .prow { border-top: 1px solid var(--color-separator); }
+.prow > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+.prow__m { flex: 1; display: grid; gap: 2px; }
+.prow__t { font-weight: 500; }
+.prow__t.acc { color: var(--color-accent); }
+.prow__s { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.prow--off > svg { color: var(--color-text-secondary); }
+.prow--off .prow__t { color: var(--color-text-secondary); }
+.plist-h { display: flex; align-items: center; gap: var(--space-1); margin-bottom: calc(-1 * var(--space-2)); padding: 0 var(--space-1); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.plist-h svg { width: 14px; height: 14px; }
+.pnote { margin: calc(-1 * var(--space-2)) 0 0; padding: 0 var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.search { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text-disabled); }
+.search svg { width: 18px; height: 18px; }
+/* photo strip in the review sheet */
+.shots { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.shots__t { min-width: 150px; }
+.shot { position: relative; width: 56px; height: 56px; border-radius: var(--radius-md); overflow: hidden; background: var(--illo-tile); }
+.shot svg { width: 100%; height: 100%; display: block; }
+.shot i { position: absolute; left: 4px; bottom: 4px; min-width: 18px; height: 18px; border-radius: var(--radius-full); background: var(--color-scrim); color: var(--color-on-accent);
+  font: 600 var(--text-caption-size)/18px var(--font-sans); font-style: normal; text-align: center; }
+.shot--add { display: grid; place-items: center; background: var(--color-accent-soft); color: var(--color-accent); border: 0; }
+.shot--add svg { width: var(--icon-size); height: var(--icon-size); }
+.shot--run { display: grid; place-items: center; }
+.shot--run .spin { position: absolute; }
+.shots__t { flex: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.sep { margin: 0 calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--color-separator); background: var(--color-bg);
+  font-size: var(--text-caption-size); font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .02em; }
+.list > .sep:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.sticky { position: sticky; bottom: 0; display: grid; gap: var(--space-2); margin: auto calc(-1 * var(--screen-gutter)) calc(-1 * var(--space-6)); padding: var(--space-3) var(--screen-gutter) var(--space-8);
+  background: var(--color-bg); border-top: 1px solid var(--color-separator); }
+.sticky .row2 .btn { width: 100%; }
+.state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-2) var(--space-6); text-align: center; }
+.state__art { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); border-radius: var(--radius-full); background: var(--color-accent-soft);
+  display: grid; place-items: center; color: var(--color-accent); margin-bottom: var(--space-2); }
+.state__art svg { width: 28px; height: 28px; }
+.state__art--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.state__title { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.state__body { margin: 0 0 var(--space-4); max-width: 34ch; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.state .btn { width: 100%; }
+.mini { display: flex; align-items: center; gap: var(--space-3); }
+.mini .photo { flex: none; width: 96px; height: 72px; border-radius: var(--radius-md); }
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: var(--space-8); }
+/* desktop: recipe editor page + review dialog */
+.dpage { display: grid; grid-template-columns: 200px 1fr; width: 100%; height: 100%; background: var(--color-bg); }
+.dside { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-6) var(--space-4); border-right: 1px solid var(--color-separator); }
+.dside span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--text-subhead-size); }
+.dside .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.dmain { padding: var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); max-width: 560px; }
+.desk > .dim + .modal, .desk > .dim + .dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.modal--rev { height: 660px; grid-template-columns: 260px 1fr; }
+.modal--rev .modal__r { overflow: auto; }
+.modal__l .shots { flex-wrap: wrap; }
+.copy { border-collapse: collapse; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); max-width: 1100px; }
+.copy td, .copy th { border-top: 1px solid var(--color-separator); padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
+/* ---- OCT-587: product search by name. Tokens only, no new tokens. ---- */
+.phone { min-height: 812px; }
+.sheet.full { top: var(--space-12); max-height: none; padding-bottom: 0; gap: var(--space-3); }
+.sheet.full .kbd { margin: auto calc(-1 * var(--screen-gutter)) 0; }
+/* prototype-only stand-in for the iOS keyboard */
+.kbd { display: grid; place-items: center; height: 216px; flex: none; background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.sbox { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-lg); padding: 0 var(--space-1) 0 var(--space-3); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.sbox.focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
+.sbox > svg { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.sbox__v { flex: 1; min-width: 0; }
+.sbox__v.ph { color: var(--color-text-disabled); }
+.sbox__v .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: -3px; background: var(--color-accent); }
+.sbox .ibtn { color: var(--color-text-secondary); }
+.sbox .ibtn svg { width: 18px; height: 18px; }
+.results { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-3); }
+.rh { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 calc(-1 * var(--space-2)); padding: 0 var(--space-1);
+  font-size: var(--text-caption-size); font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .02em; }
+.rh span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.rlist { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.rrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-2) 0; box-sizing: border-box; }
+.rlist > li + li { border-top: 1px solid var(--color-separator); }
+.rrow__m { display: grid; gap: 1px; }
+.rrow__n { overflow-wrap: anywhere; }
+.rrow__n b { font-weight: 600; }
+.rrow__s { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.rrow__s .warn { color: var(--color-warning); font-weight: 600; }
+.rrow__k { display: grid; justify-items: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rrow__k b { font-weight: 600; }
+.rrow__k small { font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+.rrow--go { grid-template-columns: minmax(0, 1fr) auto auto; }
+.rrow--go .ibtn { background: var(--color-accent-soft); }
+.rrow--focus { margin: 0 calc(-1 * var(--space-4)); padding-left: var(--space-4); padding-right: var(--space-4); background: var(--color-accent-soft); }
+.arow { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); color: var(--color-accent); font-weight: 500; }
+.arow svg { flex: none; width: var(--icon-size); height: var(--icon-size); }
+.arow .spin { flex: none; }
+.arow--wait { color: var(--color-text-secondary); font-weight: 400; font-size: var(--text-subhead-size); }
+.snote { display: flex; gap: var(--space-2); align-items: flex-start; margin: calc(-1 * var(--space-1)) 0 0; padding: 0 var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.snote svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; }
+.empty p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); max-width: 30ch; }
+.empty b { font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.chosen { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-lg); padding: 0 var(--space-1) 0 var(--space-4); box-sizing: border-box; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border-strong); }
+.chosen__v { flex: 1; min-width: 0; display: grid; }
+.chosen__v small { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.per100 { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.per100 .btn { margin-right: calc(-1 * var(--space-2)); }
+.swap { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-accent-soft); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-variant-numeric: tabular-nums; }
+.swap s { color: var(--color-text-secondary); }
+.swap .btn { justify-self: start; margin-left: calc(-1 * var(--space-2)); }
+.dialog--s { width: 560px; padding-bottom: var(--space-4); }
+.dialog--s .results { overflow: hidden; }
+.kh { display: flex; gap: var(--space-4); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.kh kbd { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--color-surface-2); font: inherit; font-weight: 600; }
+.about { display: grid; gap: var(--space-1); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.about + .about { border-top: 1px solid var(--color-separator); }
+.about small { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.about a { color: var(--color-accent); text-decoration: none; font-weight: 500; display: inline-flex; gap: 4px; align-items: center; min-height: var(--tap-min); }
+.about a svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const g = v => `${n(v)}${NB}${L('г', 'g')}`;
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const BC = '4607012345678';
+
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), minus: sv('<path d="M5 12h14"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  alert: sv('<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'),
+  sparkle: sv('<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>'),
+  barcode: sv('<path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/>'),
+  label: sv('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6"/>'),
+  mine: sv('<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'),
+  lock: sv('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'),
+  ext: sv('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+  trash: sv('<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+};
+
+// A drawn stand-in for the photo: a yogurt cup with a barcode next to a plate with an omelette.
+const PHOTO = (opts = {}) => {
+  // EAN-style pattern in modules: [bar, gap, bar, gap, ...]; guard bars (g) run longer
+  const mods = [1,1,1, 2,1,1,2, 1,3,1,1, 2,2,1,1, 1,1,3,1, 1,1,1,1,1, 3,1,1,2, 1,1,2,2, 2,1,1,1, 1,3,1,1, 1,1,1];
+  const guards = new Set([0, 2, 22, 24, mods.length - 3, mods.length - 1]);
+  const u = 50 / mods.reduce((a, b) => a + b, 0);
+  let bx = 249, bars = '';
+  mods.forEach((m, i) => { if (i % 2 === 0) bars += `<rect x="${bx.toFixed(2)}" y="146" width="${(m * u).toFixed(2)}" height="${guards.has(i) ? 38 : 34}" fill="var(--illo-cocoa)"/>`; bx += m * u; });
+  const plate = opts.noPack ? 0 : 1;
+  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="400" height="300" fill="var(--illo-tile)"/>
+    <circle cx="${plate ? 120 : 200}" cy="160" r="${plate ? 98 : 120}" fill="var(--illo-plate)"/><circle cx="${plate ? 120 : 200}" cy="160" r="${plate ? 72 : 90}" fill="var(--illo-white)"/>
+    <ellipse cx="${plate ? 120 : 200}" cy="160" rx="${plate ? 54 : 68}" ry="${plate ? 40 : 50}" fill="var(--illo-yellow)"/>
+    <circle cx="${plate ? 104 : 182}" cy="150" r="5" fill="var(--illo-leaf)"/><circle cx="${plate ? 134 : 220}" cy="168" r="4" fill="var(--illo-leaf)"/><circle cx="${plate ? 118 : 198}" cy="178" r="4" fill="var(--illo-green)"/>
+    ${opts.noPack ? '' : `<path d="M226 80h96l-9 170q-1 8-9 8h-60q-8 0-9-8z" fill="var(--illo-white)"/>
+    <rect x="226" y="84" width="96" height="5" fill="var(--illo-shade)"/>
+    <rect x="219" y="66" width="110" height="18" rx="9" fill="var(--illo-blue)"/>
+    <rect x="240" y="100" width="68" height="28" rx="8" fill="var(--illo-blue)"/>
+    <rect x="250" y="109" width="36" height="4" rx="2" fill="var(--illo-white)"/><rect x="250" y="117" width="24" height="4" rx="2" fill="var(--illo-white)"/>
+    ${opts.blur ? '' : `<rect x="242" y="140" width="64" height="60" rx="6" fill="var(--illo-white)" stroke="var(--illo-shade)" stroke-width="2"/>${bars}
+    <rect x="253" y="189" width="17" height="4" rx="2" fill="var(--illo-cocoa)" opacity=".45"/><rect x="278" y="189" width="17" height="4" rx="2" fill="var(--illo-cocoa)" opacity=".45"/>`}`}
+  </svg>`;
+};
+const thumb = () => `<span class="thumb">${PHOTO()}</span>`;
+
+// ---- building blocks ----
+const phone = (inner, cap, opts = {}) => `<figure id="${opts.id || ''}"><div class="phone"${opts.tall ? ` style="min-height:${opts.h || 812}px"` : ''}>${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const nav = (l, title, r) => `<div class="nav"><span class="nav__l">${l || ''}</span><span class="nav__title">${title || ''}</span><span class="nav__r">${r || ''}</span></div>`;
+const cancel = () => `<button class="btn btn--plain">${L('Отмена', 'Cancel')}</button>`;
+const closeX = () => `<button class="ibtn ibtn--soft" aria-label="${L('Закрыть', 'Close')}">${I.x}</button>`;
+
+// one recognition step: k = done | run | wait | skip | warn
+const STEP_ICON = { done: I.check, run: '', wait: '', skip: I.minus, warn: I.alert };
+const step = (k, t, s) => `<li class="step step--${k}"><span class="mark mark--${k}">${STEP_ICON[k]}</span><span><span class="step__t">${t}</span>${s ? `<span class="step__s">${s}</span>` : ''}</span></li>`;
+const steps = (a, b, c) => `<ol class="steps" aria-label="${L('Шаги распознавания', 'Recognition steps')}">${[a, b, c].filter(Boolean).join('')}</ol>`;
+const S1 = L('Штрихкод', 'Barcode'), S2 = 'Open Food Facts', S3 = L('ИИ разбирает фото', 'AI reads the photo');
+
+const recog = (stepList, title, sub) => `${nav(cancel(), '', '')}<div class="phone__body">
+  <div class="photo">${PHOTO()}</div>
+  <div class="status" role="status"><span class="status__t">${title || L('Распознаём…', 'Recognizing…')}</span><span class="status__s">${sub || L('Обычно до 10 секунд', 'Usually under 10 seconds')}</span></div>
+  ${stepList}</div>`;
+
+const badge = (k) => ({
+  barcode: `<span class="badge badge--src">${I.barcode}${L('штрихкод', 'barcode')}</span>`,
+  label: `<span class="badge badge--src">${I.label}${L('этикетка', 'label')}</span>`,
+  mine: `<span class="badge badge--src">${I.mine}${L('ваш продукт', 'your product')}</span>`,
+  check: `<span class="badge badge--warn">${I.alert}${L('проверьте', 'check')}</span>`,
+  approx: `<span class="badge badge--n">${L('примерно', 'approx.')}</span>`,
+  manual: `<span class="badge badge--n">${L('вручную', 'manual')}</span>`,
+}[k] || '');
+const mac = (p, f, c) => `${L('Б', 'P')}${NB}${n(p)} · ${L('Ж', 'F')}${NB}${n(f)} · ${L('У', 'C')}${NB}${n(c)}`;
+const OML = { name: L('Омлет с зеленью', 'Omelette with herbs'), w: 180, k: 250, p: 17, f: 19, c: 3, b: 'approx' };
+const meals = () => `<div class="seg" role="radiogroup"><span>${L('Завтрак', 'Breakfast')}</span><span class="on">${L('Обед', 'Lunch')}</span><span>${L('Ужин', 'Dinner')}</span><span>${L('Перекус', 'Snack')}</span></div>`;
+
+const field = (label, value, o = {}) => `<label class="field"><span class="field__l">${label}${o.opt ? ` <i>· ${o.opt}</i>` : ''}</span>
+  <span class="input${o.mono ? ' input--mono' : ''}"><span class="input__v${o.ph ? ' ph' : ''}">${value}</span>${o.sfx ? `<span class="input__sfx">${o.sfx}</span>` : ''}${o.btn || ''}</span>${o.hint ? `<span class="field__h${o.warn ? ' field__h--warn' : ''}">${o.hint}</span>` : ''}</label>`;
+const findBtn = (busy) => busy ? `<button class="btn btn--tonal btn--sm" aria-busy="true"><span class="spin" aria-hidden="true"></span>${L('Ищем', 'Searching')}</button>` : `<button class="btn btn--tonal btn--sm">${L('Найти', 'Find')}</button>`;
+const bcField = (value, o = {}) => field(L('Штрихкод', 'Barcode'), value || L('Цифры под штрихкодом', 'Digits under the barcode'), { opt: L('необязательно', 'optional'), mono: !!value, ph: !value, btn: findBtn(o.busy), hint: o.hint, warn: o.warn });
+const hint = (kind, icon, text, acts = '') => `<div class="hint${kind ? ' hint--' + kind : ''}"><div class="hint__row">${icon}<span>${text}</span></div>${acts ? `<div class="hint__acts">${acts}</div>` : ''}</div>`;
+
+// ---------- OCT-378: unit g / ml ----------
+const OZ_G = 28.3495, FLOZ_ML = 29.5735;
+// q(value, unit, us): amount with its unit. Metric: g / ml; imperial: oz / fl oz (to 0.1).
+const q = (v, u, us) => us ? `${n(Math.round(v / (u === 'ml' ? FLOZ_ML : OZ_G) * 10) / 10)}${NB}${u === 'ml' ? 'fl oz' : 'oz'}` : `${n(v)}${NB}${u === 'ml' ? L('мл', 'ml') : L('г', 'g')}`;
+const per100 = u => u === 'ml' ? L('На 100 мл', 'Per 100 ml') : L('На 100 г', 'Per 100 g');
+const amountLabel = u => u === 'ml' ? L('Объём', 'Volume') : L('Вес', 'Weight');
+const stepTxt = (u, us) => us ? `0,5${NB}${u === 'ml' ? 'fl oz' : 'oz'}`.replace(',', lang === 'en' ? '.' : ',') : q(10, u, false);
+
+const OML2 = { name: L('Омлет с зеленью', 'Omelette with herbs'), w: 180, u: 'g', k: 250, p: 17, f: 19, c: 3, b: 'approx' };
+const CAP = { name: L('Капучино', 'Cappuccino'), w: 300, u: 'ml', k: 120, p: 6, f: 6, c: 9, b: 'approx' };
+const JUICE = { name: L('Сок апельсиновый', 'Orange juice'), w: 500, u: 'ml', k: 225, p: 4, f: 1, c: 50, b: 'barcode' };
+const KEFIR = { name: L('Кефир 1 %', 'Kefir 1%'), w: 250, u: 'ml', k: 100, p: 7.5, f: 2.5, c: 10 };
+
+const dish2 = (d, { us = false, extra = '' } = {}) => `<li class="dish"><div class="dish__1"><span>${d.name}</span><span class="num">${kc(d.k)}</span></div>
+  <div class="dish__2">${badge(d.b)}<span>${mac(d.p, d.f, d.c)}</span></div>${extra}
+  <div class="dish__3"><span class="stepper"><button class="ibtn" aria-label="${L('Меньше на', 'Less by')} ${stepTxt(d.u, us)}">${I.minus}</button><span class="stepper__v" style="${us ? 'width:auto;padding:0 var(--space-3)' : ''}">${q(d.w, d.u, us)}</span><button class="ibtn" aria-label="${L('Больше на', 'More by')} ${stepTxt(d.u, us)}">${I.plus}</button></span>
+  <button class="ibtn" aria-label="${L('Изменить', 'Edit')} ${d.name}">${I.pencil}</button></div></li>`;
+const edit2 = ({ dishes, us = false, cap = '', total = 595, m = [27, 26, 62] }) => `${nav(closeX(), L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}<div class="phone__body">
+  <div class="head">${thumb()}<div class="total"><span class="total__k">${n(total)} <small>${L('ккал', 'kcal')}</small></span>
+  <span class="macros"><span><i class="dot" style="background:var(--color-protein)"></i>${L('Б', 'P')}${NB}${n(m[0])}</span><span><i class="dot" style="background:var(--color-fat)"></i>${L('Ж', 'F')}${NB}${n(m[1])}</span><span><i class="dot" style="background:var(--color-carbs)"></i>${L('У', 'C')}${NB}${n(m[2])}</span></span></div></div>
+  ${meals().replace('<span>' + L('Завтрак', 'Breakfast'), '<span class="on">' + L('Завтрак', 'Breakfast')).replace('<span class="on">' + L('Обед', 'Lunch'), '<span>' + L('Обед', 'Lunch'))}
+  <p class="cap">${I.sparkle}<span>${cap || L('Цифры по штрихкоду — с упаковки. Остальное — оценка ИИ по фото, проверьте вес и объём.', 'Barcode numbers come from the package. The rest is an AI estimate from the photo — check the weight and volume.')}</span></p>
+  <ul class="list">${dishes.join('')}</ul>
+  <div class="foot"><button class="btn btn--primary btn--wide">${L('Сохранить', 'Save')}</button></div></div>`;
+const histHint = (us) => `<div class="inline-hint">${L(`Похоже на запись вчера: ${q(300, 'ml', us)} · 120${NB}ккал`, `Looks like yesterday’s entry: ${q(300, 'ml', us)} · 120${NB}kcal`)}<div><button class="btn btn--sm">${L('Как в прошлый раз', 'Same as last time')}</button><button class="btn btn--sm">${L('Оставить оценку', 'Keep the estimate')}</button></div></div>`;
+
+const dishSheet2 = (d, { us = false, err = '' } = {}) => `<div class="under">${nav('', L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}</div><div class="dim"></div>
+  <div class="sheet"><span class="sheet__grab"></span><div class="sheet__h"><span class="nav__title">${L('Блюдо', 'Dish')}</span><span class="nav__r">${closeX()}</span></div>
+  ${field(L('Название', 'Name'), d.name)}
+  <div class="field"><span class="field__l">${amountLabel(d.u)}: ${d.name}</span><span class="stepper"><button class="ibtn ibtn--soft" aria-label="${L('Меньше на', 'Less by')} ${stepTxt(d.u, us)}">${I.minus}</button><span class="stepper__v" style="${err ? 'border-color:var(--color-danger)' : ''}">${err ? '0' : q(d.w, d.u, us)}</span><button class="ibtn ibtn--soft" aria-label="${L('Больше на', 'More by')} ${stepTxt(d.u, us)}">${I.plus}</button></span>
+  ${err ? `<span class="field__h" style="color:var(--color-danger)" role="alert">${err}</span>` : `<span class="field__h">${L(`Порция на упаковке — ${q(250, d.u, us)}`, `Serving on the package: ${q(250, d.u, us)}`)}</span>`}</div>
+  <p class="num" style="margin:0"><b>${kc(d.k)}</b> <span class="macros" style="display:inline">${mac(d.p, d.f, d.c)}</span></p>
+  <div class="src"><span class="src__h">${I.barcode}${L('Open Food Facts · по штрихкоду', 'Open Food Facts · by barcode')}</span>
+    <span class="src__l">4601234567893</span><span class="src__l">${per100(d.u)}: ${kc(45)} · ${mac(0.8, 0.2, 10)}</span>
+    <a href="#" aria-label="${L('Открыть продукт в Open Food Facts', 'Open the product in Open Food Facts')}">${L('Открыть в Open Food Facts', 'Open in Open Food Facts')}${I.ext}</a></div>
+  <button class="btn btn--primary btn--wide">${L('Готово', 'Done')}</button><button class="btn btn--danger btn--wide">${L('Удалить блюдо', 'Delete dish')}</button></div>`;
+
+// unit switch next to the amount field; locked = unit comes from the package, no switch
+const amount = ({ u = 'g', val = '', locked = false, err = '' }) => {
+  const input = `<label class="field"><span class="field__l">${amountLabel(u)} <i>· ${L('обязательно', 'required')}</i></span>
+    <span class="input" style="${err ? 'border-color:var(--color-danger)' : ''}"><span class="input__v${val ? '' : ' ph'}">${val}</span>${locked ? `<span class="input__sfx">${u === 'ml' ? L('мл', 'ml') : L('г', 'g')}</span>` : ''}</span>
+    ${err ? `<span class="field__h" style="color:var(--color-danger)" role="alert">${err}</span>` : locked ? `<span class="field__h">${L('Единица с упаковки', 'Unit from the package')}</span>` : ''}</label>`;
+  if (locked) return input;
+  return `<div class="amount" style="${err ? 'align-items:start' : ''}">${input}<div class="seg2 unit" role="radiogroup" aria-label="${L('Единица', 'Unit')}" style="${err ? 'margin-top:calc(var(--text-footnote-lh) + var(--space-1))' : ''}"><span class="${u === 'g' ? 'on' : ''}" role="radio" aria-checked="${u === 'g'}" aria-label="${L('Граммы', 'Grams')}">${L('г', 'g')}</span><span class="${u === 'ml' ? 'on' : ''}" role="radio" aria-checked="${u === 'ml'}" aria-label="${L('Миллилитры', 'Milliliters')}">${L('мл', 'ml')}</span></div></div>`;
+};
+const manual2 = ({ bc = '', banner = '', u = 'g', f = null, locked = false, err = '', desk = false }) => {
+  const body = `${banner}${bcField(bc, { hint: bc ? '' : L('Цифры под штрихкодом — найдём продукт и заполним остальное', 'Digits under the barcode — we’ll find the product and fill in the rest') })}
+  ${field(L('Название', 'Name'), f ? f.name : L('Например, творог 5 %', 'e.g. Greek yogurt 2%'), { ph: !f })}
+  ${amount({ u, val: err ? '' : f ? n(f.w) : '', locked, err })}
+  <div class="field"><span class="field__l">${L('Ккал и БЖУ указаны', 'Calories and macros are')}</span><div class="seg2"><span class="on">${per100(u)}</span><span>${L('На порцию', 'Per serving')}</span></div></div>
+  ${field(L('Ккал', 'Calories'), f ? n(f.k / f.w * 100) : '', { opt: L('обязательно', 'required') })}
+  <div class="row3">${field(L('Белки', 'Protein'), f ? n(f.p / f.w * 100) : '', { sfx: L('г', 'g') })}${field(L('Жиры', 'Fat'), f ? n(Math.round(f.f / f.w * 1000) / 10) : '', { sfx: L('г', 'g') })}${field(L('Углев.', 'Carbs'), f ? n(f.c / f.w * 100) : '', { sfx: L('г', 'g') })}</div>
+  ${f && !err ? `<div class="sum">${L(`Итого на ${q(f.w, u)} — ${kc(f.k)}`, `Total for ${q(f.w, u)}: ${kc(f.k)}`)}</div>` : ''}`;
+  if (desk) return `<div class="desk" style="height:860px"><div class="dialog"><div class="sheet__h" style="grid-template-columns:1fr auto"><span class="nav__title" style="grid-column:1;text-align:left">${L('Блюдо вручную', 'Add dish manually')}</span>${closeX()}</div>
+    ${body}<div class="foot"><button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L('Добавить', 'Add')}</button></div></div></div>`;
+  return `<div class="under">${nav('', L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}</div><div class="dim"></div>
+  <div class="sheet"><span class="sheet__grab"></span><div class="sheet__h"><span class="nav__title">${L('Блюдо вручную', 'Add dish manually')}</span><span class="nav__r">${closeX()}</span></div>
+  ${body}<button class="btn btn--primary btn--wide">${L('Добавить', 'Add')}</button></div>`;
+};
+
+
+// ---------- OCT-380: how much of the package ----------
+// Products: per 100 g/ml values, package weight, package serving, pieces in the package (null = unknown).
+const PR = {
+  cookie: { name: L('Печенье овсяное', 'Oat cookies'), u: 'g', k: 440, p: 6, f: 16, c: 68, pack: 200, serv: 30, pcs: 12, bc: '4607012345678' },
+  yog: { name: L('Йогурт клубничный 2,5 %', 'Strawberry yogurt 2.5%'), u: 'g', k: 95, p: 3, f: 2.5, c: 15, pack: 120, serv: 120, pcs: null, bc: '4601234500017' },
+  bar: { name: L('Батончик мюсли', 'Muesli bar'), u: 'g', k: 400, p: 5, f: 12, c: 66, pack: null, serv: null, pcs: null, bc: '4600000123457' },
+  juice: { name: L('Сок апельсиновый', 'Orange juice'), u: 'ml', k: 45, p: 0.8, f: 0.2, c: 10, pack: 1000, serv: 250, pcs: null, bc: '4601234567893' },
+};
+const FR = { 0: '', 0.25: '¼', 0.33: '⅓', 0.5: '½', 0.67: '⅔', 0.75: '¾' };
+const fr = v => { const w = Math.floor(v + 1e-6), r = Math.round((v - w) * 100) / 100; return (w ? n(w) : (r ? '' : '0')) + (FR[r] ?? ''); };
+// RU plural: integer → 1 / 2–4 / 5+; any fraction takes the genitive singular (½ упаковки)
+const pl = (v, one, few, many) => { if (v % 1) return few; const m10 = v % 10, m100 = v % 100; return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many; };
+const W = {
+  pack: v => L(pl(v, 'упаковка', 'упаковки', 'упаковок'), v > 1 ? 'packs' : 'pack'),
+  serv: v => L(pl(v, 'порция', 'порции', 'порций'), v > 1 ? 'servings' : 'serving'),
+};
+const ABBR = { pack: v => L('уп.', v > 1 ? 'packs' : 'pack'), serv: v => L('порц.', v > 1 ? 'servings' : 'serving') };
+const grams = (p, m, v) => Math.round(m === 'pack' ? v * p.pack : m === 'serv' ? v * p.serv : m === 'pcs' ? v * p.pack / p.pcs : v);
+const nut = (p, w) => ({ k: Math.round(p.k * w / 100), p: Math.round(p.p * w / 10) / 10, f: Math.round(p.f * w / 10) / 10, c: Math.round(p.c * w / 10) / 10 });
+const modes = p => [p.pack && 'pack', p.serv && (!p.pack || p.serv < p.pack) && 'serv', 'pcs', 'g'].filter(Boolean); // E-7.1: no Servings when serving ≥ package
+const modeName = (m, u, us) => ({ pack: L('Упаковка', 'Package'), serv: L('Порции', 'Servings'), pcs: L('Штуки', 'Pieces'),
+  g: us ? (u === 'ml' ? 'fl oz' : 'oz') : u === 'ml' ? L('мл', 'ml') : L('Граммы', 'Grams') }[m]);
+const stepAria = (m, u, us) => ({ pack: L('¼ упаковки', '¼ package'), serv: L('½ порции', '½ serving'), pcs: L('1 штуку', '1 piece'), g: stepTxt(u, us) }[m]);
+// short label for the dish row stepper: "½ уп. · 100 г", "2 из 12 · 33 г"
+const rowLabel = (p, m, v, us) => { const w = q(grams(p, m, v), p.u, us);
+  return m === 'pack' || m === 'serv' ? `${fr(v)}${NB}${ABBR[m](v)} · ${w}` : m === 'pcs' ? (v <= p.pcs ? `${n(v)}${NB}${L('из', 'of')}${NB}${n(p.pcs)} · ${w}` : `${n(v)}${NB}${L('шт.', 'pcs')} · ${w}`) : w; };
+
+// row in the edit list; for barcode products the stepper value carries the share
+const qdish = (p, m, v, { us = false, badges = '' } = {}) => { const t = nut(p, grams(p, m, v));
+  return `<li class="dish"><div class="dish__1"><span>${p.name}</span><span class="num">${kc(t.k)}</span></div>
+  <div class="dish__2">${badge('barcode')}${badges}<span>${mac(t.p, t.f, t.c)}</span></div>
+  <div class="dish__3"><span class="stepper"><button class="ibtn" aria-label="${L('Меньше на', 'Less by')} ${stepAria(m, p.u, us)}">${I.minus}</button><span class="stepper__v auto">${rowLabel(p, m, v, us)}</span><button class="ibtn" aria-label="${L('Больше на', 'More by')} ${stepAria(m, p.u, us)}">${I.plus}</button></span>
+  <button class="ibtn" aria-label="${L('Изменить', 'Edit')} ${p.name}">${I.pencil}</button></div></li>`; };
+const remembered = `<span class="badge badge--n">${L('как в прошлый раз', 'same as last time')}</span>`;
+
+// the amount block: mode switch, big stepper, chips, result
+const qty = (p, m, v, o = {}) => {
+  const us = !!o.us, ms = o.modes || modes(p), w = grams(p, m, v), t = nut(p, o.keepW ?? w);
+  const seg = `<div class="seg modes" style="--n:${ms.length}" role="radiogroup" aria-label="${L('Как считать', 'Count by')}">${ms.map(x => `<span class="${x === m ? 'on' : ''}" role="radio" aria-checked="${x === m}">${modeName(x, p.u, us)}</span>`).join('')}</div>`;
+  let big, sub;
+  if (m === 'pack' || m === 'serv') { big = fr(v); sub = `${W[m](v)} · ${q(w, p.u, us)}`; }
+  else if (m === 'pcs') { big = n(v); sub = v <= p.pcs ? `${L('из', 'of')} ${n(p.pcs)} · ${q(w, p.u, us)}` : `${L('шт.', 'pcs')} · ${q(w, p.u, us)}`; }
+  else { const s = q(v, p.u, us).split(NB); big = s[0]; sub = s[1]; }
+  const atMin = (m === 'pack' && v <= 0.25) || (m === 'serv' && v <= 0.5) || (m === 'pcs' && v <= 1);
+  const stepper = `<div class="qty"><button class="ibtn" aria-label="${L('Меньше на', 'Less by')} ${stepAria(m, p.u, us)}"${atMin ? ' disabled' : ''}>${I.minus}</button><span class="qv" aria-live="polite"><b>${big}</b><small>${sub}</small></span><button class="ibtn" aria-label="${L('Больше на', 'More by')} ${stepAria(m, p.u, us)}">${I.plus}</button></div>`;
+  const CH = m === 'pack' ? [['¼', .25], ['⅓', .33], ['½', .5], ['¾', .75], [L('Вся', 'Whole'), 1]] : m === 'serv' ? [['½', .5], ['1', 1], ['1½', 1.5], ['2', 2]] : null;
+  const chips = CH ? `<div class="chips" role="group" aria-label="${L('Быстрый выбор', 'Quick pick')}">${CH.map(([l, x]) => `<button class="chip${Math.abs(x - v) < .01 ? ' on' : ''}" aria-pressed="${Math.abs(x - v) < .01}">${l}</button>`).join('')}</div>` : '';
+  const res = `<div class="res"><b>${kc(t.k)}</b><span class="macros"><span><i class="dot" style="background:var(--color-protein)"></i>${L('Б', 'P')}${NB}${n(t.p)}</span><span><i class="dot" style="background:var(--color-fat)"></i>${L('Ж', 'F')}${NB}${n(t.f)}</span><span><i class="dot" style="background:var(--color-carbs)"></i>${L('У', 'C')}${NB}${n(t.c)}</span></span></div>`;
+  return `<div class="field"><span class="field__l">${L('Сколько съели', 'How much you ate')}</span>${seg}</div>${o.body ?? stepper + chips}${res}${o.noLine ? '' : packLine(p, us)}`;
+};
+// what we know about the package + the way to fix it (E-7.2) or fill it in (AC-4.1)
+const packLine = (p, us) => p.pack
+  ? `<div class="packline"><span>${L('Упаковка', 'Package')}: ${q(p.pack, p.u, us)}${p.pcs ? ` · ${n(p.pcs)}${NB}${L('шт.', 'pcs')}` : ''}${p.serv ? ` · ${L('порция', 'serving')} ${q(p.serv, p.u, us)}` : ''}</span><button class="btn btn--sm">${L('Изменить', 'Change')}</button></div>`
+  : `<div class="packline"><span>${L('Вес упаковки не знаем', 'Package weight unknown')}</span><button class="btn btn--tonal btn--sm">${L('Указать вес упаковки', 'Add package weight')}</button></div>`;
+const srcBlock = p => `<div class="src"><span class="src__h">${I.barcode}${L('Open Food Facts · по штрихкоду', 'Open Food Facts · by barcode')}</span>
+  <span class="src__l">${p.bc} · ${per100(p.u)}: ${kc(p.k)} · ${mac(p.p, p.f, p.c)}</span></div>`;
+const qSheet = (p, m, v, o = {}) => `<div class="under">${nav('', L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}</div><div class="dim"></div>
+  <div class="sheet"><span class="sheet__grab"></span><div class="sheet__h"><span class="nav__title">${p.name}</span><span class="nav__r">${closeX()}</span></div>
+  ${qty(p, m, v, o)}${o.noSrc ? '' : srcBlock(p)}
+  <button class="btn btn--primary btn--wide">${L('Готово', 'Done')}</button>${o.noDel ? '' : `<button class="btn btn--danger btn--wide">${L('Удалить блюдо', 'Delete dish')}</button>`}</div>`;
+const inp = (label, val, sfx, o = {}) => `<label class="field"><span class="field__l">${label}</span><span class="input${o.focus ? ' focus' : ''}${o.err ? ' bad' : ''}"><span class="input__v${val ? '' : ' ph'}">${val || o.ph || ''}</span><span class="input__sfx">${sfx}</span></span>${o.err ? `<span class="field__h field__h--err" role="alert">${o.err}</span>` : o.hint ? `<span class="field__h">${o.hint}</span>` : ''}</label>`;
+const G = () => L('г', 'g'), PCS = () => L('шт.', 'pcs');
+// ---------- OCT-587: product search by name ----------
+const J = {
+  search: sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  x: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  pen: sv('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  undo: sv('<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>'),
+};
+const per = u => u === 'ml' ? L('на 100 мл', 'per 100 ml') : L('на 100 г', 'per 100 g');
+const caret = '<span class="caret" aria-hidden="true"></span>';
+const sbox = (val, o = {}) => `<label class="field"><span class="field__l">${L('Название', 'Name')} <i>· ${L('или поиск по базе', 'or search the database')}</i></span>
+  <span class="sbox${o.focus ? ' focus' : ''}" role="combobox" aria-expanded="${!!val}">${J.search}<span class="sbox__v${val ? '' : ' ph'}">${val || L('Гречка, яблоко, творог…', 'Buckwheat, apple, cottage cheese…')}${o.focus ? caret : ''}</span>${val ? `<button class="ibtn" aria-label="${L('Стереть', 'Clear')}">${J.x}</button>` : ''}</span></label>`;
+const rh = (t, aside = '') => `<div class="rh">${t}${aside ? `<span>${aside}</span>` : ''}</div>`;
+// one result row; k = kcal, ku = what the kcal is for
+const rrow = (o) => `<li class="rrow${o.go ? ' rrow--go' : ''}${o.focus ? ' rrow--focus' : ''}" role="option"${o.focus ? ' aria-selected="true"' : ''}><span class="rrow__m"><span class="rrow__n">${o.n}</span><span class="rrow__s">${o.s}</span></span>
+  <span class="rrow__k">${o.k == null ? `<b>—</b><small>${L('нет ккал', 'no kcal')}</small>` : `<b>${kc(o.k)}</b><small>${o.ku}</small>`}</span>${o.go ? `<button class="ibtn" aria-label="${L('Сразу добавить', 'Add right away')}: ${o.go}">${J.plus}</button>` : ''}</li>`;
+const grp = (t, rows, aside, tail = '') => `<div>${rh(t, aside)}<ul class="rlist" role="listbox" aria-label="${t}" style="margin-top:var(--space-3)">${rows.join('')}${tail}</ul></div>`;
+const arow = (icon, t, o = {}) => `<li class="arow${o.wait ? ' arow--wait' : ''}">${icon}<span>${t}</span></li>`;
+const own = q0 => arow(J.pen, L(`Заполнить сами: «${q0}»`, `Fill in yourself: “${q0}”`));
+const snote = (icon, t) => `<p class="snote">${icon}<span>${t}</span></p>`;
+const kbd = () => `<div class="kbd" aria-hidden="true">${L('клавиатура', 'keyboard')}</div>`;
+const under = () => `<div class="under">${nav('', L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}</div><div class="dim"></div>`;
+const sheetS = (title, body, o = {}) => `${under()}<div class="sheet full"><span class="sheet__grab"></span><div class="sheet__h"><span class="nav__title">${title}</span><span class="nav__r">${closeX()}</span></div>${body}${o.kbd ? kbd() : ''}</div>`;
+const TITLE = () => L('Блюдо вручную', 'Add dish manually');
+const SRC = { base: () => L('база', 'database'), off: b => `${b} · Open Food Facts`, recipe: () => L('рецепт', 'recipe'), last: () => L('как в прошлый раз', 'same as last time'), bc: () => L('штрихкод', 'barcode') };
+const bb = (s, m) => s.replace(m, `<b>${m}</b>`);
+
+// products: per 100 g / ml; por = household portion
+const P = {
+  apple: { n: L('Яблоко', 'Apple'), u: 'g', k: 52, p: 0.3, f: 0.2, c: 14, por: { m: L('Штуки', 'Pieces'), w: 180, one: v => L('шт.', v > 1 ? 'pcs' : 'pc') } },
+  buck: { n: L('Гречка, варёная', 'Buckwheat, cooked'), u: 'g', k: 110, p: 3.6, f: 1.1, c: 21 },
+  milk: { n: L('Молоко 2,5 %', 'Milk 2.5%'), u: 'ml', k: 52, p: 2.8, f: 2.5, c: 4.7, por: { m: L('Стаканы', 'Cups'), w: 240, one: v => L(pl(v, 'стакан', 'стакана', 'стаканов'), v > 1 ? 'cups' : 'cup') } },
+  oat: { n: L('Овсяная каша на воде', 'Oatmeal, made with water'), u: 'g', k: 88, p: 3, f: 1.7, c: 15 },
+};
+const nutr = (p, w) => ({ k: Math.round(p.k * w / 100), p: Math.round(p.p * w / 10) / 10, f: Math.round(p.f * w / 10) / 10, c: Math.round(p.c * w / 10) / 10 });
+const resLine = t => `<div class="res"><b>${kc(t.k)}</b><span class="macros"><span><i class="dot" style="background:var(--color-protein)"></i>${L('Б', 'P')}${NB}${n(t.p)}</span><span><i class="dot" style="background:var(--color-fat)"></i>${L('Ж', 'F')}${NB}${n(t.f)}</span><span><i class="dot" style="background:var(--color-carbs)"></i>${L('У', 'C')}${NB}${n(t.c)}</span></span></div>`;
+// how much: portion mode (v portions) or grams/ml mode (v = amount)
+const howMuch = (p, mode, v, o = {}) => {
+  const w = mode === 'por' ? v * p.por.w : v, t = nutr(p, w);
+  const unit = p.u === 'ml' ? L('мл', 'ml') : L('Граммы', 'Grams');
+  const seg = p.por ? `<div class="seg modes" style="--n:2" role="radiogroup" aria-label="${L('Как считать', 'Count by')}"><span class="${mode === 'por' ? 'on' : ''}" role="radio" aria-checked="${mode === 'por'}">${p.por.m}</span><span class="${mode !== 'por' ? 'on' : ''}" role="radio" aria-checked="${mode !== 'por'}">${unit}</span></div>` : '';
+  const big = mode === 'por' ? fr(v) : n(v);
+  const sub = mode === 'por' ? `${p.por.one(v)} · ≈${NB}${q(w, p.u)}` : (p.u === 'ml' ? L('мл', 'ml') : L('г', 'g'));
+  const stepA = mode === 'por' ? L('½ порции', '½ portion') : q(10, p.u);
+  const stepper = `<div class="qty"><button class="ibtn" aria-label="${L('Меньше на', 'Less by')} ${stepA}">${I.minus}</button><span class="qv" aria-live="polite"><b>${big}</b><small>${sub}</small></span><button class="ibtn" aria-label="${L('Больше на', 'More by')} ${stepA}">${I.plus}</button></div>`;
+  const CH = mode === 'por' ? [['½', .5], ['1', 1], ['2', 2], ['3', 3]] : [];
+  const chips = CH.length ? `<div class="chips" role="group" aria-label="${L('Быстрый выбор', 'Quick pick')}">${CH.map(([l, x]) => `<button class="chip${x === v ? ' on' : ''}" aria-pressed="${x === v}">${l}</button>`).join('')}</div>` : '';
+  return `<div class="field"><span class="field__l">${L('Сколько съели', 'How much you ate')}${o.last ? ` <span class="badge badge--n" style="margin-left:var(--space-1)">${SRC.last()}</span>` : ''}</span>${seg}</div>${stepper}${chips}${resLine(t)}`;
+};
+const per100Line = p => `<div class="per100"><span>${p.u === 'ml' ? L('На 100 мл', 'Per 100 ml') : L('На 100 г', 'Per 100 g')}: ${kc(p.k)}<br>${mac(p.p, p.f, p.c)}</span><button class="btn btn--sm">${L('Изменить', 'Edit')}</button></div>`;
+const chosen = (name, srcTxt) => `<div class="field"><span class="field__l">${L('Название', 'Name')}</span><span class="chosen"><span class="chosen__v"><span>${name}</span><small>${srcTxt}</small></span><button class="ibtn" aria-label="${L('Другой продукт', 'Another product')}">${J.x}</button></span></div>`;
+const picked = (p, mode, v, o = {}) => sheetS(TITLE(), `${chosen(p.n, o.src || L('Из базы продуктов', 'From the product database'))}${howMuch(p, mode, v, o)}${per100Line(p)}<div class="foot" style="padding-bottom:var(--space-8)"><button class="btn btn--primary btn--wide">${L('Добавить', 'Add')}</button></div>`);
+
+// rows reused across frames
+const R_BUCK = [
+  rrow({ n: bb(L('Гречка, варёная', 'Buckwheat, cooked'), L('Греч', 'Buck')), s: SRC.base(), k: 110, ku: per('g') }),
+  rrow({ n: bb(L('Гречка, сухая', 'Buckwheat, dry'), L('Греч', 'Buck')), s: SRC.base(), k: 343, ku: per('g') }),
+  rrow({ n: L('Каша <b>греч</b>невая на молоке', '<b>Buck</b>wheat porridge with milk'), s: SRC.base(), k: 138, ku: per('g') }),
+  rrow({ n: L('Хлопья <b>греч</b>невые', '<b>Buck</b>wheat flakes'), s: SRC.base(), k: 330, ku: per('g') }),
+];
+const R_BUCK_MINE = rrow({ n: L('<b>Греч</b>ка с курицей', '<b>Buck</b>wheat with chicken'), s: `${SRC.recipe()} · ${g(200)}`, k: 290, ku: L('за 200 г', 'for 200 g'), go: L('Гречка с курицей', 'Buckwheat with chicken') });
+const R_APPLE = [
+  rrow({ n: L('Яблоко', 'Apple'), s: SRC.base(), k: 52, ku: per('g') }),
+  rrow({ n: L('Яблоко печёное', 'Apple, baked'), s: SRC.base(), k: 89, ku: per('g') }),
+  rrow({ n: L('Сок яблочный', 'Apple juice'), s: SRC.base(), k: 46, ku: per('ml') }),
+  rrow({ n: L('Пирог с яблоками', 'Apple pie'), s: SRC.base(), k: 237, ku: per('g') }),
+];
+const R_APPLE_OFF = [
+  rrow({ n: L('Пюре яблочное', 'Apple puree'), s: SRC.off(L('Зелёный сад', 'Green Orchard')), k: 48, ku: per('g') }),
+  rrow({ n: L('Чипсы яблочные', 'Apple chips'), s: `${SRC.off(L('Хрум', 'Crunch'))} · <span class="warn">${L('проверьте', 'check')}</span>`, k: null }),
+];
+
+function render587() {
+  const F = {};
+  // 1 · search inside manual entry
+  F.s1 = phone(sheetS(TITLE(), `${sbox('', { focus: true })}<div class="results">${grp(L('Ранее', 'Earlier'), [
+      rrow({ n: L('Гречка с курицей', 'Buckwheat with chicken'), s: `${SRC.recipe()} · ${g(200)}`, k: 290, ku: L('за 200 г', 'for 200 g'), go: L('Гречка с курицей', 'Buckwheat with chicken') }),
+      rrow({ n: L('Творог 5 %', 'Cottage cheese 5%'), s: `${SRC.last()} · ${g(150)}`, k: 182, ku: L('за 150 г', 'for 150 g'), go: L('Творог 5 %', 'Cottage cheese 5%') }),
+      rrow({ n: L('Кефир 1 %', 'Kefir 1%'), s: `${SRC.bc()} · 250${NB}${L('мл', 'ml')}`, k: 100, ku: L('за 250 мл', 'for 250 ml'), go: L('Кефир 1 %', 'Kefir 1%') }),
+    ], L('по частоте', 'most frequent'))}
+    ${snote(I.info, L('Начните вводить — найдём среди ваших блюд и в базе продуктов.', 'Start typing — we’ll look in your dishes and in the product database.'))}</div>`, { kbd: true }),
+    L('<b>1.1 Открыли «Вручную».</b> Курсор сразу в поле названия — клавиатура уже открыта. До ввода — «Ранее»: касание строки открывает её с привычным количеством, «+» — добавляет сразу.', '<b>1.1 Opened “Manual”.</b> The cursor is already in the name field and the keyboard is up. Before typing — “Earlier”: tapping a row opens it with the usual amount, “+” adds it right away.'), { id: 's1' });
+  F.s2 = phone(sheetS(TITLE(), `${sbox(L('греч', 'buck'), { focus: true })}<div class="results">
+    ${grp(L('Ранее', 'Earlier'), [R_BUCK_MINE])}
+    ${grp(L('База продуктов', 'Product database'), R_BUCK.slice(0, 3))}
+    <ul class="rlist">${arow('<span class="spin" aria-hidden="true"></span>', L('Ищем в Open Food Facts…', 'Searching Open Food Facts…'), { wait: true })}</ul></div>`, { kbd: true }),
+    L('<b>1.2 Ввели 4 буквы.</b> Своё и база — сразу, Open Food Facts дописывается ниже, когда ответит, — строки выше не прыгают. Совпадение выделено жирным. Состояние продукта — всегда в названии: «варёная» / «сухая».', '<b>1.2 Typed 4 letters.</b> Your own items and the database appear at once; Open Food Facts is appended below when it answers, so rows above don’t jump. The match is bold. The state is always in the name: “cooked” / “dry”.'), { id: 's2' });
+  F.s3 = phone(sheetS(TITLE(), `${sbox(L('яблако', 'aple'))}<div class="results">
+    ${grp(L('База продуктов', 'Product database'), R_APPLE, '', `<li class="arow">${sv('<path d="m6 9 6 6 6-6"/>')}<span>${L('Показать ещё 6', 'Show 6 more')}</span></li>`)}
+    ${grp('Open Food Facts', R_APPLE_OFF)}
+    <ul class="rlist">${own(L('яблако', 'aple'))}</ul></div>`),
+    L('<b>1.3 С опечаткой, клавиатура убрана.</b> «яблако» находит «Яблоко». В базе видно 10 строк, в Open Food Facts — 5, дальше «Показать ещё». У продукта Open Food Facts — марка; без ккал — «проверьте». Последняя строка всегда — «Заполнить сами».', '<b>1.3 With a typo, keyboard hidden.</b> “aple” finds “Apple”. The database shows 10 rows, Open Food Facts 5, then “Show more”. Open Food Facts rows carry the brand; no kcal — “check”. The last row is always “Fill in yourself”.'), { id: 's3' });
+
+  // 2 · after picking a result
+  F.a1 = phone(picked(P.apple, 'por', 1), L('<b>2.1 Выбрали «Яблоко».</b> Есть бытовая порция — режим «Штуки» включён сам: 1 шт. ≈ 180 г. Шаг — ½, быстрый выбор ½ · 1 · 2 · 3. «Граммы» — точный вес. × — вернуться к поиску с тем же запросом.', '<b>2.1 Picked “Apple”.</b> It has a household portion, so “Pieces” is on: 1 pc ≈ 180 g. Step ½, quick pick ½ · 1 · 2 · 3. “Grams” — exact weight. × goes back to the search with the same query.'), { id: 'a1' });
+  F.a2 = phone(picked(P.buck, 'g', 200, { last: true }), L('<b>2.2 Только граммы, количество как в прошлый раз.</b> Порций нет — без переключателя, шаг 10 г, по умолчанию 100 г. Эту гречку уже ели — открылась с прошлыми 200 г. «Изменить» раскрывает ккал и БЖУ на 100 г.', '<b>2.2 Grams only, amount as last time.</b> No portions — no switch, step 10 g, default 100 g. This buckwheat was eaten before, so it opens with last time’s 200 g. “Edit” opens kcal and macros per 100 g.'), { id: 'a2' });
+  F.a3 = phone(picked(P.milk, 'por', 1), L('<b>2.3 Жидкость.</b> База хранит молоко на 100 мл — количество в мл, порция «стакан ≈ 240 мл». В американских единицах — fl oz.', '<b>2.3 A liquid.</b> The database keeps milk per 100 ml, so the amount is in ml, portion “cup ≈ 240 ml”. In US units — fl oz.'), { id: 'a3' });
+  F.a4 = phone(sheetS(TITLE(), `${chosen(L('Чипсы яблочные', 'Apple chips'), SRC.off(L('Хрум', 'Crunch')))}
+    ${hint('warn', I.alert, L('В Open Food Facts нет калорийности. Посмотрите на упаковке — БЖУ уже вписали.', 'Open Food Facts has no calories for this one. Check the package — macros are filled in.'))}
+    ${field(L('Вес', 'Weight'), '30', { sfx: L('г', 'g') })}
+    ${inp(L('Ккал на 100 г', 'Calories per 100 g'), '', '', { focus: true, ph: L('с упаковки', 'from the package') })}
+    <div class="row3">${field(L('Белки', 'Protein'), '2', { sfx: L('г', 'g') })}${field(L('Жиры', 'Fat'), '1', { sfx: L('г', 'g') })}${field(L('Углев.', 'Carbs'), '80', { sfx: L('г', 'g') })}</div>
+    <div class="src"><span class="src__h">${J.search}${L('Open Food Facts · по названию', 'Open Food Facts · by name')}</span><a href="#">${L('Открыть в Open Food Facts', 'Open in Open Food Facts')}${I.ext}</a></div>
+    <div class="foot" style="padding-bottom:var(--space-8)"><button class="btn btn--primary btn--wide">${L('Добавить', 'Add')}</button></div>`),
+    L('<b>2.4 Продукт без ккал.</b> Как у штрихкода: «проверьте», курсор в поле ккал, остальное заполнено. Пустое ккал не даёт добавить — ошибка у поля, как сейчас.', '<b>2.4 A product with no kcal.</b> Same as for barcodes: “check”, cursor in the calories field, the rest filled in. Empty calories block “Add” with an inline error, as today.'), { id: 'a4' });
+  const baseB = `<span class="badge badge--src">${L('база', 'database')}</span>`;
+  F.a5 = phone(`${nav(closeX(), L('Сегодня, 8:40', 'Today, 8:40 AM'), '')}<div class="phone__body">
+    ${meals().replace('<span>' + L('Завтрак', 'Breakfast'), '<span class="on">' + L('Завтрак', 'Breakfast')).replace('<span class="on">' + L('Обед', 'Lunch'), '<span>' + L('Обед', 'Lunch'))}
+    <ul class="list"><li class="dish"><div class="dish__1"><span>${L('Яблоко', 'Apple')}</span><span class="num">${kc(94)}</span></div><div class="dish__2">${baseB}<span>${mac(0.5, 0.4, 25.2)}</span></div>
+    <div class="dish__3"><span class="stepper"><button class="ibtn" aria-label="${L('Меньше на 10 г', 'Less by 10 g')}">${I.minus}</button><span class="stepper__v">${g(180)}</span><button class="ibtn" aria-label="${L('Больше на 10 г', 'More by 10 g')}">${I.plus}</button></span><button class="ibtn" aria-label="${L('Изменить', 'Edit')}">${I.pencil}</button></div></li>
+    <li class="dish"><div class="dish__1"><span>${L('Гречка, варёная', 'Buckwheat, cooked')}</span><span class="num">${kc(220)}</span></div><div class="dish__2">${baseB}<span>${mac(7.2, 2.2, 42)}</span></div>
+    <div class="dish__3"><span class="stepper"><button class="ibtn" aria-label="${L('Меньше на 10 г', 'Less by 10 g')}">${I.minus}</button><span class="stepper__v">${g(200)}</span><button class="ibtn" aria-label="${L('Больше на 10 г', 'More by 10 g')}">${I.plus}</button></span><button class="ibtn" aria-label="${L('Изменить', 'Edit')}">${I.pencil}</button></div></li>
+    <li class="addrow">${J.plus}<span>${L('Добавить вручную', 'Add manually')}</span></li></ul>
+    <div class="foot"><button class="btn btn--primary btn--wide">${L('Сохранить', 'Save')}</button></div></div>`,
+    L('<b>2.5 В приёме.</b> Строка хранит граммы, а не «1 шт.»: 180 г. Метка «база» — как «штрихкод». Подписи «примерно» нет — это справочные данные.', '<b>2.5 In the meal.</b> The row stores grams, not “1 pc”: 180 g. The “database” tag works like “barcode”. No “approx.” — this is reference data.'), { id: 'a5' });
+
+  // 3 · states
+  F.t1 = phone(sheetS(TITLE(), `${sbox(L('кгпр', 'xqzt'))}<div class="results"><div class="empty"><b>${L('Ничего не нашли', 'Nothing found')}</b><p>${L('Проверьте написание или заполните сами — название уже вписано.', 'Check the spelling or fill it in yourself — the name is already there.')}</p>
+    <button class="btn btn--tonal">${J.pen}${L('Заполнить вручную', 'Fill in manually')}</button></div></div>`), L('<b>3.1 Ничего не нашлось.</b> Не тупик: «Заполнить вручную» открывает обычную форму с этим названием.', '<b>3.1 Nothing found.</b> Not a dead end: “Fill in manually” opens the usual form with this name.'), { id: 't1' });
+  F.t2 = phone(sheetS(TITLE(), `${sbox(L('греч', 'buck'))}<div class="results">${grp(L('Ранее', 'Earlier'), [R_BUCK_MINE])}
+    ${snote(I.wifiOff, L('Нет сети — ищем только среди ваших блюд. Поиск по базе — когда сеть появится.', 'Offline — searching only your dishes. The database search comes back with the network.'))}
+    <ul class="rlist">${own(L('греч', 'buck'))}</ul></div>`), L('<b>3.2 Без сети.</b> Только «Ранее» из копии на телефоне и подпись вместо блока базы. Ручной ввод — как всегда.', '<b>3.2 Offline.</b> Only “Earlier” from the copy on the phone, and a note instead of the database block. Manual entry works as always.'), { id: 't2' });
+  F.t3 = phone(sheetS(TITLE(), `${sbox(L('греч', 'buck'))}<div class="results">${grp(L('База продуктов', 'Product database'), R_BUCK)}
+    ${snote(I.info, L('Open Food Facts не отвечает — брендовых продуктов пока нет.', 'Open Food Facts isn’t answering — no branded products for now.'))}
+    <ul class="rlist">${own(L('греч', 'buck'))}</ul></div>`), L('<b>3.3 Open Food Facts молчит 2,5 с.</b> Строка «Ищем…» сменяется тихой подписью, база на месте. Если Open Food Facts выключен у пользователя или запрещён админом — ни блока, ни подписи.', '<b>3.3 Open Food Facts silent for 2.5 s.</b> The “Searching…” row turns into a quiet note; the database stays. If Open Food Facts is off for the user or blocked by the admin — no block and no note.'), { id: 't3' });
+  F.t4 = phone(sheetS(TITLE(), `${sbox('4607012345678', { focus: true })}<div class="results"><ul class="rlist">${arow(I.barcode, L('Найти по штрихкоду 4607012345678', 'Look up barcode 4607012345678'))}</ul>
+    ${snote(I.info, L('Это похоже на штрихкод — по названию цифры не ищем.', 'This looks like a barcode — we don’t search names by digits.'))}</div>`, { kbd: true }), L('<b>3.4 Цифры.</b> 8–14 цифр — одна строка «Найти по штрихкоду» (тот же поиск, что у поля «Штрихкод»). Одна буква или другие цифры — поиск не идёт, список «Ранее» остаётся.', '<b>3.4 Digits.</b> 8–14 digits — one “Look up barcode” row (the same lookup as the Barcode field). One letter or other digits — no search, “Earlier” stays.'), { id: 't4' });
+
+  // 4 · replace an AI dish
+  const dishS = (name, k, o = {}) => `${under()}<div class="sheet"><span class="sheet__grab"></span><div class="sheet__h"><span class="nav__title">${L('Блюдо', 'Dish')}</span><span class="nav__r">${closeX()}</span></div>
+    ${field(L('Название', 'Name'), name, { btn: `<button class="btn btn--tonal btn--sm">${J.search}${L('Найти в базе', 'Find in database')}</button>` })}
+    <div class="field"><span class="field__l">${L('Вес', 'Weight')}</span><span class="stepper"><button class="ibtn ibtn--soft" aria-label="${L('Меньше на 10 г', 'Less by 10 g')}">${I.minus}</button><span class="stepper__v">${g(250)}</span><button class="ibtn ibtn--soft" aria-label="${L('Больше на 10 г', 'More by 10 g')}">${I.plus}</button></span></div>
+    <p class="num" style="margin:0"><b>${kc(k)}</b> ${o.badge || badge('approx')} <span class="macros" style="display:inline">${o.mac || mac(12, 13, 48)}</span></p>${o.swap || ''}
+    <button class="btn btn--primary btn--wide">${L('Готово', 'Done')}</button><button class="btn btn--danger btn--wide">${L('Удалить блюдо', 'Delete dish')}</button></div>`;
+  F.r1 = phone(dishS(L('Каша овсяная', 'Oatmeal'), 350), L('<b>4.1 ИИ ошибся с кашей.</b> В листе блюда у названия — «Найти в базе». Кнопка есть всегда, кроме блюд из базы и по штрихкоду.', '<b>4.1 The AI got the porridge wrong.</b> The dish sheet has “Find in database” next to the name. It is always there, except for database and barcode dishes.'), { id: 'r1' });
+  const R_OAT = [
+    rrow({ n: L('<b>Овсяная каша</b> на воде', '<b>Oatmeal</b>, made with water'), s: SRC.base(), k: 220, ku: L('за 250 г', 'for 250 g') }),
+    rrow({ n: L('<b>Овсяная каша</b> на молоке', '<b>Oatmeal</b>, made with milk'), s: SRC.base(), k: 350, ku: L('за 250 г', 'for 250 g') }),
+    rrow({ n: L('Хлопья <b>овсяные</b>, сухие', '<b>Oat</b> flakes, dry'), s: SRC.base(), k: 915, ku: L('за 250 г', 'for 250 g') }),
+  ];
+  F.r2 = phone(sheetS(L('Заменить блюдо', 'Replace the dish'), `${sbox(L('Каша овсяная', 'Oatmeal'))}${snote(I.info, L('Вес останется прежним — 250 г. Ккал показаны за него.', 'The weight stays the same — 250 g. Calories are shown for it.'))}
+    <div class="results">${grp(L('Ранее', 'Earlier'), [rrow({ n: L('Овсянка с бананом', 'Oatmeal with banana'), s: SRC.recipe(), k: 310, ku: L('за 250 г', 'for 250 g') })])}${grp(L('База продуктов', 'Product database'), R_OAT)}</div>`),
+    L('<b>4.2 Поиск с названием блюда.</b> Тот же поиск, запрос уже вписан. Здесь ккал — за вес блюда, а не на 100 г: так видно, что изменится. Касание строки сразу меняет блюдо — листа количества нет.', '<b>4.2 Search with the dish name.</b> The same search with the query filled in. Calories here are for the dish weight, not per 100 g, so the change is visible. Tapping a row replaces the dish at once — no amount sheet.'), { id: 'r2' });
+  F.r3 = phone(dishS(L('Овсяная каша на воде', 'Oatmeal, made with water'), 220, { badge: `<span class="badge badge--src">${L('база', 'database')}</span>`, mac: mac(7.5, 4.3, 37.5),
+    swap: `<div class="swap"><span>${L(`Заменили по базе: <s>350</s> → 220${NB}ккал, вес тот же — 250${NB}г.`, `Replaced from the database: <s>350</s> → 220${NB}kcal, same 250${NB}g.`)}</span><button class="btn btn--sm">${J.undo}${L('Вернуть как было', 'Undo')}</button></div>` }).replace(`<button class="btn btn--tonal btn--sm">${J.search}${L('Найти в базе', 'Find in database')}</button>`, ''),
+    L('<b>4.3 Заменили.</b> Название, ккал и БЖУ — из базы, вес прежний, метка «база». «Вернуть как было» — до «Сохранить»; закрыть запись без сохранения тоже откатывает.', '<b>4.3 Replaced.</b> Name, calories and macros from the database, same weight, “database” tag. “Undo” works until “Save”; closing the entry without saving also rolls it back.'), { id: 'r3' });
+
+  // 5 · desktop
+  const dk = `<div class="desk" style="height:760px"><div class="dim"></div><div class="dialog dialog--s"><div class="sheet__h" style="grid-template-columns:1fr auto"><span class="nav__title" style="grid-column:1;text-align:left">${TITLE()}</span>${closeX()}</div>
+    ${sbox(L('яблако', 'aple'), { focus: true })}<div class="results">
+    ${grp(L('База продуктов', 'Product database'), [R_APPLE[0].replace('class="rrow"', 'class="rrow rrow--focus"').replace('role="option"', 'role="option" aria-selected="true"'), ...R_APPLE.slice(1)])}
+    ${grp('Open Food Facts', R_APPLE_OFF.slice(0, 1))}</div>
+    <div class="kh"><span><kbd>↑</kbd> <kbd>↓</kbd> ${L('выбрать', 'move')}</span><span><kbd>Enter</kbd> ${L('открыть', 'open')}</span><span><kbd>Esc</kbd> ${L('закрыть', 'close')}</span></div></div></div>`;
+
+  // 6 · attribution
+  F.ab = phone(`${nav(`<button class="ibtn" aria-label="${L('Настройки', 'Settings')}">${I.back}</button>`, L('О приложении', 'About'), '')}<div class="phone__body">
+    ${rh(L('Данные о продуктах', 'Product data'))}<div class="rlist">
+    <div class="about"><span>${L('Встроенная база продуктов', 'Built-in product database')}</span><small>${L('Средние значения из открытых справочников: USDA FoodData Central (общественное достояние). Русские названия — перевод проекта.', 'Averages from open references: USDA FoodData Central (public domain). Russian names are the project’s translation.')}</small><a href="#">${L('Источник', 'Source')}${I.ext}</a></div>
+    <div class="about"><span>Open Food Facts</span><small>${L('Брендовые продукты и штрихкоды. База доступна по лицензии Open Database License (ODbL).', 'Branded products and barcodes. Available under the Open Database License (ODbL).')}</small><a href="#">${L('Лицензия', 'License')}${I.ext}</a></div></div>
+    ${snote(I.info, L('Поиск по встроенной базе не выходит за пределы вашего сервера.', 'Searching the built-in database never leaves your server.'))}</div>`,
+    L('<b>6.1 Атрибуция.</b> «Настройки → О приложении», группа «Данные о продуктах». Точные источники и лицензии — по ADR (OCT-588); у блюда из Open Food Facts — ссылка на продукт в листе блюда (2.4).', '<b>6.1 Attribution.</b> “Settings → About”, group “Product data”. Exact sources and licenses come from the ADR (OCT-588); a dish from Open Food Facts links to the product in its sheet (2.4).'), { id: 'ab' });
+
+  const copy = [
+    ['manual_dish.search.label', 'Название · или поиск по базе', 'Name · or search the database'],
+    ['manual_dish.search.ph', 'Гречка, яблоко, творог…', 'Buckwheat, apple, cottage cheese…'],
+    ['manual_dish.search.idle', 'Начните вводить — найдём среди ваших блюд и в базе продуктов.', 'Start typing — we’ll look in your dishes and in the product database.'],
+    ['manual_dish.search.earlier / base / off', 'Ранее · База продуктов · Open Food Facts', 'Earlier · Product database · Open Food Facts'],
+    ['manual_dish.search.src.base / recipe / last / barcode', 'база · рецепт · как в прошлый раз · штрихкод', 'database · recipe · same as last time · barcode'],
+    ['manual_dish.search.per100 / per100ml / for', 'на 100 г · на 100 мл · за {amount}', 'per 100 g · per 100 ml · for {amount}'],
+    ['manual_dish.search.no_kcal', 'нет ккал', 'no kcal'],
+    ['manual_dish.search.more', 'Показать ещё {n}', 'Show {n} more'],
+    ['manual_dish.search.off_wait', 'Ищем в Open Food Facts…', 'Searching Open Food Facts…'],
+    ['manual_dish.search.off_down', 'Open Food Facts не отвечает — брендовых продуктов пока нет.', 'Open Food Facts isn’t answering — no branded products for now.'],
+    ['manual_dish.search.offline', 'Нет сети — ищем только среди ваших блюд. Поиск по базе — когда сеть появится.', 'Offline — searching only your dishes. The database search comes back with the network.'],
+    ['manual_dish.search.own', 'Заполнить сами: «{q}»', 'Fill in yourself: “{q}”'],
+    ['manual_dish.search.none / none_body / none_cta', 'Ничего не нашли · Проверьте написание или заполните сами — название уже вписано. · Заполнить вручную', 'Nothing found · Check the spelling or fill it in yourself — the name is already there. · Fill in manually'],
+    ['manual_dish.search.barcode / barcode_note', 'Найти по штрихкоду {code} · Это похоже на штрихкод — по названию цифры не ищем.', 'Look up barcode {code} · This looks like a barcode — we don’t search names by digits.'],
+    ['manual_dish.search.add_now', 'Сразу добавить: {name}', 'Add right away: {name}'],
+    ['manual_dish.from_base / another', 'Из базы продуктов · Другой продукт', 'From the product database · Another product'],
+    ['manual_dish.how_much / count_by', 'Сколько съели · Как считать', 'How much you ate · Count by'],
+    ['manual_dish.portion.pcs / cup / slice / tbsp', 'Штуки · Стаканы · Ломтики · Ложки', 'Pieces · Cups · Slices · Spoons'],
+    ['manual_dish.off_no_kcal', 'В Open Food Facts нет калорийности. Посмотрите на упаковке — БЖУ уже вписали.', 'Open Food Facts has no calories for this one. Check the package — macros are filled in.'],
+    ['edit.dish.src.base', 'база', 'database'],
+    ['edit.dish.find', 'Найти в базе', 'Find in database'],
+    ['edit.dish.replace.title / note', 'Заменить блюдо · Вес останется прежним — {w}. Ккал показаны за него.', 'Replace the dish · The weight stays the same — {w}. Calories are shown for it.'],
+    ['edit.dish.replaced / undo', 'Заменили по базе: {old} → {new} ккал, вес тот же — {w}. · Вернуть как было', 'Replaced from the database: {old} → {new} kcal, same {w}. · Undo'],
+    ['about.data / base / base_body / off_body / private', 'Данные о продуктах · Встроенная база продуктов · Средние значения из открытых справочников: {sources}. Русские названия — перевод проекта. · Брендовые продукты и штрихкоды. База доступна по лицензии Open Database License (ODbL). · Поиск по встроенной базе не выходит за пределы вашего сервера.', 'Product data · Built-in product database · Averages from open references: {sources}. Russian names are the project’s translation. · Branded products and barcodes. Available under the Open Database License (ODbL). · Searching the built-in database never leaves your server.'],
+    ['barcode.consent (addition, if the owner agrees)', '…уходит только номер штрихкода и названия, которые вы ищете.', '…only the barcode number and the names you search for are sent.'],
+  ].map(([k, ru, en]) => `<tr><td><code>${k}</code></td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-587 · ${L('Поиск продуктов по названию', 'Product search by name')}</h1>
+<p class="doc-lead">${L('По проработке «Продукт OCT-544». Новой вкладки нет: поле «Название» в ручном вводе и есть поиск — по вашим блюдам, встроенной базе и Open Food Facts. Тот же поиск — в «+ добавить вручную» после фото, в ингредиентах рецепта и для замены блюда, которое ИИ распознал неверно. Путь без ИИ: «+» → «Вручную» → 3–6 букв → строка → «Добавить» → «Сохранить».', 'Based on “Product OCT-544”. No new tab: the Name field in manual entry is the search — over your dishes, the built-in database and Open Food Facts. The same search works in “+ add manually” after a photo, in recipe ingredients, and for replacing a dish the AI got wrong. Path without AI: “+” → “Manual” → 3–6 letters → row → “Add” → “Save”.')}</p>
+<section id="search"><h2 class="doc-h2">1 · ${L('Поиск в ручном вводе', 'Search in manual entry')}</h2><div class="frames">${F.s1}${F.s2}${F.s3}</div></section>
+<section id="amount"><h2 class="doc-h2">2 · ${L('Выбрали продукт', 'Product picked')}</h2><div class="frames">${F.a1}${F.a2}${F.a3}${F.a4}${F.a5}</div></section>
+<section id="states"><h2 class="doc-h2">3 · ${L('Состояния', 'States')}</h2><div class="frames">${F.t1}${F.t2}${F.t3}${F.t4}</div></section>
+<section id="replace"><h2 class="doc-h2">4 · ${L('Заменить блюдо после фото', 'Replace a dish after a photo')}</h2><div class="frames">${F.r1}${F.r2}${F.r3}</div></section>
+<section id="desktop"><h2 class="doc-h2">5 · ${L('Компьютер', 'Desktop')}</h2><div class="frames"><figure id="dk">${dk}<figcaption>${L('<b>5.1 Диалог ручного ввода.</b> Тот же порядок. Фокус в поле; ↑ ↓ ходят по строкам всех групп, Enter открывает строку, Esc — закрыть. Выбранный продукт — в том же диалоге (как 2.1).', '<b>5.1 Manual entry dialog.</b> Same order. Focus in the field; ↑ ↓ move through rows of all groups, Enter opens the row, Esc closes. The picked product opens in the same dialog (as 2.1).')}</figcaption></figure></div></section>
+<section id="about"><h2 class="doc-h2">6 · ${L('Атрибуция', 'Attribution')}</h2><div class="frames">${F.ab}</div></section>
+<section id="spec"><h2 class="doc-h2">7 · ${L('Для разработки', 'For development')}</h2><ul class="doc-list">
+<li>No new screen or tab. ManualDishSheet: the Name field moves to the top and gets focus when the sheet opens (call focus() inside the tap handler that opens the sheet — iOS only raises the keyboard from a user gesture). The Barcode field stays in the form below. The sheet grows to full height while the field is focused or has ≥ 2 characters; the rest of the form is hidden until a product is picked or “Fill in yourself” is tapped.</li>
+<li>Results replace the current recipe suggestions (“My recipes · recent”) and extend them: groups in fixed order Earlier → Product database → Open Food Facts; empty groups are not shown. Up to 10 database rows and 5 Open Food Facts rows, then “Show N more” (adds 10 / 5). The last row is always “Fill in yourself: “{q}”” — it opens the form with the query as the name.</li>
+<li>Row (ResultRow): name with the matched part in 600, a source line (database · recipe · same as last time · barcode · “brand · Open Food Facts”), kcal on the right — per 100 g/ml for database and Open Food Facts, for the usual amount for Earlier. Earlier rows have a trailing “+” (44 pt) that adds the dish at once with its usual amount, as in OCT-427; row tap opens it with that amount. Whole row is the tap target, min height = control-height-lg.</li>
+<li>Typing: search from 2 characters, debounce ~150 ms, only the latest response is applied. Earlier + database render together; Open Food Facts adds a “Searching…” row at the bottom and replaces it when the answer arrives (no jumping above). After 2.5 s the row turns into the quiet note. 8–14 digits → only the barcode row. Query capped at 100 characters.</li>
+<li>Picked product: the Name field turns into a read-only “chosen” field with the source and × (back to the search with the same query). “How much you ate”: product with a household portion → segmented control [portion | grams/ml], portion mode on by default, step ½, chips ½ · 1 · 2 · 3, the portion weight with “≈”. No portion → no switch, grams, default 100 g, step 10 g. A remembered amount opens with the neutral “same as last time” badge. Per-100 line with “Edit” opens the existing kcal / macros fields. The dish row stores grams only.</li>
+<li>Replace (edit screen): “Find in database” as a tonal small button inside the Name field of DishSheet, hidden for database and barcode dishes. Opens the same search as a stacked full-height sheet titled “Replace the dish”, query = dish name (selected, so typing overwrites), kcal shown for the dish weight. Row tap replaces name and per-100 values, keeps grams, sets source “database” / “Open Food Facts”, and shows the swap note with “Undo” until the entry is saved.</li>
+<li>States: offline → Earlier from the local copy + offline note; Open Food Facts off or blocked → its group is simply absent; nothing found → empty block with “Fill in manually”. No “approx.” on database values.</li>
+<li>Desktop: the same content in the manual entry dialog; ↑/↓ move a highlighted row across all groups (aria-activedescendant on the field), Enter opens it, Esc closes the dialog.</li>
+<li>VoiceOver: the field is a combobox, the list a listbox with groups; row label = “Buckwheat, cooked, database, 110 kcal per 100 g”. After results update, announce politely “Found 7” (not on every keystroke — after the debounce). The “+” is “Add right away: Buckwheat with chicken”.</li>
+<li>Tokens only, no new tokens. The grey keyboard block in the frames is a stand-in, not part of the UI.</li>
+</ul></section>
+<section id="copy"><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Ключи — предложение, финальные даст разработка.', 'Keys are a suggestion; development picks the final ones.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render587); else render587();
+</script>
+</body>
+</html>
