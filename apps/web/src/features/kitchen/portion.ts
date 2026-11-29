@@ -7,6 +7,7 @@ import {
 } from '@oct/shared';
 import type { Db } from '../../data/db';
 import { createMeal } from '../../data/outbox';
+import { THUMBS_CACHE, thumbUrl } from '../../data/thumbs';
 
 /** A new meal of one recipe portion eaten at `at`, as the edit screen builds it. */
 export function portionMeal(
@@ -26,14 +27,44 @@ export function portionMeal(
   };
 }
 
+/**
+ * The recipe photo as a Blob for the meal's own copy: one owner per photo (409
+ * photo_in_use), so the diary entry outlives the recipe's photo. Full size, else the
+ * cached preview offline, else none — the portion is saved either way.
+ */
+export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
+  try {
+    const res = await fetch(`${thumbUrl(photoId)}?size=full`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (res.ok) return await res.blob();
+  } catch {
+    // offline or slow: try the preview below
+  }
+  try {
+    if (typeof caches === 'undefined') return;
+    const hit = await caches.match(thumbUrl(photoId), {
+      cacheName: THUMBS_CACHE,
+    });
+    return hit ? await hit.blob() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** «Log to dinner» from the recipe card or «Done!»: through the outbox, so it works offline. */
-export const logPortion = (
+export const logPortion = async (
   db: Db,
   item: MealItemInput,
   when: { mealType: MealType; at: Date },
+  photoId?: string | null,
 ) =>
-  createMeal(db, {
-    ...portionMeal(item, when.mealType, when.at),
-    // The tap; the queue sends this very value later (ADR-0032 §2).
-    loggedAt: new Date().toISOString(),
-  });
+  createMeal(
+    db,
+    {
+      ...portionMeal(item, when.mealType, when.at),
+      // The tap; the queue sends this very value later (ADR-0032 §2).
+      loggedAt: new Date().toISOString(),
+    },
+    photoId ? await recipePhoto(photoId) : undefined,
+  );

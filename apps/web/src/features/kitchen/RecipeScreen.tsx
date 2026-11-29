@@ -60,7 +60,7 @@ export function RecipeScreen({ id }: { id: string }) {
         online && !!ai.status && ai.status.recognition !== 'not_configured'
       }
       onLog={async (item, when) => {
-        await logPortion(db, item, when);
+        await logPortion(db, item, when, recipe.photoId);
       }}
       onDelete={async () => {
         try {
