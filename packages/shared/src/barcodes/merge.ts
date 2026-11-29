@@ -82,7 +82,17 @@ export function mergePackages(
     const { barcode = null, label, confidence } = dish;
     const { name, grams, kcal, proteinG, fatG, carbsG } = dish;
     const unit: DishUnit = dish.unit === 'ml' ? 'ml' : 'g';
-    const values = { name, grams, kcal, proteinG, fatG, carbsG, unit };
+    const values = {
+      name,
+      grams,
+      kcal,
+      proteinG,
+      fatG,
+      carbsG,
+      unit,
+      // Lost here, every photo drink came to the edit screen as food (OCT-593).
+      ...(dish.drink && { drink: true }),
+    };
     if (barcode !== null) {
       if (used.has(barcode)) continue;
       used.add(barcode);
