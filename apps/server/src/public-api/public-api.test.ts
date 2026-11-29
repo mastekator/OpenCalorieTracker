@@ -117,6 +117,43 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
     expect(internal.norm).not.toBeNull();
   });
 
+  it('counts drinks in the day totals as /api/days and /api/summary do', async () => {
+    const t = await setup();
+    await t.log('2026-11-12T09:00:00Z', '2026-11-12', 300);
+    const drink = (body: object) =>
+      t.call('POST', '/api/drink-entries', {
+        clientId: randomUUID(),
+        date: '2026-11-12',
+        takenAt: '2026-11-12T10:00:00.000Z',
+        ...body,
+      });
+    expect((await drink({ ml: 500, drinkKey: 'juice' })).status).toBe(201);
+    // A photo drink with kcal and no macros.
+    const photo = { name: 'Cola', illustration: 'drinks', countsWater: true };
+    const kcalOnly = { ...photo, kcal: 120, proteinG: 0, fatG: 0, carbsG: 0 };
+    expect((await drink({ ml: 330, photo: kcalOnly })).status).toBe(201);
+    const read = await t.token('read');
+    const internal = await (await t.call('GET', '/api/days/2026-11-12')).json();
+    expect(internal.total.kcal).toBe(300 + 225 + 120);
+    const day = await (await t.v1(read, '/day?date=2026-11-12')).json();
+    expect(day.eaten).toEqual(internal.total);
+    const month = 'from=2026-11-01&to=2026-11-30';
+    const summary = await (
+      await t.call('GET', `/api/summary?${month}&today=2026-11-12`)
+    ).json();
+    const days = await (await t.v1(read, `/days?${month}`)).json();
+    expect(days.days).toEqual(
+      summary.days.map(
+        ({ date, meals, ...eaten }: { date: string; meals: number }) => ({
+          date,
+          eaten,
+          meals,
+        }),
+      ),
+    );
+    expect(days.days[11]).toMatchObject({ date: '2026-11-12', meals: 1 });
+  });
+
   it('counts today in the user zone, not the server one', async () => {
     const t = await setup();
     const read = await t.token('read');

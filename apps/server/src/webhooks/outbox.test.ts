@@ -430,6 +430,27 @@ describe('timed webhook events (ADR-0027 §4)', () => {
     expect(body.data).toHaveProperty('remaining');
   });
 
+  it('day.closed counts drinks as /api/days does', async () => {
+    const t = await timed();
+    await t.hook({ events: ['day.closed'], dayClosedAt: '23:00' });
+    await t.meal();
+    const drink = await t.call('POST', '/api/drink-entries', {
+      clientId: randomUUID(),
+      date: '2026-01-10',
+      takenAt: '2026-01-10T10:00:00.000Z',
+      ml: 500,
+      drinkKey: 'juice',
+    });
+    expect(drink.status).toBe(201);
+    t.run('2026-01-10T20:00:00Z');
+    const body = JSON.parse(t.outbox()[0]!.body) as {
+      data: { eaten: unknown };
+    };
+    const day = await t.call('GET', '/api/days/2026-01-10');
+    expect(body.data.eaten).toEqual(day.body.total);
+    expect(body.data.eaten).toMatchObject({ kcal: 300 + 225 });
+  });
+
   it("the user's time zone moves the event", async () => {
     const t = await timed();
     await t.hook({ events: ['day.closed'], dayClosedAt: '23:00' });
