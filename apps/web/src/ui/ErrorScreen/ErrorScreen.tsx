@@ -69,7 +69,15 @@ export function ErrorScreen({ error, onRetry, root = false }: Props) {
             <Button variant="tonal" small onClick={() => void onCopy()}>
               {t(copy === 'copied' ? 'crash.copied' : 'crash.copy')}
             </Button>
-            {copy === 'failed' && <p role="status">{t('crash.copy_failed')}</p>}
+            {/* Always mounted: VoiceOver skips a live region added with its text.
+                Hidden unless it shows the failure, so it adds no grid gap. */}
+            <p
+              role="status"
+              className={copy === 'failed' ? undefined : 'error-screen__sr'}
+            >
+              {copy !== 'idle' &&
+                t(copy === 'copied' ? 'crash.copied' : 'crash.copy_failed')}
+            </p>
           </div>
         </details>
       }
