@@ -24,9 +24,20 @@ export async function addMeal(page: Page, name: string, sent = true) {
           r.url().endsWith('/api/meals') && r.request().method() === 'POST',
       )
     : null;
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await saveToday(page);
   if (post) expect((await post).ok()).toBe(true);
   await expect(page.getByText(name)).toBeVisible();
+}
+
+/** Saves a new meal on Today: from 00:00 to 03:59 the edit screen defaults it to yesterday (ADR-0009). */
+export async function saveToday(page: Page) {
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.waitFor();
+  const today = page
+    .getByRole('radiogroup', { name: 'Day' })
+    .getByRole('radio', { name: 'Today' });
+  if (await today.isVisible()) await today.click();
+  await save.click();
 }
 
 /** The service worker has cached the shell, so the next load works without a network. */
