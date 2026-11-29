@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-204 · Project site and live demo</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype overview page (not part of the site). */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text); font: var(--text-body-size)/1.5 var(--font-sans); }
+h1 { margin: 0 0 var(--space-2); font-size: var(--text-large-title-size); }
+h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-title-size); }
+p, li { max-width: 92ch; font-size: var(--text-subhead-size); }
+.go { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-6) 0; }
+.go a { display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-5); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; }
+.go a + a { background: var(--color-accent-soft); color: var(--color-accent); }
+.grid { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+figure { margin: 0; width: 375px; }
+figure iframe { display: block; width: 375px; height: 740px; border: 0; border-radius: 40px; outline: 1px solid var(--color-separator); background: var(--color-bg); }
+figcaption { margin-top: var(--space-3); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.og img { max-width: 600px; width: 100%; border-radius: var(--radius-md); outline: 1px solid var(--color-separator); }
+code { font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>OCT-204 · Project site and live demo</h1>
+<p>One page + Privacy for v0.6 (product doc rev. 3). The site uses the app's tokens, icons and type — no new brand. Resize the window: from 1024 px the demo sits live in a phone frame; narrower, the hero shows a still that opens the demo full screen.</p>
+<div class="go"><a href="site.html">Open the site</a><a href="demo.html">Demo full screen</a><a href="privacy.html">Privacy</a></div>
+
+<h2>Demo states</h2>
+<p>The demo is the app itself. Only these parts are demo-specific; everything else (Today, review, diary, week, profile) is the real build. Screens below are simplified stand-ins of the app.</p>
+<div class="grid">
+  <figure><iframe src="demo.html?s=today" title="Demo bar, full screen"></iframe><figcaption><b>Demo bar, full screen.</b> Top, away from the camera zone. ‹ back to site · “Demo / Data stays in this browser” · Reset · Get your own (→ site#install). In the frame there is no ‹, and “Get your own” scrolls the page.</figcaption></figure>
+  <figure><iframe src="demo.html?s=reset&frame=1" title="Reset confirm"></iframe><figcaption><b>Reset confirmation.</b> Alert dialog, Reset is destructive; after it — toast “The demo has been reset”, sample diary shifted to today.</figcaption></figure>
+  <figure><iframe src="demo.html?s=picker&frame=1" title="Sample photo picker"></iframe><figcaption><b>Photo → sample picker</b> (+1 tap vs the app, AC-4.12). Four CC0 photos 2×2; “Use your own photo” opens the system picker.</figcaption></figure>
+  <figure><iframe src="demo.html?s=recognizing&frame=1" title="Recognizing"></iframe><figcaption><b>Recognizing.</b> The app's own loading state for ~1.5 s, then the prepared answer: one dish marked “check” to show editing.</figcaption></figure>
+  <figure><iframe src="demo.html?s=review&frame=1" title="Review"></iframe><figcaption><b>Review</b> — the app's screen, unchanged. ± changes grams and kcal; Save returns to Today with the new meal.</figcaption></figure>
+  <figure><iframe src="demo.html?s=own&frame=1" title="Own photo"></iframe><figcaption><b>Own photo → manual entry.</b> Notice on top, then the app's manual form with the photo attached. The photo stays in the browser.</figcaption></figure>
+  <figure><iframe src="demo.html?s=agent&frame=1" title="Goal chat stub"></iframe><figcaption><b>Goal chat stub.</b> Button stays visible; tap opens this sheet. Same pattern for any AI/server-only action (refine by text, barcode lookup, recipe by link) with its own first line.</figcaption></figure>
+  <figure><iframe src="demo.html?s=settings&frame=1" title="Settings"></iframe><figcaption><b>Settings in the demo.</b> AI row: “Demo mode — sample photos only”. Version and build date. Account, admin, passkeys, API tokens, webhooks, MCP are hidden, not greyed.</figcaption></figure>
+  <figure><iframe src="demo.html?s=nostore&frame=1" title="No storage"></iframe><figcaption><b>Browser doesn't keep data</b> (private mode, E-4.1). Warning strip under the bar, stays while the tab is open. Demo runs in memory.</figcaption></figure>
+  <figure><iframe src="demo.html?s=updated&frame=1" title="Updated"></iframe><figcaption><b>Updated and reset</b> (E-4.3). Toast “The demo was updated and reset.”, 4 s, no action.</figcaption></figure>
+  <figure><iframe src="demo.html?s=unsupported&frame=1" title="Unsupported"></iframe><figcaption><b>Unsupported browser</b> (E-4.5). Instead of a white screen. Full screen adds “Back to site”. Without JS the site frame keeps the poster and the line from E-0.4.</figcaption></figure>
+</div>
+
+<h2>Open Graph image</h2>
+<div class="og"><img src="img/og.png" alt="OG image: logo, headline “Count calories from a photo. On your own server.” and the Today screen."></div>
+<p>1200×630, always light, PNG &lt; 300 KB. Source: <a href="og.html">og.html</a>; the build can re-render it with the release screenshot.</p>
+
+<h2>Spec for the build</h2>
+<ul>
+  <li><b>Breakpoints.</b> &lt; 720: header wraps, nav in a second row (scrolls sideways if needed). ≥ 720: one row. ≥ 1024: hero two columns, text | phone frame 392 × (viewport − 184, 640…812) (bezel 8, radius 52/44); the iframe is created only at ≥ 1024, after <code>load</code> — narrow windows never download the demo.</li>
+  <li><b>Poster.</b> Until the iframe fires <code>load</code>, the frame shows a screenshot of Today (light/dark from the release build), then fades out (300 ms, no fade with reduced motion).</li>
+  <li><b>Try the demo.</b> &lt; 1024 → <code>/demo/</code>. ≥ 1024 → scrolls to the frame, one pulse ring, focus into the iframe. The second CTA is “Install” → <code>#install</code>.</li>
+  <li><b>Keyboard and screen readers.</b> “Skip the demo” link before the frame (visible on focus); iframe <code>title</code> “Live demo of OpenCalorieTracker”; focus ring around the whole frame while focus is inside. Wheel over the frame scrolls the demo, outside — the page (native iframe behaviour, nothing to add).</li>
+  <li><b>Frame ↔ page.</b> “Get your own” inside the frame posts a message; the page scrolls to <code>#install</code>. Same storage for frame and full screen; the other tab refreshes on focus.</li>
+  <li><b>Tokens.</b> App tokens from the app's token file; site-only tokens (<code>--site-*</code>, <code>--frame-*</code>, <code>--code-*</code>, <code>--glow</code>, <code>--font-mono</code>) live at the top of <code>site.css</code>; demo adds <code>--demo-bar-height</code>. No other raw values.</li>
+  <li><b>Not in v0.6</b> (doc §0, later): screenshots strip, “Why I built it”, Support, “On your phone” steps, GitHub stars.</li>
+</ul>
+</body>
+</html>

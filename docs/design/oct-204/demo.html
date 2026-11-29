@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo · OpenCalorieTracker</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script>
+// Theme: the site page passes ?theme=, a direct open reuses the preview-bar choice.
+(() => { const q = new URLSearchParams(location.search); let t = q.get('theme'); try { t = t || localStorage.getItem('oct-preview-theme'); } catch (e) {}
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; })();
+</script>
+<style>
+/* Demo-only parts. Everything else in the real demo is the app itself (same build). New tokens: --demo-bar-height. */
+:root { --demo-bar-height: 52px; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--text-body-size)/var(--text-body-lh) var(--font-sans);
+  -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+.app { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---- Demo bar: top, away from the camera zone at the bottom ---- */
+.dbar { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: var(--demo-bar-height);
+  padding: calc(env(safe-area-inset-top) + var(--space-1)) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--color-accent-soft); color: var(--color-text); }
+.dbar__back { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); margin-left: calc(-1 * var(--space-2));
+  border: 0; border-radius: var(--radius-full); background: none; color: var(--color-accent); text-decoration: none; }
+.dbar__back svg { width: 22px; height: 22px; }
+.dbar__txt { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.dbar__tag { font-weight: 700; font-size: var(--text-subhead-size); color: var(--color-accent); }
+.dbar__sub { font-size: var(--text-caption-size); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbar__btn { flex: none; min-height: var(--tap-min); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none;
+  color: var(--color-accent); font-weight: 600; font-size: var(--text-subhead-size); text-decoration: none; display: inline-flex; align-items: center; }
+.dbar__btn--fill { min-height: 36px; padding: 0 var(--space-3); background: var(--color-accent); color: var(--color-on-accent); }
+.dbar__warn { flex: none; display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-4);
+  background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.dbar__warn svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* ---- App screens (simplified stand-ins of the real app) ---- */
+.scr { flex: 1; overflow-y: auto; padding: var(--space-4) var(--screen-gutter) calc(var(--space-6) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--space-4); }
+.top { display: flex; align-items: flex-start; justify-content: space-between; }
+.h1 { margin: 0; font: 700 var(--text-large-title-size)/var(--text-large-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.sub { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full); background: none; color: var(--color-accent); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.card { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-4); }
+.left__lbl { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.left__num { font: 700 var(--text-display-size)/var(--text-display-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.left__unit { font-size: var(--text-subhead-size); color: var(--color-text-secondary); margin-left: var(--space-1); }
+.bar { height: 8px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; margin: var(--space-3) 0 var(--space-2); }
+.bar i { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
+.macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin-top: var(--space-3); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.macros b { display: block; color: var(--color-text); font-size: var(--text-subhead-size); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--space-1); }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-weight: 600; background: none; color: var(--color-accent); text-decoration: none; }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); min-height: var(--control-height-lg); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--danger { background: var(--color-danger); color: var(--color-on-danger); }
+.btn--wide { width: 100%; }
+.cap { margin: var(--space-2) 0 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.list { background: var(--color-surface); border-radius: var(--radius-lg); overflow: hidden; }
+.row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--space-4); width: 100%; border: 0; background: none; text-align: left; }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; }
+.row__t { font-weight: 600; } .row__t small { font-weight: 400; color: var(--color-text-secondary); margin-left: var(--space-2); font-size: var(--text-footnote-size); }
+.row__s { font-size: var(--text-footnote-size); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row__v { font-weight: 600; white-space: nowrap; }
+.row__v--sec { font-weight: 400; color: var(--color-text-secondary); }
+.chev { width: 16px; height: 16px; color: var(--color-text-disabled); }
+.ill { flex: none; width: 40px; height: 40px; border-radius: var(--radius-full); background: var(--illo-tile); display: grid; place-items: center; overflow: hidden; }
+.ill svg { width: 100%; height: 100%; }
+
+/* ---- Sheets, dialogs, toast ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); display: flex; align-items: flex-end; z-index: 5; }
+.scrim--center { align-items: center; justify-content: center; padding: var(--space-6); }
+.sheet { width: 100%; max-height: 92%; overflow-y: auto; background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding: var(--space-2) var(--screen-gutter) calc(var(--space-6) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--space-4); }
+.grab { width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-separator); margin: 0 auto var(--space-1); }
+.sheet__head { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.sheet__title { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.samples { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.sample { padding: 0; border: 0; background: var(--color-surface); border-radius: var(--radius-lg); overflow: hidden; text-align: left; }
+.sample svg { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--illo-tile); }
+.sample span { display: block; padding: var(--space-2) var(--space-3) var(--space-3); font-weight: 600; font-size: var(--text-subhead-size); }
+.sample small { display: block; font-weight: 400; color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.own { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-lg);
+  background: var(--color-surface); color: var(--color-accent); font-weight: 600; text-align: left; }
+.own svg { width: var(--icon-size); height: var(--icon-size); flex: none; }
+.own small { display: block; font-weight: 400; color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.note { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.dialog { width: 100%; max-width: 320px; background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-5) var(--space-4); display: grid; gap: var(--space-3); }
+.dialog h2 { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.dialog p { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+.dialog .btns { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.toast { position: absolute; left: var(--space-4); right: var(--space-4); bottom: calc(var(--space-6) + env(safe-area-inset-bottom)); z-index: 6;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); font-size: var(--text-subhead-size); }
+
+/* ---- Recognition / review / notice ---- */
+.nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--tap-min); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0; }
+.nav__t { font-weight: 600; text-align: center; } .nav > :last-child { justify-self: end; }
+.photo { border-radius: var(--radius-lg); overflow: hidden; background: var(--illo-tile); }
+.photo svg { display: block; width: 100%; height: 180px; }
+.photo--sm svg { height: 120px; }
+.scan { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--color-accent-soft); border-top-color: var(--color-accent); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+.sk { height: 60px; border-radius: var(--radius-md); background: var(--color-surface); }
+.total { display: flex; align-items: baseline; gap: var(--space-2); }
+.total b { font: 700 var(--text-large-title-size)/1 var(--font-sans); }
+.est { display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.est svg { flex: none; width: 16px; height: 16px; color: var(--color-accent); }
+.dish { padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); }
+.dish + .dish { border-top: 1px solid var(--color-separator); }
+.dish__top { display: flex; align-items: center; gap: var(--space-3); }
+.badge { display: inline-flex; align-items: center; gap: 2px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-caption-size); font-weight: 600; line-height: 20px; }
+.badge--ok { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--chk { background: var(--color-warning-soft); color: var(--color-warning); }
+.step { display: flex; align-items: center; gap: var(--space-2); }
+.step button { width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); font-size: 20px; color: var(--color-text); }
+.step output { min-width: 88px; height: var(--tap-min); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--text-subhead-size); }
+.seg span { text-align: center; padding: var(--space-2) 0; border-radius: var(--radius-sm); }
+.seg .on { background: var(--color-surface); font-weight: 600; }
+.notice { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-notice); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.notice svg { flex: none; width: 20px; height: 20px; color: var(--color-accent); margin-top: 1px; }
+.notice b { display: block; }
+.field { display: grid; gap: var(--space-1); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.field input { width: 100%; min-width: 0; height: var(--control-height); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-body-size); }
+.foot { margin-top: auto; display: grid; gap: var(--space-2); }
+.center { flex: 1; display: grid; place-content: center; text-align: center; gap: var(--space-3); padding: var(--space-8); }
+.center svg { width: 48px; height: 48px; margin: 0 auto; color: var(--color-text-secondary); }
+.hide { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<input type="file" accept="image/*" id="file" class="hide" aria-hidden="true" tabindex="-1">
+<script>
+const q = new URLSearchParams(location.search);
+const FRAME = q.get('frame') === '1';          // inside the phone frame on the site page
+let state = q.get('s') || 'today';             // fixed state for the states overview page
+const FIXED = q.has('s');
+const KEY = 'oct204-demo';                      // shared by frame and full screen (AC-0.3)
+const NOSTORE = q.get('nostore') === '1';       // E-4.1 private mode stand-in
+const SITE = 'site.html';
+
+const I = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+  img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  browser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13l6 4M15 13l-6 4"/></svg>',
+};
+// Drawn food stand-ins (the real demo ships CC0 photos).
+const plate = (a, b, c, bg) => `<svg viewBox="0 0 160 120" aria-hidden="true"><rect width="160" height="120" fill="${bg || 'var(--illo-tile)'}"/><ellipse cx="80" cy="64" rx="58" ry="44" fill="var(--color-surface)"/><ellipse cx="80" cy="64" rx="46" ry="34" fill="var(--color-surface-2)"/><circle cx="62" cy="58" r="16" fill="${a}"/><circle cx="96" cy="56" r="14" fill="${b}"/><circle cx="80" cy="80" r="13" fill="${c}"/></svg>`;
+const SAMPLES = [
+  { id: 'plate', t: 'Lunch plate', s: '3 dishes', svg: plate('#C9A46A', '#D98B5F', '#E2574C') },
+  { id: 'bfast', t: 'Breakfast', s: 'Oatmeal, coffee', svg: plate('#E8D6A8', '#8A5A3C', '#F3EDE0') },
+  { id: 'snack', t: 'Snack', s: 'Yogurt, berries', svg: plate('#F4F1EA', '#7B3F8C', '#C8324A') },
+  { id: 'mixed', t: 'Mixed bowl', s: 'Harder one', svg: plate('#9DBA5A', '#E3B23C', '#B5651D') },
+];
+const REC = { plate: [['Buckwheat', 150, 110, 'exact'], ['Chicken cutlet', 120, 217, 'approx.'], ['Tomato salad', 90, 78, 'check']],
+  bfast: [['Oatmeal with milk', 250, 140, 'exact'], ['Coffee with milk', 200, 30, 'approx.']],
+  snack: [['Greek yogurt', 150, 97, 'exact'], ['Berries', 80, 45, 'check']],
+  mixed: [['Rice', 160, 130, 'approx.'], ['Chickpea curry', 220, 120, 'check'], ['Flatbread', 60, 290, 'approx.']] };
+const DEFAULT = [ { m: 'Breakfast', t: '8:12 AM', s: 'Oatmeal with milk, Coffee with milk', k: 523 }, { m: 'Lunch', t: '1:24 PM', s: 'Buckwheat with mushrooms, Chicken cutlet', k: 717 } ];
+const GOAL = 2100;
+
+let mem = null;
+const load = () => { if (NOSTORE) return mem || (mem = structuredClone(DEFAULT)); try { return JSON.parse(localStorage.getItem(KEY)) || structuredClone(DEFAULT); } catch (e) { return structuredClone(DEFAULT); } };
+const store = (d) => { if (NOSTORE) { mem = d; return; } try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} };
+// AC-0.3 / E-0.6: the other tab picks up changes when it gets focus.
+addEventListener('storage', (e) => { if (e.key === KEY && state === 'today') render(); });
+
+let pick = null, grams = null, toast = '';
+const app = document.getElementById('app');
+const go = (s) => { state = s; render(); };
+
+function bar() {
+  const back = FRAME ? '' : `<a class="dbar__back" href="${SITE}" aria-label="Back to site">${I.back}</a>`;
+  const install = FRAME ? `<button class="dbar__btn dbar__btn--fill" data-a="install">Get your own</button>`
+                        : `<a class="dbar__btn dbar__btn--fill" href="${SITE}#install">Get your own</a>`;
+  const warn = NOSTORE || state === 'nostore' ? `<div class="dbar__warn" role="status">${I.warn}<span>This browser doesn't keep demo data — it resets when you close the tab.</span></div>` : '';
+  return `<header class="dbar" aria-label="Demo">${back}<div class="dbar__txt"><span class="dbar__tag">Demo</span><span class="dbar__sub">Data stays in this browser</span></div>
+    <button class="dbar__btn" data-a="reset">Reset</button>${install}</header>${warn}`;
+}
+
+function today() {
+  const d = load(); const eaten = d.reduce((s, x) => s + x.k, 0); const left = GOAL - eaten;
+  return `<main class="scr"><div class="top"><div><h1 class="h1">Today</h1><p class="sub">${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
+    <button class="ibtn" data-a="settings" aria-label="Settings">${I.gear}</button></div>
+    <section class="card" aria-label="Calories left"><div class="left__lbl">${left >= 0 ? 'Left' : 'Over'}</div>
+      <div><span class="left__num num">${Math.abs(left).toLocaleString('en-US')}</span><span class="left__unit">kcal</span></div>
+      <div class="bar"><i style="width:${Math.min(100, eaten / GOAL * 100)}%"></i></div>
+      <div class="sub num">${eaten.toLocaleString('en-US')} of ${GOAL.toLocaleString('en-US')} kcal</div>
+      <div class="macros num"><div><span class="dot" style="background:var(--color-protein)"></span>Protein<b>68 / 120 g</b></div>
+        <div><span class="dot" style="background:var(--color-fat)"></span>Fat<b>52 / 70 g</b></div><div><span class="dot" style="background:var(--color-carbs)"></span>Carbs<b>141 / 240 g</b></div></div></section>
+    <div class="acts"><button class="btn btn--primary" data-a="photo">${I.cam}Photo</button><button class="btn btn--tonal" data-a="manual">${I.pen}Manually</button></div>
+    <p class="cap">Meals</p><div class="list">${d.map(x => `<div class="row"><span class="ill">${plate('#C9A46A', '#D98B5F', '#E2574C')}</span>
+      <div class="row__main"><div class="row__t">${x.m}<small>${x.t}</small></div><div class="row__s">${x.s}</div></div><span class="row__v num">${x.k} kcal</span></div>`).join('')}</div></main>`;
+}
+
+function picker() {
+  return `<div class="scrim" data-a="close"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="pk-t" data-stop>
+    <div class="grab"></div><div class="sheet__head"><h2 class="sheet__title" id="pk-t">Try a sample photo</h2><button class="ibtn" data-a="close" aria-label="Close">${I.x}</button></div>
+    <p class="note">The demo recognizes these four photos. In your own install, the AI model you choose reads any photo.</p>
+    <div class="samples">${SAMPLES.map(s => `<button class="sample" data-a="sample" data-id="${s.id}">${s.svg}<span>${s.t}<small>${s.s}</small></span></button>`).join('')}</div>
+    <button class="own" data-a="own">${I.img}<span>Use your own photo<small>You'll enter the dishes by hand</small></span></button>
+  </section></div>`;
+}
+
+function recognizing() {
+  const s = SAMPLES.find(x => x.id === pick) || SAMPLES[0];
+  return `<main class="scr"><div class="nav"><span></span><span class="nav__t">Today, 7:40 PM</span><button class="ibtn" data-a="home" aria-label="Cancel">${I.x}</button></div>
+    <div class="photo">${s.svg}</div><div class="scan" role="status"><span class="spin" aria-hidden="true"></span>Recognizing dishes…</div>
+    <div class="sk"></div><div class="sk"></div><div class="sk"></div></main>`;
+}
+
+function review() {
+  const rows = REC[pick] || REC.plate; grams = grams || rows.map(r => r[1]);
+  const kcal = rows.map((r, i) => Math.round(r[2] * grams[i] / 100)); const tot = kcal.reduce((a, b) => a + b, 0);
+  const s = SAMPLES.find(x => x.id === pick) || SAMPLES[0];
+  return `<main class="scr"><div class="nav"><span></span><span class="nav__t">Today, 7:40 PM</span><button class="ibtn" data-a="home" aria-label="Cancel">${I.x}</button></div>
+    <div class="total"><span class="ill" style="width:56px;height:56px;border-radius:var(--radius-md)">${s.svg}</span><b class="num">${tot}</b><span class="sub">kcal</span></div>
+    <div class="est">${I.spark}<span>AI estimate from the photo — check the weight. Calories and macros update automatically.</span></div>
+    <div class="seg" aria-label="Meal"><span>Breakfast</span><span>Lunch</span><span class="on">Dinner</span><span>Snack</span></div>
+    <div class="list">${rows.map((r, i) => `<div class="dish"><div class="dish__top"><span class="ill">${s.svg}</span><div class="row__main"><div class="row__t">${r[0]}</div>
+      <span class="badge ${r[3] === 'check' ? 'badge--chk' : 'badge--ok'}">${r[3] === 'check' ? '! check' : r[3] === 'exact' ? '✓ exact' : 'approx.'}</span></div><span class="row__v num">${kcal[i]} kcal</span></div>
+      <div class="step"><button data-a="g" data-i="${i}" data-d="-10" aria-label="Less ${r[0]}">−</button><output class="num">${grams[i]} g</output><button data-a="g" data-i="${i}" data-d="10" aria-label="More ${r[0]}">+</button></div></div>`).join('')}</div>
+    <div class="foot"><button class="btn btn--primary btn--wide" data-a="save" data-k="${tot}">Save</button></div></main>`;
+}
+
+function own() {
+  return `<main class="scr"><div class="nav"><span></span><span class="nav__t">Add manually</span><button class="ibtn" data-a="home" aria-label="Cancel">${I.x}</button></div>
+    <div class="photo photo--sm">${plate('#B9C7A0', '#D7A36A', '#9B6B4A')}</div>
+    <div class="notice" role="status">${I.info}<span><b>Recognition works on sample photos only</b>In the demo, enter this one by hand. In your own install, the AI model you choose recognizes any photo.</span></div>
+    <label class="field">Dish<input value="" placeholder="e.g. Pasta with tomato sauce"></label>
+    <div class="acts"><label class="field">Weight, g<input inputmode="numeric" value="250"></label><label class="field">kcal per 100 g<input inputmode="numeric" placeholder="—"></label></div>
+    <p class="note">The photo stays in this browser.</p>
+    <div class="foot"><button class="btn btn--primary btn--wide" data-a="save" data-k="390">Save</button></div></main>`;
+}
+
+function settings() {
+  return `<main class="scr"><div class="nav"><button class="ibtn" data-a="home" aria-label="Back">${I.back}</button><span class="nav__t">Settings</span><span></span></div>
+    <div class="list"><button class="row" data-a="goal"><div class="row__main"><div class="row__t">Daily goal</div><div class="row__s">2,100 kcal · Maintain</div></div>${I.chev}</button>
+      <div class="row"><div class="row__main"><div class="row__t">AI recognition</div><div class="row__s">Demo mode — sample photos only</div></div></div>
+      <div class="row"><div class="row__main"><div class="row__t">Language</div></div><span class="row__v row__v--sec">English</span>${I.chev}</div>
+      <div class="row"><div class="row__main"><div class="row__t">Theme</div></div><span class="row__v row__v--sec">System</span>${I.chev}</div></div>
+    <div class="list"><div class="row"><div class="row__main"><div class="row__t">Version</div></div><span class="row__v row__v--sec num">Demo 0.6.0 · Dec 12, 2026</span></div></div>
+    <p class="note">Estimates, not medical advice. Talk to a doctor or dietitian about your nutrition.</p></main>`;
+}
+
+function goal() {
+  return `<main class="scr"><div class="nav"><button class="ibtn" data-a="settings" aria-label="Back">${I.back}</button><span class="nav__t">Daily goal</span><span></span></div>
+    <div class="card"><div class="left__lbl">From your profile</div><div><span class="left__num num" style="font-size:var(--text-large-title-size)">2,100</span><span class="left__unit">kcal a day</span></div>
+      <p class="note">Mifflin–St Jeor: 34 y, 172 cm, 70 kg, moderate activity, maintain.</p></div>
+    <button class="btn btn--tonal btn--wide" data-a="agent">${I.chat}Set it by chatting</button>
+    <button class="btn btn--wide">Edit profile</button></main>`;
+}
+
+function agent() {
+  return `<div class="scrim" data-a="close"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ag-t" data-stop>
+    <div class="grab"></div><div class="sheet__head"><h2 class="sheet__title" id="ag-t">The chat needs an AI provider</h2><button class="ibtn" data-a="close" aria-label="Close">${I.x}</button></div>
+    <p class="note" style="font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh)">In your own install, a short chat with the AI model you choose sets your daily goal. The demo has no AI — use the profile form instead.</p>
+    <div class="foot"><button class="btn btn--primary btn--wide" data-a="close">Use the form</button>
+      ${FRAME ? '<button class="btn btn--wide" data-a="install">Get your own</button>' : `<a class="btn btn--wide" href="${SITE}#install">Get your own</a>`}</div></section></div>`;
+}
+
+function reset() {
+  return `<div class="scrim scrim--center"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="rs-t" aria-describedby="rs-d">
+    <h2 id="rs-t">Reset the demo?</h2><p id="rs-d">Everything you added here is deleted, and the sample diary starts over from today.</p>
+    <div class="btns"><button class="btn btn--danger" data-a="doreset">Reset</button><button class="btn" data-a="close">Cancel</button></div></section></div>`;
+}
+
+function unsupported() {
+  return `<div class="center">${I.browser}<h1 class="sheet__title">Your browser isn't supported</h1>
+    <p class="note" style="font-size:var(--text-subhead-size)">The demo needs a recent Safari, Chrome, Firefox or Edge with JavaScript on.</p>
+    ${FRAME ? '' : `<a class="btn btn--tonal" href="${SITE}">Back to site</a>`}</div>`;
+}
+
+const SCREENS = { today, picker: today, recognizing, review, own, settings, goal, agent: goal, reset: today, nostore: today, updated: today };
+const OVER = { picker, agent, reset };
+let lastFocus = null;
+function render() {
+  if (state === 'unsupported') { app.innerHTML = unsupported(); return; }
+  if (state === 'updated' && !toast) toast = 'The demo was updated and reset.';
+  app.innerHTML = bar() + (SCREENS[state] || today)() + (OVER[state] ? OVER[state]() : '') + (toast ? `<div class="toast" role="status">${toast}</div>` : '');
+  const dlg = app.querySelector('[role=dialog],[role=alertdialog]');
+  if (dlg && !FIXED) dlg.querySelector('button').focus();
+}
+
+app.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-a]'); if (!t) return;
+  if (t.dataset.a === 'close' && t.classList.contains('scrim') && e.target.closest('[data-stop]')) return; // click inside the sheet
+  const a = t.dataset.a; toast = '';
+  if (a === 'photo') { lastFocus = t; go('picker'); }
+  else if (a === 'manual') go('own');
+  else if (a === 'close') { go(state === 'agent' ? 'goal' : 'today'); }
+  else if (a === 'home') { grams = null; go('today'); }
+  else if (a === 'sample') { pick = t.dataset.id; grams = null; go('recognizing'); setTimeout(() => state === 'recognizing' && go('review'), 1500); }
+  else if (a === 'own') document.getElementById('file').click();
+  else if (a === 'g') { const i = +t.dataset.i; grams[i] = Math.max(0, grams[i] + +t.dataset.d); render(); }
+  else if (a === 'save') { const d = load(); d.push({ m: state === 'own' ? 'Snack' : 'Dinner', t: '7:40 PM', s: state === 'own' ? 'Added by hand' : (REC[pick] || REC.plate).map(r => r[0]).join(', '), k: +t.dataset.k }); store(d); grams = null; toast = 'Saved to Today'; go('today'); setTimeout(() => { toast = ''; state === 'today' && render(); }, 2500); }
+  else if (a === 'reset') go('reset');
+  else if (a === 'doreset') { store(structuredClone(DEFAULT)); toast = 'The demo has been reset'; go('today'); setTimeout(() => { toast = ''; state === 'today' && render(); }, 2500); }
+  else if (a === 'install') parent.postMessage({ oct204: 'install' }, '*');
+  else if (a === 'settings') go('settings');
+  else if (a === 'goal') go('goal');
+  else if (a === 'agent') go('agent');
+});
+document.getElementById('file').addEventListener('change', () => go('own'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && OVER[state]) go(state === 'agent' ? 'goal' : 'today'); });
+render();
+</script>
+</body>
+</html>

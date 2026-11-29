@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenCalorieTracker — count calories from a photo, on your own server</title>
+<meta name="description" content="Free, open-source, self-hosted calorie tracker. Snap your plate, an AI model you choose estimates dishes, grams, kcal and macros. Your diary stays on your server.">
+<meta property="og:title" content="OpenCalorieTracker — count calories from a photo, on your own server">
+<meta property="og:description" content="Free and open source. Try the live demo in your browser.">
+<meta property="og:image" content="img/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg">
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hdr">
+  <div class="wrap">
+    <a class="logo" href="#"><img src="img/icon.svg" alt="">OpenCalorieTracker</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#demo">Demo</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/mastekator/OpenCalorieTracker"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="demo" aria-labelledby="hero-t">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Free and open source · Self-hosted</p>
+      <h1 id="hero-t">Count calories from a photo. <em>On your own server.</em></h1>
+      <p class="lead">Snap your plate. The AI model you choose estimates the dishes, grams, kcal and macros — you fix what's off and save. Your diary stays on your hardware: no subscription, no ads, no tracking.</p>
+      <div class="ctas">
+        <a class="btn btn--primary" href="demo.html" id="try">Try the demo</a>
+        <a class="btn btn--tonal" href="#install">Install</a>
+      </div>
+      <p class="hint hint--desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Try it right here. It runs in your browser — nothing you add leaves it.</p>
+      <p class="hint hint--phone">Opens full screen. Runs in your browser — nothing you add leaves it.</p>
+    </div>
+
+    <!-- Desktop ≥1024: live demo in a phone frame. Loads after the page text; the poster shows until then. -->
+    <div class="demo">
+      <a class="skip" href="#features">Skip the demo</a>
+      <div class="frame" id="frame">
+        <div class="frame__screen">
+          <div class="frame__poster" aria-hidden="true"><img src="img/screen-today.png" alt=""></div>
+          <noscript><p class="nojs">The demo needs a modern browser with JavaScript.</p></noscript>
+        </div>
+      </div>
+      <p class="demo__cap"><span>Live demo · sample data</span><a href="demo.html">Open full screen ↗</a></p>
+    </div>
+
+    <!-- Phone and narrow windows: no frame; a still of Today opens the full-screen demo. -->
+    <a class="shot" href="demo.html" aria-label="Try the demo — opens full screen"><img src="img/screen-today.png" alt="The Today screen: 860 kcal left of 2,100, protein, fat and carbs, today's lunch and breakfast." width="912" height="1820"></a>
+  </div>
+</section>
+
+<section class="blk" id="features" aria-labelledby="f-t">
+  <div class="wrap">
+    <p class="kicker">Features</p>
+    <h2 id="f-t">From plate to diary in a few taps</h2>
+    <ul class="cards">
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+        <h3>Photo → calories</h3><p>One photo gives you the dishes with grams, kcal, protein, fat and carbs. Change the grams and everything recalculates. It's an estimate — you check it.</p></li>
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
+        <h3>Your AI, or none</h3><p>Gemini, OpenAI, Anthropic, OpenRouter or a local model via Ollama. No AI set up? Log food by hand — it's a full mode, not a fallback.</p></li>
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+        <h3>Today, diary and week</h3><p>What's left for today at a glance, a day-by-day diary and a weekly budget that evens out the odd big dinner.</p></li>
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>
+        <h3>A daily goal that fits you</h3><p>Calculated from your profile with Mifflin–St Jeor, or set in a short chat. Change it any time.</p></li>
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+        <h3>Works offline, installs like an app</h3><p>A PWA for iPhone, Android and desktop. Log meals without a connection — they sync when you're back online.</p></li>
+      <li class="card"><span class="card__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg></span>
+        <h3>For the whole family</h3><p>Separate accounts with passwords or passkeys, invite-only. One light container — a Raspberry Pi is enough.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="blk" id="install" aria-labelledby="i-t">
+  <div class="wrap">
+    <p class="kicker">Install</p>
+    <h2 id="i-t">Run it yourself</h2>
+    <p class="blk__lead">One container, one volume. Put it behind your reverse proxy with HTTPS and you're done.</p>
+    <div class="install">
+      <div>
+        <ul class="reqs">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Docker with Compose on a home server, NAS, Raspberry Pi or VPS</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>A domain or address with HTTPS — the app installs on phones only over HTTPS</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Optional: an AI provider that reads images, or a local model</span></li>
+        </ul>
+        <div class="links-col">
+          <a href="https://github.com/mastekator/OpenCalorieTracker/blob/main/docs/SELF_HOSTING.md">Full installation guide →</a>
+          <span>On your phone, add it to the Home Screen like an app — <a href="https://github.com/mastekator/OpenCalorieTracker/blob/main/docs/SELF_HOSTING.md">see how</a>.</span>
+        </div>
+      </div>
+      <div>
+        <div class="code">
+          <div class="code__bar"><span>Terminal</span><button class="code__copy" id="copy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copy</span></button></div>
+<pre id="cmd">curl -O https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/docker-compose.yml
+curl -o .env https://raw.githubusercontent.com/mastekator/OpenCalorieTracker/main/.env.example
+<span class="c"># edit .env: PUBLIC_URL</span>
+docker compose up -d
+docker compose logs opencalorietracker | grep "Setup code"</pre>
+        </div>
+        <p class="code__after">Open your <code>PUBLIC_URL</code> and create the admin account with the setup code. Connect an AI provider later in Settings, if you want one.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="blk" aria-labelledby="o-t">
+  <div class="wrap">
+    <div class="oss">
+      <div>
+        <p class="kicker">Open source</p>
+        <h2 id="o-t">Yours to run, read and change</h2>
+        <p style="margin-top:var(--space-3)">Free and open source under AGPL-3.0: use it, change it, host it for others — just keep your changes open too.</p>
+      </div>
+      <ul class="chips">
+        <li><a href="https://github.com/mastekator/OpenCalorieTracker">GitHub</a></li>
+        <li><a href="https://github.com/mastekator/OpenCalorieTracker/releases">Releases</a></li>
+        <li><a href="https://github.com/mastekator/OpenCalorieTracker/tree/main/docs">Docs</a></li>
+        <li><a href="https://github.com/mastekator/OpenCalorieTracker/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/mastekator/OpenCalorieTracker/issues/new/choose">Report a bug</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap">
+    <div>
+      <p class="ftr__priv" style="margin:0 0 var(--space-3)">No analytics, no cookies, no tracking — on this site and in the app.</p>
+      <div class="ftr__links"><a href="privacy.html">Privacy</a><a href="https://github.com/mastekator/OpenCalorieTracker/blob/main/LICENSE">License (AGPL-3.0)</a><span>Estimates, not medical advice</span></div>
+    </div>
+    <div class="ftr__meta">© 2026 OpenCalorieTracker contributors<br>Site and demo: v0.6.0 · Dec 12, 2026</div>
+  </div>
+</footer>
+
+<script>
+// Desktop only: mount the live demo after the page has rendered (AC-0.1). Narrow windows never load it.
+const frame = document.getElementById('frame');
+const mq = matchMedia('(min-width: 1024px)');
+let mounted = false;
+const themeOf = () => document.documentElement.dataset.theme || '';
+function mount() {
+  if (mounted || !mq.matches) return; mounted = true;
+  const f = document.createElement('iframe');
+  f.title = 'Live demo of OpenCalorieTracker'; f.src = 'demo.html?frame=1' + (themeOf() ? '&theme=' + themeOf() : '');
+  f.addEventListener('load', () => frame.classList.add('is-live'));
+  frame.querySelector('.frame__screen').appendChild(f);
+}
+addEventListener('load', () => setTimeout(mount, 300));
+mq.addEventListener('change', mount);
+// Keep the demo's theme in step with the page (prototype preview bar).
+new MutationObserver(() => { const d = frame.querySelector('iframe')?.contentDocument?.documentElement; if (!d) return; const t = themeOf(); t ? d.dataset.theme = t : delete d.dataset.theme; })
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+// Desktop: "Try the demo" points at the frame instead of leaving the page.
+document.getElementById('try').addEventListener('click', (e) => {
+  if (!mq.matches) return; e.preventDefault();
+  frame.scrollIntoView({ block: 'center' }); frame.classList.remove('is-pulse'); void frame.offsetWidth; frame.classList.add('is-pulse');
+  frame.querySelector('iframe')?.focus();
+});
+// "Get your own" inside the frame scrolls this page to Install (AC-4.3).
+addEventListener('message', (e) => { if (e.data?.oct204 === 'install') document.getElementById('install').scrollIntoView(); });
+document.getElementById('copy').addEventListener('click', async (e) => {
+  try { await navigator.clipboard.writeText(document.getElementById('cmd').innerText); } catch (err) {}
+  const s = e.currentTarget.querySelector('span'); s.textContent = 'Copied'; setTimeout(() => s.textContent = 'Copy', 2000);
+});
+</script>
+</body>
+</html>
