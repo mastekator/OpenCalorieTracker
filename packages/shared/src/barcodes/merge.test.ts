@@ -81,6 +81,28 @@ describe('mergePackages', () => {
     expect(plain).toMatchObject({ unit: 'ml', source: 'ai' });
   });
 
+  it('OCT-597: a product per ml is a drink, a product per g is not', () => {
+    const drink = product({ per: 'ml', servingG: 500 });
+    const [found, label, food, extra] = mergePackages(
+      [
+        ai({ barcode: A, unit: 'g' }),
+        ai({ barcode: B, label: true }),
+        ai({ barcode: '5901234123457' }),
+      ],
+      [
+        hit(A, drink),
+        hit(B, { ...drink, code: B, kcal100: null }),
+        hit('5901234123457', product()),
+        hit('5000112637922', { ...drink, code: '5000112637922' }),
+      ],
+    );
+    expect(found).toMatchObject({ source: 'barcode', drink: true });
+    expect(label).toMatchObject({ source: 'label', drink: true });
+    expect(food).toMatchObject({ source: 'barcode' });
+    expect(food).not.toHaveProperty('drink');
+    expect(extra).toMatchObject({ barcode: '5000112637922', drink: true });
+  });
+
   it('OCT-593: AI and label dishes keep the drink mark, a product has none', () => {
     const [plain, label, found, food] = mergePackages(
       [

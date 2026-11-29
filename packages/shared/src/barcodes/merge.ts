@@ -61,6 +61,8 @@ export function fromProduct(
     fatG: of(product.fat100),
     carbsG: of(product.carbs100),
     unit: product.per,
+    // Nutrition per 100 ml: a drink, it counts toward water (OCT-597).
+    ...(product.per === 'ml' && { drink: true }),
   };
 }
 
@@ -140,6 +142,7 @@ export function mergePackages(
         ...values,
         name,
         unit: product?.per ?? unit,
+        ...(product?.per === 'ml' && { drink: true }),
         source: 'label',
         barcode,
         ...(alt && { alt }),
