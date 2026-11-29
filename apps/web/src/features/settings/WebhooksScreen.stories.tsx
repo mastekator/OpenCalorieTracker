@@ -67,7 +67,7 @@ const serve =
               'Home Assistant',
               'https://ha.home.lan/api/webhook/oct-meals',
             ),
-            secret: 'whsec_Q2xhdWRlIG1hZGUgdGhpcyBzZWNyZXQgZm9yIGEgc3Rvcnk',
+            secret: 'whsec_story-example-not-a-real-secret',
           },
           { status: 201 },
         );
