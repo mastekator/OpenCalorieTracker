@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
 import type {
+  DrinkEntryInput,
   Meal,
   MealInput,
   ProfileResponse,
@@ -1089,7 +1090,62 @@ describe('drink entries', () => {
     expect(await ops()).toEqual([]);
   });
 
-  it('a 404 on create (own drink deleted) drops the op and the entry', async () => {
+  it('sends the own drink snapshot it logged, so an edit or delete before the send changes nothing', async () => {
+    const cocoa = {
+      id: 3,
+      name: 'Cocoa',
+      illustration: 'drinks',
+      kcal: 80,
+      proteinG: 3,
+      fatG: 2,
+      carbsG: 12,
+      countsWater: false,
+      deleted: false,
+    };
+    await db.put('drinks', cocoa as never);
+    const id = await createDrinkEntry(db, { ...tea, drinkKey: 'custom:3' });
+    await settle();
+    const logged = await db.get('drinkEntries', id);
+    // Another device edits the drink, then deletes it; this copy hears of it first.
+    await db.put('drinks', { ...cocoa, kcal: 120, deleted: true } as never);
+    serve({
+      // As the server stores it: the sent snapshot and `ml`.
+      'POST /api/drink-entries': (body) => {
+        const { snapshot, ...rest } = body as Extract<
+          DrinkEntryInput,
+          { drinkKey: string }
+        >;
+        return Response.json(
+          { ...snapshot, ...rest, deleted: false },
+          { status: 201 },
+        );
+      },
+    });
+    await flush(db);
+    expect(calls[0]?.[1]).toMatchObject({
+      drinkKey: 'custom:3',
+      ml: 200,
+      snapshot: {
+        name: 'Cocoa',
+        illustration: 'drinks',
+        kcal: 160,
+        proteinG: 6,
+        fatG: 4,
+        carbsG: 24,
+        countsWater: false,
+      },
+    });
+    expect(await ops()).toEqual([]);
+    expect(await db.get('drinkEntries', id)).toEqual(logged);
+  });
+
+  it('a built-in drink is sent by key alone', async () => {
+    await createDrinkEntry(db, tea);
+    await settle();
+    expect((await ops())[0]).not.toHaveProperty('body.snapshot');
+  });
+
+  it('a 404 on create (no such own drink on the server) drops the op and the entry', async () => {
     const id = await createDrinkEntry(db, tea);
     serve({ 'POST /api/drink-entries': () => status(404, 'not_found') });
     await flush(db);

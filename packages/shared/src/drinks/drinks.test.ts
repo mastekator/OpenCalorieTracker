@@ -236,6 +236,28 @@ describe('schemas', () => {
     );
   });
 
+  it("bounds an own drink's snapshot like a photo one", () => {
+    const snapshot = {
+      name: 'Shake',
+      illustration: 'dairy',
+      kcal: 20000,
+      proteinG: 2000,
+      fatG: 0,
+      carbsG: 0,
+      countsWater: false,
+    };
+    const parse = (s: object) =>
+      drinkEntryInputSchema.safeParse({
+        ...base,
+        ml: 250,
+        drinkKey: 'custom:1',
+        snapshot: s,
+      }).success;
+    expect(parse(snapshot)).toBe(true);
+    expect(parse({ ...snapshot, kcal: 20001 })).toBe(false);
+    expect(parse({ ...snapshot, proteinG: -1 })).toBe(false);
+  });
+
   it('checks the own drink and the water goal ranges', () => {
     const drink = {
       name: '  My latte  ',

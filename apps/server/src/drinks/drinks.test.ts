@@ -103,6 +103,17 @@ describe('/api/drinks', () => {
   });
 });
 
+/** Totals an own drink had on the client when the entry was logged. */
+const SNAP = {
+  name: 'Shake',
+  illustration: 'dairy',
+  kcal: 150,
+  proteinG: 10,
+  fatG: 2.5,
+  carbsG: 20,
+  countsWater: false,
+};
+
 describe('/api/drink-entries', () => {
   it('snapshots a built-in drink without a name; a replay returns the same entry', async () => {
     const t = await setup();
@@ -160,8 +171,42 @@ describe('/api/drink-entries', () => {
       drinkKey: `custom:${id}`,
     });
     expect(await stored.json()).toEqual(entry);
-    // A new entry of the deleted drink is refused; the client drops it.
-    expect((await t.log({ drinkKey: `custom:${id}` })).status).toBe(404);
+    // An entry queued before the delete still lands, with the snapshot the client saw.
+    const late = await t.log({
+      drinkKey: `custom:${id}`,
+      ml: 250,
+      snapshot: SNAP,
+    });
+    expect(late.status).toBe(201);
+    expect(await late.json()).toMatchObject({
+      ...SNAP,
+      ml: 250,
+      deleted: false,
+    });
+    // An older client sends no snapshot: the row's current values, still not a 404.
+    const bare = await t.log({ drinkKey: `custom:${id}`, ml: 100 });
+    expect(bare.status).toBe(201);
+    expect(await bare.json()).toMatchObject({ name: 'X', kcal: 0 });
+  });
+
+  it('ignores a snapshot sent with a built-in drink', async () => {
+    const t = await setup();
+    const res = await t.log({ drinkKey: 'milk', ml: 200, snapshot: SNAP });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({
+      illustration: 'dairy',
+      kcal: 104,
+    });
+  });
+
+  it("refuses a snapshot for a missing or another user's drink", async () => {
+    const t = await setup();
+    const other = await t.addUser('other@example.com');
+    const { id } = (await (
+      await t.call('POST', '/drinks', LATTE, other.cookie)
+    ).json()) as Drink;
+    for (const key of [`custom:${id}`, 'custom:999'])
+      expect((await t.log({ drinkKey: key, snapshot: SNAP })).status).toBe(404);
   });
 
   it('stores a photo snapshot as sent', async () => {

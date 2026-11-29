@@ -58,8 +58,11 @@ export const drinkInputSchema = per100Schema.extend({
 });
 export type DrinkInput = z.infer<typeof drinkInputSchema>;
 
-/** Snapshot of a drink recognised on a photo (ADR-0028 §6): totals for the entry, not per 100 ml. */
-const photoDrinkSchema = z.object({
+/**
+ * Totals of an entry as the client saw them, not per 100 ml: a drink recognised on a photo
+ * (ADR-0028 §6), or the user's own drink at the moment it was logged.
+ */
+const entrySnapshotSchema = z.object({
   name: z.string().trim().min(1).max(80),
   illustration: illustrationIdSchema,
   kcal: z.number().min(0).max(20000),
@@ -75,10 +78,17 @@ const entryBase = {
   takenAt: z.iso.datetime({ offset: true }),
   ml: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max),
 };
-/** `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. */
+/**
+ * `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. An own
+ * drink's `snapshot` keeps the entry as logged if the drink is edited or deleted before the send.
+ */
 export const drinkEntryInputSchema = z.union([
-  z.strictObject({ ...entryBase, drinkKey: drinkKeySchema }),
-  z.strictObject({ ...entryBase, photo: photoDrinkSchema }),
+  z.strictObject({
+    ...entryBase,
+    drinkKey: drinkKeySchema,
+    snapshot: entrySnapshotSchema.optional(),
+  }),
+  z.strictObject({ ...entryBase, photo: entrySnapshotSchema }),
 ]);
 export type DrinkEntryInput = z.infer<typeof drinkEntryInputSchema>;
 
