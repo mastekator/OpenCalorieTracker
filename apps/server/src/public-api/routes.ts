@@ -18,6 +18,7 @@ import {
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { readSettings } from '../account/routes.js';
+import { readDrinkEntries } from '../drinks/routes.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readMeals } from '../meals/read.js';
@@ -64,7 +65,11 @@ export const apiMealSchema = z.object({
 /** The day's totals as on the Today screen; `date` defaults to today in the user's zone (ADR-0027 §5). */
 export function readDay(db: Database, userId: number, date?: string) {
   const day = date ?? userToday(db, userId);
-  const eaten = sumDay(readMeals(db, userId, day, day));
+  // Drinks count in totals as on Today (ADR-0028 §4).
+  const eaten = sumDay([
+    ...readMeals(db, userId, day, day),
+    ...readDrinkEntries(db, userId, day, day),
+  ]);
   const norm = getDailyNorm(db, userId, day);
   return {
     date: day,
@@ -83,10 +88,16 @@ export function readDays(
 ) {
   checkLength(from, to, MAX_DAYS);
   const meals = readMeals(db, userId, from, to);
+  const drinks = readDrinkEntries(db, userId, from, to);
   const days = Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
     const date = addDays(from, i);
     const ofDay = meals.filter((m) => m.localDate === date);
-    return { date, eaten: sumDay(ofDay), meals: ofDay.length };
+    const ofDrinks = drinks.filter((d) => d.date === date);
+    return {
+      date,
+      eaten: sumDay([...ofDay, ...ofDrinks]),
+      meals: ofDay.length,
+    };
   });
   return {
     from,
