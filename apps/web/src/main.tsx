@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import { App } from './app/App';
+import { ErrorBoundary } from './app/ErrorBoundary';
 import { listenInstallPrompt } from './app/install';
 import { startUpdates } from './app/update';
 
@@ -12,6 +13,8 @@ listenInstallPrompt();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary root>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
