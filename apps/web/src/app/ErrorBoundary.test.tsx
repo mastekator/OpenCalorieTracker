@@ -110,6 +110,20 @@ it('the root fallback brings its own dictionary and a plain link to /', async ()
   );
 });
 
+it('a successful copy is announced in the status region', async () => {
+  Object.assign(navigator, {
+    clipboard: { writeText: () => Promise.resolve() },
+  });
+  await renderLoaded(inRouter().view);
+  const status = screen.getByRole('status');
+  expect(status.textContent).toBe('');
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' })),
+  );
+  expect(screen.getByRole('status')).toBe(status);
+  expect(status.textContent).toBe('Copied');
+});
+
 it('copy falls back to selecting the text where the clipboard is refused', async () => {
   Object.assign(navigator, {
     clipboard: { writeText: () => Promise.reject(new Error('denied')) },
