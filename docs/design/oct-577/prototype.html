@@ -108,11 +108,11 @@ svg { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
 /* Hints */
 .hint { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2);
   font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text); }
-.hint svg { margin-top: 2px; color: var(--color-text-secondary); }
+.hint > svg { margin-top: 2px; color: var(--color-text-secondary); }
 .hint--warn { background: var(--color-warning-soft); }
-.hint--warn svg { color: var(--color-warning); }
+.hint--warn > svg { color: var(--color-warning); }
 .hint--err { background: var(--color-danger-soft); }
-.hint--err svg { color: var(--color-danger); }
+.hint--err > svg { color: var(--color-danger); }
 .hint__acts { margin-top: var(--space-2); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* Builder (day image) */
@@ -406,8 +406,8 @@ const linkIntro = (o = {}) => `${nav(backTo(L("Рецепт", "Recipe")), L("С�
   <div class="card kv"><div class="y">${I.eye}<span>${L('Фото, состав с граммами, порции, КБЖУ и шаги', 'Photo, ingredients with grams, servings, calories, macros and steps')}</span></div>
   <div class="n">${I.eyeOff}<span>${L('Не видно: ваше имя, дневник, холодильник и другие рецепты', 'Not shown: your name, diary, fridge or other recipes')}</span></div>
   <div class="n">${I.pencil}<span>${L('Правки рецепта сразу видны по ссылке', 'Your edits show up at the link right away')}</span></div></div>
-  ${o.local ? hint('warn', I.globe, L('Ссылка откроется, только если ваш сервер доступен из интернета; иначе отправьте файл', 'The link only opens if your server is reachable from the internet; otherwise send a file'), `<button class="btn btn--tonal btn--sm">${I.file}${L('Отправить файлом', 'Send as a file')}</button>`) : ''}
-  </div><div class="foot" style="border:0"><button class="btn btn--primary">${L('Создать ссылку', 'Create link')}</button></div>`;
+  ${o.local ? hint('warn', I.globe, L('Ссылка откроется, только если ваш сервер доступен из интернета; иначе отправьте файл', 'The link only opens if your server is reachable from the internet; otherwise send a file')) : ''}
+  </div><div class="foot" style="border:0;display:grid;gap:var(--space-2)"><button class="btn btn--primary">${L('Создать ссылку', 'Create link')}</button>${o.local ? `<button class="btn btn--tonal">${I.file}${L('Отправить файлом', 'Send as a file')}</button>` : ''}</div>`;
 
 const URL1 = 'cook.example.org/r/k7Qm2xVb9TpL';
 const linkActive = (o = {}) => `${nav(backTo(L("Рецепт", "Recipe")), L("Ссылка на рецепт", "Recipe link"), '')}<div class="body">
@@ -514,7 +514,7 @@ ${phone('b2', linkIntro(), T('<b>3.2 Перед созданием</b> (AC-B2.1)
 ${phone('b3', linkActive({ toast: true }), T('<b>3.3 Ссылка создана</b> и сразу скопирована — 3 касания до ссылки в буфере. «Отправить» — системное меню с ссылкой. Повторное «Поделиться» → «Ссылкой» открывает этот же экран (AC-B2.2).', '<b>3.3 Link created</b> and already copied — 3 taps to a link on the clipboard. “Send” opens the system sheet with the link. Sharing again → “As a link” opens this same screen (AC-B2.2).'))}
 ${phone('b4', revoke(), T('<b>3.4 Отозвать</b> (AC-B2.3): одно касание + подтверждение. После — экран 3.2, пометка с карточки уходит.', '<b>3.4 Revoke</b> (AC-B2.3): one tap plus a confirmation. Then screen 3.2; the card badge goes away.'))}
 ${phone('b5', recipeCard(true), T('<b>3.5 Пометка «Доступен по ссылке»</b> (AC-B2.4) — под названием в карточке и в списке «Кухни» (3.7). Напоминает, что правки видны по ссылке.', '<b>3.5 “Shared by link” badge</b> (AC-B2.4) — under the name on the card and in the Kitchen list (3.7). A reminder that edits are visible at the link.'))}
-${phone('b6', linkIntro({ local: true }), T('<b>3.6 Сервер не в интернете</b> (E-B2.5): ссылку создать можно, но жёлтая подсказка предлагает файл — кнопкой прямо в ней.', '<b>3.6 Server not on the internet</b> (E-B2.5): you can still create the link, but a yellow hint offers the file — with a button right in it.'))}
+${phone('b6', linkIntro({ local: true }), T('<b>3.6 Сервер не в интернете</b> (E-B2.5): ссылку создать можно, жёлтая подсказка объясняет почему, а «Отправить файлом» — второй кнопкой под «Создать ссылку».', '<b>3.6 Server not on the internet</b> (E-B2.5): you can still create the link, a yellow hint explains why, and “Send as a file” sits under “Create link” as the second button.'))}
 ${phone('b7', kitchen(), T('<b>3.7 «Кухня».</b> У рецепта со ссылкой — та же пометка. Импортированный с совпавшим названием — с «(импорт)» (E-B1.2).', '<b>3.7 Kitchen.</b> The shared recipe carries the same badge. An import with a clashing name gets “(import)” (E-B1.2).'))}
 ${phone('b8', recipeCard(true, shareSheet({ offline: true, active: true })), T('<b>3.8 Офлайн</b> (E-B2.6): «Ссылкой» неактивна с причиной, «Файлом» работает. На экране ссылки офлайн «Отозвать» неактивна с такой же строкой.', '<b>3.8 Offline</b> (E-B2.6): “As a link” is disabled with the reason, “As a file” works. On the link screen offline, “Revoke” is disabled with the same line.'))}
 </div></section>
