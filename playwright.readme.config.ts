@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import base from './playwright.config';
+import base, { webServer } from './playwright.config';
 import { DEMO } from './e2e/readme/demo';
 
 // README screenshots on the e2e server: `pnpm build && pnpm readme:screens`.
@@ -10,9 +10,9 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   webServer: {
-    ...base.webServer,
+    ...webServer,
     env: {
-      ...base.webServer.env,
+      ...webServer.env,
       ADMIN_EMAIL: DEMO.email,
       ADMIN_PASSWORD: DEMO.password,
     },
