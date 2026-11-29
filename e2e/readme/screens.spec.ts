@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test, type APIRequestContext, type Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { saveToday } from '../app';
 import { DEMO } from './demo';
 
 // README screenshots on demo data (`pnpm readme:screens`), not part of the e2e run.
@@ -129,14 +130,50 @@ const SHOTS: [device: keyof typeof VIEWPORTS, path: string][] = [
   ['phone', '/'],
 ];
 const HEIGHT = 325;
+const STEPS = ['1 · Snap', '2 · Check', '3 · Save'];
 
-const collage = (images: string[]) => `<!doctype html>
+const collage = (images: string[], labels?: string[]) => `<!doctype html>
 <style>
-  body { margin: 0; display: flex; gap: 24px; align-items: flex-end; justify-content: center; padding: 24px; width: fit-content; }
-  img { height: ${HEIGHT}px; border-radius: 12px; box-shadow: 0 0 0 1px rgb(127 127 127 / 0.3), 0 8px 24px rgb(0 0 0 / 0.18); }
+  body { margin: 0; display: flex; gap: 24px; align-items: flex-end; justify-content: center; padding: 24px; width: fit-content; font: 600 20px system-ui, sans-serif; color: #13784a; }
+  @media (prefers-color-scheme: dark) { body { color: #5fd394; } }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  img { height: ${labels ? 560 : HEIGHT}px; border-radius: 12px; box-shadow: 0 0 0 1px rgb(127 127 127 / 0.3), 0 8px 24px rgb(0 0 0 / 0.18); }
   img.phone { border-radius: 16px; }
 </style>
-${images.join('')}`;
+${images.map((img, i) => (labels ? `<figure>${img}<figcaption>${labels[i]}</figcaption></figure>` : img)).join('')}`;
+
+// What the mocked AI "recognizes" on the test photo; no provider is called.
+const RECOGNIZED = {
+  dishes: [
+    {
+      name: 'Crepes with salmon',
+      grams: 320,
+      kcal: 640,
+      proteinG: 30,
+      fatG: 28,
+      carbsG: 62,
+      confidence: 0.86,
+    },
+    {
+      name: 'Vegetable salad',
+      grams: 180,
+      kcal: 110,
+      proteinG: 3,
+      fatG: 7,
+      carbsG: 9,
+      confidence: 0.72,
+    },
+  ],
+  questions: [],
+};
+const AI_READY = {
+  recognition: 'ready',
+  interview: 'ready',
+  providerName: 'Demo',
+  baseUrlHost: null,
+  refineLimit: null,
+};
+const PHOTO = resolve('apps/server/test-photos/crepes-salad.jpg');
 
 test('README screenshots', async ({ browser, page }) => {
   test.setTimeout(180_000);
@@ -152,38 +189,87 @@ test('README screenshots', async ({ browser, page }) => {
   await page.getByRole('button', { name: 'Close' }).click();
   await mkdir(OUT, { recursive: true });
   const storageState = await page.context().storageState();
-  for (const colorScheme of ['light', 'dark'] as const) {
-    const images: string[] = [];
-    for (const [device, path] of SHOTS) {
-      const context = await browser.newContext({
-        viewport: VIEWPORTS[device],
-        deviceScaleFactor: 2,
-        colorScheme,
-        locale: 'en-US',
-        storageState,
-      });
-      const shot: Page = await context.newPage();
-      await shot.goto(path);
-      await shot.waitForLoadState('networkidle');
-      await shot.waitForTimeout(800);
-      const png = await shot.screenshot();
-      images.push(
-        `<img class="${device}" alt="" src="data:image/png;base64,${png.toString('base64')}">`,
-      );
-      await context.close();
-    }
+  const open = async (
+    device: keyof typeof VIEWPORTS,
+    colorScheme: 'light' | 'dark',
+  ) => {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[device],
+      deviceScaleFactor: 2,
+      colorScheme,
+      locale: 'en-US',
+      storageState,
+      // The service worker would hide the mocked AI routes from page.route.
+      serviceWorkers: 'block',
+    });
+    return { context, page: await context.newPage() };
+  };
+  const img = async (page: Page, device: string) => {
+    await page.waitForTimeout(800);
+    const png = await page.screenshot();
+    return `<img class="${device}" alt="" src="data:image/png;base64,${png.toString('base64')}">`;
+  };
+  const board = async (
+    name: string,
+    colorScheme: 'light' | 'dark',
+    images: string[],
+    labels?: string[],
+  ) => {
     const context = await browser.newContext({
       deviceScaleFactor: 2,
       colorScheme,
     });
-    const board = await context.newPage();
-    await board.setContent(collage(images));
-    await board
-      .locator('body')
-      .screenshot({
-        path: `${OUT}/screens-${colorScheme}.png`,
-        omitBackground: true,
-      });
+    const page = await context.newPage();
+    await page.setContent(collage(images, labels));
+    await page.locator('body').screenshot({
+      path: `${OUT}/${name}-${colorScheme}.png`,
+      omitBackground: true,
+    });
     await context.close();
+  };
+
+  const steps = { light: [] as string[], dark: [] as string[] };
+  for (const colorScheme of ['light', 'dark'] as const) {
+    const images: string[] = [];
+    for (const [device, path] of SHOTS) {
+      const { context, page: shot } = await open(device, colorScheme);
+      await shot.goto(path);
+      await shot.waitForLoadState('networkidle');
+      images.push(await img(shot, device));
+      await context.close();
+    }
+    await board('screens', colorScheme, images);
+
+    // Snap and Check: the photo flow with a mocked AI; saved once, on the last pass.
+    const { context, page: shot } = await open('phone', colorScheme);
+    let answer = () => {};
+    const answered = new Promise<void>((r) => (answer = r));
+    await shot.route('**/api/ai/status', (r) => r.fulfill({ json: AI_READY }));
+    await shot.route('**/api/photos/*/recognize', async (r) => {
+      await answered;
+      await r.fulfill({ json: RECOGNIZED });
+    });
+    await shot.goto('/');
+    await shot.waitForLoadState('networkidle');
+    await shot.getByTestId('capture-pick').setInputFiles(PHOTO);
+    await shot.waitForTimeout(1500);
+    steps[colorScheme].push(await img(shot, 'phone'));
+    answer();
+    await expect(shot.getByText(RECOGNIZED.dishes[0]!.name)).toBeVisible();
+    steps[colorScheme].push(await img(shot, 'phone'));
+    if (colorScheme === 'dark') {
+      await saveToday(shot);
+      await expect(shot.getByRole('heading', { name: 'Today' })).toBeVisible();
+      await shot.waitForLoadState('networkidle');
+    }
+    await context.close();
+  }
+  for (const colorScheme of ['light', 'dark'] as const) {
+    const { context, page: shot } = await open('phone', colorScheme);
+    await shot.goto('/');
+    await shot.waitForLoadState('networkidle');
+    steps[colorScheme].push(await img(shot, 'phone'));
+    await context.close();
+    await board('steps', colorScheme, steps[colorScheme], STEPS);
   }
 });

@@ -8,10 +8,22 @@
 
 Take a photo of your plate. A vision model of your choice lists the dishes with grams, kcal, protein, fat and carbs. Fix what's off, save it to your diary. No AI? Type it in. Works offline too: the diary, edits, weight, recipes and your own foods keep working and sync when you're back online. Photo recognition and barcode lookup need a connection.
 
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/steps-dark.png">
+  <img alt="Three phone screens. Snap: the photo of crepes and a salad is being recognized. Check: crepes with salmon 320 g, 640 kcal, vegetable salad 180 g, 110 kcal, ready to fix and save. Save: Today shows dinner 750 kcal and 494 kcal left." src="docs/assets/readme/steps-light.png">
+</picture>
+
+<details>
+<summary>More screenshots: tablet, desktop and phone</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/screens-dark.png">
   <img alt="The app on a tablet, a desktop and a phone: the week with calories by day and what's left of the weekly goal; Today with kcal left, protein, fat and carbs, meals and weight." src="docs/assets/readme/screens-light.png">
 </picture>
+
+</details>
 
 ## Run it in one command
 
@@ -30,13 +42,6 @@ Open http://localhost:3000 on the same machine and create the admin account with
 - **More than a photo log.** Recipes and your kitchen, water and drinks, barcodes, weight, streaks and awards.
 - **Offline-first.** If a meal was changed on two devices, you choose which version to keep.
 - **English and Russian**, metric and US units.
-
-## How it works
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/steps-dark.png">
-  <img alt="Three steps. Snap: photo of a plate. Check: buckwheat 180 g, chicken breast 120 g, tomato salad 150 g. Save: 1,240 of 2,100 kcal today." src="docs/assets/readme/steps-light.png">
-</picture>
 
 ## Where your data lives
 
