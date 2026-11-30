@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-629 · Cooked dish leftovers</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-629 (base: OCT-592). Screen parts use tokens only (../oct-13/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1);
+  font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- shared controls ---- */
+.ibtn, .btn { font-family: var(--font-sans); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ---- stand-ins of existing parts (RemainingCard, WeightCard, list) ---- */
+.remain__k { margin: 0; font: 700 var(--text-display-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.remain__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.bar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.capture { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wbig { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 32px; border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.chart { height: var(--chart-height); }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* ---- «How it works» sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) 0; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 94%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.calc { margin: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); list-style: none; }
+.calc li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.calc li + li { border-top: 1px solid var(--color-separator); }
+.calc b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc small { grid-column: 1 / -1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.calc .sum { font-weight: 600; }
+.calc .sum b { font-size: var(--text-headline-size); }
+.sheet .note, .dialog .note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- toast ---- */
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast > span { flex: 1; }
+.toast > svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- profile ---- */
+.sec-t { margin: var(--space-2) 0 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.input--changed { border-color: var(--color-accent); }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg3 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg3 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.ask { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ask__acts .btn--primary { margin-left: var(--space-2); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+
+/* ---- OCT-592 ---- */
+/* capture row: three tiles, icon over label */
+.capture3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.tile { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: calc(var(--control-height-lg) + var(--space-4)); padding: var(--space-2);
+  border: 0; border-radius: var(--radius-lg); background: var(--color-accent-soft); color: var(--color-accent); font: 600 var(--text-footnote-size)/var(--text-footnote-lh) var(--font-sans); text-align: center; }
+.tile svg { width: var(--icon-size); height: var(--icon-size); }
+/* meal list (MealRow stand-in) */
+.lhead { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-min); margin-bottom: calc(-1 * var(--space-2)); }
+.lhead h3 { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.lhead .btn { margin-right: calc(-1 * var(--space-2)); }
+.mrow { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--meal-thumb-size) + var(--space-4)); }
+.mrow + .mrow { border-top: 1px solid var(--color-separator); }
+.thumb { flex: none; width: var(--meal-thumb-size); height: var(--meal-thumb-size); border-radius: var(--radius-md); background: var(--color-surface-2); display: grid; place-items: center; overflow: hidden; }
+.thumb svg { width: 70%; height: 70%; }
+.mrow__m { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mrow__t { font-size: var(--text-body-size); font-weight: 600; }
+.mrow__t small { margin-left: var(--space-2); font-size: var(--text-footnote-size); font-weight: 400; color: var(--color-text-secondary); }
+.mrow__d { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow__k { flex: none; font-size: var(--text-subhead-size); font-weight: 600; font-variant-numeric: tabular-nums; }
+.badge--pend { background: var(--color-warning-soft); color: var(--color-text); justify-self: start; }
+.mrow--new { background: var(--color-selection); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); }
+/* the neutral «quick entry» picture: a plate with a bolt */
+.qillo { color: var(--color-accent); }
+.qillo circle { fill: var(--illo-plate); stroke: var(--color-border-strong); }
+/* quick-add sheet */
+.sheet.full { top: var(--space-12); max-height: none; padding-bottom: 0; }
+.kbd { display: grid; place-items: center; height: 216px; flex: none; margin: auto calc(-1 * var(--screen-gutter)) 0; background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.big { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4) 0 var(--space-2); }
+.big__v { display: flex; align-items: baseline; gap: var(--space-2); font: 700 var(--text-display-size)/var(--text-display-lh) var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.big__v small { font-size: var(--text-title-size); font-weight: 600; color: var(--color-text-secondary); }
+.big__v .ph { color: var(--color-text-disabled); }
+.caret { display: inline-block; width: 2px; height: 0.9em; align-self: center; background: var(--color-accent); }
+.big__line { width: 60%; height: 2px; border-radius: var(--radius-full); background: var(--color-accent); }
+.big--err .big__line { background: var(--color-danger); }
+.msg { margin: 0; display: flex; gap: var(--space-2); justify-content: center; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); text-align: center; }
+.msg svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.msg--err { color: var(--color-danger); }
+.msg--warn { justify-content: flex-start; text-align: left; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-text); }
+.chips { display: flex; gap: var(--space-2); justify-content: center; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
+  background: none; color: var(--color-text); font: 500 var(--text-subhead-size)/1 var(--font-sans); }
+.chip svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-text-secondary); }
+.more { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); padding: 0; border: 0; background: none; color: var(--color-accent); font: 600 var(--text-subhead-size)/1 var(--font-sans); }
+.more svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.mini { display: grid; gap: var(--space-1); }
+.mini span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); display: flex; align-items: center; gap: var(--space-1); }
+.mini i { width: 8px; height: 8px; border-radius: 50%; }
+.mini b { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height); padding: 0 var(--space-3); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 500; font-variant-numeric: tabular-nums; }
+.mini b small, .input small { color: var(--color-text-secondary); font-weight: 400; }
+.mini .ph, .input .ph { color: var(--color-text-disabled); font-weight: 400; }
+.counter { font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.sheet__foot { display: grid; gap: var(--space-2); }
+.btn[disabled] { background: var(--color-surface-2); color: var(--color-text-disabled); cursor: default; }
+.btn--danger { color: var(--color-danger); }
+.srcline { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); display: flex; align-items: center; gap: var(--space-2); }
+.srcline svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-accent); }
+/* menu list + manual sheet row */
+.mlist { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.mlist li { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding-block: var(--space-3); font-size: var(--text-body-size); }
+.mlist li > span { flex: 1; min-width: 0; }
+.mlist li + li { border-top: 1px solid var(--color-separator); }
+.mlist li > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+.mlist li > svg.chev { margin-left: auto; color: var(--color-text-secondary); width: var(--icon-size-sm); }
+.mlist .new { font-weight: 600; }
+.mlist li span small { display: block; margin-top: var(--space-1); font-weight: 400; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input .ph { flex: 1; }
+.input > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-text-secondary); }
+.sec-l { margin: var(--space-2) 0 0; font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); }
+/* nav bar of the meal edit screen */
+.nav { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; min-height: var(--navbar-height); padding: var(--space-10) var(--screen-gutter) 0; }
+.nav__t { text-align: center; font: 600 var(--text-headline-size)/1 var(--font-sans); }
+.nav .ibtn { background: none; }
+.escroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--screen-gutter) var(--space-8); }
+.drow { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--dish-illo-size) + var(--space-4)); }
+.drow + .drow { border-top: 1px solid var(--color-separator); }
+.drow .thumb { width: var(--dish-illo-size); height: var(--dish-illo-size); border-radius: var(--radius-full); }
+.drow__m { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.drow__m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.tot { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* copy sheet */
+.daygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.day { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: calc(var(--control-height-lg) + var(--space-2)); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text); font: 500 var(--text-subhead-size)/1.2 var(--font-sans); }
+.day small { font-size: var(--text-caption-size); color: var(--color-text-secondary); font-weight: 400; }
+.day.on { border: 2px solid var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.day.on small { color: var(--color-accent); }
+.day svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-accent); }
+.seg4 { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg4 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg4 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.sum { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sum__m { flex: 1; display: grid; gap: 2px; font-size: var(--text-subhead-size); }
+.sum__m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.sum b { font-variant-numeric: tabular-nums; }
+.note2 { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note2 svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.note2--add { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); }
+.note2--add svg { color: var(--color-accent); }
+/* diary day header (DayPager stand-in) */
+.pager { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; }
+.pager b { text-align: center; font: 600 var(--text-headline-size)/1 var(--font-sans); }
+.pager .ibtn { background: none; }
+.toast--2 { flex-wrap: wrap; padding: var(--space-2) var(--space-2) var(--space-1) var(--space-4); }
+.toast--2 > span { flex: 1 1 calc(100% - 30px); }
+.toast__acts { flex: 1 1 100%; display: flex; justify-content: flex-end; gap: var(--space-1); }
+.offbar { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--space-8); padding-top: var(--space-10); background: var(--color-warning-soft); font-size: var(--text-footnote-size); }
+.offbar svg { width: 16px; height: 16px; }
+.offbar + .scroll { padding-top: var(--space-4); }
+.desk .dialog { gap: var(--space-4); }
+.desk .tabbar { display: none; }
+
+/* ---- OCT-629 ---- */
+.rrow { display: flex; align-items: center; gap: var(--space-1); }
+.rrow + .rrow { border-top: 1px solid var(--color-separator); }
+.rrow__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--dish-illo-size) + var(--space-4)); padding: var(--space-2) 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rthumb { width: var(--dish-illo-size); height: var(--dish-illo-size); border-radius: var(--radius-full); }
+.ibtn--ghost { background: none; color: var(--color-text-secondary); margin-right: calc(-1 * var(--space-2)); }
+.ibtn--lg { width: var(--control-height-lg); height: var(--control-height-lg); }
+.warnl { display: flex; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-warning); font-weight: 500; }
+.warnl svg { flex: none; width: 14px; height: 14px; }
+.lhead .muted { margin: 0; }
+.ph-h { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.sheet__t--sm { font-size: var(--text-headline-size); line-height: var(--text-headline-lh); }
+.stepper { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); }
+.stepper__v { justify-content: center; }
+.center { text-align: center; }
+.chip--on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.leftline { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); text-align: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sw--off .sw__t { color: var(--color-text-secondary); }
+.switch--dis { opacity: .5; }
+.cook { display: grid; gap: var(--space-3); padding: var(--space-12) var(--screen-gutter); }
+.cook__t { margin: 0; font-size: var(--text-cook-size); line-height: var(--text-cook-lh); font-weight: 500; }
+.hero { height: var(--recipe-hero-height); border-radius: var(--radius-lg); background: var(--color-surface-2); display: grid; place-items: center; flex: none; }
+.hero svg { height: 80%; }
+.leftcard { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.leftcard__ic { flex: none; width: var(--tap-min); height: var(--tap-min); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-accent); display: grid; place-items: center; }
+.leftcard__ic svg, .leftcard > svg { width: var(--icon-size); height: var(--icon-size); }
+.leftcard > svg { color: var(--color-accent); }
+.nut { gap: var(--space-2); }
+.actrow { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chev2 { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-text-secondary); }
+.mlist li.danger, .mlist li.danger > svg { color: var(--color-danger); }
+.badge svg { width: 12px; height: 12px; margin-right: 4px; }
+.drow__m .badge { justify-self: start; }
+.note2 > svg { color: var(--color-text-secondary); }
+</style></head><body><div id="doc"></div><script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const n1 = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const KG = () => L('кг', 'kg');
+const pl = (v, one, few, many) => { const a = v % 10, b = v % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const days = v => lang === 'en' ? `${v} day${v === 1 ? '' : 's'}` : `${v}${NB}${pl(v, 'день', 'дня', 'дней')}`;
+const times = v => lang === 'en' ? `${v} more time${v === 1 ? '' : 's'}` : `ещё ${v}${NB}${pl(v, 'раз', 'раза', 'раз')}`;
+// Today is Sun Nov 22, 2026; the window is the 21 days before it.
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  alert: sv('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>'),
+  stairs: sv('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  floor: sv('<path d="M12 3v14M5 10l7 7 7-7M4 21h16"/>'),
+};
+
+// ---- stand-ins of existing parts ----
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+  <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+
+const J = {
+  zap: sv('<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'),
+  copy: sv('<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'),
+  copyDay: sv('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M10 16h4M12 14v4"/>'),
+  cal: sv('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
+  down: sv('<path d="m6 9 6 6 6-6"/>'), left: sv('<path d="m15 18-6-6 6-6"/>'),
+  dots: sv('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+  chef: sv('<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>'),
+  trash: sv('<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'),
+  search: sv('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'),
+  ban: sv('<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>'),
+};
+J.chev = I.chev.replace('<svg', '<svg class="chev"');
+// The neutral picture of a quick entry: an empty plate with a bolt — not a dish.
+const QILLO = `<svg class="qillo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke-width="1.5"/><circle cx="24" cy="24" r="13" stroke-width="1.5" fill="none"/>
+  <path d="M25.5 15.5 19 25h5l-1.5 7.5L29 23h-5z" fill="currentColor" stroke="none"/></svg>`;
+const DISH = c => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="var(--illo-plate)"/><ellipse cx="24" cy="25" rx="12" ry="9" fill="${c}"/><circle cx="20" cy="22" r="3" fill="var(--illo-white)" opacity=".6"/></svg>`;
+const MT = { b: L('Завтрак', 'Breakfast'), l: L('Обед', 'Lunch'), d: L('Ужин', 'Dinner'), s: L('Перекус', 'Snack') };
+const QUICK = () => L('Быстрая запись', 'Quick entry');
+const mrow = (type, time, dishes, k, o = {}) => `<div class="mrow${o.nw ? ' mrow--new' : ''}"><span class="thumb">${o.q ? QILLO : DISH(o.c || 'var(--illo-tan)')}</span>
+  <span class="mrow__m"><span class="mrow__t">${type}<small>${time}</small></span><span class="mrow__d">${dishes}</span>${o.pend ? `<span class="badge badge--pend">${L('ждёт отправки', 'waiting to send')}</span>` : ''}</span><span class="mrow__k">${kc(k)}</span></div>`;
+const B1 = () => mrow(MT.b, '08:40', L('Овсянка, банан', 'Oatmeal, banana'), 390, { c: 'var(--illo-tan)' });
+const S1 = () => mrow(MT.s, '11:30', L('Йогурт', 'Yogurt'), 250, { c: 'var(--illo-white)' });
+const copyDayBtn = () => `<button class="btn btn--sm btn--plain">${J.copyDay}${L('Копировать день', 'Copy day')}</button>`;
+const mealsList = (rows, o = {}) => `<div><div class="lhead"><h3>${o.title || L('Приёмы пищи', 'Meals')}</h3>${o.noCopy ? '' : copyDayBtn()}</div></div><div class="list">${rows.join('')}</div>`;
+const capture3 = () => `<div class="capture3"><button class="tile">${I.image}${L('Из галереи', 'Gallery')}</button><button class="tile">${I.pencil}${L('Вручную', 'Manual')}</button><button class="tile">${J.zap}${L('Только ккал', 'Just kcal')}</button></div>`;
+const todayTop = () => `<p class="date">${L('Воскресенье, 29 ноября', 'Sunday, November 29')}</p>`;
+const today = (rows, o = {}) => `${o.off ? `<div class="offbar">${I.wifiOff}${L('Нет сети · записи отправятся позже', 'Offline · entries will send later')}</div>` : ''}<div class="scroll">${o.off ? '' : todayTop()}${remain(2600, o.eaten || 640)}${capture3()}${mealsList(rows, o)}</div>${tabbar('today')}${o.toast || ''}`;
+const toast2 = (t, acts) => `<div class="toast toast--2" role="status">${I.check}<span>${t}</span><span class="toast__acts">${acts.map(a => `<button class="btn btn--plain btn--sm">${a}</button>`).join('')}</span></div>`;
+const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
+const kbd = () => `<div class="kbd" aria-hidden="true">${L('цифровая клавиатура', 'number pad')}</div>`;
+const under = () => `<div class="under" aria-hidden="true">${todayTop()}${remain(2600)}</div><div class="dim"></div>`;
+const sheetH = (t, id) => `<span class="sheet__grab"></span><div class="sheet__h"><h2 class="sheet__t" id="${id}">${t}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>`;
+const whenChips = (type = MT.d, day = L('Сегодня', 'Today')) => `<div class="chips"><button class="chip" aria-label="${L('Приём пищи', 'Meal')}: ${type}">${type}${J.down}</button><button class="chip" aria-label="${L('День', 'Day')}: ${day}">${J.cal}${day}${J.down}</button></div>`;
+const mini = (lbl, col, v) => `<label class="mini"><span><i style="background:var(${col})"></i>${lbl}</span><b>${v == null ? `<span class="ph">0</span>` : n(v)}<small>${L('г', 'g')}</small></b></label>`;
+const macros = (p, f, c) => `<div class="macros">${mini(L('Белки', 'Protein'), '--color-protein', p)}${mini(L('Жиры', 'Fat'), '--color-fat', f)}${mini(L('Углеводы', 'Carbs'), '--color-carbs', c)}</div>`;
+const caption = v => `<label class="field"><span class="field__l">${L('Подпись', 'Label')} · ${L('необязательно', 'optional')}</span><span class="input">${v ? `<span>${v}</span><span class="counter">${v.length}/60</span>` : `<span class="ph">${L('Например, «Ужин в ресторане»', 'E.g. “Dinner out”')}</span>`}</span></label>`;
+// The quick-add form. o.v: typed kcal; o.open: macros+label shown; o.err / o.warn / o.hint
+
+// ================= OCT-629: cooked dish leftovers =================
+// Today is Mon, Nov 30, 2026.
+const G = () => L('г', 'g');
+const gr = v => `${n(v)}${NB}${G()}`;
+// Servings rounded to ½ (AC-2). «< ½» below a half.
+function srv(v) {
+  const h = Math.round(v * 2) / 2, w = Math.floor(h), half = h % 1 !== 0;
+  if (h === 0) return L('< ½ порции', '< ½ serving');
+  if (lang === 'en') return `${w || ''}${half ? '½' : ''}${NB}serving${!half && w === 1 ? '' : 's'}`;
+  return half ? `${w || ''}½${NB}порции` : `${w}${NB}${pl(w, 'порция', 'порции', 'порций')}`;
+}
+// «≈ 3 servings · 420 g» or grams only when the recipe has no servings
+const left = (g, portion) => portion ? `≈${NB}${srv(g / portion)} · ${gr(g)}` : gr(g);
+const K = {
+  dots: sv('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+  minus: sv('<path d="M5 12h14"/>'),
+  pot: sv('<path d="M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.86 6.78l-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/>'),
+  play: sv('<path d="M6 3l14 9-14 9V3z"/>'),
+  book: sv('<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'),
+  scale: sv('<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>'),
+};
+// Dishes. portion = grams per serving (0 — no servings); k = kcal/100 g
+const D = {
+  plov: { name: () => L('Плов домашний', 'Homemade pilaf'), c: 'var(--illo-tan)', portion: 350, k: 166, p: 7.2, f: 6.4, cb: 20 },
+  cas: { name: () => L('Запеканка творожная', 'Cottage cheese bake'), c: 'var(--illo-tan)', portion: 140, k: 190, p: 14, f: 7, cb: 18 },
+  bor: { name: () => L('Борщ', 'Borscht'), c: 'var(--illo-red)', portion: 0, k: 52, p: 2.4, f: 2.1, cb: 6 },
+};
+const dthumb = d => `<span class="thumb rthumb">${DISH(d.c)}</span>`;
+const when = { td: () => L('сегодня', 'today'), yd: () => L('вчера', 'yesterday'), fri: () => L('чт, 26 нояб.', 'Thu, Nov 26') };
+const stale = v => L(`Стоит ${days(v)} — проверьте`, `Standing for ${days(v)} — check it`);
+// A ready row: tap = portion sheet; «⋯» = actions
+const rrow = (d, g, w, o = {}) => `<div class="rrow${o.hl ? ' mrow--new' : ''}"><button class="rrow__main" aria-label="${d.name()}, ${L('осталось', 'left')} ${left(g, d.portion).replace(/<[^>]+>/g, '')}. ${L('Записать порцию', 'Log a serving')}">${dthumb(d)}
+  <span class="mrow__m"><span class="mrow__t">${d.name()}</span><span class="mrow__d num">${left(g, d.portion)} · ${w}</span>${o.old ? `<span class="warnl">${I.alert}${stale(o.old)}</span>` : ''}</span></button>
+  <button class="ibtn ibtn--ghost" aria-label="${L('Действия', 'Actions')}: ${d.name()}">${K.dots}</button></div>`;
+const R_BOR = (o = {}) => rrow(D.bor, 1400, when.fri(), { old: 4, ...o });
+const R_CAS = (g = 420) => rrow(D.cas, g, when.yd());
+const R_PLOV = (g = 2100, o = {}) => rrow(D.plov, g, when.td(), o);
+const readyBlock = (rows, o = {}) => `<div><div class="lhead"><h3>${o.title || L('Готово дома', 'Cooked at home')}</h3>${o.hint === false ? '' : `<span class="muted">${o.hint || L('касание — записать порцию', 'tap to log a serving')}</span>`}</div></div><div class="list">${rows.join('')}</div>`;
+const capture2 = () => `<div class="capture"><button class="tile">${I.image}${L('Из галереи', 'Gallery')}</button><button class="tile">${I.pencil}${L('Вручную', 'Manual')}</button></div>`;
+const todayTop2 = () => `<p class="date">${L('Понедельник, 30 ноября', 'Monday, November 30')}</p>`;
+const meals0 = () => [mrow(MT.b, '08:40', L('Овсянка, банан', 'Oatmeal, banana'), 390, { c: 'var(--illo-tan)' })];
+const today2 = (ready, o = {}) => `${o.off ? `<div class="offbar">${I.wifiOff}${L('Нет сети · записи отправятся позже', 'Offline · entries will send later')}</div>` : ''}<div class="scroll">${o.off ? '' : todayTop2()}${remain(2200, o.eaten || 390)}${capture2()}${ready ? readyBlock(ready) : ''}${mealsList(o.meals || meals0(), { noCopy: true })}</div>${tabbar('today')}${o.toast || ''}`;
+const under2 = (inner) => `<div class="under" aria-hidden="true" style="padding:0">${inner}</div><div class="dim"></div>`;
+const underToday = () => under2(today2([R_BOR(), R_CAS(), R_PLOV()]).replace(/<nav class="tabbar[\s\S]*?<\/nav>/, ''));
+
+// ---- portion sheet from ready (8a, AC-4/5) ----
+function portion(o) {
+  const d = o.d, g = o.g, rest = o.rest, after = Math.max(rest - g, 0), over = g > rest;
+  const kcal = Math.round(g * d.k / 100);
+  const chips = d.portion
+    ? [[d.portion / 2, L('½ порции', '½ serving')], [d.portion, L('1 порция', '1 serving')], [d.portion * 2, L('2 порции', '2 servings')]]
+    : [[200, gr(200)], [300, gr(300)], [400, gr(400)]];
+  const chipH = chips.map(c => `<button class="chip${c[0] === g ? ' chip--on' : ''}" aria-pressed="${c[0] === g}">${c[1]}</button>`).join('')
+    + `<button class="chip${g === rest ? ' chip--on' : ''}" aria-pressed="${g === rest}">${L('Всё', 'All')} · ${gr(rest)}</button>`;
+  const head = `<span class="sheet__grab"></span><div class="sheet__h"><div class="ph-h">${dthumb(d)}<span class="mrow__m"><h2 class="sheet__t sheet__t--sm" id="${o.id}">${d.name()}</h2><span class="mrow__d">${L('из готового', 'from cooked')} · ${o.w}</span></span></div><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>`;
+  const body = `<div class="stepper"><button class="ibtn ibtn--lg" aria-label="${L('Меньше', 'Less')}">${K.minus}</button>
+    <label class="big__v stepper__v" aria-label="${L('Граммы в тарелке', 'Grams on the plate')}">${n(g)}<small>${G()}</small></label><button class="ibtn ibtn--lg" aria-label="${L('Больше', 'More')}">${I.plus}</button></div>
+    <p class="muted center num">${d.portion && g % (d.portion / 2) === 0 ? `${srv(g / d.portion)} · ` : ''}${kc(kcal)} · ${L('Б', 'P')} ${Math.round(g * d.p / 100)} · ${L('Ж', 'F')} ${Math.round(g * d.f / 100)} · ${L('У', 'C')} ${Math.round(g * d.cb / 100)}</p>
+    <div class="chips">${chipH}</div>
+    ${over ? `<p class="msg msg--warn" role="status">${I.alert}<span>${L(`Больше, чем осталось (${gr(rest)}). Запишем ${gr(g)} — блюдо закончится.`, `More than is left (${gr(rest)}). We’ll log ${gr(g)} and the dish will be finished.`)}</span></p>`
+      : `<p class="leftline num">${L('Осталось', 'Left')} ${left(rest, d.portion)} <span aria-hidden="true">→</span> <span class="sr">${L('после записи', 'after logging')}</span> ${after ? `${L('останется', 'will be')} ${left(after, d.portion)}` : L('ничего не останется', 'nothing left')}</p>`}
+    ${o.old ? `<p class="warnl">${I.alert}${stale(o.old)}</p>` : ''}
+    <div class="seg4" role="radiogroup" aria-label="${L('Приём пищи', 'Meal')}">${['b', 'l', 'd', 's'].map(k => `<span role="radio" aria-checked="${k === 'l'}"${k === 'l' ? ' class="on"' : ''}>${MT[k]}</span>`).join('')}</div>
+    <button class="btn btn--primary btn--wide">${L('Записать в обед', 'Log to lunch')}</button>`;
+  return `${o.under || underToday()}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="${o.id}">${head}${body}</div>`;
+}
+
+// ---- «Done!» / «Cooked» sheet (AC-1, AC-10) ----
+const cookUnder = () => under2(`<div class="cook"><p class="muted">${L('Шаг 6 из 6', 'Step 6 of 6')}</p><p class="cook__t">${L('Дайте плову постоять под крышкой 10 минут, перемешайте и подавайте.', 'Let the pilaf rest covered for 10 minutes, stir and serve.')}</p></div>`);
+function finish(o = {}) {
+  const d = o.d || D.plov, w = o.w || 2100, off = o.off, on = !off && o.on !== false;
+  const sw = `<div class="sw${off ? ' sw--off' : ''}"><span class="sw__t" id="sw-${o.id}">${L('Оставить остаток', 'Keep leftovers')}</span>
+    <span class="sw__s">${off ? L('Нужна сеть. Когда появится — нажмите «Приготовил» в рецепте.', 'Needs a connection. Once online, tap «Cooked» in the recipe.')
+      : on ? L(`${left(w, d.portion)} — на «Сегодня» и в «Кухне», порции будут вычитаться`, `${left(w, d.portion)} — on Today and in Kitchen; servings are subtracted`)
+      : L('Только вес готового — остаток не запоминаем', 'Cooked weight only — no leftovers kept')}</span>
+    <span class="switch${on ? '' : ' switch--off'}${off ? ' switch--dis' : ''}" role="switch" aria-checked="${on}" aria-labelledby="sw-${o.id}"${off ? ' aria-disabled="true"' : ''}></span></div>`;
+  const prev = o.prev ? `<p class="note2 note2--add">${I.info}<span>${L(`С прошлой готовки (вчера) осталось ${left(420, d.portion)} — новая будет отдельной строкой.`, `${left(420, d.portion)} left from the last time (yesterday) — this one gets its own row.`)}</span></p>` : '';
+  const body = `<label class="field"><span class="field__l">${L('Вес готового', 'Cooked weight')}</span><span class="input num"><span>${n(w)}</span><small>${G()}</small></span></label>
+    <p class="note2">${K.scale}<span>${off ? L('Вес можно сохранить, когда появится сеть.', 'You can save the weight once you’re online.') : L('Взвесьте кастрюлю без крышки минус её вес — ккал на 100 г станут точнее.', 'Weigh the pot without the lid, minus its own weight — kcal per 100 g get more accurate.')}</span></p>
+    ${sw}${prev}
+    <div class="sheet__foot"><button class="btn btn--primary btn--wide">${L('Записать порцию', 'Log a serving')}</button><button class="btn btn--wide">${on ? L('Сохранить и закрыть', 'Save and close') : L('Просто закрыть', 'Just close')}</button></div>`;
+  const t = o.card ? L('Приготовил', 'Cooked') : L('Готово!', 'Done!');
+  return `${o.under || cookUnder()}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-${o.id}">${sheetH(t, 'h-' + o.id)}${body}</div>`;
+}
+
+// ---- recipe card (stand-in) with the «Left» line (AC-3) ----
+function card(o = {}) {
+  const d = o.d || D.plov, lf = o.left;
+  return `<div class="nav"><button class="ibtn" aria-label="${L('Назад', 'Back')}">${J.left}</button><span class="nav__t"></span><button class="ibtn" aria-label="${L('Ещё', 'More')}">${K.dots}</button></div>
+  <div class="escroll"><div class="hero">${DISH(d.c)}</div>
+  <div><h2 class="sheet__t">${d.name()}</h2><p class="muted num">${d === D.cas ? L('6 порций по 140 г · готовое 840 г', '6 servings of 140 g · cooked 840 g') : L('6 порций по 350 г · готовое 2 100 г · записывали вчера', '6 servings of 350 g · cooked 2,100 g · logged yesterday')}</p></div>
+  ${lf ? `<button class="leftcard" aria-label="${L('Осталось', 'Left')} ${left(lf, d.portion)}. ${L('Записать порцию из готового', 'Log a serving from cooked')}"><span class="leftcard__ic">${K.pot}</span><span class="mrow__m"><span class="mrow__t num">${L('Осталось', 'Left')} ≈${NB}${srv(lf / d.portion)}</span><span class="mrow__d num">${gr(lf)} · ${o.leftSub || when.td()}</span></span>${I.chev}</button>` : ''}
+  <div class="card nut"><div class="seg3"><span class="on">${L('Порция', 'Serving')}</span><span>100 ${G()}</span><span>${L('Целиком', 'Whole')}</span></div><p class="remain__k" style="font-size:var(--text-large-title-size)">${d === D.cas ? 266 : 581} <small>${L('ккал · порция', 'kcal · serving')}</small></p></div>
+  <div class="actrow"><button class="btn btn--tonal">${K.play}${L('Готовлю', 'Cooking')}</button><button class="btn btn--tonal${o.hl ? ' btn--hl' : ''}">${K.pot}${L('Приготовил', 'Cooked')}</button></div>
+  <button class="btn btn--primary btn--wide" style="margin-top:auto">${I.plus}${L('Записать порцию', 'Log a serving')}</button></div>`;
+}
+
+// ---- Kitchen (AC-3: «Cooked» above recipes) ----
+const recRow = (d, sub) => `<div class="mrow">${dthumb(d)}<span class="mrow__m"><span class="mrow__t">${d.name()}</span><span class="mrow__d">${sub}</span></span>${I.chev.replace('<svg', '<svg class="chev2"')}</div>`;
+const recipes = () => `<div><div class="lhead"><h3>${L('Рецепты', 'Recipes')}</h3></div></div><div class="list">${recRow(D.plov, L('166 ккал/100 г · 581 на порцию', '166 kcal/100 g · 581 per serving'))}${recRow(D.cas, L('190 ккал/100 г · 266 на порцию', '190 kcal/100 g · 266 per serving'))}${recRow(D.bor, L('52 ккал/100 г', '52 kcal/100 g'))}</div>`;
+const kitchen = (ready, o = {}) => `<div class="nav"><button class="ibtn" aria-label="${L('Профиль', 'Profile')}">${J.left}</button><span class="nav__t"></span><button class="ibtn" aria-label="${L('Новый рецепт', 'New recipe')}">${I.plus}</button></div>
+  <div class="escroll" style="padding-top:0"><h1 class="large">${L('Кухня', 'Kitchen')}</h1>${ready ? readyBlock(ready, { title: L('Готовое', 'Cooked'), hint: L('сверху — что старше', 'oldest first') }) : ''}${recipes()}</div>${o.extra || ''}`;
+
+// ---- row actions & leftovers editor (AC-7) ----
+const actions = (o = {}) => `${o.under || under2(kitchen([R_BOR(), R_CAS(), R_PLOV()]))}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-act">
+  <span class="sheet__grab"></span><div class="sheet__h"><div class="ph-h">${dthumb(D.bor)}<span class="mrow__m"><h2 class="sheet__t sheet__t--sm" id="h-act">${D.bor.name()}</h2><span class="mrow__d num">${gr(1400)} · ${when.fri()}</span></span></div><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>
+  <ul class="mlist"><li>${I.plus}<span>${L('Записать порцию', 'Log a serving')}</span></li><li>${I.pencil}<span>${L('Изменить остаток', 'Change leftovers')}<small>${L('съели другие, отдали, переложили', 'others ate it, gave some away')}</small></span></li><li>${K.book}<span>${L('Открыть рецепт', 'Open recipe')}</span></li><li class="danger">${J.trash}<span>${L('Выбросить остаток', 'Throw out leftovers')}</span></li></ul></div>`;
+const editLeft = (o = {}) => `${under2(kitchen([R_BOR(), R_CAS(), R_PLOV()]))}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-el">${sheetH(L('Сколько осталось', 'How much is left'), 'h-el')}
+  <p class="muted">${D.plov.name()} · ${when.td()}</p>
+  <div class="stepper"><button class="ibtn ibtn--lg" aria-label="${L('Меньше', 'Less')}">${K.minus}</button><label class="big__v stepper__v" aria-label="${L('Осталось, граммы', 'Left, grams')}">${n(o.g)}<small>${G()}</small></label><button class="ibtn ibtn--lg" aria-label="${L('Больше', 'More')}">${I.plus}</button></div>
+  <p class="muted center num">${o.g ? `≈${NB}${srv(o.g / 350)}` : L('Ничего не осталось — строка пропадёт', 'Nothing left — the row goes away')}</p>
+  <p class="note2">${I.info}<span>${L('Съели другие или отдали — укажите, сколько осталось в кастрюле. В дневник это не попадёт.', 'Others ate some or you gave it away — enter what’s left in the pot. This doesn’t go to the diary.')}</span></p>
+  <button class="btn btn--primary btn--wide">${L('Сохранить', 'Save')}</button></div>`;
+
+// ---- manual sheet: «Cooked at home» first (AC-3) ----
+const manual2 = () => `${under2(today2(null).replace(/<nav class="tabbar[\s\S]*?<\/nav>/, ''))}<div class="sheet full" role="dialog" aria-modal="true" aria-labelledby="h-man">${sheetH(L('Блюдо вручную', 'Add dish manually'), 'h-man')}
+  <label class="field"><span class="field__l">${L('Название · или поиск по базе', 'Name · or search the database')}</span><span class="input">${J.search}<span class="ph" style="margin-left:var(--space-2)">${L('Гречка, яблоко, творог…', 'Buckwheat, apple, cottage cheese…')}</span></span></label>
+  <p class="sec-l">${L('Готово дома', 'Cooked at home')}</p><div class="list">${R_BOR({ old: 4 })}${R_CAS()}${R_PLOV()}</div>
+  <p class="sec-l">${L('Ранее', 'Earlier')}</p><ul class="mlist"><li><span>${L('Гречка', 'Buckwheat')}<small>${gr(200)} · ${kc(250)}</small></span></li><li><span>${L('Творог 5%', 'Cottage cheese 5%')}<small>${gr(180)} · ${kc(218)}</small></span></li></ul></div>`;
+
+// ---- meal edit with a dish from cooked (AC-4, AC-6) ----
+const mealEdit = () => `<div class="nav"><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button><span class="nav__t">${MT.l}</span><button class="ibtn" aria-label="${L('Действия с приёмом пищи', 'Meal actions')}">${J.dots}</button></div>
+  <div class="escroll"><div class="chips" style="justify-content:flex-start"><span class="chip">${MT.l}${J.down}</span><span class="chip">${J.cal}${L('Сегодня · 13:05', 'Today · 1:05 PM')}</span></div>
+  <div class="list"><div class="drow">${dthumb(D.plov)}<span class="drow__m"><span>${D.plov.name()}</span><span class="badge badge--burn">${K.pot}${L('из готового', 'from cooked')}</span><small class="num">${gr(350)} · ${L('Б', 'P')} 25 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 70</small></span><span class="mrow__k">${kc(581)}</span></div></div>
+  <p class="note2">${K.pot}<span>${L(`В готовом осталось ${left(1750, 350)}. Измените граммы — остаток пересчитается; удалите блюдо — ${gr(350)} вернутся.`, `${left(1750, 350)} left in cooked. Change the grams and the leftovers follow; delete the dish and ${gr(350)} go back.`)}</span></p>
+  <button class="btn btn--tonal btn--wide">${I.plus}${L('Добавить блюдо вручную', 'Add dish manually')}</button>
+  <div class="tot"><span>${L('Итого', 'Total')}</span><span>${kc(581)}</span></div>
+  <button class="btn btn--primary btn--wide" style="margin-top:auto">${L('Сохранить', 'Save')}</button></div>`;
+
+function render629() {
+  document.documentElement.lang = lang;
+  const deskSide = on => `<nav class="side" aria-hidden="true">${[['today', L('Сегодня', 'Today')], ['week', L('Неделя', 'Week')], ['k', L('Кухня', 'Kitchen')], ['w', L('Вес', 'Weight')], ['p', L('Профиль', 'Profile')]].map(x => `<span${x[0] === on ? ' class="on"' : ''}>${x[1]}</span>`).join('')}</nav>`;
+  const lunch = mrow(MT.l, '13:05', D.plov.name(), 581, { c: D.plov.c, nw: true });
+  const spec = [
+    L('<b>Откуда остаток (AC-1).</b> Лист «Готово!» в конце режима «Готовлю» получает переключатель «Оставить остаток» (по умолчанию включён; запоминаем последний выбор). Подпись под ним сразу показывает, сколько будет: «≈ 6 порций · 2 100 г». «Записать порцию» — создаёт остаток и открывает лист порции из готового; «Сохранить и закрыть» — только остаток, тост «Плов домашний — в готовом» + «Отменить». Выключен — кнопки как сейчас («Записать порцию» / «Просто закрыть»). Кнопка «Приготовил» на карточке рецепта рядом с «Готовлю» открывает тот же лист с заголовком «Приготовил». Продукты не списываются.',
+      '<b>Where leftovers come from (AC-1).</b> The «Done!» sheet at the end of Cooking mode gets a «Keep leftovers» switch (on by default; the last choice is remembered). The line under it shows what you’ll get: «≈ 6 servings · 2,100 g». «Log a serving» creates the leftovers and opens the from-cooked serving sheet; «Save and close» only keeps them, toast «Homemade pilaf — kept» + «Undo». Switch off — buttons as today («Log a serving» / «Just close»). A «Cooked» button next to «Cooking» on the recipe card opens the same sheet titled «Cooked». No products are written off.'),
+    L('<b>Единица (AC-2).</b> Храним граммы. С порциями — «≈ {n} порции · {g} г», n = остаток / вес порции, округлён до ½ («≈ 2½ порции»; меньше ¼ порции — «< ½ порции»). Без порций — только граммы. Знак «≈» всегда, раз округляем.',
+      '<b>Unit (AC-2).</b> Grams are stored. With servings — «≈ {n} servings · {g} g», n = left / serving weight rounded to ½ («≈ 2½ servings»; under ¼ — «< ½ serving»). No servings — grams only. Always «≈», since it’s rounded.'),
+    L('<b>Где видно (AC-3, AC-8).</b> «Сегодня»: блок «Готово дома» между плитками захвата и приёмами пищи, пока есть хоть один остаток; нет — блока нет. «Кухня»: блок «Готовое» над «Рецептами». «Блюдо вручную»: группа «Готово дома» первой, над «Ранее» (при вводе названия фильтруется вместе с поиском). Карточка рецепта: строка-кнопка «Осталось ≈ 3 порции» под заголовком (сумма всех готовок, подпись — дата самой старой). Каждая готовка — своя строка с датой, сверху самая старая; одинаковые не сливаются.',
+      '<b>Where it shows (AC-3, AC-8).</b> Today: a «Cooked at home» block between the capture tiles and the meals while anything is left; none — no block. Kitchen: a «Cooked» block above «Recipes». Add dish manually: a «Cooked at home» group first, above «Earlier» (filtered by the typed name with the search). Recipe card: a «Left ≈ 3 servings» row-button under the title (sum of all cooks, sub-line — date of the oldest). Each cook is its own row with a date, oldest on top; they never merge.'),
+    L('<b>Строка готового.</b> Миниатюра — фото рецепта (нет — иллюстрация в круге), название, «≈ 3 порции · 420 г · вчера». Касание строки — лист порции. Справа «⋯» (44 pt) — действия. Свайп влево — «Выбросить». Старше 3 дней — вторая строка «Стоит 4 дня — проверьте» цветом warning со значком, без блокировки и напоминаний (AC-9).',
+      '<b>Cooked row.</b> Thumb — recipe photo (else the round illustration), name, «≈ 3 servings · 420 g · yesterday». Row tap — serving sheet. «⋯» on the right (44 pt) — actions. Swipe left — «Throw out». Older than 3 days — a second line «Standing for 4 days — check it» in warning with an icon; no blocking, no reminders (AC-9).'),
+    L('<b>Лист порции (AC-4).</b> По умолчанию 1 порция рецепта; без порций — граммы прошлой записи из этого блюда, иначе 100 г. Большое число — граммы (поле, цифровая клавиатура по касанию), «−/+» шаг 10 г. Под ним — порции, ккал и БЖУ. Чипы: ½ · 1 · 2 порции (без порций — 200 / 300 / 400 г) и «Всё · {g} г». Строка «Осталось … → останется …». Приём — по времени суток. «Записать в обед» пишет сразу, без экрана правки, тост «Плов домашний · 350 г в обед» + «Отменить». Путь: строка → кнопка = 2 касания. Основная кнопка карточки рецепта «Записать порцию» при остатке открывает этот же лист (самая старая готовка); сменить готовку или записать «не из готового» — по подписи «из готового · …» в шапке листа.',
+      '<b>Serving sheet (AC-4).</b> Defaults to 1 recipe serving; no servings — grams of the last entry from this dish, else 100 g. The big number is grams (a field; number pad on tap), «−/+» step 10 g. Under it — servings, kcal and macros. Chips: ½ · 1 · 2 servings (no servings — 200 / 300 / 400 g) and «All · {g} g». A «Left … → will be …» line. Meal — by time of day. «Log to lunch» saves right away, no edit screen; toast «Homemade pilaf · 350 g to lunch» + «Undo». Path: row → button = 2 taps. When there are leftovers, the recipe card’s main «Log a serving» opens this sheet (oldest cook); switching the cook or logging «not from cooked» — via the «from cooked · …» sub-line in the sheet header.'),
+    L('<b>Больше, чем осталось (AC-5).</b> Не запрещаем: вместо строки «Осталось → останется» — плашка warning-soft «Больше, чем осталось (420 г). Запишем 560 г — блюдо закончится». Кнопка активна, остаток → 0.',
+      '<b>More than is left (AC-5).</b> Not blocked: the «Left → will be» line becomes a warning-soft note «More than is left (420 g). We’ll log 560 g and the dish will be finished». The button stays on, leftovers → 0.'),
+    L('<b>В дневнике (AC-4, AC-6, AC-12).</b> Блюдо с бейджем «из готового» (значок кастрюли), ккал рецепта на момент готовки, фото рецепта (OCT-594). На экране приёма под блюдом — строка, сколько осталось и что будет при правке. Изменили граммы — остаток меняется; удалили блюдо или приём, «Отменить» в тосте — граммы возвращаются. «Повторить» и копирование переносят блюдо без бейджа и связи.',
+      '<b>In the diary (AC-4, AC-6, AC-12).</b> The dish carries a «from cooked» badge (pot icon), recipe kcal as of cooking, the recipe photo (OCT-594). On the meal screen a line under the dish says what’s left and what editing does. Change grams — leftovers follow; delete the dish or meal, or «Undo» — grams go back. «Repeat» and copying carry the dish without the badge or link.'),
+    L('<b>Действия (AC-7).</b> «⋯» строки: «Записать порцию / Изменить остаток / Открыть рецепт / Выбросить остаток». «Изменить остаток» — лист с числом в граммах (≈ порции под ним), пояснение «В дневник не попадёт»; 0 — строка пропадает. «Выбросить» — сразу, без подтверждения, тост «Борщ убран из готового» + «Отменить». Остаток стал 0 после записи — строка уходит сама, тост записи говорит «Плов закончился». Рецепт удалён (AC-11) — строка остаётся со своим названием, нет «Открыть рецепт».',
+      '<b>Actions (AC-7).</b> Row «⋯»: «Log a serving / Change leftovers / Open recipe / Throw out leftovers». «Change leftovers» — a sheet with the grams number (≈ servings under it) and «Doesn’t go to the diary»; 0 — the row goes. «Throw out» — immediate, no confirm, toast «Borscht removed from cooked» + «Undo». Leftovers hit 0 after logging — the row goes by itself; the log toast says «Pilaf finished». Recipe deleted (AC-11) — the row stays with its name, without «Open recipe».'),
+    L('<b>Офлайн (AC-10).</b> Запись порции из готового работает офлайн, остаток на телефоне учитывает неотправленные записи. Создание остатка — по решению лида (ADR, OCT-630): если только онлайн, переключатель выключен и неактивен, причина и выход — в подписи («Нужна сеть. Когда появится — нажмите «Приготовил» в рецепте»). Если ADR разрешит офлайн — состояния нет, лист как в 1.1.',
+      '<b>Offline (AC-10).</b> Logging from cooked works offline; on the phone leftovers count unsent entries. Creating leftovers — per the lead’s ADR (OCT-630): if online-only, the switch is off and disabled, with reason and way out in its sub-line («Needs a connection. Once online, tap «Cooked» in the recipe»). If the ADR allows offline — there’s no such state, the sheet is as in 1.1.'),
+    L('<b>Десктоп.</b> «Готово дома» — в левой колонке «Сегодня» под плитками; лист порции, «Готово!/Приготовил», действия и «Сколько осталось» — диалоги по центру (--dialog-max-width). «⋯» видно всегда (наведения не требуем), Enter — главное действие, Esc — закрыть. «Кухня» — пункт боковой панели; «Готовое» над рецептами в той же колонке.',
+      '<b>Desktop.</b> «Cooked at home» sits in Today’s left column under the tiles; serving sheet, «Done!/Cooked», actions and «How much is left» are centered dialogs (--dialog-max-width). «⋯» is always visible (no hover needed), Enter — main action, Esc — close. Kitchen is a sidebar item; «Cooked» above recipes in the same column.'),
+    L('<b>Доступность.</b> Строка — одна кнопка с подписью «Плов домашний, осталось ≈ 6 порций · 2 100 г. Записать порцию»; «⋯» — отдельная кнопка «Действия: Плов домашний». Чипы — кнопки-переключатели (aria-pressed), приём — radiogroup. Неактивный переключатель — aria-disabled, причина в aria-describedby. Пометка «Стоит … — проверьте» — текстом и значком, не только цветом. Изменение «останется …» объявляется вежливо (aria-live="polite").',
+      '<b>Accessibility.</b> A row is one button labelled «Homemade pilaf, ≈ 6 servings · 2,100 g left. Log a serving»; «⋯» is a separate button «Actions: Homemade pilaf». Chips are toggle buttons (aria-pressed), meal is a radiogroup. The disabled switch uses aria-disabled with the reason in aria-describedby. «Standing for … — check it» is text plus icon, not colour alone. «Will be …» updates are announced politely (aria-live="polite").'),
+    L('<b>Токены.</b> Только существующие (../oct-13/tokens.css), новых нет.', '<b>Tokens.</b> Existing only (../oct-13/tokens.css); no new ones.'),
+  ];
+  const copy = [
+    ['ready.keep', 'Оставить остаток', 'Keep leftovers'],
+    ['ready.keep_sub', '{left} — на «Сегодня» и в «Кухне», порции будут вычитаться', '{left} — on Today and in Kitchen; servings are subtracted'],
+    ['ready.keep_off_sub', 'Только вес готового — остаток не запоминаем', 'Cooked weight only — no leftovers kept'],
+    ['ready.keep_offline', 'Нужна сеть. Когда появится — нажмите «Приготовил» в рецепте.', 'Needs a connection. Once online, tap «Cooked» in the recipe.'],
+    ['ready.prev', 'С прошлой готовки ({when}) осталось {left} — новая будет отдельной строкой.', '{left} left from the last time ({when}) — this one gets its own row.'],
+    ['ready.save_close', 'Сохранить и закрыть', 'Save and close'],
+    ['ready.kept', '{name} — в готовом', '{name} — kept'],
+    ['recipe.cooked_btn / ready.cooked_title', 'Приготовил', 'Cooked'],
+    ['ready.left_servings', '≈ {n} порция / порции / порций · {g} г', '≈ {n} serving / servings · {g} g'],
+    ['ready.left_lt_half', '< ½ порции · {g} г', '< ½ serving · {g} g'],
+    ['ready.left_line', 'Осталось {left}', 'Left {left}'],
+    ['ready.block_today', 'Готово дома', 'Cooked at home'],
+    ['ready.block_hint', 'касание — записать порцию', 'tap to log a serving'],
+    ['ready.block_kitchen', 'Готовое', 'Cooked'],
+    ['ready.block_kitchen_hint', 'сверху — что старше', 'oldest first'],
+    ['ready.stale', 'Стоит {n} дня / дней — проверьте', 'Standing for {n} days — check it'],
+    ['ready.from', 'из готового', 'from cooked'],
+    ['ready.all', 'Всё · {g} г', 'All · {g} g'],
+    ['ready.half / one / two', '½ порции · 1 порция · 2 порции', '½ serving · 1 serving · 2 servings'],
+    ['ready.will_be', 'Осталось {left} → останется {after}', 'Left {left} → will be {after}'],
+    ['ready.nothing_left', 'ничего не останется', 'nothing left'],
+    ['ready.over', 'Больше, чем осталось ({left}). Запишем {g} — блюдо закончится.', 'More than is left ({left}). We’ll log {g} and the dish will be finished.'],
+    ['ready.log_to', 'Записать в {meal}', 'Log to {meal}'],
+    ['ready.logged', '{name} · {g} г в {meal}', '{name} · {g} g to {meal}'],
+    ['ready.finished', '{name} закончился', '{name} finished'],
+    ['ready.act.log', 'Записать порцию', 'Log a serving'],
+    ['ready.act.edit', 'Изменить остаток', 'Change leftovers'],
+    ['ready.act.edit_sub', 'съели другие, отдали, переложили', 'others ate it, gave some away'],
+    ['ready.act.recipe', 'Открыть рецепт', 'Open recipe'],
+    ['ready.act.discard', 'Выбросить остаток', 'Throw out leftovers'],
+    ['ready.discarded', '{name} убран из готового', '{name} removed from cooked'],
+    ['ready.edit.title', 'Сколько осталось', 'How much is left'],
+    ['ready.edit.note', 'Съели другие или отдали — укажите, сколько осталось в кастрюле. В дневник это не попадёт.', 'Others ate some or you gave it away — enter what’s left in the pot. This doesn’t go to the diary.'],
+    ['ready.edit.zero', 'Ничего не осталось — строка пропадёт', 'Nothing left — the row goes away'],
+    ['ready.meal_note', 'В готовом осталось {left}. Измените граммы — остаток пересчитается; удалите блюдо — {g} г вернутся.', '{left} left in cooked. Change the grams and the leftovers follow; delete the dish and {g} g go back.'],
+    ['ready.row_a11y', '{name}, осталось {left}. Записать порцию', '{name}, {left} left. Log a serving'],
+    ['ready.actions_a11y', 'Действия: {name}', 'Actions: {name}'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  const dlg = (t, body, id) => `<div class="dim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="${id}"><div class="sheet__h"><h2 class="sheet__t" id="${id}">${t}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+  const portionBody = portion({ d: D.plov, g: 350, rest: 2100, w: when.td(), id: 'h-dp', under: ' ' }).replace(/^ <div class="sheet"[^>]*>/, '').replace(/<\/div>$/, '');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-629 · ${L('Готовое блюдо: остаток, порции, место в «Кухне»', 'Cooked dish: leftovers, servings, place in Kitchen')}</h1>
+<p class="doc-lead">${L('Раздел 8a «Дизайн OCT-160» без холодильника и списания продуктов, критерии — OCT-596. Сегодня — пн, 30 ноября. Пример: «Плов домашний» 6 порций по 350 г, готовое 2 100 г; вчерашняя «Запеканка» — ≈ 3 порции · 420 г; «Борщ» без порций стоит с четверга.', 'Section 8a of «Design OCT-160» without the fridge or write-offs; criteria — OCT-596. Today is Mon, Nov 30. Example: «Homemade pilaf», 6 servings of 350 g, cooked 2,100 g; yesterday’s bake — ≈ 3 servings · 420 g; borscht with no servings, standing since Thursday.')}</p>
+
+<section id="create"><h2 class="doc-h2">1 · ${L('Остаток после готовки', 'Leftovers after cooking')}</h2>
+<div class="frames">
+${phone(finish({ id: 'f1' }), L('<b>1.1 «Готово!» в режиме готовки.</b> Вес готового и «Оставить остаток» (вкл.). Подпись сразу говорит, сколько будет. «Записать порцию» — остаток + лист порции; «Сохранить и закрыть» — только остаток.', '<b>1.1 «Done!» in Cooking mode.</b> Cooked weight and «Keep leftovers» (on). The sub-line says what you’ll get. «Log a serving» — leftovers + serving sheet; «Save and close» — leftovers only.'))}
+${phone(finish({ id: 'f2', card: true, d: D.cas, w: 840, prev: true, under: under2(card({ d: D.cas, left: 420, leftSub: when.yd() })) }), L('<b>1.2 «Приготовил» на карточке рецепта.</b> Тот же лист, без режима готовки. Вчерашняя запеканка ещё есть — новая готовка будет отдельной строкой.', '<b>1.2 «Cooked» on the recipe card.</b> The same sheet without Cooking mode. Yesterday’s bake is still there — the new cook gets its own row.'))}
+${phone(finish({ id: 'f3', off: true }), L('<b>1.3 Без сети.</b> Если ADR оставит создание остатка онлайн: переключатель выключен и неактивен, в подписи — причина и как сделать позже. Порцию записать можно.', '<b>1.3 Offline.</b> If the ADR keeps creating leftovers online-only: the switch is off and disabled; the sub-line gives the reason and the way to do it later. Logging a serving still works.'))}
+${phone(card({ left: 2100, hl: false }) + toast(L('Плов домашний — в готовом', 'Homemade pilaf — kept'), L('Отменить', 'Undo')).replace('class="toast"', 'class="toast" style="bottom:calc(var(--control-height) + var(--space-10))"'), L('<b>1.4 На карточке рецепта.</b> Строка «Осталось ≈ 6 порций · 2 100 г» — касание открывает лист порции. «Записать порцию» внизу при остатке тоже пишет из готового.', '<b>1.4 On the recipe card.</b> A «Left ≈ 6 servings · 2,100 g» row — tap opens the serving sheet. With leftovers, the bottom «Log a serving» also logs from cooked.'), { card: true })}
+</div></section>
+
+<section id="where"><h2 class="doc-h2">2 · ${L('Где видно, что осталось', 'Where leftovers show')}</h2>
+<div class="frames">
+${phone(today2([R_BOR(), R_CAS(), R_PLOV()]), L('<b>2.1 «Сегодня»: Готово дома.</b> Между плитками и приёмами пищи. Каждая готовка — своя строка с датой, сверху самая старая. Борщ стоит 4 дня — пометка текстом и значком. Нет остатков — нет блока.', '<b>2.1 Today: Cooked at home.</b> Between the tiles and the meals. Each cook is its own row with a date, oldest on top. The borscht has stood 4 days — flagged with text and icon. Nothing left — no block.'))}
+${phone(kitchen([R_BOR(), R_CAS(), R_PLOV()]), L('<b>2.2 «Кухня».</b> Блок «Готовое» над рецептами. Те же строки и действия.', '<b>2.2 Kitchen.</b> A «Cooked» block above the recipes. Same rows and actions.'))}
+${phone(manual2(), L('<b>2.3 «Блюдо вручную».</b> «Готово дома» — первой группой, над «Ранее». Касание — тот же лист порции.', '<b>2.3 Add dish manually.</b> «Cooked at home» is the first group, above «Earlier». Tap — the same serving sheet.'))}
+</div></section>
+
+<section id="log"><h2 class="doc-h2">3 · ${L('Записать порцию из готового', 'Log a serving from cooked')}</h2>
+<div class="frames">
+${phone(portion({ d: D.plov, g: 350, rest: 2100, w: when.td(), id: 'h-p1' }), L('<b>3.1 Лист порции.</b> По умолчанию 1 порция. Чипы ½ · 1 · 2 и «Всё». Видно, сколько останется. Касание строки → «Записать в обед» = 2 касания.', '<b>3.1 Serving sheet.</b> Defaults to 1 serving. Chips ½ · 1 · 2 and «All». Shows what will be left. Row tap → «Log to lunch» = 2 taps.'))}
+${phone(portion({ d: D.cas, g: 560, rest: 420, w: when.yd(), id: 'h-p2' }), L('<b>3.2 Больше, чем осталось.</b> Не запрещаем: плашка-предупреждение, кнопка активна, остаток станет 0.', '<b>3.2 More than is left.</b> Not blocked: a warning note, the button stays on, leftovers go to 0.'))}
+${phone(portion({ d: D.bor, g: 300, rest: 1400, w: when.fri(), id: 'h-p3', old: 4 }), L('<b>3.3 Без порций.</b> Только граммы: по умолчанию — как в прошлый раз (иначе 100 г), чипы в граммах. Старое — пометка и здесь.', '<b>3.3 No servings.</b> Grams only: defaults to last time (else 100 g), gram chips. Stale — flagged here too.'))}
+${phone(today2([R_BOR(), R_CAS(), R_PLOV(1750, { hl: true })], { eaten: 971, meals: [...meals0(), lunch], toast: toast(L('Плов домашний · 350 г в обед', 'Homemade pilaf · 350 g to lunch'), L('Отменить', 'Undo')) }), L('<b>3.4 Записано.</b> Сразу в дневник, без экрана правки. Строка: ≈ 5 порций · 1 750 г. «Отменить» вернёт граммы.', '<b>3.4 Logged.</b> Straight to the diary, no edit screen. The row: ≈ 5 servings · 1,750 g. «Undo» puts the grams back.'))}
+${phone(mealEdit(), L('<b>3.5 В приёме пищи.</b> Бейдж «из готового», фото рецепта. Под блюдом — сколько осталось и что будет при правке или удалении.', '<b>3.5 In the meal.</b> A «from cooked» badge, recipe photo. Under the dish — what’s left and what editing or deleting does.'))}
+</div></section>
+
+<section id="actions"><h2 class="doc-h2">4 · ${L('Действия с остатком', 'Leftover actions')}</h2>
+<div class="frames">
+${phone(actions(), L('<b>4.1 «⋯» строки.</b> Записать порцию · Изменить остаток · Открыть рецепт · Выбросить остаток. Рецепт удалён — без «Открыть рецепт».', '<b>4.1 Row «⋯».</b> Log a serving · Change leftovers · Open recipe · Throw out leftovers. Recipe deleted — no «Open recipe».'))}
+${phone(editLeft({ g: 1050 }), L('<b>4.2 Изменить остаток.</b> «Съели другие» — это сюда: число в граммах, порции под ним. В дневник не попадает.', '<b>4.2 Change leftovers.</b> «Others ate it» goes here: grams, servings under it. Not logged to the diary.'))}
+${phone(editLeft({ g: 0 }), L('<b>4.3 Остаток 0.</b> Подсказка, что строка пропадёт. Сохранить — строка уходит из «Готово дома» и «Кухни».', '<b>4.3 Zero left.</b> A hint that the row goes away. Save — it leaves Cooked at home and Kitchen.'))}
+${phone(kitchen([R_CAS(), R_PLOV()], { extra: toast(L('Борщ убран из готового', 'Borscht removed from cooked'), L('Отменить', 'Undo')).replace('class="toast"', 'class="toast" style="bottom:var(--space-8)"') }), L('<b>4.4 Выбросили.</b> Сразу, без подтверждения; тост с «Отменить». То же — свайпом влево по строке.', '<b>4.4 Thrown out.</b> Immediately, no confirm; toast with «Undo». Same via swipe left on the row.'))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">5 · ${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">
+<figure><div class="desk">${deskSide('today')}<div class="desk__main"><div class="desk__cols"><div style="display:grid;gap:var(--space-4)">${todayTop2()}${remain(2200, 390)}${capture2()}${readyBlock([R_BOR(), R_CAS(), R_PLOV()])}</div><div style="display:grid;gap:var(--space-4)">${mealsList(meals0(), { noCopy: true })}</div></div></div></div>
+<figcaption><b>${L('«Сегодня»', 'Today')}</b> — ${L('«Готово дома» в левой колонке под плитками; «⋯» видно всегда.', '«Cooked at home» in the left column under the tiles; «⋯» is always visible.')}</figcaption></figure>
+<figure><div class="desk">${deskSide('today')}<div class="desk__main"><div class="desk__cols"><div style="display:grid;gap:var(--space-4)">${todayTop2()}${remain(2200, 390)}${capture2()}${readyBlock([R_BOR(), R_CAS(), R_PLOV()])}</div><div style="display:grid;gap:var(--space-4)">${mealsList(meals0(), { noCopy: true })}</div></div></div>
+<div class="dim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-dp">${portionBody.replace('<span class="sheet__grab"></span>', '')}</div></div>
+<figcaption><b>${L('«Сегодня» и лист порции', 'Today and the serving sheet')}</b> — ${L('«Готово дома» в левой колонке под плитками; лист — диалог по центру, Enter — записать, Esc — закрыть. «Кухня» — пункт боковой панели, «Готовое» над рецептами.', '«Cooked at home» in the left column under the tiles; the sheet is a centered dialog, Enter logs, Esc closes. Kitchen is a sidebar item, «Cooked» above recipes.')}</figcaption></figure>
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">6 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">7 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Ключи — предложение; ключи `ready.*` из 8a, которые были про холодильник («Готовое — в холодильник»), заменены на «Оставить остаток».', 'Keys are a suggestion; the 8a `ready.*` keys about the fridge («Cooked — into the fridge») are replaced by «Keep leftovers».')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render629); else render629();
+</script></body></html>
