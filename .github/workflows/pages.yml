@@ -42,6 +42,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @oct/shared build
       - run: pnpm --filter @oct/web build:demo
+        env:
+          RELEASE_DATE: ${{ steps.release.outputs.date }}
       # The site builds without the demo silently; never publish it that way.
       - run: test -f apps/web/dist-demo/index.html
       - run: pnpm --filter @oct/site build
