@@ -561,7 +561,7 @@ h2 {
 }
 /* 44px tap area around the 36px visible button */
 .code__copy::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: -4px 0;
 }
