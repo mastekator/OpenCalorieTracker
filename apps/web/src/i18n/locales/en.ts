@@ -206,7 +206,6 @@ export const en = {
     ai_provider: 'AI provider',
     integrations: 'Integrations',
     server_integrations: 'Server integrations',
-    version: 'Version {v}',
     logout: 'Sign out',
     photos: {
       keep: 'Keep meal photos',
@@ -2421,6 +2420,25 @@ export const en = {
     milk: 'Milk',
     soda: 'Soda',
     kefir: 'Kefir',
+  },
+  about: {
+    title: 'About',
+    version: 'Version',
+    license: 'License',
+    license_body:
+      'GNU Affero General Public License v3.0: free and open source.',
+    license_link: 'License',
+    code: 'Source code',
+    code_body: 'Report a problem or suggest a change on GitHub.',
+    data: 'Product data',
+    base: 'Built-in product database',
+    base_body:
+      'Averages from open references: {sources}. Russian names are the project’s translation.',
+    usda: 'USDA FoodData Central (public domain)',
+    source: 'Source',
+    off_body:
+      'Branded products and barcodes. Available under the Open Database License (ODbL).',
+    private: 'Searching the built-in database never leaves your server.',
   },
   drink_list: {
     title: 'Drinks',

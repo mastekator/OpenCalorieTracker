@@ -207,7 +207,6 @@ const ru: DeepPartial<typeof en> = {
     ai_provider: 'ИИ-провайдер',
     integrations: 'Интеграции',
     server_integrations: 'Интеграции установки',
-    version: 'Версия {v}',
     logout: 'Выйти',
     photos: {
       keep: 'Хранить фото',
@@ -2568,6 +2567,25 @@ const ru: DeepPartial<typeof en> = {
     milk: 'Молоко',
     soda: 'Газировка',
     kefir: 'Кефир',
+  },
+  about: {
+    title: 'О приложении',
+    version: 'Версия',
+    license: 'Лицензия',
+    license_body:
+      'GNU Affero General Public License v3.0: свободное ПО с открытым кодом.',
+    license_link: 'Лицензия',
+    code: 'Исходный код',
+    code_body: 'Сообщить о проблеме или предложить изменение — на GitHub.',
+    data: 'Данные о продуктах',
+    base: 'Встроенная база продуктов',
+    base_body:
+      'Средние значения из открытых справочников: {sources}. Русские названия — перевод проекта.',
+    usda: 'USDA FoodData Central (общественное достояние)',
+    source: 'Источник',
+    off_body:
+      'Брендовые продукты и штрихкоды. База доступна по лицензии Open Database License (ODbL).',
+    private: 'Поиск по встроенной базе не выходит за пределы вашего сервера.',
   },
   drink_list: {
     title: 'Напитки',

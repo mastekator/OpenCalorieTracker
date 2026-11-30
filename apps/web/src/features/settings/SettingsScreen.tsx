@@ -6,6 +6,7 @@ import {
   Globe,
   GlobeLock,
   Image,
+  Info,
   KeyRound,
   Lock,
   Moon,
@@ -73,6 +74,7 @@ import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { BLOCKS_API, blocksSchema } from '../admin/BlocksScreen';
 import { AI_STATUS_PATH } from './AiProviderScreen';
+import { ABOUT_PATH } from './AboutScreen';
 import { DRINKS_PATH } from './DrinksScreen';
 import { AI_SETTINGS_PATH } from './AiScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
@@ -484,6 +486,9 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           >
             {t('settings.ai')}
           </ListRow>
+          <ListRow icon={<Info />} onClick={go(ABOUT_PATH)}>
+            {t('about.title')}
+          </ListRow>
         </List>
         {platform && (
           <InstallSheet
@@ -529,10 +534,6 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           }
           onCancel={() => setSignOut(null)}
         />
-
-        <p className="settings__version">
-          {t('settings.version', { v: __APP_VERSION__ })}
-        </p>
       </div>
     </div>
   );

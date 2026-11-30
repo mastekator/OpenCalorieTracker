@@ -495,6 +495,14 @@ describe('Offline (4.8)', () => {
     history.replaceState(null, '', '/');
   });
 
+  it('the About row opens Settings → About (OCT-605)', async () => {
+    offlineNow();
+    await wrap(screenOf(), true);
+    fireEvent.click(await screen.findByRole('button', { name: 'About' }));
+    expect(location.pathname).toBe('/settings/about');
+    history.replaceState(null, '', '/');
+  });
+
   it('no AI: the manual-entry line; own server: its host', async () => {
     serve({
       recognition: 'not_configured',
