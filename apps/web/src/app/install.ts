@@ -40,7 +40,7 @@ export const currentInstallPlatform = () =>
     touchPoints: navigator.maxTouchPoints,
   });
 
-const HIDE_KEY = 'install-hint-hidden-at';
+const HIDE_KEY = 'oct.installHintHiddenAt';
 export const HIDE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** × on the card hides it for 30 days on this device (AC-1.4); a broken value counts as not hidden. */

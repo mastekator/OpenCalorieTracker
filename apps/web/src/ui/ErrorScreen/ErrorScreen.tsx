@@ -39,7 +39,7 @@ export function ErrorScreen({ error, onRetry, root = false }: Props) {
   };
 
   const home = root ? (
-    <a className="button button--plain" href="/">
+    <a className="button button--plain" href={import.meta.env.BASE_URL}>
       {t('crash.today')}
     </a>
   ) : (

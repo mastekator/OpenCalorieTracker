@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import { useOnline, type BarVariant } from '../ui/OfflineBar/OfflineBar';
 import { useToast } from '../ui/Toast/Toast';
 
-const STALE_KEY = 'update.stale';
+const STALE_KEY = 'oct.updateStale';
 const staleListeners = new Set<() => void>();
 const setStale = (on: boolean) => {
   if (on) sessionStorage.setItem(STALE_KEY, '1');

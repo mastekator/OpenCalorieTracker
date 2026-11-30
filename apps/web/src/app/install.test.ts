@@ -74,7 +74,7 @@ describe('30-day hide', () => {
   });
 
   it('a broken value counts as not hidden', () => {
-    localStorage.setItem('install-hint-hidden-at', 'soon');
+    localStorage.setItem('oct.installHintHiddenAt', 'soon');
     expect(isInstallHidden(now)).toBe(false);
   });
 });
