@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates.js';
+import type { DayTotals } from '../diary/summarize.js';
+import type { Weighing } from '../weight/schemas.js';
+import {
+  actualExpenditure,
+  suggestNorm,
+  type Expenditure,
+} from './adaptive.js';
+import { calculateNorm, macrosFor } from './calculate.js';
+import type { Profile } from './schemas.js';
+
+const today = '2026-03-01';
+
+/** Days `from`..`today − 1` back from today, e.g. `range(21)` is the window. */
+const range = (n: number) =>
+  Array.from({ length: n }, (_, i) => addDays(today, i - n));
+
+const meals = (kcal: number, n = 21): DayTotals[] =>
+  range(n).map((date) => ({
+    date,
+    meals: 2,
+    kcal,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+  }));
+
+/** Daily weighings over `n` days ending yesterday, changing by `perDay`. */
+const weighings = (n: number, perDay = 0, start = 80): Weighing[] =>
+  range(n).map((date, i) => ({ date, weightKg: start + perDay * i }));
+
+const ok = (e: Expenditure) => {
+  if (e.status !== 'ok') throw new Error(`expected ok, got ${e.status}`);
+  return e;
+};
+
+describe('actualExpenditure', () => {
+  it('AC-1.1: 2000 kcal a day and a −0.6 kg trend → 2220', () => {
+    // A long steady loss so the trend has the same slope as the weight.
+    const e = ok(
+      actualExpenditure(meals(2000), weighings(120, -0.6 / 21), today),
+    );
+    expect(e.trendChangeKg).toBeCloseTo(-0.6, 2);
+    expect(e.kcal).toBe(2220);
+    expect(e.from).toBe(addDays(today, -21));
+    expect(e.to).toBe(addDays(today, -1));
+  });
+
+  it('E-1: flat trend → the average intake', () => {
+    expect(ok(actualExpenditure(meals(2300), weighings(30), today)).kcal).toBe(
+      2300,
+    );
+  });
+
+  it('counts only the window and averages days with meals', () => {
+    const days = [
+      ...meals(9000, 40).slice(0, 19), // before the window
+      ...meals(2000).map((d, i) => (i < 3 ? { ...d, meals: 0, kcal: 0 } : d)),
+      { ...meals(9000, 1)[0]!, date: today }, // today is outside the window
+    ];
+    expect(ok(actualExpenditure(days, weighings(30), today)).kcal).toBe(2000);
+  });
+
+  it('sorts weighings and ignores today', () => {
+    const w = [...weighings(30)].reverse();
+    w.push({ date: today, weightKg: 50 });
+    expect(ok(actualExpenditure(meals(2000), w, today)).kcal).toBe(2000);
+  });
+
+  it('insufficient: fewer than 17 days with meals', () => {
+    const days = meals(2000).slice(5);
+    expect(actualExpenditure(days, weighings(30), today)).toEqual({
+      status: 'insufficient',
+      mealDaysNeeded: 1,
+      weighingsNeeded: 0,
+      readyOn: addDays(today, 1),
+    });
+  });
+
+  it('readyOn is a lower bound: old meal days leave the window', () => {
+    const days = meals(2000).slice(0, 16);
+    expect(actualExpenditure(days, weighings(30), today)).toMatchObject({
+      mealDaysNeeded: 1,
+      readyOn: addDays(today, 17),
+    });
+  });
+
+  it('insufficient: fewer than 4 weighings in the window', () => {
+    const w = weighings(30).filter((p) => p.date < addDays(today, -21));
+    w.push(...weighings(21).filter((_, i) => i === 0 || i === 15 || i === 20));
+    const e = actualExpenditure(meals(2000), w, today);
+    expect(e).toMatchObject({
+      status: 'insufficient',
+      mealDaysNeeded: 0,
+      weighingsNeeded: 1,
+      // Needs 10 days between the first and the last weighing in the window.
+      readyOn: addDays(today, 5),
+    });
+  });
+
+  it('insufficient: weighings closer than 10 days', () => {
+    const w = [{ date: addDays(today, -30), weightKg: 80 }, ...weighings(9)];
+    const e = actualExpenditure(meals(2000), w, today);
+    expect(e).toMatchObject({
+      status: 'insufficient',
+      mealDaysNeeded: 0,
+      weighingsNeeded: 0,
+      readyOn: addDays(today, 2),
+    });
+  });
+
+  it('insufficient: history shorter than 14 days', () => {
+    const e = actualExpenditure(meals(2000), weighings(13), today);
+    expect(e).toMatchObject({
+      status: 'insufficient',
+      mealDaysNeeded: 0,
+      weighingsNeeded: 0,
+      readyOn: addDays(today, 1),
+    });
+  });
+
+  it('insufficient without any data: ready after a full window', () => {
+    expect(actualExpenditure([], [], today)).toEqual({
+      status: 'insufficient',
+      mealDaysNeeded: 17,
+      weighingsNeeded: 4,
+      readyOn: addDays(today, 17),
+    });
+  });
+
+  it('implausible below 1000 and above 5000', () => {
+    expect(actualExpenditure(meals(900), weighings(30), today)).toEqual({
+      status: 'implausible',
+      kcal: 900,
+    });
+    expect(actualExpenditure(meals(5100), weighings(30), today)).toEqual({
+      status: 'implausible',
+      kcal: 5100,
+    });
+    expect(actualExpenditure(meals(1000), weighings(30), today).status).toBe(
+      'ok',
+    );
+  });
+});
+
+const profile: Profile = {
+  sex: 'male',
+  birthDate: '1996-01-01',
+  heightCm: 180,
+  weightKg: 80,
+  activity: 'moderate',
+  goal: 'maintain',
+  targetWeightKg: null,
+  deadline: null,
+};
+const exp = (kcal: number): Expenditure => ({
+  status: 'ok',
+  kcal,
+  avgKcal: kcal,
+  trendChangeKg: 0,
+  from: addDays(today, -21),
+  to: addDays(today, -1),
+});
+
+describe('suggestNorm', () => {
+  it('maintain: the expenditure itself', () => {
+    expect(suggestNorm(exp(2400), profile, 2500, today)).toMatchObject({
+      kcal: 2400,
+      floorHit: false,
+      capped: false,
+    });
+  });
+
+  it('adds the pace delta of the goal', () => {
+    const p = { ...profile, goal: 'lose' as const };
+    const norm = calculateNorm(p, today);
+    if (norm.status !== 'ok') throw new Error();
+    // 0.5 % of 80 kg a week → −440 kcal a day.
+    expect(norm.steps.deltaKcal).toBe(-440);
+    expect(suggestNorm(exp(2400), p, null, today)?.kcal).toBe(1960);
+  });
+
+  it('limits the step to ±250 from the current norm', () => {
+    expect(suggestNorm(exp(3000), profile, 2500, today)).toMatchObject({
+      kcal: 2750,
+      capped: true,
+    });
+    expect(suggestNorm(exp(2000), profile, 2500, today)?.kcal).toBe(2250);
+    expect(suggestNorm(exp(2750), profile, 2500, today)?.capped).toBe(false);
+  });
+
+  it('no limit with capStep: false or without a current norm', () => {
+    expect(
+      suggestNorm(exp(3000), profile, 2500, today, { capStep: false }),
+    ).toMatchObject({ kcal: 3000, capped: false });
+    expect(suggestNorm(exp(3000), profile, null, today)?.kcal).toBe(3000);
+  });
+
+  it('the sex floor wins over the step limit', () => {
+    const lose = { ...profile, goal: 'lose' as const };
+    expect(suggestNorm(exp(1700), lose, null, today)).toMatchObject({
+      kcal: 1500,
+      floorHit: true,
+    });
+    const woman = { ...lose, sex: 'female' as const };
+    expect(suggestNorm(exp(1500), woman, 1500, today)).toMatchObject({
+      kcal: 1250,
+      capped: true,
+      floorHit: false,
+    });
+    expect(suggestNorm(exp(1500), woman, null, today)).toMatchObject({
+      kcal: 1200,
+      floorHit: true,
+    });
+  });
+
+  it('null for a minor, an incomplete profile or no ok expenditure', () => {
+    expect(
+      suggestNorm(
+        exp(2400),
+        { ...profile, birthDate: '2010-01-01' },
+        null,
+        today,
+      ),
+    ).toBeNull();
+    expect(
+      suggestNorm(exp(2400), { ...profile, activity: null }, null, today),
+    ).toBeNull();
+    expect(
+      suggestNorm({ status: 'implausible', kcal: 900 }, profile, null, today),
+    ).toBeNull();
+  });
+
+  it('percentages add up to 100 and follow macrosFor', () => {
+    for (const kcal of [1200, 1830, 2410, 4000]) {
+      const s = suggestNorm(exp(kcal), profile, null, today)!;
+      expect(s.proteinPct + s.fatPct + s.carbsPct).toBe(100);
+      expect(s.fatPct).toBe(30);
+      expect(s.proteinPct).toBe(
+        Math.round(((macrosFor(s.kcal, 80).proteinG * 4) / s.kcal) * 100),
+      );
+    }
+  });
+});

@@ -119,6 +119,7 @@ export * from './meals/content.js';
 export * from './nutrition.js';
 export * from './norm/schemas.js';
 export * from './norm/calculate.js';
+export * from './norm/adaptive.js';
 export * from './norm/interview.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
