@@ -35,6 +35,8 @@ for (const profile of [true, false]) {
         }),
       ).toBeVisible();
       await page.getByLabel(/^Name/).fill(meal);
+      // The sheet opens as a search; the form comes after «Fill in yourself» (OCT-601).
+      await page.getByRole('button', { name: /^Fill in yourself/ }).click();
       await page.getByLabel(/^Weight/).fill('150');
       await page.getByRole('textbox', { name: /^Calories/ }).fill('300');
       await page.getByRole('button', { name: 'Add', exact: true }).click();

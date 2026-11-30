@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { Barcode } from 'lucide-react';
 import { normalizeGtin } from '@oct/shared';
 import type { BarcodeResult } from '../../data/products';
@@ -42,6 +42,8 @@ type Props = {
   lookup: (code: string) => Promise<BarcodeResult>;
   /** A lookup answered; `product` null: not found. */
   onResult: (result: BarcodeResult) => void;
+  /** Look the code up once on mount, e.g. digits typed in the name search (OCT-587 3.4). */
+  autoFind?: boolean;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -53,6 +55,7 @@ export function BarcodeField({
   error,
   lookup,
   onResult,
+  autoFind,
   ref,
 }: Props) {
   const { t } = useT();
@@ -81,6 +84,11 @@ export function BarcodeField({
     setAnswer({ code, r });
     onResult(r);
   };
+
+  useEffect(() => {
+    if (autoFind) void find();
+    // Once: a later code is looked up by «Find».
+  }, []);
 
   const note = result && missingNote(result);
   const missing: Key | undefined = note && `manual_dish.barcode.${note}`;

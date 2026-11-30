@@ -39,6 +39,7 @@ import {
   isRecipeChanged,
   saveRecipe,
   useDb,
+  useProducts,
   useRecipe,
   type HistoryDish,
 } from '../../data/DataContext';
@@ -54,6 +55,8 @@ import { IngredientRow } from '../../ui/IngredientRow/IngredientRow';
 import { List, ListRow } from '../../ui/List/List';
 import { Banner } from '../../ui/Banner/Banner';
 import { ManualDishSheet } from '../../ui/ManualDishSheet/ManualDishSheet';
+import type { SearchFoods } from '../../ui/ManualDishSheet/FoodSearch';
+import { searchFoods } from '../../api/foods';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
@@ -97,6 +100,7 @@ const RECIPE_PHOTO = -1;
 /** /kitchen/new and /kitchen/:id/edit. */
 export function RecipeEditorScreen({ id }: { id?: string }) {
   const db = useDb();
+  const products = useProducts();
   const online = useOnline();
   const [, navigate] = useLocation();
   const [state] = useState(() => history.state as RecipeEditorState | null);
@@ -110,6 +114,8 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   if (id !== undefined && !recipe) return null;
   return (
     <RecipeEditor
+      products={products && [...products.values()]}
+      foods={searchFoods}
       recipe={recipe ?? undefined}
       draft={state?.draft}
       ai={state?.ai}
@@ -138,7 +144,7 @@ type Row = {
   name: string;
   source: IngredientSource;
   /** Values the grams scale from (as a dish, AC-3.2); `unit` 'ml': millilitres (ADR-0038). */
-  base: Nutrients & { grams: number; unit?: DishUnit };
+  base: Nutrients & { grams: number; unit?: DishUnit; foodId?: string | null };
   /** The weight field as typed, in the user's units. */
   grams: string;
   /** The AI couldn't estimate it; cleared by a grams edit. */
@@ -160,6 +166,10 @@ type Row = {
 };
 
 type Props = {
+  /** Own products on this device: «Earlier» in the manual sheet's search. */
+  products?: Product[];
+  /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
+  foods?: SearchFoods;
   /** Editing a saved recipe; none: a new one. */
   recipe?: Recipe;
   /** A new recipe's prefilled fields. */
@@ -247,6 +257,8 @@ export function RecipeEditor({
   lookup,
   onSave,
   onSaved,
+  products,
+  foods,
 }: Props) {
   const { t, num, locale } = useT();
   const toast = useToast();
@@ -349,6 +361,8 @@ export function RecipeEditor({
         fatG: round1(fatG),
         carbsG: round1(carbsG),
         source: row.source,
+        ...(row.source === 'food' &&
+          row.base.foodId && { foodId: row.base.foodId }),
         ...(row.barcode && { barcode: row.barcode }),
         // The schema takes a package only with its code.
         ...(row.barcode &&
@@ -1120,9 +1134,15 @@ export function RecipeEditor({
           lookup={lookup}
           amountTitle={t('editor.used')}
           // A found product comes with its share (ADR-0040 §1); a code not found: the user's own product.
+          foods={foods}
+          history={search}
+          products={products}
           onAdd={({ amount, pack, product, ...d }) =>
             addRow(
-              { ...d, source: amount ? 'barcode' : 'manual' },
+              {
+                ...d,
+                source: d.foodId ? 'food' : amount ? 'barcode' : 'manual',
+              },
               { barcode: d.barcode, pack, product, amount },
             )
           }

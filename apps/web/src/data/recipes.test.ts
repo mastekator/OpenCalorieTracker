@@ -238,3 +238,35 @@ it('byLastLogged: recently logged first, then never logged by last edit', () => 
 it('photoIds: meal, recipe and step photos', () => {
   expect(photoIds([], [PILAF, SALAD])).toEqual(['pilaf.jpg', 'spaghetti.jpg']);
 });
+
+it('findHistoryDishes: a saved database dish comes back with its foodId, ё = е', async () => {
+  db = await openUserDb(7);
+  await db.put('meals', {
+    clientId: 'f',
+    eatenAt: '2026-11-03T12:00:00.000Z',
+    localDate: '2026-11-03',
+    items: [
+      {
+        name: 'Творог 5%',
+        grams: 150,
+        kcal: 182,
+        proteinG: 25,
+        fatG: 8,
+        carbsG: 3,
+        source: 'food',
+        foodId: 'usda:1',
+      },
+      {
+        name: 'Ёжики',
+        grams: 100,
+        kcal: 200,
+        proteinG: 1,
+        fatG: 1,
+        carbsG: 1,
+        source: 'manual',
+      },
+    ],
+  } as Meal);
+  expect((await findHistoryDishes(db, 'творог'))[0]!.foodId).toBe('usda:1');
+  expect((await findHistoryDishes(db, 'ежик'))[0]!.foodId).toBeUndefined();
+});

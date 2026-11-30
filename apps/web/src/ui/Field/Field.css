@@ -79,6 +79,10 @@
   padding-inline-end: var(--space-1);
 }
 
+.field__input::-webkit-search-cancel-button {
+  display: none; /* callers pass their own clear button as `action` */
+}
+
 .field__input::placeholder {
   color: var(--color-text-secondary);
 }

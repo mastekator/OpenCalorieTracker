@@ -1634,3 +1634,58 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     expect(drinks).toEqual([]);
   });
 });
+
+describe('MealEditScreen: the food database in manual entry (OCT-601)', () => {
+  it('«Manually» → a database food → «Add» → «Save»: four taps, a food dish with its foodId', async () => {
+    const onSave = vi.fn(async (input: MealInput) => void input);
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            dishes={[]}
+            manual="user"
+            units="metric"
+            onSave={onSave}
+            onClose={() => {}}
+            now={() => new Date(2026, 10, 15, 13, 24)}
+            history={async () => []}
+            foods={async () => ({
+              foods: [
+                {
+                  id: 'usda:1',
+                  name: 'Buckwheat, boiled',
+                  kcal100: 110,
+                  protein100: 4,
+                  fat100: 1,
+                  carbs100: 21,
+                  per: 'g',
+                  portions: [],
+                  last: 150,
+                },
+              ],
+              more: false,
+            })}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'buckw' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat, boiled/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await act(async () => {});
+    expect(onSave.mock.calls[0]![0].items).toEqual([
+      expect.objectContaining({
+        name: 'Buckwheat, boiled',
+        grams: 150,
+        kcal: 165,
+        source: 'food',
+        foodId: 'usda:1',
+      }),
+    ]);
+  });
+});
