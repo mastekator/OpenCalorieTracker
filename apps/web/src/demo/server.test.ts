@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { Meal, MealInput, SyncResponse } from '@oct/shared';
-import { openDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
 import { demoPhotoUrl } from './photos';
@@ -392,6 +392,34 @@ describe('demo reset and data version (OCT-626)', () => {
       expect(page.meals.length).toBeGreaterThan(0);
       await closeServer();
     }
+  });
+
+  it('another tab deleting the base makes this one let go and reload (OCT-650)', async () => {
+    await sync(0);
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...location, reload });
+    await deleteDB(SERVER_DB);
+    expect(reload).toHaveBeenCalled();
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(
+      SERVER_DB,
+    );
+  });
+
+  it('resetDemo after a failed start still wipes and reloads (OCT-650)', async () => {
+    const put = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+    await expect(sync(0)).rejects.toThrow();
+    put.mockRestore();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...location, reload });
+    await resetDemo();
+    expect(reload).toHaveBeenCalled();
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(
+      SERVER_DB,
+    );
   });
 
   it('no IndexedDB: the demo still works in memory', async () => {
