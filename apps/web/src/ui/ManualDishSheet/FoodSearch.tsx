@@ -6,6 +6,7 @@ import {
   searchKey,
   type FoodHit,
   type FoodSearchResponse,
+  type OffSearchResponse,
   type Product,
   type Recipe,
   type Units,
@@ -27,6 +28,14 @@ export type SearchFoods = (
   offset: number,
   signal: AbortSignal,
 ) => Promise<FoodSearchResponse>;
+
+/** Typing pause before Open Food Facts is asked: the server may send it 10 searches a minute. */
+export const OFF_DELAY_MS = 500;
+
+export type SearchOff = (
+  q: string,
+  signal: AbortSignal,
+) => Promise<OffSearchResponse>;
 
 /** Under 2 letters nothing is searched, as on the server (E-10.2). */
 export const searchable = (q: string) =>
@@ -84,6 +93,46 @@ function useBase(q: string, search: SearchFoods | undefined, on: boolean) {
   return { base: current, more: () => current && run(q, current.foods) };
 }
 
+type Off = {
+  q: string;
+  products: Product[];
+  /** none: OFF is off or blocked, or we are offline — no group and no note. */
+  state: 'wait' | 'done' | 'down' | 'none';
+};
+
+/** Open Food Facts for `q` from 3 letters, after a pause; an answer for an older text is dropped (ADR-0042 §6). */
+function useOff(q: string, search: SearchOff | undefined, on: boolean) {
+  const [off, setOff] = useState<Off | null>(null);
+  useEffect(() => {
+    if (!on || !search) return;
+    const c = new AbortController();
+    const done = (products: Product[], state: Off['state']) =>
+      !c.signal.aborted && setOff({ q, products, state });
+    done([], 'wait');
+    const timer = setTimeout(
+      () =>
+        search(q, c.signal).then(
+          (r) =>
+            done(
+              r.products,
+              r.off === 'found' ? 'done' : r.off === 'down' ? 'down' : 'none',
+            ),
+          (e) =>
+            done(
+              [],
+              e instanceof ApiError && e.code === 'network' ? 'none' : 'down',
+            ),
+        ),
+      OFF_DELAY_MS,
+    );
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [q, search, on]);
+  return off?.q === q ? off : null;
+}
+
 /** The part of `name` that matches `q`, in bold; typo matches stay plain. */
 function Marked({ name, q }: { name: string; q: string }) {
   const fold = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
@@ -109,6 +158,8 @@ type Props = {
   history?: (q: string) => Promise<HistoryDish[]>;
   /** None: no database group. */
   foods?: SearchFoods;
+  /** None: no Open Food Facts group. */
+  off?: SearchOff;
   /** Set: 8–14 digits offer a barcode lookup. */
   onBarcode?: (code: string) => void;
   onRecipe?: (recipe: Recipe) => void;
@@ -132,6 +183,7 @@ export function FoodSearch({
   products,
   history,
   foods,
+  off: offSearch,
   onBarcode,
   onRecipe,
   onHistory,
@@ -148,6 +200,11 @@ export function FoodSearch({
   const active = searchable(q);
   const key = searchKey(q);
   const { base, more } = useBase(q, foods, active && online);
+  const off = useOff(
+    q,
+    offSearch,
+    online && !code && (key.match(/\p{L}/gu)?.length ?? 0) >= 3,
+  );
   const [past, setPast] = useState<{ q: string; dishes: HistoryDish[] }>();
   useEffect(() => {
     let live = true;
@@ -240,8 +297,16 @@ export function FoodSearch({
     : [];
   const offline = !online || base?.state === 'offline';
   const found = base?.state === 'done' ? base.foods : [];
+  const offFound = (off?.state === 'done' ? off.products : []).filter(
+    (p) => !earlier.some((row) => row.key === `p${p.code}`),
+  );
   const nothing =
-    !earlier.length && base?.state === 'done' && !found.length && !code;
+    !earlier.length &&
+    base?.state === 'done' &&
+    !found.length &&
+    !code &&
+    off?.state !== 'wait' &&
+    !offFound.length;
 
   if (nothing)
     return (
@@ -324,6 +389,40 @@ export function FoodSearch({
             </p>
           )}
         </>
+      )}
+      {off?.state === 'wait' && (
+        <List title={t('manual_dish.search.off')}>
+          <ListRow
+            icon={<span className="button__spinner" aria-hidden="true" />}
+          >
+            {t('manual_dish.search.off_wait')}
+          </ListRow>
+        </List>
+      )}
+      {offFound.length > 0 && (
+        <List title={t('manual_dish.search.off')}>
+          {offFound.map((p) => (
+            <ListRow
+              key={p.code}
+              description={
+                p.brand
+                  ? t('manual_dish.search.src.off', { brand: p.brand })
+                  : t('manual_dish.search.off')
+              }
+              value={kcalAt(p.kcal100 ?? 0, p.per)}
+              chevron={false}
+              onClick={() => onProduct(p)}
+            >
+              <Marked name={p.name ?? p.code} q={q} />
+            </ListRow>
+          ))}
+        </List>
+      )}
+      {off?.state === 'down' && (
+        <p className="food-search__note" role="status">
+          <Info aria-hidden="true" />
+          {t('manual_dish.search.off_down')}
+        </p>
       )}
       {active && onManual && (
         <List>

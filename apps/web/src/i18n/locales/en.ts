@@ -251,13 +251,13 @@ export const en = {
     off_need_net: 'Turning off needs a network',
     barcode: {
       title: 'Barcode lookup',
-      desc: 'Open Food Facts · only the barcode number is sent',
+      desc: 'Open Food Facts · only the barcode number and the names you search for are sent',
       switch: 'Search Open Food Facts',
       sub: 'An open food database with calories and macros',
       out: 'What leaves your server',
       kv: {
         what: 'What',
-        what_v: 'Only the barcode number',
+        what_v: 'Only the barcode number and the names you search for',
         where: 'Where',
         where_v: 'Open Food Facts · openfoodfacts.org',
         from: 'From',
@@ -1370,6 +1370,10 @@ export const en = {
       hint: 'Start typing — we’ll look in your dishes and in the product database.',
       earlier: 'Earlier',
       base: 'Product database',
+      off: 'Open Food Facts',
+      off_wait: 'Searching Open Food Facts…',
+      off_down:
+        'Open Food Facts isn’t answering — no branded products for now.',
       more: 'Show more',
       manual: 'Fill in yourself: “{q}”',
       offline:
@@ -1388,6 +1392,7 @@ export const en = {
         recipe: 'recipe',
         last: 'same as last time',
         barcode: 'barcode',
+        off: '{brand} · Open Food Facts',
       },
       per100_g: 'per 100\u00a0g',
       per100_ml: 'per 100\u00a0ml',

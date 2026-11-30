@@ -107,6 +107,20 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
   });
 }
 
+/** Why Open Food Facts may not be asked for this user, or null when it may. */
+export function offOff(
+  db: Database,
+  config: Pick<Config, 'outbound' | 'tokens'>,
+  userId: number,
+): 'blocked' | 'disabled' | null {
+  if (!integrationsPolicy(db, config).outbound) return 'blocked';
+  const enabled = db
+    .prepare('SELECT off_enabled FROM users WHERE id = ?')
+    .pluck()
+    .get(userId);
+  return enabled === 1 ? null : 'disabled';
+}
+
 /** Own product → cache → Open Food Facts (ADR-0034 §3, §4), with the user's prefs on top. */
 export async function lookupBarcode(
   deps: Parameters<typeof findProduct>[0],
@@ -163,12 +177,8 @@ async function findProduct(
         : none('missing');
   }
 
-  if (!integrationsPolicy(db, config).outbound) return none('blocked');
-  const enabled = db
-    .prepare('SELECT off_enabled FROM users WHERE id = ?')
-    .pluck()
-    .get(user.id);
-  if (enabled !== 1) return none('disabled');
+  const why = offOff(db, config, user.id);
+  if (why) return none(why);
 
   const off = await askOff(code);
   if (off.status === 'down')

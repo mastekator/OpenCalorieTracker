@@ -56,7 +56,7 @@ import {
 } from '@oct/shared';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
-import { searchFoods } from '../../api/foods';
+import { searchFoods, searchOff } from '../../api/foods';
 import {
   findHistoryDishes,
   useAiStatus,
@@ -103,7 +103,10 @@ import {
   ManualDishSheet,
   type ManualDish,
 } from '../../ui/ManualDishSheet/ManualDishSheet';
-import type { SearchFoods } from '../../ui/ManualDishSheet/FoodSearch';
+import type {
+  SearchFoods,
+  SearchOff,
+} from '../../ui/ManualDishSheet/FoodSearch';
 import { NoKcalHint } from '../../ui/NoKcalHint/NoKcalHint';
 import { OffSuggestCard } from '../../ui/OffSuggestCard/OffSuggestCard';
 import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
@@ -298,6 +301,8 @@ type Props = {
   draft?: Row[];
   /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
   foods?: SearchFoods;
+  /** Set: Open Food Facts by name under the database (OCT-603); only when the user turned OFF on. */
+  off?: SearchOff;
   /** «Earlier» in the manual sheet's search. */
   history?: (q: string) => Promise<HistoryDish[]>;
 };
@@ -336,6 +341,7 @@ export function MealEditScreen({
   draft,
   waterEnabled = false,
   foods,
+  off,
   history,
 }: Props) {
   const { t, num, locale } = useT();
@@ -1849,6 +1855,7 @@ export function MealEditScreen({
           photoNotFound={photoCode && (photoCode.admin ? 'admin' : 'user')}
           onClose={() => setAdding(false)}
           foods={foods}
+          off={off}
           history={history}
           products={products && [...products.values()]}
           recipes={recipes}
@@ -2046,6 +2053,7 @@ export function MealEditRoute() {
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
       foods={searchFoods}
+      off={settings?.offEnabled ? searchOff : undefined}
       history={findHistory}
       dishes={state && 'dishes' in state ? state.dishes : []}
       draft={state?.draft}
@@ -2188,6 +2196,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
       foods={searchFoods}
+      off={settings?.offEnabled ? searchOff : undefined}
       history={findHistory}
       refused={refused}
       recalc={recalc}
