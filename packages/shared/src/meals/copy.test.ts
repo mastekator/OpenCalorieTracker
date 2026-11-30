@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import type { Meal, MealItem } from '../meals.js';
+import { copyItem, planCopy } from './copy.js';
+
+const dish = (name: string, over: Partial<MealItem> = {}): MealItem => ({
+  name,
+  grams: 100,
+  unit: 'g',
+  kcal: 100,
+  proteinG: 1,
+  fatG: 2,
+  carbsG: 3,
+  source: 'manual',
+  aiProvider: null,
+  aiModel: null,
+  confidence: null,
+  recipeId: null,
+  barcode: null,
+  illustration: 'soup',
+  illustrationManual: false,
+  ...over,
+});
+
+let n = 0;
+const meal = (over: Partial<Meal> = {}): Meal => ({
+  id: ++n,
+  clientId: `meal-${n}`,
+  eatenAt: '2026-11-20T08:30:00.000Z',
+  tzOffsetMin: 0,
+  localDate: '2026-11-20',
+  mealType: 'breakfast',
+  photo: { id: 'p', full: true },
+  recalcOffer: false,
+  items: [dish('Oatmeal')],
+  kcal: 100,
+  proteinG: 1,
+  fatG: 2,
+  carbsG: 3,
+  ...over,
+});
+
+const NOW = Date.parse('2026-11-25T12:00:00.000Z');
+
+describe('copyItem', () => {
+  it('turns an AI dish into history without AI fields', () => {
+    expect(
+      copyItem(
+        dish('Soup', {
+          source: 'ai',
+          confidence: 0.4,
+          aiGrams: 120,
+          aiModel: 'm',
+          aiProvider: 'p',
+        }),
+      ),
+    ).toEqual({
+      name: 'Soup',
+      grams: 100,
+      unit: 'g',
+      kcal: 100,
+      proteinG: 1,
+      fatG: 2,
+      carbsG: 3,
+      source: 'history',
+    });
+  });
+
+  it('keeps a barcode, a recipe and a manual illustration', () => {
+    expect(
+      copyItem(
+        dish('Stew', {
+          source: 'recipe',
+          recipeId: 7,
+          barcode: '4600000000001',
+          illustration: 'salad',
+          illustrationManual: true,
+        }),
+      ),
+    ).toMatchObject({
+      source: 'recipe',
+      recipeId: 7,
+      barcode: '4600000000001',
+      illustration: 'salad',
+    });
+  });
+
+  it('copies a quick dish as is', () => {
+    const quick = dish('', {
+      source: 'quick',
+      grams: null,
+      unit: null,
+      kcal: 300,
+      illustration: 'quick',
+    });
+    expect(copyItem(quick)).toEqual({
+      source: 'quick',
+      name: '',
+      kcal: 300,
+      proteinG: 1,
+      fatG: 2,
+      carbsG: 3,
+    });
+  });
+});
+
+describe('planCopy', () => {
+  it('creates a meal on an empty day at the same local time, without the photo', () => {
+    const src = meal();
+    const plan = planCopy([src], [], '2026-11-22', undefined, NOW);
+    expect(plan).toHaveLength(1);
+    const a = plan[0]!;
+    if (a.kind !== 'create') throw new Error(a.kind);
+    expect(a.input).toEqual({
+      clientId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      eatenAt: '2026-11-22T08:30:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-11-22',
+      mealType: 'breakfast',
+      loggedAt: '2026-11-25T12:00:00.000Z',
+      items: [copyItem(src.items[0]!)],
+    });
+    expect(a.input.clientId).not.toBe(src.clientId);
+  });
+
+  it('appends to the latest meal of the same type, mealType overriding', () => {
+    const early = meal({ mealType: 'lunch', eatenAt: '2026-11-22T11:00:00Z' });
+    const late = meal({ mealType: 'lunch', eatenAt: '2026-11-22T14:00:00Z' });
+    const other = meal({ mealType: 'breakfast' });
+    const plan = planCopy(
+      [meal({ items: [dish('A'), dish('B')] })],
+      [late, other, early],
+      '2026-11-22',
+      'lunch',
+      NOW,
+    );
+    expect(plan).toEqual([
+      {
+        kind: 'append',
+        clientId: late.clientId,
+        items: [copyItem(dish('A')), copyItem(dish('B'))],
+      },
+    ]);
+  });
+
+  it('puts two sources of one type into one append', () => {
+    const target = meal();
+    const plan = planCopy(
+      [meal({ items: [dish('A')] }), meal({ items: [dish('B')] })],
+      [target],
+      '2026-11-22',
+      undefined,
+      NOW,
+    );
+    expect(plan).toEqual([
+      {
+        kind: 'append',
+        clientId: target.clientId,
+        items: [copyItem(dish('A')), copyItem(dish('B'))],
+      },
+    ]);
+  });
+
+  it('sends what does not fit in 50 dishes to new meals of 50 at most', () => {
+    const target = meal({ items: Array.from({ length: 45 }, () => dish('X')) });
+    const many = Array.from({ length: 60 }, (_, i) => dish(`D${i}`));
+    const plan = planCopy(
+      [meal({ items: many })],
+      [target],
+      '2026-11-22',
+      undefined,
+      NOW,
+    );
+    expect(
+      plan.map((a) => [
+        a.kind,
+        (a.kind === 'create' ? a.input : a).items.length,
+      ]),
+    ).toEqual([
+      ['append', 5],
+      ['create', 50],
+      ['create', 5],
+    ]);
+  });
+
+  it('skips a full target', () => {
+    const target = meal({ items: Array.from({ length: 50 }, () => dish('X')) });
+    const plan = planCopy([meal()], [target], '2026-11-22', undefined, NOW);
+    expect(plan.map((a) => a.kind)).toEqual(['create']);
+  });
+
+  it('keeps the source zone: the local time moves, not the instant', () => {
+    // 23:30 local in UTC+3 on 2026-11-19 is 20:30Z.
+    const src = meal({
+      eatenAt: '2026-11-19T20:30:00.000Z',
+      tzOffsetMin: 180,
+      localDate: '2026-11-19',
+    });
+    const [a] = planCopy([src], [], '2026-11-01', undefined, NOW);
+    expect(a).toMatchObject({
+      kind: 'create',
+      input: {
+        eatenAt: '2026-11-01T20:30:00.000Z',
+        tzOffsetMin: 180,
+        localDate: '2026-11-01',
+      },
+    });
+    // Late evening west of UTC: the instant falls on the next UTC day.
+    const west = meal({
+      eatenAt: '2026-11-20T03:00:00.000Z',
+      tzOffsetMin: -300,
+      localDate: '2026-11-19',
+    });
+    const [b] = planCopy([west], [], '2026-11-10', undefined, NOW);
+    expect(b).toMatchObject({
+      input: { eatenAt: '2026-11-11T03:00:00.000Z', localDate: '2026-11-10' },
+    });
+  });
+
+  it('never plans a time later than now on today', () => {
+    const src = meal({ eatenAt: '2026-11-20T19:00:00.000Z' });
+    const [a] = planCopy([src], [], '2026-11-25', undefined, NOW);
+    expect(a).toMatchObject({
+      input: { eatenAt: '2026-11-25T12:00:00.000Z', localDate: '2026-11-25' },
+    });
+    const [b] = planCopy([meal()], [], '2026-11-25', undefined, NOW);
+    expect(b).toMatchObject({ input: { eatenAt: '2026-11-25T08:30:00.000Z' } });
+  });
+});

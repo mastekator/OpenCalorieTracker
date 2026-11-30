@@ -9,7 +9,9 @@ import type {
   SyncResponse,
 } from '@oct/shared';
 import { dbName, openUserDb, type Db } from './db';
+import { planCopy } from '@oct/shared';
 import {
+  copyMeals,
   createDrinkEntry,
   createMeal,
   deleteDrinkEntry,
@@ -26,6 +28,7 @@ import {
   putIllustrationChoice,
   putPhotoRetention,
   putWeighing,
+  undoCopy,
 } from './outbox';
 import { pull } from './sync';
 import { clearLocal } from './user';
@@ -374,6 +377,108 @@ async function localMeal(clientId: string) {
   await db.clear('outbox');
   return (await db.get('meals', clientId))!;
 }
+
+describe('copy', () => {
+  /** A synced lunch B with one dish, and a source meal A on another day. */
+  async function setup() {
+    await db.put('meals', { ...(await localMeal(B)), id: 9, editRev: 3 });
+    const a = await localMeal(A);
+    await db.delete('meals', A);
+    return {
+      ...a,
+      localDate: '2026-11-10',
+      eatenAt: '2026-11-10T12:00:00.000Z',
+      items: [{ ...a.items[0]!, name: 'Bread' }],
+    };
+  }
+
+  it('creates and appends in one go', async () => {
+    const source = await setup();
+    const plan = [
+      ...planCopy([source], [(await db.get('meals', B))!], '2026-11-14'),
+      ...planCopy([source], [], '2026-11-14', 'dinner'),
+    ];
+    const done = await copyMeals(db, plan);
+    await settle();
+    const created = done.created[0]!;
+    expect(done).toEqual({
+      created: [created],
+      appended: [
+        {
+          clientId: B,
+          items: [item('Soup', 100)].map((i) => ({ ...i, unit: 'g' })),
+        },
+      ],
+    });
+    expect((await db.get('meals', B))!.items.map((i) => i.name)).toEqual([
+      'Soup',
+      'Bread',
+    ]);
+    expect(await db.get('meals', created)).toMatchObject({
+      mealType: 'dinner',
+      localDate: '2026-11-14',
+    });
+    expect(await ops()).toMatchObject([
+      { kind: 'patchMeal', clientId: B, id: 9, body: { baseRev: 3 } },
+      { kind: 'createMeal', clientId: created },
+    ]);
+  });
+
+  it('queues nothing when a part fails', async () => {
+    const source = await setup();
+    const plan = [
+      ...planCopy([source], [], '2026-11-14'),
+      { kind: 'append' as const, clientId: 'gone', items: [] },
+    ];
+    await expect(copyMeals(db, plan)).rejects.toThrow();
+    expect(await ops()).toEqual([]);
+    expect((await db.getAll('meals')).map((m) => m.clientId)).toEqual([B]);
+  });
+
+  it('an undo before sending leaves the queue empty', async () => {
+    const source = await setup();
+    const plan = [
+      ...planCopy([source], [(await db.get('meals', B))!], '2026-11-14'),
+      ...planCopy([source], [], '2026-11-14', 'dinner'),
+    ];
+    const done = await copyMeals(db, plan);
+    await settle();
+    await unsend();
+    await undoCopy(db, done);
+    await settle();
+    expect((await db.getAll('meals')).map((m) => m.clientId)).toEqual([B]);
+    expect((await db.get('meals', B))!.items.map((i) => i.name)).toEqual([
+      'Soup',
+    ]);
+    // The patch merges into one with the old dishes: harmless, the server keeps them.
+    expect(await ops()).toMatchObject([
+      { kind: 'patchMeal', clientId: B, body: { items: [{ name: 'Soup' }] } },
+    ]);
+  });
+
+  it('an undo after sending deletes the copy and restores the dishes', async () => {
+    const source = await setup();
+    const done = await copyMeals(db, [
+      ...planCopy([source], [(await db.get('meals', B))!], '2026-11-14'),
+      ...planCopy([source], [], '2026-11-14', 'dinner'),
+    ]);
+    serve({
+      'POST /api/meals': created,
+      'PATCH /api/meals/9': (b) =>
+        Response.json({ ...(b as object), id: 9, clientId: B } as Meal),
+    });
+    await settle();
+    expect(await ops()).toEqual([]);
+    const id = (await db.get('meals', done.created[0]!))!.id;
+    serve({});
+    await undoCopy(db, done);
+    await settle();
+    expect(await ops()).toMatchObject([
+      { kind: 'deleteMeal', id },
+      { kind: 'patchMeal', clientId: B, body: { items: [{ name: 'Soup' }] } },
+    ]);
+  });
+});
 
 describe('flush', () => {
   it('sends in order, then pulls', async () => {

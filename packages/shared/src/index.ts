@@ -116,6 +116,7 @@ export * from './ai-providers.js';
 export * from './ai-consent.js';
 export * from './meals.js';
 export * from './meals/content.js';
+export * from './meals/copy.js';
 export * from './nutrition.js';
 export * from './norm/schemas.js';
 export * from './norm/calculate.js';
