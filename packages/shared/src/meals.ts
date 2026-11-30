@@ -20,6 +20,8 @@ export const ingredientSourceSchema = z.enum([
   'history',
   /** Values from a product found by its barcode (ADR-0034 §6, ADR-0040 §2). */
   'barcode',
+  /** Values from the built-in food database, by `foodId` (ADR-0042 §5). */
+  'food',
 ]);
 export type IngredientSource = z.infer<typeof ingredientSourceSchema>;
 
@@ -63,6 +65,16 @@ export const barcodeSchema = z
     (s, ctx) => normalizeGtin(s) ?? (ctx.addIssue('Invalid GTIN'), z.NEVER),
   );
 
+/** A product of the built-in food database (ADR-0042 §5): `usda:<fdc_id>`. */
+export const foodIdSchema = z
+  .string()
+  .max(40)
+  .regex(/^usda:\d+$/);
+
+/** A food database link only on a `food` dish or ingredient; null reads as omitted. */
+export const foodIdOk = (i: { foodId?: string | null; source: string }) =>
+  i.foodId == null || i.source === 'food';
+
 /** The edible share the user chose for a reference key (ADR-0039 §4). */
 export const edibleChoiceSchema = z.object({
   key: z.string().trim().min(1).max(80),
@@ -89,6 +101,8 @@ export const mealItemInputSchema = z
     recipeId: z.number().int().positive().optional(),
     /** The product's barcode; stored normalized (ADR-0034 §3). */
     barcode: barcodeSchema.optional(),
+    /** The food database product (ADR-0042 §5); the dish stays a snapshot. */
+    foodId: foodIdSchema.nullish(),
     /** Manual choice on this dish; omitted = automatic. */
     illustration: illustrationIdSchema.optional(),
     /** Remembered for `barcode` (ADR-0037 §2); omitted fields keep their stored value. */
@@ -107,7 +121,8 @@ export const mealItemInputSchema = z
   })
   .refine((i) => i.pack === undefined || i.barcode !== undefined, {
     path: ['pack'],
-  });
+  })
+  .refine(foodIdOk, { path: ['foodId'] });
 export type MealItemInput = z.infer<typeof mealItemInputSchema>;
 
 /** When the meal was eaten; the server only checks that `localDate` fits (ADR-0009 "День записи"). */
@@ -168,6 +183,8 @@ export interface MealItem {
   recipeId: number | null;
   /** Normalized GTIN of the packaged product, if the dish has one. */
   barcode: string | null;
+  /** Food database product of a `food` dish. Absent on meals cached before v0.6. */
+  foodId?: string | null;
   /** Resolved: choice on this dish → choice for its name → matched by name (ADR-0009). */
   illustration: IllustrationId;
   /** True when `illustration` was picked on this dish: send it back in `PATCH` only then, or it freezes. */

@@ -86,8 +86,8 @@ export function mealStore({
   ) => {
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
-         fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
@@ -118,6 +118,7 @@ export function mealStore({
           ? null
           : ((ownRecipe.get(i.recipeId, userId) as number | undefined) ?? null),
         i.barcode ?? null,
+        i.foodId ?? null,
       );
       remember(userId, i, now);
     });

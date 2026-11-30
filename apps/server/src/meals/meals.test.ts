@@ -354,6 +354,53 @@ describe('meals', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM meals').pluck().get()).toBe(0);
   });
 
+  it('keeps the food database link and remembers its grams (ADR-0042 §5)', async () => {
+    const t = await setup();
+    const apple = {
+      name: 'Apple',
+      grams: 182,
+      kcal: 94.6,
+      proteinG: 0.5,
+      fatG: 0.4,
+      carbsG: 25.1,
+      source: 'food' as const,
+      foodId: 'usda:171688',
+    };
+    const tea = input().items[1]!;
+    for (const items of [
+      [{ ...tea, foodId: 'usda:171688' }], // a link on another source
+      [{ ...apple, foodId: 'off:1' }],
+    ])
+      expect(
+        (await t.call(t.cookie, 'POST', '/meals', input({ items }))).status,
+      ).toBe(400);
+
+    const res = await t.call(
+      t.cookie,
+      'POST',
+      '/meals',
+      input({ items: [apple, { ...tea, foodId: null }] }),
+    );
+    expect(res.status).toBe(201);
+    const meal = (await res.json()) as Meal;
+    expect(meal.items.map((i) => [i.source, i.foodId])).toEqual([
+      ['food', 'usda:171688'],
+      ['manual', null],
+    ]);
+    const sync = (await (
+      await t.call(t.cookie, 'GET', '/sync?since=0')
+    ).json()) as { meals: Meal[] };
+    expect(sync.meals[0]!.items[0]!.foodId).toBe('usda:171688');
+    // The product's own entry is not made: values stay in the database.
+    expect(
+      t.db.prepare('SELECT COUNT(*) FROM user_products').pluck().get(),
+    ).toBe(0);
+    const search = (await (
+      await t.call(t.cookie, 'GET', '/foods/search?q=apple')
+    ).json()) as { foods: { id: string; last: number | null }[] };
+    expect(search.foods.find((f) => f.id === 'usda:171688')!.last).toBe(182);
+  });
+
   it('keeps the barcode and remembers typed-in products (ADR-0034 §6)', async () => {
     const t = await setup();
     const dish = (patch: Partial<MealInput['items'][number]>) => ({

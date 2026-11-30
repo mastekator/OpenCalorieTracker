@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(38);
+    expect(db.pragma('user_version', { simple: true })).toBe(39);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -98,7 +98,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(38);
+    expect(db.pragma('user_version', { simple: true })).toBe(39);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -283,7 +283,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(38);
+    expect(db.pragma('user_version', { simple: true })).toBe(39);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -292,6 +292,7 @@ describe('migrate', () => {
         barcode: null,
         unit: 'g',
         ai_grams: null,
+        food_id: null,
       })),
     );
     db.prepare("UPDATE meal_items SET unit = 'ml' WHERE name = 'Чай'").run();
@@ -364,6 +365,74 @@ describe('migrate', () => {
     expect(
       db.prepare('SELECT COUNT(*) FROM recipe_ingredients').pluck().get(),
     ).toBe(0);
+  });
+
+  it('keeps dishes, ingredients, columns and indexes when rebuilding for food in 0039', () => {
+    const db = openDb(':memory:');
+    const dir = new URL('./migrations/', import.meta.url);
+    for (const f of readdirSync(dir)
+      .filter((f) => /^\d{4}_\w+\.sql$/.test(f) && f < '0039')
+      .sort())
+      db.exec(readFileSync(new URL(f, dir), 'utf8'));
+    db.pragma('user_version = 38');
+    db.exec(
+      `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
+       INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
+         VALUES (1, 1, 'c', 0, 0, '1970-01-01', 'lunch', 0, 0);
+       INSERT INTO recipes (id, user_id, name, name_key, rev, created_at, updated_at)
+         VALUES (1, 1, 'Плов', 'плов', 1, 0, 0);
+       INSERT INTO meal_items (meal_id, position, name, name_key, grams, kcal, protein_g, fat_g,
+         carbs_g, source, ai_provider, ai_model, confidence, illustration, recipe_id, barcode, unit, ai_grams)
+         VALUES (1, 0, 'Рис', 'рис', 150, 210, 7, 3, 40, 'ai', 'openai', 'gpt', 0.8, 'rice', 1, '4006381333931', 'ml', 140);
+       INSERT INTO recipe_ingredients (recipe_id, position, name, grams, kcal, protein_g, fat_g, carbs_g, source, unit)
+         VALUES (1, 0, 'Рис', 500, 1750, 35, 5, 390, 'barcode', 'g');`,
+    );
+    const shape = (t: string) => ({
+      columns: db.pragma(`table_info(${t})`),
+      indexes: db
+        .prepare(
+          "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? ORDER BY name",
+        )
+        .all(t),
+      rows: db.prepare(`SELECT * FROM ${t}`).all(),
+    });
+    const before = [shape('meal_items'), shape('recipe_ingredients')];
+
+    migrate(db);
+    const foodCol = (cid: number) => ({
+      cid,
+      name: 'food_id',
+      type: 'TEXT',
+      notnull: 0,
+      dflt_value: null,
+      pk: 0,
+    });
+    expect([shape('meal_items'), shape('recipe_ingredients')]).toEqual(
+      before.map((b) => ({
+        columns: [...(b.columns as object[]), foodCol(b.columns.length)],
+        indexes: b.indexes,
+        rows: b.rows.map((r) => ({ ...(r as object), food_id: null })),
+      })),
+    );
+    db.prepare(
+      "UPDATE meal_items SET source = 'food', food_id = 'usda:1'",
+    ).run();
+    db.prepare(
+      "UPDATE recipe_ingredients SET source = 'food', food_id = 'usda:1'",
+    ).run();
+    expect(() =>
+      db.prepare("UPDATE recipe_ingredients SET source = 'label'").run(),
+    ).toThrow();
+    // Cascades and the recipe link survive the rebuild.
+    db.prepare('DELETE FROM recipes').run();
+    expect(db.prepare('SELECT recipe_id FROM meal_items').get()).toEqual({
+      recipe_id: null,
+    });
+    expect(
+      db.prepare('SELECT COUNT(*) FROM recipe_ingredients').pluck().get(),
+    ).toBe(0);
+    db.prepare('DELETE FROM meals').run();
+    expect(db.prepare('SELECT COUNT(*) FROM meal_items').pluck().get()).toBe(0);
   });
 
   it('makes products cached before 0020 stale so OFF is asked for the package weight', () => {

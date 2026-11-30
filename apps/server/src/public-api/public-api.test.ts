@@ -201,6 +201,16 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
       'mealType',
       'proteinG',
     ]);
+    expect(meals[0].dishes[0]).not.toHaveProperty('foodId');
+    // A food database dish tells its product (ADR-0042 §5).
+    t.db.exec("UPDATE meal_items SET source = 'food', food_id = 'usda:171688'");
+    const food = await (
+      await t.v1(read, '/meals?from=2026-11-12&to=2026-11-12')
+    ).json();
+    expect(food.meals[0].dishes[0]).toMatchObject({
+      source: 'food',
+      foodId: 'usda:171688',
+    });
     const profile = await (await t.v1(read, '/profile')).json();
     expect(profile).toMatchObject({
       units: 'metric',

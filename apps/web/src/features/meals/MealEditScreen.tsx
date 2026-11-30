@@ -215,6 +215,7 @@ const savedRow = (item: Meal['items'][number]): Row => ({
     item.source,
   ),
   ...(item.recipeId && { recipeId: item.recipeId }),
+  ...(item.foodId && { foodId: item.foodId }),
 });
 
 type Props = {

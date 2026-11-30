@@ -126,6 +126,7 @@ const publicMeal = (m: Meal) => ({
     fatG: i.fatG,
     carbsG: i.carbsG,
     source: i.source,
+    ...(i.foodId && { foodId: i.foodId }),
   })),
 });
 
