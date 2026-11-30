@@ -991,7 +991,10 @@ export function MealEditScreen({
           mealType,
           ...(kept && 'id' in kept && { photoId: kept.id }),
           // Entered by hand because of the AI, with a photo: recalculable later (5.6).
-          ...(manual && manual !== 'user' && kept && { recalcOffer: true }),
+          ...(manual &&
+            manual !== 'user' &&
+            manual !== 'demo' &&
+            kept && { recalcOffer: true }),
           // The moment of «Save»; the queue sends this very value later (ADR-0032 §2).
           loggedAt: now().toISOString(),
           items: food,
@@ -1253,7 +1256,14 @@ export function MealEditScreen({
             </ListRow>
           </List>
         </Sheet>
-        {manual && manual !== 'user' && (
+        {manual === 'demo' && (
+          <div className="meal-edit__error">
+            <Banner tone="notice" title={t('demo.own_photo.title')}>
+              {t('demo.own_photo.body')}
+            </Banner>
+          </div>
+        )}
+        {manual && manual !== 'user' && manual !== 'demo' && (
           <div className="meal-edit__error">
             <Banner tone="notice">
               {t(

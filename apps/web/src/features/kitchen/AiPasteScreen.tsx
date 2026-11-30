@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import { RECIPE_TEXT_MAX, type RecipeParseResponse } from '@oct/shared';
-import { api } from '../../api/client';
+import { api, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -66,8 +66,8 @@ export function AiPasteView({ online, parse, onParsed, onManual }: Props) {
     setState('busy');
     try {
       onParsed(await parse(text.trim()));
-    } catch {
-      setState('error');
+    } catch (err) {
+      setState(isDemoOff(err) ? 'idle' : 'error');
     }
   };
   return (

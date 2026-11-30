@@ -41,7 +41,14 @@ export type MealEditState =
       codes?: PhotoBarcodesResponse['codes'];
     }
   | {
-      manual: 'user' | 'ai_down' | 'offline' | 'not_configured' | 'no_vision';
+      /** `demo`: the user's own photo in the demo, which recognizes only its samples. */
+      manual:
+        | 'user'
+        | 'ai_down'
+        | 'offline'
+        | 'not_configured'
+        | 'no_vision'
+        | 'demo';
       barcode?: string;
       /** Taken without AI (off on this device, or offline without consent): kept on the device until saved. */
       photo?: Blob;

@@ -3245,6 +3245,47 @@ export const en = {
     updated: 'The demo was updated and reset.',
     ai: 'Demo mode — sample photos only',
     version: 'Demo {version} · {date}',
+    samples: {
+      title: 'Try a sample photo',
+      note: 'The demo recognizes these four photos. In your own install, the AI model you choose reads any photo.',
+      plate: { title: 'Lunch plate', sub: 'Crepes, salad' },
+      breakfast: { title: 'Breakfast', sub: 'Eggs, toast' },
+      snack: { title: 'Snack', sub: 'Banana' },
+      mixed: { title: 'Harder one', sub: 'Pilaf, flatbread' },
+      own: 'Use your own photo',
+      own_sub: 'You’ll enter the dishes by hand',
+    },
+    own_photo: {
+      title: 'Recognition works on sample photos only',
+      body: 'In the demo, enter this one by hand. In your own install, the AI model you choose recognizes any photo.',
+    },
+    off: {
+      agent: {
+        title: 'The chat needs an AI provider',
+        body: 'In your own install, a short chat with the AI model you choose sets your daily goal. The demo has no AI — use the profile form instead.',
+        form: 'Use the form',
+      },
+      refine: {
+        title: 'Refining needs an AI provider',
+        body: 'In your own install, the AI model you choose corrects the dishes from your words. In the demo, change them by hand.',
+      },
+      barcode: {
+        title: 'Barcode lookup needs a server',
+        body: 'In your own install, the server finds the product by its barcode. In the demo, enter it by hand.',
+      },
+      recipe: {
+        title: 'Recipes from text need an AI provider',
+        body: 'In your own install, the AI model you choose turns a recipe into ingredients. In the demo, fill it in by hand.',
+      },
+      ingredients: {
+        title: 'Ingredients from a photo need an AI provider',
+        body: 'In your own install, the AI model you choose reads the ingredients off a photo. In the demo, add them by hand.',
+      },
+      server: {
+        title: 'Not available in the demo',
+        body: 'This needs your own server. Install your own copy to use it.',
+      },
+    },
   },
   errors: {
     validation_failed: 'Check the highlighted fields',

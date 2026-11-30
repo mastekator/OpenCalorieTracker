@@ -13,7 +13,7 @@ import {
   type RecipeInput,
   type Units,
 } from '@oct/shared';
-import { api } from '../../api/client';
+import { api, isDemoOff } from '../../api/client';
 import {
   isRecipeChanged,
   saveRecipe,
@@ -56,7 +56,11 @@ export function LighterScreen({ id }: { id: string }) {
           api(`/api/ai/recipes/${recipe.id}/lighter`, responseSchema, {
             method: 'POST',
           }),
-        )
+        ).catch((err: unknown) => {
+          // The demo's sheet says why: back to the recipe under it.
+          if (isDemoOff(err)) navigate(`/kitchen/${id}`, { replace: true });
+          throw err;
+        })
       }
       onSave={(input, base) =>
         saveRecipe(db, input, base).catch((err: unknown) => {

@@ -45,6 +45,7 @@ import {
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
 import { keepDemoPhoto } from './photos';
+import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
@@ -89,7 +90,8 @@ type Kv = {
 type ServerDb = IDBPDatabase<{
   meals: { key: number; value: Stored };
   kv: { key: string; value: unknown };
-  photos: { key: string; value: { id: string; blob: Blob } };
+  /** `sample`: the sample photo this upload is, recognized from the prepared answer. */
+  photos: { key: string; value: { id: string; blob: Blob; sample?: string } };
 }>;
 
 /** Set when this browser had no usable IndexedDB: the demo runs in memory until the tab closes. */
@@ -330,9 +332,10 @@ const config: ConfigResponse = {
   setupRequired: false,
 };
 
+// Ready, so the AI ways in stay visible: sample photos are recognized, the rest says «not in the demo».
 const aiStatus: AiStatus = {
-  recognition: 'not_configured',
-  interview: 'not_configured',
+  recognition: 'ready',
+  interview: 'ready',
   providerName: null,
   baseUrlHost: null,
   refineLimit: null,
@@ -490,10 +493,9 @@ async function route(
   body: unknown,
 ): Promise<unknown> {
   const path = url.pathname.replace(/^\/api/, '');
-  const key = `${method} ${path.replace(
-    /^\/(meals|weighings|challenges|drink-entries)\/[^/]+$/,
-    '/$1/:id',
-  )}`;
+  const key = `${method} ${path
+    .replace(/^\/(meals|weighings|challenges|drink-entries)\/[^/]+$/, '/$1/:id')
+    .replace(/^\/photos\/[^/]+\/(recognize|barcodes)$/, '/photos/:id/$1')}`;
   const id = path.split('/').pop()!;
   switch (key) {
     case 'GET /config':
@@ -686,11 +688,28 @@ async function route(
     case 'POST /photos': {
       if (!(body instanceof Blob)) throw new ApiError(400, 'validation_failed');
       const photoId = crypto.randomUUID();
-      await db.put('photos', { id: photoId, blob: body });
+      await db.put('photos', {
+        id: photoId,
+        blob: body,
+        sample: sampleOf(body)?.id,
+      });
       // The URL comes from the stored copy, the same way as after a reload.
       const stored = await db.get('photos', photoId);
       keepDemoPhoto(photoId, stored!.blob);
       return { photoId };
+    }
+    // Nothing is read off the photos: the samples have no barcodes.
+    case 'POST /photos/:id/barcodes':
+      return { codes: [] };
+    case 'POST /photos/:id/recognize': {
+      // A label or the ingredients (`mode`) are not in the demo.
+      if (url.search) break;
+      const photo = await db.get('photos', path.split('/')[2]!);
+      if (!photo) throw new ApiError(404, 'not_found');
+      const sample = SAMPLES.find((s) => s.id === photo.sample);
+      // The user's own photo goes to manual entry before it gets here; a stray one does too.
+      if (!sample) throw new ApiError(409, 'ai_not_configured');
+      return sampleAnswer(sample, (await get(db, 'settings')).locale);
     }
   }
   // Every other route is a stub the screens show as "not in the demo" (ADR-0043 §3).
@@ -699,6 +718,14 @@ async function route(
 
 let queue: Promise<unknown> = Promise.resolve();
 
+/** «Recognizing…» of a sample lasts about as long as a fast model (ADR-0043 §3). */
+export const RECOGNIZE_MS = 1500;
+
+/** Tells the demo's «not in the demo» sheet which action the user tried (DemoTop). */
+export const UNAVAILABLE_EVENT = 'oct-demo:unavailable';
+/** GETs the user starts: the norm chat opens with one, a barcode is looked up with one. */
+const ACTION_GET = /^\/api\/(norm-agent|barcodes\/)/;
+
 /** `api()` of the demo build: the same paths and schemas, answered from IndexedDB. */
 export async function demoApi<T>(
   path: string,
@@ -706,12 +733,26 @@ export async function demoApi<T>(
   { method = 'GET', body }: { method?: string; body?: unknown },
 ): Promise<T> {
   const db = await server();
+  // Outside the queue: other requests go on while a sample is «recognized».
+  if (/^\/api\/photos\/[^/]+\/recognize$/.test(path))
+    await new Promise((r) => setTimeout(r, RECOGNIZE_MS));
   // One request at a time: every write reads and bumps `rev`.
   const done = queue.then(() =>
     route(db, method, new URL(path, location.origin), body),
   );
   queue = done.catch(() => {});
-  const data = await done;
+  const data = await done.catch((err: unknown) => {
+    // Background reads fail quietly; an action the user took gets the sheet.
+    if (
+      err instanceof ApiError &&
+      err.code === 'demo_unavailable' &&
+      (method !== 'GET' || ACTION_GET.test(path))
+    )
+      window.dispatchEvent(
+        new CustomEvent(UNAVAILABLE_EVENT, { detail: path }),
+      );
+    throw err;
+  });
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new ApiError(500, 'internal');
   return parsed.data;

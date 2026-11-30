@@ -1,8 +1,10 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import server from '../server/package.json' with { type: 'json' };
+import { SAMPLES } from './src/demo/samples';
 
 /**
  * The demo's «Your browser isn't supported» (design OCT-204): shown without JavaScript or without
@@ -56,6 +58,20 @@ export default defineConfig(({ mode }) => {
             '<div id="root">',
             `${unsupported(`${base}../`)}<div id="root">`,
           ),
+      },
+      // The sample photos at demo/<file>, where demoPhotoUrl looks (ADR-0043 §3); the normal build has none.
+      demo && {
+        name: 'demo-samples',
+        generateBundle() {
+          for (const { file } of SAMPLES)
+            this.emitFile({
+              type: 'asset',
+              fileName: `demo/${file}`,
+              source: readFileSync(
+                new URL(`../server/test-photos/${file}`, import.meta.url),
+              ),
+            });
+        },
       },
       // ADR-0012: precache the whole shell, API stays network-only except photo thumbnails.
       VitePWA({
