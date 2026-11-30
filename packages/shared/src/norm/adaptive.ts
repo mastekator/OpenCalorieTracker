@@ -14,6 +14,14 @@ const MIN_HISTORY_DAYS = 14;
 const PLAUSIBLE = { min: 1000, max: 5000 };
 const MAX_STEP = 250;
 
+/** The rules the UI explains (ADR-0045 §1); not for re-deriving the status. */
+export const EXPENDITURE_RULES = {
+  window: WINDOW,
+  minMealDays: MIN_MEAL_DAYS,
+  minWeighings: MIN_WEIGHINGS,
+  plausible: PLAUSIBLE,
+} as const;
+
 const round10 = (n: number) => Math.round(n / 10) * 10;
 
 export type Expenditure =
@@ -22,15 +30,24 @@ export type Expenditure =
       kcal: number;
       /** Average kcal over the window's days with meals. */
       avgKcal: number;
+      /** Days with meals in the window. */
+      mealDays: number;
       /** Trend change over 21 days at the window's rate, negative when losing. */
       trendChangeKg: number;
+      /** The trend at the last weighing. */
+      trendKg: number;
       from: string;
       to: string;
     }
   | {
       status: 'insufficient';
+      mealDays: number;
       mealDaysNeeded: number;
+      /** Weighings in the window. */
+      weighings: number;
       weighingsNeeded: number;
+      /** The weighings in the window are less than 10 days apart. */
+      tooClose: boolean;
       /** Lower bound: the earliest day it can be ready if every day from today has meals and a weighing. */
       readyOn: string;
     }
@@ -61,6 +78,11 @@ const shortfall = (
     daysBetween(inWindow[0]!, inWindow.at(-1)!) >= MIN_SPREAD_DAYS;
   return {
     enough,
+    mealDays,
+    weighings: inWindow.length,
+    tooClose:
+      inWindow.length > 0 &&
+      daysBetween(inWindow[0]!, inWindow.at(-1)!) < MIN_SPREAD_DAYS,
     mealDaysNeeded: Math.max(0, MIN_MEAL_DAYS - mealDays),
     weighingsNeeded: Math.max(0, MIN_WEIGHINGS - inWindow.length),
   };
@@ -97,8 +119,11 @@ export const actualExpenditure = (
     }
     return {
       status: 'insufficient',
+      mealDays: now.mealDays,
       mealDaysNeeded: now.mealDaysNeeded,
+      weighings: now.weighings,
       weighingsNeeded: now.weighingsNeeded,
+      tooClose: now.tooClose,
       readyOn,
     };
   }
@@ -117,7 +142,16 @@ export const actualExpenditure = (
   const kcal = round10(avgKcal - perDay * KCAL_PER_KG);
   if (kcal < PLAUSIBLE.min || kcal > PLAUSIBLE.max)
     return { status: 'implausible', kcal };
-  return { status: 'ok', kcal, avgKcal, trendChangeKg, from, to };
+  return {
+    status: 'ok',
+    kcal,
+    avgKcal,
+    mealDays: now.mealDays,
+    trendChangeKg,
+    trendKg: trend.at(-1)!,
+    from,
+    to,
+  };
 };
 
 export interface NormSuggestion {

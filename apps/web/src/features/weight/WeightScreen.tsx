@@ -1,14 +1,21 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react';
 import { CircleAlert, CloudOff, Plus, Weight } from 'lucide-react';
 import {
+  addDays,
+  ageYears,
+  EXPENDITURE_RULES,
   trendChange,
   weightTrend,
+  type DayTotals,
   type ProfileResponse,
   type Units,
 } from '@oct/shared';
 import { useSession } from '../../app/SessionContext';
 import {
   useDb,
+  useDrinkEntries,
+  useNorm,
+  usePeriod,
   useProfile,
   useSettings,
   useWeighings,
@@ -24,6 +31,8 @@ import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useToast } from '../../ui/Toast/Toast';
 import { useToday } from '../diary/useToday';
 import { saveProfile } from '../profile/ProfileScreen';
+import { periodDays } from '../week/period';
+import { BurnCard } from './BurnCard';
 import { NB, useWeightFormat } from './format';
 import { WeighInSheet } from './WeighInSheet';
 import { goalTarget, WeightGoal, type CardWeighing } from './WeightCard';
@@ -52,6 +61,10 @@ type Props = {
   onEdit: (date: string) => void;
   onSetGoal: () => void;
   onMaintain: () => Promise<void>;
+  /** Day totals for «Actual expenditure»; undefined while loading or not shown. */
+  days?: readonly DayTotals[];
+  /** Today's kcal norm, null without one; undefined while loading. */
+  normKcal?: number | null;
 };
 
 /** The weight screen (OCT-189 §3): summary, chart by period, every weighing by month. */
@@ -65,6 +78,8 @@ export function WeightView({
   onEdit,
   onSetGoal,
   onMaintain,
+  days,
+  normKcal,
 }: Props) {
   const { t } = useT();
   const f = useWeightFormat(units);
@@ -223,6 +238,23 @@ export function WeightView({
         />
       </section>
       <div className="weight-screen__add">{add}</div>
+      {days &&
+        normKcal !== undefined &&
+        // Not for minors, like the goal (ADR-0045 §4).
+        !(
+          profile.profile.birthDate !== null &&
+          ageYears(profile.profile.birthDate, today) < 18
+        ) && (
+          <BurnCard
+            today={today}
+            days={days}
+            weighings={weighings}
+            normKcal={normKcal}
+            units={units}
+            online={online}
+            onSetNorm={onSetGoal}
+          />
+        )}
       <WeightList
         weighings={weighings}
         units={units}
@@ -395,6 +427,15 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const units = settings?.units ?? user?.units ?? 'metric';
   const profile = useProfile();
   const weighings = useWeighings();
+  // The window for «Actual expenditure»; actualExpenditure picks its days from these.
+  const from = addDays(today, -EXPENDITURE_RULES.window);
+  const meals = usePeriod(from, today);
+  const drinks = useDrinkEntries(from, today);
+  const norm = useNorm(today);
+  const days = useMemo(
+    () => meals && drinks && periodDays(meals, from, today, drinks),
+    [meals, drinks, from, today],
+  );
   // undefined: closed; null: a new weighing; a date: that weighing.
   const [sheet, setSheet] = useState<string | null | undefined>();
 
@@ -409,6 +450,8 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         onAdd={() => setSheet(null)}
         onEdit={setSheet}
         onSetGoal={onSetGoal}
+        days={days}
+        normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         onMaintain={() =>
           profile
             ? saveProfile(db, {
