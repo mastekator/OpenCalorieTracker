@@ -415,8 +415,18 @@ export function DishSheet({
         )}
         {was !== undefined && (
           <div className="dish-sheet__swap tabular-nums" role="status">
-            <span>
-              {t('edit.dish.replaced', {
+            <span aria-hidden="true">
+              {struck(
+                t('edit.dish.replaced', {
+                  old: '\u0000',
+                  new: num(Math.round(shown.kcal)),
+                  w: w.text(grams ?? initial),
+                }),
+                num(Math.round(was)),
+              )}
+            </span>
+            <span className="dish-sheet__sr">
+              {t('edit.dish.replaced_sr', {
                 old: num(Math.round(was)),
                 new: num(Math.round(shown.kcal)),
                 w: w.text(grams ?? initial),
@@ -451,5 +461,17 @@ export function DishSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Strikes `value` through inside a translated sentence. */
+function struck(text: string, value: string) {
+  const [before, after] = text.split('\u0000');
+  return (
+    <>
+      {before}
+      <del>{value}</del>
+      {after}
+    </>
   );
 }

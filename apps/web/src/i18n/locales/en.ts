@@ -2237,6 +2237,8 @@ export const en = {
       },
       replaced:
         'Replaced from the database: {old} → {new}\u00a0kcal, same {w}.',
+      replaced_sr:
+        'Replaced from the database: was {old}, now {new}\u00a0kcal, same {w}.',
       undo: 'Undo',
       name: 'Name',
       name_hint: 'Changing the name doesn’t change calories or macros.',
@@ -2518,6 +2520,9 @@ export const en = {
     license_body:
       'GNU Affero General Public License v3.0: free and open source.',
     license_link: 'License',
+    license_agpl: 'AGPL v3.0 license',
+    license_odbl: 'ODbL license',
+    new_tab: '{name}, opens in a new tab',
     code: 'Source code',
     code_body: 'Report a problem or suggest a change on GitHub.',
     data: 'Product data',
