@@ -2,7 +2,7 @@ import {
   entryDay,
   uuid,
   type MealInput,
-  type MealItemInput,
+  type DishItemInput,
   type MealType,
 } from '@oct/shared';
 import type { Db } from '../../data/db';
@@ -11,7 +11,7 @@ import { THUMBS_CACHE, thumbUrl } from '../../data/thumbs';
 
 /** A new meal of one recipe portion eaten at `at`, as the edit screen builds it. */
 export function portionMeal(
-  item: MealItemInput,
+  item: DishItemInput,
   mealType: MealType,
   at: Date,
 ): MealInput {
@@ -55,7 +55,7 @@ export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
 /** «Log to dinner» from the recipe card or «Done!»: through the outbox, so it works offline. */
 export const logPortion = async (
   db: Db,
-  item: MealItemInput,
+  item: DishItemInput,
   when: { mealType: MealType; at: Date },
   photoId?: string | null,
 ) =>

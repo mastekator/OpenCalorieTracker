@@ -38,7 +38,7 @@ import {
   recipePortion,
   type Meal,
   type MealInput,
-  type MealItemInput,
+  type DishItemInput,
   type Recipe,
   type MealPatch,
   type DayChoice,
@@ -207,22 +207,24 @@ const localInput = (at: Date) =>
     .slice(0, 16);
 
 /** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
+// shortcut: a quick dish opens as a 0 g manual one that the API refuses; OCT-614 brings its own row.
 const savedRow = (item: Meal['items'][number]): Row => ({
   ...toRow(
     {
       name: item.name,
-      grams: item.grams,
-      ...unitOf(item.unit),
+      grams: item.grams ?? 0,
+      ...unitOf(item.unit ?? 'g'),
       kcal: item.kcal,
       proteinG: item.proteinG,
       fatG: item.fatG,
       carbsG: item.carbsG,
       confidence: item.confidence ?? undefined,
       ...(item.aiGrams != null && { aiGrams: item.aiGrams }),
-      ...(item.illustrationManual && { illustration: item.illustration }),
+      ...(item.illustrationManual &&
+        item.illustration !== 'quick' && { illustration: item.illustration }),
       ...(item.barcode && { barcode: item.barcode }),
     },
-    item.source,
+    item.source === 'quick' ? 'manual' : item.source,
   ),
   ...(item.recipeId && { recipeId: item.recipeId }),
   ...(item.foodId && { foodId: item.foodId }),
@@ -743,7 +745,7 @@ export function MealEditScreen({
     findHints(row.id, [row], LOOKUP_DELAY_MS);
   };
 
-  const addRecipe = (item: MealItemInput) => {
+  const addRecipe = (item: DishItemInput) => {
     setPortion(null);
     const { name, grams, kcal, proteinG, fatG, carbsG, recipeId } = item;
     const row: Row = {

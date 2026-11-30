@@ -5,7 +5,7 @@ import {
   matchIllustration,
   recipeTotals,
   servingG,
-  type MealItemInput,
+  type DishItemInput,
   type MealType,
   type Recipe,
   type Units,
@@ -87,7 +87,7 @@ type Props = {
   onDelete: () => Promise<void>;
   /** «Log to {meal}»: a new meal through the outbox, so it works offline. */
   onLog: (
-    item: MealItemInput,
+    item: DishItemInput,
     when: { mealType: MealType; at: Date },
   ) => Promise<void>;
 };

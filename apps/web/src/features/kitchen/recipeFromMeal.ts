@@ -3,7 +3,11 @@ import { unitOf } from '../../ui/weightUnits';
 import type { RecipeEditorState } from './RecipeEditor';
 
 type Source = Pick<Meal, 'mealType' | 'localDate'> & {
-  items: (Nutrients & { name: string; grams: number; unit?: DishUnit })[];
+  items: (Nutrients & {
+    name: string;
+    grams: number | null;
+    unit?: DishUnit | null;
+  })[];
 };
 
 const cut = (name: string) => name.trim().slice(0, 80);
@@ -13,13 +17,20 @@ const cut = (name: string) => name.trim().slice(0, 80);
  * the name is the dish with the most kcal; cut to the limits of `recipeInputSchema`.
  */
 export function recipeFromMeal(meal: Source): RecipeEditorState {
-  const top = meal.items.reduce((a, b) => (b.kcal > a.kcal ? b : a));
-  const ingredients: RecipeInput['ingredients'] = meal.items
+  // A quick dish has no amount to cook with (ADR-0044 §1).
+  const dishes = meal.items.flatMap((i) =>
+    i.grams === null ? [] : [{ ...i, grams: i.grams }],
+  );
+  const top = dishes.reduce<(typeof dishes)[number] | undefined>(
+    (a, b) => (a && a.kcal >= b.kcal ? a : b),
+    undefined,
+  );
+  const ingredients: RecipeInput['ingredients'] = dishes
     .slice(0, 50)
     .map((i) => ({
       name: cut(i.name),
       grams: Math.min(i.grams, 5000),
-      ...unitOf(i.unit),
+      ...unitOf(i.unit ?? undefined),
       kcal: i.kcal,
       proteinG: i.proteinG,
       fatG: i.fatG,
@@ -28,7 +39,7 @@ export function recipeFromMeal(meal: Source): RecipeEditorState {
     }));
   return {
     draft: {
-      name: cut(top.name),
+      name: cut(top?.name ?? ''),
       cookedG: null,
       servings: null,
       note: null,

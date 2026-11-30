@@ -758,6 +758,58 @@ describe('meals', () => {
     ).toBe(400);
   });
 
+  it('saves and edits quick dishes among ordinary ones (ADR-0044 §1)', async () => {
+    const t = await setup();
+    const quick = { source: 'quick' as const, name: 'Snack', kcal: 300 };
+    const res = await t.call(
+      t.cookie,
+      'POST',
+      '/meals',
+      input({ items: [input().items[1]!, quick] }),
+    );
+    expect(res.status).toBe(201);
+    const meal = (await res.json()) as Meal;
+    expect(meal.kcal).toBe(302);
+    expect(meal.items[1]).toEqual({
+      name: 'Snack',
+      grams: null,
+      unit: null,
+      kcal: 300,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      source: 'quick',
+      aiProvider: null,
+      aiModel: null,
+      confidence: null,
+      aiGrams: null,
+      recipeId: null,
+      barcode: null,
+      foodId: null,
+      illustration: 'quick',
+      illustrationManual: false,
+    });
+    expect(
+      t.db
+        .prepare("SELECT name_key FROM meal_items WHERE source = 'quick'")
+        .pluck()
+        .get(),
+    ).toBe('');
+
+    const edit = (items: unknown[]) =>
+      t.call(t.cookie, 'PATCH', `/meals/${meal.id}`, { items });
+    const patched = await edit([{ source: 'quick', kcal: 120, proteinG: 5 }]);
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toMatchObject({
+      kcal: 120,
+      items: [{ name: '', grams: null, proteinG: 5, source: 'quick' }],
+    });
+    expect((await edit([{ ...quick, grams: 100 }])).status).toBe(400);
+    expect((await edit([{ ...quick, barcode: '4006381333931' }])).status).toBe(
+      400,
+    );
+  });
+
   it('applies an edit on the current editRev and refuses a stale one with 409 (ADR-0022 §2)', async () => {
     const t = await setup();
     const created = (await (
@@ -1114,6 +1166,15 @@ describe('previous dishes', () => {
       },
       null,
     ]);
+  });
+
+  it('never offers a quick dish (ADR-0044 §1)', async () => {
+    const t = await setup();
+    await t.call(t.cookie, 'POST', '/meals', {
+      ...input(),
+      items: [{ source: 'quick', name: 'Борщ', kcal: 250 }],
+    });
+    expect((await ask(t, t.cookie, [{ name: 'Борщ' }])).body).toEqual([null]);
   });
 
   it('skips a newer dish with a different density for an older similar one', async () => {

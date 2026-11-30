@@ -94,7 +94,7 @@ export function ConflictSheet({
       ),
   });
   const amount = (d: Dish) =>
-    `${w.as(d.unit ?? 'g').text(d.grams)} · ${t('meal.kcal', { n: num(d.kcal) })}`;
+    `${d.grams === null ? '' : `${w.as(d.unit ?? 'g').text(d.grams)} · `}${t('meal.kcal', { n: num(d.kcal) })}`;
   const dish = (key: string, x: Dish | null, other: Dish | null): VersionRow =>
     x
       ? {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Info, X } from 'lucide-react';
 import {
   per100,
-  type DishSource,
+  type DishItemInput,
   type DishUnit,
   type Nutrients,
   type Product,
@@ -21,7 +21,7 @@ import './ManualDishSheet.css';
 export type Swap = Nutrients & {
   name: string;
   unit: DishUnit;
-  source: DishSource;
+  source: DishItemInput['source'];
   foodId?: string;
   barcode?: string;
   recipeId?: number;

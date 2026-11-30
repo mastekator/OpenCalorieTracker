@@ -10,7 +10,7 @@ import {
   oneDecimal,
   packPrefsSchema,
   type IngredientSource,
-  type MealItemInput,
+  type DishItemInput,
 } from '../meals.js';
 import { fromPer100, type Nutrients } from '../nutrition.js';
 import { unitSchema, type DishUnit } from '../units.js';
@@ -181,7 +181,7 @@ export const servingG = (r: Calc) =>
 export const recipePortion = (
   r: Calc & Pick<Recipe, 'id' | 'name'>,
   grams: number,
-): MealItemInput => ({
+): DishItemInput => ({
   name: r.name,
   grams,
   ...fromPer100(per100(r), grams),

@@ -97,13 +97,15 @@ export function mealStore({
       .pluck();
     items.forEach((i, pos) => {
       const isAi = i.source === 'ai';
+      // A quick dish has no amount and is never matched by name (ADR-0044 §1).
+      const d = i.source === 'quick' ? undefined : i;
       insert.run(
         mealId,
         pos,
         i.name,
-        nameKey(i.name),
-        i.grams,
-        i.unit ?? 'g',
+        d ? nameKey(i.name) : '',
+        d?.grams ?? null,
+        d ? (d.unit ?? 'g') : null,
         i.kcal,
         i.proteinG,
         i.fatG,
@@ -111,16 +113,16 @@ export function mealStore({
         i.source,
         isAi ? (by?.provider ?? null) : null,
         isAi ? (by?.model ?? null) : null,
-        i.confidence ?? null,
-        i.aiGrams ?? null,
-        i.illustration ?? null,
-        i.recipeId === undefined
+        d?.confidence ?? null,
+        d?.aiGrams ?? null,
+        d?.illustration ?? null,
+        d?.recipeId === undefined
           ? null
-          : ((ownRecipe.get(i.recipeId, userId) as number | undefined) ?? null),
-        i.barcode ?? null,
-        i.foodId ?? null,
+          : ((ownRecipe.get(d.recipeId, userId) as number | undefined) ?? null),
+        d?.barcode ?? null,
+        d?.foodId ?? null,
       );
-      remember(userId, i, now);
+      if (d) remember(userId, d, now);
     });
     const recognized = items.some((i) => i.source === 'ai');
     // `recognized` is sticky (ADR-0032 §2): rewriting the dishes by hand never clears it.
@@ -389,7 +391,7 @@ export function mealRoutes(deps: AppDeps) {
              i.fat_g AS fatG, i.carbs_g AS carbsG, i.name,
              COALESCE(i.illustration, c.illustration) AS illustration
            FROM meal_items i JOIN meals m ON m.id = i.meal_id ${CHOICE_JOIN}
-           WHERE m.user_id = ? AND i.name_key = ? AND m.eaten_at >= ?
+           WHERE m.user_id = ? AND i.name_key = ? AND m.eaten_at >= ? AND i.source <> 'quick'
            ORDER BY m.eaten_at DESC, m.id DESC, i.position`,
         );
         const since = Date.now() - HISTORY_DAYS * DAY_MS;
