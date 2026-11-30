@@ -27,6 +27,10 @@ export const InFrameDark: Story = {
   args: { framed: true },
   globals: { ...frame, ...dark },
 };
+// Wide screens keep the long line; phones (≤ 430px) get the short one.
+const desktop = { viewport: { value: 'desktop' } };
+export const Desktop: Story = { globals: desktop };
+export const DesktopDark: Story = { globals: { ...desktop, ...dark } };
 export const NoStore: Story = { args: { noStore: true } };
 export const NoStoreDark: Story = { args: { noStore: true }, globals: dark };
 

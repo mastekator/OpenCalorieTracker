@@ -57,7 +57,17 @@ export function DemoBar({ framed, noStore, siteUrl, onReset }: Props) {
         )}
         <div className="demo-bar__txt">
           <span className="demo-bar__tag">{t('demo.tag')}</span>
-          <span className="demo-bar__sub">{t('demo.sub')}</span>
+          {/* The warning says the opposite: no «stays in this browser» with it. */}
+          {!noStore && (
+            <>
+              <span className="demo-bar__sub demo-bar__sub--long">
+                {t('demo.sub')}
+              </span>
+              <span className="demo-bar__sub demo-bar__sub--short">
+                {t('demo.sub_short')}
+              </span>
+            </>
+          )}
         </div>
         <button
           type="button"

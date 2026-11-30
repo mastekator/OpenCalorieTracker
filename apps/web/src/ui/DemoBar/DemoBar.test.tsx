@@ -55,9 +55,26 @@ it('Reset asks first, then resets', async () => {
   expect(onReset).toHaveBeenCalledOnce();
 });
 
-it('no IndexedDB: the strip says the data goes with the tab', async () => {
+it('no IndexedDB: the strip says the data goes with the tab, no «stays in this browser»', async () => {
   bar({ noStore: true });
   expect((await screen.findByRole('status')).textContent).toMatch(
     /doesn’t keep demo data/,
   );
+  expect(document.querySelector('.demo-bar__sub')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
+});
+
+it('the long line for wide screens, the short one for phones (CSS picks)', async () => {
+  bar();
+  await screen.findByText('Data stays in this browser');
+  expect(
+    screen
+      .getByText('Data stays in this browser')
+      .classList.contains('demo-bar__sub--long'),
+  ).toBe(true);
+  expect(
+    screen
+      .getByText('Stays in this browser')
+      .classList.contains('demo-bar__sub--short'),
+  ).toBe(true);
 });

@@ -47,6 +47,23 @@
   white-space: nowrap;
 }
 
+.demo-bar__sub--short {
+  display: none;
+}
+
+/* Phones: the long line does not fit next to the buttons; the short one wraps rather than clips at 360. */
+@media (max-width: 430px) {
+  .demo-bar__sub--long {
+    display: none;
+  }
+
+  .demo-bar__sub--short {
+    display: block;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
 .demo-bar__btn {
   display: inline-flex;
   flex: none;

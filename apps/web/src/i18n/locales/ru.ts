@@ -3540,6 +3540,7 @@ const ru: DeepPartial<typeof en> = {
   demo: {
     tag: 'Демо',
     sub: 'Данные остаются в этом браузере',
+    sub_short: 'Только в этом браузере',
     back: 'Назад на сайт',
     reset: 'Сбросить',
     install: 'Установить',
