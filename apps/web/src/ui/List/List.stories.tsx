@@ -1,8 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Globe, KeyRound, LogOut, Mail, Moon, Plus, Users } from 'lucide-react';
+import {
+  CalendarPlus,
+  Globe,
+  KeyRound,
+  LogOut,
+  Mail,
+  Moon,
+  Plus,
+  Users,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
+import { Button } from '../Button/Button';
 import {
   IntegrationStatus,
   type IntegrationState,
@@ -193,6 +203,31 @@ export const Current: Story = {
   ),
 };
 export const CurrentDark: Story = { ...Current, globals: { theme: 'dark' } };
+/** action: a small plain button at the title's end, e.g. «Copy day» over the meals (OCT-592 5.1). */
+export const TitleAction: Story = {
+  render: () => (
+    <List
+      title="4 meals"
+      action={
+        <Button variant="plain" small onClick={noop}>
+          <CalendarPlus aria-hidden="true" />
+          Copy day
+        </Button>
+      }
+    >
+      <ListRow onClick={noop} value="520 kcal">
+        Breakfast
+      </ListRow>
+      <ListRow onClick={noop} value="480 kcal">
+        Lunch
+      </ListRow>
+    </List>
+  ),
+};
+export const TitleActionDark: Story = {
+  ...TitleAction,
+  globals: { theme: 'dark' },
+};
 /** The card's footer: the state on the left, a danger «Turn off» at the end; a long state wraps (OCT-187 1.2). */
 export const ActionFooter: Story = {
   render: function Render() {

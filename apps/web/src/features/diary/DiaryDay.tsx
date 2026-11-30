@@ -17,6 +17,7 @@ import { MacroStat } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
+import { CopyDayButton } from '../meals/CopyDay';
 import { DrinksMealRow, kcalDrinks } from '../water/DrinksMealRow';
 import { useVolume } from '../water/format';
 import { DayPager } from './DayPager';
@@ -43,6 +44,8 @@ type Props = {
   units?: Units;
   /** clientId of a meal just copied here: its row flashes once. */
   highlight?: string;
+  /** Opens «Copy day»; the button shows only with meals. */
+  onCopyDay?: () => void;
 };
 
 const MACROS = [
@@ -65,6 +68,7 @@ export function DiaryDay({
   water,
   units = 'metric',
   highlight,
+  onCopyDay,
 }: Props) {
   const { t } = useT();
   // A swipe on a meal row deletes it, not turns the day.
@@ -110,6 +114,10 @@ export function DiaryDay({
                   meals.length
                     ? t('diary.count', { count: meals.length })
                     : t('today.meals')
+                }
+                action={
+                  meals.length > 0 &&
+                  onCopyDay && <CopyDayButton onClick={onCopyDay} />
                 }
               >
                 {withDrinks(

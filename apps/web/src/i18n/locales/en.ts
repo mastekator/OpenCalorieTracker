@@ -2422,6 +2422,7 @@ export const en = {
     next: 'Next day',
     pick: '{day} — choose a date',
     count: { one: '{count} meal', other: '{count} meals' },
+    copy_day: 'Copy day',
     left: '{n} left',
     over: '{n} over',
     add_here: 'Add an entry for this day',
@@ -2588,6 +2589,19 @@ export const en = {
     undo: 'Undo',
     undone: 'Copy undone',
     error: 'Couldn’t copy. Try again.',
+    day_add:
+      'This day already has {kcal} — it will be {total}. Dishes are added to the same meals; nothing is replaced.',
+    day_empty: 'Dishes go into the same meals.',
+    day_skip:
+      'Water, supplements, weight and steps aren’t copied. Nor are photos.',
+    day_btn: {
+      one: 'Copy {count} meal to {date}',
+      other: 'Copy {count} meals to {date}',
+    },
+    day_done: {
+      one: '{count} meal copied to {date}',
+      other: '{count} meals copied to {date}',
+    },
   },
   week: {
     mode: { label: 'Period', week: 'Week', month: 'Month' },

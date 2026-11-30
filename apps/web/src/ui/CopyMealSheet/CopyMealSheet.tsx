@@ -1,8 +1,9 @@
-import { addDays, type Meal, type MealType } from '@oct/shared';
+import type { Meal, MealType } from '@oct/shared';
 import { useId, useRef, useState } from 'react';
-import { Calendar, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
+import { DayGrid } from './DayGrid';
 import { MealTypeSegment } from '../MealTypeSegment/MealTypeSegment';
 import { Sheet } from '../Sheet/Sheet';
 import './CopyMealSheet.css';
@@ -21,8 +22,6 @@ type Props = {
   onCopy: (mealType: MealType) => Promise<void>;
   onClose: () => void;
 };
-
-const TILES = 5; // today, yesterday and three days before; then «Other day»
 
 /** «Copy to…» of a meal (OCT-592 4.2–4.3): the day, the meal type, and whether it joins a meal there. */
 export function CopyMealSheet({ open, meal, onClose, ...rest }: Props) {
@@ -59,8 +58,6 @@ function Body({
     new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
       new Date(`${day}T00:00:00Z`),
     );
-  const days = Array.from({ length: TILES }, (_, i) => addDays(today, -i));
-  const other = !days.includes(date);
   const typeName = t(`meal.type.${mealType}`).toLowerCase();
 
   const copy = async () => {
@@ -97,59 +94,12 @@ function Body({
       <p className="copy-meal__label" id={dayLabel}>
         {t('copy.which_day')}
       </p>
-      <div className="copy-meal__days" role="group" aria-labelledby={dayLabel}>
-        {days.map((day, i) => {
-          const label =
-            i === 0
-              ? t('day.today')
-              : i === 1
-                ? t('day.yesterday')
-                : format(day, { weekday: 'long' });
-          const sub =
-            i < 2
-              ? format(day, { weekday: 'short', day: 'numeric' })
-              : format(day, { day: 'numeric' });
-          return (
-            <button
-              key={day}
-              type="button"
-              className="copy-meal__day"
-              aria-pressed={day === date}
-              onClick={() => onDate(day)}
-            >
-              <span className="copy-meal__day-name">{label}</span>
-              <small>{sub}</small>
-            </button>
-          );
-        })}
-        <label className="copy-meal__day" data-pressed={other}>
-          <Calendar aria-hidden="true" />
-          <small>
-            {other
-              ? format(date, { day: 'numeric', month: 'short' })
-              : t('copy.other_day')}
-          </small>
-          <input
-            type="date"
-            className="copy-meal__input"
-            aria-label={t('copy.other_day')}
-            value={date}
-            max={today}
-            onClick={(event) => {
-              // Desktop browsers open the picker only from its icon.
-              try {
-                event.currentTarget.showPicker();
-              } catch {
-                // Not supported or not allowed: the field still takes typing.
-              }
-            }}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (value) onDate(value > today ? today : value);
-            }}
-          />
-        </label>
-      </div>
+      <DayGrid
+        today={today}
+        date={date}
+        onDate={onDate}
+        labelledBy={dayLabel}
+      />
 
       <p className="copy-meal__label">{t('copy.which_meal')}</p>
       <MealTypeSegment value={mealType} onChange={setMealType} />

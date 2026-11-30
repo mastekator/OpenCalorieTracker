@@ -5,6 +5,19 @@ import { List, ListRow } from './List';
 
 afterEach(cleanup);
 
+describe('List', () => {
+  it('puts the action next to the title', () => {
+    render(
+      <List title="Meals" action={<button type="button">Copy day</button>}>
+        <ListRow>Breakfast</ListRow>
+      </List>,
+    );
+    const head = screen.getByRole('heading', { name: 'Meals' }).parentElement!;
+    expect(head.className).toBe('list__head');
+    expect(head.querySelector('button')?.textContent).toBe('Copy day');
+  });
+});
+
 describe('ListRow', () => {
   it('is a button with onClick, a link with href, plain text otherwise', () => {
     render(

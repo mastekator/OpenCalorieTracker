@@ -17,6 +17,7 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { useCapture } from '../meals/CaptureContext';
 import { diaryDay, localToday } from './day';
+import { CopyDay } from '../meals/CopyDay';
 import { DiaryDay } from './DiaryDay';
 import { mealPath, type TodayState } from './TodayScreen';
 import { useUndoDelete } from './undoDelete';
@@ -48,6 +49,8 @@ function Diary({ date, today }: { date: string; today: string }) {
   const profile = useProfile();
   const goals = useWaterGoals();
   const [sheet, setSheet] = useState(false);
+  const [copyDay, setCopyDay] = useState(false);
+  const shown = meals?.filter((m) => !hidden.has(m.clientId));
   // As on Today: read once, so a reload doesn't flash again.
   const [highlight] = useState(
     () => (history.state as TodayState | null)?.saved,
@@ -68,11 +71,8 @@ function Diary({ date, today }: { date: string; today: string }) {
         date={date}
         today={today}
         // The norm waits with the meals, so the total doesn't jump from «eaten» to «left».
-        meals={
-          norm === undefined || drinks === undefined
-            ? undefined
-            : meals?.filter((m) => !hidden.has(m.clientId))
-        }
+        meals={norm === undefined || drinks === undefined ? undefined : shown}
+        onCopyDay={() => setCopyDay(true)}
         drinks={drinks}
         norm={norm ?? null}
         onDate={(next) => navigate(`/diary/${next}`, { replace: true })}
@@ -101,6 +101,14 @@ function Diary({ date, today }: { date: string; today: string }) {
               deleteDrinkEntry(db, e.clientId),
             )
           }
+        />
+      )}
+      {shown && (
+        <CopyDay
+          date={date}
+          meals={shown}
+          open={copyDay}
+          onClose={() => setCopyDay(false)}
         />
       )}
     </>
