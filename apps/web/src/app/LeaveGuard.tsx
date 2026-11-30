@@ -58,7 +58,10 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
   const text = leaveText();
   return (
     // BASE_URL has a trailing slash, wouter's base must not ('/' → '').
-    <Router base={import.meta.env.BASE_URL.replace(/\/$/, '')} aroundNav={aroundNav}>
+    <Router
+      base={import.meta.env.BASE_URL.replace(/\/$/, '')}
+      aroundNav={aroundNav}
+    >
       {children}
       <ConfirmDialog
         open={go !== null}

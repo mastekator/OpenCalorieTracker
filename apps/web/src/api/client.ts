@@ -1,6 +1,5 @@
 import { API_VERSION, aiSourceSchema, type ErrorCode } from '@oct/shared';
 import type { z } from 'zod';
-import { DEMO } from '../demo/flag';
 
 /**
  * Server codes plus client-only ones: `network` — the request never reached the server;
@@ -72,7 +71,8 @@ export async function api<T>(
   schema: z.ZodType<T>,
   { method = 'GET', body, signal }: Options = {},
 ): Promise<T> {
-  if (DEMO) {
+  // Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.
+  if (import.meta.env.MODE === 'demo') {
     const { demoApi } = await import('../demo/server');
     return demoApi(path, schema, { method, body });
   }
