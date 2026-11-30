@@ -7,6 +7,10 @@ import type { z } from 'zod';
  */
 export type ClientErrorCode = ErrorCode | 'network' | 'demo_unavailable';
 
+/** The demo has no answer: its sheet already says so, the screen shows no error of its own. */
+export const isDemoOff = (err: unknown) =>
+  err instanceof ApiError && err.code === 'demo_unavailable';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

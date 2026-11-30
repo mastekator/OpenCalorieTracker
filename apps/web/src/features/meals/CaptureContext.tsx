@@ -14,8 +14,17 @@ import { api, ApiError } from '../../api/client';
 import { useUserId } from '../../app/SessionContext';
 import { readConsents } from '../../data/aiConsents';
 import { readDeviceAi, useDeviceAi } from '../../data/deviceAi';
+import { DEMO } from '../../demo/flag';
+import { demoPhotoUrl } from '../../demo/photos';
+import {
+  SAMPLES,
+  sampleFileName,
+  sampleOf,
+  type SampleId,
+} from '../../demo/samples';
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
+import { DemoSamplePicker } from '../../ui/DemoSamplePicker/DemoSamplePicker';
 import { DropOverlay } from '../../ui/DropOverlay/DropOverlay';
 import { CaptureMenu } from './CaptureMenu';
 import { ImageDecodeError, prepareImage } from './prepareImage';
@@ -89,6 +98,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<'open' | 'camera' | null>(null);
   const [menu, setMenu] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // The demo's camera and library: a sample photo or the user's own (ADR-0043 §3).
+  const [samples, setSamples] = useState(false);
 
   // A second drop / paste / retry while one photo is in flight is ignored.
   const run = async (job: () => Promise<void>) => {
@@ -178,8 +189,12 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         if (current(url)) backOut();
         return;
       }
+      // The demo server knows a sample by its file name, which re-encoding drops.
+      const sample = DEMO && sampleOf(file);
+      if (sample)
+        blob = new File([blob], sampleFileName(sample.id), { type: blob.type });
       blobRef.current = blob;
-      const manual = withoutAi();
+      const manual = DEMO && !sample ? 'demo' : withoutAi();
       if (manual) {
         // Manual entry with the photo: it is queued with the meal, never recognized (ADR-0031 §6).
         if (!current(url)) return;
@@ -223,8 +238,10 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     return q ? `${path}?${q}` : path;
   };
 
-  const pick = () => pickInput.current?.click();
+  const pickFile = () => pickInput.current?.click();
+  const pick = () => (DEMO ? setSamples(true) : pickFile());
   const camera = () => {
+    if (DEMO) return setSamples(true);
     // shortcut: <input capture> reports no permission denial; only a thrown error shows E-1.3.
     try {
       cameraInput.current?.click();
@@ -233,6 +250,22 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     }
   };
   const manual = () => navigate(flowPath());
+  const startSample = async (id: SampleId) => {
+    setSamples(false);
+    const sample = SAMPLES.find((s) => s.id === id)!;
+    try {
+      const res = await fetch(demoPhotoUrl(`sample:${sample.file}`));
+      if (!res.ok) throw new Error(String(res.status));
+      void start(
+        new File([await res.blob()], sampleFileName(id), {
+          type: 'image/jpeg',
+        }),
+      );
+    } catch {
+      // A file of the build that did not load: as a photo that cannot be opened.
+      setDialog('open');
+    }
+  };
 
   const onPicked = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -367,6 +400,21 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         onCancel={() => setDialog(null)}
       />
       <DropOverlay open={dragging} />
+      {DEMO && (
+        <DemoSamplePicker
+          open={samples}
+          samples={SAMPLES.map((s) => ({
+            id: s.id,
+            src: demoPhotoUrl(`sample:${s.file}`),
+          }))}
+          onSample={(id) => void startSample(id)}
+          onOwn={() => {
+            setSamples(false);
+            pickFile();
+          }}
+          onClose={() => setSamples(false)}
+        />
+      )}
     </CaptureContext>
   );
 }

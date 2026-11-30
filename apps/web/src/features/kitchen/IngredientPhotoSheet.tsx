@@ -15,7 +15,7 @@ import {
   type RecognizedIngredient,
   type Units,
 } from '@oct/shared';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
 import { type Pack, useAmountText } from '../../ui/AmountPicker/AmountPicker';
 import { Banner } from '../../ui/Banner/Banner';
@@ -165,6 +165,7 @@ export function IngredientPhotoSheet({
       if (signal.aborted) return;
       if (!(err instanceof ApiError || err instanceof ImageDecodeError))
         throw err;
+      if (isDemoOff(err)) return onClose();
       settle('error');
     }
   };

@@ -26,7 +26,7 @@ import {
   type Units,
   type AiSource,
 } from '@oct/shared';
-import { aiSourceOf, api, ApiError } from '../../api/client';
+import { aiSourceOf, api, ApiError, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
 import {
   AgentMessage,
@@ -124,6 +124,8 @@ export function AgentChat({
   const withConsent = useAiConsent();
   const endRef = useRef<HTMLDivElement>(null);
 
+  const close = useRef(onClose);
+  close.current = onClose;
   const take = (r: AgentResponse) => {
     setState(r.state);
     setDraft(r.draft.profile);
@@ -136,7 +138,11 @@ export function AgentChat({
           take(r);
           return r.messages;
         },
-        () => null,
+        (err: unknown) => {
+          // The demo's sheet offers the form: no empty chat behind it.
+          if (isDemoOff(err)) close.current();
+          return null;
+        },
       ),
     [],
   );

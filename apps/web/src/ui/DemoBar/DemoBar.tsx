@@ -15,6 +15,30 @@ type Props = {
   onReset: () => void;
 };
 
+/** «Get your own»: inside the site's frame the site handles it, else its install section. */
+export function DemoInstall({
+  framed,
+  siteUrl,
+  className,
+}: Pick<Props, 'framed' | 'siteUrl'> & { className: string }) {
+  const { t } = useT();
+  return framed ? (
+    <button
+      type="button"
+      className={className}
+      onClick={() =>
+        window.parent.postMessage({ type: 'oct-demo:install' }, location.origin)
+      }
+    >
+      {t('demo.install')}
+    </button>
+  ) : (
+    <a className={className} href={`${siteUrl}#install`}>
+      {t('demo.install')}
+    </a>
+  );
+}
+
 /** The demo's top bar (design OCT-204, Demo states): away from the camera zone at the bottom. */
 export function DemoBar({ framed, noStore, siteUrl, onReset }: Props) {
   const { t } = useT();
@@ -42,27 +66,11 @@ export function DemoBar({ framed, noStore, siteUrl, onReset }: Props) {
         >
           {t('demo.reset')}
         </button>
-        {framed ? (
-          <button
-            type="button"
-            className="demo-bar__btn demo-bar__btn--fill"
-            onClick={() =>
-              window.parent.postMessage(
-                { type: 'oct-demo:install' },
-                location.origin,
-              )
-            }
-          >
-            {t('demo.install')}
-          </button>
-        ) : (
-          <a
-            className="demo-bar__btn demo-bar__btn--fill"
-            href={`${siteUrl}#install`}
-          >
-            {t('demo.install')}
-          </a>
-        )}
+        <DemoInstall
+          framed={framed}
+          siteUrl={siteUrl}
+          className="demo-bar__btn demo-bar__btn--fill"
+        />
       </header>
       {noStore && (
         <div className="demo-bar__warn" role="status">

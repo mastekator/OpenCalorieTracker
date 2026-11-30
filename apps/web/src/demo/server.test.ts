@@ -12,7 +12,9 @@ import {
   noStore,
   resetDemo,
   SERVER_DB,
+  UNAVAILABLE_EVENT,
 } from './server';
+import { sampleFileName } from './samples';
 
 const any = z.unknown();
 const sync = (since: number) =>
@@ -303,6 +305,53 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     await reopen();
     expect(demoPhotoUrl(photoId)).toBe('blob:demo/1');
     expect(demoPhotoUrl('sample:oatmeal.jpg')).toBe('/demo/oatmeal.jpg');
+  });
+});
+
+describe('demoApi: sample photos and the unavailable sheet (OCT-608)', () => {
+  const upload = async (body: Blob) =>
+    (
+      (await demoApi('/api/photos', any, { method: 'POST', body })) as {
+        photoId: string;
+      }
+    ).photoId;
+  const post = (path: string) => demoApi(path, any, { method: 'POST' });
+
+  it('a sample is recognized from its prepared answer, in the user language', async () => {
+    URL.createObjectURL = () => 'blob:demo/1';
+    const id = await upload(new File(['jpeg'], sampleFileName('breakfast')));
+    const started = Date.now();
+    const answer = (await post(`/api/photos/${id}/recognize`)) as {
+      dishes: { name: string }[];
+    };
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1400);
+    expect(answer.dishes.map((d) => d.name)).toEqual([
+      'Fried eggs',
+      'Toast with peanut butter',
+    ]);
+    expect(await post(`/api/photos/${id}/barcodes`)).toEqual({ codes: [] });
+  });
+
+  it('the user own photo is not recognized; a label or ingredients are not in the demo', async () => {
+    URL.createObjectURL = () => 'blob:demo/1';
+    const id = await upload(new File(['jpeg'], 'IMG_0001.jpg'));
+    await expect(post(`/api/photos/${id}/recognize`)).rejects.toMatchObject({
+      code: 'ai_not_configured',
+    });
+    await expect(
+      post(`/api/photos/${id}/recognize?mode=ingredients`),
+    ).rejects.toMatchObject({ code: 'demo_unavailable' });
+  });
+
+  it('tells the sheet about an action the user took, not a background read', async () => {
+    const seen: string[] = [];
+    const listen = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    window.addEventListener(UNAVAILABLE_EVENT, listen);
+    await post('/api/ai/refine').catch(() => {});
+    await demoApi('/api/norm-agent', any, {}).catch(() => {});
+    await demoApi('/api/tokens', any, {}).catch(() => {});
+    window.removeEventListener(UNAVAILABLE_EVENT, listen);
+    expect(seen).toEqual(['/api/ai/refine', '/api/norm-agent']);
   });
 });
 

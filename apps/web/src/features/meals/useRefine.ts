@@ -10,6 +10,7 @@ import {
   aiSourceOf,
   api,
   ApiError,
+  isDemoOff,
   type ClientErrorCode,
 } from '../../api/client';
 import { SLOW_MS, TIMEOUT_MS, whenBack } from './RecognitionScreen';
@@ -99,6 +100,10 @@ export function useRefine<S>() {
       // Not an error to show: the screen says so under the field instead.
       if (err instanceof ApiError && err.code === 'refine_limit_reached') {
         setLeft(0);
+        setState(IDLE);
+        return null;
+      }
+      if (isDemoOff(err)) {
         setState(IDLE);
         return null;
       }
