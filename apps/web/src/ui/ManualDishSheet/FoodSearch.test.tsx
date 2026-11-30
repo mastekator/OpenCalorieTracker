@@ -80,6 +80,16 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     expect(screen.getByText(/Start typing/)).toBeTruthy();
   });
 
+  it('our own clear button empties the field and keeps the focus there', async () => {
+    const { search } = await setup();
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    search('buckw');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const box = screen.getByRole('searchbox') as HTMLInputElement;
+    expect(box.value).toBe('');
+    expect(document.activeElement).toBe(box);
+  });
+
   it('a database food → 100 g by default → a dish with its foodId and values', async () => {
     const { onAdd, search } = await setup({
       foods: async () => answer(food('1', 'Buckwheat, boiled')),

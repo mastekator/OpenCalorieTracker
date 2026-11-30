@@ -1366,6 +1366,7 @@ export const en = {
     search: {
       label: 'Name · or search the database',
       ph: 'Buckwheat, apple, cottage cheese…',
+      clear: 'Clear',
       hint: 'Start typing — we’ll look in your dishes and in the product database.',
       earlier: 'Earlier',
       base: 'Product database',

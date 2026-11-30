@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ChefHat } from 'lucide-react';
+import { ChefHat, X } from 'lucide-react';
 import {
   amountGrams,
   defaultAmount,
@@ -412,7 +412,8 @@ export function ManualDishSheet({
   const recipeList = found.length > 0 && (
     <List
       title={t(name ? 'manual_dish.recipes' : 'manual_dish.recipes_recent')}
-      footer={name ? undefined : t('manual_dish.recipes_footer')}
+      // The search hint already says it (OCT-587 1.1).
+      footer={name || searching ? undefined : t('manual_dish.recipes_footer')}
     >
       {found.map((r) => (
         <ListRow
@@ -457,6 +458,21 @@ export function ManualDishSheet({
             type="search"
             maxLength={80}
             placeholder={t('manual_dish.search.ph')}
+            action={
+              text.name && (
+                <button
+                  type="button"
+                  className="field__action"
+                  aria-label={t('manual_dish.search.clear')}
+                  onClick={() => {
+                    setText((s) => ({ ...s, name: '' }));
+                    refs.current.name?.focus();
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )
+            }
           />
           {/* Recent recipes before typing, as before the search (OCT-160 3.4). */}
           {!name && recipeList}
