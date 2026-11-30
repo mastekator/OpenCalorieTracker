@@ -74,6 +74,10 @@ export const accountSettingsSchema = z.object({
   hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
   /** Streaks and awards (ADR-0032 §3); null = the default by age, see `streaksOn`. Absent in settings stored by older clients. */
   streaksEnabled: z.boolean().nullable().optional(),
+  /** Norm suggestions from the actual expenditure (ADR-0045 §2); null = on. Absent in settings stored by older clients. */
+  normSuggestEnabled: z.boolean().nullable().optional(),
+  /** "Not now" on the norm suggestion: no suggestion until this day. Absent in settings stored by older clients. */
+  normSnoozedUntil: z.iso.date().nullable().optional(),
 });
 export type AccountSettings = z.infer<typeof accountSettingsSchema>;
 
@@ -93,6 +97,8 @@ export const accountSettingsPatchSchema = z.object({
     .max(BUILTIN_DRINKS.length)
     .optional(),
   streaksEnabled: z.boolean().nullable().optional(),
+  normSuggestEnabled: z.boolean().nullable().optional(),
+  normSnoozedUntil: z.iso.date().nullable().optional(),
   /** A property of the device, not an edit: not subject to `editedAt`, does not move `settingsRev`. */
   timeZone: timeZoneSchema.optional(),
   editedAt: z.number().int().nonnegative().optional(),

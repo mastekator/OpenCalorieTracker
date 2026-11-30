@@ -21,7 +21,8 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        photo_retention_days AS photoRetentionDays, norm_disclaimer_hidden AS normDisclaimerHidden,
        off_enabled AS offEnabled, off_hint_at AS offHintAt, time_zone AS timeZone,
        mcp_enabled AS mcpEnabled, water_enabled AS waterEnabled, hidden_drinks AS hiddenDrinks,
-       streaks_enabled AS streaksEnabled
+       streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
+       norm_snoozed_until AS normSnoozedUntil
        FROM users WHERE id = ?`,
     )
     .get(userId) as Omit<
@@ -32,6 +33,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'waterEnabled'
     | 'hiddenDrinks'
     | 'streaksEnabled'
+    | 'normSuggestEnabled'
   > & {
     normDisclaimerHidden: 0 | 1;
     offEnabled: 0 | 1;
@@ -39,6 +41,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     waterEnabled: 0 | 1;
     hiddenDrinks: string;
     streaksEnabled: 0 | 1 | null;
+    normSuggestEnabled: 0 | 1 | null;
   };
   return {
     ...row,
@@ -51,6 +54,8 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     ) as AccountSettings['hiddenDrinks'],
     streaksEnabled:
       row.streaksEnabled === null ? null : row.streaksEnabled === 1,
+    normSuggestEnabled:
+      row.normSuggestEnabled === null ? null : row.normSuggestEnabled === 1,
   };
 };
 
@@ -62,6 +67,8 @@ const COLUMNS: Record<string, string> = {
   waterEnabled: 'water_enabled',
   hiddenDrinks: 'hidden_drinks',
   streaksEnabled: 'streaks_enabled',
+  normSuggestEnabled: 'norm_suggest_enabled',
+  normSnoozedUntil: 'norm_snoozed_until',
 };
 
 /** Language, theme, units and photo retention of one's own account (ADR-0011 §3, AC-0.3, ADR-0008). */

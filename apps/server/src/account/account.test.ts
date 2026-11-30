@@ -43,6 +43,8 @@ describe('PATCH /api/account/settings', () => {
       waterEnabled: false,
       hiddenDrinks: [],
       streaksEnabled: null,
+      normSuggestEnabled: null,
+      normSnoozedUntil: null,
     });
     expect(await (await patch({ theme: 'dark' })).json()).toMatchObject({
       theme: 'dark',
@@ -62,6 +64,8 @@ describe('PATCH /api/account/settings', () => {
       waterEnabled: false,
       hiddenDrinks: [],
       streaksEnabled: null,
+      normSuggestEnabled: null,
+      normSnoozedUntil: null,
     });
     expect(syncRev()).toBe(3);
   });
@@ -78,6 +82,29 @@ describe('PATCH /api/account/settings', () => {
     ).toMatchObject({ waterEnabled: true, hiddenDrinks: ['soda', 'kefir'] });
     expect((await patch({ hiddenDrinks: ['water'] })).status).toBe(400);
     expect((await patch({ hiddenDrinks: ['custom:1'] })).status).toBe(400);
+  });
+
+  it('saves the norm suggestion switch and "Not now" with a new settingsRev', async () => {
+    const { patch, syncRev } = await setup();
+    const before = syncRev();
+    expect(
+      await (
+        await patch({
+          normSuggestEnabled: false,
+          normSnoozedUntil: '2026-12-14',
+        })
+      ).json(),
+    ).toMatchObject({
+      normSuggestEnabled: false,
+      normSnoozedUntil: '2026-12-14',
+    });
+    expect(syncRev()).toBe(before + 1);
+    expect(
+      await (
+        await patch({ normSuggestEnabled: null, normSnoozedUntil: null })
+      ).json(),
+    ).toMatchObject({ normSuggestEnabled: null, normSnoozedUntil: null });
+    expect((await patch({ normSnoozedUntil: '14.12.2026' })).status).toBe(400);
   });
 
   it('ignores an edit older than the stored one and answers with current values', async () => {

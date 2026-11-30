@@ -107,7 +107,10 @@ describe('GET/PUT /api/profile', () => {
   it('replaces the whole profile and clears the manual norm with null', async () => {
     const { put, call, cookie, db, syncRev } = await setup();
     await put(FULL, MANUAL);
-    expect((await (await call('GET', cookie)).json()).manual).toEqual(MANUAL);
+    expect((await (await call('GET', cookie)).json()).manual).toEqual({
+      ...MANUAL,
+      adaptiveAt: null,
+    });
     await put({ weightKg: 71 });
     expect(await (await call('GET', cookie)).json()).toEqual({
       profile: { ...EMPTY, weightKg: 71 },
@@ -115,6 +118,25 @@ describe('GET/PUT /api/profile', () => {
       rev: syncRev(),
     });
     expect(db.prepare('SELECT COUNT(*) FROM profiles').pluck().get()).toBe(1);
+  });
+
+  it('keeps adaptiveAt with the manual norm, drops it on a hand edit and with manual: null (ADR-0045 §2)', async () => {
+    const { put, call, cookie } = await setup();
+    const adaptive = { ...MANUAL, adaptiveAt: TODAY };
+    expect((await (await put(FULL, adaptive)).json()).manual).toEqual(adaptive);
+    expect((await (await call('GET', cookie)).json()).manual).toEqual(adaptive);
+    expect((await (await put(FULL, MANUAL)).json()).manual).toEqual({
+      ...MANUAL,
+      adaptiveAt: null,
+    });
+    await put(FULL, adaptive);
+    expect((await (await put(FULL, null)).json()).manual).toBeNull();
+    expect(
+      (await (await put(FULL, MANUAL)).json()).manual.adaptiveAt,
+    ).toBeNull();
+    expect((await put(FULL, { ...MANUAL, adaptiveAt: 'soon' })).status).toBe(
+      400,
+    );
   });
 
   it('bumps rev and users.sync_rev on every save, not on a rejected one', async () => {
@@ -148,7 +170,7 @@ describe('GET/PUT /api/profile', () => {
     const { put } = await setup();
     const res = await put({}, MANUAL);
     expect(res.status).toBe(200);
-    expect((await res.json()).manual).toEqual(MANUAL);
+    expect((await res.json()).manual).toEqual({ ...MANUAL, adaptiveAt: null });
   });
 
   it('rejects macro shares that do not sum to 100', async () => {

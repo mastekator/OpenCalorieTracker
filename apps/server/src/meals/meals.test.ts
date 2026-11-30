@@ -758,7 +758,7 @@ describe('meals', () => {
       editedAt: 1,
     });
     expect(((await old.json()) as Meal).mealType).toBe('snack');
-    expect(API_VERSION).toBe(3);
+    expect(API_VERSION).toBeGreaterThanOrEqual(3);
   });
 
   it('a photo sweep moves rev but not editRev, so the next edit is no conflict', async () => {

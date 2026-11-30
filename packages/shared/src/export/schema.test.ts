@@ -85,6 +85,12 @@ describe('octExportSchema', () => {
     expect(octExportSchema.safeParse(valid).success).toBe(true);
   });
 
+  it('keeps adaptiveAt of the norm; a file without it reads as set by hand', () => {
+    const norm = { ...valid.norm!, adaptiveAt: '2026-11-20' };
+    expect(octExportSchema.parse({ ...valid, norm }).norm).toEqual(norm);
+    expect(octExportSchema.parse(valid).norm?.adaptiveAt ?? null).toBeNull();
+  });
+
   it('rejects a newer version and another format', () => {
     expect(
       octExportSchema.safeParse({ ...valid, version: OCT_EXPORT_VERSION + 1 })
