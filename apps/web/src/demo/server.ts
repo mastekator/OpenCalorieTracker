@@ -1,21 +1,35 @@
-import { openDB, type IDBPDatabase } from 'idb';
-import type { z } from 'zod';
+import { deleteDB, openDB, type IDBPDatabase } from 'idb';
+import { z } from 'zod';
 import {
   accountSettingsPatchSchema,
+  addDays,
   API_VERSION,
+  awardsPutSchema,
+  BUILTIN_DRINKS,
+  challengeMonthParamSchema,
+  challengeMonthPutSchema,
+  drinkEntryInputSchema,
   entryDay,
+  entryFrom,
   illustrationChoiceInputSchema,
   isSimilarDensity,
   matchIllustration,
   mealInputSchema,
   mealPatchSchema,
   nameKey,
+  photoRetentionSchema,
   previousDishesSchema,
   profileRequestSchema,
   sumDay,
+  waterGoalPutSchema,
+  weighingDateError,
+  weighingRequestSchema,
   type AccountSettings,
   type AiStatus,
+  type ChallengeMonth,
   type ConfigResponse,
+  type DrinkEntry,
+  type DrinkSnapshot,
   type IllustrationId,
   type Locale,
   type Meal,
@@ -24,10 +38,19 @@ import {
   type MeResponse,
   type PreviousDishesResponse,
   type ProfileResponse,
+  type StoredAward,
   type SyncResponse,
+  type WaterGoal,
 } from '@oct/shared';
 import { ApiError } from '../api/client';
+import { dbName } from '../data/db';
+import { keepDemoPhoto } from './photos';
 import { seed } from './seed';
+
+/** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
+export const DEMO_DATA_VERSION = 1;
+/** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
+const DEMO_USER_ID = 1;
 
 /** The browser's "server" database (ADR-0043 §3); also the marker that `dist/` must not contain. */
 export const SERVER_DB = 'oct-demo-server';
@@ -45,6 +68,8 @@ type Stored = Omit<MealInput, 'photoId'> & {
   deleted?: true;
 };
 type Choice = { illustration: IllustrationId | null; rev: number };
+/** Rows by key, each with the rev of its last change, for `GET /api/sync`. */
+type Rows<T> = Record<string, T & { rev: number }>;
 
 type Kv = {
   rev: number;
@@ -52,12 +77,48 @@ type Kv = {
   settings: AccountSettings;
   profile: ProfileResponse;
   choices: Record<string, Choice>;
+  weighings: Rows<{ date: string; weightKg: number | null }>;
+  awards: Rows<StoredAward>;
+  challengeMonths: Rows<ChallengeMonth>;
+  drinkEntries: Rows<DrinkEntry>;
+  waterGoals: Rows<WaterGoal>;
+  /** Written last by the seed: a missing one is an interrupted seed. */
+  version: number;
 };
 
 type ServerDb = IDBPDatabase<{
   meals: { key: number; value: Stored };
   kv: { key: string; value: unknown };
+  photos: { key: string; value: { id: string; blob: Blob } };
 }>;
+
+/** No IndexedDB (a private window of some browsers): the same stores in memory, until a reload. */
+function memoryDb(): ServerDb {
+  const stores: Record<string, Map<unknown, unknown>> = {
+    meals: new Map(),
+    kv: new Map(),
+    photos: new Map(),
+  };
+  return {
+    get: async (store: string, key: unknown) => stores[store]!.get(key),
+    put: async (store: string, value: { id?: unknown }, key?: unknown) => {
+      stores[store]!.set(key ?? value.id, value);
+    },
+    getAll: async (store: string) => [...stores[store]!.values()],
+    close() {},
+  } as unknown as ServerDb;
+}
+
+const openServer = () =>
+  openDB(SERVER_DB, 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('meals', { keyPath: 'id' });
+        db.createObjectStore('kv');
+      }
+      if (oldVersion < 2) db.createObjectStore('photos', { keyPath: 'id' });
+    },
+  }) as Promise<ServerDb>;
 
 let opened: Promise<ServerDb> | undefined;
 /** Test hook: forget the open database (after deleting it). */
@@ -66,16 +127,47 @@ export const closeServer = async () => {
   opened = undefined;
 };
 
+/** Deletes the server's and the app's demo bases; the app's own connection lets go (`blocking`). */
+async function wipe() {
+  await deleteDB(SERVER_DB);
+  await deleteDB(dbName(DEMO_USER_ID));
+}
+
+/** Set when this start found a demo of another version (or a broken seed) and reset it. */
+export let silentlyReset = false;
+
 const server = () =>
-  (opened ??= openDB(SERVER_DB, 1, {
-    upgrade(db) {
-      db.createObjectStore('meals', { keyPath: 'id' });
-      db.createObjectStore('kv');
-    },
-  }).then(async (db) => {
-    await seedIfEmpty(db as ServerDb);
-    return db as ServerDb;
-  }));
+  (opened ??= (async () => {
+    // openDB throws right away when there is no indexedDB at all.
+    const open = () =>
+      Promise.resolve()
+        .then(openServer)
+        .catch(() => memoryDb());
+    let db = await open();
+    const version = await get(db, 'version');
+    if (version !== DEMO_DATA_VERSION && (await get(db, 'rev')) !== undefined) {
+      db.close();
+      await wipe();
+      silentlyReset = true;
+      db = await open();
+    }
+    if (version !== DEMO_DATA_VERSION) await seedAll(db);
+    for (const p of await db.getAll('photos')) keepDemoPhoto(p.id, p.blob);
+    return db;
+  })());
+
+/** Opens (and seeds) the demo server before the app renders, so photo URLs are ready (ADR-0043 §3). */
+export const startDemo = async () => {
+  await server();
+};
+
+/** «Reset demo»: both bases go, the next start seeds a fresh history (ADR-0043 §5). */
+export async function resetDemo() {
+  await closeServer();
+  // In memory (no IndexedDB) there is nothing to delete: the reload alone starts afresh.
+  await wipe().catch(() => {});
+  location.reload();
+}
 
 const get = async <K extends keyof Kv>(db: ServerDb, key: K) =>
   (await db.get('kv', key)) as Kv[K];
@@ -89,14 +181,15 @@ const bump = async (db: ServerDb) => {
   return rev;
 };
 
+const tzOffset = () => -new Date().getTimezoneOffset();
+const today = () => entryDay(Date.now(), tzOffset(), 'today');
+
 const browserLocale = (): Locale =>
   navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
 
-async function seedIfEmpty(db: ServerDb) {
-  if ((await get(db, 'rev')) !== undefined) return;
+async function seedAll(db: ServerDb) {
   const locale = browserLocale();
-  const offset = -new Date().getTimezoneOffset();
-  const data = seed(entryDay(Date.now(), offset, 'today'), locale, offset);
+  const data = seed(today(), locale, tzOffset());
   await put(db, 'rev', 0);
   await put(db, 'nextId', 1);
   await put(db, 'choices', {});
@@ -113,13 +206,21 @@ async function seedIfEmpty(db: ServerDb) {
     timeZone: null,
     waterEnabled: false,
     hiddenDrinks: [],
-    // shortcut: off until the demo answers /awards and /challenges (OCT-626), or their 503 holds the queue.
-    streaksEnabled: false,
+    streaksEnabled: true,
     normSuggestEnabled: null,
     normSnoozedUntil: null,
   });
   await put(db, 'profile', { ...data.profile, rev: await bump(db) });
+  for (const key of [
+    'weighings',
+    'awards',
+    'challengeMonths',
+    'drinkEntries',
+    'waterGoals',
+  ] as const)
+    await put(db, key, {});
   for (const meal of data.meals) await createMeal(db, meal);
+  await put(db, 'version', DEMO_DATA_VERSION);
 }
 
 async function createMeal(db: ServerDb, input: MealInput): Promise<Stored> {
@@ -229,6 +330,20 @@ const aiStatus: AiStatus = {
   serverAdminOnly: false,
 };
 
+const strip = <T>(row: T & { rev: number }): T => {
+  const { rev, ...rest } = row;
+  void rev;
+  return rest as T;
+};
+
+/** Rows changed after `since`, without their rev; absent when none, as the server omits them. */
+const newer = <T>(rows: Rows<T>, since: number) => {
+  const out = Object.values(rows)
+    .filter((r) => r.rev > since)
+    .map((r) => strip<T>(r));
+  return out.length ? out : undefined;
+};
+
 async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
   const choices = await get(db, 'choices');
   const changed = (await db.getAll('meals')).filter((m) => m.rev > since);
@@ -251,7 +366,70 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
         illustration: c.illustration,
       })),
     }),
+    weighings: newer(await get(db, 'weighings'), since),
+    awards: newer(await get(db, 'awards'), since),
+    challengeMonths: newer(await get(db, 'challengeMonths'), since),
+    drinkEntries: newer(await get(db, 'drinkEntries'), since),
+    waterGoals: newer(await get(db, 'waterGoals'), since),
   };
+}
+
+/** The profile weight follows the latest weighing by date, as `syncProfileWeight` on the server (ADR-0016 §2). */
+async function weighingsChanged(db: ServerDb) {
+  const latest = Object.values(await get(db, 'weighings'))
+    .filter((w) => w.weightKg !== null)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const profile = await get(db, 'profile');
+  if (latest && profile.profile.weightKg !== latest.weightKg)
+    await put(db, 'profile', {
+      ...profile,
+      profile: { ...profile.profile, weightKg: latest.weightKg },
+      rev: await bump(db),
+    });
+  return get(db, 'profile');
+}
+
+/** Today + 1 day: the device may already be in tomorrow, as on the server (ADR-0028 §3). */
+const checkDate = (date: string) => {
+  if (date > addDays(today(), 1)) throw new ApiError(400, 'validation_failed');
+};
+
+// shortcut: the award and month merges copy apps/server/src/streaks/routes.ts; move them to @oct/shared if they change.
+function mergeAward(
+  old: StoredAward | undefined,
+  input: z.infer<typeof awardsPutSchema>['awards'][number],
+): StoredAward {
+  // An award is never taken back: the earlier day and a shown congratulation win.
+  return {
+    key: input.key,
+    earnedOn:
+      old && old.earnedOn < input.earnedOn ? old.earnedOn : input.earnedOn,
+    seen: !!old?.seen || !!input.seen,
+  };
+}
+
+function mergeMonth(
+  old: ChallengeMonth | undefined,
+  month: string,
+  input: z.infer<typeof challengeMonthPutSchema>,
+): ChallengeMonth {
+  // The first stored set wins, so two offline devices converge on one (ADR-0032 §3).
+  const keys = old?.keys ?? input.keys;
+  const done: Record<string, string> = { ...old?.done };
+  for (const [k, day] of Object.entries(input.done))
+    if (keys.includes(k) && !(done[k] && done[k] <= day)) done[k] = day;
+  return { month, keys, done, closed: !!old?.closed || input.closed };
+}
+
+function drinkSnapshot(
+  input: z.infer<typeof drinkEntryInputSchema>,
+): DrinkSnapshot {
+  if ('photo' in input) return { ...input.photo, ml: input.ml };
+  const builtin = BUILTIN_DRINKS.find((d) => d.key === input.drinkKey);
+  if (builtin) return entryFrom(builtin, input.ml);
+  // The demo has no own drinks to read: only an entry that brings its snapshot.
+  if (!input.snapshot) throw new ApiError(404, 'not_found');
+  return { ...input.snapshot, ml: input.ml };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -300,7 +478,10 @@ async function route(
   body: unknown,
 ): Promise<unknown> {
   const path = url.pathname.replace(/^\/api/, '');
-  const key = `${method} ${path.replace(/\/\d+$/, '/:id')}`;
+  const key = `${method} ${path.replace(
+    /^\/(meals|weighings|challenges|drink-entries)\/[^/]+$/,
+    '/$1/:id',
+  )}`;
   const id = path.split('/').pop()!;
   switch (key) {
     case 'GET /config':
@@ -386,6 +567,116 @@ async function route(
           rev: await bump(db),
         });
       return undefined;
+    }
+    case 'PUT /account/photo-retention': {
+      const { days } = valid(photoRetentionSchema, body);
+      const settings = await get(db, 'settings');
+      await put(db, 'settings', {
+        ...settings,
+        photoRetentionDays: days,
+        settingsRev: await bump(db),
+      });
+      return { days };
+    }
+    case 'PUT /weighings/:id': {
+      const date = valid(z.iso.date(), id);
+      const { weightKg } = valid(weighingRequestSchema, body);
+      const profile = await get(db, 'profile');
+      if (
+        weighingDateError(date, addDays(today(), 1), profile.profile.birthDate)
+      )
+        throw new ApiError(400, 'validation_failed');
+      const weighings = await get(db, 'weighings');
+      weighings[date] = { date, weightKg, rev: await bump(db) };
+      await put(db, 'weighings', weighings);
+      return {
+        weighing: { date, weightKg },
+        profile: await weighingsChanged(db),
+      };
+    }
+    case 'DELETE /weighings/:id': {
+      const date = valid(z.iso.date(), id);
+      const weighings = await get(db, 'weighings');
+      // Deleted keeps a NULL row for sync; no weighing is a no-op.
+      if (weighings[date]?.weightKg != null) {
+        weighings[date] = { date, weightKg: null, rev: await bump(db) };
+        await put(db, 'weighings', weighings);
+      }
+      return { profile: await weighingsChanged(db) };
+    }
+    case 'PUT /awards': {
+      const awards = await get(db, 'awards');
+      const out: StoredAward[] = [];
+      for (const input of valid(awardsPutSchema, body).awards) {
+        const old = awards[input.key];
+        const next = mergeAward(old, input);
+        // A replay that changes nothing keeps the rev, so it does not churn sync.
+        if (!old || old.earnedOn !== next.earnedOn || old.seen !== next.seen)
+          awards[input.key] = { ...next, rev: await bump(db) };
+        out.push(next);
+      }
+      await put(db, 'awards', awards);
+      return { awards: out };
+    }
+    case 'PUT /challenges/:id': {
+      const { month } = valid(challengeMonthParamSchema, { month: id });
+      const months = await get(db, 'challengeMonths');
+      const prev = months[month] && strip<ChallengeMonth>(months[month]);
+      const next = mergeMonth(
+        prev,
+        month,
+        valid(challengeMonthPutSchema, body),
+      );
+      if (JSON.stringify(prev) !== JSON.stringify(next)) {
+        months[month] = { ...next, rev: await bump(db) };
+        await put(db, 'challengeMonths', months);
+      }
+      return next;
+    }
+    case 'POST /drink-entries': {
+      const input = valid(drinkEntryInputSchema, body);
+      const entries = await get(db, 'drinkEntries');
+      const old = entries[input.clientId];
+      // A replay of the queued operation gets the entry it already made.
+      if (old) return strip<DrinkEntry>(old);
+      checkDate(input.date);
+      const entry: DrinkEntry = {
+        ...drinkSnapshot(input),
+        clientId: input.clientId,
+        date: input.date,
+        takenAt: new Date(input.takenAt).toISOString(),
+        drinkKey: 'drinkKey' in input ? input.drinkKey : null,
+        deleted: false,
+      };
+      entries[input.clientId] = { ...entry, rev: await bump(db) };
+      await put(db, 'drinkEntries', entries);
+      return entry;
+    }
+    case 'DELETE /drink-entries/:id': {
+      const entries = await get(db, 'drinkEntries');
+      const entry = entries[id];
+      if (!entry) throw new ApiError(404, 'not_found');
+      if (!entry.deleted) {
+        entries[id] = { ...entry, deleted: true, rev: await bump(db) };
+        await put(db, 'drinkEntries', entries);
+      }
+      return null;
+    }
+    case 'PUT /water/goal': {
+      const { date, goalMl } = valid(waterGoalPutSchema, body);
+      checkDate(date);
+      // A second change on the same day replaces that day's row (ADR-0028 §1).
+      const goals = await get(db, 'waterGoals');
+      goals[date] = { fromDate: date, goalMl, rev: await bump(db) };
+      await put(db, 'waterGoals', goals);
+      return null;
+    }
+    case 'POST /photos': {
+      if (!(body instanceof Blob)) throw new ApiError(400, 'validation_failed');
+      const photoId = crypto.randomUUID();
+      await db.put('photos', { id: photoId, blob: body });
+      keepDemoPhoto(photoId, body);
+      return { photoId };
     }
   }
   // Every other route is a stub the screens show as "not in the demo" (ADR-0043 §3).

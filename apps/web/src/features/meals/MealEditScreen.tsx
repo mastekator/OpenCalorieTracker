@@ -155,6 +155,7 @@ import {
 import { usePackages } from './usePackages';
 import { useRefine, type RefineInput } from './useRefine';
 import './MealEditScreen.css';
+import { thumbUrl } from '../../data/thumbs';
 
 /** Why the manual sheet opened (MealEditState); set: no AI dishes came. */
 type ManualReason = Extract<MealEditState, { manual: unknown }>['manual'];
@@ -398,12 +399,12 @@ export function MealEditScreen({
     meal?.photo
       ? {
           id: meal.photo.id,
-          url: `/api/photos/${encodeURIComponent(meal.photo.id)}?size=preview`,
+          url: thumbUrl(meal.photo.id, 'preview'),
         }
       : photoId
         ? {
             id: photoId,
-            url: `/api/photos/${encodeURIComponent(photoId)}?size=preview`,
+            url: thumbUrl(photoId, 'preview'),
           }
         : photoBlob
           ? { blob: photoBlob, url: URL.createObjectURL(photoBlob) }
@@ -816,7 +817,7 @@ export function MealEditScreen({
       });
       setPhoto({
         id,
-        url: `/api/photos/${encodeURIComponent(id)}?size=preview`,
+        url: thumbUrl(id, 'preview'),
       });
     } catch (err) {
       const failed = err instanceof ImageDecodeError || err instanceof ApiError;
@@ -1297,7 +1298,7 @@ export function MealEditScreen({
                         ? photo.url
                         : photoGone
                           ? null
-                          : `/api/photos/${encodeURIComponent(photo.id)}?size=full`
+                          : thumbUrl(photo.id, 'full')
                     }
                     title={title}
                     alt={t('photoViewer.alt', { title })}

@@ -195,7 +195,7 @@ export function RecipeView({
                 onClose={() => setViewer(false)}
                 preview={thumbUrl(recipe.photoId)}
                 // Kept as long as the recipe (ADR-0023 §7).
-                full={`${thumbUrl(recipe.photoId)}?size=full`}
+                full={thumbUrl(recipe.photoId, 'full')}
                 title={recipe.name}
                 alt={recipe.name}
               />

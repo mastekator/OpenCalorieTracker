@@ -11,10 +11,19 @@ import { startUpdates } from './app/update';
 startUpdates();
 listenInstallPrompt();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary root>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
+// The demo's server opens (and seeds) first: photo URLs must be ready for the first render (ADR-0043 §3).
+// Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.
+const ready =
+  import.meta.env.MODE === 'demo'
+    ? import('./demo/server').then((m) => m.startDemo())
+    : Promise.resolve();
+
+void ready.then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary root>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  ),
 );
