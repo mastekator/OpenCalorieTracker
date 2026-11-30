@@ -4,8 +4,6 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import server from '../server/package.json' with { type: 'json' };
 
-// Light --theme-color in src/styles/tokens.css (design OCT-25 §1).
-
 /**
  * The demo's «Your browser isn't supported» (design OCT-204): shown without JavaScript or without
  * modules, instead of a blank page. Later crashes are the ErrorBoundary's (ADR-0043 §5).
@@ -29,6 +27,7 @@ const unsupported = (
     <noscript><style>.unsupported[hidden] { display: grid; }</style></noscript>
     <script nomodule>document.getElementById('unsupported').hidden = false;</script>
     `;
+// Light --theme-color in src/styles/tokens.css (design OCT-25 §1).
 const THEME_COLOR = '#F8FAF9';
 
 // `vite build --mode demo` (ADR-0043 §2): the app under the site path, its server in the browser.
