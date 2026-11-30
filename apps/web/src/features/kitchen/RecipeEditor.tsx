@@ -41,6 +41,7 @@ import {
   useDb,
   useProducts,
   useRecipe,
+  useSettings,
   type HistoryDish,
 } from '../../data/DataContext';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
@@ -55,8 +56,11 @@ import { IngredientRow } from '../../ui/IngredientRow/IngredientRow';
 import { List, ListRow } from '../../ui/List/List';
 import { Banner } from '../../ui/Banner/Banner';
 import { ManualDishSheet } from '../../ui/ManualDishSheet/ManualDishSheet';
-import type { SearchFoods } from '../../ui/ManualDishSheet/FoodSearch';
-import { searchFoods } from '../../api/foods';
+import type {
+  SearchFoods,
+  SearchOff,
+} from '../../ui/ManualDishSheet/FoodSearch';
+import { searchFoods, searchOff } from '../../api/foods';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
@@ -108,6 +112,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   const recipe = useRecipe(Number(id ?? 0));
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   const units = useUnits();
+  const settings = useSettings();
   const ai = useAiStatus();
   if (id !== undefined && recipe === null)
     return <Redirect to="/kitchen" replace />;
@@ -116,6 +121,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
     <RecipeEditor
       products={products && [...products.values()]}
       foods={searchFoods}
+      off={settings?.offEnabled ? searchOff : undefined}
       recipe={recipe ?? undefined}
       draft={state?.draft}
       ai={state?.ai}
@@ -170,6 +176,8 @@ type Props = {
   products?: Product[];
   /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
   foods?: SearchFoods;
+  /** Set: Open Food Facts by name under the database (OCT-603); only when the user turned OFF on. */
+  off?: SearchOff;
   /** Editing a saved recipe; none: a new one. */
   recipe?: Recipe;
   /** A new recipe's prefilled fields. */
@@ -259,6 +267,7 @@ export function RecipeEditor({
   onSaved,
   products,
   foods,
+  off,
 }: Props) {
   const { t, num, locale } = useT();
   const toast = useToast();
@@ -1135,6 +1144,7 @@ export function RecipeEditor({
           amountTitle={t('editor.used')}
           // A found product comes with its share (ADR-0040 §1); a code not found: the user's own product.
           foods={foods}
+          off={off}
           history={search}
           products={products}
           onAdd={({ amount, pack, product, ...d }) =>

@@ -66,6 +66,13 @@ export const barcodeLookupSchema = z.object({
 });
 export type BarcodeLookup = z.infer<typeof barcodeLookupSchema>;
 
+/** GET /foods/off: Open Food Facts products by name, at most 5 (ADR-0042 §6). */
+export const offSearchSchema = z.object({
+  products: z.array(productSchema),
+  off: offStatusSchema,
+});
+export type OffSearchResponse = z.infer<typeof offSearchSchema>;
+
 /** POST /photos/:id/barcodes: the codes read from the photo, each looked up. */
 export const photoBarcodesSchema = z.object({
   codes: z.array(z.object({ code: z.string(), result: barcodeLookupSchema })),

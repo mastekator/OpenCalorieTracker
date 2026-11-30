@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn, within } from 'storybook/test';
-import type { FoodHit } from '@oct/shared';
+import type { FoodHit, Product } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import type { HistoryDish } from '../../data/DataContext';
 import { RECIPES } from '../../features/kitchen/fixtures';
 import { ManualDishSheet } from './ManualDishSheet';
-import type { SearchFoods } from './FoodSearch';
+import type { SearchFoods, SearchOff } from './FoodSearch';
 
 const food = (id: number, name: string, kcal100: number): FoodHit => ({
   id: `usda:${id}`,
@@ -49,6 +49,36 @@ const broken: SearchFoods = async () => {
 };
 // Never answers: the database is still searching.
 const slow: SearchFoods = () => new Promise(() => {});
+
+const offProduct = (
+  code: string,
+  name: string,
+  brand: string | null,
+  kcal100: number,
+): Product => ({
+  code,
+  name,
+  brand,
+  kcal100,
+  protein100: 12,
+  fat100: 3,
+  carbs100: 62,
+  per: 'g',
+  servingG: null,
+  servingText: null,
+  packG: 900,
+  pieces: null,
+  last: null,
+});
+const offFound: SearchOff = async () => ({
+  products: [
+    offProduct('4600000000014', 'Buckwheat groats', 'Green Field', 313),
+    offProduct('4600000000021', 'Buckwheat bread', null, 245),
+  ],
+  off: 'found',
+});
+const offDown: SearchOff = async () => ({ products: [], off: 'down' });
+const offSlow: SearchOff = () => new Promise(() => {});
 
 const meta = {
   title: 'UI/ManualDishSheet/FoodSearch',
@@ -207,4 +237,34 @@ export const PickedLiquidDark: Story = {
 export const PickedLiquidUs: Story = {
   args: { foods: only(MILK), units: 'us' },
   play: type('milk', tap(/^Milk/)),
+};
+
+/** OCT-603: Open Food Facts under the database, with the brand. */
+export const OpenFoodFacts: Story = {
+  args: { off: offFound },
+  play: type('buckw'),
+};
+export const OpenFoodFactsDark: Story = {
+  args: { off: offFound },
+  play: type('buckw'),
+  globals: dark,
+};
+export const OpenFoodFactsWaiting: Story = {
+  args: { off: offSlow },
+  play: type('buckw'),
+};
+export const OpenFoodFactsWaitingDark: Story = {
+  args: { off: offSlow },
+  play: type('buckw'),
+  globals: dark,
+};
+/** No answer in 2.5 s: a quiet note, the database stays. */
+export const OpenFoodFactsDown: Story = {
+  args: { off: offDown },
+  play: type('buckw'),
+};
+export const OpenFoodFactsDownDark: Story = {
+  args: { off: offDown },
+  play: type('buckw'),
+  globals: dark,
 };

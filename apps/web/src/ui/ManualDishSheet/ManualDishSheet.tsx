@@ -43,7 +43,7 @@ import { Segment } from '../Segment/Segment';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import { Sheet } from '../Sheet/Sheet';
 import { unitOf, useWeight, weightIn } from '../weightUnits';
-import { FoodSearch, type SearchFoods } from './FoodSearch';
+import { FoodSearch, type SearchFoods, type SearchOff } from './FoodSearch';
 import './ManualDishSheet.css';
 
 /**
@@ -114,6 +114,8 @@ type Props = {
   amountTitle?: string;
   /** Set: the sheet opens as a search (OCT-587 §1); «Product database» from it. */
   foods?: SearchFoods;
+  /** Set: Open Food Facts by name under the database (OCT-603); only when the user turned OFF on. */
+  off?: SearchOff;
   /** «Earlier»: dishes from the diary (findHistoryDishes). */
   history?: (q: string) => Promise<HistoryDish[]>;
   /** «Earlier»: own products on this device. */
@@ -134,6 +136,7 @@ export function ManualDishSheet({
   photoNotFound,
   amountTitle,
   foods,
+  off,
   history,
   products = [],
 }: Props) {
@@ -520,6 +523,7 @@ export function ManualDishSheet({
             products={products.filter((p) => p.savedAt)}
             history={history}
             foods={foods}
+            off={off}
             onBarcode={
               lookup &&
               ((code) => {

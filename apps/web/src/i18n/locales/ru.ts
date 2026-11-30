@@ -255,13 +255,13 @@ const ru: DeepPartial<typeof en> = {
     off_need_net: 'Отключить можно только в сети',
     barcode: {
       title: 'Поиск по штрихкоду',
-      desc: 'Open Food Facts · уходит только номер штрихкода',
+      desc: 'Open Food Facts · уходит только номер штрихкода и названия, которые вы ищете',
       switch: 'Искать в Open Food Facts',
       sub: 'Открытая база продуктов с ккал и БЖУ',
       out: 'Что уходит наружу',
       kv: {
         what: 'Что',
-        what_v: 'Только номер штрихкода',
+        what_v: 'Только номер штрихкода и названия, которые вы ищете',
         where: 'Куда',
         where_v: 'Open Food Facts · openfoodfacts.org',
         from: 'Откуда',
@@ -1461,6 +1461,9 @@ const ru: DeepPartial<typeof en> = {
       hint: 'Начните вводить — найдём среди ваших блюд и в базе продуктов.',
       earlier: 'Ранее',
       base: 'База продуктов',
+      off: 'Open Food Facts',
+      off_wait: 'Ищем в Open Food Facts…',
+      off_down: 'Open Food Facts не отвечает — брендовых продуктов пока нет.',
       more: 'Показать ещё',
       manual: 'Заполнить сами: «{q}»',
       offline:
@@ -1477,6 +1480,7 @@ const ru: DeepPartial<typeof en> = {
         recipe: 'рецепт',
         last: 'как в прошлый раз',
         barcode: 'штрихкод',
+        off: '{brand} · Open Food Facts',
       },
       per100_g: 'на 100\u00a0г',
       per100_ml: 'на 100\u00a0мл',
