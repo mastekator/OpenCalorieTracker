@@ -255,8 +255,8 @@ export function matchIllustration(name: string): IllustrationId {
 
 /** Preview of a meal without a photo: the dish with the most kcal, the first on a tie (AC-2.2). */
 export function mealIllustration(
-  items: readonly { illustration: IllustrationId; kcal: number }[],
-): IllustrationId {
+  items: readonly { illustration: IllustrationId | 'quick'; kcal: number }[],
+): IllustrationId | 'quick' {
   let best = items[0];
   for (const i of items) if (i.kcal > best!.kcal) best = i;
   return best?.illustration ?? 'plate';

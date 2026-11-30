@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 import type {
   DrinkEntryInput,
   Meal,
+  DishItemInput,
   MealInput,
   ProfileResponse,
   SyncResponse,
@@ -201,7 +202,7 @@ describe('local write and merge', () => {
       packG: null,
       pieces: null,
     });
-    const dish = (pack: NonNullable<MealInput['items'][number]['pack']>) => ({
+    const dish = (pack: NonNullable<DishItemInput['pack']>) => ({
       ...item('Oat cookies', 440),
       source: 'barcode' as const,
       barcode: code,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  macrosDiverge,
   mealItemInputSchema,
   mealPatchSchema,
   nameKey,
@@ -55,6 +56,71 @@ describe('mealItemInputSchema', () => {
   it('takes confidence only from the AI', () => {
     expect(ok({ source: 'ai', confidence: 0.9 })).toBe(true);
     expect(ok({ confidence: 0.9 })).toBe(false);
+  });
+});
+
+describe('quick dish (ADR-0044 §1)', () => {
+  const parse = (patch: object) =>
+    mealItemInputSchema.safeParse({ source: 'quick', kcal: 350, ...patch });
+
+  it('needs only kcal: no name and macros default to empty and 0', () => {
+    expect(parse({}).data).toEqual({
+      source: 'quick',
+      name: '',
+      kcal: 350,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+    });
+    expect(parse({ name: 'x'.repeat(60), proteinG: 20 }).success).toBe(true);
+  });
+
+  it('takes whole kcal 1..10 000, macros up to 1000 and a label up to 60', () => {
+    for (const bad of [
+      { kcal: 0 },
+      { kcal: 10.5 },
+      { kcal: 10001 },
+      { fatG: 1001 },
+      { name: 'x'.repeat(61) },
+    ])
+      expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it('refuses an amount, a code, a recipe and AI fields', () => {
+    for (const extra of [
+      { grams: 100 },
+      { unit: 'g' },
+      { barcode: '4607012345678' },
+      { recipeId: 1 },
+      { confidence: 0.5 },
+      { aiGrams: 100 },
+      { illustration: 'rice' },
+    ])
+      expect(parse(extra).success, JSON.stringify(extra)).toBe(false);
+  });
+
+  it('keeps an ordinary dish needing its grams', () => {
+    expect(
+      mealItemInputSchema.safeParse({
+        name: 'Rice',
+        kcal: 130,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+        source: 'manual',
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('macrosDiverge', () => {
+  it('warns past 20 % off 4/9/4, not without macros', () => {
+    // 4·10 + 9·10 + 4·10 = 170
+    expect(macrosDiverge(170, 10, 10, 10)).toBe(false);
+    expect(macrosDiverge(210, 10, 10, 10)).toBe(false);
+    expect(macrosDiverge(220, 10, 10, 10)).toBe(true);
+    expect(macrosDiverge(130, 10, 10, 10)).toBe(true);
+    expect(macrosDiverge(500, 0, 0, 0)).toBe(false);
   });
 });
 

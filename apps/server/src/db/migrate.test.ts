@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(39);
+    expect(db.pragma('user_version', { simple: true })).toBe(40);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -98,7 +98,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(39);
+    expect(db.pragma('user_version', { simple: true })).toBe(40);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -201,6 +201,56 @@ describe('migrate', () => {
     ).toEqual([null]);
   });
 
+  it('keeps dishes and allows only quick ones without grams (0040)', () => {
+    const db = openDb(':memory:');
+    const dir = new URL('./migrations/', import.meta.url);
+    // The database as version 39 left it.
+    for (const f of readdirSync(dir)
+      .filter((f) => /^\d{4}_\w+\.sql$/.test(f) && f < '0040')
+      .sort())
+      db.exec(readFileSync(new URL(f, dir), 'utf8'));
+    db.pragma('user_version = 39');
+    db.prepare(
+      "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0)",
+    ).run();
+    db.prepare(
+      `INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
+       VALUES (1, 1, 'a', 0, 0, '1970-01-01', 'lunch', 0, 0)`,
+    ).run();
+    db.prepare(
+      `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g, fat_g, carbs_g, source, ai_grams, food_id)
+       VALUES (1, 0, 'Milk', 'milk', 250, 'ml', 150, 8, 8, 12, 'manual', NULL, NULL),
+              (1, 1, 'Soup', 'soup', 300, 'g', 200, 10, 5, 20, 'ai', 280, NULL),
+              (1, 2, 'Rice', 'rice', 100, 'g', 130, 3, 0, 28, 'food', NULL, 'usda:1')`,
+    ).run();
+    const indexes = () =>
+      db
+        .prepare(
+          "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'meal_items' ORDER BY name",
+        )
+        .all();
+    const before = indexes();
+    const rows = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
+
+    migrate(db);
+    expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
+      rows,
+    );
+    expect(indexes()).toEqual(before);
+    const add = (grams: number | null, unit: string | null, source: string) =>
+      db
+        .prepare(
+          `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g, fat_g, carbs_g, source)
+           VALUES (1, 9, '', '', ?, ?, 100, 0, 0, 0, ?)`,
+        )
+        .run(grams, unit, source);
+    add(null, null, 'quick');
+    expect(() => add(100, null, 'quick')).toThrow(/CHECK/);
+    expect(() => add(null, 'g', 'quick')).toThrow(/CHECK/);
+    expect(() => add(null, null, 'manual')).toThrow(/CHECK/);
+    expect(() => add(100, null, 'manual')).toThrow(/CHECK/);
+  });
+
   it('keeps edible_prefs.pct within 10..100', () => {
     const db = openDb(':memory:');
     migrate(db);
@@ -283,7 +333,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(39);
+    expect(db.pragma('user_version', { simple: true })).toBe(40);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -374,7 +424,6 @@ describe('migrate', () => {
       .filter((f) => /^\d{4}_\w+\.sql$/.test(f) && f < '0039')
       .sort())
       db.exec(readFileSync(new URL(f, dir), 'utf8'));
-    db.pragma('user_version = 38');
     db.exec(
       `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
        INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
@@ -398,7 +447,10 @@ describe('migrate', () => {
     });
     const before = [shape('meal_items'), shape('recipe_ingredients')];
 
-    migrate(db);
+    // Only 0039: later rebuilds (0040) change the shape on purpose.
+    db.pragma('foreign_keys = OFF');
+    db.exec(readFileSync(new URL('0039_food_source.sql', dir), 'utf8'));
+    db.pragma('foreign_keys = ON');
     const foodCol = (cid: number) => ({
       cid,
       name: 'food_id',

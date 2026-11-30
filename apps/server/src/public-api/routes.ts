@@ -7,7 +7,7 @@ import {
   addDays,
   daysBetween,
   entryDay,
-  mealItemInputSchema,
+  dishItemInputSchema,
   mealTypeAt,
   mealTypeSchema,
   remainingOf,
@@ -41,7 +41,7 @@ const checkLength = (from: string, to: string, max: number) => {
 };
 
 // The internal API's rules for a dish (ADR-0027 §2); macros may be omitted.
-const dish = mealItemInputSchema.shape;
+const dish = dishItemInputSchema.shape;
 
 export const apiMealSchema = z.object({
   clientId: z.uuid().optional(),

@@ -30,6 +30,8 @@ export const dishSourceSchema = z.enum([
   'recipe',
   /** Values typed from the package label. */
   'label',
+  /** Only kcal (and maybe macros) without grams (ADR-0044 §1). */
+  'quick',
 ]);
 export type DishSource = z.infer<typeof dishSourceSchema>;
 
@@ -82,7 +84,8 @@ export const edibleChoiceSchema = z.object({
 });
 export type EdibleChoice = z.infer<typeof edibleChoiceSchema>;
 
-export const mealItemInputSchema = z
+/** A dish with an amount: every source but 'quick'. */
+export const dishItemInputSchema = z
   .object({
     name: z.string().trim().min(1).max(80),
     /** Amount in `unit`; the field keeps its name for ml too (ADR-0038 §1). */
@@ -93,7 +96,7 @@ export const mealItemInputSchema = z
     proteinG: macro,
     fatG: macro,
     carbsG: macro,
-    source: dishSourceSchema,
+    source: dishSourceSchema.exclude(['quick']),
     confidence: z.number().min(0).max(1).optional(),
     /** Grams as recognition returned them (ADR-0032 §2); AI dishes only. */
     aiGrams: grams.optional(),
@@ -123,7 +126,35 @@ export const mealItemInputSchema = z
     path: ['pack'],
   })
   .refine(foodIdOk, { path: ['foodId'] });
+export type DishItemInput = z.infer<typeof dishItemInputSchema>;
+
+/** Only kcal, macros default to 0, no amount, barcode, recipe or AI fields (ADR-0044 §1). */
+export const quickItemInputSchema = z.strictObject({
+  source: z.literal('quick'),
+  name: z.string().trim().max(60).default(''),
+  kcal: z.number().int().min(1).max(10000),
+  proteinG: macro.default(0),
+  fatG: macro.default(0),
+  carbsG: macro.default(0),
+});
+export type QuickItemInput = z.infer<typeof quickItemInputSchema>;
+
+export const mealItemInputSchema = z.union([
+  dishItemInputSchema,
+  quickItemInputSchema,
+]);
 export type MealItemInput = z.infer<typeof mealItemInputSchema>;
+
+/** Kcal differ from 4/9/4 of the macros by more than 20 % (ADR-0044 §1); no macros → no warning. */
+export const macrosDiverge = (
+  kcal: number,
+  proteinG: number,
+  fatG: number,
+  carbsG: number,
+) => {
+  const fromMacros = 4 * proteinG + 9 * fatG + 4 * carbsG;
+  return fromMacros > 0 && Math.abs(kcal - fromMacros) > 0.2 * kcal;
+};
 
 /** When the meal was eaten; the server only checks that `localDate` fits (ADR-0009 "День записи"). */
 const when = {
@@ -167,8 +198,9 @@ export type MealPatch = z.infer<typeof mealPatchSchema>;
 
 export interface MealItem {
   name: string;
-  grams: number;
-  unit: DishUnit;
+  /** Null only for a 'quick' dish. */
+  grams: number | null;
+  unit: DishUnit | null;
   kcal: number;
   proteinG: number;
   fatG: number;
@@ -185,8 +217,9 @@ export interface MealItem {
   barcode: string | null;
   /** Food database product of a `food` dish. Absent on meals cached before v0.6. */
   foodId?: string | null;
-  /** Resolved: choice on this dish → choice for its name → matched by name (ADR-0009). */
-  illustration: IllustrationId;
+  /** Resolved: choice on this dish → choice for its name → matched by name (ADR-0009). Fixed
+   * `quick` for a quick dish: not pickable, never matched by name (ADR-0044 §1). */
+  illustration: IllustrationId | 'quick';
   /** True when `illustration` was picked on this dish: send it back in `PATCH` only then, or it freezes. */
   illustrationManual: boolean;
 }
