@@ -2381,6 +2381,8 @@ const ru: DeepPartial<typeof en> = {
         note: 'Вес останется прежним — {w}. Ккал показаны за него.',
       },
       replaced: 'Заменили по базе: {old} → {new}\u00a0ккал, вес тот же — {w}.',
+      replaced_sr:
+        'Заменили по базе: было {old}, стало {new}\u00a0ккал, вес тот же — {w}.',
       undo: 'Вернуть как было',
       name: 'Название',
       name_hint: 'Ккал и БЖУ не пересчитываются при смене названия.',
@@ -2671,6 +2673,9 @@ const ru: DeepPartial<typeof en> = {
     license_body:
       'GNU Affero General Public License v3.0: свободное ПО с открытым кодом.',
     license_link: 'Лицензия',
+    license_agpl: 'Лицензия AGPL v3.0',
+    license_odbl: 'Лицензия ODbL',
+    new_tab: '{name}, откроется в новой вкладке',
     code: 'Исходный код',
     code_body: 'Сообщить о проблеме или предложить изменение — на GitHub.',
     data: 'Данные о продуктах',

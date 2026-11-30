@@ -6,8 +6,8 @@ import { AboutScreen } from './AboutScreen';
 
 afterEach(cleanup);
 
-const link = (name: string, i = 0) =>
-  screen.getAllByRole('link', { name })[i] as HTMLAnchorElement;
+const link = (name: string) =>
+  screen.getByRole('link', { name }) as HTMLAnchorElement;
 
 describe('AboutScreen (OCT-605)', () => {
   it('shows both product data sources with their links, the version and the license', async () => {
@@ -23,15 +23,16 @@ describe('AboutScreen (OCT-605)', () => {
     expect(screen.getByText('Open Food Facts')).toBeTruthy();
     expect(screen.getByText(__APP_VERSION__)).toBeTruthy();
 
-    expect(link('Source').href).toBe('https://fdc.nal.usda.gov/');
-    // License links: the app's AGPL first, then the Open Food Facts ODbL.
-    expect(link('License', 0).href).toBe(
+    const tab = ', opens in a new tab';
+    expect(link('Source' + tab).href).toBe('https://fdc.nal.usda.gov/');
+    // OCT-642: the two «License» links have distinct accessible names.
+    expect(link('AGPL v3.0 license' + tab).href).toBe(
       'https://github.com/mastekator/OpenCalorieTracker/blob/main/LICENSE',
     );
-    expect(link('License', 1).href).toBe(
+    expect(link('ODbL license' + tab).href).toBe(
       'https://opendatacommons.org/licenses/odbl/1-0/',
     );
-    expect(link('GitHub').href).toBe(
+    expect(link('GitHub' + tab).href).toBe(
       'https://github.com/mastekator/OpenCalorieTracker',
     );
     for (const a of screen.getAllByRole('link') as HTMLAnchorElement[]) {

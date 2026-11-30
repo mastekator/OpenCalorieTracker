@@ -10,15 +10,28 @@ const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 const USDA_URL = 'https://fdc.nal.usda.gov/';
 const ODBL_URL = 'https://opendatacommons.org/licenses/odbl/1-0/';
 
-type ItemProps = { title: string; body: string; link: string; href: string };
+type ItemProps = {
+  title: string;
+  body: string;
+  link: string;
+  href: string;
+  /** Accessible name when `link` alone is ambiguous («License» twice). It includes `link` (WCAG 2.5.3). */
+  label?: string;
+};
 
 /** OCT-587 §6: a source with its terms and an external link, opened in a new tab. */
-function AboutItem({ title, body, link, href }: ItemProps) {
+function AboutItem({ title, body, link, href, label = link }: ItemProps) {
+  const { t } = useT();
   return (
     <li className="list__item about">
       <span>{title}</span>
       <small>{body}</small>
-      <a href={href} target="_blank" rel="noopener noreferrer">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('about.new_tab', { name: label })}
+      >
         {link}
         <ExternalLink aria-hidden="true" />
       </a>
@@ -37,6 +50,7 @@ export function AboutScreen() {
           title={t('about.license')}
           body={t('about.license_body')}
           link={t('about.license_link')}
+          label={t('about.license_agpl')}
           href={LICENSE_URL}
         />
         <AboutItem
@@ -67,6 +81,7 @@ export function AboutScreen() {
           title="Open Food Facts"
           body={t('about.off_body')}
           link={t('about.license_link')}
+          label={t('about.license_odbl')}
           href={ODBL_URL}
         />
       </List>

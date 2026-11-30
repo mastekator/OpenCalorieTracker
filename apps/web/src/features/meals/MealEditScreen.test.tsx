@@ -1779,9 +1779,15 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     const { save } = await setup();
     await pickBuckwheat();
     expect(screen.getByRole('dialog', { name: 'Dish' })).toBeTruthy();
-    expect(within(sheet()).getByRole('status').textContent).toMatch(
-      /350 → 220/,
+    // OCT-642: «350» struck through; a screen reader hears «was 350, now 220», no arrow.
+    const status = within(sheet()).getByRole('status');
+    expect(status.querySelector('del')?.textContent).toBe('350');
+    const heard = status.cloneNode(true) as HTMLElement;
+    heard.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+    expect(heard.textContent).toContain(
+      'Replaced from the database: was 350, now 220\u00a0kcal',
     );
+    expect(heard.textContent).not.toContain('→');
     done();
     const [item] = await save();
     expect(item).toEqual({

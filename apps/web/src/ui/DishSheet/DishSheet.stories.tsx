@@ -562,13 +562,19 @@ export const FindSearch: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(
-      await body.findByRole('button', { name: 'Find in database' }),
+      await body.findByRole('button', {
+        name: /^(Find in database|Найти в базе)$/,
+      }),
     );
   },
 };
 export const FindSearchDark: Story = {
   ...FindSearch,
   globals: { theme: 'dark' },
+};
+export const FindSearchRussian: Story = {
+  ...FindSearch,
+  globals: { locale: 'ru' },
 };
 /** 4.3: replaced and back in the sheet; «Undo» drops it. */
 export const FindReplaced: Story = {
@@ -588,7 +594,7 @@ export const FindReplacedDark: Story = {
 export const FindReplacedRussian: Story = {
   args: {
     ...oatmeal,
-    original: { ...oatmeal.original, name: 'Овсяная каша на воде' },
+    original: { ...oatmeal.original, name: 'Овсяная каша на воде', kcal: 220 },
     find: undefined,
     revert: { kcal: 350, onRevert: fn() },
   },
