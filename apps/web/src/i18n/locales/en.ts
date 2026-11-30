@@ -250,7 +250,7 @@ export const en = {
     turn_off_label: 'Turn off «{name}»',
     off_need_net: 'Turning off needs a network',
     barcode: {
-      title: 'Barcode lookup',
+      title: 'Open Food Facts lookup',
       desc: 'Open Food Facts · only the barcode number and the names you search for are sent',
       switch: 'Search Open Food Facts',
       sub: 'An open food database with calories and macros',
@@ -268,7 +268,8 @@ export const en = {
       note: 'Without lookup the barcode on a photo is still read: your products are found, and AI reads the label. Open Food Facts data is an open database (ODbL license).',
       blocked:
         'The admin has blocked outgoing requests from the server. Your products and AI label reading still work.',
-      off_confirm: 'Turn off barcode lookup? Your products are kept.',
+      off_confirm:
+        'Turn off Open Food Facts lookup? Branded products leave the search; yours are kept.',
       sheet_text:
         'We’ll look up packages in Open Food Facts, an open food database with calories and macros.',
     },
@@ -578,11 +579,12 @@ export const en = {
       tokens_block_body:
         'Every token stops working for everyone. The tokens are kept.',
       outbound: 'Outgoing requests from the server',
-      outbound_sub: 'Open Food Facts barcode lookup',
+      outbound_sub: 'Open Food Facts lookup',
       allowed_hint:
         'Allowed doesn’t mean on: each person turns integrations on themselves.',
       block_title: 'Block outgoing requests?',
-      block_body: 'Barcode lookup stops for everyone. Their settings are kept.',
+      block_body:
+        'Open Food Facts lookup stops for everyone. Their settings are kept.',
       block_ok: 'Block',
       env_title: 'Set in .env',
       env_body: 'To change it, edit .env and restart the container.',
@@ -2072,7 +2074,7 @@ export const en = {
       dinner: 'Dinner',
       snack: 'Snack',
     },
-    kcal: '{n} kcal',
+    kcal: '{n}\u00a0kcal',
     status: {
       late: 'late',
       pending: 'waiting to sync',
