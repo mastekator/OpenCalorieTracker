@@ -47,7 +47,9 @@ async function setup({
   foods = vi.fn<SearchFoods>(async () => answer()),
   history = async () => [],
   lookup,
+  units = 'metric',
 }: {
+  units?: 'metric' | 'us';
   foods?: SearchFoods;
   history?: (q: string) => Promise<HistoryDish[]>;
   lookup?: (code: string) => Promise<BarcodeResult>;
@@ -56,7 +58,7 @@ async function setup({
   await renderLoaded(
     <I18nProvider>
       <ManualDishSheet
-        units="metric"
+        units={units}
         onAdd={onAdd}
         onClose={() => {}}
         foods={foods}
@@ -98,7 +100,12 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: /Buckwheat, boiled/ }),
     );
-    expect(document.activeElement).toBe(screen.getByLabelText(/^Weight/));
+    // No portions: grams alone, no switch (OCT-587 2.2).
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(
+      (screen.getByLabelText('Weight of Buckwheat, boiled') as HTMLInputElement)
+        .value,
+    ).toBe('100');
     add();
     expect(onAdd).toHaveBeenCalledWith({
       name: 'Buckwheat, boiled',
@@ -117,18 +124,24 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     });
     search('kefir');
     fireEvent.click(await screen.findByRole('button', { name: /Kefir 1%/ }));
-    expect((screen.getByLabelText(/^Weight/) as HTMLInputElement).value).toBe(
-      '250',
-    );
-    fireEvent.change(screen.getByLabelText(/^Weight/), {
-      target: { value: '200' },
-    });
+    const grams = screen.getByLabelText(
+      'Weight of Kefir 1%',
+    ) as HTMLInputElement;
+    expect(grams.value).toBe('250');
+    expect(screen.getByText('same as last time')).toBeTruthy();
+    fireEvent.change(grams, { target: { value: '200' } });
+    expect(screen.queryByText('same as last time')).toBeNull();
     add();
     expect(onAdd.mock.calls[0]![0]).toMatchObject({
       grams: 200,
       kcal: 80,
       foodId: 'usda:1',
     });
+    // «Change» on the per-100 line: the usual fields, same grams.
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect((screen.getByLabelText(/^Weight/) as HTMLInputElement).value).toBe(
+      '200',
+    );
     fireEvent.change(screen.getByLabelText(/^Calories ·/), {
       target: { value: '50' },
     });
@@ -245,5 +258,83 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
       '4006381333931',
     );
     expect(foods).not.toHaveBeenCalled();
+  });
+});
+
+const APPLE: FoodHit = {
+  ...food('9', 'Apple', 52),
+  protein100: 0.3,
+  fat100: 0.2,
+  carbs100: 14,
+  portions: [
+    { kind: 'piece', g: 180 },
+    { kind: 'tbsp', g: 15 },
+  ],
+};
+const MILK: FoodHit = {
+  ...food('7', 'Milk 2.5%', 52),
+  per: 'ml',
+  portions: [{ kind: 'cup', g: 240 }],
+};
+
+describe('Amount of a database food (OCT-602)', () => {
+  const pick = async (hit: FoodHit, units?: 'metric' | 'us') => {
+    const ctx = await setup({ foods: async () => answer(hit), units });
+    ctx.search(hit.name.slice(0, 4));
+    fireEvent.click(
+      await screen.findByRole('button', { name: new RegExp(hit.name) }),
+    );
+    return ctx;
+  };
+
+  it('2 × 1 pc ≈ 180 g → a 360 g dish with its kcal and macros, grams only', async () => {
+    const { onAdd } = await pick(APPLE);
+    expect(
+      screen.getByRole('radio', { name: /^Pieces, about 180.g each$/ })
+        .ariaChecked,
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(screen.getByText(/pcs · ≈/).textContent).toMatch(/360/);
+    add();
+    // No `product`: a database food never lands in «my products».
+    expect(onAdd).toHaveBeenCalledWith({
+      name: 'Apple',
+      grams: 360,
+      kcal: 187.2,
+      proteinG: 1.1,
+      fatG: 0.7,
+      carbsG: 50.4,
+      foodId: 'usda:9',
+    });
+  });
+
+  it('opens with the last grams as portions; another kind keeps the grams', async () => {
+    const { onAdd } = await pick({ ...APPLE, last: 360 });
+    expect(screen.getByText('same as last time')).toBeTruthy();
+    expect(screen.getByText(/pcs · ≈/).textContent).toMatch(/360/);
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Tablespoons, about 15.g each$/ }),
+    );
+    expect(screen.getByText(/tbsp · ≈/).textContent).toMatch(/360/);
+    add();
+    expect(onAdd.mock.calls[0]![0].grams).toBe(360);
+  });
+
+  it('× goes back to the search with the same query', async () => {
+    await pick(APPLE);
+    fireEvent.click(screen.getByRole('button', { name: 'Another product' }));
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+      'Appl',
+    );
+  });
+
+  it('a liquid per ml: millilitres, fl oz in US units', async () => {
+    const { onAdd } = await pick(MILK);
+    expect(screen.getByText(/cup · ≈/).textContent).toMatch(/240\u00a0ml/);
+    add();
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({ grams: 240, unit: 'ml' });
+    cleanup();
+    await pick(MILK, 'us');
+    expect(screen.getByText(/cup · ≈/).textContent).toMatch(/fl oz/);
   });
 });

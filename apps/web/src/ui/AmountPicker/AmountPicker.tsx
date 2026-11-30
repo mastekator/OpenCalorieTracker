@@ -26,7 +26,9 @@ import {
   parsePieces,
   pickerModes,
   stepAmount,
+  toKind,
   toMode,
+  type Portion,
 } from './amount';
 import '../WeightStepper/WeightStepper.css';
 import '../PortionSheet/PortionSheet.css';
@@ -41,6 +43,8 @@ const GLYPHS: [number, string][] = [
 ];
 
 const CHIPS = [0.25, 1 / 3, 0.5, 0.75, 1];
+/** Quick picks of a household portion (OCT-587 2.1). */
+const FOOD_CHIPS = [0.5, 1, 2, 3];
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.001;
 
@@ -118,6 +122,14 @@ type Props = {
   onChange: (amount: Amount, grams: number | null) => void;
   /** A valid package weight or piece count typed (AC-4.1, AC-4.2); `product` already has it. */
   onPack: (pack: Pack) => void;
+  /** A database food (OCT-602): its portion kinds are the modes, the picked one is `product.servingG`; no package. */
+  food?: {
+    portions: Portion[];
+    kind: Portion | null;
+    /** Grams logged last time: «same as last time» while the amount is them. */
+    last: number | null;
+    onKind: (kind: Portion | null) => void;
+  };
 };
 
 /** Open questions: the package weight, the piece count; `piece`: asked for «Pieces». */
@@ -133,6 +145,7 @@ export function AmountPicker({
   title,
   onChange,
   onPack,
+  food,
 }: Props) {
   const { t } = useT();
   const text = useAmountText(units, p.per);
@@ -195,8 +208,26 @@ export function AmountPicker({
     set(next);
   });
   const { mode, value } = amount;
-  const shown = mode === 'weight' ? null : text.big(p, amount);
+
   const step = mode === 'weight' ? '' : t(`edit.amount.step.${mode}`);
+  const kind = food?.kind;
+  const shown =
+    mode === 'weight'
+      ? null
+      : kind && mode === 'serving'
+        ? // «2» over «pcs · ≈ 360 g»; a share counts as one, as in `row`.
+          {
+            n: text.share(value),
+            sub: `${
+              value < 1
+                ? t(`manual_dish.portion.${kind.kind}.part`)
+                : t(`manual_dish.portion.${kind.kind}.n`, { count: value })
+            } · ≈\u00a0${text.weight(amountGrams(p, amount))}`,
+          }
+        : text.big(p, amount);
+  const last = food
+    ? food.last !== null && grams !== null && same(food.last, grams)
+    : isLast(p, amount);
   // «Pieces» picked with the count unknown: the question stands in for the stepper.
   const selected = ask?.piece ? 'piece' : mode;
   const body = !ask || (mode !== 'weight' && mode === selected);
@@ -205,17 +236,47 @@ export function AmountPicker({
     <div className="amount">
       <div className="amount__head">
         <span className="amount__label">{title ?? t('edit.amount.label')}</span>
-        <Segment
-          label={t('edit.amount.modes')}
-          options={modes.map((m) => ({ value: m, label: text.modeName(m) }))}
-          value={selected}
-          onChange={(m) => {
-            if (m === 'piece' && !amountModes(p).includes('piece'))
-              return open({ packG: !p.packG, pieces: !p.pieces, piece: true });
-            setAsk(null);
-            set(toMode(p, m, grams ?? amountGrams(p, amount)));
-          }}
-        />
+        {food ? (
+          // No portions: grams alone, no switch (OCT-587 2.2).
+          food.portions.length > 0 && (
+            <Segment
+              label={t('edit.amount.modes')}
+              options={[
+                ...food.portions.map((k) => ({
+                  value: k.kind as string,
+                  label: t(`manual_dish.portion.${k.kind}.name`),
+                  aria: t(`manual_dish.portion.${k.kind}.aria`, {
+                    w: text.weight(k.g),
+                  }),
+                })),
+                { value: 'weight', label: text.modeName('weight') },
+              ]}
+              value={mode === 'weight' ? 'weight' : kind!.kind}
+              onChange={(v) => {
+                const k = food.portions.find((x) => x.kind === v) ?? null;
+                const a = toKind(grams ?? amountGrams(p, amount), k);
+                food.onKind(k);
+                onChange(a, amountGrams({ ...p, servingG: k?.g ?? null }, a));
+              }}
+            />
+          )
+        ) : (
+          <Segment
+            label={t('edit.amount.modes')}
+            options={modes.map((m) => ({ value: m, label: text.modeName(m) }))}
+            value={selected}
+            onChange={(m) => {
+              if (m === 'piece' && !amountModes(p).includes('piece'))
+                return open({
+                  packG: !p.packG,
+                  pieces: !p.pieces,
+                  piece: true,
+                });
+              setAsk(null);
+              set(toMode(p, m, grams ?? amountGrams(p, amount)));
+            }}
+          />
+        )}
       </div>
       {ask?.packG && (
         <Field
@@ -289,13 +350,13 @@ export function AmountPicker({
               <Plus aria-hidden="true" />
             </button>
           </div>
-          {mode === 'pack' && (
+          {(mode === 'pack' || food) && (
             <div
               className="portion__chips"
               role="group"
               aria-label={t('edit.amount.quick')}
             >
-              {CHIPS.map((n) => (
+              {(food ? FOOD_CHIPS : CHIPS).map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -303,19 +364,19 @@ export function AmountPicker({
                   aria-pressed={same(value, n)}
                   onClick={() => set({ mode, value: n })}
                 >
-                  {n === 1 ? t('edit.amount.whole') : text.share(n)}
+                  {n === 1 && !food ? t('edit.amount.whole') : text.share(n)}
                 </button>
               ))}
             </div>
           )}
         </>
       )}
-      {isLast(p, amount) && (
+      {last && (
         <span className="amount__last">
           <Badge>{t('edit.amount.last')}</Badge>
         </span>
       )}
-      {!ask && (
+      {!ask && !food && (
         <div className="amount__package">
           <p className="tabular-nums">
             {p.packG

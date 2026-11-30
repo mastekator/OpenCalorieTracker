@@ -144,11 +144,67 @@ export const DigitsDark: Story = {
   globals: dark,
 };
 
-/** A database food picked: the form per 100 g, 100 g, the weight focused. */
+const APPLE: FoodHit = {
+  ...food(6, 'Apple', 52),
+  protein100: 0.3,
+  fat100: 0.2,
+  carbs100: 14,
+  portions: [
+    { kind: 'piece', g: 180 },
+    { kind: 'slice', g: 25 },
+    { kind: 'tbsp', g: 15 },
+  ],
+};
+const MILK: FoodHit = {
+  ...food(7, 'Milk 2.5%', 52),
+  protein100: 2.8,
+  fat100: 2.5,
+  carbs100: 4.7,
+  per: 'ml',
+  portions: [{ kind: 'cup', g: 240 }],
+};
+const only =
+  (hit: FoodHit): SearchFoods =>
+  async () => ({ foods: [hit], more: false });
+
+/** 2.1: a food with portions, 1 piece; up to 3 kinds and grams in the switch. */
+export const PickedPortion: Story = {
+  args: { foods: only(APPLE) },
+  play: type('appl', tap(/^Apple/)),
+};
+export const PickedPortionDark: Story = {
+  args: { foods: only(APPLE) },
+  play: type('appl', tap(/^Apple/)),
+  globals: dark,
+};
+export const PickedPortionRussian: Story = {
+  args: { foods: only(APPLE) },
+  play: type('appl', tap(/^Apple/)),
+  globals: { locale: 'ru' },
+};
+
+/** 2.2: no portions, grams only, as last time. */
 export const Picked: Story = {
+  args: { foods: only({ ...FOODS[0]!, last: 200 }) },
   play: type('buckw', tap(/^Buckwheat, boiled/)),
 };
 export const PickedDark: Story = {
+  args: { foods: only({ ...FOODS[0]!, last: 200 }) },
   play: type('buckw', tap(/^Buckwheat, boiled/)),
   globals: dark,
+};
+
+/** 2.3: a liquid per 100 ml, a cup. */
+export const PickedLiquid: Story = {
+  args: { foods: only(MILK) },
+  play: type('milk', tap(/^Milk/)),
+};
+export const PickedLiquidDark: Story = {
+  args: { foods: only(MILK) },
+  play: type('milk', tap(/^Milk/)),
+  globals: dark,
+};
+export const PickedLiquidUs: Story = {
+  args: { foods: only(MILK), units: 'us' },
+  play: type('milk', tap(/^Milk/)),
 };
