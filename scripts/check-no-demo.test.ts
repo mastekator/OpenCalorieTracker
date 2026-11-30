@@ -22,3 +22,7 @@ it('passes a build without the demo server', () => {
 it('fails a build with the demo server', () => {
   expect(run('openDB("oct-demo-server")')).toBe(1);
 });
+
+it('fails a build with the demo sample picker styles', () => {
+  expect(run('.demo-samples__grid{display:grid}')).toBe(1);
+});

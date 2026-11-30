@@ -2,7 +2,6 @@
 const frame = document.getElementById('frame');
 const wide = matchMedia('(min-width: 1024px)');
 const hasDemo = frame.dataset.demo === 'true';
-const themeOf = () => document.documentElement.dataset.theme || '';
 
 // The live demo only on wide windows and only after the page has loaded; narrow windows never download it.
 let mounted = false;
@@ -17,25 +16,13 @@ function mount() {
   mounted = true;
   const iframe = document.createElement('iframe');
   iframe.title = 'Live demo of OpenCalorieTracker';
-  iframe.src = 'demo/?frame=1' + (themeOf() ? '&theme=' + themeOf() : '');
+  iframe.src = 'demo/';
   iframe.addEventListener('load', () => frame.classList.add('is-live'));
   frame.querySelector('.frame__screen').append(iframe);
 }
 addEventListener('load', mount);
 wide.addEventListener('change', mount);
 mount();
-
-// Keep the demo's theme in step with the page (same origin).
-new MutationObserver(() => {
-  const root = frame.querySelector('iframe')?.contentDocument?.documentElement;
-  if (!root) return;
-  const theme = themeOf();
-  if (theme) root.dataset.theme = theme;
-  else delete root.dataset.theme;
-}).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['data-theme'],
-});
 
 // Wide windows: "Try the demo" points at the frame instead of leaving the page.
 document.getElementById('try').addEventListener('click', (e) => {
