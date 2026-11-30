@@ -557,6 +557,13 @@ h2 {
   color: inherit;
   font: 600 var(--text-footnote-size) var(--font-sans);
   cursor: pointer;
+  position: relative;
+}
+/* 44px tap area around the 36px visible button */
+.code__copy::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .code__copy[hidden] {
   display: none;
