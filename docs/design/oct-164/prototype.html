@@ -342,6 +342,46 @@ table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, mono
 .perm li { display: flex; gap: var(--space-3); align-items: flex-start; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
 .perm li svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); margin-top: 1px; }
 .perm li small { display: block; color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+/* burned calories (active energy from Health): Today row, Week/Month series */
+.spent { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--tap-min); margin: 0; padding: var(--space-2) 0 0; border: 0; border-top: 1px solid var(--color-separator);
+  background: none; color: var(--color-text); font: inherit; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); text-align: left; cursor: pointer; }
+.spent > svg { flex: none; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.spent b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.spent > span { white-space: nowrap; }
+div.spent > span { white-space: normal; }
+div.spent small { display: block; margin: 0; }
+.dialog--phone { width: calc(100% - 2 * var(--screen-gutter)); }
+.spent small { margin-left: auto; color: var(--color-text-secondary); font-size: var(--text-footnote-size); white-space: nowrap; }
+.spent .chev { width: 16px; height: 16px; color: var(--color-text-secondary); }
+div.spent { cursor: default; }
+.bplot { position: relative; height: var(--chart-height); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); align-items: end; border-bottom: 1px solid var(--color-separator); }
+.bplot.month { gap: 2px; }
+.bplot.wide { height: var(--chart-height-wide); gap: var(--space-4); }
+.bplot .norm { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--color-text-secondary); pointer-events: none; }
+.bcol { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; min-width: 0; border-radius: var(--radius-sm); }
+.bcol .e { flex: 1; max-width: var(--space-4); border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--color-accent); }
+.bcol .s { flex: 1; max-width: var(--space-4); box-sizing: border-box; border: 2px solid var(--color-border-strong); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.bcol .s.part, .bcol .dot.part, .legend .s.part { border-style: dashed; }
+.month .bcol .e { max-width: none; }
+.bcol .dot { position: absolute; left: 50%; width: var(--space-2); height: var(--space-2); translate: -50% 50%; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); }
+.bcol.sel { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.bxl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); text-align: center; font-variant-numeric: tabular-nums; }
+.bxl.month { gap: 2px; }
+.bxl.wide { gap: var(--space-4); }
+.bxl b { display: block; font-weight: 600; color: var(--color-text); }
+.bxl .today, .bxl .today b { color: var(--color-accent); }
+.bxl .future, .bxl .future b { color: var(--color-text-disabled); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-3); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.legend span { display: flex; align-items: center; gap: var(--space-1); }
+.legend i { width: 14px; height: 10px; border-radius: 2px; box-sizing: border-box; background: var(--color-accent); }
+.legend i.s { background: none; border: 2px solid var(--color-border-strong); }
+.legend i.dot { width: var(--space-2); height: var(--space-2); background: var(--color-surface); border: 2px solid var(--color-border-strong); border-radius: var(--radius-full); }
+.legend i.ln { height: 0; border-top: 2px dashed var(--color-text-secondary); border-radius: 0; background: none; }
+.tip { position: absolute; z-index: 2; translate: -50% 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); white-space: nowrap; box-shadow: var(--shadow-toast); font-variant-numeric: tabular-nums; }
+.seg--2 { grid-template-columns: 1fr 1fr; }
+.pager > span { display: grid; text-align: center; }
+.pager small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
 /* lock screen + home-screen menu */
 .wall { position: absolute; inset: 0; background: linear-gradient(160deg, var(--color-accent-soft), var(--color-surface-2)); }
 .clock { position: absolute; top: var(--space-12); left: 0; right: 0; text-align: center; }
@@ -430,11 +470,11 @@ const I = {
 };
 
 // ---- stand-ins of existing parts ----
-const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span${on === 'week' ? ' class="on"' : ''}>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
 const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
-const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+const remain = (norm = 1800, eaten = 640, spent) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
   <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
-  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p>${spent != null ? spentRow(spent) : ''}</div>`;
 
 const J = {
   zap: sv('<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'),
@@ -463,7 +503,7 @@ const copyDayBtn = () => `<button class="btn btn--sm btn--plain">${J.copyDay}${L
 const mealsList = (rows, o = {}) => `<div><div class="lhead"><h3>${o.title || L('Приёмы пищи', 'Meals')}</h3>${o.noCopy ? '' : copyDayBtn()}</div></div><div class="list">${rows.join('')}</div>`;
 const capture3 = () => `<div class="capture3"><button class="tile">${I.image}${L('Из галереи', 'Gallery')}</button><button class="tile">${I.pencil}${L('Вручную', 'Manual')}</button><button class="tile">${J.zap}${L('Только ккал', 'Just kcal')}</button></div>`;
 const todayTop = () => `<p class="date">${L('Воскресенье, 29 ноября', 'Sunday, November 29')}</p>`;
-const today = (rows, o = {}) => `${o.off ? `<div class="offbar">${I.wifiOff}${L('Нет сети · записи отправятся позже', 'Offline · entries will send later')}</div>` : ''}<div class="scroll">${o.off ? '' : todayTop()}${remain(2600, o.eaten || 640)}${capture3()}${mealsList(rows, o)}</div>${tabbar('today')}${o.toast || ''}`;
+const today = (rows, o = {}) => `${o.off ? `<div class="offbar">${I.wifiOff}${L('Нет сети · записи отправятся позже', 'Offline · entries will send later')}</div>` : ''}<div class="scroll">${o.off ? '' : todayTop()}${remain(2600, o.eaten || 640, o.spent)}${capture3()}${mealsList(rows, o)}</div>${tabbar('today')}${o.toast || ''}`;
 const toast2 = (t, acts) => `<div class="toast toast--2" role="status">${I.check}<span>${t}</span><span class="toast__acts">${acts.map(a => `<button class="btn btn--plain btn--sm">${a}</button>`).join('')}</span></div>`;
 const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
 const kbd = () => `<div class="kbd" aria-hidden="true">${L('цифровая клавиатура', 'number pad')}</div>`;
@@ -489,10 +529,12 @@ const K = {
   globe: sv('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>'),
   logout: sv('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
   clock: sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  act: sv('<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>'),
   cloudOff: sv('<path d="m2 2 20 20M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2M21.53 16.05A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 9.4 5.28"/>'),
 };
 const SRV = 'food.example.com';
 const HEALTH = () => L('«Здоровье»', 'Apple Health');
+const HEALTH_G = () => L('«Здоровья»', 'Apple Health');
 const APP = 'OpenCalorieTracker';
 const icon = (cls = 'appicon', f = 'icon-ios-light.svg') => `<img class="${cls}" src="${f}" alt="">`;
 const sw = on => `<span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}"></span>`;
@@ -564,7 +606,8 @@ const camDenied = () => `<div class="nav"><button class="ibtn" aria-label="${L('
 const healthIntro = () => `<div class="under" aria-hidden="true" style="padding:0">${healthScreen({ off: true })}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-hi">${sheetH(L(`Связать с ${HEALTH()}`, `Connect ${HEALTH()}`), 'h-hi')}
   <ul class="perm"><li>${K.scale}<span>${L('Читать вес, рост, дату рождения и пол', 'Read weight, height, birth date and sex')}<small>${L('Предложим обновить профиль — без подтверждения ничего не меняется.', 'We’ll offer to update your profile — nothing changes without your OK.')}</small></span></li>
   <li>${K.flame}<span>${L('Записывать приёмы пищи', 'Write meals')}<small>${L('Энергия, белки, жиры, углеводы и время каждого приёма.', 'Energy, protein, fat, carbs and time of each meal.')}</small></span></li>
-  <li>${K.lock}<span>${L('Только на ваш сервер', 'Only to your server')}<small>${L(`Данные ${HEALTH()} уходят только на ${SRV} — и только то, что попало в профиль.`, `${HEALTH()} data goes only to ${SRV} — and only what lands in your profile.`)}</small></span></li></ul>
+  <li>${K.act}<span>${L('Читать потраченные калории', 'Read calories burned')}<small>${L('Активная энергия за день — рядом со съеденным на «Сегодня» и графиках.', 'Active energy for the day — next to eaten on Today and the charts.')}</small></span></li>
+  <li>${K.lock}<span>${L('Только на ваш сервер', 'Only to your server')}<small>${L(`Данные ${HEALTH_G()} уходят только на ${SRV}: то, что попало в профиль, и одна сумма потраченных калорий за день.`, `${HEALTH()} data goes only to ${SRV}: what lands in your profile and one daily total of calories burned.`)}</small></span></li></ul>
   <p class="muted">${L('Дальше система спросит разрешение по каждому типу данных — можно выбрать не все.', 'Next, the system asks about each data type — you can pick just some.')}</p>
   <button class="btn btn--primary btn--wide">${L('Продолжить', 'Continue')}</button><button class="btn btn--wide">${L('Не сейчас', 'Not now')}</button></div>`;
 
@@ -582,10 +625,13 @@ const healthScreen = (o = {}) => `${navBack(HEALTH())}<div class="escroll">
   ${row(K.scale, L('Вес', 'Weight'), o.err ? L('нет данных', 'no data') : `${n1(72.4)}${NB}${KG()}`, { sw: true, vc: o.err ? 'no' : null })}${row(K.ruler, L('Рост', 'Height'), `${n(172)}${NB}${L('см', 'cm')}`, { sw: true })}
   ${row(K.cake, L('Дата рождения', 'Birth date'), L('12.04.1991', '04/12/1991'), { sw: true })}${row(K.user, L('Пол', 'Sex'), L('женский', 'female'), { sw: true })}</ul>
   ${o.err ? `<p class="msg msg--warn">${I.alert}<span>${L(`Нет новых данных о весе. Если весы пишут в ${HEALTH()}, проверьте доступ: ${HEALTH()} → Профиль → Приложения → ${APP}.`, `No new weight data. If your scale writes to ${HEALTH()}, check access: ${HEALTH()} → Profile → Apps → ${APP}.`)}</span></p>` : ''}
+  <p class="sec-l">${L('Читать в дневник', 'Read into diary')}</p><ul class="set">${row(K.act, L('Потраченные калории', 'Calories burned'), null, { sw: !o.spentOff, sub: o.spentOff ? L('Выключено. Сохранённые суммы остаются на сервере.', 'Off. Saved totals stay on the server.') : o.err ? L('Нет данных за сегодня', 'No data for today') : L(`Активная энергия · сегодня ${kc(420)}`, `Active energy · today ${kc(420)}`) })}</ul>
+  ${o.err ? `<p class="msg msg--warn">${I.alert}<span>${L(`Нет данных о расходе за сегодня. Если часы или телефон считают активность, проверьте доступ: ${HEALTH()} → Профиль → Приложения → ${APP}.`, `No calories-burned data for today. If your watch or phone tracks activity, check access: ${HEALTH()} → Profile → Apps → ${APP}.`)}</span></p>` : ''}
+  ${o.spentOff ? `<button class="btn btn--wide btn--danger">${J.trash}${L('Удалить данные о расходе', 'Delete calories-burned data')}</button>` : `<p class="muted">${L('Показываем рядом со съеденным на «Сегодня» и графиках. Остаток до нормы от этого не меняется.', 'Shown next to eaten on Today and the charts. Your remaining target doesn’t change.')}</p>`}
   <p class="sec-l">${L(`Записывать в ${HEALTH()}`, `Write to ${HEALTH()}`)}</p><ul class="set">${row(K.flame, L('Приёмы пищи', 'Meals'), null, { sw: true, sub: L('Энергия, белки, жиры, углеводы, время', 'Energy, protein, fat, carbs, time') })}</ul>
   ${o.err ? `<p class="msg msg--warn">${I.alert}<span>${L(`2 приёма пищи не попали в ${HEALTH()} — повторим при следующей синхронизации. В дневнике они сохранены.`, `2 meals didn’t reach ${HEALTH()} — we’ll retry on the next sync. They’re saved in your diary.`)}</span></p>` : ''}
   <button class="btn btn--tonal btn--wide">${K.refresh}${L('Синхронизировать сейчас', 'Sync now')}</button>
-  <p class="note2">${K.lock}<span>${L(`Данные ${HEALTH()} уходят только на ваш сервер — вес, рост, дата рождения и пол, когда вы подтвердили их в профиле.`, `${HEALTH()} data goes only to your server — weight, height, birth date and sex, once you confirm them in your profile.`)}</span></p>`}</div>`;
+  <p class="note2">${K.lock}<span>${L(`Данные ${HEALTH_G()} уходят только на ваш сервер — вес, рост, дата рождения и пол, когда вы подтвердили их в профиле, и одна сумма потраченных калорий за день.`, `${HEALTH()} data goes only to your server — weight, height, birth date and sex once you confirm them in your profile, and one daily total of calories burned.`)}</span></p>`}</div>`;
 const profileOffer = () => `${navBack(L('Профиль и норма', 'Profile and target'))}<div class="escroll">
   <div class="ask" role="status"><span>${K.heart.replace('<svg', '<svg style="width:16px;height:16px;vertical-align:-3px;color:var(--color-accent)"')} ${L(`Вес из ${HEALTH()}: <b>${n1(72.4)}${NB}${KG()}</b> · сегодня, 07:10. Сейчас в профиле ${n1(73.1)}${NB}${KG()}.`, `Weight from ${HEALTH()}: <b>${n1(72.4)}${NB}${KG()}</b> · today, 7:10 AM. Profile has ${n1(73.1)}${NB}${KG()}.`)}</span>
   <div class="ask__acts"><button class="btn btn--sm btn--plain">${L('Не сейчас', 'Not now')}</button><button class="btn btn--sm btn--primary">${L('Обновить', 'Update')}</button></div></div>
@@ -602,6 +648,48 @@ const reminders = (o = {}) => `${navBack(L('Напоминания', 'Reminders'
   <p class="muted">${L('До 4 напоминаний. Касание напоминания открывает камеру. Напоминания ставит сам телефон — сервер о них не знает.', 'Up to 4 reminders. Tapping one opens the camera. The phone schedules them itself — the server doesn’t know about them.')}</p>`}</div>`;
 const lock = () => `<div class="wall"></div><div class="clock"><small>${L('понедельник, 30 ноября', 'Monday, November 30')}</small><b>${lang === 'en' ? '1:00' : '13:00'}</b></div>
   <div class="notif">${icon()}<b>${APP}</b><small>${L('сейчас', 'now')}</small><span>${L('Время записать обед', 'Time to log lunch')}</span></div>`;
+
+// 4a · calories burned (active energy, AC-7.4–7.12)
+const spentRow = (v, o = {}) => `<button class="spent" aria-label="${L(`Потрачено ${kc(v)}, из ${HEALTH_G()}, обновлено в 14:20. Подробнее`, `Burned ${kc(v)}, from ${HEALTH()}, updated at 2:20 PM. Details`)}">${K.act}<span>${L('Потрачено', 'Burned')} <b>${kc(v)}</b></span><small>${L(`из ${HEALTH_G()}`, `${HEALTH()}`)}</small>${J.chev}</button>`;
+const MON = () => L('нояб.', 'Nov');
+const WD = () => lang === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+// [eaten, burned]; burned null = no Health data that day (no column, not zero); last day = today, still growing
+const WEEK = [[2450, 380], [2710, 520], [2380, null], [2290, 610], [2620, 450], [2900, 890], [640, 420]];
+const MONTHD = Array.from({ length: 30 }, (_, i) => i > 28 ? [null, null] : [[2300, 2540, 2410, 2600, 2380, 2950, 2700, 2200, 2480, 2520, 2390, 2610, 2870, 2440, 2330, 2560, 2700, 2480, 2250, 2390, 2810, 2600, 2450, 2710, 2380, 2290, 2620, 2900, 640][i],
+  [450, 520, null, null, 610, 780, 300, 410, 560, 480, 520, 600, 940, 380, null, 420, 510, 470, 650, 390, 700, 560, 380, 520, null, 610, 450, 890, 420][i]]);
+const avgBurn = d => { const v = d.slice(0, -1).map(x => x[1]).filter(x => x != null); return [Math.round(v.reduce((a, b) => a + b, 0) / v.length / 10) * 10, v.length]; };
+const burnChart = (days, o = {}) => {
+  const norm = 2600, top = Math.max(norm, ...days.map(d => d[0] || 0)) * 1.15, ti = days.findIndex(d => d[0] == null) < 0 ? days.length - 1 : days.findIndex(d => d[0] == null) - 1;
+  const date = i => o.month ? i + 1 : 23 + i;
+  const cols = days.map(([e, b], i) => {
+    if (e == null) return `<span class="bcol" role="listitem" aria-label="${date(i)} ${MON()}: ${L('ещё не наступил', 'not yet')}"></span>`;
+    const part = i === ti ? ' part' : '';
+    const lab = `${o.month ? '' : WD()[i] + ' '}${date(i)} ${MON()}: ${L('съедено', 'eaten')} ${kc(e)}, ${b == null ? L(`потрачено — нет данных ${HEALTH_G()}`, `burned — no ${HEALTH()} data`) : `${L('потрачено', 'burned')} ${kc(b)}`}${part ? L(', день не закончился', ', day not over') : ''}`;
+    const sp = b == null ? '' : o.month ? `<i class="dot${part}" style="bottom:${b / top * 100}%"></i>` : `<i class="s${part}" style="height:${b / top * 100}%"></i>`;
+    return `<span class="bcol${o.sel === i ? ' sel' : ''}" role="listitem" tabindex="0" aria-label="${lab}"><i class="e" style="height:${e / top * 100}%"></i>${sp}</span>`;
+  }).join('');
+  const xl = days.map(([e], i) => `<span class="${i === ti ? 'today' : ''}${e == null ? ' future' : ''}">${o.month ? ([1, 5, 10, 15, 20, 25].includes(i + 1) || i === ti ? i + 1 : '') : `${WD()[i]}<b>${date(i)}</b>`}</span>`).join('');
+  const cls = `${o.month ? ' month' : ''}${o.wide ? ' wide' : ''}`;
+  const [a, nd] = avgBurn(days);
+  return `<div class="bplot${cls}" role="list" aria-label="${L(`Съедено и потрачено по дням, норма ${kc(norm)} в день`, `Eaten and burned by day, target ${kc(norm)} a day`)}"><span class="norm" style="bottom:${norm / top * 100}%"></span>${cols}${o.tip || ''}</div>
+  <div class="bxl${cls}" aria-hidden="true">${xl}</div>
+  <div class="legend" aria-hidden="true"><span><i></i>${L('съедено', 'eaten')}</span><span><i class="${o.month ? 'dot' : 's'}"></i>${L('потрачено', 'burned')}</span><span><i class="${o.month ? 'dot' : 's'} part"></i>${L('сегодня, день идёт', 'today, in progress')}</span><span><i class="ln"></i>${L('норма', 'target')} ${n(norm)}</span></div>
+  ${o.noBurn ? '' : `<div class="spent">${K.act}<span>${L('Потрачено в среднем', 'Burned on average')} <b>${kc(a)}</b> ${L('в день', 'a day')}<small>${L(`за ${nd} дн. с данными, без сегодня`, `${nd} days with data, excluding today`)}</small></span></div>`}`;
+};
+const weekBurn = (o = {}) => `<div class="scroll"><h1 class="large">${L('Неделя', 'Week')}</h1>
+  <div class="seg seg--2" role="radiogroup" aria-label="${L('Период', 'Period')}"><span class="${o.month ? '' : 'on'}">${L('Неделя', 'Week')}</span><span class="${o.month ? 'on' : ''}">${L('Месяц', 'Month')}</span></div>
+  <div class="pager"><button class="ibtn" aria-label="${L('Предыдущий период', 'Previous period')}">${J.left}</button><span><b>${o.month ? L('Ноябрь', 'November') : L('Эта неделя', 'This week')}</b><small>${o.month ? '2026' : L('23–29 ноября', 'Nov 23–29')}</small></span><button class="ibtn" disabled aria-label="${L('Следующий период', 'Next period')}">${J.chev}</button></div>
+  <div class="card">${burnChart(o.month ? MONTHD : WEEK, o)}</div>
+  <p class="muted">${L('Ниже — бюджет недели и средние БЖУ без изменений (OCT-19).', 'Below — the week budget and average macros, unchanged (OCT-19).')}</p></div>${tabbar('week')}`;
+const spentSheet = () => `<div class="under" aria-hidden="true">${todayTop()}${remain(2600, 640, 420)}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-sp">${sheetH(L('Потрачено сегодня', 'Burned today'), 'h-sp')}
+  <p class="remain__k">${n(420)} <small>${L('ккал', 'kcal')}</small></p>
+  <p class="muted">${L(`Активная энергия из ${HEALTH_G()}: шаги, тренировки, движение. Обновлено сегодня в 14:20 — день ещё идёт.`, `Active energy from ${HEALTH()}: steps, workouts, movement. Updated today at 2:20 PM — the day isn’t over yet.`)}</p>
+  <p class="note">${I.info}<span>${L('Остаток на сегодня от этого не меняется: норма уже учитывает вашу активность из профиля.', 'Your remaining target doesn’t change: it already counts the activity level from your profile.')}</span></p>
+  <button class="btn btn--tonal btn--wide">${L('Понятно', 'Got it')}</button><button class="btn btn--wide">${L(`Настройки ${HEALTH_G()}`, `${HEALTH()} settings`)}</button></div>`;
+const delBurn = () => `<div class="under" aria-hidden="true" style="padding:0">${healthScreen({ spentOff: true })}</div><div class="dim"></div>
+  <div class="dialog dialog--phone" role="alertdialog" aria-modal="true" aria-labelledby="h-del" aria-describedby="d-del"><h2 class="sheet__t" id="h-del">${L('Удалить данные о расходе?', 'Delete calories-burned data?')}</h2>
+  <p class="muted" id="d-del">${L(`С сервера удалятся потраченные калории за все дни — на «Сегодня» и графиках их больше не будет. В ${HEALTH()} ничего не изменится.`, `Calories burned for all days are deleted from the server — they disappear from Today and the charts. Nothing changes in ${HEALTH()}.`)}</p>
+  <button class="btn btn--wide btn--danger">${L('Удалить', 'Delete')}</button><button class="btn btn--wide btn--tonal" autofocus>${L('Отмена', 'Cancel')}</button></div>`;
 
 // 5 · platforms
 const homeMenu = () => `<div class="home"><div class="home__grid">${'<i></i>'.repeat(20)}</div></div><div class="qa">${icon()}<ul>
@@ -691,6 +779,19 @@ ${fig(reminders(), `<b>${L('Напоминания', 'Reminders')}</b> — ${L('
 ${fig(lock(), `<b>${L('Уведомление', 'Notification')}</b> — ${L('только название приёма: без оценок, цифр и «цели». Касание → камера; «Записать вручную» — долгим нажатием.', 'only the meal name: no judgment, numbers or “goal”. Tap → camera; “Add manually” on long press.')}`)}
 </div></section>
 
+<section id="burned"><h2 class="doc-h2">4.1 · ${L('Потраченные калории', 'Calories burned')}</h2>
+<p class="doc-lead">${L(`Из ${HEALTH_G()} читаем только активную энергию за день (без энергии покоя). Показываем рядом со съеденным — информационно: остаток до нормы не меняется, чтобы расход не посчитался дважды (норма уже учитывает активность, адаптивная норма OCT-590 — расход по весу). Потрачено рисуется контуром, съедено — заливкой: серии различимы без цвета.`, `From ${HEALTH()} we read only daily active energy (no resting energy). It’s shown next to eaten, for information: the remaining target doesn’t change, so burn isn’t counted twice (the target already has the activity level; the adaptive target OCT-590 derives burn from weight). Burned is an outline, eaten is a fill — the series differ without color.`)}</p>
+<div class="frames">
+${fig(today([B1(), S1()], { spent: 420 }), `<b>${L('«Сегодня»', 'Today')}</b> — ${L('строка «Потрачено» внизу карточки остатка, с источником и временем обновления. Цифра «Осталось» та же. Касание → лист с пояснением.', 'a “Burned” line at the bottom of the remaining card, with the source and update time. “Left” stays the same. Tap → an explainer sheet.')}`)}
+${fig(today([B1(), S1()]), `<b>${L('Нет данных', 'No data')}</b> — ${L('выключатель выключен, разрешения нет или часы ничего не записали → строки нет совсем, не «0 ккал». Карточка — как в вебе сейчас.', 'switch off, no permission, or the watch recorded nothing → no line at all, never “0 kcal”. The card is as on the web today.')}`)}
+${fig(spentSheet(), `<b>${L('Лист «Потрачено сегодня»', '“Burned today” sheet')}</b> — ${L('что это за число и почему остаток не меняется. С адаптивной нормой текст другой: «Норма считается по вашему весу и уже учитывает расход».', 'what the number is and why “left” doesn’t change. With the adaptive target the text reads “Your target comes from your weight trend and already includes what you burn”.')}`)}
+${fig(weekBurn({ sel: 4, tip: `<span class="tip" style="left:64%;top:0">${L('Пт 27 нояб. · съедено 2 620 · потрачено 450', 'Fri Nov 27 · eaten 2,620 · burned 450')}</span>` }), `<b>${L('Неделя', 'Week')}</b> — ${L('у каждого дня пара: заливка — съедено, контур — потрачено. Ср — нет данных: только съедено. Сегодня — пунктирный контур, день идёт. Касание дня — подсказка с обоими числами, второе касание — день в дневнике. Внизу — среднее «потрачено в день» без сегодняшнего.', 'each day gets a pair: fill — eaten, outline — burned. Wed has no data: eaten only. Today — dashed outline, still in progress. Tap a day — a tip with both numbers, tap again — the day in the diary. Below — average burned a day, excluding today.')}`)}
+${fig(weekBurn({ month: true }), `<b>${L('Месяц', 'Month')}</b> — ${L('для пары столбиков на 30 дней тесно, поэтому потрачено — кружок-контур на уровне значения. Дни без данных — без кружка.', 'a pair of bars is too tight for 30 days, so burned is an outlined dot at its value. Days without data have no dot.')}`)}
+${fig(healthScreen({ spentOff: true }), `<b>${L('Выключено', 'Switched off')}</b> — ${L('чтение прекращается, сохранённые суммы остаются, пока не нажата «Удалить данные о расходе». Та же кнопка — когда «Здоровье» отключено целиком, а суммы на сервере есть.', 'reading stops, saved totals stay until “Delete calories-burned data”. The same button shows when Health is disconnected entirely and totals exist on the server.')}`)}
+${fig(delBurn(), `<b>${L('Удалить данные о расходе', 'Delete calories-burned data')}</b> — ${L('подтверждение, фокус на «Отмена». После — тост «Данные о расходе удалены», без «Вернуть»: удаление на сервере.', 'a confirmation, focus on Cancel. Then a toast “Calories-burned data deleted”, no Undo: it’s deleted on the server.')}`)}
+<figure><div class="desk">${deskSide('week')}<div class="desk__main"><h1 class="large">${L('Неделя', 'Week')}</h1><div class="card">${burnChart(WEEK, { wide: true })}</div></div></div><figcaption><b>${L('Веб', 'Web')}</b> — ${L('те же данные с сервера, тот же график и строка на «Сегодня». Наведение на день — подсказка. Если суммы никогда не приходили (нет приложения) — графики и «Сегодня» как сейчас, в легенде нет «потрачено».', 'the same server data, the same chart and the Today line. Hovering a day shows the tip. If no totals ever arrived (no app) — charts and Today stay as now, no “burned” in the legend.')}</figcaption></figure>
+</div></section>
+
 <section id="platforms"><h2 class="doc-h2">5 · iOS ${L('и', 'and')} Android</h2>
 <p class="doc-lead">${L('Свои экраны, цвета и компоненты одинаковы на обеих платформах — это наш характер, а не «стандартное iOS» или Material. Платформенными остаются системные окна, жесты, выбор даты и времени, шрифт и иконка.', 'Our screens, colors and components are the same on both — that’s our character, not stock iOS or Material. System windows, gestures, date/time pickers, font and icon stay native.')}</p>
 <table class="plat"><thead><tr><th></th><th>iOS</th><th>Android</th></tr></thead><tbody>${PLAT}</tbody></table>
@@ -762,7 +863,7 @@ function STORE() {
     [L('Подзаголовок (≤ 30)', 'Subtitle (≤ 30)'), 'Калории по фото, свой сервер', 'Photo calorie log, self-hosted'],
     [L('Промо (≤ 170)', 'Promo (≤ 170)'), 'Сфотографируйте еду — калории и БЖУ посчитаются. Данные — только на вашем сервере.', 'Snap your food to get calories and macros. Your data stays on your own server.'],
     [L('Описание, первый абзац', 'Description, first paragraph'), 'Нужен свой сервер OpenCalorieTracker — это бесплатная программа с открытым кодом, ставится одним Docker-контейнером. Инструкция: ссылка. Приложение подключается к любому такому серверу.', 'Requires your own OpenCalorieTracker server — free open-source software that runs as one Docker container. Setup guide: link. The app connects to any such server.'],
-    [L('Описание, далее', 'Description, then'), 'Фото → блюда с граммами, ккал и БЖУ → правка → дневник. Без ИИ — ручной ввод. Работает без сети: записи отправятся сами. «Здоровье»: вес в профиль, еда — туда. Напоминания по времени. Без рекламы, аккаунтов у нас и трекинга.', 'Photo → dishes with grams, kcal and macros → tweak → diary. Without AI — manual entry. Works offline: entries send themselves. Health: weight into your profile, meals back to Health. Timed reminders. No ads, no accounts with us, no tracking.'],
+    [L('Описание, далее', 'Description, then'), 'Фото → блюда с граммами, ккал и БЖУ → правка → дневник. Без ИИ — ручной ввод. Работает без сети: записи отправятся сами. «Здоровье»: вес в профиль, еда — туда, потраченные калории — рядом со съеденным. Напоминания по времени. Без рекламы, аккаунтов у нас и трекинга.', 'Photo → dishes with grams, kcal and macros → tweak → diary. Without AI — manual entry. Works offline: entries send themselves. Health: weight into your profile, meals back to Health, calories burned next to eaten. Timed reminders. No ads, no accounts with us, no tracking.'],
     [L('Ключевые слова', 'Keywords'), 'калории,ккал,бжу,дневник питания,фото еды,self-hosted,приватность', 'calories,kcal,macros,food diary,food photo,self-hosted,privacy'],
     [L('Приватность', 'Privacy'), 'App Store: «Данные не собираются». Google Play: данные не собираются и не передаются разработчику.', 'App Store: “Data Not Collected”. Google Play: no data collected or shared with the developer.'],
     [L('Демо для ревью стора', 'Store review demo'), 'Адрес демо-сервера и тестовый вход — в заметках для ревьюера (не в описании).', 'Demo server address and a test login go in the reviewer notes (not in the listing).'],
@@ -777,11 +878,12 @@ function SPEC() {
     '<b>Offline / server down.</b> Today opens from the phone’s data with the banner. New entries queue and send in the background when the network is back (as far as the OS allows). “Waiting to send” badge as on web.',
     '<b>Permissions.</b> Never at launch. Camera — on the first camera or QR tap; refused → the camera-denied screen. Notifications — when reminders are switched on. Health — our sheet, then the system per-type screen. “Open Settings” opens the app’s OS settings page.',
     '<b>Health.</b> Off by default. On: read weight, height, birth date, sex; write each meal (energy, protein, fat, carbs, time); edit/delete a meal → update/delete it in Health. Read values never change the profile silently: a new value that differs → offer box in Profile and target, and a one-line offer on Today once a day; “Update” saves it and recalculates the target by the usual rules. Web-made entries reach Health on the next sync (app open or background). Write failures retry; diary entries are never lost.',
+    '<b>Calories burned.</b> A separate switch with its own OS permission (Apple Health “Active Energy”, Health Connect “Active calories burned”); resting energy is never read. The phone sends one total per date to the server; the last one sent wins (two phones). Refreshed on app open and in the background; on switch-on it backfills the last 30 days, and re-sends a past day if Health changed it. The OS already de-duplicates watch + phone. Today: a “Burned N kcal” line in the remaining card, only when today has a total; tap → the explainer sheet. Week/Month: burned series (outline bars / outlined dots), no mark for days without data, today dashed; average burned a day excludes today and counts only days with data. The remaining target, budget and “left” never change. Switch off → reading stops, totals stay; “Delete calories-burned data” (shown while off or Health is disconnected, if totals exist) deletes them on the server after a confirm. Web shows the same series and line when totals exist.',
     '<b>Reminders.</b> Local only, off by default. 4 rows (breakfast, lunch, dinner, snack) with a time and days; up to 4 active. Skipped if that meal is already logged today (phone data). Notification text: “Time to log {meal}”. Tap → camera; long-press action → manual entry.',
     '<b>“On this phone”.</b> Health and reminders are device settings, stored on the phone, not on the server. Language, theme, units, target come from the account (same as web).',
     '<b>Parity.</b> All other screens are the web ones (shared design system, same tokens). Admin screens may open in the browser if the ADR says so: a row “Admin — opens in browser” with the external-link icon.',
     '<b>Accessibility.</b> All tap targets ≥ 44 pt / 48 dp; Dynamic Type / font scale up to 200 % (texts wrap, buttons grow). VoiceOver/TalkBack: the server card reads “Server food.example.com, version 0.6, Change”; switches have their row text as the label; day toggles are toggle buttons with the full day name; the reminder time is a button “Lunch time, 1:00 PM”. Warnings use --color-text on --color-warning-soft (AA).',
-    '<b>Tokens.</b> Only existing tokens; no new ones. Icon SVGs are assets with their own colors (light/dark palette of the tokens).',
+    '<b>Tokens.</b> Only existing tokens; no new ones (burned series: --color-border-strong outline, eaten: --color-accent fill). Icon SVGs are assets with their own colors (light/dark palette of the tokens).',
   ] : [
     '<b>Первый запуск.</b> Нет сохранённого сервера → «Подключение». «Продолжить» → запрос информации о сервере (ADR-0006): это OCT, версия совместима, способы входа. ОК → «Вход». Таймаут 10 с. Ошибки — под полем, role="alert", поле связано через aria-describedby. Адрес нормализуем: убираем пробелы и слэш в конце, подставляем https://, если нет, порт сохраняем.',
     '<b>QR.</b> Карточка в вебе кодирует только PUBLIC_URL (например, <span class="code">https://food.example.com</span>). Считали → та же проверка, что при вводе. QR не с http(s)-адресом → тост «Этот QR — не адрес сервера», сканирование продолжается.',
@@ -790,11 +892,12 @@ function SPEC() {
     '<b>Офлайн / сервер недоступен.</b> «Сегодня» открывается из данных телефона с баннером. Новые записи — в очередь, уходят в фоне, когда появилась сеть (насколько позволяет ОС). Бейдж «ждёт отправки» — как в вебе.',
     '<b>Разрешения.</b> Никогда при запуске. Камера — при первом касании камеры или QR; отказ → экран «Нет доступа к камере». Уведомления — при включении напоминаний. «Здоровье» — наш лист, затем системный экран по типам. «Открыть Настройки» ведёт на страницу приложения в настройках ОС.',
     '<b>«Здоровье».</b> Выкл по умолчанию. Вкл: читаем вес, рост, дату рождения, пол; пишем каждый приём (энергия, Б, Ж, У, время); правка/удаление приёма → правка/удаление в «Здоровье». Прочитанное не меняет профиль молча: новое значение отличается → плашка в «Профиль и норма» и строка-предложение на «Сегодня» раз в день; «Обновить» сохраняет и пересчитывает норму по обычным правилам. Записи из веба попадают в «Здоровье» при следующей синхронизации (открытие или фон). Ошибки записи — повтор; записи дневника не теряются.',
+    '<b>Потраченные калории.</b> Отдельный выключатель со своим разрешением ОС (Apple Health — «Активная энергия», Health Connect — «Активные калории»); энергию покоя не читаем. Телефон шлёт на сервер одну сумму на дату; с двух телефонов побеждает последняя присланная. Обновление — при открытии и в фоне; при включении подтягиваем последние 30 дней, прошлый день пересылаем, если в «Здоровье» он изменился. Дубли часов и телефона сводит сама ОС. «Сегодня»: строка «Потрачено N ккал» в карточке остатка, только если за сегодня есть сумма; касание → лист с пояснением. Неделя/месяц: серия «потрачено» (контурные столбики / кружки), дни без данных — без отметки, сегодня — пунктир; «в среднем в день» — без сегодняшнего и только по дням с данными. Норма, бюджет и «Осталось» не меняются никогда. Выкл → чтение прекращается, суммы остаются; «Удалить данные о расходе» (видна, пока выключено или «Здоровье» отключено, если суммы есть) удаляет их на сервере после подтверждения. Веб показывает ту же серию и строку, если суммы есть.',
     '<b>Напоминания.</b> Только локальные, выкл по умолчанию. 4 строки (завтрак, обед, ужин, перекус) с временем и днями. Не приходит, если приём уже записан сегодня (по данным телефона). Текст: «Время записать {приём}». Касание → камера; действие по долгому нажатию → ручной ввод.',
     '<b>«На этом телефоне».</b> «Здоровье» и напоминания — настройки устройства, хранятся на телефоне, не на сервере. Язык, тема, единицы, норма — из аккаунта (как в вебе).',
     '<b>Паритет.</b> Остальные экраны — веб (общая система, те же токены). Админка может открываться в браузере, если так решит ADR: строка «Администрирование — откроется в браузере» с иконкой внешней ссылки.',
     '<b>Доступность.</b> Все зоны нажатия ≥ 44 pt / 48 dp; крупный шрифт до 200 % (тексты переносятся, кнопки растут). VoiceOver/TalkBack: карточка сервера читается «Сервер food.example.com, версия 0.6, Изменить»; подпись переключателя — текст его строки; дни — кнопки-переключатели с полным названием дня; время напоминания — кнопка «Время обеда, 13:00». Предупреждения — --color-text на --color-warning-soft (AA).',
-    '<b>Токены.</b> Только существующие, новых нет. SVG иконок — ассеты со своими цветами (светлая/тёмная палитра токенов).',
+    '<b>Токены.</b> Только существующие, новых нет (серия «потрачено» — контур --color-border-strong, «съедено» — заливка --color-accent). SVG иконок — ассеты со своими цветами (светлая/тёмная палитра токенов).',
   ];
 }
 function COPY() {
@@ -818,16 +921,23 @@ function COPY() {
     ['moved.title / lead / new', 'Сервер переехал? · По адресу {host} больше не работает вход. Если администратор сменил адрес — введите новый. · Ввести новый адрес', 'Did the server move? · Sign-in no longer works at {host}. If your admin changed the address, enter the new one. · Enter new address'],
     ['banner.server_down', 'Нет связи с сервером · записи отправятся позже', 'Can’t reach the server · entries will send later'],
     ['ios.NSCameraUsageDescription', 'Чтобы фотографировать еду и считать калории по фото.', 'To photograph your food and count calories from the photo.'],
-    ['ios.NSHealthShareUsageDescription', 'Чтобы предложить обновить вес, рост, дату рождения и пол в профиле.', 'To offer updating weight, height, birth date and sex in your profile.'],
+    ['ios.NSHealthShareUsageDescription', 'Чтобы предложить обновить вес, рост, дату рождения и пол в профиле и показывать потраченные калории рядом со съеденными.', 'To offer updating weight, height, birth date and sex in your profile and to show calories burned next to what you eat.'],
     ['ios.NSHealthUpdateUsageDescription', 'Чтобы записывать калории и БЖУ ваших приёмов пищи.', 'To save the calories and macros of your meals.'],
     ['camera.denied.title / body / settings / gallery', 'Нет доступа к камере · Разрешите камеру в Настройках → {app} → Камера. Без неё можно выбрать фото из галереи или записать вручную. · Открыть Настройки · Выбрать из галереи', 'No camera access · Allow the camera in Settings → {app} → Camera. Without it, pick a photo from the gallery or add food manually. · Open Settings · Pick from gallery'],
     ['settings.on_phone / note', 'На этом телефоне · Настройки «На этом телефоне» не уходят на сервер и не влияют на другие устройства.', 'On this phone · “On this phone” settings stay on the device and don’t affect your other devices.'],
     ['settings.server_sub', 'Подключено · вход как {user}', 'Connected · signed in as {user}'],
     ['health.connect / off_sub / synced', 'Связать с {health} · Выключено. Профиль и дневник работают как обычно. · Синхронизировано {when}', 'Connect {health} · Off. Profile and diary work as usual. · Synced {when}'],
     ['health.read / write / meals_sub / sync_now', 'Читать в профиль · Записывать в {health} · Энергия, белки, жиры, углеводы, время · Синхронизировать сейчас', 'Read into profile · Write to {health} · Energy, protein, fat, carbs, time · Sync now'],
-    ['health.intro.*', 'Читать вес, рост, дату рождения и пол · Предложим обновить профиль — без подтверждения ничего не меняется. · Записывать приёмы пищи · Только на ваш сервер · Дальше система спросит разрешение по каждому типу данных — можно выбрать не все.', 'Read weight, height, birth date and sex · We’ll offer to update your profile — nothing changes without your OK. · Write meals · Only to your server · Next, the system asks about each data type — you can pick just some.'],
+    ['health.intro.*', 'Читать вес, рост, дату рождения и пол · Предложим обновить профиль — без подтверждения ничего не меняется. · Записывать приёмы пищи · Только на ваш сервер: то, что попало в профиль, и одна сумма потраченных калорий за день · Дальше система спросит разрешение по каждому типу данных — можно выбрать не все.', 'Read weight, height, birth date and sex · We’ll offer to update your profile — nothing changes without your OK. · Write meals · Only to your server: what lands in your profile and one daily total of calories burned · Next, the system asks about each data type — you can pick just some.'],
     ['health.no_data', 'Нет новых данных о весе. Если весы пишут в {health}, проверьте доступ: {health} → Профиль → Приложения → {app}.', 'No new weight data. If your scale writes to {health}, check access: {health} → Profile → Apps → {app}.'],
     ['health.write_failed', '{n} приёма пищи не попали в {health} — повторим при следующей синхронизации. В дневнике они сохранены.', '{n} meals didn’t reach {health} — we’ll retry on the next sync. They’re saved in your diary.'],
+    ['health.burned / sub / off_sub / no_data', 'Читать в дневник · Потраченные калории · Активная энергия · сегодня {kcal} · Выключено. Сохранённые суммы остаются на сервере. · Нет данных за сегодня', 'Read into diary · Calories burned · Active energy · today {kcal} · Off. Saved totals stay on the server. · No data for today'],
+    ['health.burned.note / no_data_msg', 'Показываем рядом со съеденным на «Сегодня» и графиках. Остаток до нормы от этого не меняется. · Нет данных о расходе за сегодня. Если часы или телефон считают активность, проверьте доступ: {health} → Профиль → Приложения → {app}.', 'Shown next to eaten on Today and the charts. Your remaining target doesn’t change. · No calories-burned data for today. If your watch or phone tracks activity, check access: {health} → Profile → Apps → {app}.'],
+    ['health.intro.burned', 'Читать потраченные калории · Активная энергия за день — рядом со съеденным на «Сегодня» и графиках.', 'Read calories burned · Active energy for the day — next to eaten on Today and the charts.'],
+    ['burned.delete / title / body / done', 'Удалить данные о расходе · Удалить данные о расходе? · С сервера удалятся потраченные калории за все дни — на «Сегодня» и графиках их больше не будет. В {health} ничего не изменится. · Данные о расходе удалены', 'Delete calories-burned data · Delete calories-burned data? · Calories burned for all days are deleted from the server — they disappear from Today and the charts. Nothing changes in {health}. · Calories-burned data deleted'],
+    ['today.burned / from', 'Потрачено {kcal} · из {health_gen} · {time}', 'Burned {kcal} · {health} · {time}'],
+    ['burned.sheet.*', 'Потрачено сегодня · Активная энергия из {health_gen}: шаги, тренировки, движение. Обновлено сегодня в {time} — день ещё идёт. · Остаток на сегодня от этого не меняется: норма уже учитывает вашу активность из профиля. · (адаптивная норма) Норма считается по вашему весу и уже учитывает расход. · Понятно · Настройки {health_gen}', 'Burned today · Active energy from {health}: steps, workouts, movement. Updated today at {time} — the day isn’t over yet. · Your remaining target doesn’t change: it already counts the activity level from your profile. · (adaptive target) Your target comes from your weight trend and already includes what you burn. · Got it · {health} settings'],
+    ['chart.burned / today / avg / days / tip', 'потрачено · сегодня, день идёт · Потрачено в среднем {kcal} в день · за {n} дн. с данными · {day} · съедено {a} · потрачено {b}', 'burned · today, in progress · Burned on average {kcal} a day · {n} days with data · {day} · eaten {a} · burned {b}'],
     ['health.no_access (Android)', 'Нет доступа', 'No access'],
     ['health.offer / update / later', 'Вес из {health}: {value} · {when}. Сейчас в профиле {current}. · Обновить · Не сейчас', 'Weight from {health}: {value} · {when}. Profile has {current}. · Update · Not now'],
     ['reminders.title / switch / sub', 'Напоминания · Напоминать о приёмах пищи · Не напомним, если приём уже записан сегодня.', 'Reminders · Remind me to log meals · No reminder if that meal is already logged today.'],
