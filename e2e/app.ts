@@ -15,6 +15,8 @@ export async function signIn(page: Page) {
 export async function addMeal(page: Page, name: string, sent = true) {
   await page.getByRole('button', { name: 'Enter manually' }).click();
   await page.getByLabel(/^Name/).fill(name);
+  // The sheet opens as a search; the form comes after «Fill in yourself» (OCT-601).
+  await page.getByRole('button', { name: /^Fill in yourself/ }).click();
   await page.getByLabel(/^Weight/).fill('250');
   await page.getByRole('textbox', { name: /^Calories/ }).fill('120');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
