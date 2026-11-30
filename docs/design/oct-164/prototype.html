@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-164 · Mobile app: connect, sign in, permissions, Health, reminders, stores</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-164. Screen parts use tokens only (../oct-13/tokens.css). No new tokens.
+   System UI (iOS alerts, browser sheet, lock screen, home-screen menu, Android status bar) is drawn as a stand-in, not designed by us. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1);
+  font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- shared controls ---- */
+.ibtn, .btn { font-family: var(--font-sans); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ---- stand-ins of existing parts (RemainingCard, WeightCard, list) ---- */
+.remain__k { margin: 0; font: 700 var(--text-display-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.remain__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.bar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.capture { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wbig { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 32px; border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.chart { height: var(--chart-height); }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* ---- «How it works» sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) 0; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 94%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.calc { margin: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); list-style: none; }
+.calc li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.calc li + li { border-top: 1px solid var(--color-separator); }
+.calc b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc small { grid-column: 1 / -1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.calc .sum { font-weight: 600; }
+.calc .sum b { font-size: var(--text-headline-size); }
+.sheet .note, .dialog .note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- toast ---- */
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast > span { flex: 1; }
+.toast > svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- profile ---- */
+.sec-t { margin: var(--space-2) 0 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.input--changed { border-color: var(--color-accent); }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg3 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg3 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.ask { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ask__acts .btn--primary { margin-left: var(--space-2); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+
+/* ---- OCT-592 ---- */
+/* capture row: three tiles, icon over label */
+.capture3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.tile { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: calc(var(--control-height-lg) + var(--space-4)); padding: var(--space-2);
+  border: 0; border-radius: var(--radius-lg); background: var(--color-accent-soft); color: var(--color-accent); font: 600 var(--text-footnote-size)/var(--text-footnote-lh) var(--font-sans); text-align: center; }
+.tile svg { width: var(--icon-size); height: var(--icon-size); }
+/* meal list (MealRow stand-in) */
+.lhead { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-min); margin-bottom: calc(-1 * var(--space-2)); }
+.lhead h3 { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.lhead .btn { margin-right: calc(-1 * var(--space-2)); }
+.mrow { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--meal-thumb-size) + var(--space-4)); }
+.mrow + .mrow { border-top: 1px solid var(--color-separator); }
+.thumb { flex: none; width: var(--meal-thumb-size); height: var(--meal-thumb-size); border-radius: var(--radius-md); background: var(--color-surface-2); display: grid; place-items: center; overflow: hidden; }
+.thumb svg { width: 70%; height: 70%; }
+.mrow__m { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mrow__t { font-size: var(--text-body-size); font-weight: 600; }
+.mrow__t small { margin-left: var(--space-2); font-size: var(--text-footnote-size); font-weight: 400; color: var(--color-text-secondary); }
+.mrow__d { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow__k { flex: none; font-size: var(--text-subhead-size); font-weight: 600; font-variant-numeric: tabular-nums; }
+.badge--pend { background: var(--color-warning-soft); color: var(--color-text); justify-self: start; }
+.mrow--new { background: var(--color-selection); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); }
+/* the neutral «quick entry» picture: a plate with a bolt */
+.qillo { color: var(--color-accent); }
+.qillo circle { fill: var(--illo-plate); stroke: var(--color-border-strong); }
+/* quick-add sheet */
+.sheet.full { top: var(--space-12); max-height: none; padding-bottom: 0; }
+.kbd { display: grid; place-items: center; height: 216px; flex: none; margin: auto calc(-1 * var(--screen-gutter)) 0; background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.big { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4) 0 var(--space-2); }
+.big__v { display: flex; align-items: baseline; gap: var(--space-2); font: 700 var(--text-display-size)/var(--text-display-lh) var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.big__v small { font-size: var(--text-title-size); font-weight: 600; color: var(--color-text-secondary); }
+.big__v .ph { color: var(--color-text-disabled); }
+.caret { display: inline-block; width: 2px; height: 0.9em; align-self: center; background: var(--color-accent); }
+.big__line { width: 60%; height: 2px; border-radius: var(--radius-full); background: var(--color-accent); }
+.big--err .big__line { background: var(--color-danger); }
+.msg { margin: 0; display: flex; gap: var(--space-2); justify-content: center; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); text-align: center; }
+.msg svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.msg--err { color: var(--color-danger); }
+.msg--warn { justify-content: flex-start; text-align: left; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-text); }
+.chips { display: flex; gap: var(--space-2); justify-content: center; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
+  background: none; color: var(--color-text); font: 500 var(--text-subhead-size)/1 var(--font-sans); }
+.chip svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-text-secondary); }
+.more { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); padding: 0; border: 0; background: none; color: var(--color-accent); font: 600 var(--text-subhead-size)/1 var(--font-sans); }
+.more svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.mini { display: grid; gap: var(--space-1); }
+.mini span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); display: flex; align-items: center; gap: var(--space-1); }
+.mini i { width: 8px; height: 8px; border-radius: 50%; }
+.mini b { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height); padding: 0 var(--space-3); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 500; font-variant-numeric: tabular-nums; }
+.mini b small, .input small { color: var(--color-text-secondary); font-weight: 400; }
+.mini .ph, .input .ph { color: var(--color-text-disabled); font-weight: 400; }
+.counter { font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.sheet__foot { display: grid; gap: var(--space-2); }
+.btn[disabled] { background: var(--color-surface-2); color: var(--color-text-disabled); cursor: default; }
+.btn--danger { color: var(--color-danger); }
+.srcline { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); display: flex; align-items: center; gap: var(--space-2); }
+.srcline svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-accent); }
+/* menu list + manual sheet row */
+.mlist { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.mlist li { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding-block: var(--space-3); font-size: var(--text-body-size); }
+.mlist li > span { flex: 1; min-width: 0; }
+.mlist li + li { border-top: 1px solid var(--color-separator); }
+.mlist li > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+.mlist li > svg.chev { margin-left: auto; color: var(--color-text-secondary); width: var(--icon-size-sm); }
+.mlist .new { font-weight: 600; }
+.mlist li span small { display: block; margin-top: var(--space-1); font-weight: 400; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input .ph { flex: 1; }
+.input > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-text-secondary); }
+.sec-l { margin: var(--space-2) 0 0; font-size: var(--text-footnote-size); font-weight: 600; color: var(--color-text-secondary); }
+/* nav bar of the meal edit screen */
+.nav { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; min-height: var(--navbar-height); padding: var(--space-10) var(--screen-gutter) 0; }
+.nav__t { text-align: center; font: 600 var(--text-headline-size)/1 var(--font-sans); }
+.nav .ibtn { background: none; }
+.escroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--screen-gutter) var(--space-8); }
+.drow { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--dish-illo-size) + var(--space-4)); }
+.drow + .drow { border-top: 1px solid var(--color-separator); }
+.drow .thumb { width: var(--dish-illo-size); height: var(--dish-illo-size); border-radius: var(--radius-full); }
+.drow__m { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.drow__m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.tot { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* copy sheet */
+.daygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.day { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: calc(var(--control-height-lg) + var(--space-2)); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text); font: 500 var(--text-subhead-size)/1.2 var(--font-sans); }
+.day small { font-size: var(--text-caption-size); color: var(--color-text-secondary); font-weight: 400; }
+.day.on { border: 2px solid var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.day.on small { color: var(--color-accent); }
+.day svg { width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-accent); }
+.seg4 { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg4 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg4 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.sum { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sum__m { flex: 1; display: grid; gap: 2px; font-size: var(--text-subhead-size); }
+.sum__m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.sum b { font-variant-numeric: tabular-nums; }
+.note2 { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note2 svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.note2--add { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); }
+.note2--add svg { color: var(--color-accent); }
+/* diary day header (DayPager stand-in) */
+.pager { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; }
+.pager b { text-align: center; font: 600 var(--text-headline-size)/1 var(--font-sans); }
+.pager .ibtn { background: none; }
+.toast--2 { flex-wrap: wrap; padding: var(--space-2) var(--space-2) var(--space-1) var(--space-4); }
+.toast--2 > span { flex: 1 1 calc(100% - 30px); }
+.toast__acts { flex: 1 1 100%; display: flex; justify-content: flex-end; gap: var(--space-1); }
+.offbar { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--space-8); padding-top: var(--space-10); background: var(--color-warning-soft); font-size: var(--text-footnote-size); }
+.offbar svg { width: 16px; height: 16px; }
+.offbar + .scroll { padding-top: var(--space-4); }
+.desk .dialog { gap: var(--space-4); }
+.desk .tabbar { display: none; }
+
+/* ---- OCT-164 ---- */
+.scroll--top { padding-bottom: var(--space-8); }
+/* connect / sign-in */
+.hero { display: grid; justify-items: start; gap: var(--space-3); padding-top: var(--space-8); }
+.appicon { display: block; width: 64px; height: 64px; border-radius: 22%; outline: 1px solid var(--color-separator); }
+.appicon--sm { width: 20px; height: 20px; border-radius: 22%; outline: 0; }
+.h1 { margin: 0; font: 700 var(--text-large-title-size)/var(--text-large-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.lead { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+.input--url .pre { color: var(--color-text-secondary); }
+.input--url .val { flex: 1; }
+.input--err { border-color: var(--color-danger); }
+.input--ok { border-color: var(--color-accent); }
+.input--dis { background: var(--color-surface-2); color: var(--color-text-secondary); }
+.input > svg.ok { color: var(--color-accent); }
+.err { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-danger); }
+.err svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.err a, .linkish { color: var(--color-accent); font-weight: 600; text-decoration: none; }
+.foot { margin-top: auto; display: grid; gap: var(--space-2); }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+.or { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--color-separator); }
+.srv { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.srv__m { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.srv__m b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv__m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.srv > svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+.warnbox { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-warning-soft); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.warnbox b { display: flex; gap: var(--space-2); align-items: center; }
+.warnbox svg { width: 18px; height: 18px; flex: none; }
+/* system stand-ins */
+.sys-alert { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 270px; border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sheet); text-align: center; overflow: hidden; }
+.sys-alert__b { padding: var(--space-4); display: grid; gap: var(--space-1); }
+.sys-alert__b b { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.sys-alert__b span { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.sys-alert__a { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--color-separator); }
+.sys-alert__a span { min-height: var(--tap-min); display: grid; place-items: center; color: var(--color-accent); font-size: var(--text-subhead-size); }
+.sys-alert__a span + span { border-left: 1px solid var(--color-separator); font-weight: 600; }
+.sys-tag { position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface-2);
+  font-size: var(--text-caption-size); color: var(--color-text-secondary); white-space: nowrap; z-index: 2; }
+.browser { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-10); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); display: flex; flex-direction: column; overflow: hidden; }
+.browser__bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2); min-height: var(--tap-min); padding: 0 var(--space-4); background: var(--color-surface-2); font-size: var(--text-footnote-size); }
+.browser__bar span:first-child { color: var(--color-accent); }
+.browser__bar span:nth-child(2) { text-align: center; color: var(--color-text-secondary); }
+.browser__page { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--screen-gutter); }
+.brand { display: flex; align-items: center; gap: var(--space-2); font: 600 var(--text-headline-size)/1 var(--font-sans); }
+/* QR scanner */
+.cam-view { position: absolute; inset: 0; background: var(--color-text); }
+.qr-frame { position: absolute; left: 50%; top: 38%; width: 220px; height: 220px; transform: translate(-50%, -50%); border-radius: var(--radius-xl); box-shadow: 0 0 0 999px var(--color-scrim); outline: 3px solid var(--color-on-accent); }
+.cam-top { position: absolute; top: var(--space-12); left: var(--screen-gutter); right: var(--screen-gutter); display: flex; justify-content: space-between; align-items: center; color: var(--color-on-accent); font-weight: 600; }
+.cam-top .ibtn { background: var(--color-scrim); color: var(--color-on-accent); }
+.cam-bottom { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: var(--space-10); display: grid; gap: var(--space-4); text-align: center; color: var(--color-on-accent);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.cam-bottom .btn { background: var(--color-scrim); color: var(--color-on-accent); }
+.qr { display: block; width: 100%; height: 100%; }
+/* empty-state (camera denied) */
+.blank { flex: 1; display: grid; align-content: center; justify-items: center; gap: var(--space-3); padding: 0 var(--space-6); text-align: center; }
+.blank__ic { width: 72px; height: 72px; border-radius: var(--radius-full); background: var(--color-accent-soft); color: var(--color-accent); display: grid; place-items: center; }
+.blank__ic svg { width: 32px; height: 32px; }
+.blank h2 { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.blank .btn { min-width: 220px; }
+/* settings */
+.set { margin: 0; padding: 0 var(--space-4); list-style: none; border-radius: var(--radius-lg); background: var(--color-surface); }
+.set li { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding-block: var(--space-2); }
+.set li + li { border-top: 1px solid var(--color-separator); }
+.set li > svg:first-child { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+.set__t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.set__t small { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.set__v { flex: none; font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.set__v--ok { color: var(--color-accent); }
+.set__v--no { color: var(--color-danger); }
+.set li > svg.chev { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); color: var(--color-text-secondary); }
+.set .switch { grid-row: auto; grid-column: auto; flex: none; }
+.set li.off { color: var(--color-text-secondary); }
+.days { display: flex; gap: var(--space-1); }
+.days span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-full); font-size: var(--text-caption-size); font-weight: 600; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.days .on { background: var(--color-accent-soft); color: var(--color-accent); }
+.time { flex: none; padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); font-variant-numeric: tabular-nums; font-weight: 600; }
+.rem { display: grid; gap: var(--space-2); padding-block: var(--space-3) !important; }
+.rem__h { display: flex; align-items: center; gap: var(--space-3); width: 100%; }
+.rem__h > span:first-child { flex: 1; }
+.set li.rem { display: grid; }
+/* health permission list */
+.perm { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.perm li { display: flex; gap: var(--space-3); align-items: flex-start; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.perm li svg { flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); margin-top: 1px; }
+.perm li small { display: block; color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+/* lock screen + home-screen menu */
+.wall { position: absolute; inset: 0; background: linear-gradient(160deg, var(--color-accent-soft), var(--color-surface-2)); }
+.clock { position: absolute; top: var(--space-12); left: 0; right: 0; text-align: center; }
+.clock small { display: block; font-size: var(--text-subhead-size); font-weight: 600; }
+.clock b { display: block; font: 700 72px/1 var(--font-sans); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
+.notif { position: absolute; left: var(--space-3); right: var(--space-3); top: 240px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px var(--space-3); align-items: center;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); box-shadow: var(--shadow-toast); }
+.notif .appicon { grid-row: 1 / span 2; width: 38px; height: 38px; outline: 0; }
+.notif b { font-size: var(--text-subhead-size); }
+.notif span { grid-column: 2 / span 2; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.notif small { font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.home { position: absolute; inset: 0; background: linear-gradient(160deg, var(--color-accent-soft), var(--color-surface-2)); }
+.home__grid { position: absolute; top: var(--space-12); left: var(--space-6); right: var(--space-6); display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6) var(--space-4); filter: blur(4px); opacity: .6; }
+.home__grid i { aspect-ratio: 1; border-radius: 22%; background: var(--color-surface); }
+.qa { position: absolute; left: var(--space-6); top: 300px; width: 250px; display: grid; gap: var(--space-2); }
+.qa .appicon { width: 64px; height: 64px; }
+.qa ul { margin: 0; padding: 0; list-style: none; border-radius: var(--radius-lg); background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); box-shadow: var(--shadow-sheet); overflow: hidden; }
+.qa li { display: flex; justify-content: space-between; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-4); font-size: var(--text-subhead-size); }
+.qa li + li { border-top: 1px solid var(--color-separator); }
+.qa li svg { width: var(--icon-size); height: var(--icon-size); }
+.qa li.sys { color: var(--color-text-secondary); }
+/* android stand-ins */
+.and-status { height: var(--space-8); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6); font-size: var(--text-caption-size); font-weight: 600; }
+.and-nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--space-6); display: grid; place-items: center; }
+.and-nav::after { content: ''; width: 108px; height: 4px; border-radius: var(--radius-full); background: var(--color-text); opacity: .5; }
+.phone.and { border-radius: var(--radius-xl); }
+.phone.and .scroll { padding-top: var(--space-6); }
+.and-short { position: absolute; left: var(--space-6); top: 300px; width: 250px; display: grid; gap: var(--space-2); }
+.and-short .appicon { width: 64px; height: 64px; border-radius: 50%; }
+.and-short ul { margin: 0; padding: var(--space-1) 0; list-style: none; border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-sheet); }
+.and-short li { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap-min); padding: 0 var(--space-4); font-size: var(--text-subhead-size); }
+.and-short li svg { width: var(--icon-size); height: var(--icon-size); color: var(--color-accent); }
+/* desktop web: connect a phone */
+.qrcard { display: grid; grid-template-columns: 180px 1fr; gap: var(--space-6); align-items: center; padding: var(--space-6); border-radius: var(--radius-lg); background: var(--color-surface); }
+.qrbox { width: 180px; height: 180px; padding: var(--space-3); box-sizing: border-box; border-radius: var(--radius-md); background: var(--color-surface); outline: 1px solid var(--color-separator); color: var(--color-text); }
+.qrcard h3 { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.qrcard ol { margin: 0; padding-left: var(--space-5); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); display: grid; gap: var(--space-1); }
+.code { font-family: ui-monospace, monospace; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface-2); }
+/* icons + store */
+.icons { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-end; }
+.icons figure { display: grid; justify-items: center; gap: var(--space-2); }
+.icons figcaption { width: auto; max-width: 160px; text-align: center; margin: 0; }
+.ic-xl { width: 128px; height: 128px; border-radius: 22.4%; display: block; }
+.ic-tint { width: 128px; height: 128px; border-radius: 22.4%; display: grid; place-items: center; background: var(--color-text); }
+.ic-tint img { width: 128px; height: 128px; opacity: .85; }
+.ic-tint.green img { filter: sepia(1) saturate(4) hue-rotate(80deg); }
+.adaptive { position: relative; width: 128px; height: 128px; overflow: hidden; }
+.adaptive img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.adaptive.circle { border-radius: 50%; } .adaptive.squircle { border-radius: 30%; } .adaptive.raw { outline: 1px dashed var(--color-border-strong); }
+.adaptive.raw::after { content: ''; position: absolute; inset: 18.5%; border-radius: 50%; outline: 1px dashed var(--color-danger); }
+.shots { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.shot { width: 220px; height: 478px; border-radius: var(--radius-lg); background: var(--color-accent-soft); overflow: hidden; display: flex; flex-direction: column; align-items: center; padding-top: var(--space-6); box-sizing: border-box; }
+.shot h4 { margin: 0 var(--space-4) var(--space-4); font: 700 var(--text-headline-size)/1.2 var(--font-sans); text-align: center; color: var(--color-text); letter-spacing: var(--tracking-tight); }
+.shot__ph { width: 375px; height: 812px; transform: scale(.52); transform-origin: top center; flex: none; margin-bottom: -390px; }
+.shot__ph .phone { box-shadow: var(--shadow-sheet); }
+table.plat { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.plat th, table.plat td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.plat td:first-child { font-weight: 600; white-space: nowrap; }
+</style></head><body><div id="doc"></div><script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const n1 = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const KG = () => L('кг', 'kg');
+const pl = (v, one, few, many) => { const a = v % 10, b = v % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const days = v => lang === 'en' ? `${v} day${v === 1 ? '' : 's'}` : `${v}${NB}${pl(v, 'день', 'дня', 'дней')}`;
+const times = v => lang === 'en' ? `${v} more time${v === 1 ? '' : 's'}` : `ещё ${v}${NB}${pl(v, 'раз', 'раза', 'раз')}`;
+// Today is Sun Nov 22, 2026; the window is the 21 days before it.
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  alert: sv('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>'),
+  stairs: sv('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  floor: sv('<path d="M12 3v14M5 10l7 7 7-7M4 21h16"/>'),
+};
+
+// ---- stand-ins of existing parts ----
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+  <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+
+const J = {
+  zap: sv('<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'),
+  copy: sv('<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'),
+  copyDay: sv('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M10 16h4M12 14v4"/>'),
+  cal: sv('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
+  down: sv('<path d="m6 9 6 6 6-6"/>'), left: sv('<path d="m15 18-6-6 6-6"/>'),
+  dots: sv('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+  chef: sv('<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>'),
+  trash: sv('<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'),
+  search: sv('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'),
+  ban: sv('<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>'),
+};
+J.chev = I.chev.replace('<svg', '<svg class="chev"');
+// The neutral picture of a quick entry: an empty plate with a bolt — not a dish.
+const QILLO = `<svg class="qillo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke-width="1.5"/><circle cx="24" cy="24" r="13" stroke-width="1.5" fill="none"/>
+  <path d="M25.5 15.5 19 25h5l-1.5 7.5L29 23h-5z" fill="currentColor" stroke="none"/></svg>`;
+const DISH = c => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="var(--illo-plate)"/><ellipse cx="24" cy="25" rx="12" ry="9" fill="${c}"/><circle cx="20" cy="22" r="3" fill="var(--illo-white)" opacity=".6"/></svg>`;
+const MT = { b: L('Завтрак', 'Breakfast'), l: L('Обед', 'Lunch'), d: L('Ужин', 'Dinner'), s: L('Перекус', 'Snack') };
+const QUICK = () => L('Быстрая запись', 'Quick entry');
+const mrow = (type, time, dishes, k, o = {}) => `<div class="mrow${o.nw ? ' mrow--new' : ''}"><span class="thumb">${o.q ? QILLO : DISH(o.c || 'var(--illo-tan)')}</span>
+  <span class="mrow__m"><span class="mrow__t">${type}<small>${time}</small></span><span class="mrow__d">${dishes}</span>${o.pend ? `<span class="badge badge--pend">${L('ждёт отправки', 'waiting to send')}</span>` : ''}</span><span class="mrow__k">${kc(k)}</span></div>`;
+const B1 = () => mrow(MT.b, '08:40', L('Овсянка, банан', 'Oatmeal, banana'), 390, { c: 'var(--illo-tan)' });
+const S1 = () => mrow(MT.s, '11:30', L('Йогурт', 'Yogurt'), 250, { c: 'var(--illo-white)' });
+const copyDayBtn = () => `<button class="btn btn--sm btn--plain">${J.copyDay}${L('Копировать день', 'Copy day')}</button>`;
+const mealsList = (rows, o = {}) => `<div><div class="lhead"><h3>${o.title || L('Приёмы пищи', 'Meals')}</h3>${o.noCopy ? '' : copyDayBtn()}</div></div><div class="list">${rows.join('')}</div>`;
+const capture3 = () => `<div class="capture3"><button class="tile">${I.image}${L('Из галереи', 'Gallery')}</button><button class="tile">${I.pencil}${L('Вручную', 'Manual')}</button><button class="tile">${J.zap}${L('Только ккал', 'Just kcal')}</button></div>`;
+const todayTop = () => `<p class="date">${L('Воскресенье, 29 ноября', 'Sunday, November 29')}</p>`;
+const today = (rows, o = {}) => `${o.off ? `<div class="offbar">${I.wifiOff}${L('Нет сети · записи отправятся позже', 'Offline · entries will send later')}</div>` : ''}<div class="scroll">${o.off ? '' : todayTop()}${remain(2600, o.eaten || 640)}${capture3()}${mealsList(rows, o)}</div>${tabbar('today')}${o.toast || ''}`;
+const toast2 = (t, acts) => `<div class="toast toast--2" role="status">${I.check}<span>${t}</span><span class="toast__acts">${acts.map(a => `<button class="btn btn--plain btn--sm">${a}</button>`).join('')}</span></div>`;
+const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
+const kbd = () => `<div class="kbd" aria-hidden="true">${L('цифровая клавиатура', 'number pad')}</div>`;
+const under = () => `<div class="under" aria-hidden="true">${todayTop()}${remain(2600)}</div><div class="dim"></div>`;
+const sheetH = (t, id) => `<span class="sheet__grab"></span><div class="sheet__h"><h2 class="sheet__t" id="${id}">${t}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>`;
+
+// ---- OCT-164 ----
+const K = {
+  qr: sv('<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/>'),
+  heart: sv('<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'),
+  bell: sv('<path d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>'),
+  bellOff: sv('<path d="M10.27 21a2 2 0 0 0 3.46 0M17 17H4a1 1 0 0 1-.74-1.67C4.59 13.96 6 12.5 6 8a6 6 0 0 1 .26-1.74M8.67 3.17A6 6 0 0 1 18 8c0 2.6.47 4.15 1.07 5.2M2 2l20 20"/>'),
+  server: sv('<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/>'),
+  lock: sv('<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  ext: sv('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+  scale: sv('<path d="M3 21h18M5 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14"/><path d="m10 11 2-3"/><circle cx="12" cy="12" r="1"/>'),
+  ruler: sv('<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>'),
+  cake: sv('<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>'),
+  user: sv('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
+  flame: sv('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+  refresh: sv('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/>'),
+  phone: sv('<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>'),
+  globe: sv('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>'),
+  logout: sv('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+  clock: sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  cloudOff: sv('<path d="m2 2 20 20M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.31-.2M21.53 16.05A4.5 4.5 0 0 0 17.5 10h-1.79A7 7 0 0 0 9.4 5.28"/>'),
+};
+const SRV = 'food.example.com';
+const HEALTH = () => L('«Здоровье»', 'Apple Health');
+const APP = 'OpenCalorieTracker';
+const icon = (cls = 'appicon', f = 'icon-ios-light.svg') => `<img class="${cls}" src="${f}" alt="">`;
+const sw = on => `<span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}"></span>`;
+// deterministic fake QR (address only): 25×25 with three finder squares
+const QR = (() => {
+  let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280; const N = 25; let p = '';
+  const finder = (x, y) => (x < 7 && y < 7) || (x > N - 8 && y < 7) || (x < 7 && y > N - 8);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!finder(x, y) && r() > .52) p += `M${x} ${y}h1v1h-1z`;
+  const f = (x, y) => `<path d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5z" fill-rule="evenodd"/><path d="M${x + 2} ${y + 2}h3v3h-3z"/>`;
+  return `<svg class="qr" viewBox="0 0 25 25" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="${p}"/>${f(0, 0)}${f(18, 0)}${f(0, 18)}</svg>`;
+})();
+
+// 1 · connect
+const urlField = (o = {}) => `<label class="field"><span class="field__l">${L('Адрес сервера', 'Server address')}</span>
+  <span class="input input--url${o.err ? ' input--err' : ''}${o.dis ? ' input--dis' : ''}${o.ok ? ' input--ok' : ''}"><span class="pre">https://</span><span class="val">${o.v ? o.v : `<span class="ph">${SRV}</span>`}${o.caret ? '<span class="caret"></span>' : ''}</span>${o.ok ? K.lock.replace('<svg', '<svg class="ok"') : ''}</span></label>
+  ${o.err ? `<p class="err" role="alert" id="url-err">${I.alert}<span>${o.err}</span></p>` : ''}`;
+const connect = (o = {}) => `<div class="scroll scroll--top"><div class="hero">${icon()}<h1 class="h1">${L('Подключите свой сервер', 'Connect your server')}</h1>
+  <p class="lead">${L(`${APP} работает с вашим сервером. Все данные хранятся только на нём.`, `${APP} works with your own server. All your data stays on it.`)}</p></div>
+  ${urlField(o)}${o.extra || ''}
+  <div class="foot"><button class="btn btn--primary btn--wide"${o.v && !o.busy ? '' : (o.busy ? ' aria-busy="true"' : ' disabled aria-disabled="true"')}>${o.busy ? `<span class="spin"></span>${L('Проверяем сервер…', 'Checking the server…')}` : (o.btn || L('Продолжить', 'Continue'))}</button>
+  <div class="or">${L('или', 'or')}</div><button class="btn btn--tonal btn--wide">${K.qr}${L('Сканировать QR с компьютера', 'Scan QR from a computer')}</button>
+  <button class="btn btn--wide">${L('Как установить сервер', 'How to set up a server')}${K.ext}</button></div></div>${o.kbd ? kbd() : ''}`;
+const ERR = {
+  down: () => L('Сервер не отвечает. Проверьте адрес и что сервер запущен.', 'The server isn’t responding. Check the address and that the server is running.'),
+  notOct: () => L(`По этому адресу не ${APP}. Проверьте адрес — он такой же, как у веб-версии.`, `This address isn’t ${APP}. Check it — it’s the same as your web app’s.`),
+  oldSrv: () => L('Сервер устарел для этого приложения (версия 0.4, нужна 0.6 или новее). Попросите администратора обновить сервер.', 'The server is too old for this app (version 0.4, needs 0.6 or later). Ask your admin to update the server.'),
+  oldApp: () => L('Приложение устарело для этого сервера. Обновите его в App Store.', 'This app is too old for the server. Update it in the App Store.'),
+  cert: () => L('Сертификат сервера не подтверждён — например, самоподписанный. Приложение подключается только к серверам с действительным сертификатом HTTPS.', 'The server’s certificate isn’t trusted — for example, it’s self-signed. The app only connects to servers with a valid HTTPS certificate.'),
+  offline: () => L('Нет интернета. Подключитесь к сети и попробуйте снова.', 'No internet connection. Connect and try again.'),
+};
+const errCard = (t, e, act) => `<div class="card" style="width:343px">${urlField({ v: SRV, err: e })}${act ? `<button class="btn btn--tonal btn--sm" style="justify-self:start">${act}</button>` : ''}<p class="muted"><b>${t}</b></p></div>`;
+const httpWarn = () => `<div class="warnbox" role="alert"><b>${I.alert}${L('Соединение без шифрования', 'Unencrypted connection')}</b>
+  <span>${L('Адрес начинается с http://. В домашней сети это допустимо, но пароль и записи будут передаваться открыто.', 'The address starts with http://. That can be fine on a home network, but your password and entries travel unencrypted.')}</span>
+  <button class="btn btn--sm btn--plain" style="justify-self:start;margin-left:calc(-1*var(--space-2))">${L('Всё равно подключиться', 'Connect anyway')}</button></div>`;
+const qrScan = (o = {}) => `<div class="cam-view"></div><div class="qr-frame" aria-hidden="true"></div>
+  <div class="cam-top"><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button><span>${L('QR сервера', 'Server QR')}</span><span style="width:var(--tap-min)"></span></div>
+  <div class="cam-bottom"><span>${L('Откройте веб-версию на компьютере: Настройки → Подключить телефон.', 'Open the web app on a computer: Settings → Connect a phone.')}</span>
+  <button class="btn btn--wide">${L('Ввести адрес вручную', 'Enter the address')}</button></div>`;
+
+// 2 · sign in
+const srvCard = (o = {}) => `<div class="srv">${K.server}<span class="srv__m"><b>${SRV}</b><small>${o.sub || L(`${APP} 0.6 · вход паролем или ключом доступа`, `${APP} 0.6 · password or passkey`)}</small></span><button class="btn btn--sm btn--plain">${L('Изменить', 'Change')}</button></div>`;
+const signIn = (o = {}) => `<div class="scroll scroll--top"><div class="hero">${icon()}<h1 class="h1">${o.title || L('Войдите в аккаунт', 'Sign in')}</h1>
+  <p class="lead">${o.lead || L('Откроется защищённое окно браузера с входом вашего сервера — тем же, что на сайте.', 'A secure browser window opens with your server’s sign-in — the same as on the web.')}</p></div>
+  ${srvCard(o)}${o.extra || ''}
+  <div class="foot"><button class="btn btn--primary btn--wide">${o.btn || L('Войти через браузер', 'Sign in with browser')}${K.ext}</button>
+  ${o.foot || `<p class="muted" style="text-align:center">${L('Нет аккаунта? Откройте ссылку-приглашение от администратора.', 'No account? Open the invite link from your admin.')}</p>`}</div></div>`;
+const sysAlert = (t, s, a, b) => `<div class="dim"></div><div class="sys-alert" role="alertdialog"><div class="sys-alert__b"><b>${t}</b><span>${s}</span></div><div class="sys-alert__a"><span>${a}</span><span>${b}</span></div></div>`;
+const sysTag = t => `<span class="sys-tag">${t}</span>`;
+const browser = () => `<div class="under" aria-hidden="true" style="padding:0">${signIn()}</div><div class="dim"></div><div class="browser">
+  <div class="browser__bar"><span>${L('Отменить', 'Cancel')}</span><span>${K.lock.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"')} ${SRV}</span><span style="width:52px"></span></div>
+  <div class="browser__page"><div class="brand"><span style="display:inline-flex">${icon('appicon appicon--sm')}</span>${APP}</div>
+  <h2 class="sheet__t">${L('Вход', 'Sign in')}</h2>
+  <label class="field"><span class="field__l">${L('Имя пользователя', 'Username')}</span><span class="input">anna</span></label>
+  <label class="field"><span class="field__l">${L('Пароль', 'Password')}</span><span class="input"><span class="ph">••••••••</span></span></label>
+  <button class="btn btn--primary btn--wide">${L('Войти', 'Sign in')}</button><button class="btn btn--tonal btn--wide">${I.check.replace('M20 6 9 17l-5-5', 'M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z')}${L('Войти с ключом доступа', 'Sign in with a passkey')}</button></div></div>`;
+const inviteDone = () => `<div class="browser" style="top:var(--space-10)"><div class="browser__bar"><span>${L('Готово', 'Done')}</span><span>${SRV}</span><span style="width:52px"></span></div>
+  <div class="browser__page"><div class="blank"><div class="blank__ic">${I.check}</div><h2>${L('Аккаунт создан', 'Account created')}</h2>
+  <p class="lead">${L('Продолжите в приложении — вход уже выполнен.', 'Continue in the app — you’re already signed in.')}</p>
+  <button class="btn btn--primary">${L(`Открыть ${APP}`, `Open ${APP}`)}</button><button class="btn">${L('Остаться в браузере', 'Stay in the browser')}</button></div></div></div>`;
+const queueWarn = cnt => `<div class="warnbox"><b>${K.cloudOff}${L(`${cnt} ${pl(cnt, 'запись ждёт', 'записи ждут', 'записей ждут')} отправки`, `${cnt} ${cnt === 1 ? 'entry is' : 'entries are'} waiting to send`)}</b><span>${L('Они сохранены на телефоне и уйдут на сервер сразу после входа.', 'They’re saved on the phone and will send right after you sign in.')}</span></div>`;
+const todaySrv = () => `<div class="offbar">${K.cloudOff}${L('Нет связи с сервером · записи отправятся позже', 'Can’t reach the server · entries will send later')}</div><div class="scroll">${remain(2600, 640)}${capture3()}
+  ${mealsList([B1(), mrow(MT.l, '13:20', L('Фото · распознается после отправки', 'Photo · recognized after sending'), 0, { pend: true, c: 'var(--illo-shade)' }).replace(`${kc(0)}`, '—')], { noCopy: true })}</div>${tabbar('today')}`;
+
+// 3 · permissions
+const camDenied = () => `<div class="nav"><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button><span class="nav__t"></span><span></span></div>
+  <div class="blank"><div class="blank__ic">${I.camera}</div><h2>${L('Нет доступа к камере', 'No camera access')}</h2>
+  <p class="lead">${L(`Разрешите камеру в Настройках → ${APP} → Камера. Без неё можно выбрать фото из галереи или записать вручную.`, `Allow the camera in Settings → ${APP} → Camera. Without it, pick a photo from the gallery or add food manually.`)}</p>
+  <button class="btn btn--primary">${L('Открыть Настройки', 'Open Settings')}</button><button class="btn">${I.image}${L('Выбрать из галереи', 'Pick from gallery')}</button></div>`;
+const healthIntro = () => `<div class="under" aria-hidden="true" style="padding:0">${healthScreen({ off: true })}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-hi">${sheetH(L(`Связать с ${HEALTH()}`, `Connect ${HEALTH()}`), 'h-hi')}
+  <ul class="perm"><li>${K.scale}<span>${L('Читать вес, рост, дату рождения и пол', 'Read weight, height, birth date and sex')}<small>${L('Предложим обновить профиль — без подтверждения ничего не меняется.', 'We’ll offer to update your profile — nothing changes without your OK.')}</small></span></li>
+  <li>${K.flame}<span>${L('Записывать приёмы пищи', 'Write meals')}<small>${L('Энергия, белки, жиры, углеводы и время каждого приёма.', 'Energy, protein, fat, carbs and time of each meal.')}</small></span></li>
+  <li>${K.lock}<span>${L('Только на ваш сервер', 'Only to your server')}<small>${L(`Данные ${HEALTH()} уходят только на ${SRV} — и только то, что попало в профиль.`, `${HEALTH()} data goes only to ${SRV} — and only what lands in your profile.`)}</small></span></li></ul>
+  <p class="muted">${L('Дальше система спросит разрешение по каждому типу данных — можно выбрать не все.', 'Next, the system asks about each data type — you can pick just some.')}</p>
+  <button class="btn btn--primary btn--wide">${L('Продолжить', 'Continue')}</button><button class="btn btn--wide">${L('Не сейчас', 'Not now')}</button></div>`;
+
+// 4 · settings, Health, reminders
+const navBack = t => `<div class="nav"><button class="ibtn" aria-label="${L('Назад', 'Back')}">${J.left}</button><span class="nav__t">${t}</span><span></span></div>`;
+const row = (ic, t, v, o = {}) => `<li${o.cls ? ` class="${o.cls}"` : ''}>${ic || ''}<span class="set__t"><span>${t}</span>${o.sub ? `<small>${o.sub}</small>` : ''}</span>${v != null ? `<span class="set__v${o.vc ? ' set__v--' + o.vc : ''}">${v}</span>` : ''}${o.sw != null ? sw(o.sw) : J.chev}</li>`;
+const settings = () => `<div class="scroll"><h1 class="large">${L('Профиль', 'Profile')}</h1>
+  <p class="sec-l">${L('Аккаунт', 'Account')}</p><ul class="set">${row(K.user, L('Профиль и норма', 'Profile and target'), kc(2600))}${row(K.globe, L('Язык, тема, единицы', 'Language, theme, units'), null)}</ul>
+  <p class="sec-l">${L('На этом телефоне', 'On this phone')}</p><ul class="set">${row(K.heart, HEALTH(), L('Вкл', 'On'))}${row(K.bell, L('Напоминания', 'Reminders'), L('3 в день', '3 a day'))}</ul>
+  <p class="sec-l">${L('Сервер', 'Server')}</p><ul class="set">${row(K.server, SRV, '0.6', { sub: L('Подключено · вход как anna', 'Connected · signed in as anna') })}${row(K.logout, L('Выйти', 'Sign out'), null, { cls: 'off' })}</ul>
+  <p class="muted">${L('Настройки «На этом телефоне» не уходят на сервер и не влияют на другие устройства.', '“On this phone” settings stay on the device and don’t affect your other devices.')}</p></div>${tabbar('profile')}`;
+const healthScreen = (o = {}) => `${navBack(HEALTH())}<div class="escroll">
+  <ul class="set">${row(null, L(`Связать с ${HEALTH()}`, `Connect ${HEALTH()}`), null, { sw: !o.off, sub: o.off ? L('Выключено. Профиль и дневник работают как обычно.', 'Off. Profile and diary work as usual.') : (o.err ? L('Синхронизировано сегодня в 14:20', 'Synced today at 2:20 PM') : L('Синхронизировано сегодня в 14:20', 'Synced today at 2:20 PM')) })}</ul>
+  ${o.off ? '' : `<p class="sec-l">${L('Читать в профиль', 'Read into profile')}</p><ul class="set">
+  ${row(K.scale, L('Вес', 'Weight'), o.err ? L('нет данных', 'no data') : `${n1(72.4)}${NB}${KG()}`, { sw: true, vc: o.err ? 'no' : null })}${row(K.ruler, L('Рост', 'Height'), `${n(172)}${NB}${L('см', 'cm')}`, { sw: true })}
+  ${row(K.cake, L('Дата рождения', 'Birth date'), L('12.04.1991', '04/12/1991'), { sw: true })}${row(K.user, L('Пол', 'Sex'), L('женский', 'female'), { sw: true })}</ul>
+  ${o.err ? `<p class="msg msg--warn">${I.alert}<span>${L(`Нет новых данных о весе. Если весы пишут в ${HEALTH()}, проверьте доступ: ${HEALTH()} → Профиль → Приложения → ${APP}.`, `No new weight data. If your scale writes to ${HEALTH()}, check access: ${HEALTH()} → Profile → Apps → ${APP}.`)}</span></p>` : ''}
+  <p class="sec-l">${L(`Записывать в ${HEALTH()}`, `Write to ${HEALTH()}`)}</p><ul class="set">${row(K.flame, L('Приёмы пищи', 'Meals'), null, { sw: true, sub: L('Энергия, белки, жиры, углеводы, время', 'Energy, protein, fat, carbs, time') })}</ul>
+  ${o.err ? `<p class="msg msg--warn">${I.alert}<span>${L(`2 приёма пищи не попали в ${HEALTH()} — повторим при следующей синхронизации. В дневнике они сохранены.`, `2 meals didn’t reach ${HEALTH()} — we’ll retry on the next sync. They’re saved in your diary.`)}</span></p>` : ''}
+  <button class="btn btn--tonal btn--wide">${K.refresh}${L('Синхронизировать сейчас', 'Sync now')}</button>
+  <p class="note2">${K.lock}<span>${L(`Данные ${HEALTH()} уходят только на ваш сервер — вес, рост, дата рождения и пол, когда вы подтвердили их в профиле.`, `${HEALTH()} data goes only to your server — weight, height, birth date and sex, once you confirm them in your profile.`)}</span></p>`}</div>`;
+const profileOffer = () => `${navBack(L('Профиль и норма', 'Profile and target'))}<div class="escroll">
+  <div class="ask" role="status"><span>${K.heart.replace('<svg', '<svg style="width:16px;height:16px;vertical-align:-3px;color:var(--color-accent)"')} ${L(`Вес из ${HEALTH()}: <b>${n1(72.4)}${NB}${KG()}</b> · сегодня, 07:10. Сейчас в профиле ${n1(73.1)}${NB}${KG()}.`, `Weight from ${HEALTH()}: <b>${n1(72.4)}${NB}${KG()}</b> · today, 7:10 AM. Profile has ${n1(73.1)}${NB}${KG()}.`)}</span>
+  <div class="ask__acts"><button class="btn btn--sm btn--plain">${L('Не сейчас', 'Not now')}</button><button class="btn btn--sm btn--primary">${L('Обновить', 'Update')}</button></div></div>
+  <div class="card"><p class="muted">${L('Норма', 'Target')}</p><p class="norm__k"><b>${n(2600)}</b>${L('ккал в день', 'kcal a day')}</p><p class="norm__m">${L('Б', 'P')} 130 · ${L('Ж', 'F')} 87 · ${L('У', 'C')} 325</p></div>
+  <label class="field"><span class="field__l">${L('Вес', 'Weight')}</span><span class="input"><span>${n1(73.1)}</span><small>${KG()}</small></span></label>
+  <label class="field"><span class="field__l">${L('Рост', 'Height')}</span><span class="input"><span>172</span><small>${L('см', 'cm')}</small></span></label>
+  <p class="muted">${L('После «Обновить» норма пересчитается по обычным правилам — как при ручной правке веса.', 'After “Update” the target recalculates by the usual rules — as if you edited the weight.')}</p></div>`;
+const remRow = (t, time, on, daysOn) => `<li class="rem${on ? '' : ' off'}"><span class="rem__h"><span>${t}</span><span class="time">${time}</span>${sw(on)}</span>
+  <span class="days" role="group" aria-label="${L('Дни недели', 'Days of week')}">${(lang === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']).map((d, i) => `<span${daysOn.includes(i) ? ' class="on"' : ''}>${d}</span>`).join('')}</span></li>`;
+const reminders = (o = {}) => `${navBack(L('Напоминания', 'Reminders'))}<div class="escroll">
+  <ul class="set">${row(null, L('Напоминать о приёмах пищи', 'Remind me to log meals'), null, { sw: !o.denied, sub: o.denied ? null : L('Не напомним, если приём уже записан сегодня.', 'No reminder if that meal is already logged today.') })}</ul>
+  ${o.denied ? `<div class="warnbox" role="alert"><b>${K.bellOff}${L('Уведомления выключены в настройках телефона', 'Notifications are off in phone settings')}</b><span>${L(`Включите их: Настройки → ${APP} → Уведомления.`, `Turn them on: Settings → ${APP} → Notifications.`)}</span><button class="btn btn--sm btn--plain" style="justify-self:start;margin-left:calc(-1*var(--space-2))">${L('Открыть Настройки', 'Open Settings')}</button></div>` :
+  `<ul class="set">${remRow(MT.b, lang === 'en' ? '8:30 AM' : '08:30', true, [0, 1, 2, 3, 4])}${remRow(MT.l, lang === 'en' ? '1:00 PM' : '13:00', true, [0, 1, 2, 3, 4, 5, 6])}${remRow(MT.d, lang === 'en' ? '7:30 PM' : '19:30', true, [0, 1, 2, 3, 4, 5, 6])}${remRow(MT.s, lang === 'en' ? '4:00 PM' : '16:00', false, [0, 1, 2, 3, 4])}</ul>
+  <p class="muted">${L('До 4 напоминаний. Касание напоминания открывает камеру. Напоминания ставит сам телефон — сервер о них не знает.', 'Up to 4 reminders. Tapping one opens the camera. The phone schedules them itself — the server doesn’t know about them.')}</p>`}</div>`;
+const lock = () => `<div class="wall"></div><div class="clock"><small>${L('понедельник, 30 ноября', 'Monday, November 30')}</small><b>${lang === 'en' ? '1:00' : '13:00'}</b></div>
+  <div class="notif">${icon()}<b>${APP}</b><small>${L('сейчас', 'now')}</small><span>${L('Время записать обед', 'Time to log lunch')}</span></div>`;
+
+// 5 · platforms
+const homeMenu = () => `<div class="home"><div class="home__grid">${'<i></i>'.repeat(20)}</div></div><div class="qa">${icon()}<ul>
+  <li>${L('Сфотографировать еду', 'Snap a meal')}${I.camera}</li><li>${L('Записать вручную', 'Add manually')}${I.pencil}</li><li class="sys">${L('Удалить приложение', 'Remove App')}</li></ul></div>`;
+const andShortcut = () => `<div class="home"><div class="home__grid">${'<i style="border-radius:50%"></i>'.repeat(20)}</div></div><div class="and-short"><ul>
+  <li>${I.camera}${L('Сфотографировать еду', 'Snap a meal')}</li><li>${I.pencil}${L('Записать вручную', 'Add manually')}</li></ul><img class="appicon" src="icon-android-foreground.svg" alt="" style="background:var(--color-accent-soft)"></div>`;
+const andConnect = () => `<div class="and-status"><span>13:00</span><span>▾ ▴ ▮</span></div>${connect({ v: SRV }).replace(L('Сканировать QR с компьютера', 'Scan QR from a computer'), L('Сканировать QR с компьютера', 'Scan QR from a computer'))}<div class="and-nav"></div>`;
+const andHealth = () => `<div class="and-status"><span>13:00</span><span>▾ ▴ ▮</span></div>${healthScreen().split('Apple Health').join('Health Connect').split('«Здоровье»').join('Health Connect').split('«Здоровья»').join('Health Connect').replace(/<div class="nav"><button class="ibtn"/, '<div class="nav" style="padding-top:var(--space-2)"><button class="ibtn"')}<div class="and-nav"></div>`;
+
+// 6 · stores
+const shot = (h, inner, cls = '') => `<div class="shot"><h4>${h}</h4><div class="shot__ph"><div class="phone ${cls}">${inner}</div></div></div>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const fig = (inner, cap, o) => phone(inner, cap, o);
+  const deskSide = on => `<nav class="side" aria-hidden="true">${[['today', L('Сегодня', 'Today')], ['week', L('Неделя', 'Week')], ['w', L('Вес', 'Weight')], ['p', L('Настройки', 'Settings')]].map(x => `<span${x[0] === on ? ' class="on"' : ''}>${x[1]}</span>`).join('')}</nav>`;
+  const spec = SPEC();
+  const copy = COPY();
+  const PLAT = PLATFORMS();
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-164 · ${L('Мобильное приложение', 'Mobile app')}</h1>
+<p class="doc-lead">${L('Дизайн по продукту OCT-141. Приложение — ещё один клиент того же сервера: экраны «Сегодня», распознавание, дневник и др. те же, что в вебе (OCT-13, 16, 19, 22 и последующие). Здесь — только то, чего в вебе нет: подключение к серверу, вход через браузер, разрешения, «Здоровье», напоминания, отличия платформ и материалы сторов. Системные окна нарисованы условно — их рисует ОС.', 'Design for product OCT-141. The app is one more client of the same server: Today, recognition, diary etc. are the web screens (OCT-13, 16, 19, 22 and later). This covers only what the web doesn’t have: connecting to a server, browser sign-in, permissions, Health, reminders, platform differences and store materials. System windows are stand-ins — the OS draws them.')}</p>
+
+<section id="connect"><h2 class="doc-h2">1 · ${L('Подключение к серверу', 'Connect to a server')}</h2>
+<p class="doc-lead">${L('Первый экран при первом запуске и после «Выйти». Одно поле, https:// подставлен; клавиатура — для адреса, без автозамены и заглавных.', 'The first screen on first launch and after Sign out. One field, https:// is prefilled; URL keyboard, no autocorrect or caps.')}</p>
+<div class="frames">
+${fig(connect({ kbd: false }), `<b>${L('Пусто', 'Empty')}</b> — ${L('«Продолжить» неактивна, пока поле пустое. QR — для тех, у кого открыт веб на компьютере.', '“Continue” is disabled while empty. QR is for those with the web app open on a computer.')}`)}
+${fig(connect({ v: SRV, busy: true, dis: true }), `<b>${L('Проверка', 'Checking')}</b> — ${L('поле заблокировано, в кнопке — «Проверяем сервер…». Таймаут 10 с → «Сервер не отвечает».', 'field locked, the button says “Checking the server…”. 10 s timeout → “isn’t responding”.')}`)}
+${fig(connect({ v: SRV, err: ERR.down(), btn: L('Попробовать снова', 'Try again') }), `<b>${L('Ошибка', 'Error')}</b> — ${L('текст под полем, рамка danger, фокус остаётся в поле. Кнопка — «Попробовать снова».', 'text under the field, danger border, focus stays in the field. Button — “Try again”.')}`)}
+${fig(connect({ v: 'http://192.168.1.20:3000'.replace('http://', ''), extra: httpWarn() }).replace('<span class="pre">https://</span>', '<span class="pre">http://</span>'), `<b>${L('Без HTTPS', 'No HTTPS')}</b> — ${L('только если ADR разрешит: предупреждение и явное «Всё равно подключиться». Иначе — ошибка «нужен HTTPS».', 'only if the ADR allows it: a warning and an explicit “Connect anyway”. Otherwise an error “HTTPS required”.')}`)}
+${fig(qrScan(), `<b>QR</b> — ${L('камера на весь экран, рамка; распознали → вибрация, сразу проверка адреса и экран входа. QR содержит только адрес.', 'full-screen camera, a frame; detected → haptic, address check, sign-in screen. The QR holds only the address.')}`)}
+</div>
+<h3 class="sec-t">${L('Остальные ошибки проверки', 'Other check errors')}</h3><div class="frames" style="margin-top:var(--space-4)">
+${errCard(L('Это не наш сервер', 'Not our server'), ERR.notOct())}
+${errCard(L('Сервер старше приложения', 'Server older than the app'), ERR.oldSrv(), L('Как обновить сервер', 'How to update the server') + K.ext)}
+${errCard(L('Приложение старше сервера', 'App older than the server'), ERR.oldApp(), L('Открыть App Store', 'Open App Store') + K.ext)}
+${errCard(L('Самоподписанный сертификат', 'Self-signed certificate'), ERR.cert(), L('Как получить сертификат', 'How to get a certificate') + K.ext)}
+${errCard(L('Нет сети', 'No network'), ERR.offline())}
+</div>
+<h3 class="sec-t">${L('Веб: «Подключить телефон» (десктоп)', 'Web: “Connect a phone” (desktop)')}</h3><div class="frames" style="margin-top:var(--space-4)">
+<figure><div class="desk">${deskSide('p')}<div class="desk__main" style="max-width:720px"><h1 class="large">${L('Настройки', 'Settings')}</h1>
+<div class="qrcard"><div class="qrbox">${QR}</div><div style="display:grid;gap:var(--space-3)"><h3>${L('Подключить телефон', 'Connect a phone')}</h3>
+<ol><li>${L(`Установите ${APP} из App Store или Google Play.`, `Install ${APP} from the App Store or Google Play.`)}</li><li>${L('Нажмите «Сканировать QR с компьютера» и наведите камеру.', 'Tap “Scan QR from a computer” and point the camera.')}</li><li>${L('Войдите тем же паролем или ключом доступа.', 'Sign in with the same password or passkey.')}</li></ol>
+<p class="muted">${L('Или введите адрес вручную:', 'Or type the address:')} <span class="code">${SRV}</span></p>
+<p class="note2">${K.lock}<span>${L('В QR только адрес сервера — не пароль и не вход.', 'The QR holds only the server address — no password, no sign-in.')}</span></p>
+<div style="display:flex;gap:var(--space-2)"><button class="btn btn--sm btn--tonal">App Store${K.ext}</button><button class="btn btn--sm btn--tonal">Google Play${K.ext}</button></div></div></div>
+<ul class="set">${row(K.phone, L('Связанные телефоны и сессии', 'Signed-in phones and sessions'), '2')}</ul></div></div>
+<figcaption><b>${L('Настройки → Подключить телефон', 'Settings → Connect a phone')}</b> — ${L('карточка на десктопе; на телефоне в вебе её нет (там предлагаем установить приложение строкой со ссылкой на стор). Адрес — PUBLIC_URL сервера.', 'a desktop card; on mobile web it’s replaced by a row linking to the store. The address is the server’s PUBLIC_URL.')}</figcaption></figure>
+</div></section>
+
+<section id="signin"><h2 class="doc-h2">2 · ${L('Вход через системный браузер', 'Sign in with the system browser')}</h2>
+<p class="doc-lead">${L('Вход — страница самого сервера в защищённом окне браузера (iOS — ASWebAuthenticationSession, Android — Custom Tabs). В приложении нет полей пароля: те же способы и защита, что на сайте.', 'Sign-in is the server’s own page in a secure browser window (iOS ASWebAuthenticationSession, Android Custom Tabs). The app has no password fields: same methods and protection as the web.')}</p>
+<div class="frames">
+${fig(signIn(), `<b>${L('Сервер найден', 'Server found')}</b> — ${L('карточка сервера с версией и способами входа (из ответа проверки), «Изменить» — назад к адресу.', 'server card with version and sign-in methods (from the check), “Change” goes back to the address.')}`)}
+${fig(`<div class="under" aria-hidden="true" style="padding:0">${signIn()}</div>${sysTag('iOS')}${sysAlert(L(`«${APP}» хочет использовать «${SRV}» для входа`, `“${APP}” Wants to Use “${SRV}” to Sign In`), L('Приложение и сайт смогут обмениваться информацией о вас.', 'This allows the app and website to share information about you.'), L('Отменить', 'Cancel'), L('Продолжить', 'Continue'))}`, `<b>${L('Системный вопрос iOS', 'iOS system prompt')}</b> — ${L('рисует ОС, текст не меняется. «Отменить» → остаёмся на экране входа без ошибки.', 'drawn by the OS, text fixed. “Cancel” → back to sign-in, no error.')}`)}
+${fig(browser(), `<b>${L('Окно браузера', 'Browser window')}</b> — ${L('страница входа сервера (OCT-13) как есть: пароль, ключ доступа, защита от подбора. После входа окно закрывается само → «Сегодня» (или онбординг профиля для нового аккаунта).', 'the server’s sign-in page (OCT-13) as is: password, passkey, brute-force protection. After sign-in it closes → Today (or profile onboarding for a new account).')}`)}
+${fig(`<div class="under" aria-hidden="true" style="padding:0">${signIn()}</div><div class="dim"></div>${inviteDone()}`, `<b>${L('Приглашение и восстановление', 'Invite and recovery')}</b> — ${L('ссылки открываются в браузере; в конце — «Открыть приложение» (универсальная ссылка). Без приложения — обычный веб.', 'links open in the browser; at the end — “Open the app” (universal link). Without the app — the usual web.')}`)}
+</div>
+<h3 class="sec-t">${L('Сессия и связь', 'Session and connection')}</h3><div class="frames" style="margin-top:var(--space-4)">
+${fig(signIn({ title: L('Нужно войти снова', 'Sign in again'), lead: L('Сессия на этом телефоне закончилась — например, вы вышли на другом устройстве или администратор сбросил доступ.', 'The session on this phone ended — for example, you signed out elsewhere or the admin reset access.'), extra: queueWarn(3), btn: L('Войти через браузер', 'Sign in with browser'), foot: `<button class="btn btn--wide btn--danger">${L('Выйти и удалить 3 записи', 'Sign out and delete 3 entries')}</button>` }), `<b>${L('Сессию отозвали', 'Session revoked')}</b> — ${L('очередь не выбрасываем молча: удалить её можно только явной кнопкой (с подтверждением, как «Выйти» в вебе).', 'the queue is never dropped silently: only an explicit button deletes it (with the same confirm as web Sign out).')}`)}
+${fig(signIn({ title: L('Сервер переехал?', 'Did the server move?'), lead: L(`По адресу ${SRV} больше не работает вход. Если администратор сменил адрес — введите новый.`, `Sign-in no longer works at ${SRV}. If your admin changed the address, enter the new one.`), extra: queueWarn(1), sub: L('Адрес не отвечает на вход', 'Address doesn’t accept sign-in'), btn: L('Ввести новый адрес', 'Enter new address'), foot: `<button class="btn btn--wide">${L('Попробовать снова', 'Try again')}</button>` }).replace(K.ext, ''), `<b>${L('Сменился адрес', 'Address changed')}</b> — ${L('E-9.2: ключи доступа привязаны к адресу; очередь сохраняется и уходит после входа на новом.', 'E-9.2: passkeys are bound to the address; the queue is kept and sent after sign-in on the new one.')}`)}
+${fig(todaySrv(), `<b>${L('Сервер недоступен', 'Server unreachable')}</b> — ${L('последние данные из памяти телефона, баннер, запись в очередь работает; фото распознается после отправки. Отправка — в фоне, без открытия приложения.', 'last data from the phone, a banner, logging to the queue works; photos are recognized after sending. Sending happens in the background.')}`)}
+</div></section>
+
+<section id="perm"><h2 class="doc-h2">3 · ${L('Разрешения', 'Permissions')}</h2>
+<p class="doc-lead">${L('Ни одного вопроса при первом запуске. Каждое разрешение — в момент, когда человек сам включает функцию; отказ выключает только её.', 'No prompts on first launch. Each permission is asked when the person turns the feature on; a refusal disables only that feature.')}</p>
+<ul class="doc-list">
+<li><b>${L('Камера', 'Camera')}</b> — ${L('при первом касании камеры: сразу системный вопрос (контекст очевиден). Отказ → экран ниже вместо видоискателя. QR-сканер — то же.', 'on the first camera tap: the system prompt right away (the context is obvious). Refusal → the screen below instead of the viewfinder. Same for the QR scanner.')}</li>
+<li><b>${L('Фото', 'Photos')}</b> — ${L('не спрашиваем: системный выбор фото работает без доступа к галерее.', 'not asked: the system photo picker needs no library access.')}</li>
+<li><b>${L('Уведомления', 'Notifications')}</b> — ${L('при включении «Напоминать о приёмах пищи». Отказ → переключатель возвращается в «выкл», на экране — плашка с «Открыть Настройки».', 'when “Remind me to log meals” is switched on. Refusal → the switch goes back off, a box with “Open Settings” shows.')}</li>
+<li><b>${HEALTH()}</b> — ${L('при включении «Связать»: сначала наш лист «что читаем и пишем», затем системный экран по типам данных.', 'when “Connect” is switched on: first our sheet “what we read and write”, then the system per-type screen.')}</li>
+</ul>
+<div class="frames">
+${fig(`<div class="under" aria-hidden="true" style="padding:0">${today([B1()], { noCopy: true })}</div>${sysTag('iOS')}${sysAlert(L(`«${APP}» запрашивает доступ к камере`, `“${APP}” Would Like to Access the Camera`), L('Чтобы фотографировать еду и считать калории по фото.', 'To photograph your food and count calories from the photo.'), L('Не разрешать', 'Don’t Allow'), L('Разрешить', 'Allow'))}`, `<b>${L('Камера', 'Camera')}</b> — ${L('системный вопрос с нашей строкой назначения (см. «Тексты»).', 'system prompt with our purpose string (see Copy).')}`)}
+${fig(camDenied(), `<b>${L('Камера запрещена', 'Camera denied')}</b> — ${L('вместо видоискателя. «Открыть Настройки» ведёт в настройки приложения; галерея и ручной ввод работают.', 'instead of the viewfinder. “Open Settings” goes to the app’s settings; gallery and manual entry work.')}`)}
+${fig(healthIntro(), `<b>${L(`Перед ${HEALTH()}`, `Before ${HEALTH()}`)}</b> — ${L('один лист: что читаем, что пишем, куда уходит. «Продолжить» → системный экран. «Не сейчас» → переключатель выкл.', 'one sheet: what we read, what we write, where it goes. “Continue” → system screen. “Not now” → switch off.')}`)}
+${fig(reminders({ denied: true }), `<b>${L('Уведомления запрещены', 'Notifications denied')}</b> — ${L('переключатель выкл, объяснение и путь в настройки. Вернулись с разрешением → включаем сами.', 'switch off, the reason and the path to settings. Coming back with permission → we switch it on.')}`)}
+</div></section>
+
+<section id="health"><h2 class="doc-h2">4 · ${L('«Здоровье» и напоминания', 'Health and reminders')}</h2>
+<div class="frames">
+${fig(settings(), `<b>${L('Профиль', 'Profile')}</b> — ${L('новая группа «На этом телефоне»: настройки устройства, не аккаунта. Внизу — сервер и «Выйти» (с предупреждением о неотправленном, как в вебе).', 'new group “On this phone”: device settings, not account ones. Below — the server and Sign out (with the unsent warning, as on web).')}`)}
+${fig(healthScreen(), `<b>${HEALTH()}</b> — ${L('один главный переключатель; ниже — что читаем (с последним значением) и что пишем. Переключатель типа выключает его только у нас.', 'one main switch; below — what we read (with the last value) and what we write. A per-type switch turns it off only in our app.')}`)}
+${fig(healthScreen({ err: true }), `<b>${L('Нет данных / не записалось', 'No data / write failed')}</b> — ${L('iOS не сообщает об отказе в чтении, поэтому пишем «нет новых данных» и путь проверки. Ошибка записи — повтор при следующей синхронизации.', 'iOS doesn’t report read refusals, so we say “no new data” and how to check. A write failure retries on the next sync.')}`)}
+${fig(profileOffer(), `<b>${L('Предложение в профиле', 'Offer in profile')}</b> — ${L('новое значение отличается от профиля → плашка вверху «Профиль и норма» и строкой на «Сегодня» (раз в день). Молча не подставляем. «Не сейчас» — до следующего нового значения.', 'a new value differs from the profile → a box on top of Profile and target and a line on Today (once a day). Never applied silently. “Not now” — until the next new value.')}`)}
+${fig(reminders(), `<b>${L('Напоминания', 'Reminders')}</b> — ${L('выкл по умолчанию. 4 приёма (завтрак, обед, ужин, перекус), время — системный выбор, дни — переключатели. Неактивные строки — приглушены.', 'off by default. 4 meals (breakfast, lunch, dinner, snack), time via system picker, days as toggles. Inactive rows are dimmed.')}`)}
+${fig(lock(), `<b>${L('Уведомление', 'Notification')}</b> — ${L('только название приёма: без оценок, цифр и «цели». Касание → камера; «Записать вручную» — долгим нажатием.', 'only the meal name: no judgment, numbers or “goal”. Tap → camera; “Add manually” on long press.')}`)}
+</div></section>
+
+<section id="platforms"><h2 class="doc-h2">5 · iOS ${L('и', 'and')} Android</h2>
+<p class="doc-lead">${L('Свои экраны, цвета и компоненты одинаковы на обеих платформах — это наш характер, а не «стандартное iOS» или Material. Платформенными остаются системные окна, жесты, выбор даты и времени, шрифт и иконка.', 'Our screens, colors and components are the same on both — that’s our character, not stock iOS or Material. System windows, gestures, date/time pickers, font and icon stay native.')}</p>
+<table class="plat"><thead><tr><th></th><th>iOS</th><th>Android</th></tr></thead><tbody>${PLAT}</tbody></table>
+<div class="frames" style="margin-top:var(--space-6)">
+${fig(homeMenu(), `<b>iOS · ${L('быстрые действия', 'quick actions')}</b> — ${L('долгое нажатие на иконку. Если ADR решит, что дорого — без них.', 'long press on the icon. Dropped if the ADR finds it costly.')}`)}
+${fig(andShortcut(), `<b>Android · ${L('ярлыки', 'shortcuts')}</b> — ${L('те же два действия, те же подписи.', 'the same two actions and labels.')}`)}
+<figure><div class="phone and">${andConnect()}</div><figcaption><b>Android · ${L('подключение', 'connect')}</b> — ${L('тот же экран; edge-to-edge, отступ под жестовую полосу, кнопка «Назад» — на шаг назад, на первом экране — выход.', 'the same screen; edge-to-edge, inset for the gesture bar, Back goes one step, on the first screen exits.')}</figcaption></figure>
+<figure><div class="phone and">${andHealth()}</div><figcaption><b>Android · Health Connect</b> — ${L('тот же экран, другое имя сервиса. Health Connect сообщает статус по типам — показываем «Нет доступа» с переходом в Health Connect.', 'the same screen, another service name. Health Connect reports per-type status — we show “No access” linking to Health Connect.')}</figcaption></figure>
+</div></section>
+
+<section id="store"><h2 class="doc-h2">6 · ${L('Иконки и материалы для сторов', 'Icons and store materials')}</h2>
+<p class="doc-lead">${L('Знак тот же, что у PWA (миска с тремя точками БЖУ). Исходники — SVG рядом с прототипом; растровые размеры генерирует сборка.', 'The mark is the PWA one (a bowl with three macro dots). Sources are SVGs next to the prototype; the build renders raster sizes.')}</p>
+<div class="icons">
+<figure><img class="ic-xl" src="icon-ios-light.svg" alt="${L('Иконка iOS, светлая', 'iOS icon, light')}"><figcaption><b>iOS</b><br>icon-ios-light.svg · 1024×1024, ${L('без прозрачности и скруглений', 'no alpha, no rounding')}</figcaption></figure>
+<figure><img class="ic-xl" src="icon-ios-dark.svg" alt="${L('Иконка iOS, тёмная', 'iOS icon, dark')}"><figcaption><b>iOS · ${L('тёмная', 'dark')}</b><br>icon-ios-dark.svg</figcaption></figure>
+<figure><span class="ic-tint green"><img src="icon-mono.svg" alt="${L('Иконка iOS, тонированная', 'iOS icon, tinted')}"></span><figcaption><b>iOS · ${L('тонированная', 'tinted')}</b><br>icon-mono.svg ${L('(ОС красит сама)', '(the OS tints it)')}</figcaption></figure>
+<figure><span class="adaptive raw"><img src="icon-android-background.svg" alt=""><img src="icon-android-foreground.svg" alt=""></span><figcaption><b>Android · adaptive</b><br>108dp, ${L('знак в безопасной зоне 66dp (пунктир)', 'mark inside the 66dp safe zone (dashed)')}</figcaption></figure>
+<figure><span class="adaptive circle"><img src="icon-android-background.svg" alt=""><img src="icon-android-foreground.svg" alt=""></span><figcaption><b>${L('круг', 'circle')}</b></figcaption></figure>
+<figure><span class="adaptive squircle"><img src="icon-android-background.svg" alt=""><img src="icon-android-foreground.svg" alt=""></span><figcaption><b>${L('скругл. квадрат', 'squircle')}</b></figcaption></figure>
+<figure><span class="ic-tint" style="border-radius:50%"><img src="icon-mono.svg" alt="" style="width:96px;height:96px"></span><figcaption><b>Android · themed</b><br>icon-mono.svg</figcaption></figure>
+</div>
+<h3 class="sec-t">${L('Скриншоты для сторов', 'Store screenshots')}</h3>
+<p class="doc-lead">${L('5 кадров, порядок важен — первые два видны в поиске. Фон accent-soft, заголовок до 2 строк, под ним экран приложения. Снимаются с демо-данными в обеих темах; размеры — 1320×2868 (iPhone 6.9″) и 1080×2340 (Android).', '5 frames; order matters — the first two show in search. accent-soft ground, a headline up to 2 lines, the app screen below. Shot with demo data in both themes; 1320×2868 (iPhone 6.9″) and 1080×2340 (Android).')}</p>
+<div class="shots">
+${shot(L('Сфоткали — поправили — записали', 'Snap it, tweak it, log it'), today([B1(), S1()], { noCopy: true }))}
+${shot(L('Ваш сервер — ваши данные', 'Your server, your data'), connect({ v: SRV }))}
+${shot(L('Записывайте и без сети', 'Log even offline'), todaySrv())}
+${shot(L(`Вес из ${HEALTH()}, еда — в ${HEALTH()}`, `Weight from Health, meals to Health`), healthScreen())}
+${shot(L('Напомнит, если забыли', 'A nudge if you forget'), reminders())}
+</div>
+<h3 class="sec-t">${L('Тексты стора', 'Store listing')}</h3>
+<table class="copy"><thead><tr><th>${L('Поле', 'Field')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${STORE().map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
+</section>
+
+<section id="spec"><h2 class="doc-h2">7 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Ключи — предложение. {health} — «Здоровье» / Apple Health на iOS и Health Connect на Android.', 'Keys are a suggestion. {health} is Apple Health on iOS and Health Connect on Android.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+function PLATFORMS() {
+  const r = [
+    [L('Вход', 'Sign-in'), L('ASWebAuthenticationSession: системный вопрос «хочет использовать … для входа», лист Safari', 'ASWebAuthenticationSession: system “Wants to Use … to Sign In” prompt, Safari sheet'), L('Custom Tabs поверх приложения, без вопроса', 'Custom Tabs over the app, no prompt')],
+    [L('Назад', 'Back'), L('свайп от левого края, кнопка «‹» в навбаре; листы — свайп вниз', 'edge swipe, “‹” in the nav bar; sheets swipe down'), L('системный жест/кнопка: закрывает лист → диалог → шаг экрана; на корневой вкладке — выход без «нажмите ещё раз»', 'system gesture/button: closes sheet → dialog → screen step; on a root tab exits, no “press again”')],
+    [L('Здоровье', 'Health'), L('Apple Health, в RU-интерфейсе — «Здоровье»; отказ в чтении ОС не сообщает', 'Apple Health; the OS hides read refusals'), L('Health Connect; статус по типам виден, показываем «Нет доступа»', 'Health Connect; per-type status is visible, we show “No access”')],
+    [L('Уведомления', 'Notifications'), L('спрашиваем при включении напоминаний', 'asked when reminders are switched on'), L('Android 13+ — так же; на 12 и ниже разрешение не нужно', 'Android 13+ the same; not needed on 12 and below')],
+    [L('Камера', 'Camera'), L('разрешение один раз', 'one-time permission'), L('бывает «только в этот раз» — при следующем запуске спросит снова, это нормально', '“Only this time” exists — it asks again next launch, that’s fine')],
+    [L('С иконки', 'From the icon'), L('Home Screen quick actions', 'Home Screen quick actions'), L('App shortcuts', 'App shortcuts')],
+    [L('Дата и время', 'Date and time'), L('системные колёса / календарь', 'system wheels / calendar'), L('Material date/time picker', 'Material date/time picker')],
+    [L('Шрифт', 'Font'), 'SF Pro (--font-sans)', 'Roboto (--font-sans)'],
+    [L('Края экрана', 'Screen edges'), L('safe area: челка и полоса «Домой»', 'safe area: notch and home indicator'), L('edge-to-edge; tab bar над жестовой полосой; цвет системных баров — --theme-color', 'edge-to-edge; tab bar above the gesture bar; system bar color — --theme-color')],
+    [L('Тактильный отклик', 'Haptics'), L('лёгкий на сохранение и распознанный QR', 'light on save and on a scanned QR'), L('CONFIRM на то же', 'CONFIRM on the same')],
+    [L('Иконка', 'Icon'), L('1024² без альфы + тёмная + тонированная', '1024² no alpha + dark + tinted'), L('adaptive 108dp (фон + знак) + monochrome', 'adaptive 108dp (ground + mark) + monochrome')],
+    [L('«Обновите приложение»', '“Update the app”'), 'App Store', L('Google Play или F-Droid — откуда установлено', 'Google Play or F-Droid — wherever it came from')],
+  ];
+  return r.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('');
+}
+function STORE() {
+  return [
+    [L('Название', 'Name'), APP, APP],
+    [L('Подзаголовок (≤ 30)', 'Subtitle (≤ 30)'), 'Калории по фото, свой сервер', 'Photo calorie log, self-hosted'],
+    [L('Промо (≤ 170)', 'Promo (≤ 170)'), 'Сфотографируйте еду — калории и БЖУ посчитаются. Данные — только на вашем сервере.', 'Snap your food to get calories and macros. Your data stays on your own server.'],
+    [L('Описание, первый абзац', 'Description, first paragraph'), 'Нужен свой сервер OpenCalorieTracker — это бесплатная программа с открытым кодом, ставится одним Docker-контейнером. Инструкция: ссылка. Приложение подключается к любому такому серверу.', 'Requires your own OpenCalorieTracker server — free open-source software that runs as one Docker container. Setup guide: link. The app connects to any such server.'],
+    [L('Описание, далее', 'Description, then'), 'Фото → блюда с граммами, ккал и БЖУ → правка → дневник. Без ИИ — ручной ввод. Работает без сети: записи отправятся сами. «Здоровье»: вес в профиль, еда — туда. Напоминания по времени. Без рекламы, аккаунтов у нас и трекинга.', 'Photo → dishes with grams, kcal and macros → tweak → diary. Without AI — manual entry. Works offline: entries send themselves. Health: weight into your profile, meals back to Health. Timed reminders. No ads, no accounts with us, no tracking.'],
+    [L('Ключевые слова', 'Keywords'), 'калории,ккал,бжу,дневник питания,фото еды,self-hosted,приватность', 'calories,kcal,macros,food diary,food photo,self-hosted,privacy'],
+    [L('Приватность', 'Privacy'), 'App Store: «Данные не собираются». Google Play: данные не собираются и не передаются разработчику.', 'App Store: “Data Not Collected”. Google Play: no data collected or shared with the developer.'],
+    [L('Демо для ревью стора', 'Store review demo'), 'Адрес демо-сервера и тестовый вход — в заметках для ревьюера (не в описании).', 'Demo server address and a test login go in the reviewer notes (not in the listing).'],
+  ];
+}
+function SPEC() {
+  return lang === 'en' ? [
+    '<b>First launch.</b> No server saved → Connect. Continue → GET the server’s info endpoint (ADR-0006): it’s OCT, version is compatible, sign-in methods. OK → Sign in. 10 s timeout. Errors under the field, role="alert", aria-describedby on the field. The address is normalized: trims spaces and a trailing slash, adds https:// when missing, keeps a port.',
+    '<b>QR.</b> The web card encodes only PUBLIC_URL (e.g. <span class="code">https://food.example.com</span>). Scanned → the same check as typing. A QR that isn’t an http(s) URL → toast “This QR isn’t a server address”, scanning continues.',
+    '<b>Sign in.</b> “Sign in with browser” opens the server’s sign-in page in the system auth session; success returns to the app and closes the window. Cancel → back to Sign in, no error. Failure inside the browser is the server page’s job. One server and one account at a time.',
+    '<b>Session revoked / address changed.</b> The queue survives; only “Sign out and delete N entries” drops it, after the same confirm as web sign-out. “Enter new address” keeps the queue and sends it after sign-in, if the new server is the same account.',
+    '<b>Offline / server down.</b> Today opens from the phone’s data with the banner. New entries queue and send in the background when the network is back (as far as the OS allows). “Waiting to send” badge as on web.',
+    '<b>Permissions.</b> Never at launch. Camera — on the first camera or QR tap; refused → the camera-denied screen. Notifications — when reminders are switched on. Health — our sheet, then the system per-type screen. “Open Settings” opens the app’s OS settings page.',
+    '<b>Health.</b> Off by default. On: read weight, height, birth date, sex; write each meal (energy, protein, fat, carbs, time); edit/delete a meal → update/delete it in Health. Read values never change the profile silently: a new value that differs → offer box in Profile and target, and a one-line offer on Today once a day; “Update” saves it and recalculates the target by the usual rules. Web-made entries reach Health on the next sync (app open or background). Write failures retry; diary entries are never lost.',
+    '<b>Reminders.</b> Local only, off by default. 4 rows (breakfast, lunch, dinner, snack) with a time and days; up to 4 active. Skipped if that meal is already logged today (phone data). Notification text: “Time to log {meal}”. Tap → camera; long-press action → manual entry.',
+    '<b>“On this phone”.</b> Health and reminders are device settings, stored on the phone, not on the server. Language, theme, units, target come from the account (same as web).',
+    '<b>Parity.</b> All other screens are the web ones (shared design system, same tokens). Admin screens may open in the browser if the ADR says so: a row “Admin — opens in browser” with the external-link icon.',
+    '<b>Accessibility.</b> All tap targets ≥ 44 pt / 48 dp; Dynamic Type / font scale up to 200 % (texts wrap, buttons grow). VoiceOver/TalkBack: the server card reads “Server food.example.com, version 0.6, Change”; switches have their row text as the label; day toggles are toggle buttons with the full day name; the reminder time is a button “Lunch time, 1:00 PM”. Warnings use --color-text on --color-warning-soft (AA).',
+    '<b>Tokens.</b> Only existing tokens; no new ones. Icon SVGs are assets with their own colors (light/dark palette of the tokens).',
+  ] : [
+    '<b>Первый запуск.</b> Нет сохранённого сервера → «Подключение». «Продолжить» → запрос информации о сервере (ADR-0006): это OCT, версия совместима, способы входа. ОК → «Вход». Таймаут 10 с. Ошибки — под полем, role="alert", поле связано через aria-describedby. Адрес нормализуем: убираем пробелы и слэш в конце, подставляем https://, если нет, порт сохраняем.',
+    '<b>QR.</b> Карточка в вебе кодирует только PUBLIC_URL (например, <span class="code">https://food.example.com</span>). Считали → та же проверка, что при вводе. QR не с http(s)-адресом → тост «Этот QR — не адрес сервера», сканирование продолжается.',
+    '<b>Вход.</b> «Войти через браузер» открывает страницу входа сервера в системном окне входа; успех возвращает в приложение и закрывает окно. «Отменить» → обратно на «Вход», без ошибки. Ошибки внутри — забота страницы сервера. Один сервер и один аккаунт за раз.',
+    '<b>Сессию отозвали / сменился адрес.</b> Очередь сохраняется; удаляет её только «Выйти и удалить N записей» после того же подтверждения, что «Выйти» в вебе. «Ввести новый адрес» сохраняет очередь и отправляет после входа, если это тот же аккаунт.',
+    '<b>Офлайн / сервер недоступен.</b> «Сегодня» открывается из данных телефона с баннером. Новые записи — в очередь, уходят в фоне, когда появилась сеть (насколько позволяет ОС). Бейдж «ждёт отправки» — как в вебе.',
+    '<b>Разрешения.</b> Никогда при запуске. Камера — при первом касании камеры или QR; отказ → экран «Нет доступа к камере». Уведомления — при включении напоминаний. «Здоровье» — наш лист, затем системный экран по типам. «Открыть Настройки» ведёт на страницу приложения в настройках ОС.',
+    '<b>«Здоровье».</b> Выкл по умолчанию. Вкл: читаем вес, рост, дату рождения, пол; пишем каждый приём (энергия, Б, Ж, У, время); правка/удаление приёма → правка/удаление в «Здоровье». Прочитанное не меняет профиль молча: новое значение отличается → плашка в «Профиль и норма» и строка-предложение на «Сегодня» раз в день; «Обновить» сохраняет и пересчитывает норму по обычным правилам. Записи из веба попадают в «Здоровье» при следующей синхронизации (открытие или фон). Ошибки записи — повтор; записи дневника не теряются.',
+    '<b>Напоминания.</b> Только локальные, выкл по умолчанию. 4 строки (завтрак, обед, ужин, перекус) с временем и днями. Не приходит, если приём уже записан сегодня (по данным телефона). Текст: «Время записать {приём}». Касание → камера; действие по долгому нажатию → ручной ввод.',
+    '<b>«На этом телефоне».</b> «Здоровье» и напоминания — настройки устройства, хранятся на телефоне, не на сервере. Язык, тема, единицы, норма — из аккаунта (как в вебе).',
+    '<b>Паритет.</b> Остальные экраны — веб (общая система, те же токены). Админка может открываться в браузере, если так решит ADR: строка «Администрирование — откроется в браузере» с иконкой внешней ссылки.',
+    '<b>Доступность.</b> Все зоны нажатия ≥ 44 pt / 48 dp; крупный шрифт до 200 % (тексты переносятся, кнопки растут). VoiceOver/TalkBack: карточка сервера читается «Сервер food.example.com, версия 0.6, Изменить»; подпись переключателя — текст его строки; дни — кнопки-переключатели с полным названием дня; время напоминания — кнопка «Время обеда, 13:00». Предупреждения — --color-text на --color-warning-soft (AA).',
+    '<b>Токены.</b> Только существующие, новых нет. SVG иконок — ассеты со своими цветами (светлая/тёмная палитра токенов).',
+  ];
+}
+function COPY() {
+  return [
+    ['connect.title / lead', 'Подключите свой сервер · OpenCalorieTracker работает с вашим сервером. Все данные хранятся только на нём.', 'Connect your server · OpenCalorieTracker works with your own server. All your data stays on it.'],
+    ['connect.address / continue / checking', 'Адрес сервера · Продолжить · Проверяем сервер…', 'Server address · Continue · Checking the server…'],
+    ['connect.scan / or / how_to', 'Сканировать QR с компьютера · или · Как установить сервер', 'Scan QR from a computer · or · How to set up a server'],
+    ['connect.err.down', 'Сервер не отвечает. Проверьте адрес и что сервер запущен.', 'The server isn’t responding. Check the address and that the server is running.'],
+    ['connect.err.not_oct', 'По этому адресу не OpenCalorieTracker. Проверьте адрес — он такой же, как у веб-версии.', 'This address isn’t OpenCalorieTracker. Check it — it’s the same as your web app’s.'],
+    ['connect.err.old_server', 'Сервер устарел для этого приложения (версия {v}, нужна {min} или новее). Попросите администратора обновить сервер.', 'The server is too old for this app (version {v}, needs {min} or later). Ask your admin to update the server.'],
+    ['connect.err.old_app', 'Приложение устарело для этого сервера. Обновите его в {store}.', 'This app is too old for the server. Update it in {store}.'],
+    ['connect.err.cert', 'Сертификат сервера не подтверждён — например, самоподписанный. Приложение подключается только к серверам с действительным сертификатом HTTPS.', 'The server’s certificate isn’t trusted — for example, it’s self-signed. The app only connects to servers with a valid HTTPS certificate.'],
+    ['connect.err.offline / retry', 'Нет интернета. Подключитесь к сети и попробуйте снова. · Попробовать снова', 'No internet connection. Connect and try again. · Try again'],
+    ['connect.http.title / body / anyway', 'Соединение без шифрования · Адрес начинается с http://. В домашней сети это допустимо, но пароль и записи будут передаваться открыто. · Всё равно подключиться', 'Unencrypted connection · The address starts with http://. That can be fine on a home network, but your password and entries travel unencrypted. · Connect anyway'],
+    ['qr.title / hint / manual / bad', 'QR сервера · Откройте веб-версию на компьютере: Настройки → Подключить телефон. · Ввести адрес вручную · Этот QR — не адрес сервера', 'Server QR · Open the web app on a computer: Settings → Connect a phone. · Enter the address · This QR isn’t a server address'],
+    ['signin.title / lead / button', 'Войдите в аккаунт · Откроется защищённое окно браузера с входом вашего сервера — тем же, что на сайте. · Войти через браузер', 'Sign in · A secure browser window opens with your server’s sign-in — the same as on the web. · Sign in with browser'],
+    ['signin.server_sub / change / no_account', '{app} {v} · вход паролем или ключом доступа · Изменить · Нет аккаунта? Откройте ссылку-приглашение от администратора.', '{app} {v} · password or passkey · Change · No account? Open the invite link from your admin.'],
+    ['signin.open_app / stay', 'Открыть OpenCalorieTracker · Остаться в браузере', 'Open OpenCalorieTracker · Stay in the browser'],
+    ['session.expired.title / lead', 'Нужно войти снова · Сессия на этом телефоне закончилась — например, вы вышли на другом устройстве или администратор сбросил доступ.', 'Sign in again · The session on this phone ended — for example, you signed out elsewhere or the admin reset access.'],
+    ['queue.waiting / body / drop', '{n} записи ждут отправки · Они сохранены на телефоне и уйдут на сервер сразу после входа. · Выйти и удалить {n} записи', '{n} entries are waiting to send · They’re saved on the phone and will send right after you sign in. · Sign out and delete {n} entries'],
+    ['moved.title / lead / new', 'Сервер переехал? · По адресу {host} больше не работает вход. Если администратор сменил адрес — введите новый. · Ввести новый адрес', 'Did the server move? · Sign-in no longer works at {host}. If your admin changed the address, enter the new one. · Enter new address'],
+    ['banner.server_down', 'Нет связи с сервером · записи отправятся позже', 'Can’t reach the server · entries will send later'],
+    ['ios.NSCameraUsageDescription', 'Чтобы фотографировать еду и считать калории по фото.', 'To photograph your food and count calories from the photo.'],
+    ['ios.NSHealthShareUsageDescription', 'Чтобы предложить обновить вес, рост, дату рождения и пол в профиле.', 'To offer updating weight, height, birth date and sex in your profile.'],
+    ['ios.NSHealthUpdateUsageDescription', 'Чтобы записывать калории и БЖУ ваших приёмов пищи.', 'To save the calories and macros of your meals.'],
+    ['camera.denied.title / body / settings / gallery', 'Нет доступа к камере · Разрешите камеру в Настройках → {app} → Камера. Без неё можно выбрать фото из галереи или записать вручную. · Открыть Настройки · Выбрать из галереи', 'No camera access · Allow the camera in Settings → {app} → Camera. Without it, pick a photo from the gallery or add food manually. · Open Settings · Pick from gallery'],
+    ['settings.on_phone / note', 'На этом телефоне · Настройки «На этом телефоне» не уходят на сервер и не влияют на другие устройства.', 'On this phone · “On this phone” settings stay on the device and don’t affect your other devices.'],
+    ['settings.server_sub', 'Подключено · вход как {user}', 'Connected · signed in as {user}'],
+    ['health.connect / off_sub / synced', 'Связать с {health} · Выключено. Профиль и дневник работают как обычно. · Синхронизировано {when}', 'Connect {health} · Off. Profile and diary work as usual. · Synced {when}'],
+    ['health.read / write / meals_sub / sync_now', 'Читать в профиль · Записывать в {health} · Энергия, белки, жиры, углеводы, время · Синхронизировать сейчас', 'Read into profile · Write to {health} · Energy, protein, fat, carbs, time · Sync now'],
+    ['health.intro.*', 'Читать вес, рост, дату рождения и пол · Предложим обновить профиль — без подтверждения ничего не меняется. · Записывать приёмы пищи · Только на ваш сервер · Дальше система спросит разрешение по каждому типу данных — можно выбрать не все.', 'Read weight, height, birth date and sex · We’ll offer to update your profile — nothing changes without your OK. · Write meals · Only to your server · Next, the system asks about each data type — you can pick just some.'],
+    ['health.no_data', 'Нет новых данных о весе. Если весы пишут в {health}, проверьте доступ: {health} → Профиль → Приложения → {app}.', 'No new weight data. If your scale writes to {health}, check access: {health} → Profile → Apps → {app}.'],
+    ['health.write_failed', '{n} приёма пищи не попали в {health} — повторим при следующей синхронизации. В дневнике они сохранены.', '{n} meals didn’t reach {health} — we’ll retry on the next sync. They’re saved in your diary.'],
+    ['health.no_access (Android)', 'Нет доступа', 'No access'],
+    ['health.offer / update / later', 'Вес из {health}: {value} · {when}. Сейчас в профиле {current}. · Обновить · Не сейчас', 'Weight from {health}: {value} · {when}. Profile has {current}. · Update · Not now'],
+    ['reminders.title / switch / sub', 'Напоминания · Напоминать о приёмах пищи · Не напомним, если приём уже записан сегодня.', 'Reminders · Remind me to log meals · No reminder if that meal is already logged today.'],
+    ['reminders.note', 'До 4 напоминаний. Касание напоминания открывает камеру. Напоминания ставит сам телефон — сервер о них не знает.', 'Up to 4 reminders. Tapping one opens the camera. The phone schedules them itself — the server doesn’t know about them.'],
+    ['reminders.denied / body', 'Уведомления выключены в настройках телефона · Включите их: Настройки → {app} → Уведомления.', 'Notifications are off in phone settings · Turn them on: Settings → {app} → Notifications.'],
+    ['notify.meal', 'Время записать {meal_lower}', 'Time to log {meal_lower}'],
+    ['shortcut.camera / manual', 'Сфотографировать еду · Записать вручную', 'Snap a meal · Add manually'],
+    ['web.connect_phone.*', 'Подключить телефон · Установите {app} из App Store или Google Play. · Нажмите «Сканировать QR с компьютера» и наведите камеру. · Войдите тем же паролем или ключом доступа. · Или введите адрес вручную: · В QR только адрес сервера — не пароль и не вход.', 'Connect a phone · Install {app} from the App Store or Google Play. · Tap “Scan QR from a computer” and point the camera. · Sign in with the same password or passkey. · Or type the address: · The QR holds only the server address — no password, no sign-in.'],
+    ['admin.in_browser', 'Администрирование — откроется в браузере', 'Admin — opens in browser'],
+  ];
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script></body></html>
