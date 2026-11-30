@@ -1,4 +1,6 @@
 import type { Meal, Recipe } from '@oct/shared';
+import { DEMO } from '../demo/flag';
+import { demoPhotoUrl } from '../demo/photos';
 
 export const THUMBS_CACHE = 'thumbs-v1';
 
@@ -12,16 +14,19 @@ export const photoIds = (meals: Meal[], recipes: Recipe[]) => [
   ),
 ];
 
-/** Thumbnail URL, the same the SW's CacheFirst route keeps (ADR-0008). */
-export const thumbUrl = (photoId: string) =>
-  `/api/photos/${encodeURIComponent(photoId)}`;
+/** Photo URL; no size is the thumbnail the SW's CacheFirst route keeps (ADR-0008). */
+export const thumbUrl = (photoId: string, size?: 'preview' | 'full') =>
+  DEMO
+    ? demoPhotoUrl(photoId)
+    : `/api/photos/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`;
 
 /**
  * Fetches missing thumbnails into the service worker's cache, one at a time, so the
  * diary and recipes show photos offline (ADR-0011 §2, ADR-0023 §4).
  */
 export async function prefetchThumbs(ids: string[]) {
-  if (typeof caches === 'undefined') return;
+  // The demo has no /api/photos: its photos are build files and object URLs (ADR-0043 §3).
+  if (DEMO || typeof caches === 'undefined') return;
   const cache = await caches.open(THUMBS_CACHE);
   for (const id of ids) {
     const url = thumbUrl(id);

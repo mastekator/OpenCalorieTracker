@@ -1,8 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { Meal, MealInput, SyncResponse } from '@oct/shared';
+import { openDB } from 'idb';
 import { ApiError } from '../api/client';
-import { closeServer, demoApi, SERVER_DB } from './server';
+import { dbName } from '../data/db';
+import { demoPhotoUrl } from './photos';
+import {
+  closeServer,
+  DEMO_DATA_VERSION,
+  demoApi,
+  resetDemo,
+  SERVER_DB,
+} from './server';
 
 const any = z.unknown();
 const sync = (since: number) =>
@@ -39,9 +48,27 @@ const input: MealInput = {
 };
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await closeServer();
   indexedDB.deleteDatabase(SERVER_DB);
 });
+
+const put = (path: string, body: unknown) =>
+  demoApi(path, any, { method: 'PUT', body });
+const today = new Date().toISOString().slice(0, 10);
+const drink = {
+  clientId: '22222222-2222-4222-8222-222222222222',
+  date: today,
+  takenAt: new Date().toISOString(),
+  ml: 250,
+  drinkKey: 'milk',
+};
+
+/** Reopens the server, as a page reload does. */
+const reopen = async () => {
+  await closeServer();
+  return sync(0);
+};
 
 describe('demoApi', () => {
   it('seeds on first start and gives everything from 0', async () => {
@@ -132,7 +159,195 @@ describe('demoApi', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 503, code: 'demo_unavailable' });
     await expect(
-      demoApi('/api/weighings/2026-11-30', any, { method: 'PUT', body: {} }),
+      demoApi('/api/drinks', any, { method: 'POST', body: {} }),
     ).rejects.toMatchObject({ code: 'demo_unavailable' });
+  });
+});
+
+describe('demoApi: the queue routes (OCT-626)', () => {
+  it('photo retention: the setting, in the next sync', async () => {
+    const { rev } = await sync(0);
+    expect(await put('/api/account/photo-retention', { days: 7 })).toEqual({
+      days: 7,
+    });
+    expect((await sync(rev)).settings?.photoRetentionDays).toBe(7);
+    await expect(
+      put('/api/account/photo-retention', { days: 3 }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('weighings: the latest by date is the profile weight; a deleted one is null', async () => {
+    const { rev } = await sync(0);
+    const saved = (await put(`/api/weighings/${today}`, {
+      weightKg: 71.5,
+    })) as { profile: { profile: { weightKg: number } } };
+    expect(saved.profile.profile.weightKg).toBe(71.5);
+    await put('/api/weighings/2020-01-01', { weightKg: 90 });
+    const page = await sync(rev);
+    expect(page.profile?.profile.weightKg).toBe(71.5);
+    expect(page.weighings).toEqual([
+      { date: today, weightKg: 71.5 },
+      { date: '2020-01-01', weightKg: 90 },
+    ]);
+    await demoApi(`/api/weighings/${today}`, any, { method: 'DELETE' });
+    const after = await sync(page.rev);
+    expect(after.weighings).toEqual([{ date: today, weightKg: null }]);
+    expect(after.profile?.profile.weightKg).toBe(90);
+    await expect(
+      put('/api/weighings/2999-01-01', { weightKg: 70 }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('awards: the earlier day and seen win, a replay keeps the rev', async () => {
+    const { rev } = await sync(0);
+    const award = {
+      key: 'secret_backfill',
+      earnedOn: '2026-11-20',
+      seen: false,
+    };
+    await put('/api/awards', { awards: [award] });
+    const merged = await put('/api/awards', {
+      awards: [{ ...award, earnedOn: '2026-11-25', seen: true }],
+    });
+    expect(merged).toEqual({
+      awards: [{ key: 'secret_backfill', earnedOn: '2026-11-20', seen: true }],
+    });
+    const page = await sync(rev);
+    expect(page.awards).toEqual([
+      { key: 'secret_backfill', earnedOn: '2026-11-20', seen: true },
+    ]);
+    await put('/api/awards', { awards: [award] });
+    expect((await sync(page.rev)).awards).toBeUndefined();
+  });
+
+  it('challenges: the first keys win, done by the earlier day, closed stays', async () => {
+    const { rev } = await sync(0);
+    await put('/api/challenges/2026-11', {
+      keys: ['days_20'],
+      done: { days_20: '2026-11-20' },
+      closed: true,
+    });
+    const next = await put('/api/challenges/2026-11', {
+      keys: ['full_week'],
+      done: { days_20: '2026-11-10', full_week: '2026-11-10' },
+      closed: false,
+    });
+    expect(next).toEqual({
+      month: '2026-11',
+      keys: ['days_20'],
+      done: { days_20: '2026-11-10' },
+      closed: true,
+    });
+    expect((await sync(rev)).challengeMonths).toEqual([next]);
+    await expect(put('/api/challenges/2026-13', next)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('drink entries: idempotent create, delete, 404 for an unknown one', async () => {
+    const { rev } = await sync(0);
+    const entry = await demoApi('/api/drink-entries', any, {
+      method: 'POST',
+      body: drink,
+    });
+    expect(entry).toMatchObject({ ml: 250, kcal: 130, drinkKey: 'milk' });
+    expect(
+      await demoApi('/api/drink-entries', any, { method: 'POST', body: drink }),
+    ).toEqual(entry);
+    const page = await sync(rev);
+    expect(page.drinkEntries).toEqual([entry]);
+    await demoApi(`/api/drink-entries/${drink.clientId}`, any, {
+      method: 'DELETE',
+    });
+    expect((await sync(page.rev)).drinkEntries).toEqual([
+      { ...(entry as object), deleted: true },
+    ]);
+    await expect(
+      demoApi('/api/drink-entries/33333333-3333-4333-8333-333333333333', any, {
+        method: 'DELETE',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('water goal: one row per day, the last change wins', async () => {
+    const { rev } = await sync(0);
+    await put('/api/water/goal', { date: today, goalMl: 2500 });
+    await put('/api/water/goal', { date: today, goalMl: null });
+    expect((await sync(rev)).waterGoals).toEqual([
+      { fromDate: today, goalMl: null },
+    ]);
+  });
+
+  it('everything written is there after a reload', async () => {
+    await sync(0);
+    await put(`/api/weighings/${today}`, { weightKg: 70 });
+    await put('/api/water/goal', { date: today, goalMl: 2500 });
+    await demoApi('/api/drink-entries', any, { method: 'POST', body: drink });
+    const page = await reopen();
+    expect(page.weighings).toHaveLength(1);
+    expect(page.waterGoals).toHaveLength(1);
+    expect(page.drinkEntries).toHaveLength(1);
+    expect(page.settings?.streaksEnabled).toBe(true);
+  });
+
+  it('a photo: stored, an object URL now and after a reload; samples are build files', async () => {
+    let n = 0;
+    // jsdom has no object URLs.
+    URL.createObjectURL = () => `blob:demo/${++n}`;
+    const { photoId } = (await demoApi('/api/photos', any, {
+      method: 'POST',
+      body: new Blob(['jpeg']),
+    })) as { photoId: string };
+    expect(demoPhotoUrl(photoId)).toBe('blob:demo/1');
+    await reopen();
+    expect(demoPhotoUrl(photoId)).toBe('blob:demo/1');
+    expect(demoPhotoUrl('sample:oatmeal.jpg')).toBe('/demo/oatmeal.jpg');
+  });
+});
+
+describe('demo reset and data version (OCT-626)', () => {
+  const kv = async (key: string, value?: unknown) => {
+    await closeServer();
+    const db = await openDB(SERVER_DB);
+    if (value === undefined) await db.delete('kv', key);
+    else await db.put('kv', value, key);
+    db.close();
+  };
+
+  it('resetDemo deletes both bases and reloads; the next start seeds 14 days afresh', async () => {
+    await sync(0);
+    await put(`/api/weighings/${today}`, { weightKg: 70 });
+    await openDB(dbName(1), 1, {
+      upgrade: (db) => db.createObjectStore('kv'),
+    }).then((db) => db.close());
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...location, reload });
+    await resetDemo();
+    expect(reload).toHaveBeenCalled();
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(
+      dbName(1),
+    );
+    const page = await sync(0);
+    expect(page.weighings).toBeUndefined();
+    expect(new Set(page.meals.map((m) => m.localDate)).size).toBe(13);
+  });
+
+  it('another DEMO_DATA_VERSION, or a seed cut short, gives a fresh seed silently', async () => {
+    for (const version of [DEMO_DATA_VERSION + 1, undefined]) {
+      await sync(0);
+      await put(`/api/weighings/${today}`, { weightKg: 70 });
+      await kv('version', version);
+      const page = await sync(0);
+      expect(page.weighings).toBeUndefined();
+      expect(page.meals.length).toBeGreaterThan(0);
+      await closeServer();
+    }
+  });
+
+  it('no IndexedDB: the demo still works in memory', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    await sync(0);
+    await put(`/api/weighings/${today}`, { weightKg: 70 });
+    expect((await sync(0)).weighings).toEqual([{ date: today, weightKg: 70 }]);
   });
 });

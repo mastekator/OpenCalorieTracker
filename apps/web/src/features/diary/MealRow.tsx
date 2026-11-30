@@ -9,6 +9,7 @@ import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useConflictSheet } from './conflicts';
 import { isLate, localClock } from './mealTime';
 import './MealRow.css';
+import { thumbUrl } from '../../data/thumbs';
 
 type Props = {
   meal: Meal;
@@ -49,7 +50,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
         {meal.photo && !broken ? (
           <img
             className="meal-row__thumb"
-            src={`/api/photos/${encodeURIComponent(meal.photo.id)}?size=preview`}
+            src={thumbUrl(meal.photo.id, 'preview')}
             alt=""
             loading="lazy"
             onError={() => setBroken(true)}
