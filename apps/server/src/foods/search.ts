@@ -72,6 +72,7 @@ function wordMatch(q: string, word: string): 0 | 1 | null {
 /** Sort key of a name against query words (lower is better), or null when some query word is missing. */
 function nameScore(query: string[], words: string[]): number | null {
   let fuzzy = 0;
+  let missingNumber = 0;
   for (const q of query) {
     let best: 0 | 1 | null = null;
     for (const w of words) {
@@ -79,11 +80,14 @@ function nameScore(query: string[], words: string[]): number | null {
       if (m !== null && (best === null || m < best)) best = m;
       if (best === 0) break;
     }
-    if (best === null) return null;
-    fuzzy ||= best;
+    // A fat % the name does not state ("кефир 2,5%") ranks the food lower instead of hiding it.
+    if (best === null && /^\d+$/.test(q)) missingNumber = 1;
+    else if (best === null) return null;
+    else fuzzy ||= best;
   }
+  if (query.every((q) => /^\d+$/.test(q)) && missingNumber) return null;
   const firstWord = wordMatch(query[0]!, words[0]!) === null ? 1 : 0;
-  return fuzzy * 2 + firstWord;
+  return missingNumber * 4 + fuzzy * 2 + firstWord;
 }
 
 export interface FoodMatch {

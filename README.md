@@ -130,3 +130,8 @@ Yes. Send an invite link — each person gets their own diary and goal.
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified version for others, offer them its source.
+
+## Third-party data
+
+- **Built-in food database** — values from [USDA FoodData Central](https://fdc.nal.usda.gov/) (SR Legacy and Foundation Foods), public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Selection, shortened English names and Russian names are part of this project.
+- **Barcode and brand search** — [Open Food Facts](https://world.openfoodfacts.org/), database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), product data under [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/).

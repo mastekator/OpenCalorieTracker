@@ -12,7 +12,8 @@ const names = (q: string, locale: 'en' | 'ru' = 'ru') =>
 
 describe('foods.json', () => {
   it('passes the schema: unique ids, kcal 0–900, both names, portions > 0', () => {
-    expect(index.length).toBeGreaterThanOrEqual(200);
+    expect(index.length).toBeGreaterThanOrEqual(1500);
+    expect(index.length).toBeLessThanOrEqual(3000);
   });
 });
 
@@ -48,26 +49,38 @@ describe('withinOneEdit', () => {
 });
 
 describe('searchFoods', () => {
+  // Examples of AC-4.2 and E-10.10 of the product document, on the full database.
+  const top3 = (q: string, locale: 'en' | 'ru' = 'ru') =>
+    names(q, locale).slice(0, 3);
+
   it('forgives one typo in words of 5+ letters', () => {
-    expect(names('грчека')[0]).toMatch(/^Гречка/);
-    expect(names('яблако')[0]).toBe('Яблоко');
-    expect(names('banan', 'en')[0]).toBe('Banana, raw');
+    expect(top3('грчека')).toContain('Гречка, варёная');
+    expect(top3('яблако')[0]).toBe('Яблоко');
+    expect(top3('banan', 'en')[0]).toBe('Banana');
   });
 
   it('finds Russian typed in Latin and English names in a Russian interface', () => {
-    expect(names('tvorog')[0]).toMatch(/^Творог/);
+    expect(top3('tvorog')[0]).toMatch(/^Творог/);
     expect(names('apple')).toContain('Яблоко');
   });
 
   it('puts the general food above narrower ones', () => {
     const apples = names('Яблоко');
     expect(apples[0]).toBe('Яблоко');
-    expect(apples.indexOf('Яблоко печёное')).toBeGreaterThan(0);
+    expect(apples.indexOf('Яблоко, варёное')).toBeGreaterThan(0);
+    expect(names('apple', 'en')[0]).toBe('Apple');
   });
 
   it('ignores case, ё and punctuation', () => {
-    expect(names('кефир 2,5%')[0]).toBe('Кефир 2,5%');
-    expect(names('ПЕЧЕНОЕ ЯБЛОКО')).toEqual(['Яблоко печёное']);
+    expect(top3('ЁЖЕВИКА')[0]).toBe('Ежевика');
+    expect(top3('свекла')).toContain('Свёкла, варёная');
+    expect(names('ВАРЕНОЕ ЯБЛОКО')).toEqual(['Яблоко, варёное']);
+  });
+
+  it('ranks a food without the asked fat % lower instead of hiding it', () => {
+    expect(top3('кефир 2,5%')[0]).toBe('Кефир нежирный');
+    expect(names('молоко 2%')[0]).toBe('Молоко 2%');
+    expect(names('2 5')).toEqual([]);
   });
 
   it('does not forgive typos in short words', () => {
@@ -88,7 +101,7 @@ describe('searchFoods', () => {
     const big = indexFoods(many);
     searchFoods(big, 'грчека', 'ru');
     const start = performance.now();
-    const found = searchFoods(big, searchKey('яблако печеное'), 'ru');
+    const found = searchFoods(big, searchKey('яблако вареное'), 'ru');
     expect(performance.now() - start).toBeLessThan(50);
     expect(found.length).toBeGreaterThan(0);
   });

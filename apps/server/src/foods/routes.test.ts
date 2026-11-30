@@ -46,10 +46,14 @@ describe('GET /api/foods/search', () => {
     const t = await setup();
     const en = await t.search('apple');
     expect(en.body.foods[0]).toMatchObject({
-      name: 'Apple, raw',
+      id: 'usda:171688',
+      name: 'Apple',
       kcal100: 52,
       per: 'g',
-      portions: [{ kind: 'piece', g: 180 }],
+      portions: [
+        { kind: 'cup', g: 109 },
+        { kind: 'piece', g: 182 },
+      ],
       last: null,
     });
     t.db.prepare("UPDATE users SET locale = 'ru' WHERE id = ?").run(t.userId);
@@ -64,7 +68,7 @@ describe('GET /api/foods/search', () => {
     const p2 = await t.search('raw', 10);
     const all = [...p1.body.foods, ...p2.body.foods].map((f) => f.id);
     expect(new Set(all).size).toBe(20);
-    const few = await t.search('chicken');
+    const few = await t.search('kefir');
     expect(few.body.foods.length).toBeLessThan(10);
     expect(few.body.more).toBe(false);
   });
@@ -95,7 +99,7 @@ describe('GET /api/foods/search', () => {
     // The 101st character on would make "apple" miss.
     expect(
       (await t.search(`apple${' '.repeat(95)}zzzz`)).body.foods[0]!.name,
-    ).toBe('Apple, raw');
+    ).toBe('Apple');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     t.db.exec('DROP TABLE product_prefs');
     expect((await t.search('secretquery')).status).toBe(500);
