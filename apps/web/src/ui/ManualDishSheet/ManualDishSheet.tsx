@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ChefHat } from 'lucide-react';
 import {
@@ -13,6 +13,7 @@ import {
   round1,
   type Amount,
   type DishUnit,
+  type FoodHit,
   type Nutrients,
   type Product,
   type Recipe,
@@ -22,6 +23,7 @@ import { AmountPicker, type Pack } from '../AmountPicker/AmountPicker';
 import { parsePackG, parsePieces } from '../AmountPicker/amount';
 import { matchRecipes } from '../../features/kitchen/matchRecipes';
 import type { BarcodeResult } from '../../data/products';
+import type { HistoryDish } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Banner } from '../Banner/Banner';
@@ -34,6 +36,7 @@ import { Segment } from '../Segment/Segment';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import { Sheet } from '../Sheet/Sheet';
 import { unitOf, useWeight, weightIn } from '../weightUnits';
+import { FoodSearch, type SearchFoods } from './FoodSearch';
 import './ManualDishSheet.css';
 
 /**
@@ -52,6 +55,8 @@ export type ManualDish = Nutrients & {
   pack?: Pack;
   /** The found product with the typed package: what `amount` is a share of. */
   product?: Product;
+  /** Picked from the food database with its values untouched (ADR-0042 §5). */
+  foodId?: string;
 };
 type Basis = 'per100' | 'portion';
 
@@ -100,6 +105,12 @@ type Props = {
   photoNotFound?: 'admin' | 'user';
   /** «How much you used» in a recipe; «How much you ate» by default. */
   amountTitle?: string;
+  /** Set: the sheet opens as a search (OCT-587 §1); «Product database» from it. */
+  foods?: SearchFoods;
+  /** «Earlier»: dishes from the diary (findHistoryDishes). */
+  history?: (q: string) => Promise<HistoryDish[]>;
+  /** «Earlier»: own products on this device. */
+  products?: Product[];
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -115,6 +126,9 @@ export function ManualDishSheet({
   barcode: initialBarcode = '',
   photoNotFound,
   amountTitle,
+  foods,
+  history,
+  products = [],
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -150,6 +164,18 @@ export function ManualDishSheet({
   const [pickG, setPickG] = useState<number | null>(null);
   const [pack, setPack] = useState<Pack>({});
   const merged = prod && { ...prod, ...pack };
+  // Search first, unless a barcode came with the sheet (OCT-587 §1).
+  const [searching, setSearching] = useState(
+    !!foods && !initialBarcode && !photoNotFound,
+  );
+  // Typed kcal or macros make it the user's own numbers: the link goes (OCT-601).
+  const [foodId, setFoodId] = useState<string | null>(null);
+  const [autoFind, setAutoFind] = useState(false);
+  // After the sheet's own focus on its title: the search opens with the keyboard (OCT-587 1.1).
+  useEffect(() => {
+    if (searching) refs.current.name?.focus();
+    // Once, on open.
+  }, []);
 
   const name = text.name.trim();
   const found = onRecipe ? matchRecipes(recipes, name) : [];
@@ -232,11 +258,15 @@ export function ManualDishSheet({
     macrosMismatch(values.kcal, values.proteinG, values.fatG, values.carbsG) >
       MISMATCH;
 
-  const set = (k: Fields) => (e: { target: { value: string } }) =>
+  const set = (k: Fields) => (e: { target: { value: string } }) => {
+    if (k === 'kcal' || k === 'proteinG' || k === 'fatG' || k === 'carbsG')
+      setFoodId(null);
     setText((s) => ({ ...s, [k]: e.target.value }));
+  };
   const blur = (k: Fields) => () => setTouched((s) => ({ ...s, [k]: true }));
 
   const add = () => {
+    if (searching) return;
     const first = (Object.keys(text) as Fields[]).find((k) => errors[k]);
     if (first || !totals || grams === null) {
       // Render the errors first, so focusing reads them via aria-describedby (WCAG 3.3.1).
@@ -254,6 +284,7 @@ export function ManualDishSheet({
       grams: round1(grams),
       ...unitOf(merged ? merged.per : dishUnit),
       ...(merged && { amount, pack, product: merged }),
+      ...(foodId && !merged && { foodId }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),
       fatG: round1(totals.fatG),
@@ -267,7 +298,7 @@ export function ManualDishSheet({
   };
 
   // Fills only what is still empty, per 100 g; the weight is the package serving (OCT-313 3.2).
-  const fillFrom = ({ product }: BarcodeResult) => {
+  const fillFrom = ({ product }: Pick<BarcodeResult, 'product'>) => {
     setNotFound(!product);
     if (!product) return refs.current.name?.focus();
     // The fields as they are now: the user may have typed while the lookup ran.
@@ -304,6 +335,68 @@ export function ManualDishSheet({
     if (per100) setBasis('per100');
   };
 
+  // A search row picked: the form per 100 g / ml with the weight focused (OCT-601).
+  const fillPer100 = (
+    name: string,
+    v: Nutrients,
+    unit: DishUnit,
+    grams: number,
+    food: string | null,
+  ) => {
+    flushSync(() => {
+      setSearching(false);
+      setChosen(unit);
+      setBasis('per100');
+      setFoodId(food);
+      setText((s) => ({
+        ...s,
+        name,
+        weight: String(round1(weightIn(units, unit).show(grams))),
+        kcal: String(round1(v.kcal)),
+        proteinG: String(round1(v.proteinG)),
+        fatG: String(round1(v.fatG)),
+        carbsG: String(round1(v.carbsG)),
+      }));
+    });
+    refs.current.weight?.focus();
+  };
+  const pickFood = (f: FoodHit) =>
+    fillPer100(
+      f.name,
+      {
+        kcal: f.kcal100,
+        proteinG: f.protein100,
+        fatG: f.fat100,
+        carbsG: f.carbs100,
+      },
+      f.per,
+      f.last ?? 100,
+      f.id,
+    );
+  const pickHistory = (d: HistoryDish) =>
+    fillPer100(
+      d.name,
+      {
+        kcal: (d.kcal * 100) / d.grams,
+        proteinG: (d.proteinG * 100) / d.grams,
+        fatG: (d.fatG * 100) / d.grams,
+        carbsG: (d.carbsG * 100) / d.grams,
+      },
+      d.unit ?? 'g',
+      d.grams,
+      d.foodId ?? null,
+    );
+  const pickProduct = (p: Product) => {
+    setSearching(false);
+    // The product's own name replaces the query.
+    latest.current = { ...latest.current, barcode: p.code, name: '' };
+    fillFrom({ product: p });
+  };
+  const toForm = () => {
+    flushSync(() => setSearching(false));
+    refs.current.weight?.focus();
+  };
+
   const required = (label: string) => `${label} · ${t('manual_dish.required')}`;
   const field = (k: Fields) => ({
     ref: (el: HTMLInputElement | null) => {
@@ -316,229 +409,276 @@ export function ManualDishSheet({
     autoComplete: 'off',
   });
 
+  const recipeList = found.length > 0 && (
+    <List
+      title={t(name ? 'manual_dish.recipes' : 'manual_dish.recipes_recent')}
+      footer={name ? undefined : t('manual_dish.recipes_footer')}
+    >
+      {found.map((r) => (
+        <ListRow
+          key={r.id}
+          icon={<RecipeThumb recipe={r} />}
+          // Same names differ by kcal per 100 g (OCT-160 3.4); the recent group's title already says «recipes».
+          description={
+            <>
+              {name && (
+                <Badge>
+                  <ChefHat aria-hidden="true" />
+                  {t('manual_dish.recipe')}
+                </Badge>
+              )}{' '}
+              {t('recipes.per100', { k: num(per100(r).kcal) })}
+            </>
+          }
+          onClick={() => onRecipe?.(r)}
+        >
+          {r.name}
+        </ListRow>
+      ))}
+    </List>
+  );
+
   return (
     <Sheet
       open
       onClose={onClose}
       title={title ?? t('manual_dish.title')}
-      footer={<Button onClick={add}>{t('manual_dish.add')}</Button>}
+      footer={
+        searching ? undefined : (
+          <Button onClick={add}>{t('manual_dish.add')}</Button>
+        )
+      }
     >
-      <div className="manual-dish">
-        {photoNotFound && (
-          <Banner tone="notice">
-            {t('manual_dish.barcode.photo_not_found')}
-            <br />
-            {t(`manual_dish.barcode.ai_for_labels.${photoNotFound}`)}
-          </Banner>
-        )}
-        {lookup && (
-          <BarcodeField
-            ref={(el) => {
-              refs.current.barcode = el;
-            }}
-            value={text.barcode}
-            onChange={(v) => {
-              setText((s) => ({ ...s, barcode: v }));
-              setNotFound(false);
-              setProd(null);
-              // Another code: the switch opens on the unit the amount is in.
-              if (packUnit) setChosen(packUnit);
-              setPackUnit(null);
-            }}
-            onBlur={blur('barcode')}
-            error={shown('barcode')}
-            lookup={lookup}
-            onResult={fillFrom}
+      {searching ? (
+        <div className="manual-dish">
+          <Field
+            {...field('name')}
+            label={t('manual_dish.search.label')}
+            type="search"
+            maxLength={80}
+            placeholder={t('manual_dish.search.ph')}
           />
-        )}
-        <Field
-          {...field('name')}
-          label={required(t('manual_dish.name'))}
-          maxLength={80}
-          placeholder={t('manual_dish.name_ph')}
-        />
-        {found.length > 0 && (
-          <List
-            title={t(
-              name ? 'manual_dish.recipes' : 'manual_dish.recipes_recent',
-            )}
-            footer={name ? undefined : t('manual_dish.recipes_footer')}
-          >
-            {found.map((r) => (
-              <ListRow
-                key={r.id}
-                icon={<RecipeThumb recipe={r} />}
-                // Same names differ by kcal per 100 g (OCT-160 3.4); the recent group's title already says «recipes».
-                description={
-                  <>
-                    {name && (
-                      <Badge>
-                        <ChefHat aria-hidden="true" />
-                        {t('manual_dish.recipe')}
-                      </Badge>
-                    )}{' '}
-                    {t('recipes.per100', { k: num(per100(r).kcal) })}
-                  </>
-                }
-                onClick={() => onRecipe?.(r)}
-              >
-                {r.name}
-              </ListRow>
-            ))}
-          </List>
-        )}
-        {merged ? (
-          <>
-            <AmountPicker
-              title={amountTitle}
-              product={merged}
-              amount={amount}
-              grams={pickG}
-              units={units}
-              label={t(
-                merged.per === 'ml'
-                  ? 'edit.weight.label_ml'
-                  : 'edit.weight.label',
-                { dish: name || merged.name || '' },
-              )}
-              onChange={(a, g) => {
-                setAmount(a);
-                setPickG(g);
+          {/* Recent recipes before typing, as before the search (OCT-160 3.4). */}
+          {!name && recipeList}
+          <FoodSearch
+            query={text.name}
+            units={units}
+            recipes={recipes}
+            products={products.filter((p) => p.savedAt)}
+            history={history}
+            foods={foods}
+            onBarcode={
+              lookup &&
+              ((code) => {
+                setText((s) => ({ ...s, barcode: code, name: '' }));
+                setAutoFind(true);
+                setSearching(false);
+              })
+            }
+            onRecipe={onRecipe}
+            onHistory={pickHistory}
+            onProduct={pickProduct}
+            onFood={pickFood}
+            onManual={toForm}
+          />
+        </div>
+      ) : (
+        <div className="manual-dish">
+          {photoNotFound && (
+            <Banner tone="notice">
+              {t('manual_dish.barcode.photo_not_found')}
+              <br />
+              {t(`manual_dish.barcode.ai_for_labels.${photoNotFound}`)}
+            </Banner>
+          )}
+          {lookup && (
+            <BarcodeField
+              ref={(el) => {
+                refs.current.barcode = el;
               }}
-              onPack={(p) => setPack((was) => ({ ...was, ...p }))}
+              value={text.barcode}
+              onChange={(v) => {
+                setText((s) => ({ ...s, barcode: v }));
+                setNotFound(false);
+                setProd(null);
+                // Another code: the switch opens on the unit the amount is in.
+                if (packUnit) setChosen(packUnit);
+                setPackUnit(null);
+              }}
+              onBlur={blur('barcode')}
+              error={shown('barcode')}
+              lookup={lookup}
+              onResult={fillFrom}
+              autoFind={autoFind}
             />
-            {totals && (
-              // The same result line as the dish sheet (mockup 5.1).
-              <p
-                className="manual-dish__numbers tabular-nums"
-                aria-live="polite"
-              >
-                <span className="manual-dish__kcal">
-                  {t('meal.kcal', { n: num(round1(totals.kcal)) })}
-                </span>{' '}
-                {t('edit.macros', {
-                  p: num(round1(totals.proteinG)),
-                  f: num(round1(totals.fatG)),
-                  c: num(round1(totals.carbsG)),
-                })}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <div
-              className={`manual-dish__amount${packUnit ? ' manual-dish__amount--pack' : ''}`}
-            >
-              <Field
-                {...field('weight')}
-                label={required(
-                  t(ml ? 'manual_dish.volume' : 'manual_dish.weight'),
+          )}
+          <Field
+            {...field('name')}
+            label={required(t('manual_dish.name'))}
+            maxLength={80}
+            placeholder={t('manual_dish.name_ph')}
+          />
+          {recipeList}
+          {merged ? (
+            <>
+              <AmountPicker
+                title={amountTitle}
+                product={merged}
+                amount={amount}
+                grams={pickG}
+                units={units}
+                label={t(
+                  merged.per === 'ml'
+                    ? 'edit.weight.label_ml'
+                    : 'edit.weight.label',
+                  { dish: name || merged.name || '' },
                 )}
-                inputMode={us ? 'decimal' : 'numeric'}
-                // The switch already names g / ml; ounces still need theirs.
-                suffix={packUnit || us ? w.u : undefined}
-                hint={packUnit ? t('manual_dish.unit_from_pack') : undefined}
+                onChange={(a, g) => {
+                  setAmount(a);
+                  setPickG(g);
+                }}
+                onPack={(p) => setPack((was) => ({ ...was, ...p }))}
               />
-              {!packUnit && (
+              {totals && (
+                // The same result line as the dish sheet (mockup 5.1).
+                <p
+                  className="manual-dish__numbers tabular-nums"
+                  aria-live="polite"
+                >
+                  <span className="manual-dish__kcal">
+                    {t('meal.kcal', { n: num(round1(totals.kcal)) })}
+                  </span>{' '}
+                  {t('edit.macros', {
+                    p: num(round1(totals.proteinG)),
+                    f: num(round1(totals.fatG)),
+                    c: num(round1(totals.carbsG)),
+                  })}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                className={`manual-dish__amount${packUnit ? ' manual-dish__amount--pack' : ''}`}
+              >
+                <Field
+                  {...field('weight')}
+                  label={required(
+                    t(ml ? 'manual_dish.volume' : 'manual_dish.weight'),
+                  )}
+                  inputMode={us ? 'decimal' : 'numeric'}
+                  // The switch already names g / ml; ounces still need theirs.
+                  suffix={packUnit || us ? w.u : undefined}
+                  hint={packUnit ? t('manual_dish.unit_from_pack') : undefined}
+                />
+                {!packUnit && (
+                  <Segment
+                    label={t('manual_dish.unit')}
+                    options={[
+                      {
+                        value: 'g',
+                        label: t('unit.g'),
+                        aria: t('manual_dish.grams'),
+                      },
+                      {
+                        value: 'ml',
+                        label: t('unit.ml'),
+                        aria: t('manual_dish.milliliters'),
+                      },
+                    ]}
+                    value={chosen}
+                    onChange={setChosen}
+                  />
+                )}
+              </div>
+              <div className="manual-dish__basis">
+                <span className="manual-dish__label">
+                  {t('manual_dish.basis')}
+                </span>
                 <Segment
-                  label={t('manual_dish.unit')}
+                  label={t('manual_dish.basis')}
                   options={[
                     {
-                      value: 'g',
-                      label: t('unit.g'),
-                      aria: t('manual_dish.grams'),
+                      value: 'per100',
+                      label: t(
+                        ml ? 'manual_dish.per100ml' : 'manual_dish.per100',
+                      ),
                     },
-                    {
-                      value: 'ml',
-                      label: t('unit.ml'),
-                      aria: t('manual_dish.milliliters'),
-                    },
+                    { value: 'portion', label: t('manual_dish.perPortion') },
                   ]}
-                  value={chosen}
-                  onChange={setChosen}
+                  value={basis}
+                  onChange={setBasis}
                 />
-              )}
-            </div>
-            <div className="manual-dish__basis">
-              <span className="manual-dish__label">
-                {t('manual_dish.basis')}
-              </span>
-              <Segment
-                label={t('manual_dish.basis')}
-                options={[
-                  {
-                    value: 'per100',
-                    label: t(
-                      ml ? 'manual_dish.per100ml' : 'manual_dish.per100',
-                    ),
-                  },
-                  { value: 'portion', label: t('manual_dish.perPortion') },
-                ]}
-                value={basis}
-                onChange={setBasis}
+              </div>
+              <Field
+                {...field('kcal')}
+                label={required(t('manual_dish.kcal'))}
+                inputMode="decimal"
               />
-            </div>
-            <Field
-              {...field('kcal')}
-              label={required(t('manual_dish.kcal'))}
-              inputMode="decimal"
-            />
-            {mismatch && (
-              <Banner tone="warning">
-                {t('manual_dish.warn.mismatch', {
-                  n: num(
-                    kcalFromMacros(values.proteinG, values.fatG, values.carbsG),
-                  ),
-                })}
-              </Banner>
-            )}
-            <div className="manual-dish__macros">
-              {(
-                [
-                  ['proteinG', 'protein'],
-                  ['fatG', 'fat'],
-                  ['carbsG', 'carbs'],
-                ] as const
-              ).map(([k, label]) => (
-                <Field
-                  key={k}
-                  {...field(k)}
-                  label={t(`manual_dish.${label}`)}
-                  inputMode="decimal"
-                  suffix={t('unit.g')}
-                />
-              ))}
-            </div>
-            {basis === 'per100' && totals && entered.kcal !== null && (
-              <p className="manual-dish__total tabular-nums" aria-live="polite">
-                {t('manual_dish.total', {
-                  weight: `${text.weight.trim()}\u00a0${w.u}`,
-                  kcal: num(totals.kcal),
-                })}
-              </p>
-            )}
-          </>
-        )}
-        {/* Optional, under the required kcal and macros (OCT-380 5.2). */}
-        {askPack && (
-          <>
-            <Field
-              {...field('packG')}
-              label={t('edit.dish.pack.weight')}
-              inputMode={us ? 'decimal' : 'numeric'}
-              suffix={w.u}
-              hint={t('edit.dish.pack.weight_hint')}
-            />
-            <Field
-              {...field('pieces')}
-              label={t('edit.dish.pack.pieces')}
-              inputMode="numeric"
-              suffix={t('edit.amount.pcs')}
-              placeholder={t('edit.dish.pack.pieces_ph')}
-            />
-          </>
-        )}
-      </div>
+              {mismatch && (
+                <Banner tone="warning">
+                  {t('manual_dish.warn.mismatch', {
+                    n: num(
+                      kcalFromMacros(
+                        values.proteinG,
+                        values.fatG,
+                        values.carbsG,
+                      ),
+                    ),
+                  })}
+                </Banner>
+              )}
+              <div className="manual-dish__macros">
+                {(
+                  [
+                    ['proteinG', 'protein'],
+                    ['fatG', 'fat'],
+                    ['carbsG', 'carbs'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <Field
+                    key={k}
+                    {...field(k)}
+                    label={t(`manual_dish.${label}`)}
+                    inputMode="decimal"
+                    suffix={t('unit.g')}
+                  />
+                ))}
+              </div>
+              {basis === 'per100' && totals && entered.kcal !== null && (
+                <p
+                  className="manual-dish__total tabular-nums"
+                  aria-live="polite"
+                >
+                  {t('manual_dish.total', {
+                    weight: `${text.weight.trim()}\u00a0${w.u}`,
+                    kcal: num(totals.kcal),
+                  })}
+                </p>
+              )}
+            </>
+          )}
+          {/* Optional, under the required kcal and macros (OCT-380 5.2). */}
+          {askPack && (
+            <>
+              <Field
+                {...field('packG')}
+                label={t('edit.dish.pack.weight')}
+                inputMode={us ? 'decimal' : 'numeric'}
+                suffix={w.u}
+                hint={t('edit.dish.pack.weight_hint')}
+              />
+              <Field
+                {...field('pieces')}
+                label={t('edit.dish.pack.pieces')}
+                inputMode="numeric"
+                suffix={t('edit.amount.pcs')}
+                placeholder={t('edit.dish.pack.pieces_ph')}
+              />
+            </>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

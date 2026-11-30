@@ -12,6 +12,7 @@ import {
   effectiveNorm,
   integrationsSchema,
   nameKey,
+  searchKey,
   type AccountSettings,
   type AiStatus,
   type Drink,
@@ -577,6 +578,8 @@ export type HistoryDish = Nutrients & {
   grams: number;
   unit?: DishUnit;
   eatenAt: string;
+  /** Logged from the food database (ADR-0042 §5). */
+  foodId?: string;
 };
 
 /**
@@ -584,16 +587,18 @@ export type HistoryDish = Nutrients & {
  * newest first: «From history» in the ingredient picker (AC-2.2).
  */
 export async function findHistoryDishes(db: Db, query: string, limit = 10) {
-  const q = nameKey(query);
+  const q = searchKey(query);
   // shortcut: reads every local meal per search; add an index if long diaries get slow.
   const meals = (await db.getAll('meals')).sort((a, b) =>
     b.eatenAt.localeCompare(a.eatenAt),
   );
   const found = new Map<string, HistoryDish>();
   for (const m of meals)
-    for (const { name, grams, unit, kcal, proteinG, fatG, carbsG } of m.items) {
+    for (const i of m.items) {
+      const { name, grams, unit, kcal, proteinG, fatG, carbsG } = i;
       const key = nameKey(name);
-      if (!q || !grams || found.has(key) || !key.includes(q)) continue;
+      if (!q || !grams || found.has(key) || !searchKey(name).includes(q))
+        continue;
       found.set(key, {
         name,
         grams,
@@ -603,6 +608,7 @@ export async function findHistoryDishes(db: Db, query: string, limit = 10) {
         fatG,
         carbsG,
         eatenAt: m.eatenAt,
+        ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
       });
       if (found.size === limit) return [...found.values()];
     }

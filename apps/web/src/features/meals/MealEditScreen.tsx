@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -54,7 +55,9 @@ import {
 } from '@oct/shared';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
+import { searchFoods } from '../../api/foods';
 import {
+  findHistoryDishes,
   useAiStatus,
   useDb,
   useIllustrationChoices,
@@ -63,6 +66,7 @@ import {
   useProducts,
   useRecipes,
   useSettings,
+  type HistoryDish,
 } from '../../data/DataContext';
 import {
   keepProduct,
@@ -98,6 +102,7 @@ import {
   ManualDishSheet,
   type ManualDish,
 } from '../../ui/ManualDishSheet/ManualDishSheet';
+import type { SearchFoods } from '../../ui/ManualDishSheet/FoodSearch';
 import { NoKcalHint } from '../../ui/NoKcalHint/NoKcalHint';
 import { OffSuggestCard } from '../../ui/OffSuggestCard/OffSuggestCard';
 import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
@@ -289,6 +294,10 @@ type Props = {
   onOffHint?: (enable: boolean) => Promise<PhotoBarcodesResponse['codes']>;
   /** Rows kept in `history.state` while the label camera was open (the page may be unloaded). */
   draft?: Row[];
+  /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
+  foods?: SearchFoods;
+  /** «Earlier» in the manual sheet's search. */
+  history?: (q: string) => Promise<HistoryDish[]>;
 };
 
 /** Screen 4 (design OCT-16 §3, E.2): dishes, weights with live totals, meal type, save. */
@@ -324,6 +333,8 @@ export function MealEditScreen({
   onOffHint,
   draft,
   waterEnabled = false,
+  foods,
+  history,
 }: Props) {
   const { t, num, locale } = useT();
   const online = useOnline();
@@ -677,7 +688,12 @@ export function MealEditScreen({
   const addManual = ({ amount, pack, product, ...dish }: ManualDish) => {
     setAdding(false);
     // A found product's amount and typed package go with the meal, as from the dish sheet (OCT-417).
-    const row = { ...toRow(dish, 'manual'), amount, pack };
+    const row = {
+      ...toRow(dish, dish.foodId ? 'food' : 'manual'),
+      amount,
+      pack,
+      ...(dish.foodId && { foodId: dish.foodId }),
+    };
     focusRow.current = row.id;
     setApplied(null);
     setRows((rs) => [...rs, row]);
@@ -1795,6 +1811,9 @@ export function MealEditScreen({
           barcode={photoCode?.code}
           photoNotFound={photoCode && (photoCode.admin ? 'admin' : 'user')}
           onClose={() => setAdding(false)}
+          foods={foods}
+          history={history}
+          products={products && [...products.values()]}
           recipes={recipes}
           onRecipe={(recipe) => {
             setAdding(false);
@@ -1921,6 +1940,10 @@ function RefineError({
  */
 export function MealEditRoute() {
   const db = useDb();
+  const findHistory = useCallback(
+    (q: string) => findHistoryDishes(db, q),
+    [db],
+  );
   const settings = useSettings();
   const choices = useIllustrationChoices();
   const { user } = useSession();
@@ -1957,6 +1980,8 @@ export function MealEditRoute() {
       recipes={recipes}
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
+      foods={searchFoods}
+      history={findHistory}
       dishes={state && 'dishes' in state ? state.dishes : []}
       draft={state?.draft}
       codes={codes}
@@ -2061,6 +2086,10 @@ export function MealEditRoute() {
 export function MealEditExisting({ clientId }: { clientId: string }) {
   const { t, locale } = useT();
   const db = useDb();
+  const findHistory = useCallback(
+    (q: string) => findHistoryDishes(db, q),
+    [db],
+  );
   const settings = useSettings();
   const choices = useIllustrationChoices();
   const { user } = useSession();
@@ -2093,6 +2122,8 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
       recipes={recipes}
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
+      foods={searchFoods}
+      history={findHistory}
       refused={refused}
       recalc={recalc}
       recognition={ai.status?.recognition}

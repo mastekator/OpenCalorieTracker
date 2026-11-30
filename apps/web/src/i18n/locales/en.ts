@@ -1363,6 +1363,35 @@ export const en = {
       },
       err: 'A barcode has 8 to 14 digits',
     },
+    search: {
+      label: 'Name · or search the database',
+      ph: 'Buckwheat, apple, cottage cheese…',
+      hint: 'Start typing — we’ll look in your dishes and in the product database.',
+      earlier: 'Earlier',
+      base: 'Product database',
+      more: 'Show more',
+      manual: 'Fill in yourself: “{q}”',
+      offline:
+        'Offline — searching only your dishes. The database search comes back with the network.',
+      error:
+        'The database search didn’t work. Try again later or fill it in yourself.',
+      none: 'Nothing found',
+      none_body:
+        'Check the spelling or fill it in yourself — the name is already there.',
+      none_action: 'Fill in manually',
+      barcode: 'Look up barcode {code}',
+      barcode_note:
+        'This looks like a barcode — we don’t search names by digits.',
+      src: {
+        base: 'database',
+        recipe: 'recipe',
+        last: 'same as last time',
+        barcode: 'barcode',
+      },
+      per100_g: 'per 100\u00a0g',
+      per100_ml: 'per 100\u00a0ml',
+      for: 'for {amount}',
+    },
     recipes_footer: 'Or type a name — your recipes come first.',
     recipes_recent: 'My recipes · recent',
     recipes: 'My recipes',

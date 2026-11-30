@@ -1,0 +1,154 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, fn, within } from 'storybook/test';
+import type { FoodHit } from '@oct/shared';
+import { ApiError } from '../../api/client';
+import type { HistoryDish } from '../../data/DataContext';
+import { RECIPES } from '../../features/kitchen/fixtures';
+import { ManualDishSheet } from './ManualDishSheet';
+import type { SearchFoods } from './FoodSearch';
+
+const food = (id: number, name: string, kcal100: number): FoodHit => ({
+  id: `usda:${id}`,
+  name,
+  kcal100,
+  protein100: 4,
+  fat100: 1,
+  carbs100: 21,
+  per: 'g',
+  portions: [],
+  last: null,
+});
+const FOODS = [
+  food(1, 'Buckwheat, boiled', 110),
+  food(2, 'Buckwheat, dry', 343),
+  food(3, 'Buckwheat porridge with milk', 138),
+  food(4, 'Buckwheat flakes', 330),
+];
+const HISTORY: HistoryDish[] = [
+  {
+    name: 'Buckwheat with chicken',
+    grams: 200,
+    kcal: 290,
+    proteinG: 20,
+    fatG: 8,
+    carbsG: 34,
+    eatenAt: '2026-11-29T12:00:00Z',
+  },
+];
+
+const found: SearchFoods = async (_q, offset) =>
+  offset
+    ? { foods: [food(5, 'Buckwheat noodles', 348)], more: false }
+    : { foods: FOODS, more: true };
+const none: SearchFoods = async () => ({ foods: [], more: false });
+const offline: SearchFoods = async () => {
+  throw new ApiError(0, 'network');
+};
+const broken: SearchFoods = async () => {
+  throw new ApiError(500, 'internal');
+};
+// Never answers: the database is still searching.
+const slow: SearchFoods = () => new Promise(() => {});
+
+const meta = {
+  title: 'UI/ManualDishSheet/FoodSearch',
+  component: ManualDishSheet,
+  args: {
+    units: 'metric',
+    onAdd: fn(),
+    onClose: fn(),
+    foods: found,
+    history: async () => HISTORY,
+    recipes: RECIPES,
+    onRecipe: fn(),
+    lookup: async () => ({
+      product: null,
+      from: null,
+      off: 'offline' as const,
+    }),
+  },
+} satisfies Meta<typeof ManualDishSheet>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Types into the search; the sheet is a modal dialog outside the canvas. */
+const type =
+  (value: string, then?: (body: HTMLElement) => Promise<void>) =>
+  async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    fireEvent.change(await within(body).findByRole('searchbox'), {
+      target: { value },
+    });
+    await then?.(body);
+  };
+const tap = (name: RegExp) => async (body: HTMLElement) =>
+  (await within(body).findByRole('button', { name })).click();
+
+const dark = { theme: 'dark' };
+const desktop = { viewport: { value: 'desktop' } };
+
+/** 1.1: open, focused, recent recipes and the hint. */
+export const Start: Story = {};
+export const StartDark: Story = { globals: dark };
+
+/** 1.2: «Earlier», «Product database» with «Show more», «Fill in yourself». */
+export const Results: Story = { play: type('buckw') };
+export const ResultsDark: Story = { play: type('buckw'), globals: dark };
+export const ResultsDesktop: Story = { play: type('buckw'), globals: desktop };
+export const ResultsRussian: Story = {
+  play: type('греч'),
+  globals: { locale: 'ru' },
+};
+/** «Show more» tapped: the next page below. */
+export const More: Story = {
+  play: type('buckw', tap(/^(Show more|Показать ещё)$/)),
+};
+
+/** The database still searching: «Earlier» and «Fill in yourself» only. */
+export const Searching: Story = { args: { foods: slow }, play: type('buckw') };
+
+/** 3.1: nothing anywhere. */
+export const NothingFound: Story = {
+  args: { foods: none, history: async () => [], recipes: [] },
+  play: type('kgpr'),
+};
+export const NothingFoundDark: Story = {
+  args: { foods: none, history: async () => [], recipes: [] },
+  play: type('kgpr'),
+  globals: dark,
+};
+
+/** 3.2: offline — «Earlier» and a note instead of the database. */
+export const Offline: Story = { args: { foods: offline }, play: type('buckw') };
+export const OfflineDark: Story = {
+  args: { foods: offline },
+  play: type('buckw'),
+  globals: dark,
+};
+
+/** The server answered with an error: the general note, manual entry stays. */
+export const ServerError: Story = {
+  args: { foods: broken },
+  play: type('buckw'),
+};
+export const ServerErrorDark: Story = {
+  args: { foods: broken },
+  play: type('buckw'),
+  globals: dark,
+};
+
+/** 3.4: 8–14 digits offer the barcode lookup. */
+export const Digits: Story = { play: type('4006381333931') };
+export const DigitsDark: Story = {
+  play: type('4006381333931'),
+  globals: dark,
+};
+
+/** A database food picked: the form per 100 g, 100 g, the weight focused. */
+export const Picked: Story = {
+  play: type('buckw', tap(/^Buckwheat, boiled/)),
+};
+export const PickedDark: Story = {
+  play: type('buckw', tap(/^Buckwheat, boiled/)),
+  globals: dark,
+};
