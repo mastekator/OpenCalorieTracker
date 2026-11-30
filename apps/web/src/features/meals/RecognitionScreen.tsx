@@ -23,6 +23,7 @@ import {
 } from './RecognitionState';
 import { useAiConsent } from '../ai/AiConsent';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
+import { thumbUrl } from '../../data/thumbs';
 
 /** The edit screen (OCT-58). */
 export const MEAL_EDIT_PATH = `${MEAL_NEW_PATH}/edit`;
@@ -278,9 +279,7 @@ export function RecognitionScreen({
           uploading={pending?.status === 'uploading'}
           codes={codes}
           ai={ai}
-          photoUrl={
-            pending?.url ?? `/api/photos/${encodeURIComponent(photoId!)}`
-          }
+          photoUrl={pending?.url ?? thumbUrl(photoId!)}
           onRetry={pending ? capture.retry : () => setAttempt((a) => a + 1)}
           // A retake would start a new meal: recalculating keeps to the entry's photo.
           onRetake={recalc ? undefined : capture.camera}

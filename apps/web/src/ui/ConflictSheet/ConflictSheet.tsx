@@ -14,6 +14,7 @@ import { Sheet } from '../Sheet/Sheet';
 import { VersionCard, type VersionRow } from '../VersionCard/VersionCard';
 import { useWeight } from '../weightUnits';
 import './ConflictSheet.css';
+import { thumbUrl } from '../../data/thumbs';
 
 export type Side = 'this' | 'other';
 
@@ -215,7 +216,7 @@ function Thumb({ meal, label }: { meal: Meal; label: string }) {
   ) : (
     <img
       className="version-card__thumb"
-      src={`/api/photos/${encodeURIComponent(meal.photo!.id)}?size=preview`}
+      src={thumbUrl(meal.photo!.id, 'preview')}
       alt={label}
       onError={() => setBroken(true)}
     />

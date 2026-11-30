@@ -34,7 +34,7 @@ export function portionMeal(
  */
 export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
   try {
-    const res = await fetch(`${thumbUrl(photoId)}?size=full`, {
+    const res = await fetch(thumbUrl(photoId, 'full'), {
       signal: AbortSignal.timeout(4000),
     });
     if (res.ok) return await res.blob();
