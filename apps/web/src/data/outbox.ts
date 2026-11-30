@@ -3,12 +3,14 @@ import type { IDBPTransaction } from 'idb';
 import {
   BUILTIN_DRINKS,
   entryFrom,
+  inputItem,
   matchIllustration,
   nameKey,
   type AccountSettings,
   type AccountSettingsPatch,
   type ChallengeMonth,
   type ChallengeMonthPut,
+  type CopyAction,
   type DrinkEntry,
   type DrinkEntryInput,
   type IllustrationChoice,
@@ -218,31 +220,7 @@ async function rememberPacks(tx: Tx, items: MealInput['items'] | undefined) {
  */
 export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
   const save = (stored?: StoredPhoto) =>
-    local(db, async (tx) => {
-      const { clientId, photoId, items, recalcOffer, ...when } = input;
-      const meal: Meal = {
-        id: 0,
-        clientId,
-        ...when,
-        recalcOffer: recalcOffer ?? false,
-        photo: photoId ? { id: photoId, full: true } : null,
-        items: [],
-        kcal: 0,
-        proteinG: 0,
-        fatG: 0,
-        carbsG: 0,
-      };
-      await tx
-        .objectStore('meals')
-        .put(withChange(meal, { items }, await choicesOf(tx)));
-      await rememberPacks(tx, items);
-      const outbox = tx.objectStore('outbox');
-      if (stored) {
-        await tx.objectStore('photos').put(stored, clientId);
-        await outbox.add({ kind: 'uploadPhoto', clientId });
-      }
-      await outbox.add({ kind: 'createMeal', clientId, body: input });
-    });
+    local(db, (tx) => create(tx, input, stored));
   if (!photo) return save();
   try {
     return await save(photo);
@@ -259,6 +237,32 @@ export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
   return 'noPhoto' as const;
 }
 
+async function create(tx: Tx, input: MealInput, stored?: StoredPhoto) {
+  const { clientId, photoId, items, recalcOffer, ...when } = input;
+  const meal: Meal = {
+    id: 0,
+    clientId,
+    ...when,
+    recalcOffer: recalcOffer ?? false,
+    photo: photoId ? { id: photoId, full: true } : null,
+    items: [],
+    kcal: 0,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+  };
+  await tx
+    .objectStore('meals')
+    .put(withChange(meal, { items }, await choicesOf(tx)));
+  await rememberPacks(tx, items);
+  const outbox = tx.objectStore('outbox');
+  if (stored) {
+    await tx.objectStore('photos').put(stored, clientId);
+    await outbox.add({ kind: 'uploadPhoto', clientId });
+  }
+  await outbox.add({ kind: 'createMeal', clientId, body: input });
+}
+
 /**
  * Edits a meal. The op carries `baseRev`, the `editRev` it was made on; a merged edit keeps the
  * first one's (ADR-0022 §3). A meal cached before v0.4 has none: then the later `editedAt` wins.
@@ -266,41 +270,51 @@ export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
 export function patchMeal(
   db: Db,
   clientId: string,
-  patch: Omit<MealPatch, 'editedAt'>,
+  change: Omit<MealPatch, 'editedAt'>,
 ) {
   const editedAt = Date.now();
-  return local(db, async (tx) => {
-    const meals = tx.objectStore('meals');
-    const meal = await meals.get(clientId);
-    if (!meal) return;
-    await meals.put(withChange(meal, patch, await choicesOf(tx)));
-    await rememberPacks(tx, patch.items);
-    const outbox = tx.objectStore('outbox');
-    let ops = await queued(db, tx, clientId);
-    if (ops.some((o) => o.error)) ops = await retry(tx, ops);
-    const create = ops.find((o) => o.kind === 'createMeal');
-    const last = ops.at(-1);
-    // Merge into the last op only: an older op after it would overwrite this edit.
-    // A parked op takes the edit too: the choice is then made on the latest local version.
-    // A sent createMeal may be on the server already, and a resend ignores its body.
-    if (last?.kind === 'createMeal' && !last.error && !last.sent)
-      await outbox.put({ ...last, body: { ...last.body, ...patch } });
-    else if (last?.kind === 'patchMeal' && !last.error)
-      await outbox.put({
-        ...last,
-        body: { ...last.body, ...patch, editedAt } as MealPatch,
-      });
-    else
-      await outbox.add({
-        kind: 'patchMeal',
-        clientId,
-        // id 0 while its createMeal is in flight: the answer fills it in.
-        id: meal.id,
-        body: { ...patch, editedAt, baseRev: meal.editRev } as MealPatch,
-        // A meal the server refused to create cannot be edited there either.
-        error: create?.error,
-      });
-  });
+  return local(db, (tx) => patch(db, tx, clientId, change, editedAt));
+}
+
+/** False when there is no such meal here. */
+async function patch(
+  db: Db,
+  tx: Tx,
+  clientId: string,
+  change: Omit<MealPatch, 'editedAt'>,
+  editedAt: number,
+) {
+  const meals = tx.objectStore('meals');
+  const meal = await meals.get(clientId);
+  if (!meal) return false;
+  await meals.put(withChange(meal, change, await choicesOf(tx)));
+  await rememberPacks(tx, change.items);
+  const outbox = tx.objectStore('outbox');
+  let ops = await queued(db, tx, clientId);
+  if (ops.some((o) => o.error)) ops = await retry(tx, ops);
+  const create = ops.find((o) => o.kind === 'createMeal');
+  const last = ops.at(-1);
+  // Merge into the last op only: an older op after it would overwrite this edit.
+  // A parked op takes the edit too: the choice is then made on the latest local version.
+  // A sent createMeal may be on the server already, and a resend ignores its body.
+  if (last?.kind === 'createMeal' && !last.error && !last.sent)
+    await outbox.put({ ...last, body: { ...last.body, ...change } });
+  else if (last?.kind === 'patchMeal' && !last.error)
+    await outbox.put({
+      ...last,
+      body: { ...last.body, ...change, editedAt } as MealPatch,
+    });
+  else
+    await outbox.add({
+      kind: 'patchMeal',
+      clientId,
+      // id 0 while its createMeal is in flight: the answer fills it in.
+      id: meal.id,
+      body: { ...change, editedAt, baseRev: meal.editRev } as MealPatch,
+      // A meal the server refused to create cannot be edited there either.
+      error: create?.error,
+    });
+  return true;
 }
 
 /**
@@ -351,6 +365,48 @@ async function drop(db: Db, tx: Tx, clientId: string) {
     return;
   await outbox.add({ kind: 'deleteMeal', clientId, id: meal.id });
 }
+
+/** What `copyMeals` did, for `undoCopy`: the meals it created and the dishes the appended ones had before. */
+export type CopyDone = {
+  created: string[];
+  appended: { clientId: string; items: MealItemInput[] }[];
+};
+
+/** Applies a `planCopy` plan: all of it is queued, or nothing (ADR-0044 §2). */
+export const copyMeals = (db: Db, plan: CopyAction[]) =>
+  local(db, async (tx) => {
+    const done: CopyDone = { created: [], appended: [] };
+    const editedAt = Date.now();
+    for (const a of plan) {
+      if (a.kind === 'create') {
+        await create(tx, a.input);
+        done.created.push(a.input.clientId);
+        continue;
+      }
+      const meal = await tx.objectStore('meals').get(a.clientId);
+      // Gone since the plan was made: the copy fails whole, the screen plans again.
+      if (!meal) throw new Error('copy target is gone');
+      const items = meal.items.map(inputItem);
+      await patch(
+        db,
+        tx,
+        a.clientId,
+        { items: [...items, ...a.items] },
+        editedAt,
+      );
+      done.appended.push({ clientId: a.clientId, items });
+    }
+    return done;
+  });
+
+/** Undoes `copyMeals` in one transaction: created meals are deleted, appended ones get their dishes back. */
+export const undoCopy = (db: Db, done: CopyDone) =>
+  local(db, async (tx) => {
+    for (const clientId of done.created) await drop(db, tx, clientId);
+    const editedAt = Date.now();
+    for (const a of done.appended)
+      await patch(db, tx, a.clientId, { items: a.items }, editedAt);
+  });
 
 export function patchSettings(
   db: Db,
@@ -963,37 +1019,6 @@ export const conflictOf = async (db: Db, clientId: string) =>
   (await db.getAllFromIndex('outbox', 'clientId', clientId)).find(
     (o) => o.conflict,
   )?.conflict ?? null;
-
-/** A stored dish as the API takes it back; `illustration` only when picked by hand, or it freezes. */
-const inputItem = (i: MealItem): MealItemInput =>
-  i.source === 'quick'
-    ? {
-        source: 'quick',
-        name: i.name,
-        kcal: i.kcal,
-        proteinG: i.proteinG,
-        fatG: i.fatG,
-        carbsG: i.carbsG,
-      }
-    : {
-        name: i.name,
-        // Only a quick dish has no amount (meal_items CHECK).
-        grams: i.grams!,
-        unit: i.unit!,
-        kcal: i.kcal,
-        proteinG: i.proteinG,
-        fatG: i.fatG,
-        carbsG: i.carbsG,
-        source: i.source,
-        ...(i.source === 'ai' &&
-          i.confidence !== null && { confidence: i.confidence }),
-        ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
-        ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
-        ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
-        ...(i.barcode && { barcode: i.barcode }),
-        ...(i.illustrationManual &&
-          i.illustration !== 'quick' && { illustration: i.illustration }),
-      };
 
 const contentOf = (meal: Meal) => ({
   mealType: meal.mealType,
