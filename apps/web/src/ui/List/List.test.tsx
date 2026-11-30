@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Router, useLocation } from 'wouter';
 import { Switch } from '../Switch/Switch';
 import { List, ListRow } from './List';
 
@@ -33,6 +34,42 @@ describe('ListRow', () => {
     ).toBe('/invites');
     expect(screen.queryAllByRole('button')).toHaveLength(1);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('prefixes app paths with the router base and still navigates without it', () => {
+    window.history.replaceState(null, '', '/OpenCalorieTracker/demo/');
+    function Rows() {
+      const [, navigate] = useLocation();
+      return (
+        <List>
+          <ListRow
+            href="/kitchen"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate('/kitchen');
+            }}
+          >
+            Kitchen
+          </ListRow>
+          <ListRow href="//example.com/x">External</ListRow>
+        </List>
+      );
+    }
+    render(
+      <Router base="/OpenCalorieTracker/demo">
+        <Rows />
+      </Router>,
+    );
+    const kitchen = screen.getByRole('link', { name: 'Kitchen' });
+    expect(kitchen.getAttribute('href')).toBe(
+      '/OpenCalorieTracker/demo/kitchen',
+    );
+    expect(
+      screen.getByRole('link', { name: 'External' }).getAttribute('href'),
+    ).toBe('//example.com/x');
+    fireEvent.click(kitchen);
+    expect(window.location.pathname).toBe('/OpenCalorieTracker/demo/kitchen');
+    window.history.replaceState(null, '', '/');
   });
 
   it('stays focusable when disabled and does not navigate', () => {
