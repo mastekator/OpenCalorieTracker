@@ -1,0 +1,219 @@
+/* «Actual expenditure» block and «How it works» (OCT-590). */
+.burn {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.burn p {
+  margin: 0;
+}
+.burn svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.burn__h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  min-height: var(--tap-min);
+}
+.burn__t {
+  margin: 0;
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.burn__how {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: 500 var(--text-subhead-size) var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.burn__v {
+  font-size: var(--text-subhead-size);
+  color: var(--color-text-secondary);
+}
+.burn__v b {
+  margin-right: var(--space-1);
+  font: 700 var(--text-large-title-size) / 1.1 var(--font-sans);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+.burn__muted {
+  color: var(--color-text-secondary);
+}
+.burn__cmp {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-footnote-size);
+  font-variant-numeric: tabular-nums;
+}
+.burn__bar {
+  height: var(--burn-bar-height);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+.burn__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-weight);
+}
+.burn__bar--target i {
+  background: var(--color-accent);
+}
+.burn__n {
+  text-align: right;
+  font-weight: 600;
+}
+.burn__vs,
+.burn__set,
+.burn__odd,
+.burn__cond {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+.burn__set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-separator);
+}
+.burn__odd {
+  display: flex;
+  gap: var(--space-2);
+}
+.burn__odd svg {
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+.burn__sub {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn__conds {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.burn__cond {
+  display: grid;
+  grid-template-columns: var(--burn-check-size) 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+.burn__mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--burn-check-size);
+  height: var(--burn-check-size);
+  margin-top: 1px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+.burn__cond--ok .burn__mark {
+  border: 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.burn .burn__mark svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.burn__cond--ok > span:last-child {
+  color: var(--color-text-secondary);
+}
+.burn__foot {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.burn__off {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.burn-how {
+  display: grid;
+  gap: var(--space-4);
+}
+.burn-how__calc {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  list-style: none;
+}
+.burn-how__calc li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-3) 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+.burn-how__calc li + li {
+  border-top: 1px solid var(--color-separator);
+}
+.burn-how__calc b {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.burn-how__calc small {
+  grid-column: 1 / -1;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn-how__sum {
+  font-weight: 600;
+}
+.burn-how__sum b {
+  font-size: var(--text-headline-size);
+}
+.burn-how__note {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.burn-how__note svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 1px;
+}

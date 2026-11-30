@@ -1,0 +1,83 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, within } from 'storybook/test';
+import { addDays } from '@oct/shared';
+import { BurnCard } from './BurnCard';
+import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
+
+const meta = {
+  title: 'Screens/Weight/BurnCard',
+  component: BurnCard,
+  decorators: [
+    (Story) => (
+      <div style={{ maxWidth: 'var(--content-max-width)' }}>{Story()}</div>
+    ),
+  ],
+  args: {
+    today: BURN_TODAY,
+    // 2,000 kcal a day and a −0.6 kg trend over 3 weeks → ≈ 2,220.
+    days: burnDays(2000),
+    weighings: burnWeighings(120, -0.6 / 21, 1, 85),
+    normKcal: 1800,
+    units: 'metric',
+    online: true,
+    onSetNorm: () => {},
+  },
+} satisfies Meta<typeof BurnCard>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { theme: 'dark' };
+
+/** The number, the bars against the norm, the comparison. */
+export const Normal: Story = {};
+export const NormalDark: Story = { globals: dark };
+export const Russian: Story = { globals: { locale: 'ru' } };
+export const Matches: Story = { args: { normKcal: 2200 } };
+export const MatchesDark: Story = { ...Matches, globals: dark };
+/** E-6: no norm yet: «Set a target». */
+export const NoNorm: Story = { args: { normKcal: null } };
+export const NoNormDark: Story = { ...NoNorm, globals: dark };
+/** E-8: a newcomer: what is missing and when it is ready. */
+export const NotEnough: Story = {
+  args: { days: burnDays(2000, 12), weighings: burnWeighings(9, 0, 4) },
+};
+export const NotEnoughDark: Story = { ...NotEnough, globals: dark };
+/** Only the weigh-ins are too close together. */
+export const WeighInsTooClose: Story = {
+  args: {
+    days: burnDays(2000),
+    weighings: [
+      { date: addDays(BURN_TODAY, -30), weightKg: 83 },
+      ...burnWeighings(9),
+    ],
+  },
+};
+export const WeighInsTooCloseDark: Story = {
+  ...WeighInsTooClose,
+  globals: dark,
+};
+/** E-9: under 1,000 kcal. */
+export const UnusualLow: Story = { args: { days: burnDays(900) } };
+export const UnusualLowDark: Story = { ...UnusualLow, globals: dark };
+/** Over 5,000 kcal. */
+export const UnusualHigh: Story = { args: { days: burnDays(5100) } };
+export const UnusualHighDark: Story = { ...UnusualHigh, globals: dark };
+/** E-10: offline, computed from the local copy. */
+export const Offline: Story = { args: { online: false } };
+export const OfflineDark: Story = { ...Offline, globals: dark };
+
+const openHow = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  fireEvent.click(
+    await within(canvasElement).findByRole('button', {
+      name: /How it works|Как считается/,
+    }),
+  );
+};
+/** «How it works»: the formula on the user’s numbers. */
+export const HowItWorks: Story = { play: openHow };
+export const HowItWorksDark: Story = { play: openHow, globals: dark };
+export const HowItWorksRussian: Story = {
+  play: openHow,
+  globals: { locale: 'ru' },
+};
+export const HowItWorksPounds: Story = { args: { units: 'us' }, play: openHow };

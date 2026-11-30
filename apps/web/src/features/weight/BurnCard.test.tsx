@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { addDays, type DayTotals, type Weighing } from '@oct/shared';
+import type { ComponentProps } from 'react';
+import { I18nProvider } from '../../i18n';
+import { renderLoaded } from '../../test-utils';
+import { BurnCard } from './BurnCard';
+import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
+
+afterEach(cleanup);
+
+type Props = ComponentProps<typeof BurnCard>;
+const props = (over: Partial<Props> = {}): Props => ({
+  today: BURN_TODAY,
+  days: burnDays(2000),
+  weighings: burnWeighings(30),
+  normKcal: 1800,
+  units: 'metric',
+  online: true,
+  onSetNorm: vi.fn(),
+  ...over,
+});
+const ui = (p: Props) => (
+  <I18nProvider>
+    <BurnCard {...p} />
+  </I18nProvider>
+);
+const show = (over: Partial<Props> = {}) => renderLoaded(ui(props(over)));
+const text = () => screen.getByRole('region').textContent ?? '';
+
+describe('BurnCard', () => {
+  it('ok: the number, the window, bars and the comparison', async () => {
+    await show();
+    expect(text()).toContain('2,000kcal a day · last 21 days');
+    expect(text()).toContain('200 kcal above your target');
+    expect(text()).toMatch(/Nov\s1\s*–\s*21 · Not medical advice/);
+    expect(screen.getByRole('button', { name: /How it works/ })).toBeTruthy();
+  });
+
+  it('below the norm, and within 50 kcal reads as matching', async () => {
+    await show({ normKcal: 2300 });
+    expect(text()).toContain('300 kcal below your target');
+    cleanup();
+    await show({ normKcal: 1960 });
+    expect(text()).toContain('Matches your target');
+  });
+
+  it('without a norm: no bars, «Set» opens the norm', async () => {
+    const onSetNorm = vi.fn();
+    await show({ normKcal: null, onSetNorm });
+    expect(text()).toContain('Set a target to compare it with');
+    expect(text()).not.toContain('above your target');
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(onSetNorm).toHaveBeenCalled();
+  });
+
+  it('not enough data: what is missing and when it is ready', async () => {
+    await show({ days: burnDays(2000, 12), weighings: burnWeighings(9, 0, 4) });
+    expect(text()).toContain('Not enough data yet');
+    expect(text()).toContain('5 more days with food entries');
+    expect(text()).toContain('12 of 17 days logged');
+    expect(text()).toContain('Weigh in 1 more time');
+    expect(text()).toContain('3 of 4 weigh-ins in 3 weeks');
+    expect(text()).toMatch(/Estimate available on/);
+    expect(screen.queryByRole('button', { name: /How it works/ })).toBeNull();
+  });
+
+  it('not enough data: only the weigh-ins are too close', async () => {
+    const weighings: Weighing[] = [
+      { date: addDays(BURN_TODAY, -30), weightKg: 83 },
+      ...burnWeighings(9),
+    ];
+    await show({ weighings });
+    expect(text()).toContain('Food entries — 21 of 21 days');
+    expect(text()).toMatch(/Weigh in once more — on Nov\s24 or later/);
+  });
+
+  it('implausible: low hints at unlogged food, high at a typo; no number', async () => {
+    await show({ days: burnDays(900) });
+    expect(text()).toContain('The data looks unusual');
+    expect(text()).toContain('under 1,000 kcal');
+    expect(text()).not.toContain('900');
+    cleanup();
+    await show({ days: burnDays(5100) });
+    expect(text()).toContain('over 5,000 kcal');
+  });
+
+  it('offline: computed locally, says so instead of the window', async () => {
+    await show({ online: false });
+    expect(text()).toContain('2,000');
+    expect(text()).toContain('Offline · calculated today');
+    expect(text()).not.toMatch(/Nov\s1\s*–\s*21/);
+    expect(text()).toContain('Not medical advice');
+  });
+
+  it('a backdated weigh-in changes the number', async () => {
+    const days: DayTotals[] = burnDays(2000);
+    const weighings = burnWeighings(30, 0, 3);
+    const r = await show({ days, weighings });
+    expect(text()).toContain('2,000kcal a day');
+    const backdated = [
+      ...weighings,
+      { date: addDays(BURN_TODAY, -2), weightKg: 82 },
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    r.rerender(ui(props({ days, weighings: backdated })));
+    expect(text()).not.toContain('2,000kcal a day');
+    expect(text()).toMatch(/≈\s[\d,]+kcal a day/);
+  });
+
+  it('«How it works»: the formula on the user’s numbers', async () => {
+    await show({ weighings: burnWeighings(120, -0.6 / 21, 1, 85) });
+    fireEvent.click(screen.getByRole('button', { name: /How it works/ }));
+    const sheet = await screen.findByRole('dialog');
+    const s = sheet.textContent ?? '';
+    expect(s).toContain('You ate on average2,000 kcal');
+    expect(s).toContain('21 of 21 days with food entries');
+    expect(s).toMatch(/Weight trend−0\.6\skg/);
+    expect(s).toContain('≈ daily deficit220 kcal');
+    expect(s).toContain('0.6 kg × 7,700 kcal ÷ 21 days');
+    expect(s).toContain('2,000 + 220 — what you burn a day');
+    expect(s).toContain('if some food wasn’t logged');
+  });
+
+  it('«How it works» in pounds', async () => {
+    await show({
+      units: 'us',
+      weighings: burnWeighings(120, -0.6 / 21, 1, 85),
+    });
+    fireEvent.click(screen.getByRole('button', { name: /How it works/ }));
+    const s = (await screen.findByRole('dialog')).textContent ?? '';
+    expect(s).toMatch(/Weight trend−1\.3\slb/);
+  });
+});

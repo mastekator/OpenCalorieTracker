@@ -43,6 +43,8 @@ describe('actualExpenditure', () => {
     );
     expect(e.trendChangeKg).toBeCloseTo(-0.6, 2);
     expect(e.kcal).toBe(2220);
+    expect(e.mealDays).toBe(21);
+    expect(e.trendKg).toBeCloseTo(80 - (0.6 / 21) * 119, 0);
     expect(e.from).toBe(addDays(today, -21));
     expect(e.to).toBe(addDays(today, -1));
   });
@@ -72,8 +74,11 @@ describe('actualExpenditure', () => {
     const days = meals(2000).slice(5);
     expect(actualExpenditure(days, weighings(30), today)).toEqual({
       status: 'insufficient',
+      mealDays: 16,
       mealDaysNeeded: 1,
+      weighings: 21,
       weighingsNeeded: 0,
+      tooClose: false,
       readyOn: addDays(today, 1),
     });
   });
@@ -106,6 +111,7 @@ describe('actualExpenditure', () => {
       status: 'insufficient',
       mealDaysNeeded: 0,
       weighingsNeeded: 0,
+      tooClose: true,
       readyOn: addDays(today, 2),
     });
   });
@@ -116,6 +122,7 @@ describe('actualExpenditure', () => {
       status: 'insufficient',
       mealDaysNeeded: 0,
       weighingsNeeded: 0,
+      tooClose: false,
       readyOn: addDays(today, 1),
     });
   });
@@ -123,8 +130,11 @@ describe('actualExpenditure', () => {
   it('insufficient without any data: ready after a full window', () => {
     expect(actualExpenditure([], [], today)).toEqual({
       status: 'insufficient',
+      mealDays: 0,
       mealDaysNeeded: 17,
+      weighings: 0,
       weighingsNeeded: 4,
+      tooClose: false,
       readyOn: addDays(today, 17),
     });
   });

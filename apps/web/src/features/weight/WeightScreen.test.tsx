@@ -249,4 +249,34 @@ describe('WeightView', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'All' }));
     expect(container.querySelector('.wchart__dots')).toBeNull();
   });
+
+  it('«Actual expenditure» under «Add weigh-in», not for minors', async () => {
+    const days = Array.from({ length: 21 }, (_, i) => ({
+      date: addDays(TODAY, i - 21),
+      meals: 1,
+      kcal: 2000,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+    }));
+    await show({ days, normKcal: 1800 });
+    const block = screen.getByRole('region', { name: 'Actual expenditure' });
+    expect(
+      screen
+        .getByRole('button', { name: 'Log weight' })
+        .compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    cleanup();
+    await show({
+      days,
+      normKcal: 1800,
+      profile: {
+        ...PROFILE,
+        profile: { ...PROFILE.profile, birthDate: '2010-01-01' },
+      },
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Actual expenditure' }),
+    ).toBeNull();
+  });
 });
