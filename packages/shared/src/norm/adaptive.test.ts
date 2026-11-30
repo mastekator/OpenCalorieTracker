@@ -4,6 +4,7 @@ import type { DayTotals } from '../diary/summarize.js';
 import type { Weighing } from '../weight/schemas.js';
 import {
   actualExpenditure,
+  offerVisible,
   suggestNorm,
   type Expenditure,
 } from './adaptive.js';
@@ -253,5 +254,47 @@ describe('suggestNorm', () => {
         Math.round(((macrosFor(s.kcal, 80).proteinG * 4) / s.kcal) * 100),
       );
     }
+  });
+});
+
+describe('offerVisible', () => {
+  const s = {
+    kcal: 2000,
+    proteinPct: 25,
+    fatPct: 30,
+    carbsPct: 45,
+    floorHit: false,
+    capped: false,
+  };
+  const on = { enabled: null, snoozedUntil: null, adaptiveAt: null };
+  const day = '2026-12-10';
+
+  it('offers a difference of exactly 100 kcal, not 90', () => {
+    expect(offerVisible(s, 1900, on, day)).toBe(true);
+    expect(offerVisible(s, 2100, on, day)).toBe(true);
+    expect(offerVisible(s, 1910, on, day)).toBe(false);
+  });
+
+  it('hides without a suggestion, a current norm or with suggestions off', () => {
+    expect(offerVisible(null, 1500, on, day)).toBe(false);
+    expect(offerVisible(s, null, on, day)).toBe(false);
+    expect(offerVisible(s, 1500, { ...on, enabled: false }, day)).toBe(false);
+    expect(offerVisible(s, 1500, { ...on, enabled: true }, day)).toBe(true);
+  });
+
+  it('«Not now» hides it until the snooze day, inclusive of exactly 7 days', () => {
+    const snoozedUntil = addDays('2026-12-03', 7);
+    expect(offerVisible(s, 1500, { ...on, snoozedUntil }, '2026-12-09')).toBe(
+      false,
+    );
+    expect(offerVisible(s, 1500, { ...on, snoozedUntil }, day)).toBe(true);
+  });
+
+  it('waits a week after an applied suggestion', () => {
+    const adaptiveAt = '2026-12-03';
+    expect(offerVisible(s, 1500, { ...on, adaptiveAt }, '2026-12-09')).toBe(
+      false,
+    );
+    expect(offerVisible(s, 1500, { ...on, adaptiveAt }, day)).toBe(true);
   });
 });

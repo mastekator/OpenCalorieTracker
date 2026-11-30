@@ -622,6 +622,7 @@ describe('ProfileForm', () => {
       proteinPct: 21,
       fatPct: 30,
       carbsPct: 49,
+      adaptiveAt: null,
     });
     await screen.findByText('set manually');
   });
@@ -635,6 +636,26 @@ describe('ProfileForm', () => {
     screen.getByText('5% over — we’ll trim it when you save');
     fireEvent.click(save());
     within(await screen.findByRole('alertdialog')).getByText('Fat 30 → 25%');
+  });
+
+  it('a goal applied from expenditure: badge and date; a hand edit clears adaptiveAt', async () => {
+    const manual = {
+      kcal: 2000,
+      proteinPct: 25,
+      fatPct: 30,
+      carbsPct: 45,
+      adaptiveAt: '2025-12-28',
+    };
+    setup(base, { manual });
+    await screen.findByText('from expenditure');
+    screen.getByText('Based on actual expenditure, Dec 28');
+    await type('Kcal a day', '2100');
+    fireEvent.click(save());
+    await waitFor(() => expect(echo).toHaveBeenCalled());
+    expect(echo.mock.calls[0]![0].manual).toMatchObject({
+      kcal: 2100,
+      adaptiveAt: null,
+    });
   });
 
   it('a manual goal: «Reset to calculated» saves at once, «Undo» brings it back', async () => {

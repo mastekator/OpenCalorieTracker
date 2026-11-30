@@ -828,6 +828,7 @@ export const en = {
       calc: 'calculated',
       manual: 'set manually',
       draft: 'not saved',
+      adaptive: 'from expenditure',
     },
     how: 'How it’s calculated',
     first: {
@@ -1083,6 +1084,23 @@ export const en = {
     how_window:
       'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.',
     kcal: '{n} kcal',
+    offer_label: 'Suggested target change',
+    offer_cap: 'New target',
+    offer_aria: 'New target {new} instead of {old} kcal',
+    offer:
+      'From your weight and food log over 3 weeks, you burn ≈\u00a0{kcal} kcal a day.',
+    step: 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.',
+    floor:
+      'This is the app’s lower limit: we never suggest less than {floor} kcal.',
+    apply: 'Apply',
+    later: 'Not now',
+    need_net: 'Needs a connection',
+    applied: 'Target set to {n} kcal',
+    later_toast: 'OK, we’ll check again in a week',
+    source: 'Based on actual expenditure, {date}',
+    setting: 'Suggest target adjustments from weight',
+    setting_sub:
+      'Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.',
   },
   weight_screen: {
     period: 'Period',

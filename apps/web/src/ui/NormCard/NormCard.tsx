@@ -12,7 +12,7 @@ type Props =
   | {
       state: 'norm';
       norm: Norm;
-      badge: 'calc' | 'manual' | 'draft';
+      badge: 'calc' | 'manual' | 'draft' | 'adaptive';
       onHow: () => void;
       /** Banners or lines inside the card under the macros (pace, «Reset to calculated»). */
       children?: ReactNode;
@@ -22,7 +22,12 @@ type Props =
   /** 8.1 / 8.2: first visit. Without `onAgent` (no AI) only the form path is offered. */
   | { state: 'first'; onAgent?: () => void; onForm: () => void };
 
-const BADGE_TONE = { calc: 'neutral', manual: 'ok', draft: 'warn' } as const;
+const BADGE_TONE = {
+  calc: 'neutral',
+  manual: 'ok',
+  draft: 'warn',
+  adaptive: 'ok',
+} as const;
 
 export function NormCard(props: Props) {
   const { t, locale } = useT();

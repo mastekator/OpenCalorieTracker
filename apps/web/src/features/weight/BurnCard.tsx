@@ -33,6 +33,8 @@ type Props = {
   units: Units;
   online: boolean;
   onSetNorm: () => void;
+  /** The norm offer, shown under the value when there is one (ADR-0045 §3). */
+  offer?: ReactNode;
 };
 
 const {
@@ -69,6 +71,7 @@ export function BurnCard({
   units,
   online,
   onSetNorm,
+  offer,
 }: Props) {
   const { t, num } = useT();
   const f = useWeightFormat(units);
@@ -215,6 +218,7 @@ export function BurnCard({
         )}
       </div>
       {body}
+      {e.status === 'ok' && offer}
       <div className="burn__foot">
         {!online && (
           <p className="burn__off">

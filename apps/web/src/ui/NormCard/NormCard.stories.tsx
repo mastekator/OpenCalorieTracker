@@ -53,6 +53,13 @@ export const Manual: Story = {
     onHow: noop,
   },
 };
+/** A goal applied from the actual expenditure (ADR-0045 §3). */
+export const Adaptive: Story = { args: { badge: 'adaptive' } };
+export const AdaptiveDark: Story = { ...Adaptive, globals: { theme: 'dark' } };
+export const AdaptiveRussian: Story = {
+  ...Adaptive,
+  globals: { locale: 'ru' },
+};
 /** 8.3: partial profile. */
 export const EmptyState: Story = { render: () => <Empty /> };
 /** 8.1: first visit, AI configured — two equal paths. */

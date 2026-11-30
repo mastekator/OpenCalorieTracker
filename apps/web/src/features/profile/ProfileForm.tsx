@@ -318,7 +318,12 @@ export function ProfileForm({
   const filled = pct && fillMacros(pct, lastEdited.current);
   // Only a sum of 100 is ever saved (AC-3.2).
   const manualRequest = (fill: boolean) =>
-    manual && filled && toManual(manual.kcal!, fill ? filled.pct : pct!);
+    manual &&
+    filled && {
+      ...toManual(manual.kcal!, fill ? filled.pct : pct!),
+      // A suggestion applied from expenditure stays marked until the goal is edited by hand.
+      adaptiveAt: manualChanged ? null : (saved.manual?.adaptiveAt ?? null),
+    };
   // An empty kcal is not an error yet (8.1 style), but there is nothing to save.
   const manualEmpty = manual?.kcal === null;
   const blocked = errorFields.length > 0 || manualError !== null || manualEmpty;
@@ -539,7 +544,9 @@ export function ProfileForm({
           manual
             ? manualChanged
               ? 'draft'
-              : 'manual'
+              : saved.manual?.adaptiveAt
+                ? 'adaptive'
+                : 'manual'
             : dirty
               ? 'draft'
               : 'calc'
@@ -547,6 +554,11 @@ export function ProfileForm({
         onHow={() => navigate('/profile?how')}
       >
         {warnings}
+        {saved.manual?.adaptiveAt && manual && !manualChanged && (
+          <p className="profile__source">
+            {t('adaptive.source', { date: shortDate(saved.manual.adaptiveAt) })}
+          </p>
+        )}
         {saved.manual && manual && !manualChanged && (
           // 8.9: the calculation for comparison and one tap back to it (AC-3.5, AC-3.6).
           <div className="profile__override">

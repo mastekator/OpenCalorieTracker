@@ -67,6 +67,7 @@ import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
 import { WeighInSheet } from '../weight/WeighInSheet';
+import { NormOffer, useBurnDays } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
 import { DEMO } from '../../demo/flag';
@@ -102,6 +103,8 @@ type ViewProps = {
   onSetNorm: () => void;
   /** The weight card: last on the phone, above the drop zone on desktop (OCT-189 §1). */
   weight?: ReactNode;
+  /** The norm offer under «Remaining» (ADR-0045 §3). */
+  offer?: ReactNode;
   /** The water card, module on: under the day total on the phone, atop the side column on desktop (OCT-147). */
   water?: ReactNode;
   /** Water module on: kcal drinks get a row among the meals (OCT-147 4.3). */
@@ -141,6 +144,7 @@ export function TodayView({
   onOpen,
   onSetNorm,
   weight,
+  offer,
   water,
   waterOn = false,
   aiOff = false,
@@ -187,6 +191,7 @@ export function TodayView({
           remaining={norm && remainingOf(norm, eaten)}
           weekRemainingKcal={norm ? weekRemainingKcal : undefined}
         />
+        {offer}
         {!desktop && water}
       </>
     );
@@ -298,6 +303,7 @@ export function TodayScreen() {
   const [weighIn, setWeighIn] = useState(false);
   const [copyDay, setCopyDay] = useState(false);
   const water = useWater(today, units);
+  const burnDays = useBurnDays(today);
   // Read once: a reload or coming back later doesn't flash again.
   const [highlight] = useState(
     () => (history.state as TodayState | null)?.saved,
@@ -328,6 +334,7 @@ export function TodayScreen() {
         onOpen={(meal) => navigate(mealPath(meal.clientId))}
         onSetNorm={() => navigate('/profile')}
         water={water}
+        offer={<NormOffer today={today} days={burnDays} />}
         waterOn={settings?.waterEnabled ?? false}
         aiOff={!deviceAi}
         units={units}
