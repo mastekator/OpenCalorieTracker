@@ -67,6 +67,12 @@ it('itemOf passes the barcode of a manual dish (AC-4.5)', () => {
   expect('barcode' in itemOf(bread())).toBe(false);
 });
 
+it('itemOf sends foodId only on a food dish (ADR-0042 §5)', () => {
+  const row = { ...toRow(dish('Apple', 182, 95), 'food'), foodId: 'usda:1' };
+  expect(itemOf(row).foodId).toBe('usda:1');
+  expect('foodId' in itemOf({ ...row, source: 'manual' })).toBe(false);
+});
+
 it('toRows keeps the source and code of a glued package, itemOf sends them', () => {
   const [found, ai] = toRows([
     {

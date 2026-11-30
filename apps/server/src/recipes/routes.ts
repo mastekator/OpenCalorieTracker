@@ -72,7 +72,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
     );
     const ingredient = db.prepare(
       `INSERT INTO recipe_ingredients (recipe_id, position, name, grams, unit, kcal, protein_g,
-         fat_g, carbs_g, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_g, carbs_g, source, food_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
@@ -88,6 +88,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
         i.fatG,
         i.carbsG,
         i.source,
+        i.foodId ?? null,
       );
       remember(userId, i, now);
     });

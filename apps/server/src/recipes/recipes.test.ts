@@ -241,6 +241,34 @@ describe('recipes', () => {
     expect((await t.call('POST', '/recipes', bad)).status).toBe(400);
   });
 
+  it('saves, reads and syncs a food ingredient with its foodId (ADR-0042 §5)', async () => {
+    const [rice] = input().ingredients;
+    const t = await setup();
+    const food = { ...rice!, source: 'food' as const, foodId: 'usda:171688' };
+    const bad = input({ ingredients: [{ ...rice!, foodId: 'usda:171688' }] });
+    expect((await t.call('POST', '/recipes', bad)).status).toBe(400);
+    const created = await t.call(
+      'POST',
+      '/recipes',
+      input({ ingredients: [food, rice!] }),
+    );
+    expect(created.status).toBe(201);
+    const ids = (r: unknown) => (r as Recipe).ingredients.map((i) => i.foodId);
+    expect(ids(created.body)).toEqual(['usda:171688', null]);
+    const sync = await t.call('GET', '/sync?since=0');
+    expect(ids((sync.body as { recipes: Recipe[] }).recipes[0])).toEqual([
+      'usda:171688',
+      null,
+    ]);
+    expect(
+      t.db
+        .prepare(
+          "SELECT amount_mode, amount_value FROM product_prefs WHERE code = 'usda:171688'",
+        )
+        .get(),
+    ).toEqual({ amount_mode: 'weight', amount_value: rice!.grams });
+  });
+
   it('saves, reads and syncs a barcode ingredient (ADR-0040 §2)', async () => {
     const t = await setup();
     const [rice, salt] = input().ingredients;

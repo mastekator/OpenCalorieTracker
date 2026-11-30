@@ -117,7 +117,7 @@ Meals with their dishes, up to 31 days. Photos are not included.
 }
 ```
 
-`mealType` is one of `breakfast`, `lunch`, `dinner`, `snack`.
+`mealType` is one of `breakfast`, `lunch`, `dinner`, `snack`. A dish with `source: "food"` also carries `foodId`, its product in the built-in food database (`usda:<id>`).
 
 ### `GET /api/v1/profile`
 

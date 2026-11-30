@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   barcodeSchema,
   edibleChoiceSchema,
+  foodIdOk,
+  foodIdSchema,
   ingredientSourceSchema,
   kcalSchema,
   macroSchema,
@@ -63,10 +65,13 @@ export const recipeInputSchema = z
             barcode: barcodeSchema.optional(),
             pack: packPrefsSchema.optional(),
             edible: edibleChoiceSchema.optional(),
+            /** Stored with the ingredient, unlike `barcode` (ADR-0042 §5). */
+            foodId: foodIdSchema.nullish(),
           })
           .refine((i) => i.pack === undefined || i.barcode !== undefined, {
             path: ['pack'],
-          }),
+          })
+          .refine(foodIdOk, { path: ['foodId'] }),
       )
       .max(MAX_RECIPE_INGREDIENTS),
     steps: z
@@ -119,6 +124,8 @@ export interface Recipe {
     grams: number;
     unit: DishUnit;
     source: IngredientSource;
+    /** Absent on recipes cached before v0.6. */
+    foodId?: string | null;
   })[];
   steps: { text: string; photoId: string | null }[];
   /** Set for a recipe without ingredients (ADR-0035). */

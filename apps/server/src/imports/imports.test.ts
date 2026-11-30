@@ -600,6 +600,32 @@ describe('POST /api/imports/:id/commit', () => {
     expect(await (await t.call('GET', '/imports')).json()).toEqual([]);
   });
 
+  it('keeps the food database link through export and import (ADR-0042 §5)', async () => {
+    const t = await setup();
+    const m = meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100);
+    m.items[0] = {
+      ...m.items[0]!,
+      source: 'food',
+      foodId: 'usda:171688',
+    } as never;
+    expect((await t.call('POST', '/meals', m)).status).toBe(201);
+    const file = await (await t.call('GET', '/export?format=json')).text();
+    const other = await t.addUser('b@example.com');
+    const draft = (await (await t.upload('oct', file, other)).json()) as {
+      id: number;
+    };
+    await t.call('POST', `/imports/${draft.id}/commit`, {}, other);
+    expect(
+      t.db
+        .prepare(
+          `SELECT i.food_id FROM meals m JOIN meal_items i ON i.meal_id = m.id
+           WHERE m.user_id = ? ORDER BY i.position`,
+        )
+        .pluck()
+        .all(userIdOf(t, 'b@example.com')),
+    ).toEqual(['usda:171688', null]);
+  });
+
   it('writes nothing twice on a repeat', async () => {
     const t = await setup();
     const { id } = (await (await t.upload('oct', octFile())).json()) as {

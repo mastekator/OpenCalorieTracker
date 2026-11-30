@@ -12,6 +12,7 @@ export interface RememberedItem {
   carbsG: number;
   source: string;
   barcode?: string;
+  foodId?: string | null;
   pack?: PackPrefs;
   edible?: EdibleChoice;
 }
@@ -58,6 +59,9 @@ export function rememberer(db: Database) {
         i.pack.amount?.value ?? null,
         now,
       );
+    // The last weight of a food database product, offered first next time (ADR-0042 §5).
+    if (i.foodId && i.source === 'food' && i.grams > 0)
+      prefs.run(userId, i.foodId, null, null, 'weight', i.grams, now);
     if (i.edible) edible.run(userId, i.edible.key, i.edible.pct, now);
     // grams > 0: a recipe ingredient may weigh 0 g ("to taste").
     if (

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   dishSourceSchema,
+  foodIdSchema,
   kcalSchema,
   macroSchema,
   mealTypeSchema,
@@ -26,18 +27,26 @@ export const OCT_EXPORT_VERSION = 1;
 // Objects are not strict: unknown keys (modules added later, newer files) are dropped, not rejected.
 
 /** Numbers as stored: no rounding rule, and 0 g for a "meal total" dish (AC-2.3). */
-export const octExportDishSchema = z.object({
-  name: z.string().min(1),
-  grams: z.number().min(0).max(5000),
-  unit: unitSchema,
-  kcal: kcalSchema,
-  proteinG: macroSchema,
-  fatG: macroSchema,
-  carbsG: macroSchema,
-  /** `import` for dishes that came from an earlier import. */
-  source: z.enum([...dishSourceSchema.options, 'import']),
-  illustration: illustrationIdSchema.optional(),
-});
+export const octExportDishSchema = z
+  .object({
+    name: z.string().min(1),
+    grams: z.number().min(0).max(5000),
+    unit: unitSchema,
+    kcal: kcalSchema,
+    proteinG: macroSchema,
+    fatG: macroSchema,
+    carbsG: macroSchema,
+    /** `import` for dishes that came from an earlier import. */
+    source: z.enum([...dishSourceSchema.options, 'import']),
+    illustration: illustrationIdSchema.optional(),
+    /** Food database product of a `food` dish, kept by an import (ADR-0042 §5). */
+    foodId: foodIdSchema.optional().catch(undefined),
+  })
+  // A bad link or one on another source (an older or foreign file) is dropped, not the file.
+  .transform(({ foodId, ...d }) => ({
+    ...d,
+    ...(foodId && (d.source === 'food' || d.source === 'import') && { foodId }),
+  }));
 export type OctExportDish = z.infer<typeof octExportDishSchema>;
 
 export const octExportMealSchema = z.object({

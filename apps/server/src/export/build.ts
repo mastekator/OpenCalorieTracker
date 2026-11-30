@@ -41,6 +41,7 @@ interface Row {
   carbsG: number;
   source: OctExportMeal['dishes'][number]['source'];
   illustration: OctExportMeal['dishes'][number]['illustration'] | null;
+  foodId: string | null;
 }
 
 /** What GET /export streams and GET /export/summary reports (ADR-0026 §2–3). */
@@ -92,7 +93,7 @@ export async function planExport(
          m.tz_offset_min AS tzOffsetMin, m.meal_type AS mealType, m.photo_id AS photoId,
          m.photo_full AS photoFull, m.photo_expires_at AS photoExpiresAt,
          i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG, i.fat_g AS fatG,
-         i.carbs_g AS carbsG, i.source, i.illustration
+         i.carbs_g AS carbsG, i.source, i.illustration, i.food_id AS foodId
        FROM meals m JOIN meal_items i ON i.meal_id = m.id
        WHERE m.user_id = @userId AND ${inPeriod('m.local_date')}
        ORDER BY m.local_date, m.eaten_at, m.id, i.position`,
@@ -131,6 +132,7 @@ export async function planExport(
       source: r.source,
       // Only a choice made by hand; the automatic one follows from the name.
       ...(r.illustration ? { illustration: r.illustration } : {}),
+      ...(r.foodId ? { foodId: r.foodId } : {}),
     });
   }
   const weighings = db

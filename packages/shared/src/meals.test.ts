@@ -36,6 +36,14 @@ describe('mealItemInputSchema', () => {
     expect(ok({ grams: 10.25 })).toBe(false);
   });
 
+  it('takes foodId only on a food dish (ADR-0042 §5)', () => {
+    expect(ok({ source: 'food', foodId: 'usda:171688' })).toBe(true);
+    expect(ok({ source: 'food' })).toBe(true);
+    expect(ok({ foodId: null })).toBe(true);
+    expect(ok({ foodId: 'usda:171688' })).toBe(false);
+    expect(ok({ source: 'food', foodId: 'off:1' })).toBe(false);
+  });
+
   it('takes recipeId only on a recipe portion (ADR-0023 §5)', () => {
     expect(ok({ source: 'recipe', recipeId: 3 })).toBe(true);
     expect(ok({ source: 'recipe' })).toBe(true);

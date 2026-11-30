@@ -91,6 +91,25 @@ describe('octExportSchema', () => {
     expect(octExportSchema.parse(valid).norm?.adaptiveAt ?? null).toBeNull();
   });
 
+  it('keeps foodId of a food dish, drops a bad or misplaced one (ADR-0042 §5)', () => {
+    const dishes = (patch: object[]) => {
+      const file = structuredClone(valid);
+      file.meals[0]!.dishes = patch.map((p) => ({
+        ...valid.meals[0]!.dishes[0]!,
+        ...p,
+      })) as never;
+      return octExportSchema.parse(file).meals[0]!.dishes.map((d) => d.foodId);
+    };
+    expect(
+      dishes([
+        { source: 'food', foodId: 'usda:1' },
+        { source: 'import', foodId: 'usda:2' },
+        { source: 'ai', foodId: 'usda:3' },
+        { source: 'food', foodId: 'off:1' },
+      ]),
+    ).toEqual(['usda:1', 'usda:2', undefined, undefined]);
+  });
+
   it('rejects a newer version and another format', () => {
     expect(
       octExportSchema.safeParse({ ...valid, version: OCT_EXPORT_VERSION + 1 })

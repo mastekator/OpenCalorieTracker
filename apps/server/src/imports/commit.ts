@@ -25,6 +25,7 @@ export interface ImportMeal {
     fatG: number;
     carbsG: number;
     illustration?: string;
+    foodId?: string;
   }[];
 }
 
@@ -98,8 +99,8 @@ export async function commitMeals(
   );
   const insertItem = db.prepare(
     `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
-       fat_g, carbs_g, source, illustration)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?)`,
+       fat_g, carbs_g, source, illustration, food_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
   );
   // An import id can be reused after a delete; its new meals must not sit next to old tombstones.
   const untomb = db.prepare(
@@ -139,6 +140,7 @@ export async function commitMeals(
           d.fatG,
           d.carbsG,
           d.illustration ?? null,
+          d.foodId ?? null,
         ),
       );
       untomb.run(userId, clientId);

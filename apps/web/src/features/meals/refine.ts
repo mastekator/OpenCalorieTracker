@@ -82,6 +82,8 @@ export type Row = {
   recipe?: Recipe;
   /** The recipe a `source: 'recipe'` dish is a portion of. */
   recipeId?: number;
+  /** The food database product of a `food` dish (ADR-0042 §5). */
+  foodId?: string;
   /** The AI's question about this dish (ADR-0020 §4); `chosen`: the option tapped, none yet. */
   question?: Question;
   /** A product dish: how much of it, as last picked; none yet: its default (ADR-0037 §5). */
@@ -158,6 +160,7 @@ export const itemOf = (row: Row): MealItemInput => {
     source: row.source,
     // The server takes a recipe link only on a recipe dish.
     ...(row.source === 'recipe' && row.recipeId && { recipeId: row.recipeId }),
+    ...(row.source === 'food' && row.foodId && { foodId: row.foodId }),
     // A manual dish has no confidence (AC-3.9).
     ...(row.source === 'ai' && !row.fixed.length && { confidence }),
     ...(row.source === 'ai' &&

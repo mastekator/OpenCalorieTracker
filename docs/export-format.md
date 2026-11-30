@@ -144,14 +144,15 @@ A snapshot taken when the drink was logged: later edits of the drink do not chan
 
 ### Dish
 
-| Key                                  | Type             | Notes                                                                                          |
-| ------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `name`                               | string           |                                                                                                |
-| `grams`                              | number           | Amount in `unit`. `0` for a meal total without dishes.                                         |
-| `unit`                               | `"g"` or `"ml"`  |                                                                                                |
-| `kcal`, `proteinG`, `fatG`, `carbsG` | number           | For the whole amount, not per 100 g.                                                           |
-| `source`                             | string           | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `import`. |
-| `illustration`                       | string, optional | Illustration chosen by hand.                                                                   |
+| Key                                  | Type             | Notes                                                                                                  |
+| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `name`                               | string           |                                                                                                        |
+| `grams`                              | number           | Amount in `unit`. `0` for a meal total without dishes.                                                 |
+| `unit`                               | `"g"` or `"ml"`  |                                                                                                        |
+| `kcal`, `proteinG`, `fatG`, `carbsG` | number           | For the whole amount, not per 100 g.                                                                   |
+| `source`                             | string           | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `import`. |
+| `illustration`                       | string, optional | Illustration chosen by hand.                                                                           |
+| `foodId`                             | string, optional | Built-in food database product (`usda:<id>`) of a `food` dish.                                         |
 
 Numbers are written as stored, without rounding.
 

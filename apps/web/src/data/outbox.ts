@@ -964,6 +964,7 @@ const inputItem = (i: MealItem): MealItemInput => ({
     i.confidence !== null && { confidence: i.confidence }),
   ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
   ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
+  ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
   ...(i.barcode && { barcode: i.barcode }),
   ...(i.illustrationManual && { illustration: i.illustration }),
 });
