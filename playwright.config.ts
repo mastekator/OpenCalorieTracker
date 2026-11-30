@@ -27,8 +27,8 @@ export const webServer = {
 
 export default defineConfig({
   testDir: 'e2e',
-  // README screenshots run only through playwright.readme.config.ts.
-  testIgnore: 'readme/**',
+  // README screenshots and the demo run through their own configs.
+  testIgnore: ['readme/**', 'demo.spec.ts'],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

@@ -31,6 +31,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter @oct/web build:demo
+      # The normal build has no demo code; the marker check is proven on the demo build.
+      - run: sh scripts/check-no-demo.sh apps/web/dist
+      - run: grep -rq oct-demo-server apps/web/dist-demo
+      - run: pnpm --filter @oct/site build
       - run: pnpm --filter @oct/web build-storybook
 
   e2e:
@@ -56,6 +61,8 @@ jobs:
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium webkit
       - run: pnpm e2e
+      - run: pnpm --filter @oct/web build:demo
+      - run: pnpm e2e:demo
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
