@@ -168,6 +168,6 @@ describe('NormOffer (ADR-0045 §3)', () => {
       name: 'Apply',
     })) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
-    expect(screen.getByText('No network')).toBeTruthy();
+    expect(screen.getByText('Needs a connection')).toBeTruthy();
   });
 });

@@ -1094,7 +1094,7 @@ export const en = {
       'This is the app’s lower limit: we never suggest less than {floor} kcal.',
     apply: 'Apply',
     later: 'Not now',
-    need_net: 'No network',
+    need_net: 'Needs a connection',
     applied: 'Target set to {n} kcal',
     later_toast: 'OK, we’ll check again in a week',
     source: 'Based on actual expenditure, {date}',
