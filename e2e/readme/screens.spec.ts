@@ -121,6 +121,8 @@ const VIEWPORTS = {
   phone: { width: 390, height: 844 },
   tablet: { width: 820, height: 1180 },
   desktop: { width: 1440, height: 900 },
+  // The site's phone-frame poster: the frame's screen at its tallest, 752 × 1592 at 2×.
+  poster: { width: 376, height: 796 },
 } as const;
 
 // Left to right in the collage, all scaled to one height.
@@ -239,6 +241,16 @@ test('README screenshots', async ({ browser, page }) => {
       await context.close();
     }
     await board('screens', colorScheme, images);
+
+    const { context: posterContext, page: poster } = await open(
+      'poster',
+      colorScheme,
+    );
+    await poster.goto('/');
+    await poster.waitForLoadState('networkidle');
+    await poster.waitForTimeout(800);
+    await poster.screenshot({ path: `${OUT}/today-${colorScheme}.png` });
+    await posterContext.close();
 
     // Snap and Check: the photo flow with a mocked AI; saved once, on the last pass.
     const { context, page: shot } = await open('phone', colorScheme);
