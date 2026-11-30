@@ -166,8 +166,10 @@ type Props = {
   onHistory: (dish: HistoryDish) => void;
   onProduct: (product: Product) => void;
   onFood: (food: FoodHit) => void;
-  /** «Fill in yourself»: the form with the query as the name. */
-  onManual: () => void;
+  /** «Fill in yourself»: the form with the query as the name; none: no such row (replacing a dish). */
+  onManual?: () => void;
+  /** Set: calories are shown for this weight, not per 100 (OCT-587 4.2). */
+  grams?: number;
 };
 
 /**
@@ -188,6 +190,7 @@ export function FoodSearch({
   onProduct,
   onFood,
   onManual,
+  grams,
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units);
@@ -235,6 +238,14 @@ export function FoodSearch({
         ? 'manual_dish.search.per100_ml'
         : 'manual_dish.search.per100_g',
     );
+  // Per 100, or for the dish's weight when replacing it; 1 ml counts as 1 g (ADR-0038).
+  const kcalAt = (kcal100: number, unit?: 'g' | 'ml') =>
+    grams
+      ? kcal(
+          (kcal100 * grams) / 100,
+          t('manual_dish.search.for', { amount: w.as(unit).text(grams) }),
+        )
+      : kcal(kcal100, per100Of(unit));
 
   const earlier = active
     ? [
@@ -242,7 +253,7 @@ export function FoodSearch({
           <ListRow
             key={`r${r.id}`}
             description={t('manual_dish.search.src.recipe')}
-            value={kcal(per100(r).kcal, per100Of())}
+            value={kcalAt(per100(r).kcal)}
             chevron={false}
             onClick={() => onRecipe?.(r)}
           >
@@ -253,12 +264,16 @@ export function FoodSearch({
           <ListRow
             key={`h${d.name}`}
             description={t('manual_dish.search.src.last')}
-            value={kcal(
-              d.kcal,
-              t('manual_dish.search.for', {
-                amount: w.as(d.unit).text(d.grams),
-              }),
-            )}
+            value={
+              grams
+                ? kcalAt((d.kcal * 100) / d.grams, d.unit)
+                : kcal(
+                    d.kcal,
+                    t('manual_dish.search.for', {
+                      amount: w.as(d.unit).text(d.grams),
+                    }),
+                  )
+            }
             chevron={false}
             onClick={() => onHistory(d)}
           >
@@ -271,9 +286,7 @@ export function FoodSearch({
             <ListRow
               key={`p${p.code}`}
               description={t('manual_dish.search.src.barcode')}
-              value={
-                p.kcal100 == null ? undefined : kcal(p.kcal100, per100Of(p.per))
-              }
+              value={p.kcal100 == null ? undefined : kcalAt(p.kcal100, p.per)}
               chevron={false}
               onClick={() => onProduct(p)}
             >
@@ -301,11 +314,15 @@ export function FoodSearch({
         <p className="food-search__none-title">
           {t('manual_dish.search.none')}
         </p>
-        <p>{t('manual_dish.search.none_body')}</p>
-        <Button variant="tonal" onClick={onManual}>
-          <Pencil aria-hidden="true" />
-          {t('manual_dish.search.none_action')}
-        </Button>
+        {onManual && (
+          <>
+            <p>{t('manual_dish.search.none_body')}</p>
+            <Button variant="tonal" onClick={onManual}>
+              <Pencil aria-hidden="true" />
+              {t('manual_dish.search.none_action')}
+            </Button>
+          </>
+        )}
       </div>
     );
 
@@ -339,7 +356,7 @@ export function FoodSearch({
                 <ListRow
                   key={f.id}
                   description={t('manual_dish.search.src.base')}
-                  value={kcal(f.kcal100, per100Of(f.per))}
+                  value={kcalAt(f.kcal100, f.per)}
                   chevron={false}
                   onClick={() => onFood(f)}
                 >
@@ -392,7 +409,7 @@ export function FoodSearch({
                   ? t('manual_dish.search.src.off', { brand: p.brand })
                   : t('manual_dish.search.off')
               }
-              value={kcal(p.kcal100 ?? 0, per100Of(p.per))}
+              value={kcalAt(p.kcal100 ?? 0, p.per)}
               chevron={false}
               onClick={() => onProduct(p)}
             >
@@ -407,7 +424,7 @@ export function FoodSearch({
           {t('manual_dish.search.off_down')}
         </p>
       )}
-      {active && (
+      {active && onManual && (
         <List>
           <ListRow
             icon={<Pencil aria-hidden="true" />}

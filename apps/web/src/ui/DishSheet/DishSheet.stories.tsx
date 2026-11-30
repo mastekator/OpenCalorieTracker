@@ -515,3 +515,82 @@ export const EdibleManualRussianDark: Story = {
   ...EdibleManualRussian,
   globals: { locale: 'ru', theme: 'dark' },
 };
+
+// «Find in database» (OCT-587 §4): the AI got the porridge wrong.
+const oatmeal = {
+  original: {
+    name: 'Oatmeal',
+    grams: 250,
+    kcal: 350,
+    proteinG: 12,
+    fatG: 13,
+    carbsG: 48,
+  },
+  grams: 250,
+  find: {
+    foods: async () => ({
+      foods: (
+        [
+          ['Oatmeal, made with water', 88],
+          ['Oatmeal, made with milk', 140],
+          ['Oat flakes, dry', 366],
+        ] as const
+      ).map(([name, kcal100], i) => ({
+        id: `usda:${i}`,
+        name,
+        kcal100,
+        protein100: 3,
+        fat100: 1.7,
+        carbs100: 15,
+        per: 'g' as const,
+        portions: [],
+        last: null,
+      })),
+      more: false,
+    }),
+    history: async () => [],
+    products: [],
+    recipes: [],
+  },
+};
+/** 4.1: «Find in database» next to the name. */
+export const Find: Story = { args: oatmeal };
+export const FindDark: Story = { args: oatmeal, globals: { theme: 'dark' } };
+/** 4.2: the search with the dish's name; calories for its weight. */
+export const FindSearch: Story = {
+  args: oatmeal,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: 'Find in database' }),
+    );
+  },
+};
+export const FindSearchDark: Story = {
+  ...FindSearch,
+  globals: { theme: 'dark' },
+};
+/** 4.3: replaced and back in the sheet; «Undo» drops it. */
+export const FindReplaced: Story = {
+  args: oatmeal,
+  play: async (ctx) => {
+    await FindSearch.play!(ctx);
+    const body = within(ctx.canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /Oatmeal, made with water/ }),
+    );
+  },
+};
+export const FindReplacedDark: Story = {
+  ...FindReplaced,
+  globals: { theme: 'dark' },
+};
+export const FindReplacedRussian: Story = {
+  args: {
+    ...oatmeal,
+    original: { ...oatmeal.original, name: 'Овсяная каша на воде' },
+    find: undefined,
+    revert: { kcal: 350, onRevert: fn() },
+  },
+  globals: { locale: 'ru' },
+};

@@ -1689,3 +1689,168 @@ describe('MealEditScreen: the food database in manual entry (OCT-601)', () => {
     ]);
   });
 });
+
+describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () => {
+  const oatmeal: RecognizedDish = {
+    name: 'Oatmeal',
+    grams: 200,
+    kcal: 350,
+    proteinG: 12,
+    fatG: 13,
+    carbsG: 48,
+    confidence: 0.6,
+  };
+  const foods = vi.fn(async () => ({
+    foods: [
+      {
+        id: 'usda:1',
+        name: 'Buckwheat, boiled',
+        kcal100: 110,
+        protein100: 4,
+        fat100: 1,
+        carbs100: 21,
+        per: 'g' as const,
+        portions: [],
+        last: null,
+      },
+    ],
+    more: false,
+  }));
+  async function setup() {
+    const onSave = vi.fn(async (input: MealInput) => void input);
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            dishes={[oatmeal]}
+            photoId="p1"
+            units="metric"
+            onSave={onSave}
+            onClose={() => {}}
+            now={() => new Date(2026, 10, 15, 13, 24)}
+            history={async () => []}
+            foods={foods}
+            recipes={[PILAF]}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await act(async () => {});
+      return onSave.mock.calls[0]![0].items;
+    };
+    return { save };
+  }
+  const open = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
+  const sheet = () => screen.getByRole('dialog');
+  const find = () =>
+    fireEvent.click(
+      within(sheet()).getByRole('button', { name: 'Find in database' }),
+    );
+  const done = () =>
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Done' }));
+  const pickBuckwheat = async () => {
+    open('Oatmeal');
+    find();
+    expect(
+      screen.getByRole('dialog', { name: 'Replace the dish' }),
+    ).toBeTruthy();
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+      'Oatmeal',
+    );
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'buckw' },
+    });
+    // Calories for the dish's weight, not per 100 g (OCT-587 4.2).
+    const row = await screen.findByRole('button', {
+      name: /Buckwheat, boiled/,
+    });
+    expect(row.textContent).toContain('220 kcal');
+    expect(row.textContent).toContain('for 200');
+    fireEvent.click(row);
+  };
+
+  it('an AI dish of 200 g → «Buckwheat, boiled»: 200 g with its kcal, a food dish', async () => {
+    const { save } = await setup();
+    await pickBuckwheat();
+    expect(screen.getByRole('dialog', { name: 'Dish' })).toBeTruthy();
+    expect(within(sheet()).getByRole('status').textContent).toMatch(
+      /350 → 220/,
+    );
+    done();
+    const [item] = await save();
+    expect(item).toEqual({
+      name: 'Buckwheat, boiled',
+      grams: 200,
+      kcal: 220,
+      proteinG: 8,
+      fatG: 2,
+      carbsG: 42,
+      source: 'food',
+      foodId: 'usda:1',
+    });
+  });
+
+  it('«Undo» before «Done» drops the replacement in the sheet', async () => {
+    const { save } = await setup();
+    await pickBuckwheat();
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    expect(
+      (
+        within(sheet()).getByRole('textbox', {
+          name: 'Name',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('Oatmeal');
+    done();
+    const [item] = await save();
+    expect(item).toMatchObject({ name: 'Oatmeal', kcal: 350, source: 'ai' });
+  });
+
+  it('«Undo» after «Done» puts back the name, values and source; «before» is not sent', async () => {
+    const { save } = await setup();
+    await pickBuckwheat();
+    done();
+    open('Buckwheat, boiled');
+    // A food dish: no second «Find in database», only «Undo».
+    expect(
+      within(sheet()).queryByRole('button', { name: 'Find in database' }),
+    ).toBeNull();
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const [item] = await save();
+    expect(item).toEqual({
+      name: 'Oatmeal',
+      grams: 200,
+      kcal: 350,
+      proteinG: 12,
+      fatG: 13,
+      carbsG: 48,
+      source: 'ai',
+      confidence: 0.6,
+      aiGrams: 200,
+    });
+  });
+
+  it('a recipe from «Earlier» makes a recipe dish with its recipeId', async () => {
+    const { save } = await setup();
+    open('Oatmeal');
+    find();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'pilaf' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Homemade pilaf/ }),
+    );
+    done();
+    const [item] = await save();
+    expect(item).toMatchObject({
+      name: 'Homemade pilaf',
+      grams: 200,
+      source: 'recipe',
+      recipeId: PILAF.id,
+    });
+  });
+});

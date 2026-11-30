@@ -2230,6 +2230,14 @@ export const en = {
     },
     dish: {
       title: 'Dish',
+      find: 'Find in database',
+      replace: {
+        title: 'Replace the dish',
+        note: 'The weight stays the same — {w}. Calories are shown for it.',
+      },
+      replaced:
+        'Replaced from the database: {old} → {new}\u00a0kcal, same {w}.',
+      undo: 'Undo',
       name: 'Name',
       name_hint: 'Changing the name doesn’t change calories or macros.',
       name_err: 'Enter a name',
