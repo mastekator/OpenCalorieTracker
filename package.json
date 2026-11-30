@@ -13,7 +13,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck && tsc -p e2e",
-    "test": "vitest run",
+    "test": "vitest run && pnpm --filter @oct/site test",
     "e2e": "playwright test",
     "readme:screens": "playwright test -c playwright.readme.config.ts"
   },

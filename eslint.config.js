@@ -13,4 +13,6 @@ export default tseslint.config(
   },
   js.configs.recommended,
   tseslint.configs.recommended,
+  // Plain browser and Node scripts without a type check; globals come from the runtime.
+  { files: ['apps/site/**/*.{js,mjs}'], rules: { 'no-undef': 'off' } },
 );
