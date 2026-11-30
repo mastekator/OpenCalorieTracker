@@ -77,6 +77,20 @@ const levelOf = (goal: 'lose' | 'gain', pct: number): PaceLevel => {
 const dateAfter = (today: string, kg: number, kgPerWeek: number) =>
   addDays(today, Math.ceil((kg / kgPerWeek) * 7));
 
+/** Grams for `kcal`: protein per kg within 10–35 % of kcal, fat 30 %, carbs from unrounded fat kcal (AC-2.2). */
+export const macrosFor = (kcal: number, weightKg: number) => {
+  const protein = Math.min(
+    Math.max(1.6 * weightKg, (0.1 * kcal) / 4),
+    (0.35 * kcal) / 4,
+  );
+  const fatKcal = kcal * 0.3;
+  return {
+    proteinG: Math.round(protein),
+    fatG: Math.round(fatKcal / 9),
+    carbsG: Math.round((kcal - protein * 4 - fatKcal) / 4),
+  };
+};
+
 /** Mifflin–St Jeor norm with pace, floor and macros (product OCT-5 §2, ADR-0014 §3). */
 export const calculateNorm = (profile: Profile, today: string): NormResult => {
   const missing = REQUIRED_FIELDS.filter((k) => profile[k] === null);
@@ -168,12 +182,6 @@ export const calculateNorm = (profile: Profile, today: string): NormResult => {
   }
 
   const kcal = Math.round(kcalRaw / 10) * 10;
-  // Protein per kg within 10–35 % of kcal; carbs from unrounded fat kcal (AC-2.2).
-  const protein = Math.min(
-    Math.max(1.6 * weightKg, (0.1 * kcal) / 4),
-    (0.35 * kcal) / 4,
-  );
-  const fatKcal = kcal * 0.3;
 
   const m2 = (heightCm / 100) ** 2;
   const bmi = weightKg / m2;
@@ -190,9 +198,7 @@ export const calculateNorm = (profile: Profile, today: string): NormResult => {
   return {
     status: 'ok',
     kcal,
-    proteinG: Math.round(protein),
-    fatG: Math.round(fatKcal / 9),
-    carbsG: Math.round((kcal - protein * 4 - fatKcal) / 4),
+    ...macrosFor(kcal, weightKg),
     steps: {
       ageYears: age,
       bmr,
