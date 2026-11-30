@@ -122,12 +122,20 @@ const openServer = () =>
       }
       if (oldVersion < 2) db.createObjectStore('photos', { keyPath: 'id' });
     },
+    // Another tab resets the demo, changes the data version or upgrades the schema: let go and start afresh.
+    // event.target, not `opened`: the start may still be seeding.
+    blocking(_current, _blocked, event) {
+      (event.target as IDBDatabase).close();
+      opened = undefined;
+      location.reload();
+    },
   }) as Promise<ServerDb>;
 
 let opened: Promise<ServerDb> | undefined;
 /** Test hook: forget the open database (after deleting it). */
 export const closeServer = async () => {
-  (await opened)?.close();
+  // A failed start must not stop «Reset demo» from wiping.
+  (await opened?.catch(() => undefined))?.close();
   opened = undefined;
 };
 
