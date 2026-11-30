@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-627 · Own drink with a photo, drink recipe, favorites in the drinks row</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-627. Screen parts use tokens only (../oct-13/tokens.css).
+   Base parts are the shipped ones: water card + drinks row + long-press menu + drink form (OCT-147),
+   review screen (OCT-16), recipe + portion sheet (OCT-160). New: star badge on a tile, photo block in the drink form,
+   «Save to my drinks» row, «It's a drink» switch. No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 390px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1240px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; border-radius: 48px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 760px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-6); align-items: start; }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-height) + 20px); padding-bottom: 20px; box-sizing: border-box; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+.desk .tabbar { display: none; }
+
+/* ---- shared controls ---- */
+svg.i { width: var(--icon-size); height: var(--icon-size); flex: none; }
+svg.i.sm { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font: 600 var(--text-body-size)/1.2 var(--font-sans); background: none; color: var(--color-accent); cursor: pointer; }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); min-height: var(--control-height-lg); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--wide { width: 100%; }
+.btn--danger { color: var(--color-danger); }
+.btn[disabled] { background: var(--color-surface-2); color: var(--color-text-disabled); cursor: default; }
+.btn--plain[disabled] { background: none; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.ibtn { display: inline-grid; place-items: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); flex: none; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-full);
+  font: 600 var(--text-footnote-size)/1 var(--font-sans); background: var(--color-water-soft); color: var(--color-water); }
+.chip svg { width: 14px; height: 14px; }
+.chip--food { background: var(--color-surface-2); color: var(--color-text-secondary); }
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + 20px + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); min-height: var(--control-height); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); z-index: 5; }
+.toast > span { flex: 1; }
+.toast > svg { color: var(--color-accent); }
+.offbar { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warning-soft);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.offbar svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+.sw { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__m { flex: 1; display: grid; gap: 2px; }
+.sw__m small { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+
+/* ---- sheet / dialog / menu ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); z-index: 3; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: var(--space-4); max-height: 92%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) calc(20px + var(--space-4)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sheet__foot { margin-top: auto; display: grid; gap: var(--space-2); }
+.kbd { display: grid; place-items: center; height: 216px; flex: none; margin: 0 calc(-1 * var(--screen-gutter)) calc(-20px - var(--space-4)); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); z-index: 4; display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+.actsheet { position: absolute; left: var(--space-2); right: var(--space-2); bottom: calc(20px + var(--space-2)); z-index: 6; display: grid; gap: var(--space-2); }
+.actsheet .grp { border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+.actsheet .it { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height-lg); font-size: var(--text-body-size); color: var(--color-accent); }
+.actsheet .it + .it { border-top: 1px solid var(--color-separator); }
+.actsheet .it.danger { color: var(--color-danger); }
+.actsheet .cancel { font-weight: 600; }
+.ctx { position: absolute; z-index: 6; width: 260px; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-toast); overflow: hidden; }
+.ctx .ch { padding: var(--space-3) var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); border-bottom: 1px solid var(--color-separator); }
+.ctx .ci { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: 0 var(--space-4); font-size: var(--text-body-size); }
+.ctx .ci + .ci { border-top: 1px solid var(--color-separator); }
+.ctx .ci .k { margin-left: auto; color: var(--color-text-secondary); font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.ctx .ci > svg { margin-left: auto; color: var(--color-text-secondary); }
+.ctx .ci.fav > svg { color: var(--color-accent); }
+.ctx .gap { height: var(--space-2); background: var(--color-surface-2); }
+
+/* ---- water card + drinks row (OCT-147) ---- */
+.w-top { display: flex; align-items: center; gap: var(--space-4); }
+.glass { width: 50px; height: 60px; flex: none; }
+.glass .g { fill: var(--color-water-soft); stroke: var(--color-border-strong); stroke-width: 1.5; }
+.glass .w { fill: var(--color-water); }
+.w-sum { flex: 1; display: grid; gap: 2px; }
+.w-sum .lbl { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-subhead-size); font-weight: 600; }
+.w-sum .lbl svg { color: var(--color-water); width: 18px; height: 18px; }
+.w-big { display: flex; align-items: baseline; gap: var(--space-1); }
+.w-big b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
+.w-big span, .w-of { font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.pbar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: inherit; background: var(--color-water); }
+.drinks { display: flex; gap: var(--space-2); overflow: hidden; margin: 0 calc(-1 * var(--space-5)); padding: var(--space-1) var(--space-5) 0; list-style: none; }
+.dt { position: relative; flex: none; width: calc(var(--drink-tile-size) + var(--space-3)); display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
+  padding: var(--space-1) 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-text); font: inherit; }
+.dt .pic { width: var(--drink-tile-size); height: var(--drink-tile-size); border-radius: var(--radius-full); overflow: hidden; background: var(--illo-tile); display: grid; place-items: center; }
+.dt .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dt .pic svg { width: 80%; height: 80%; }
+.dt .nm { font-size: var(--text-caption-size); line-height: var(--text-caption-lh); text-align: center; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt .plus { position: absolute; top: calc(var(--drink-tile-size) - 16px); left: calc(50% + var(--drink-tile-size) / 2 - 18px); width: 22px; height: 22px; border-radius: var(--radius-full);
+  background: var(--color-water); color: var(--color-surface); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--color-surface); }
+.dt .plus svg { width: 14px; height: 14px; stroke-width: 3; }
+/* NEW: star badge — top-left of the tile, mirrors the plus badge */
+.dt .star { position: absolute; top: 0; left: calc(50% - var(--drink-tile-size) / 2 - 4px); width: 22px; height: 22px; border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-accent); display: grid; place-items: center; box-shadow: 0 0 0 1px var(--color-separator); }
+.dt .star svg { width: 14px; height: 14px; fill: currentColor; }
+.dt.new .pic { background: transparent; outline: 2px dashed var(--color-border-strong); outline-offset: -2px; color: var(--color-text-secondary); }
+.dt.new .pic svg { width: var(--icon-size); height: var(--icon-size); }
+.dt.new .nm { color: var(--color-text-secondary); }
+.dt.lift { z-index: 6; transform: scale(1.08); }
+.dt.hover { background: var(--color-hover); }
+.w-hint { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+/* NEW: the dismissible suggestion under the water card (banner.accent of OCT-13) */
+.banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.banner .thumb { width: 40px; height: 40px; border-radius: var(--radius-full); overflow: hidden; flex: none; }
+.banner .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.banner__m { flex: 1; display: grid; gap: var(--space-1); }
+.banner__m b { font-weight: 600; }
+.banner__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-3)); }
+.banner .ibtn { margin: calc(-1 * var(--space-2)) 0 0; }
+
+/* ---- review screen (OCT-16) ---- */
+.nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; min-height: var(--navbar-height); padding: var(--space-10) var(--space-2) 0; }
+.nav__t { text-align: center; font: 600 var(--text-headline-size)/1 var(--font-sans); }
+.nav .txt { color: var(--color-accent); font-size: var(--text-body-size); min-height: var(--tap-min); display: flex; align-items: center; padding: 0 var(--space-3); }
+.photo { height: 180px; border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface-2); flex: none; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.escroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.totals { display: flex; align-items: baseline; gap: var(--space-3); }
+.totals b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
+.totals span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.dishes { border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+.dish { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.dish + .dish { border-top: 1px solid var(--color-separator); }
+.dish-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.dish-top .name { font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.dish-top .kc { font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dish-meta { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.dish-ctl { display: flex; align-items: center; gap: var(--space-2); }
+.step { width: var(--tap-min); height: var(--tap-min); border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-accent); display: grid; place-items: center; flex: none; }
+.wv { width: var(--stepper-value-width); height: var(--control-height); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center;
+  gap: var(--space-1); font-variant-numeric: tabular-nums; background: var(--color-surface); box-sizing: border-box; }
+.wv small { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+/* NEW: «Save to my drinks» — a plain text button under a drink row, 44 tall */
+.savedrink { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); margin: calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2)); padding: 0; border: 0; background: none;
+  color: var(--color-accent); font: 600 var(--text-subhead-size)/1.2 var(--font-sans); }
+.savedrink svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.savedrink.done { color: var(--color-text-secondary); font-weight: 500; }
+.savedrink.done svg { color: var(--color-accent); }
+.bottom { padding: var(--space-3) var(--screen-gutter) calc(20px + var(--space-3)); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+
+/* ---- drink form (OCT-147) + NEW photo block ---- */
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-subhead-size); font-weight: 500; }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); font-variant-numeric: tabular-nums; }
+.input .v { flex: 1; }
+.input .u { color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.input .ph { flex: 1; color: var(--color-text-disabled); }
+.input.focus { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.input.focus .v::after, .input.focus .ph::before { content: ''; display: inline-block; width: 2px; height: 1.1em; background: var(--color-accent); vertical-align: -3px; margin-right: 1px; }
+.input.locked { background: var(--color-surface-2); border-color: transparent; color: var(--color-text-secondary); }
+.msg { margin: 0; display: flex; gap: var(--space-1); align-items: flex-start; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.msg svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.msg--water { color: var(--color-water); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.grid4 { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: var(--space-2); }
+.grid4 .input { padding: 0 var(--space-3); }
+.grid4 .field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 400; display: flex; align-items: center; gap: var(--space-1); }
+.grid4 .field__l i { width: 8px; height: 8px; border-radius: 50%; }
+.dp { display: flex; align-items: center; gap: var(--space-4); }
+.dp .pic { position: relative; width: 88px; height: 88px; flex: none; border-radius: var(--radius-full); overflow: hidden; background: var(--illo-tile); display: grid; place-items: center; }
+.dp .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dp .pic svg { width: 80%; height: 80%; }
+.dp__acts { display: grid; gap: 0; justify-items: start; }
+.dp__acts .btn { padding: 0 var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.dp__acts .msg { margin-top: var(--space-1); }
+.src { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.src svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-accent); }
+.drop { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4); border: 2px dashed var(--color-border-strong); border-radius: var(--radius-lg);
+  color: var(--color-text-secondary); font-size: var(--text-footnote-size); text-align: center; }
+
+/* ---- water day list (OCT-147) ---- */
+.wl { border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+.wl-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4); }
+.wl-row + .wl-row { border-top: 1px solid var(--color-separator); }
+.wl-row .pic { width: 36px; height: 36px; flex: none; border-radius: var(--radius-full); overflow: hidden; background: var(--illo-tile); display: grid; place-items: center; margin-top: 2px; }
+.wl-row .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-row .pic svg { width: 80%; height: 80%; }
+.wl-row .m { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.wl-row .m small { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; display: flex; gap: var(--space-1); align-items: center; }
+.wl-row .m small svg { width: 14px; height: 14px; }
+.wl-row .m .savedrink { margin: 0 0 calc(-1 * var(--space-1)); }
+.wl-row .del { color: var(--color-danger); margin-top: calc(-1 * var(--space-2)); }
+
+/* ---- recipe (OCT-160) + NEW «It's a drink» ---- */
+.hero { height: 200px; flex: none; margin: 0 calc(-1 * var(--screen-gutter)); overflow: hidden; position: relative; }
+.hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero .back { position: absolute; top: var(--space-12); left: var(--space-3); width: var(--tap-min); height: var(--tap-min); border-radius: var(--radius-full); background: var(--color-surface);
+  display: grid; place-items: center; color: var(--color-text); box-shadow: var(--shadow-toast); }
+.rscroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--screen-gutter) var(--space-4); overflow: hidden; }
+.rtitle { margin: var(--space-2) 0 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.facts { display: flex; gap: var(--space-4); font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.facts b { display: block; font-size: var(--text-headline-size); color: var(--color-text); }
+.list { border-radius: var(--radius-lg); background: var(--color-surface); padding: 0 var(--space-4); }
+.lrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.lrow + .lrow { border-top: 1px solid var(--color-separator); }
+.lrow span:last-child { color: var(--color-text-secondary); }
+.lrow.hl span:last-child { color: var(--color-text); font-weight: 600; }
+.sec-l { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.ask { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4) var(--space-2); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-3)); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.stepper { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.stepper .val { display: grid; justify-items: center; min-width: 140px; }
+.stepper .val b { font: 700 var(--text-display-size)/var(--text-display-lh) var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.stepper .val small { font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.result { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2);
+  font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.result b { font-size: var(--text-headline-size); }
+</style></head><body><div id="doc"></div><script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const ml = v => `${n(v)}${NB}${L('мл', 'ml')}`;
+const sv = (d, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  plus: sv('<path d="M5 12h14M12 5v14"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), check: sv('<path d="M20 6 9 17l-5-5"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  star: sv('<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>'),
+  starOff: sv('<path d="M8.34 8.34 2 9.27l5 4.87L5.82 21 12 17.77 18.18 21l-.59-3.43M18.42 12.76 22 9.27l-6.91-1L12 2l-1.44 2.91M2 2l20 20"/>'),
+  drop: sv('<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>'),
+  cup: sv('<path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1M6 2v2"/>'),
+  utensils: sv('<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h2zm0 0v7"/>'),
+  bookmark: sv('<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6M9 10h6"/>'),
+  minus: sv('<path d="M5 12h14"/>'), chevD: sv('<path d="m6 9 6 6 6-6"/>'), left: sv('<path d="m15 18-6-6 6-6"/>'),
+  trash: sv('<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  chef: sv('<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>'),
+  sparkle: sv('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>'),
+};
+I.starSm = I.star.replace('class="i"', 'class="i sm"');
+const ILLO = id => `<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#illo-${id}"/></svg>`;
+const PH = { fw: 'photos/flatwhite.svg', coco: 'photos/coconut.svg', shake: 'photos/shake.svg' };
+const img = (k, alt = '') => `<img src="${PH[k]}" alt="${alt}">`;
+
+/* drinks of the row. k = kcal per 100 ml; def = default volume */
+const DR = {
+  water: { n: L('Вода', 'Water'), il: 'drinks-water', k: 0, def: 250 },
+  fw: { n: L('Мой флэт уайт', 'My flat white'), ph: 'fw', k: 55, def: 300, own: true },
+  shake: { n: L('Протеиновый коктейль', 'Protein shake'), ph: 'shake', k: 87, def: 350, recipe: true },
+  latte: { n: L('Кофе с молоком', 'Coffee with milk'), il: 'coffee', k: 39, def: 250 },
+  tea: { n: L('Чай', 'Tea'), il: 'coffee-tea', k: 0, def: 250 },
+  coco: { n: L('Кокосовый латте', 'Coconut latte'), ph: 'coco', k: 60, def: 350, own: true },
+  juice: { n: L('Сок', 'Juice'), il: 'drinks', k: 45, def: 250 },
+};
+const pic = d => DR[d].ph ? img(DR[d].ph) : ILLO(DR[d].il);
+const tileLabel = (d, fav) => {
+  const D = DR[d], parts = [D.n];
+  if (fav) parts.push(L('в избранном', 'favorite'));
+  if (D.recipe) parts.push(L('рецепт, одна порция', 'recipe, one serving'));
+  return `${parts.join(', ')}. ${L('Добавить', 'Add')} ${ml(D.def)}`;
+};
+const tile = (d, o = {}) => `<li><button class="dt ${o.cls || ''}" aria-label="${tileLabel(d, o.fav)}" aria-haspopup="menu"><span class="pic">${pic(d)}</span>${o.fav ? `<span class="star" aria-hidden="true">${I.star}</span>` : ''}<span class="plus" aria-hidden="true">${I.plus}</span><span class="nm">${DR[d].n}</span></button></li>`;
+const newTile = `<li><button class="dt new" aria-label="${L('Свой напиток', 'Your drink')}"><span class="pic">${I.plus}</span><span class="nm">${L('Свой', 'Own')}</span></button></li>`;
+const ROW = [['water'], ['fw', true], ['shake', true], ['latte'], ['tea'], ['coco'], ['juice']];
+const glass = pct => `<svg class="glass" viewBox="0 0 50 60" aria-hidden="true"><path class="g" d="M5 3h40l-4.5 52a3 3 0 0 1-3 3h-25a3 3 0 0 1-3-3z"/><clipPath id="gc${pct}"><path d="M7 5h36l-4.3 49a2 2 0 0 1-2 2H13.3a2 2 0 0 1-2-2z"/></clipPath><rect class="w" clip-path="url(#gc${pct})" x="0" y="${56 - pct * 0.5}" width="50" height="60"/></svg>`;
+const waterCard = (o = {}) => {
+  const got = o.ml ?? 950, goal = 2000, pct = Math.round(got / goal * 100);
+  const row = (o.row || ROW).map(([d, fav]) => tile(d, { fav, cls: o.lift === d ? 'lift' : o.hover === d ? 'hover' : '' })).join('') + newTile;
+  return `<section class="card water" aria-label="${L('Вода', 'Water')}"><div class="w-top">${glass(pct)}<div class="w-sum"><span class="lbl">${I.drop}${L('Вода', 'Water')}</span>
+    <span class="w-big"><b>${n(got)}</b><span>${L('мл', 'ml')}</span></span><span class="w-of">${L(`из 2${NB}л · ${pct}% цели`, `of 2${NB}l · ${pct}% of the goal`)}</span></div></div>
+    <div class="pbar"><i style="width:${pct}%"></i></div><ul class="drinks">${row}</ul>
+    <p class="w-hint">${L('Коснитесь напитка — отметим объём. Подержите — выберите объём или «В избранное».', 'Tap a drink to log it. Hold to choose the amount or add it to favorites.')}</p></section>`;
+};
+const tabbar = () => `<nav class="tabbar" aria-hidden="true"><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span>${L('Кухня', 'Kitchen')}</span><span>${L('Профиль', 'Profile')}</span></nav>`;
+const remain = () => `<section class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p><p style="margin:0;font:700 var(--text-display-size)/1 var(--font-sans);letter-spacing:var(--tracking-tight)" class="num">1${NB}085 <small style="font-size:var(--text-body-size);font-weight:500;color:var(--color-text-secondary)">${L('из', 'of')} ${kc(1800)}</small></p></section>`;
+const todayHead = () => `<div><p class="large">${L('Сегодня', 'Today')}</p><p class="date">${L('понедельник, 30 ноября', 'Monday, November 30')}</p></div>`;
+const phone = (inner, cap) => `<figure><div class="phone">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const desk = (inner, cap) => `<figure><div class="desk"><nav class="side" aria-hidden="true"><span style="font-weight:700;padding-bottom:var(--space-4)">OpenCalorieTracker</span><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Кухня', 'Kitchen')}</span><span>${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav><div class="desk__main">${inner}</div></div><figcaption>${cap}</figcaption></figure>`;
+const offbar = t => `<div class="offbar" role="status">${I.wifiOff}<span>${t}</span></div>`;
+const OFFLINE = L('Без сети можно отмечать напитки, но не создавать и не менять их.', 'Without a connection you can log drinks, but not create or change them.');
+
+/* ---- A. review screen ---- */
+const dishFood = () => `<div class="dish"><div class="dish-top"><span class="name">${L('Бургер', 'Burger')}</span><span class="kc">${kc(540)}</span></div>
+  <div class="dish-meta"><span class="chip chip--food">${I.utensils}${L('Еда', 'Food')}</span><span>${L('Б 27 · Ж 28 · У 44 г', 'P 27 · F 28 · C 44 g')}</span></div>
+  <div class="dish-ctl"><span class="step">${I.minus}</span><span class="wv">220 <small>${L('г', 'g')}</small></span><span class="step">${I.plus}</span></div></div>`;
+const dishDrink = (o = {}) => `<div class="dish"><div class="dish-top"><span class="name">${L('Кокосовый латте', 'Coconut latte')}</span><span class="kc">${kc(210)}</span></div>
+  <div class="dish-meta"><span class="chip" aria-label="${L('Напиток. Сохранить как еду', 'Drink. Save as food')}">${I.cup}${L('Напиток', 'Drink')}</span><span>${L('Б 4 · Ж 11 · У 15 г', 'P 4 · F 11 · C 15 g')}</span></div>
+  <div class="dish-ctl"><span class="step">${I.minus}</span><span class="wv">${o.noMl ? '—' : '350'} <small>${L('мл', 'ml')}</small></span><span class="step">${I.plus}</span></div>
+  ${o.saved ? `<button class="savedrink done">${I.check}${L('В моих напитках', 'In my drinks')}</button>` : `<button class="savedrink">${I.bookmark}${L('Сохранить в мои напитки', 'Save to my drinks')}</button>`}</div>`;
+const review = (o = {}) => `<div class="nav"><span class="txt">${L('Отмена', 'Cancel')}</span><span class="nav__t">${L('Обед', 'Lunch')}</span><span style="width:var(--tap-min)"></span></div>
+  <div class="escroll"><div class="photo">${img('coco', L('Фото обеда', 'Lunch photo'))}</div>
+  <div class="totals"><b>${n(750)}</b><span>${L('ккал · Б 31 · Ж 39 · У 59 г', 'kcal · P 31 · F 39 · C 59 g')}</span></div>
+  <div class="dishes">${dishFood()}${dishDrink(o)}</div>
+  <p class="muted">${L('Бургер запишем в обед. Кокосовый латте — в «Напитки»: объём пойдёт в воду, калории — в день.', 'The burger goes to Lunch. The coconut latte goes to Drinks: the volume counts as water, the calories count towards the day.')}</p></div>
+  <div class="bottom"><button class="btn btn--primary btn--wide">${L('Сохранить', 'Save')}</button></div>`;
+
+/* ---- B. save-to-my-drinks sheet / own drink sheet ---- */
+const photoBlock = (o = {}) => {
+  const off = o.offline ? ' disabled' : '';
+  if (o.photo) return `<div class="dp"><span class="pic">${img(o.photo, L('Фото напитка', 'Drink photo'))}</span><div class="dp__acts">
+    <button class="btn btn--sm btn--plain"${off}>${I.camera}${L('Заменить фото', 'Change photo')}</button><button class="btn btn--sm btn--plain btn--danger"${off}>${I.trash}${L('Убрать фото', 'Remove photo')}</button>
+    ${o.fromShot ? `<p class="msg">${L('Кадр с экрана проверки', 'The shot from the review screen')}</p>` : ''}</div></div>`;
+  return `<div class="dp"><span class="pic">${ILLO('drinks')}</span><div class="dp__acts">
+    <button class="btn btn--sm btn--plain"${off}>${I.camera}${L('Добавить фото', 'Add photo')}</button><p class="msg">${L('Без фото покажем картинку.', 'Without a photo we show a picture.')}</p></div></div>`;
+};
+const macroField = (lbl, v, c, o = {}) => `<div class="field"><span class="field__l">${c ? `<i style="background:var(--color-${c})"></i>` : ''}${lbl}</span><span class="input${o.locked ? ' locked' : ''}"><span class="${v === '' ? 'ph' : 'v'}">${v === '' ? '—' : v}</span></span></div>`;
+const drinkForm = (o = {}) => {
+  const lock = o.offline || o.noMl;
+  const vals = o.noMl ? ['', '', '', ''] : o.manual ? ['42', '0.8', '1', '9'] : o.fw ? ['55', '2.7', '3', '4.1'] : ['60', '1.1', '3.1', '4.3'];
+  if (lang === 'ru') for (let i = 1; i < 4; i++) vals[i] = vals[i].replace('.', ',');
+  return `<div class="field"><span class="field__l">${L('Название', 'Name')}</span><span class="input${o.offline ? ' locked' : ''}"><span class="v">${o.manual ? L('Морс', 'Berry drink') : o.fw ? DR.fw.n : L('Кокосовый латте', 'Coconut latte')}</span></span></div>
+  <div class="field"><span class="field__l">${L('Объём по умолчанию', 'Default amount')}</span><span class="input${o.noMl ? ' focus' : ''}${o.offline ? ' locked' : ''}"><span class="${o.noMl ? 'ph' : 'v'}">${o.noMl ? '' : o.manual ? '250' : o.fw ? '300' : '350'}</span><span class="u">${L('мл', 'ml')}</span></span>
+    ${o.noMl ? `<p class="msg msg--water">${I.info}${L('Объём не распознали. Сколько обычно в стакане? Из него посчитаем ккал на 100 мл.', 'We couldn’t read the amount. How much is a usual glass? We’ll work out kcal per 100 ml from it.')}</p>` : `<p class="msg">${L('Столько отметит касание плитки.', 'A tap on the tile logs this much.')}</p>`}</div>
+  <div class="field"><span class="field__l">${L('На 100 мл', 'Per 100 ml')}</span><div class="grid4">${macroField(L('Калории', 'Calories'), vals[0], null, { locked: lock })}${macroField(L('Белки', 'Protein'), vals[1], 'protein', { locked: lock })}${macroField(L('Жиры', 'Fat'), vals[2], 'fat', { locked: lock })}${macroField(L('Углев.', 'Carbs'), vals[3], 'carbs', { locked: lock })}</div>
+    ${o.fromShot && !o.noMl ? `<div class="src">${I.sparkle}<span>${L(`Посчитали из распознанного: ${kc(210)} на ${ml(350)}. Можно поправить.`, `Worked out from the recognised drink: ${kc(210)} in ${ml(350)}. You can change it.`)}</span></div>` : ''}</div>`;
+};
+const sheetHead = t => `<div class="sheet__grab"></div><div class="sheet__h"><h2 class="sheet__t">${t}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>`;
+const saveSheet = (o = {}) => `<div class="dim"></div><div class="sheet" role="dialog" aria-label="${L('В мои напитки', 'To my drinks')}">${sheetHead(L('В мои напитки', 'To my drinks'))}
+  ${o.offline ? offbar(OFFLINE) : ''}${photoBlock({ photo: 'coco', fromShot: true, offline: o.offline })}${drinkForm({ fromShot: true, noMl: o.noMl, offline: o.offline })}
+  <div class="sheet__foot"><button class="btn btn--primary btn--wide"${o.offline ? ' disabled' : ''}>${L('Сохранить', 'Save')}</button></div>${o.noMl ? `<div class="kbd">${L('цифровая клавиатура', 'number pad')}</div>` : ''}</div>`;
+const ownSheet = (o = {}) => `<div class="dim"></div><div class="sheet" role="dialog" aria-label="${L('Напиток', 'Drink')}">${sheetHead(L('Напиток', 'Drink'))}
+  ${o.offline ? offbar(OFFLINE) : ''}${photoBlock({ photo: o.photo, offline: o.offline })}${drinkForm({ manual: !o.photo, fw: o.photo === 'fw', offline: o.offline })}
+  <div class="sheet__foot"><button class="btn btn--primary btn--wide"${o.offline ? ' disabled' : ''}>${L('Сохранить', 'Save')}</button><button class="btn btn--plain btn--danger btn--wide"${o.offline ? ' disabled' : ''}>${L('Удалить напиток', 'Delete drink')}</button></div></div>`;
+const photoMenu = (hasPhoto) => `<div class="actsheet" role="menu"><div class="grp"><div class="it">${I.camera}${L('Снять фото', 'Take photo')}</div><div class="it">${I.image}${L('Выбрать из галереи', 'Choose from library')}</div>${hasPhoto ? `<div class="it danger">${I.trash}${L('Убрать фото', 'Remove photo')}</div>` : ''}</div><div class="grp"><div class="it cancel">${L('Отмена', 'Cancel')}</div></div></div>`;
+
+/* ---- C. «Water today» sheet ---- */
+const wlRow = (p, name, sub, o = {}) => `<div class="wl-row"><span class="pic">${p}</span><div class="m"><span>${name}</span><small>${sub}</small>${o.act || ''}</div><button class="ibtn del" aria-label="${L('Удалить', 'Delete')}: ${name}">${I.trash}</button></div>`;
+const daySheet = (o = {}) => `<div class="dim"></div><div class="sheet" role="dialog">${sheetHead(L('Вода за сегодня', 'Water today'))}
+  <p style="margin:0;font:600 var(--text-title-size)/1 var(--font-sans)" class="num">${n(1300)} <small style="font-size:var(--text-subhead-size);font-weight:400;color:var(--color-text-secondary)">${L('из 2 л · 375 ккал', 'of 2 l · 375 kcal')}</small></p>
+  <div class="wl">${wlRow(img('coco'), L('Кокосовый латте', 'Coconut latte'), `${I.camera}<span class="sr">${L('с фото', 'from a photo')}</span>13:10 · ${ml(350)} · ${kc(210)}`,
+    { act: o.saved ? `<button class="savedrink done">${I.check}${L('В моих напитках', 'In my drinks')}</button>` : `<button class="savedrink">${I.bookmark}${L('Сохранить в мои напитки', 'Save to my drinks')}</button>` })}
+  ${wlRow(img('fw'), L('Мой флэт уайт', 'My flat white'), `09:40 · ${ml(300)} · ${kc(165)}`)}
+  ${wlRow(ILLO('drinks-water'), L('Вода', 'Water'), `08:15 · ${ml(400)}`)}
+  ${wlRow(ILLO('drinks-water'), L('Вода', 'Water'), `07:30 · ${ml(250)}`)}</div>
+  <p class="muted">${L('Ошиблись объёмом — удалите отметку и отметьте заново.', 'Wrong amount? Delete the entry and log it again.')}</p></div>`;
+
+/* ---- D. long-press menu ---- */
+const ctx = (d, fav, top, left) => {
+  const D = DR[d], vols = D.recipe ? [[L('½ порции', '½ serving'), 175], [L('1 порция', '1 serving'), 350], [L('2 порции', '2 servings'), 700]] : [[null, 200], [null, D.def], [null, 500]];
+  return `<div class="ctx" role="menu" style="top:${top}px;left:${left}px"><div class="ch">${D.n} · ${L(`${D.k} ккал на 100 мл`, `${D.k} kcal per 100 ml`)}${D.recipe ? `<br>${L('Рецепт из Кухни', 'Recipe from Kitchen')}` : ''}</div>
+  ${vols.map(([t, v]) => `<div class="ci" role="menuitem">${t ? `${t}<span class="k">${ml(v)}</span>` : `${ml(v)}${v === D.def ? `<span class="k">${I.check}</span>` : ''}`}</div>`).join('')}
+  <div class="ci" role="menuitem">${L('Другой объём…', 'Other amount…')}</div><div class="gap"></div>
+  <div class="ci fav" role="menuitem">${fav ? L('Убрать из избранного', 'Remove from favorites') : L('В избранное', 'Add to favorites')}${fav ? I.starOff : I.star}</div>
+  <div class="ci" role="menuitem">${D.recipe ? L('Открыть рецепт', 'Open recipe') : D.own ? L('Изменить напиток', 'Edit drink') : L('Скрыть из ряда', 'Hide from the row')}</div></div>`;
+};
+const today = (extra = '', o = {}) => `<div class="scroll">${todayHead()}${remain()}${waterCard(o)}${extra}</div>${tabbar()}`;
+const hint = () => `<div class="banner" role="region" aria-label="${L('Подсказка', 'Tip')}"><span class="thumb">${img('coco')}</span><div class="banner__m"><b>${L('Сохранить в мои напитки?', 'Save to my drinks?')}</b>
+  <span>${L('Кокосовый латте — уже 3 раза с фото. В ряду его можно будет отметить одним касанием.', 'Coconut latte, from a photo 3 times now. In the row you can log it with one tap.')}</span>
+  <div class="banner__acts"><button class="btn btn--sm">${L('Сохранить', 'Save')}</button></div></div><button class="ibtn" aria-label="${L('Закрыть подсказку', 'Dismiss tip')}">${I.x}</button></div>`;
+
+/* ---- E. recipe ---- */
+const ings = drink => [[L('Молоко 1,5 %', 'Milk 1.5%'), drink ? ml(400) : ml(400), 188], [L('Протеин ваниль', 'Vanilla protein'), `60${NB}${L('г', 'g')}`, 228], [L('Банан', 'Banana'), `120${NB}${L('г', 'g')}`, 107], [L('Овсяные хлопья', 'Rolled oats'), `25${NB}${L('г', 'g')}`, 88], [L('Лёд', 'Ice'), `100${NB}${L('г', 'g')}`, 0]];
+const recipe = (o = {}) => {
+  const isDrink = !!o.drink, u = isDrink ? L('мл', 'ml') : L('г', 'g');
+  return `<div class="rscroll"><div class="hero">${img('shake', L('Фото рецепта', 'Recipe photo'))}<span class="back">${I.left}</span></div>
+  <h1 class="rtitle">${L('Протеиновый коктейль', 'Protein shake')}</h1>
+  <div class="facts"><span><b>${n(611)}</b>${L('ккал всего', 'kcal total')}</span><span><b>87</b>${isDrink ? L('ккал / 100 мл', 'kcal / 100 ml') : L('ккал / 100 г', 'kcal / 100 g')}</span><span><b>2</b>${L('порции', 'servings')}</span></div>
+  ${o.ask ? `<div class="ask" role="region"><b>${L('Это напиток?', 'Is this a drink?')}</b><span>${L('Молоко — в мл. Если отметить, порция пойдёт в воду, а вес и порции — в мл.', 'The milk is in ml. Mark it, and a serving counts as water, with the yield and servings in ml.')}</span>
+    <div class="ask__acts"><button class="btn btn--sm">${L('Да, это напиток', 'Yes, it’s a drink')}</button><button class="btn btn--sm" style="color:var(--color-text-secondary)">${L('Нет', 'No')}</button></div></div>` : ''}
+  <div class="sw"><div class="sw__m"><span>${L('Это напиток', 'It’s a drink')}</span><small>${isDrink ? L('Вес и порции — в мл. Порция идёт в воду, калории — в день.', 'Yield and servings in ml. A serving counts as water; the calories count towards the day.') : L('Для коктейлей, смузи и морсов: порция пойдёт в воду.', 'For shakes, smoothies and fruit drinks: a serving counts as water.')}</small></div><span class="switch${isDrink ? '' : ' switch--off'}" role="switch" aria-checked="${isDrink}"></span></div>
+  <h2 class="sec-l">${L('Выход', 'Yield')}</h2>
+  <div class="list"><div class="lrow hl"><span>${L('Вес готового', 'Cooked weight')}</span><span>${isDrink ? '' : ''}${n(700)}${NB}${u}</span></div><div class="lrow"><span>${L('Порции', 'Servings')}</span><span>2 · ${n(350)}${NB}${u}</span></div></div>
+  <h2 class="sec-l">${L('Ингредиенты', 'Ingredients')}</h2>
+  <div class="list">${ings(isDrink).slice(0, 3).map(([a, b, k]) => `<div class="lrow"><span>${a}</span><span>${b} · ${k}</span></div>`).join('')}</div></div>
+  <div class="bottom"><button class="btn btn--primary btn--wide">${L('Записать порцию', 'Log a serving')}</button></div>`;
+};
+const portionSheet = (o = {}) => `<div class="dim"></div><div class="sheet" role="dialog">${sheetHead(L('Протеиновый коктейль', 'Protein shake'))}
+  <div class="seg" role="radiogroup" aria-label="${L('Сколько', 'How much')}"><span class="on">${L('Порции', 'Servings')}</span><span>${L('Миллилитры', 'Millilitres')}</span></div>
+  <div class="stepper"><span class="step" aria-label="${L('Меньше на ½ порции', 'Half a serving less')}">${I.minus}</span><span class="val"><b>1</b><small>${L('порция', 'serving')} · ${ml(350)}</small></span><span class="step" aria-label="${L('Больше на ½ порции', 'Half a serving more')}">${I.plus}</span></div>
+  <div class="result"><span>${L('Б 24 · Ж 6 · У 40 г', 'P 24 · F 6 · C 40 g')}</span><b>${kc(306)}</b></div>
+  ${o.waterOff ? `<p class="msg">${I.info}${L('Модуль воды выключен — запишем порцию в приём пищи.', 'Water tracking is off, so the serving goes to a meal.')}</p>` : `<p class="msg msg--water">${I.drop}${L(`${ml(350)} пойдёт в воду, ${kc(306)} — в «Напитки» за день.`, `${ml(350)} counts as water, ${kc(306)} go to the day’s Drinks.`)}</p>`}
+  <div class="sheet__foot"><button class="btn btn--primary btn--wide">${o.waterOff ? L('Записать в перекус', 'Log to Snack') : L('Записать в напитки', 'Log to Drinks')}</button><span class="muted" style="text-align:center">${L('Сегодня, 10:40', 'Today, 10:40')}</span></div></div>`;
+
+/* ---- page ---- */
+const doc = document.getElementById('doc');
+let secN = 0;
+const sec = (h, lead, frames) => `<section id="s${++secN}"><h2 class="doc-h2">${h}</h2><p class="doc-lead">${lead}</p><div class="frames">${frames}</div></section>`;
+const toast = t => `<div class="toast" role="status">${I.check}<span>${t}</span><button class="btn btn--sm">${L('Отменить', 'Undo')}</button></div>`;
+const render = () => {
+  document.documentElement.lang = lang;
+  doc.innerHTML = `<h1 class="doc-h1">OCT-627 · ${L('Свой напиток с фото, рецепт-напиток и избранное в ряду воды', 'Own drink with a photo, drink recipe and favorites in the drinks row')}</h1>
+  <p class="doc-lead">${L('Макеты по «Продукт OCT-595». Основа — карточка воды и форма напитка (OCT-147), экран проверки (OCT-16), рецепт и лист порции (OCT-160). Новые элементы: строка «Сохранить в мои напитки», блок фото в форме напитка, звёздочка на плитке, подсказка под карточкой, переключатель «Это напиток». Новых токенов нет.', 'Mockups for the OCT-595 product spec. Built on the water card and drink form (OCT-147), the review screen (OCT-16), the recipe and the portion sheet (OCT-160). New parts: the “Save to my drinks” row, a photo block in the drink form, a star on the tile, a tip under the card, the “It’s a drink” switch. No new tokens.')}</p>
+  ${sec(L('1 · Свой напиток из фото — экран проверки (AC-1.1, AC-1.2, E-1, E-2)', '1 · Own drink from a photo, review screen (AC-1.1, AC-1.2, E-1, E-2)'),
+    L('У позиции с чипом «Напиток» (модуль воды включён) — текстовая кнопка «Сохранить в мои напитки» под строкой. Она открывает лист, заполненный из распознанного. Еду на том же фото запишем в приём пищи, напиток — в «Напитки».', 'A row with the Drink chip (water tracking on) gets a “Save to my drinks” text button under it. It opens a sheet filled in from the recognition. Food in the same photo goes to the meal; the drink goes to Drinks.'),
+    phone(review(), `<b>1a · ${L('Проверка', 'Review')}.</b> ${L('Бургер — еда, кокосовый латте — напиток. Кнопка видна только у напитков и только при включённом модуле воды. Высота кнопки 44.', 'Burger is food, the coconut latte is a drink. The button shows only on drinks and only with water tracking on. Height 44.')}`) +
+    phone(review() + saveSheet(), `<b>1b · ${L('Лист «В мои напитки»', 'To my drinks sheet')}.</b> ${L('Миниатюра — кадр с проверки, ккал и БЖУ на 100 мл = распознанное ÷ мл × 100, объём по умолчанию = распознанный. Всё можно поправить. Сохранить → строка меняется на «В моих напитках», напиток встаёт в ряд воды.', 'The thumbnail is the review shot, kcal and macros per 100 ml = recognised ÷ ml × 100, the default amount = the recognised one. All editable. Save → the row turns into “In my drinks” and the drink joins the water row.')}`) +
+    phone(review({ noMl: true }) + saveSheet({ noMl: true }), `<b>1c · E-2: ${L('объём не распознан', 'no amount recognised')}.</b> ${L('Поле объёма в фокусе, клавиатура открыта, значения на 100 мл ждут объём. «Сохранить» остаётся активной: при пустом поле снова ставим в него фокус.', 'The amount field is focused with the keyboard open; per-100 ml values wait for the amount. Save stays enabled: with the field empty, tapping it just refocuses the field.')}`) +
+    phone(review({ saved: true }) + `<div class="toast" role="status" style="bottom:calc(var(--space-16, 96px))">${I.check}<span>${L('Сохранили в мои напитки', 'Saved to my drinks')}</span></div>`, `<b>1d · ${L('После сохранения', 'After saving')}.</b> ${L('Тост 4 с, строка «В моих напитках» без действия. Сама отметка создаётся кнопкой «Сохранить» внизу, как раньше.', 'A 4 s toast; the row reads “In my drinks” and does nothing. The entry itself is still created by the Save button at the bottom.')}`))}
+
+  ${sec(L('2 · Лист «Вода за сегодня» (AC-1.1)', '2 · Water today sheet (AC-1.1)'),
+    L('У отметки, сделанной с фото и ещё не сохранённой, — то же действие под подписью. У отметок из ряда его нет.', 'An entry from a photo that isn’t saved yet gets the same action under its subtitle. Entries from the row don’t.'),
+    phone(today() + daySheet(), `<b>2a · ${L('Отметка с фото', 'Entry from a photo')}.</b> ${L('Значок камеры в подписи — «с фото». Касание открывает лист 1b с кадром этой отметки.', 'The camera mark in the subtitle means “from a photo”. A tap opens sheet 1b with this entry’s shot.')}`) +
+    phone(today() + daySheet({ saved: true }), `<b>2b · ${L('Уже сохранён', 'Already saved')}.</b> ${L('Сохранили — строка «В моих напитках». Прошлая отметка не меняется (снимок ккал).', 'Once saved, the row reads “In my drinks”. The past entry stays as it was (kcal snapshot).')}`))}
+
+  ${sec(L('3 · Лист своего напитка: фото (AC-1.3, AC-1.6)', '3 · Own drink sheet: the photo (AC-1.3, AC-1.6)'),
+    L('Блок фото — над названием, вместо выбора иллюстрации. Круг 88 как плитка ряда в крупном виде. Фото необязательно; без него — иллюстрация напитка.', 'The photo block sits above the name, in place of the illustration picker. An 88 circle, a larger version of the row tile. The photo is optional; without one, the drink illustration shows.'),
+    phone(today() + ownSheet({ photo: 'fw' }), `<b>3a · ${L('С фото', 'With a photo')}.</b> ${L('«Заменить фото» → меню 3c, «Убрать фото» — сразу, с тостом «Фото убрали · Отменить».', '“Change photo” → menu 3c; “Remove photo” acts at once, with a “Photo removed · Undo” toast.')}`) +
+    phone(today() + ownSheet({}), `<b>3b · ${L('Без фото (создан вручную)', 'No photo (made by hand)')}.</b> ${L('Иллюстрация и «Добавить фото».', 'An illustration and “Add photo”.')}`) +
+    phone(today() + ownSheet({ photo: 'fw' }) + `<div class="dim" style="z-index:5"></div>` + photoMenu(true), `<b>3c · ${L('Откуда фото', 'Photo source')}.</b> ${L('Системное меню: камера, галерея, убрать (только если фото есть). Кадр обрезаем по кругу по центру.', 'A system menu: camera, library, remove (only when there is a photo). The shot is cropped to a centred circle.')}`) +
+    phone(today() + ownSheet({ photo: 'fw', offline: true }), `<b>3d · ${L('Без сети', 'Offline')}.</b> ${L('Плашка сверху, поля и кнопки фото неактивны, «Сохранить» и «Удалить» тоже. Отмечать напиток из ряда без сети можно.', 'A banner on top; the fields, photo buttons, Save and Delete are disabled. Logging the drink from the row still works offline.')}`) +
+    phone(review() + saveSheet({ offline: true }), `<b>3e · ${L('Без сети: создать', 'Offline: create')}.</b> ${L('Тот же лист 1b: создание тоже только онлайн. Кнопка «Сохранить в мои напитки» при этом видна — открывает лист с объяснением.', 'The same sheet 1b: creating is online only too. “Save to my drinks” stays visible and opens the sheet with the explanation.')}`))}
+
+  ${sec(L('4 · Ряд быстрого доступа и избранное (AC-1.4, AC-2.4, AC-3.1, AC-3.2)', '4 · Drinks row and favorites (AC-1.4, AC-2.4, AC-3.1, AC-3.2)'),
+    L('Порядок: вода → избранные (по времени добавления в избранное) → остальные по частоте за 30 дней → «Свой». Плитка с фото — фото в круге вместо иллюстрации; рецепт — фото рецепта. Звёздочка — значок слева сверху, зеркально плюсу.', 'Order: water → favorites (in the order they were starred) → the rest by frequency over 30 days → Own. A photo tile shows the photo in the circle instead of the illustration; a recipe shows its photo. The star is a badge at top left, mirroring the plus.'),
+    phone(today(), `<b>4a · ${L('Ряд', 'The row')}.</b> ${L('Вода · ★ Мой флэт уайт · ★ Протеиновый коктейль (рецепт) · Кофе с молоком · Чай · Кокосовый латте · … · Свой. VoiceOver: «Мой флэт уайт, в избранном. Добавить 300 мл».', 'Water · ★ My flat white · ★ Protein shake (recipe) · Coffee with milk · Tea · Coconut latte · … · Own. VoiceOver: “My flat white, favorite. Add 300 ml”.')}`) +
+    phone(today(`<div class="dim" style="z-index:5;backdrop-filter:blur(6px)"></div>` + ctx('coco', false, 470, 120), { lift: 'coco', row: [['water'], ['fw', true], ['shake', true], ['coco']] }), `<b>4b · ${L('Удержание: «В избранное»', 'Hold: Add to favorites')}.</b> ${L('То же меню объёма (OCT-147) + пункт со звёздочкой. У своего напитка — «Изменить напиток», у встроенного — «Скрыть из ряда».', 'The same amount menu (OCT-147) plus a star item. An own drink gets “Edit drink”, a built-in one gets “Hide from the row”.')}`) +
+    phone(today(`<div class="dim" style="z-index:5;backdrop-filter:blur(6px)"></div>` + ctx('shake', true, 470, 60), { lift: 'shake' }), `<b>4c · ${L('Рецепт в избранном', 'A starred recipe')}.</b> ${L('Объём — порциями. Касание плитки = 1 порция (без порций — последний объём, иначе 250 мл). «Открыть рецепт» вместо правки.', 'Amounts in servings. A tap = 1 serving (no servings: the last amount, else 250 ml). “Open recipe” instead of edit.')}`) +
+    phone(today(toast(L(`+${ml(350)} · Протеиновый коктейль · ${kc(306)}`, `+${ml(350)} · Protein shake · ${kc(306)}`)), { ml: 1300 }), `<b>4d · ${L('Касание рецепта', 'Tap on a recipe')}.</b> ${L('Обычный тост отметки с ккал. Стакан наполняется, ккал уходят в «Напитки» дня.', 'The usual entry toast with kcal. The glass fills; the kcal go to the day’s Drinks.')}`))}
+
+  ${sec(L('5 · Подсказка под карточкой воды (AC-3.3)', '5 · Tip under the water card (AC-3.3)'),
+    L('Один раз, когда несохранённый напиток записан с фото 3 раза за 30 дней. «Сохранить» → лист 1b с последним кадром. Крестик — больше не показываем для этого напитка.', 'Shown once, when an unsaved drink was logged from a photo 3 times in 30 days. Save → sheet 1b with the latest shot. The cross hides it for this drink for good.'),
+    phone(today(hint(), { row: [['water'], ['fw', true], ['shake', true], ['latte'], ['tea'], ['juice']] }), `<b>5a · ${L('Подсказка', 'The tip')}.</b> ${L('Плашка accent-soft с миниатюрой. Не модальная, ряд и карточка работают как обычно.', 'An accent-soft banner with a thumbnail. Not modal; the row and card work as usual.')}`))}
+
+  ${sec(L('6 · Рецепт-напиток (AC-2.1, AC-2.2, AC-2.3, AC-2.6)', '6 · Drink recipe (AC-2.1, AC-2.2, AC-2.3, AC-2.6)'),
+    L('Переключатель «Это напиток» — в рецепте под фактами. Включён: вес готового и порции в мл, ккал на 100 мл. «Записать порцию» при включённом модуле воды записывает отметку напитка.', 'The “It’s a drink” switch sits in the recipe under the facts. On: yield and servings in ml, kcal per 100 ml. With water tracking on, “Log a serving” creates a drink entry.'),
+    phone(recipe({ ask: true }), `<b>6a · ${L('Предложение (AC-2.6)', 'Suggestion (AC-2.6)')}.</b> ${L('Есть ингредиент в мл, переключатель выключен — тихая плашка над ним. «Да» включает переключатель, «Нет» прячет плашку для этого рецепта. Сам не включаем.', 'An ingredient is in ml and the switch is off: a quiet banner above it. Yes turns the switch on; No hides the banner for this recipe. We never switch it on ourselves.')}`) +
+    phone(recipe({ drink: true }), `<b>6b · ${L('Напиток включён', 'Drink on')}.</b> ${L('Выход 700 мл, 2 порции по 350 мл, 87 ккал / 100 мл. Переключатель есть и при выключенном модуле воды (E-4).', 'Yield 700 ml, 2 servings of 350 ml, 87 kcal / 100 ml. The switch is there even with water tracking off (E-4).')}`) +
+    phone(recipe({ drink: true }) + portionSheet(), `<b>6c · ${L('«Записать порцию»', 'Log a serving')}.</b> ${L('Лист порции OCT-160: порции или мл; вместо выбора приёма — «Записать в напитки». Ниже 10 мл кнопка неактивна, выше 2000 мл — шаг упирается в 2000.', 'The OCT-160 portion sheet: servings or ml; instead of picking a meal, “Log to Drinks”. Below 10 ml the button is disabled; steps stop at 2000 ml.')}`) +
+    phone(recipe({ drink: true }) + portionSheet({ waterOff: true }), `<b>6d · ${L('Модуль воды выключен (AC-2.3)', 'Water tracking off (AC-2.3)')}.</b> ${L('Записываем приёмом пищи, как сейчас; строка-пояснение вместо «пойдёт в воду».', 'Logged as a meal, as today; a note line instead of “counts as water”.')}`))}
+
+  ${sec(L('7 · Десктоп ≥ 1024 px', '7 · Desktop ≥ 1024 px'),
+    L('Карточка воды в правой колонке «Сегодня». Удержание = правый клик или кнопка ⌄ при наведении (OCT-147). Листы — диалогом по центру; фото — файлом или перетаскиванием.', 'The water card sits in the right column of Today. Hold = right click or the ⌄ button on hover (OCT-147). Sheets become centred dialogs; a photo is a file or a drag-and-drop.'),
+    desk(`${todayHead()}<div class="desk__cols"><div style="display:grid;gap:var(--space-4)">${remain()}</div><div style="display:grid;gap:var(--space-4)">${waterCard({ hover: 'fw', row: [['water'], ['fw', true], ['shake', true], ['latte'], ['coco']] })}${hint()}</div></div>`,
+      `<b>7a · ${L('Сегодня', 'Today')}.</b> ${L('Ряд со звёздочками, наведение на плитку, подсказка под карточкой.', 'The row with stars, a hovered tile, the tip under the card.')}`) +
+    desk(`${todayHead()}<div class="desk__cols"><div>${remain()}</div><div>${waterCard({ row: [['water'], ['fw', true], ['shake', true], ['latte'], ['coco']] })}</div></div><div class="dim"></div>
+      <div class="dialog" role="dialog" style="width:440px">${sheetHead(L('Напиток', 'Drink')).replace('<div class="sheet__grab"></div>', '')}${photoBlock({ photo: 'fw' })}<div class="drop">${I.image}${L('Перетащите фото сюда или нажмите «Заменить фото»', 'Drop a photo here or click “Change photo”')}</div>${drinkForm({ fw: true })}
+      <div style="display:flex;justify-content:space-between"><button class="btn btn--danger">${L('Удалить напиток', 'Delete drink')}</button><button class="btn btn--primary">${L('Сохранить', 'Save')}</button></div></div>`,
+      `<b>7b · ${L('Диалог напитка', 'Drink dialog')}.</b> ${L('«Заменить фото» открывает выбор файла (JPEG, PNG, HEIC). Перетаскивание — на всю зону диалога.', '“Change photo” opens a file picker (JPEG, PNG, HEIC). Drag-and-drop works on the whole dialog.')}`))}
+
+  <h2 class="doc-h2">${L('8 · Тексты', '8 · Copy')}</h2>
+  <table class="copy"><thead><tr><th>key</th><th>RU</th><th>EN</th></tr></thead><tbody>${COPY.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
+};
+const COPY = [
+  ['water.save_drink', 'Сохранить в мои напитки', 'Save to my drinks'],
+  ['water.saved_drink', 'В моих напитках', 'In my drinks'],
+  ['water.saved_drink_toast', 'Сохранили в мои напитки', 'Saved to my drinks'],
+  ['water.from_photo', 'с фото', 'from a photo'],
+  ['drink_form.from_shot', 'В мои напитки', 'To my drinks'],
+  ['drink_form.default_amount', 'Объём по умолчанию', 'Default amount'],
+  ['drink_form.default_amount_note', 'Столько отметит касание плитки.', 'A tap on the tile logs this much.'],
+  ['drink_form.no_amount', 'Объём не распознали. Сколько обычно в стакане? Из него посчитаем ккал на 100 мл.', 'We couldn’t read the amount. How much is a usual glass? We’ll work out kcal per 100 ml from it.'],
+  ['drink_form.recognised', 'Посчитали из распознанного: {kcal} ккал на {ml} мл. Можно поправить.', 'Worked out from the recognised drink: {kcal} kcal in {ml} ml. You can change it.'],
+  ['drink_form.shot_note', 'Кадр с экрана проверки', 'The shot from the review screen'],
+  ['drink_form.photo_add', 'Добавить фото', 'Add photo'],
+  ['drink_form.photo_change', 'Заменить фото', 'Change photo'],
+  ['drink_form.photo_remove', 'Убрать фото', 'Remove photo'],
+  ['drink_form.photo_none', 'Без фото покажем картинку.', 'Without a photo we show a picture.'],
+  ['drink_form.photo_removed', 'Фото убрали', 'Photo removed'],
+  ['drink_form.photo_camera', 'Снять фото', 'Take photo'],
+  ['drink_form.photo_library', 'Выбрать из галереи', 'Choose from library'],
+  ['drink_form.photo_drop', 'Перетащите фото сюда или нажмите «Заменить фото»', 'Drop a photo here or click “Change photo”'],
+  ['drink_form.photo_error', 'Не удалось загрузить фото. Попробуйте ещё раз.', 'Couldn’t upload the photo. Try again.'],
+  ['drink_form.offline', '(есть) Без сети можно отмечать напитки, но не создавать и не менять их.', '(exists) Without a connection you can log drinks, but not create or change them.'],
+  ['water.fav_add', 'В избранное', 'Add to favorites'],
+  ['water.fav_remove', 'Убрать из избранного', 'Remove from favorites'],
+  ['water.fav_label', '{name}, в избранном', '{name}, favorite'],
+  ['water.recipe_label', '{name}, рецепт, одна порция', '{name}, recipe, one serving'],
+  ['water.recipe_menu', 'Рецепт из Кухни', 'Recipe from Kitchen'],
+  ['water.open_recipe', 'Открыть рецепт', 'Open recipe'],
+  ['water.hint', 'Коснитесь напитка — отметим объём. Подержите — выберите объём или «В избранное».', 'Tap a drink to log it. Hold to choose the amount or add it to favorites.'],
+  ['water.tip_title', 'Сохранить в мои напитки?', 'Save to my drinks?'],
+  ['water.tip_body', '{name} — уже 3 раза с фото. В ряду его можно будет отметить одним касанием.', '{name}, from a photo 3 times now. In the row you can log it with one tap.'],
+  ['water.tip_save / tip_close', 'Сохранить / Закрыть подсказку', 'Save / Dismiss tip'],
+  ['recipe.is_drink', 'Это напиток', 'It’s a drink'],
+  ['recipe.is_drink_off', 'Для коктейлей, смузи и морсов: порция пойдёт в воду.', 'For shakes, smoothies and fruit drinks: a serving counts as water.'],
+  ['recipe.is_drink_on', 'Вес и порции — в мл. Порция идёт в воду, калории — в день.', 'Yield and servings in ml. A serving counts as water; the calories count towards the day.'],
+  ['recipe.drink_ask', 'Это напиток? / {ingredient} — в мл. Если отметить, порция пойдёт в воду, а вес и порции — в мл.', 'Is this a drink? / The {ingredient} is in ml. Mark it, and a serving counts as water, with the yield and servings in ml.'],
+  ['recipe.drink_ask_yes / no', 'Да, это напиток / Нет', 'Yes, it’s a drink / No'],
+  ['portion.millilitres', 'Миллилитры', 'Millilitres'],
+  ['portion.log_drinks', 'Записать в напитки', 'Log to Drinks'],
+  ['portion.to_water', '{ml} мл пойдёт в воду, {kcal} ккал — в «Напитки» за день.', '{ml} ml counts as water, {kcal} kcal go to the day’s Drinks.'],
+  ['portion.water_off', 'Модуль воды выключен — запишем порцию в приём пищи.', 'Water tracking is off, so the serving goes to a meal.'],
+  ['review.drink_note', '{food} запишем в {meal}. {drink} — в «Напитки»: объём пойдёт в воду, калории — в день.', '{food} goes to {meal}. {drink} goes to Drinks: the volume counts as water, the calories count towards the day.'],
+];
+render();
+(async () => {
+  const s = await fetch('../oct-33/sprite.svg').then(r => r.ok ? r.text() : '').catch(() => '');
+  const box = document.createElement('div'); box.hidden = true; box.innerHTML = s; document.body.prepend(box);
+})();
+const addLang = () => {
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+};
+addLang(); window.addEventListener('load', addLang);
+</script></body></html>

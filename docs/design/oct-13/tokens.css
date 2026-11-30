@@ -53,6 +53,7 @@
   --dish-illo-size: 40px;       /* OCT-33: dish illustration in edit rows (hit area stays 44) */
   --illo-pick-size: 64px;       /* OCT-33: tile in the illustration picker grid */
   --recipe-hero-height: 200px;  /* OCT-160: recipe photo / illustration on the recipe screen (phone) */
+  --drink-tile-size: 56px;      /* OCT-147: round drink tile in the drinks row (hit area = tile + label) */
   --icon-size: 24px;  --icon-size-sm: 20px;  --icon-stroke: 1.75;
   --content-max-width: 560px;   /* phone-like column: auth, settings, tablet/narrow window */
   /* Desktop (window ≥ 1024px; CSS vars can't be used in @media — keep 1024 in one place in code):
@@ -94,6 +95,8 @@
   --color-accent-pressed: #0F653E;
   --color-on-accent: #FFFFFF;
   --color-accent-soft: #E5F5EC;
+  --color-water: #1A6AB2;      /* OCT-147: water (graphics & text, >= 4.5:1 on surface) */
+  --color-water-soft: #E8F2FB;
   --color-danger: #C0362C;
   --color-danger-soft: #FDEDEB;
   --color-on-danger: #FFFFFF;
@@ -140,6 +143,8 @@
     --color-accent-pressed: #4CC183;
     --color-on-accent: #06200F;
     --color-accent-soft: #16301F;
+    --color-water: #6DB6F2;
+    --color-water-soft: #13263A;
     --color-danger: #FF8A80;
     --color-danger-soft: #3A1916;
     --color-on-danger: #2A0906;
@@ -178,6 +183,8 @@
   --color-accent-pressed: #4CC183;
   --color-on-accent: #06200F;
   --color-accent-soft: #16301F;
+  --color-water: #6DB6F2;
+  --color-water-soft: #13263A;
   --color-danger: #FF8A80;
   --color-danger-soft: #3A1916;
   --color-on-danger: #2A0906;
