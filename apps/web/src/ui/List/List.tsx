@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { useRouter } from 'wouter';
 import { Switch } from '../Switch/Switch';
 import './List.css';
 
@@ -82,6 +83,7 @@ export function ListRow({
   current,
 }: RowProps) {
   const descriptionId = useId();
+  const router = useRouter();
   // A plain row whose value is a Switch: the whole row is its <label>, so a tap anywhere toggles it.
   const toggle =
     href === undefined &&
@@ -133,7 +135,12 @@ export function ListRow({
     row = (
       <a
         {...common}
-        href={href}
+        // App paths get the router base like wouter <Link>, so new-tab and copied links work under a base path.
+        href={
+          href.startsWith('/') && !href.startsWith('//')
+            ? router.hrefs(router.base + href, router)
+            : href
+        }
         onClick={(event) => {
           if (disabled) event.preventDefault();
           onClick?.(event);
