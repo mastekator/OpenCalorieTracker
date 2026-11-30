@@ -29,6 +29,7 @@ import {
 } from '../features/settings/IntegrationsScreen';
 import { ExportScreen } from '../features/settings/ExportScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
+import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
 import { WebhookScreen } from '../features/settings/WebhookScreen';
 import { WebhooksScreen } from '../features/settings/WebhooksScreen';
@@ -337,6 +338,11 @@ export function AppScreens() {
       <Route path={AI_SETTINGS_PATH}>
         <Screen wide title={t('settings.ai')} back={toSettings}>
           <AiScreen user={user} />
+        </Screen>
+      </Route>
+      <Route path={ABOUT_PATH}>
+        <Screen title={t('about.title')} back={toSettings}>
+          <AboutScreen />
         </Screen>
       </Route>
       <Route path={DRINKS_PATH}>
