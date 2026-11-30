@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { foodSchema, type FoodSearchResponse } from '@oct/shared';
+import {
+  foodSchema,
+  offSearchSchema,
+  type FoodSearchResponse,
+} from '@oct/shared';
 import { api } from './client';
 
 const responseSchema: z.ZodType<FoodSearchResponse> = z.object({
@@ -26,3 +30,9 @@ export const searchFoods = (q: string, offset: number, signal: AbortSignal) =>
     responseSchema,
     { signal },
   );
+
+/** Open Food Facts by name through the server (ADR-0042 §6): at most 5 products. */
+export const searchOff = (q: string, signal: AbortSignal) =>
+  api(`/api/foods/off?${new URLSearchParams({ q })}`, offSearchSchema, {
+    signal,
+  });

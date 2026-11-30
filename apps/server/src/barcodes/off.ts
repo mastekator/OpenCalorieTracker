@@ -2,7 +2,7 @@ import { LOCALES } from '@oct/shared';
 import { appVersion } from '../version.js';
 
 export const OFF_TIMEOUT_MS = 2500;
-const USER_AGENT = `OpenCalorieTracker/${appVersion} (+https://github.com/mastekator/OpenCalorieTracker)`;
+export const USER_AGENT = `OpenCalorieTracker/${appVersion} (+https://github.com/mastekator/OpenCalorieTracker)`;
 // Every interface language at once: the user's locale never leaves the server and one cached answer serves all.
 const FIELDS = [
   'product_name',

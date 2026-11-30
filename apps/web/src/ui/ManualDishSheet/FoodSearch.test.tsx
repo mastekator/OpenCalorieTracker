@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import type { FoodHit, FoodSearchResponse } from '@oct/shared';
+import type {
+  FoodHit,
+  FoodSearchResponse,
+  OffSearchResponse,
+  Product,
+} from '@oct/shared';
 import { ApiError } from '../../api/client';
 import type { HistoryDish } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ManualDishSheet } from './ManualDishSheet';
-import type { SearchFoods } from './FoodSearch';
+import type { SearchFoods, SearchOff } from './FoodSearch';
 
 beforeEach(() => {
   localStorage.clear();
@@ -47,12 +52,14 @@ async function setup({
   foods = vi.fn<SearchFoods>(async () => answer()),
   history = async () => [],
   lookup,
+  off,
   units = 'metric',
 }: {
   units?: 'metric' | 'us';
   foods?: SearchFoods;
   history?: (q: string) => Promise<HistoryDish[]>;
   lookup?: (code: string) => Promise<BarcodeResult>;
+  off?: SearchOff;
 } = {}) {
   const onAdd = vi.fn();
   await renderLoaded(
@@ -64,6 +71,7 @@ async function setup({
         foods={foods}
         history={history}
         lookup={lookup}
+        off={off}
       />
     </I18nProvider>,
   );
@@ -336,5 +344,98 @@ describe('Amount of a database food (OCT-602)', () => {
     cleanup();
     await pick(MILK, 'us');
     expect(screen.getByText(/cup · ≈/).textContent).toMatch(/fl oz/);
+  });
+});
+
+const BAR: Product = {
+  code: '4006381333931',
+  name: 'Buckwheat bar',
+  brand: 'Acme',
+  kcal100: 400,
+  protein100: 10,
+  fat100: 12,
+  carbs100: 60,
+  per: 'g',
+  servingG: null,
+  servingText: null,
+  packG: 50,
+  pieces: null,
+  last: null,
+};
+
+describe('Open Food Facts by name (OCT-603)', () => {
+  it('waits for 3 letters and a pause, shows the brand below the database, picks the barcode way', async () => {
+    const off = vi.fn<SearchOff>(async () => ({
+      products: [BAR],
+      off: 'found',
+    }));
+    const { onAdd, search } = await setup({
+      foods: async () => answer(food('1', 'Buckwheat, boiled')),
+      off,
+    });
+    search('bu');
+    search('buc');
+    await screen.findByText('Searching Open Food Facts…');
+    expect(off).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat bar/ }),
+    );
+    expect(off).toHaveBeenCalledTimes(1);
+    expect(off.mock.calls[0]![0]).toBe('buc');
+    expect(screen.queryByText('Searching Open Food Facts…')).toBeNull();
+    add();
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        barcode: BAR.code,
+        amount: { mode: 'pack', value: 1 },
+        product: BAR,
+      }),
+    );
+  });
+
+  it('down: the database and «Earlier» stay, the group turns into a note', async () => {
+    let reply!: (r: OffSearchResponse) => void;
+    const { search } = await setup({
+      foods: async () => answer(food('1', 'Buckwheat, boiled')),
+      history: async () => [BUCKWHEAT],
+      off: () => new Promise((r) => (reply = r)),
+    });
+    search('buckw');
+    await screen.findByRole('button', { name: /Buckwheat, boiled/ });
+    expect(
+      screen.getByRole('button', { name: /Buckwheat with chicken/ }),
+    ).toBeTruthy();
+    await screen.findByText('Searching Open Food Facts…');
+    await waitFor(() => expect(reply).toBeDefined());
+    reply({ products: [], off: 'down' });
+    await screen.findByText(/Open Food Facts isn’t answering/);
+    expect(screen.queryByText('Searching Open Food Facts…')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Buckwheat, boiled/ }),
+    ).toBeTruthy();
+  });
+
+  it('off or blocked for the user: no group and no note', async () => {
+    const { search } = await setup({
+      off: async () => ({ products: [], off: 'disabled' }),
+    });
+    search('kgpr');
+    await screen.findByRole('button', { name: 'Fill in manually' });
+    expect(screen.queryByText(/Open Food Facts/)).toBeNull();
+  });
+
+  it('an answer for an older text is dropped', async () => {
+    const pending: Record<string, (r: OffSearchResponse) => void> = {};
+    const off = vi.fn<SearchOff>((q) => new Promise((r) => (pending[q] = r)));
+    const { search } = await setup({ off });
+    search('apple');
+    await waitFor(() => expect(pending.apple).toBeDefined());
+    search('apples');
+    await waitFor(() => expect(pending.apples).toBeDefined());
+    expect(off.mock.calls[0]![1].aborted).toBe(true);
+    pending.apple!({ products: [BAR], off: 'found' });
+    pending.apples!({ products: [], off: 'found' });
+    await screen.findByRole('button', { name: 'Fill in manually' });
+    expect(screen.queryByRole('button', { name: /Buckwheat bar/ })).toBeNull();
   });
 });
