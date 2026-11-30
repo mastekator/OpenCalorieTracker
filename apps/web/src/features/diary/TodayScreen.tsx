@@ -68,6 +68,7 @@ import { periodDays } from '../week/period';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
+import { DEMO } from '../../demo/flag';
 import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
@@ -172,7 +173,8 @@ export function TodayView({
     const eaten = sumDay([...meals, ...drinks]);
     summary = (
       <>
-        <InstallHint />
+        {/* No install from the demo (AC-4.5). */}
+        {!DEMO && <InstallHint />}
         {norm === null && <NormInvite onSet={onSetNorm} />}
         <PendingConflicts />
         <RemainingCard

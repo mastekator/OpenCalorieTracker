@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { ChevronLeft, TriangleAlert } from 'lucide-react';
+import { useT } from '../../i18n';
+import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
+import './DemoBar.css';
+
+type Props = {
+  /** Inside the site's frame: no «Back», «Get your own» asks the site (ADR-0043 §5). */
+  framed: boolean;
+  /** No IndexedDB: the data lasts until the tab closes. */
+  noStore: boolean;
+  /** The site's page, with a trailing slash. */
+  siteUrl: string;
+  /** After the confirm. */
+  onReset: () => void;
+};
+
+/** The demo's top bar (design OCT-204, Demo states): away from the camera zone at the bottom. */
+export function DemoBar({ framed, noStore, siteUrl, onReset }: Props) {
+  const { t } = useT();
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <>
+      <header className="demo-bar" aria-label={t('demo.tag')}>
+        {!framed && (
+          <a
+            className="demo-bar__back"
+            href={siteUrl}
+            aria-label={t('demo.back')}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </a>
+        )}
+        <div className="demo-bar__txt">
+          <span className="demo-bar__tag">{t('demo.tag')}</span>
+          <span className="demo-bar__sub">{t('demo.sub')}</span>
+        </div>
+        <button
+          type="button"
+          className="demo-bar__btn"
+          onClick={() => setConfirm(true)}
+        >
+          {t('demo.reset')}
+        </button>
+        {framed ? (
+          <button
+            type="button"
+            className="demo-bar__btn demo-bar__btn--fill"
+            onClick={() =>
+              window.parent.postMessage(
+                { type: 'oct-demo:install' },
+                location.origin,
+              )
+            }
+          >
+            {t('demo.install')}
+          </button>
+        ) : (
+          <a
+            className="demo-bar__btn demo-bar__btn--fill"
+            href={`${siteUrl}#install`}
+          >
+            {t('demo.install')}
+          </a>
+        )}
+      </header>
+      {noStore && (
+        <div className="demo-bar__warn" role="status">
+          <TriangleAlert aria-hidden="true" />
+          <span>{t('demo.no_store')}</span>
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        title={t('demo.reset_title')}
+        body={t('demo.reset_body')}
+        confirmLabel={t('demo.reset')}
+        onConfirm={() => {
+          setConfirm(false);
+          onReset();
+        }}
+        onCancel={() => setConfirm(false)}
+      />
+    </>
+  );
+}

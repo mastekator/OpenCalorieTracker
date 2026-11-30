@@ -9,6 +9,7 @@ import {
   closeServer,
   DEMO_DATA_VERSION,
   demoApi,
+  noStore,
   resetDemo,
   SERVER_DB,
 } from './server';
@@ -349,5 +350,6 @@ describe('demo reset and data version (OCT-626)', () => {
     await sync(0);
     await put(`/api/weighings/${today}`, { weightKg: 70 });
     expect((await sync(0)).weighings).toEqual([{ date: today, weightKg: 70 }]);
+    expect(noStore).toBe(true);
   });
 });

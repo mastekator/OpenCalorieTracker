@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { ConfigResponse } from '@oct/shared';
 import { Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { openUserDb } from '../data/db';
+import { DEMO } from '../demo/flag';
 import { useDb, useStreaks } from '../data/DataContext';
 import { flush, patchSettings, pendingCount } from '../data/outbox';
 import { closeFreezeNotice, markSeen, type Streaks } from '../data/streaks';
@@ -97,6 +98,11 @@ import { safeNext } from './next';
 import { RegisterScreen, type RegisterKind } from './RegisterScreen';
 import { SetupScreen } from './SetupScreen';
 import { useSession } from './SessionContext';
+
+// The demo has no sign-in, own AI or server parts: their screens are not there (ADR-0043 §5).
+const DEMO_HIDDEN_SETTINGS =
+  /^\/settings\/(ai|passkeys|password|integrations|admin)(\/.*)?$/;
+const DEMO_HIDDEN_AUTH = /^\/(login|invite|recover|setup|register)(\/.*)?$/;
 
 /** A screen inside the app: navbar and a content column (wide on Today, Diary, Week). */
 function Screen({
@@ -212,6 +218,11 @@ export function AppScreens() {
   if (!user) return null;
   return (
     <Switch>
+      {DEMO && (
+        <Route path={DEMO_HIDDEN_SETTINGS}>
+          <Redirect to="/settings" replace />
+        </Route>
+      )}
       <Route path="/">
         <Screen wide large title={t('nav.today')}>
           <TodayScreen />
@@ -673,6 +684,11 @@ function SignedIn() {
 export function Routes() {
   return (
     <Switch>
+      {DEMO && (
+        <Route path={DEMO_HIDDEN_AUTH}>
+          <Redirect to="/" replace />
+        </Route>
+      )}
       <Route path="/login">
         {/* Only sign-in needs the config: the signed-in app must start offline (E-8.10). */}
         <Login />
