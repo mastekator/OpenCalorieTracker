@@ -8,6 +8,8 @@ type Props = {
   icon?: boolean;
   action?: boolean;
   long?: boolean;
+  /** «Open» and «Undo», as after a copy (OCT-592 4.4). */
+  two?: boolean;
   ms?: number;
 };
 
@@ -26,16 +28,25 @@ const check = (
 );
 
 // Shows on load; the button shows it again (it hides after 3 s).
-function Demo({ icon = false, action = false, long = false, ms }: Props) {
+function Demo({
+  icon = false,
+  action = false,
+  long = false,
+  two = false,
+  ms,
+}: Props) {
   const { t } = useT();
   const show = useToast();
   const toast = () =>
     show({
       text: long ? t('errors.ai_not_configured') : t('link_ready.copied'),
       icon: icon ? check : undefined,
-      action: action
-        ? { label: t('link_ready.share'), onClick: () => {} }
-        : undefined,
+      action: two
+        ? { label: t('copy.undo'), onClick: () => {} }
+        : action
+          ? { label: t('link_ready.share'), onClick: () => {} }
+          : undefined,
+      secondary: two ? { label: t('copy.open'), onClick: () => {} } : undefined,
       ms,
     });
   useEffect(toast, []);
@@ -80,5 +91,15 @@ export const Russian: Story = {
 };
 export const Desktop: Story = {
   args: { icon: true, action: true },
+  globals: { viewport: { value: 'desktop' } },
+};
+/** Two actions under the text (OCT-592 4.4). */
+export const TwoActions: Story = { args: { icon: true, two: true, ms: 5000 } };
+export const TwoActionsDark: Story = {
+  args: { icon: true, two: true, ms: 5000 },
+  globals: { theme: 'dark', locale: 'ru' },
+};
+export const TwoActionsDesktop: Story = {
+  args: { icon: true, two: true, ms: 5000 },
   globals: { viewport: { value: 'desktop' } },
 };

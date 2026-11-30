@@ -1,0 +1,137 @@
+.copy-meal {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.copy-meal p {
+  margin: 0;
+}
+
+/* What is copied: type · date, the dishes, kcal (OCT-592 4.2). */
+.copy-meal__what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.copy-meal__meal {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.copy-meal__meal small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-footnote-size);
+  color: var(--color-text-secondary);
+}
+
+.copy-meal__label {
+  padding-top: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.copy-meal__days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.copy-meal__day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-height: calc(var(--control-height-lg) + var(--space-2));
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: var(--text-headline-weight);
+  cursor: pointer;
+}
+
+.copy-meal__day-name::first-letter {
+  text-transform: uppercase;
+}
+
+.copy-meal__day small {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: normal;
+  color: var(--color-text-secondary);
+}
+
+.copy-meal__day svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-accent);
+}
+
+/* Chosen: a 2 px accent border, drawn inside so the tile doesn't grow. */
+.copy-meal__day[aria-pressed='true'],
+.copy-meal__day[data-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.copy-meal__day[aria-pressed='true'] small,
+.copy-meal__day[data-pressed='true'] small {
+  color: var(--color-accent);
+}
+
+.copy-meal__day:has(.copy-meal__input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.copy-meal__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.copy-meal__note {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.copy-meal__note svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.copy-meal__note--merge {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.copy-meal__note--merge svg {
+  color: var(--color-accent);
+}

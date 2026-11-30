@@ -15,6 +15,10 @@ export type ToastOptions = {
   /** 20px icon (Lucide), decorative. */
   icon?: ReactNode;
   action?: { label: string; onClick: () => void };
+  /** A second action left of `action`, e.g. «Open» before «Undo»; the two go on their own line. */
+  secondary?: { label: string; onClick: () => void };
+  /** For `useDismissToast()(key)`: hides this toast and no other. */
+  key?: string;
   /** How long it stays, TOAST_MS by default (5 s for «Undo», OCT-22 8.10). */
   ms?: number;
 };
@@ -26,6 +30,11 @@ const ToastContext = createContext<(toast: ToastOptions) => void>(() => {});
 /** `useToast()(options)`: one toast at a time, a new one replaces the old. Not for errors that need action. */
 export const useToast = () => useContext(ToastContext);
 
+const DismissContext = createContext<(key: string) => void>(() => {});
+
+/** `useDismissToast()(key)`: hides the toast shown with that `key`, if it is still up. */
+export const useDismissToast = () => useContext(DismissContext);
+
 /** Pause between moving the empty live region into a dialog and filling it: VoiceOver
  * misses a region that appears already filled, and one frame is not always enough. */
 export const ANNOUNCE_DELAY_MS = 100;
@@ -34,6 +43,8 @@ type Shown = ToastOptions & { id: number };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Shown | null>(null);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const [host, setHost] = useState<Element>(() => document.body);
   const hostRef = useRef(host);
   const seq = useRef(0);
@@ -82,6 +93,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [later, moveTo],
   );
 
+  const dismiss = useCallback(
+    (key: string) => {
+      if (toastRef.current?.key === key) hide();
+    },
+    [hide],
+  );
+
   useEffect(() => {
     const pending = timers.current;
     return () => pending.forEach(clearTimeout);
@@ -93,31 +111,43 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast, hide]);
 
+  const actionButton = (action: NonNullable<ToastOptions['action']>) => (
+    <button
+      type="button"
+      className="toast__action"
+      onClick={() => {
+        hide();
+        action.onClick();
+      }}
+    >
+      {action.label}
+    </button>
+  );
+
   return (
     <ToastContext value={show}>
-      {children}
+      <DismissContext value={dismiss}>{children}</DismissContext>
       {/* The live region stays mounted empty in its host (<body> or the top open dialog), so screen readers announce what appears in it. */}
       {createPortal(
         <div className="toast" role="status">
           {toast && (
-            <div key={toast.id} className="toast__inner">
+            <div
+              key={toast.id}
+              className={`toast__inner${toast.secondary ? ' toast__inner--two' : ''}`}
+            >
               {toast.icon && (
                 <span className="toast__icon" aria-hidden="true">
                   {toast.icon}
                 </span>
               )}
               <span className="toast__text">{toast.text}</span>
-              {toast.action && (
-                <button
-                  type="button"
-                  className="toast__action"
-                  onClick={() => {
-                    hide();
-                    toast.action?.onClick();
-                  }}
-                >
-                  {toast.action.label}
-                </button>
+              {toast.secondary ? (
+                <span className="toast__actions">
+                  {actionButton(toast.secondary)}
+                  {toast.action && actionButton(toast.action)}
+                </span>
+              ) : (
+                toast.action && actionButton(toast.action)
               )}
             </div>
           )}
