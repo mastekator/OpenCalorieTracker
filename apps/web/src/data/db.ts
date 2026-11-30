@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { DEMO } from '../demo/flag';
 import type {
   AccountSettings,
   AiStatus,
@@ -131,7 +132,9 @@ export type Choices = Record<string, IllustrationId>;
 
 export type Db = IDBPDatabase<OctDb>;
 
-export const dbName = (userId: number) => `oct-${userId}`;
+// The demo shares its origin with the real app: its own name, never the same base (ADR-0043 §4).
+export const dbName = (userId: number) =>
+  `${DEMO ? 'oct-demo-' : 'oct-'}${userId}`;
 
 /** The user's own database (ADR-0011 §2). */
 export function openUserDb(userId: number) {

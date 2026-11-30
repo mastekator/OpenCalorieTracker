@@ -45,7 +45,7 @@ describe('InstallHint', () => {
   });
 
   it('stays hidden after a reload within 30 days', async () => {
-    localStorage.setItem('install-hint-hidden-at', String(Date.now()));
+    localStorage.setItem('oct.installHintHiddenAt', String(Date.now()));
     renderHint('safari');
     await act(async () => {});
     expect(screen.queryByText('Add to your Home Screen')).toBe(null);

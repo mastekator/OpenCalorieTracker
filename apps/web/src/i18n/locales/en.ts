@@ -3220,5 +3220,6 @@ export const en = {
       'The file is from a newer version of the app. Update the server',
     internal: 'Something went wrong. Try again',
     network: 'Can’t reach the server. Check your connection',
+    demo_unavailable: 'Not available in the demo. Install your own copy',
   } satisfies Record<ClientErrorCode, string>,
 };

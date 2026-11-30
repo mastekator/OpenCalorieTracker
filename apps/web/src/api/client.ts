@@ -1,8 +1,12 @@
 import { API_VERSION, aiSourceSchema, type ErrorCode } from '@oct/shared';
 import type { z } from 'zod';
+import { DEMO } from '../demo/flag';
 
-/** Server codes plus `network`: the request never reached the server (client only). */
-export type ClientErrorCode = ErrorCode | 'network';
+/**
+ * Server codes plus client-only ones: `network` — the request never reached the server;
+ * `demo_unavailable` — the demo has no such route (ADR-0043 §3).
+ */
+export type ClientErrorCode = ErrorCode | 'network' | 'demo_unavailable';
 
 export class ApiError extends Error {
   constructor(
@@ -68,6 +72,10 @@ export async function api<T>(
   schema: z.ZodType<T>,
   { method = 'GET', body, signal }: Options = {},
 ): Promise<T> {
+  if (DEMO) {
+    const { demoApi } = await import('../demo/server');
+    return demoApi(path, schema, { method, body });
+  }
   let res: Response;
   try {
     res = await fetch(path, {
