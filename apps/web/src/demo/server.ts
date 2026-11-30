@@ -92,21 +92,23 @@ type ServerDb = IDBPDatabase<{
   photos: { key: string; value: { id: string; blob: Blob } };
 }>;
 
-/** No IndexedDB (a private window of some browsers): the same stores in memory, until a reload. */
-function memoryDb(): ServerDb {
-  const stores: Record<string, Map<unknown, unknown>> = {
-    meals: new Map(),
-    kv: new Map(),
-    photos: new Map(),
-  };
-  return {
-    get: async (store: string, key: unknown) => stores[store]!.get(key),
-    put: async (store: string, value: { id?: unknown }, key?: unknown) => {
-      stores[store]!.set(key ?? value.id, value);
-    },
-    getAll: async (store: string) => [...stores[store]!.values()],
-    close() {},
-  } as unknown as ServerDb;
+/** Set when this browser had no usable IndexedDB: the demo runs in memory until the tab closes. */
+export let noStore = false;
+
+/**
+ * No IndexedDB (a private window of some browsers): an in-memory one in its place, for the app's base
+ * too, not only the server's (ADR-0043 §5).
+ */
+async function memoryIdb() {
+  const fake: Record<string, unknown> = { ...(await import('fake-indexeddb')) };
+  delete fake.default;
+  for (const [name, value] of Object.entries(fake))
+    Object.defineProperty(globalThis, name, {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  noStore = true;
 }
 
 const openServer = () =>
@@ -142,7 +144,10 @@ const server = () =>
     const open = () =>
       Promise.resolve()
         .then(openServer)
-        .catch(() => memoryDb());
+        .catch(async () => {
+          await memoryIdb();
+          return openServer();
+        });
     let db = await open();
     const version = await get(db, 'version');
     if (version !== DEMO_DATA_VERSION && (await get(db, 'rev')) !== undefined) {

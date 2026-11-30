@@ -28,6 +28,14 @@ const preview: Preview = {
   parameters: {
     viewport: {
       options: {
+        phone360: {
+          name: 'Phone 360',
+          styles: { width: '360px', height: '780px' },
+        },
+        demoFrame: {
+          name: 'Demo frame 392 (site)',
+          styles: { width: '392px', height: '800px' },
+        },
         iphoneSE: {
           name: 'iPhone SE 375',
           styles: { width: '375px', height: '667px' },

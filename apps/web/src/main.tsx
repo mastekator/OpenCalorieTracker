@@ -15,17 +15,21 @@ listenInstallPrompt();
 // Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.
 const ready =
   import.meta.env.MODE === 'demo'
-    ? import('./demo/server').then((m) => m.startDemo())
-    : Promise.resolve();
+    ? Promise.all([
+        // A failed start still gets the bar: «Reset» is the way out.
+        import('./demo/server').then((m) => m.startDemo()).catch(() => {}),
+        import('./demo/DemoTop'),
+      ]).then(([, m]) => <m.DemoTop />)
+    : Promise.resolve(undefined);
 
 // A failed start still renders: the app shows its error states instead of a blank page.
 void ready
-  .catch(() => {})
-  .then(() =>
+  .catch(() => undefined)
+  .then((top) =>
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <ErrorBoundary root>
-          <App />
+          <App top={top} />
         </ErrorBoundary>
       </StrictMode>,
     ),
