@@ -19,12 +19,14 @@ const ready =
     : Promise.resolve();
 
 // A failed start still renders: the app shows its error states instead of a blank page.
-void ready.catch(() => {}).then(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <ErrorBoundary root>
-        <App />
-      </ErrorBoundary>
-    </StrictMode>,
-  ),
-);
+void ready
+  .catch(() => {})
+  .then(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <ErrorBoundary root>
+          <App />
+        </ErrorBoundary>
+      </StrictMode>,
+    ),
+  );
