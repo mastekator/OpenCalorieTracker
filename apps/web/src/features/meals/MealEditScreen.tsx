@@ -14,6 +14,7 @@ import {
   Calendar,
   Camera,
   ChefHat,
+  Copy,
   Clock,
   Droplet,
   Ellipsis,
@@ -118,7 +119,7 @@ import { RefineBar } from '../../ui/RefineBar/RefineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
-import { useToast } from '../../ui/Toast/Toast';
+import { useDismissToast, useToast } from '../../ui/Toast/Toast';
 import { PhotoViewer, ViewerMark } from '../../ui/PhotoViewer/PhotoViewer';
 import { unitOf } from '../../ui/weightUnits';
 import { diaryDay, localToday } from '../diary/day';
@@ -129,6 +130,7 @@ import { recipeFromMeal } from '../kitchen/recipeFromMeal';
 import type { TodayState } from '../diary/TodayScreen';
 import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
 import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
+import { CopyMeal, copyToastKey } from './CopyMeal';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
 import { showOffSuggest } from './offSuggest';
@@ -287,6 +289,8 @@ type Props = {
   recipes?: Recipe[];
   /** A saved meal: «⋯» → «Save as recipe» opens the editor with this draft (AC-6.2). */
   onRecipe?: (state: RecipeEditorState) => void;
+  /** A saved meal: «⋯» → «Copy to…» (OCT-592 4.1). */
+  onCopy?: () => void;
   /** Barcode lookup in the manual sheet (OCT-313 §3); none: no «Barcode» field. */
   onBarcode?: (code: string) => Promise<BarcodeResult>;
   /** Read from the photo without AI and not found: the manual sheet opens with it (OCT-313 3.4). */
@@ -334,6 +338,7 @@ export function MealEditScreen({
   recognition,
   recipes = [],
   onRecipe,
+  onCopy,
   onBarcode,
   photoBarcode,
   products,
@@ -1254,6 +1259,19 @@ export function MealEditScreen({
             >
               {t('meal.save_as_recipe')}
             </ListRow>
+            {onCopy && (
+              <ListRow
+                icon={<Copy />}
+                description={t('meal.copy_sub')}
+                chevron
+                onClick={() => {
+                  setMenu(false);
+                  onCopy();
+                }}
+              >
+                {t('meal.copy_to')}
+              </ListRow>
+            )}
           </List>
         </Sheet>
         {manual === 'demo' && (
@@ -2189,6 +2207,8 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
   const [recalc] = useState(() => recalcState());
   const recipes = useRecipes();
   const products = useProducts();
+  const [copying, setCopying] = useState(false);
+  const dismissToast = useDismissToast();
   // The local copy answers within a frame.
   if (meal === undefined || recipes === undefined) return null;
   if (!meal || undo.hidden.has(clientId)) return <Redirect to="/" replace />;
@@ -2201,64 +2221,72 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
     !ai.loading &&
     ai.status?.recognition === 'ready';
   return (
-    <MealEditScreen
-      key={meal.clientId}
-      meal={meal}
-      recipes={recipes}
-      products={products}
-      onBarcode={(code) => lookupProduct(db, code)}
-      foods={searchFoods}
-      off={settings?.offEnabled ? searchOff : undefined}
-      history={findHistory}
-      refused={refused}
-      recalc={recalc}
-      recognition={ai.status?.recognition}
-      onRecalc={
-        canRecalc
-          ? (draft) =>
-              // Replace: the leave guard lets it pass, the draft rides along (OCT-62 grooming).
-              navigate(`/meal/${encodeURIComponent(clientId)}/recalc`, {
-                replace: true,
-                state: { draft } satisfies RecalcState,
-              })
-          : undefined
-      }
-      onDismissRecalc={() =>
-        void patchMeal(db, clientId, { recalcOffer: false })
-      }
-      dishes={[]}
-      units={settings?.units ?? user?.units ?? 'metric'}
-      choices={choices}
-      onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
-      onSave={async () => {}}
-      onPatch={async (patch) => {
-        // A refused meal is sent again even unchanged: the server may take it now.
-        if (patch || refused) await patchMeal(db, clientId, patch ?? {});
-        navigate(back, { replace: true });
-        const to = patch && 'localDate' in patch ? patch.localDate : undefined;
-        if (to && to !== from)
-          toast({
-            text: t('edit.moved', {
-              date: new Intl.DateTimeFormat(locale, {
-                day: 'numeric',
-                month: 'short',
-                timeZone: 'UTC',
-              }).format(new Date(`${to}T00:00:00Z`)),
-            }),
-            ms: UNDO_MS,
-            action: {
-              label: t('edit.open'),
-              onClick: () => navigate(`/diary/${to}`),
-            },
-          });
-      }}
-      onDelete={() => {
-        navigate(back, { replace: true });
-        undo.remove(meal);
-      }}
-      onClose={() => navigate(back)}
-      onRecipe={(state) => navigate(NEW_RECIPE_PATH, { state })}
-    />
+    <>
+      <CopyMeal meal={meal} open={copying} onClose={() => setCopying(false)} />
+      <MealEditScreen
+        key={meal.clientId}
+        meal={meal}
+        recipes={recipes}
+        products={products}
+        onBarcode={(code) => lookupProduct(db, code)}
+        foods={searchFoods}
+        off={settings?.offEnabled ? searchOff : undefined}
+        history={findHistory}
+        refused={refused}
+        recalc={recalc}
+        recognition={ai.status?.recognition}
+        onRecalc={
+          canRecalc
+            ? (draft) =>
+                // Replace: the leave guard lets it pass, the draft rides along (OCT-62 grooming).
+                navigate(`/meal/${encodeURIComponent(clientId)}/recalc`, {
+                  replace: true,
+                  state: { draft } satisfies RecalcState,
+                })
+            : undefined
+        }
+        onDismissRecalc={() =>
+          void patchMeal(db, clientId, { recalcOffer: false })
+        }
+        dishes={[]}
+        units={settings?.units ?? user?.units ?? 'metric'}
+        choices={choices}
+        onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
+        onSave={async () => {}}
+        onPatch={async (patch) => {
+          // An edited copy is the user's now: «Undo» would take the edit with it.
+          if (patch) dismissToast(copyToastKey(clientId));
+          // A refused meal is sent again even unchanged: the server may take it now.
+          if (patch || refused) await patchMeal(db, clientId, patch ?? {});
+          navigate(back, { replace: true });
+          const to =
+            patch && 'localDate' in patch ? patch.localDate : undefined;
+          if (to && to !== from)
+            toast({
+              text: t('edit.moved', {
+                date: new Intl.DateTimeFormat(locale, {
+                  day: 'numeric',
+                  month: 'short',
+                  timeZone: 'UTC',
+                }).format(new Date(`${to}T00:00:00Z`)),
+              }),
+              ms: UNDO_MS,
+              action: {
+                label: t('edit.open'),
+                onClick: () => navigate(`/diary/${to}`),
+              },
+            });
+        }}
+        onDelete={() => {
+          dismissToast(copyToastKey(clientId));
+          navigate(back, { replace: true });
+          undo.remove(meal);
+        }}
+        onClose={() => navigate(back)}
+        onRecipe={(state) => navigate(NEW_RECIPE_PATH, { state })}
+        onCopy={() => setCopying(true)}
+      />
+    </>
   );
 }
 

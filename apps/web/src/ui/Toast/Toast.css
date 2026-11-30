@@ -66,3 +66,20 @@
   top: calc(env(safe-area-inset-top) + var(--space-2));
   bottom: auto;
 }
+
+/* Two actions: the text on its line, the actions under it on the right. */
+.toast__inner--two {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.toast__actions {
+  flex: 1 1 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.toast__inner--two .toast__action {
+  margin-block: 0;
+}

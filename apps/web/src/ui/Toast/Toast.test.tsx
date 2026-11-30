@@ -10,6 +10,7 @@ import {
   ANNOUNCE_DELAY_MS,
   TOAST_MS,
   ToastProvider,
+  useDismissToast,
   useToast,
   type ToastOptions,
 } from './Toast';
@@ -21,8 +22,10 @@ afterEach(() => {
 });
 
 let show: (t: ToastOptions) => void;
+let dismiss: (key: string) => void;
 function Grab() {
   show = useToast();
+  dismiss = useDismissToast();
   return null;
 }
 
@@ -33,6 +36,34 @@ const toast = (options: ToastOptions) =>
   });
 
 describe('Toast', () => {
+  it('runs either of two actions and hides only by its own key', () => {
+    render(
+      <ToastProvider>
+        <Grab />
+      </ToastProvider>,
+    );
+    const open = vi.fn();
+    const undo = vi.fn();
+    const two = {
+      text: 'Copied',
+      key: 'copy:a',
+      secondary: { label: 'Open', onClick: open },
+      action: { label: 'Undo', onClick: undo },
+    };
+    toast(two);
+    act(() => dismiss('copy:b'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe('');
+    toast(two);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledOnce();
+    toast(two);
+    act(() => dismiss('copy:a'));
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('keeps an empty live region mounted and hides itself after 3 s', () => {
     render(
       <ToastProvider>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Redirect, useLocation } from 'wouter';
 import { waterGoalOn, waterOfDay } from '@oct/shared';
 import { useSession } from '../../app/SessionContext';
@@ -18,7 +18,7 @@ import { WaterDaySheet } from '../water/WaterDaySheet';
 import { useCapture } from '../meals/CaptureContext';
 import { diaryDay, localToday } from './day';
 import { DiaryDay } from './DiaryDay';
-import { mealPath } from './TodayScreen';
+import { mealPath, type TodayState } from './TodayScreen';
 import { useUndoDelete } from './undoDelete';
 
 /** /diary/:date — a future or malformed date opens today (AC-2.3). */
@@ -48,6 +48,13 @@ function Diary({ date, today }: { date: string; today: string }) {
   const profile = useProfile();
   const goals = useWaterGoals();
   const [sheet, setSheet] = useState(false);
+  // As on Today: read once, so a reload doesn't flash again.
+  const [highlight] = useState(
+    () => (history.state as TodayState | null)?.saved,
+  );
+  useEffect(() => {
+    if (highlight) history.replaceState(null, '');
+  }, [highlight]);
   // The goal of that day from the history, not today's (ADR-0028 §3).
   const goalMl =
     settings?.waterEnabled && goals
@@ -74,6 +81,7 @@ function Diary({ date, today }: { date: string; today: string }) {
         // Today needs no date: the flow picks it (and the late snack, OCT-70).
         onAdd={() => capture.addTo(date === today ? null : date)}
         units={units}
+        highlight={highlight}
         water={
           goalMl === null ? undefined : { goalMl, onOpen: () => setSheet(true) }
         }

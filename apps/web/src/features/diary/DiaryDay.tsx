@@ -41,6 +41,8 @@ type Props = {
   /** Water module on: «Water: X of Y» under the total and a «Drinks» row (OCT-147 4.3–4.4). */
   water?: { goalMl: number; onOpen: () => void };
   units?: Units;
+  /** clientId of a meal just copied here: its row flashes once. */
+  highlight?: string;
 };
 
 const MACROS = [
@@ -62,6 +64,7 @@ export function DiaryDay({
   onAdd,
   water,
   units = 'metric',
+  highlight,
 }: Props) {
   const { t } = useT();
   // A swipe on a meal row deletes it, not turns the day.
@@ -116,6 +119,7 @@ export function DiaryDay({
                       meal={meal}
                       onOpen={() => onOpen(meal)}
                       onDelete={() => onDelete(meal)}
+                      highlight={meal.clientId === highlight}
                     />
                   )),
                   meals,
