@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChefHat } from 'lucide-react';
+import { ChefHat, TrendingUp } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
@@ -28,6 +28,7 @@ import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
+import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { WaterGoalSection } from '../water/WaterGoalSection';
 import { WaterGoalSheet } from '../water/WaterGoalSheet';
@@ -127,6 +128,24 @@ export function ProfileScreen() {
         onWeighIn={() => setWeighIn(true)}
         sections={
           <>
+            <List>
+              <ListRow
+                icon={<TrendingUp aria-hidden="true" />}
+                description={t('adaptive.setting_sub')}
+                value={
+                  <Switch
+                    // null = on (ADR-0045 §3); works offline through the outbox.
+                    checked={settings?.normSuggestEnabled !== false}
+                    onChange={(on) =>
+                      void patchSettings(db, { normSuggestEnabled: on })
+                    }
+                    label={t('adaptive.setting')}
+                  />
+                }
+              >
+                {t('adaptive.setting')}
+              </ListRow>
+            </List>
             <List>
               {/* A link: the kitchen reads the local copy and works offline, past the disabled fieldset. */}
               <ListRow

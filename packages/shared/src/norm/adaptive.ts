@@ -208,3 +208,34 @@ export const suggestNorm = (
     capped,
   };
 };
+
+/** Smaller differences from the current norm are not offered (ADR-0045 §3). */
+const MIN_OFFER_DIFF = 100;
+/** Days between offers: after «Apply» and after «Not now». */
+export const OFFER_PAUSE_DAYS = 7;
+
+/**
+ * Whether to offer `suggestion` (ADR-0045 §3): suggestions are on (null = on), not snoozed
+ * («no suggestion until» that day), the last applied one is at least a week old, and the new
+ * norm differs from the current one by 100 kcal or more. Dates are ISO `YYYY-MM-DD` strings.
+ */
+export const offerVisible = (
+  suggestion: NormSuggestion | null,
+  currentKcal: number | null,
+  {
+    enabled,
+    snoozedUntil,
+    adaptiveAt,
+  }: {
+    enabled: boolean | null | undefined;
+    snoozedUntil: string | null | undefined;
+    adaptiveAt: string | null | undefined;
+  },
+  today: string,
+): suggestion is NormSuggestion =>
+  suggestion !== null &&
+  currentKcal !== null &&
+  enabled !== false &&
+  !(snoozedUntil && today < snoozedUntil) &&
+  !(adaptiveAt && today < addDays(adaptiveAt, OFFER_PAUSE_DAYS)) &&
+  Math.abs(suggestion.kcal - currentKcal) >= MIN_OFFER_DIFF;

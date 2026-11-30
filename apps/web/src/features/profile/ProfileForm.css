@@ -99,6 +99,13 @@
   display: block;
 }
 
+/* «Based on actual expenditure, {date}» (ADR-0045 §3). */
+.profile__source {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+}
+
 /* 8.9: «From your profile: N kcal» | «Reset to calculated». */
 .profile__override {
   display: flex;

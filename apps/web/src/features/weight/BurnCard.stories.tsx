@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
 import { addDays } from '@oct/shared';
 import { BurnCard } from './BurnCard';
+import { OfferCard } from './OfferCard';
 import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
 
 const meta = {
@@ -32,6 +33,33 @@ const dark = { theme: 'dark' };
 export const Normal: Story = {};
 export const NormalDark: Story = { globals: dark };
 export const Russian: Story = { globals: { locale: 'ru' } };
+/** With the norm offer inside (ADR-0045 §3). */
+export const WithOffer: Story = {
+  args: {
+    offer: (
+      <OfferCard
+        suggestion={{
+          kcal: 2050,
+          proteinPct: 24,
+          fatPct: 30,
+          carbsPct: 46,
+          floorHit: false,
+          capped: true,
+        }}
+        currentKcal={1800}
+        burnKcal={2220}
+        online
+        onApply={() => {}}
+        onLater={() => {}}
+      />
+    ),
+  },
+};
+export const WithOfferDark: Story = { ...WithOffer, globals: dark };
+export const WithOfferRussian: Story = {
+  ...WithOffer,
+  globals: { locale: 'ru' },
+};
 export const Matches: Story = { args: { normKcal: 2200 } };
 export const MatchesDark: Story = { ...Matches, globals: dark };
 /** E-6: no norm yet: «Set a target». */
