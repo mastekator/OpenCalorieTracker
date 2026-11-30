@@ -31,7 +31,10 @@ export const importRecordSchema = z.object({
   time: z.string().nullable(),
   mealType: mealTypeSchema,
   name: z.string(),
-  grams: z.number(),
+  /** Null only for a quick dish of our own export (ADR-0044 §1). */
+  grams: z.number().nullable(),
+  /** A quick dish (kcal only) restored from our own export: no grams, the name may be empty. */
+  quick: z.literal(true).optional(),
   kcal: z.number(),
   proteinG: z.number(),
   fatG: z.number(),

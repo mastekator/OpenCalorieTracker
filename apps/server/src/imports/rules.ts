@@ -224,6 +224,8 @@ function gramsOf(text: string, header: string, decimal?: '.' | ',') {
 export interface RowContext {
   columns: SourceMapping['columns'];
   headers: string[];
+  /** The `source` column of our own CSV export; unset for any other file. */
+  sourceColumn?: number;
   dateOrder: DateOrder;
   decimal?: '.' | ',';
   locale: Locale;
@@ -232,7 +234,7 @@ export interface RowContext {
 /** One CSV row → a dish, or the reason it is unrecognized; never throws. */
 export function toRecord(
   row: string[],
-  { columns, headers, dateOrder, decimal, locale }: RowContext,
+  { columns, headers, sourceColumn, dateOrder, decimal, locale }: RowContext,
 ): ImportRecord | RowReason {
   const cell = (i: number | undefined) =>
     i === undefined ? '' : (row[i] ?? '').trim();
@@ -250,7 +252,10 @@ export function toRecord(
   const mealType = mealTypeOf(mealWord, time);
   // Undo the formula guard of the OCT CSV export (`'=1+1` → `=1+1`).
   let name = cell(columns.name).replace(/^'(?=[=+\-@\t\r])/, '');
-  if (!name) {
+  // A quick dish of our export: empty grams, and its name may be empty (ADR-0044 §1).
+  const quick =
+    cell(sourceColumn) === 'quick' && !cell(columns.grams) && name.length <= 60;
+  if (!name && !quick) {
     // Without a name column every row is its meal's total, whatever the meal is called.
     if (columns.name !== undefined && !mealTypeFromWord(mealWord))
       return 'no_name';
@@ -261,13 +266,29 @@ export function toRecord(
   if (kcal === null) return 'no_kcal';
   if (isKj(headers[columns.kcal] ?? '')) kcal = kjToKcal(kcal);
   if (kcal < 0 || kcal > MAX_IMPORT_KCAL) return 'kcal_out_of_range';
+  const nonNeg = (n: number | null) => (n !== null && n > 0 ? n : 0);
+  const macros = {
+    proteinG: nonNeg(num(columns.protein)),
+    fatG: nonNeg(num(columns.fat)),
+    carbsG: nonNeg(num(columns.carbs)),
+  };
+  if (quick)
+    return {
+      localDate,
+      time,
+      mealType,
+      name,
+      grams: null,
+      quick,
+      kcal,
+      ...macros,
+    };
 
   const grams =
     columns.grams === undefined
       ? 0
       : gramsOf(cell(columns.grams), headers[columns.grams] ?? '', decimal);
   // Bad macros or grams do not drop a dish that has its kcal: they read as 0.
-  const nonNeg = (n: number | null) => (n !== null && n > 0 ? n : 0);
   return {
     localDate,
     time,
@@ -275,9 +296,7 @@ export function toRecord(
     name,
     grams: nonNeg(grams),
     kcal,
-    proteinG: nonNeg(num(columns.protein)),
-    fatG: nonNeg(num(columns.fat)),
-    carbsG: nonNeg(num(columns.carbs)),
+    ...macros,
   };
 }
 

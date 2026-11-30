@@ -29,9 +29,11 @@ export const OCT_EXPORT_VERSION = 1;
 /** Numbers as stored: no rounding rule, and 0 g for a "meal total" dish (AC-2.3). */
 export const octExportDishSchema = z
   .object({
-    name: z.string().min(1),
-    grams: z.number().min(0).max(5000),
-    unit: unitSchema,
+    /** May be empty only for a `quick` dish. */
+    name: z.string(),
+    /** Null only for a `quick` dish (ADR-0044 §1). */
+    grams: z.number().min(0).max(5000).nullable(),
+    unit: unitSchema.nullable(),
     kcal: kcalSchema,
     proteinG: macroSchema,
     fatG: macroSchema,
@@ -42,6 +44,11 @@ export const octExportDishSchema = z
     /** Food database product of a `food` dish, kept by an import (ADR-0042 §5). */
     foodId: foodIdSchema.optional().catch(undefined),
   })
+  .refine((d) =>
+    d.source === 'quick'
+      ? d.grams === null && d.unit === null
+      : d.grams !== null && d.unit !== null && d.name !== '',
+  )
   // A bad link or one on another source (an older or foreign file) is dropped, not the file.
   .transform(({ foodId, ...d }) => ({
     ...d,

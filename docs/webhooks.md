@@ -53,7 +53,7 @@ Body:
 - `id` — an opaque string, equal to `X-OCT-Delivery`. Use it to drop a repeated delivery.
 - `event` — one of:
   - `meal.saved` — a meal was saved, changed or deleted; `data` has the date, the meal and its dishes
-    with grams, kcal, protein, fat and carbs. No photos and no email.
+    with grams, kcal, protein, fat, carbs and `source`. No photos and no email.
   - `day.closed` — at the time you chose (23:59 by default) in your time zone; `data` has the day's totals,
     your target and what is left.
   - `day.empty` — nothing was logged by the time you chose; `data` has the date.
@@ -67,6 +67,7 @@ Body:
 `data.action` is `created`, `updated` or `deleted`. A deleted meal has only its id, `clientId`, `date` and `mealType`.
 Each webhook gets its own `id` for the same event. Saving does not wait for the delivery: events go out
 from a queue within a few seconds. Meals added by an import do not send events.
+A dish with `source: "quick"` (only kcal and macros were logged) has no `grams` and no `unit` keys, and its `name` may be empty.
 
 ```json
 {
@@ -85,7 +86,8 @@ from a queue within a few seconds. Meals added by an import do not send events.
         "kcal": 410,
         "proteinG": 30,
         "fatG": 10,
-        "carbsG": 50
+        "carbsG": 50,
+        "source": "manual"
       }
     ],
     "kcal": 410,

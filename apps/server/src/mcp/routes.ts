@@ -61,7 +61,7 @@ const toolsOf = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs; a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
     args: period,
     run: (userId, { from, to }: { from: string; to: string }) => {
       const end =

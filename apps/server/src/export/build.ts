@@ -33,8 +33,9 @@ interface Row {
   photoFull: number;
   photoExpiresAt: number | null;
   name: string;
-  grams: number;
-  unit: 'g' | 'ml';
+  /** Null only for a 'quick' dish. */
+  grams: number | null;
+  unit: 'g' | 'ml' | null;
   kcal: number;
   proteinG: number;
   fatG: number;
@@ -58,12 +59,12 @@ export interface ExportPlan {
 const BOM = '\ufeff';
 
 /** RFC 4180: quote a field holding a comma, a quote or a line break; double the quotes. Text that a spreadsheet would run as a formula gets a leading `'`. */
-export const csvField = (v: string | number) => {
+export const csvField = (v: string | number | null) => {
   const s =
-    typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+    typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v ?? '');
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 };
-const csvLine = (fields: (string | number)[]) =>
+const csvLine = (fields: (string | number | null)[]) =>
   fields.map(csvField).join(',') + '\r\n';
 
 const isoDateTime = (ms: number) => new Date(ms).toISOString();

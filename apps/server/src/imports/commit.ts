@@ -18,8 +18,10 @@ export interface ImportMeal {
   mealType: MealType;
   dishes: {
     name: string;
-    grams: number;
-    unit: DishUnit;
+    /** Null with `unit` only for a quick dish. */
+    grams: number | null;
+    unit: DishUnit | null;
+    quick?: boolean;
     kcal: number;
     proteinG: number;
     fatG: number;
@@ -45,7 +47,7 @@ export async function draftMeals(
       eatenAt: Date.parse(m.eatenAt),
       tzOffsetMin: m.tzOffsetMin,
       mealType: m.mealType,
-      dishes: m.dishes,
+      dishes: m.dishes.map((d) => ({ ...d, quick: d.source === 'quick' })),
     }));
   const meals = new Map<string, ImportMeal>();
   for await (const { record: r } of (await csvRecords(path, draft, locale))
@@ -65,7 +67,7 @@ export async function draftMeals(
       };
       meals.set(key, meal);
     }
-    meal.dishes.push({ ...r, unit: 'g' });
+    meal.dishes.push({ ...r, unit: r.quick ? null : 'g' });
   }
   return [...meals.values()];
 }
@@ -100,7 +102,7 @@ export async function commitMeals(
   const insertItem = db.prepare(
     `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
        fat_g, carbs_g, source, illustration, food_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   // An import id can be reused after a delete; its new meals must not sit next to old tombstones.
   const untomb = db.prepare(
@@ -132,15 +134,18 @@ export async function commitMeals(
           id,
           i,
           d.name,
-          nameKey(d.name),
+          // Never matched by name, as in meal routes.
+          d.quick ? '' : nameKey(d.name),
           d.grams,
           d.unit,
           d.kcal,
           d.proteinG,
           d.fatG,
           d.carbsG,
-          d.illustration ?? null,
-          d.foodId ?? null,
+          // A quick dish stays quick: its grams and unit are NULL (ADR-0044 §1).
+          d.quick ? 'quick' : 'import',
+          d.quick ? null : (d.illustration ?? null),
+          d.quick ? null : (d.foodId ?? null),
         ),
       );
       untomb.run(userId, clientId);

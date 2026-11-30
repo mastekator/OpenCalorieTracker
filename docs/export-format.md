@@ -144,15 +144,15 @@ A snapshot taken when the drink was logged: later edits of the drink do not chan
 
 ### Dish
 
-| Key                                  | Type             | Notes                                                                                                  |
-| ------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `name`                               | string           |                                                                                                        |
-| `grams`                              | number           | Amount in `unit`. `0` for a meal total without dishes.                                                 |
-| `unit`                               | `"g"` or `"ml"`  |                                                                                                        |
-| `kcal`, `proteinG`, `fatG`, `carbsG` | number           | For the whole amount, not per 100 g.                                                                   |
-| `source`                             | string           | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `import`. |
-| `illustration`                       | string, optional | Illustration chosen by hand.                                                                           |
-| `foodId`                             | string, optional | Built-in food database product (`usda:<id>`) of a `food` dish.                                         |
+| Key                                  | Type                  | Notes                                                                                                                                             |
+| ------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                               | string                | May be empty only on a `quick` dish.                                                                                                              |
+| `grams`                              | number or null        | Amount in `unit`. `0` for a meal total without dishes. `null` only on a `quick` dish.                                                             |
+| `unit`                               | `"g"`, `"ml"` or null | `null` only on a `quick` dish.                                                                                                                    |
+| `kcal`, `proteinG`, `fatG`, `carbsG` | number                | For the whole amount, not per 100 g.                                                                                                              |
+| `source`                             | string                | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `quick` (kcal and macros only, no amount), `import`. |
+| `illustration`                       | string, optional      | Illustration chosen by hand.                                                                                                                      |
+| `foodId`                             | string, optional      | Built-in food database product (`usda:<id>`) of a `food` dish.                                                                                    |
 
 Numbers are written as stored, without rounding.
 
@@ -168,7 +168,7 @@ date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo
 2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,barcode,photos/42.jpg
 ```
 
-`date` and `time` are local to the device that logged the meal. `unit` says whether `grams` is grams or millilitres.
+`date` and `time` are local to the device that logged the meal. `unit` says whether `grams` is grams or millilitres. A `quick` dish has empty `grams` and `unit` cells; importing this file restores it as a quick dish.
 
 `weighings.csv`:
 

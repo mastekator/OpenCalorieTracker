@@ -303,4 +303,36 @@ describe('POST /api/v1/meals (ADR-0027 §2)', () => {
     };
     expect((await t.v1(write, '/meals', future)).status).toBe(400);
   });
+
+  it('saves and lists a quick dish without grams or unit (ADR-0044 §1)', async () => {
+    const t = await setup();
+    const write = await t.token('write');
+    const quick = { source: 'quick', kcal: 350, proteinG: 12 };
+    const res = await t.v1(write, '/meals', {
+      eatenAt: '2026-11-12T09:00:00Z',
+      // A dish sent back from a GET answer keeps working: its source is dropped.
+      dishes: [{ ...body.dishes[0], source: 'manual' }, quick],
+    });
+    expect(res.status).toBe(201);
+    const { dishes } = await res.json();
+    expect(dishes[0]).toMatchObject({ grams: 60, unit: 'g', source: 'api' });
+    expect(dishes[1]).toEqual({
+      name: '',
+      kcal: 350,
+      proteinG: 12,
+      fatG: 0,
+      carbsG: 0,
+      source: 'quick',
+    });
+    const { meals } = await (
+      await t.v1(write, '/meals?from=2026-11-12&to=2026-11-12')
+    ).json();
+    expect(meals[0].dishes[1]).toEqual(dishes[1]);
+    // Grams on a quick dish, or a quick dish without kcal, is refused.
+    for (const bad of [
+      { ...quick, grams: 100 },
+      { source: 'quick', name: 'X' },
+    ])
+      expect((await t.v1(write, '/meals', { dishes: [bad] })).status).toBe(400);
+  });
 });
