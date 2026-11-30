@@ -61,6 +61,8 @@ export const manualNormSchema = z
     proteinPct: z.number().int().min(0).max(100),
     fatPct: z.number().int().min(0).max(100),
     carbsPct: z.number().int().min(0).max(100),
+    /** Day the norm was applied from the actual expenditure (ADR-0045 §2); null or absent = set by hand. */
+    adaptiveAt: z.iso.date().nullable().optional(),
   })
   .refine((m) => m.proteinPct + m.fatPct + m.carbsPct === 100, {
     message: 'pct_sum_not_100',

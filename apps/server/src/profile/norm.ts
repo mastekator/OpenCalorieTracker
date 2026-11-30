@@ -20,6 +20,7 @@ interface ProfileRow {
   protein_pct: number | null;
   fat_pct: number | null;
   carbs_pct: number | null;
+  norm_adaptive_at: string | null;
   rev: number;
 }
 
@@ -48,6 +49,7 @@ export function readProfile(db: Database, userId: number): ProfileResponse {
             proteinPct: r.protein_pct!,
             fatPct: r.fat_pct!,
             carbsPct: r.carbs_pct!,
+            adaptiveAt: r.norm_adaptive_at,
           },
     rev: r?.rev ?? 0,
   };
@@ -68,14 +70,15 @@ export function writeProfile(
 ) {
   db.prepare(
     `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal,
-       target_weight_kg, deadline, kcal_override, protein_pct, fat_pct, carbs_pct, updated_at, rev)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       target_weight_kg, deadline, kcal_override, protein_pct, fat_pct, carbs_pct, norm_adaptive_at, updated_at, rev)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET
        sex = excluded.sex, birth_date = excluded.birth_date, height_cm = excluded.height_cm,
        weight_kg = excluded.weight_kg, activity = excluded.activity, goal = excluded.goal,
        target_weight_kg = excluded.target_weight_kg, deadline = excluded.deadline,
        kcal_override = excluded.kcal_override, protein_pct = excluded.protein_pct,
        fat_pct = excluded.fat_pct, carbs_pct = excluded.carbs_pct,
+       norm_adaptive_at = excluded.norm_adaptive_at,
        updated_at = excluded.updated_at, rev = excluded.rev`,
   ).run(
     userId,
@@ -91,6 +94,7 @@ export function writeProfile(
     m?.proteinPct ?? null,
     m?.fatPct ?? null,
     m?.carbsPct ?? null,
+    m?.adaptiveAt ?? null,
     Date.now(),
     bumpRev(db, userId),
   );

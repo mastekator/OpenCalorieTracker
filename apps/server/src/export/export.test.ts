@@ -145,6 +145,22 @@ describe('GET /api/export', () => {
       headers: { 'content-type': 'application/json', cookie: t.cookie },
       body: JSON.stringify({ weightKg: 62.4 }),
     });
+    const norm = {
+      kcal: 1900,
+      proteinPct: 25,
+      fatPct: 30,
+      carbsPct: 45,
+      adaptiveAt: '2026-11-20',
+    };
+    const profile = await t.get('/profile');
+    await t.app.request('/api/profile', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie: t.cookie },
+      body: JSON.stringify({
+        profile: (await profile.json()).profile,
+        manual: norm,
+      }),
+    });
 
     const { res, body } = await t.download(
       '/export?from=2026-11-01&to=2026-11-30',
@@ -155,6 +171,7 @@ describe('GET /api/export', () => {
     );
     const file = octExportSchema.parse(JSON.parse(body.toString()));
     expect(file.period).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(file.norm).toEqual(norm);
     expect(file.meals).toHaveLength(1);
     expect(file.meals[0]).toMatchObject({
       mealType: 'breakfast',
