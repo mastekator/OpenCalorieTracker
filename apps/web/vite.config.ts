@@ -5,6 +5,30 @@ import { VitePWA } from 'vite-plugin-pwa';
 import server from '../server/package.json' with { type: 'json' };
 
 // Light --theme-color in src/styles/tokens.css (design OCT-25 §1).
+
+/**
+ * The demo's «Your browser isn't supported» (design OCT-204): shown without JavaScript or without
+ * modules, instead of a blank page. Later crashes are the ErrorBoundary's (ADR-0043 §5).
+ */
+const unsupported = (
+  site: string,
+) => `<div id="unsupported" class="unsupported" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 13l6 4M15 13l-6 4"/></svg>
+      <h1>Your browser isn't supported</h1>
+      <p>The demo needs a recent Safari, Chrome, Firefox or Edge with JavaScript on.</p>
+      <a href="${site}">Back to site</a>
+    </div>
+    <style>
+      .unsupported { display: grid; place-content: center; gap: var(--space-3); min-height: 100dvh; padding: var(--space-8); text-align: center; }
+      .unsupported[hidden] { display: none; }
+      .unsupported svg { width: var(--space-12); height: var(--space-12); margin: 0 auto; color: var(--color-text-secondary); }
+      .unsupported h1 { margin: 0; font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+      .unsupported p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+      .unsupported a { justify-self: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; text-decoration: none; }
+    </style>
+    <noscript><style>.unsupported[hidden] { display: grid; }</style></noscript>
+    <script nomodule>document.getElementById('unsupported').hidden = false;</script>
+    `;
 const THEME_COLOR = '#F8FAF9';
 
 // `vite build --mode demo` (ADR-0043 §2): the app under the site path, its server in the browser.
@@ -26,6 +50,14 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      demo && {
+        name: 'demo-unsupported',
+        transformIndexHtml: (html: string) =>
+          html.replace(
+            '<div id="root">',
+            `${unsupported(`${base}../`)}<div id="root">`,
+          ),
+      },
       // ADR-0012: precache the whole shell, API stays network-only except photo thumbnails.
       VitePWA({
         strategies: 'generateSW',

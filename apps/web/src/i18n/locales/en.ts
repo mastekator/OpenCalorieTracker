@@ -3220,6 +3220,22 @@ export const en = {
     label_secret: 'Secret award, not earned yet',
     label_new: '{label}, new',
   },
+  demo: {
+    tag: 'Demo',
+    sub: 'Data stays in this browser',
+    back: 'Back to site',
+    reset: 'Reset',
+    install: 'Get your own',
+    no_store:
+      'This browser doesn’t keep demo data — it resets when you close the tab.',
+    reset_title: 'Reset the demo?',
+    reset_body:
+      'Everything you added here is deleted, and the sample diary starts over from today.',
+    reset_done: 'The demo has been reset',
+    updated: 'The demo was updated and reset.',
+    ai: 'Demo mode — sample photos only',
+    version: 'Demo {version} · {date}',
+  },
   errors: {
     validation_failed: 'Check the highlighted fields',
     unauthenticated: 'Please sign in',

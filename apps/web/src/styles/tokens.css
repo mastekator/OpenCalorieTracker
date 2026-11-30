@@ -44,6 +44,8 @@
   --camera-button-size: 64px;   /* center of tab bar */
   --camera-button-lift: 14px;   /* how far the camera circle rises above the tab bar */
   --camera-icon-size: 30px;     /* icon inside the camera circle */
+  --demo-bar-height: 52px;      /* OCT-204: the demo's top bar */
+  --demo-bar-button-height: 36px; /* OCT-204: «Get your own» in the demo bar */
   --meal-thumb-size: 44px;      /* meal photo in Today / Diary lists */
   --test-thumb-w: 64px;         /* reference photo in «Model test» / «Model comparison», 4:3 like the photos (OCT-300) */
   --test-thumb-h: 48px;

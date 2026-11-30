@@ -38,6 +38,7 @@ import {
   type InstallPlatform,
 } from '../../app/install';
 import { applyTheme } from '../../app/theme';
+import { DEMO } from '../../demo/flag';
 import {
   useAiStatus,
   useCustomDrinks,
@@ -166,12 +167,13 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
   const [hintClosed, setHintClosed] = useState(
     () => localStorage.getItem(hintClosedKey(user.id)) === '1',
   );
-  const enabled = enabledMethods(user);
+  // The demo has no sign-in, admin or server parts: hidden, not greyed out (ADR-0043 §5).
+  const enabled = DEMO ? [] : enabledMethods(user);
   const go = (href: string) => () => navigate(href);
   // Offline these rows look inactive but still answer a tap with the reason (OCT-25 3.6, 4.8).
   const adminRow = (href: string) => requireOnline('admin', go(href));
   const authRow = (href: string) => requireOnline('auth', go(href));
-  const isAdmin = user.role === 'admin';
+  const isAdmin = !DEMO && user.role === 'admin';
   const [aiState, setAiState] = useState<AiProviderState | null>(null);
   const [blocks, setBlocks] = useState(0);
   // Free reads (no request to the provider); a failure just leaves the row without a badge.
@@ -373,11 +375,13 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           )}
         </List>
 
-        <List>
-          <ListRow icon={<Plug />} onClick={go(INTEGRATIONS_PATH)}>
-            {t('settings.integrations')}
-          </ListRow>
-        </List>
+        {!DEMO && (
+          <List>
+            <ListRow icon={<Plug />} onClick={go(INTEGRATIONS_PATH)}>
+              {t('settings.integrations')}
+            </ListRow>
+          </List>
+        )}
 
         <List
           title={t('settings.group.data')}
@@ -463,7 +467,7 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
         )}
 
         <List title={t('settings.group.app')}>
-          {platform ? (
+          {DEMO ? null : platform ? (
             <ListRow icon={<Download />} onClick={() => setInstallOpen(true)}>
               {t('settings.install')}
             </ListRow>
@@ -479,18 +483,45 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
             )
           )}
           {/* No provider line until the first status arrives: a guessed one could be untrue (OCT-172). */}
-          <ListRow
-            icon={<Sparkle />}
-            description={aiText(t, deviceAi, ai.status)}
-            onClick={go(AI_SETTINGS_PATH)}
-          >
-            {t('settings.ai')}
-          </ListRow>
+          {DEMO ? (
+            <ListRow
+              icon={<Sparkle />}
+              description={t('demo.ai')}
+              chevron={false}
+            >
+              {t('settings.ai')}
+            </ListRow>
+          ) : (
+            <ListRow
+              icon={<Sparkle />}
+              description={aiText(t, deviceAi, ai.status)}
+              onClick={go(AI_SETTINGS_PATH)}
+            >
+              {t('settings.ai')}
+            </ListRow>
+          )}
           <ListRow icon={<Info />} onClick={go(ABOUT_PATH)}>
             {t('about.title')}
           </ListRow>
         </List>
-        {platform && (
+        {DEMO && (
+          <List>
+            <ListRow
+              value={t('demo.version', {
+                version: __APP_VERSION__,
+                date: new Date(__BUILD_DATE__).toLocaleDateString(locale, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                }),
+              })}
+            >
+              {t('about.version')}
+            </ListRow>
+          </List>
+        )}
+        {platform && !DEMO && (
           <InstallSheet
             open={installOpen}
             onClose={() => setInstallOpen(false)}
@@ -499,21 +530,27 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
           />
         )}
 
-        <div className="settings__logout">
-          <List>
-            <ListRow danger chevron={false} onClick={() => void startSignOut()}>
-              {signOut === 'sending' ? (
-                <span className="settings__sending" aria-busy="true">
-                  {/* Button's spinner, the same on every waiting action. */}
-                  <span className="button__spinner" aria-hidden="true" />
-                  {t('logout.sending')}
-                </span>
-              ) : (
-                t('settings.logout')
-              )}
-            </ListRow>
-          </List>
-        </div>
+        {!DEMO && (
+          <div className="settings__logout">
+            <List>
+              <ListRow
+                danger
+                chevron={false}
+                onClick={() => void startSignOut()}
+              >
+                {signOut === 'sending' ? (
+                  <span className="settings__sending" aria-busy="true">
+                    {/* Button's spinner, the same on every waiting action. */}
+                    <span className="button__spinner" aria-hidden="true" />
+                    {t('logout.sending')}
+                  </span>
+                ) : (
+                  t('settings.logout')
+                )}
+              </ListRow>
+            </List>
+          </div>
+        )}
         <ConfirmDialog
           open={confirm !== null}
           title={t('logout.confirm.title')}

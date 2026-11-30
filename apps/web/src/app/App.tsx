@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AiConsentProvider } from '../features/ai/AiConsent';
 import { I18nProvider } from '../i18n';
 import { Splash } from '../ui/Splash/Splash';
@@ -6,10 +7,12 @@ import { LeaveGuard } from './LeaveGuard';
 import { Routes } from './routes';
 import { SessionProvider } from './SessionContext';
 
-export function App() {
+/** `top`: the demo bar (demo build only), above every screen. */
+export function App({ top }: { top?: ReactNode }) {
   return (
     <I18nProvider>
       <ToastProvider>
+        {top}
         <LeaveGuard>
           <SessionProvider>
             <AiConsentProvider>
