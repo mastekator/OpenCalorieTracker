@@ -1,8 +1,12 @@
-/* Phone: at the top, under the safe area. Desktop (≥ 1024px): top centre of the content area, in styles/layout.css. */
+/* Phone: at the top, under the safe area. Desktop (≥ 1024px): top centre of the content area, in styles/layout.css.
+   Demo: under the demo bar, whose height (safe area included) DemoTop sets. */
 .award-toast {
   position: fixed;
   z-index: var(--z-toast);
-  top: calc(var(--safe-top, env(safe-area-inset-top)) + var(--space-2));
+  top: calc(
+    var(--demo-bar-offset, var(--safe-top, env(safe-area-inset-top))) +
+      var(--space-2)
+  );
   left: 50%;
   width: min(
     calc(100vw - 2 * var(--space-2)),

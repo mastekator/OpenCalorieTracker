@@ -3319,6 +3319,7 @@ export const en = {
   demo: {
     tag: 'Demo',
     sub: 'Data stays in this browser',
+    sub_short: 'Stays in this browser',
     back: 'Back to site',
     reset: 'Reset',
     install: 'Get your own',

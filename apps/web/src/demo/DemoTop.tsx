@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { DemoBar } from '../ui/DemoBar/DemoBar';
 import {
@@ -43,21 +43,38 @@ export function DemoTop() {
       toast({ text: t('demo.reset_done') });
     } else if (silentlyReset) toast({ text: t('demo.updated') });
   }, [t, toast]);
+  const bar = useRef<HTMLDivElement>(null);
+  // Award toasts drop in from the top: they go under the bar and its warning, not over «Reset».
+  useEffect(() => {
+    const el = bar.current;
+    const root = document.documentElement.style;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() =>
+      root.setProperty('--demo-bar-offset', `${el.offsetHeight}px`),
+    );
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeProperty('--demo-bar-offset');
+    };
+  }, []);
   const framed = window.parent !== window;
   // The demo lives at <site>/demo/ (ADR-0043 §2).
   const siteUrl = `${import.meta.env.BASE_URL}../`;
   return (
     <>
-      <DemoBar
-        framed={framed}
-        noStore={noStore}
-        siteUrl={siteUrl}
-        onReset={() => {
-          // Before resetDemo(): it reloads the page.
-          sessionStorage.setItem(RESET_KEY, '1');
-          void resetDemo();
-        }}
-      />
+      <div ref={bar}>
+        <DemoBar
+          framed={framed}
+          noStore={noStore}
+          siteUrl={siteUrl}
+          onReset={() => {
+            // Before resetDemo(): it reloads the page.
+            sessionStorage.setItem(RESET_KEY, '1');
+            void resetDemo();
+          }}
+        />
+      </div>
       <DemoUnavailableSheet
         action={action}
         onClose={() => setAction(null)}

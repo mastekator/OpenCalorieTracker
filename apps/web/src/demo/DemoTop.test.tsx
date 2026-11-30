@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { ToastProvider } from '../ui/Toast/Toast';
@@ -51,4 +51,33 @@ describe('the demo unavailable sheet (OCT-608)', () => {
       screen.queryByRole('heading', { name: 'The chat needs an AI provider' }),
     ).toBeNull();
   });
+});
+
+it('sets the bar height for the award toast and drops it on unmount', async () => {
+  let notify = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(cb: () => void) {
+        notify = cb;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(52);
+  const { unmount } = await renderLoaded(
+    <I18nProvider>
+      <ToastProvider>
+        <DemoTop />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  act(() => notify());
+  const root = document.documentElement.style;
+  expect(root.getPropertyValue('--demo-bar-offset')).toBe('52px');
+  unmount();
+  expect(root.getPropertyValue('--demo-bar-offset')).toBe('');
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
