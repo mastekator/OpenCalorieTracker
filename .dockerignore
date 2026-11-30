@@ -10,4 +10,6 @@ Dockerfile
 docker-compose.yml
 **/storybook-static
 /data
-/apps/server/data
+# The dev DATA_DIR; the built-in food database in it is source (ADR-0042 §2).
+/apps/server/data/*
+!/apps/server/data/foods.json

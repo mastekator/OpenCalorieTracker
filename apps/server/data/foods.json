@@ -1,0 +1,4334 @@
+[
+  {
+    "id": "usda:100000",
+    "names": {
+      "en": "Apple, raw",
+      "ru": "Яблоко"
+    },
+    "kcal": 52,
+    "protein": 0.3,
+    "fat": 0.2,
+    "carbs": 13.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 180
+      }
+    ]
+  },
+  {
+    "id": "usda:100001",
+    "names": {
+      "en": "Apple, baked",
+      "ru": "Яблоко печёное"
+    },
+    "kcal": 67,
+    "protein": 0.3,
+    "fat": 0.1,
+    "carbs": 17,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 160
+      }
+    ]
+  },
+  {
+    "id": "usda:100002",
+    "names": {
+      "en": "Banana, raw",
+      "ru": "Банан"
+    },
+    "kcal": 89,
+    "protein": 1.1,
+    "fat": 0.3,
+    "carbs": 22.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 120
+      }
+    ]
+  },
+  {
+    "id": "usda:100003",
+    "names": {
+      "en": "Orange, raw",
+      "ru": "Апельсин"
+    },
+    "kcal": 47,
+    "protein": 0.9,
+    "fat": 0.1,
+    "carbs": 11.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100004",
+    "names": {
+      "en": "Mandarin, raw",
+      "ru": "Мандарин"
+    },
+    "kcal": 53,
+    "protein": 0.8,
+    "fat": 0.3,
+    "carbs": 13.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 75
+      }
+    ]
+  },
+  {
+    "id": "usda:100005",
+    "names": {
+      "en": "Pear, raw",
+      "ru": "Груша"
+    },
+    "kcal": 57,
+    "protein": 0.4,
+    "fat": 0.1,
+    "carbs": 15.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 180
+      }
+    ]
+  },
+  {
+    "id": "usda:100006",
+    "names": {
+      "en": "Peach, raw",
+      "ru": "Персик"
+    },
+    "kcal": 39,
+    "protein": 0.9,
+    "fat": 0.3,
+    "carbs": 9.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100007",
+    "names": {
+      "en": "Apricot, raw",
+      "ru": "Абрикос"
+    },
+    "kcal": 48,
+    "protein": 1.4,
+    "fat": 0.4,
+    "carbs": 11.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 35
+      }
+    ]
+  },
+  {
+    "id": "usda:100008",
+    "names": {
+      "en": "Plum, raw",
+      "ru": "Слива"
+    },
+    "kcal": 46,
+    "protein": 0.7,
+    "fat": 0.3,
+    "carbs": 11.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 65
+      }
+    ]
+  },
+  {
+    "id": "usda:100009",
+    "names": {
+      "en": "Grapes, raw",
+      "ru": "Виноград"
+    },
+    "kcal": 69,
+    "protein": 0.7,
+    "fat": 0.2,
+    "carbs": 18.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100010",
+    "names": {
+      "en": "Kiwi, raw",
+      "ru": "Киви"
+    },
+    "kcal": 61,
+    "protein": 1.1,
+    "fat": 0.5,
+    "carbs": 14.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 75
+      }
+    ]
+  },
+  {
+    "id": "usda:100011",
+    "names": {
+      "en": "Lemon, raw",
+      "ru": "Лимон"
+    },
+    "kcal": 29,
+    "protein": 1.1,
+    "fat": 0.3,
+    "carbs": 9.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 60
+      },
+      {
+        "kind": "slice",
+        "g": 8
+      }
+    ]
+  },
+  {
+    "id": "usda:100012",
+    "names": {
+      "en": "Grapefruit, raw",
+      "ru": "Грейпфрут"
+    },
+    "kcal": 42,
+    "protein": 0.8,
+    "fat": 0.1,
+    "carbs": 10.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100013",
+    "names": {
+      "en": "Pineapple, raw",
+      "ru": "Ананас"
+    },
+    "kcal": 50,
+    "protein": 0.5,
+    "fat": 0.1,
+    "carbs": 13.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 85
+      },
+      {
+        "kind": "cup",
+        "g": 165
+      }
+    ]
+  },
+  {
+    "id": "usda:100014",
+    "names": {
+      "en": "Mango, raw",
+      "ru": "Манго"
+    },
+    "kcal": 60,
+    "protein": 0.8,
+    "fat": 0.4,
+    "carbs": 15,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100015",
+    "names": {
+      "en": "Watermelon, raw",
+      "ru": "Арбуз"
+    },
+    "kcal": 30,
+    "protein": 0.6,
+    "fat": 0.2,
+    "carbs": 7.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 280
+      },
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100016",
+    "names": {
+      "en": "Melon, raw",
+      "ru": "Дыня"
+    },
+    "kcal": 34,
+    "protein": 0.8,
+    "fat": 0.2,
+    "carbs": 8.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 130
+      },
+      {
+        "kind": "cup",
+        "g": 160
+      }
+    ]
+  },
+  {
+    "id": "usda:100017",
+    "names": {
+      "en": "Strawberries, raw",
+      "ru": "Клубника"
+    },
+    "kcal": 32,
+    "protein": 0.7,
+    "fat": 0.3,
+    "carbs": 7.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 12
+      },
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100018",
+    "names": {
+      "en": "Raspberries, raw",
+      "ru": "Малина"
+    },
+    "kcal": 52,
+    "protein": 1.2,
+    "fat": 0.7,
+    "carbs": 11.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 125
+      }
+    ]
+  },
+  {
+    "id": "usda:100019",
+    "names": {
+      "en": "Blueberries, raw",
+      "ru": "Черника"
+    },
+    "kcal": 57,
+    "protein": 0.7,
+    "fat": 0.3,
+    "carbs": 14.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100020",
+    "names": {
+      "en": "Cherries, raw",
+      "ru": "Черешня"
+    },
+    "kcal": 63,
+    "protein": 1.1,
+    "fat": 0.2,
+    "carbs": 16,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 140
+      }
+    ]
+  },
+  {
+    "id": "usda:100021",
+    "names": {
+      "en": "Avocado, raw",
+      "ru": "Авокадо"
+    },
+    "kcal": 160,
+    "protein": 2,
+    "fat": 14.7,
+    "carbs": 8.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100022",
+    "names": {
+      "en": "Persimmon, raw",
+      "ru": "Хурма"
+    },
+    "kcal": 70,
+    "protein": 0.6,
+    "fat": 0.2,
+    "carbs": 18.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 170
+      }
+    ]
+  },
+  {
+    "id": "usda:100023",
+    "names": {
+      "en": "Pomegranate, raw",
+      "ru": "Гранат"
+    },
+    "kcal": 83,
+    "protein": 1.7,
+    "fat": 1.2,
+    "carbs": 18.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 280
+      }
+    ]
+  },
+  {
+    "id": "usda:100024",
+    "names": {
+      "en": "Raisins",
+      "ru": "Изюм"
+    },
+    "kcal": 299,
+    "protein": 3.1,
+    "fat": 0.5,
+    "carbs": 79.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100025",
+    "names": {
+      "en": "Dried apricots",
+      "ru": "Курага"
+    },
+    "kcal": 241,
+    "protein": 3.4,
+    "fat": 0.5,
+    "carbs": 62.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 8
+      }
+    ]
+  },
+  {
+    "id": "usda:100026",
+    "names": {
+      "en": "Prunes",
+      "ru": "Чернослив"
+    },
+    "kcal": 240,
+    "protein": 2.2,
+    "fat": 0.4,
+    "carbs": 63.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100027",
+    "names": {
+      "en": "Dates, dried",
+      "ru": "Финики сушёные"
+    },
+    "kcal": 282,
+    "protein": 2.5,
+    "fat": 0.4,
+    "carbs": 75,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 8
+      }
+    ]
+  },
+  {
+    "id": "usda:100028",
+    "names": {
+      "en": "Tomato, raw",
+      "ru": "Помидор"
+    },
+    "kcal": 18,
+    "protein": 0.9,
+    "fat": 0.2,
+    "carbs": 3.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 120
+      },
+      {
+        "kind": "slice",
+        "g": 20
+      }
+    ]
+  },
+  {
+    "id": "usda:100029",
+    "names": {
+      "en": "Cucumber, raw",
+      "ru": "Огурец"
+    },
+    "kcal": 15,
+    "protein": 0.7,
+    "fat": 0.1,
+    "carbs": 3.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 200
+      },
+      {
+        "kind": "slice",
+        "g": 7
+      }
+    ]
+  },
+  {
+    "id": "usda:100030",
+    "names": {
+      "en": "Carrot, raw",
+      "ru": "Морковь"
+    },
+    "kcal": 41,
+    "protein": 0.9,
+    "fat": 0.2,
+    "carbs": 9.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 70
+      }
+    ]
+  },
+  {
+    "id": "usda:100031",
+    "names": {
+      "en": "Carrot, boiled",
+      "ru": "Морковь варёная"
+    },
+    "kcal": 35,
+    "protein": 0.8,
+    "fat": 0.2,
+    "carbs": 8.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 155
+      }
+    ]
+  },
+  {
+    "id": "usda:100032",
+    "names": {
+      "en": "Potato, boiled",
+      "ru": "Картофель варёный"
+    },
+    "kcal": 87,
+    "protein": 1.9,
+    "fat": 0.1,
+    "carbs": 20.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100033",
+    "names": {
+      "en": "Potato, baked",
+      "ru": "Картофель печёный"
+    },
+    "kcal": 93,
+    "protein": 2.5,
+    "fat": 0.1,
+    "carbs": 21.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 170
+      }
+    ]
+  },
+  {
+    "id": "usda:100034",
+    "names": {
+      "en": "Mashed potatoes",
+      "ru": "Картофельное пюре"
+    },
+    "kcal": 106,
+    "protein": 2,
+    "fat": 4.2,
+    "carbs": 15.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 210
+      }
+    ]
+  },
+  {
+    "id": "usda:100035",
+    "names": {
+      "en": "French fries",
+      "ru": "Картофель фри"
+    },
+    "kcal": 312,
+    "protein": 3.4,
+    "fat": 15,
+    "carbs": 41,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 117
+      }
+    ]
+  },
+  {
+    "id": "usda:100036",
+    "names": {
+      "en": "Onion, raw",
+      "ru": "Лук репчатый"
+    },
+    "kcal": 40,
+    "protein": 1.1,
+    "fat": 0.1,
+    "carbs": 9.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 110
+      }
+    ]
+  },
+  {
+    "id": "usda:100037",
+    "names": {
+      "en": "Garlic, raw",
+      "ru": "Чеснок"
+    },
+    "kcal": 149,
+    "protein": 6.4,
+    "fat": 0.5,
+    "carbs": 33.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 3
+      }
+    ]
+  },
+  {
+    "id": "usda:100038",
+    "names": {
+      "en": "Bell pepper, raw",
+      "ru": "Перец болгарский"
+    },
+    "kcal": 26,
+    "protein": 1,
+    "fat": 0.3,
+    "carbs": 6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 120
+      }
+    ]
+  },
+  {
+    "id": "usda:100039",
+    "names": {
+      "en": "Cabbage, raw",
+      "ru": "Капуста белокочанная"
+    },
+    "kcal": 25,
+    "protein": 1.3,
+    "fat": 0.1,
+    "carbs": 5.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 90
+      }
+    ]
+  },
+  {
+    "id": "usda:100040",
+    "names": {
+      "en": "Cabbage, stewed",
+      "ru": "Капуста тушёная"
+    },
+    "kcal": 75,
+    "protein": 2,
+    "fat": 3.5,
+    "carbs": 9.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100041",
+    "names": {
+      "en": "Sauerkraut",
+      "ru": "Квашеная капуста"
+    },
+    "kcal": 19,
+    "protein": 0.9,
+    "fat": 0.1,
+    "carbs": 4.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 140
+      }
+    ]
+  },
+  {
+    "id": "usda:100042",
+    "names": {
+      "en": "Broccoli, boiled",
+      "ru": "Брокколи варёная"
+    },
+    "kcal": 35,
+    "protein": 2.4,
+    "fat": 0.4,
+    "carbs": 7.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 155
+      }
+    ]
+  },
+  {
+    "id": "usda:100043",
+    "names": {
+      "en": "Cauliflower, boiled",
+      "ru": "Цветная капуста варёная"
+    },
+    "kcal": 23,
+    "protein": 1.8,
+    "fat": 0.5,
+    "carbs": 4.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 125
+      }
+    ]
+  },
+  {
+    "id": "usda:100044",
+    "names": {
+      "en": "Zucchini, raw",
+      "ru": "Кабачок"
+    },
+    "kcal": 17,
+    "protein": 1.2,
+    "fat": 0.3,
+    "carbs": 3.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100045",
+    "names": {
+      "en": "Eggplant, baked",
+      "ru": "Баклажан печёный"
+    },
+    "kcal": 35,
+    "protein": 0.8,
+    "fat": 0.2,
+    "carbs": 8.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 100
+      }
+    ]
+  },
+  {
+    "id": "usda:100046",
+    "names": {
+      "en": "Beetroot, boiled",
+      "ru": "Свёкла варёная"
+    },
+    "kcal": 44,
+    "protein": 1.7,
+    "fat": 0.2,
+    "carbs": 10,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 80
+      }
+    ]
+  },
+  {
+    "id": "usda:100047",
+    "names": {
+      "en": "Pumpkin, baked",
+      "ru": "Тыква печёная"
+    },
+    "kcal": 28,
+    "protein": 0.9,
+    "fat": 0.1,
+    "carbs": 6.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 245
+      }
+    ]
+  },
+  {
+    "id": "usda:100048",
+    "names": {
+      "en": "Spinach, raw",
+      "ru": "Шпинат"
+    },
+    "kcal": 23,
+    "protein": 2.9,
+    "fat": 0.4,
+    "carbs": 3.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100049",
+    "names": {
+      "en": "Lettuce, raw",
+      "ru": "Салат листовой"
+    },
+    "kcal": 15,
+    "protein": 1.4,
+    "fat": 0.2,
+    "carbs": 2.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 36
+      }
+    ]
+  },
+  {
+    "id": "usda:100050",
+    "names": {
+      "en": "Radish, raw",
+      "ru": "Редис"
+    },
+    "kcal": 16,
+    "protein": 0.7,
+    "fat": 0.1,
+    "carbs": 3.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100051",
+    "names": {
+      "en": "Green peas, boiled",
+      "ru": "Горошек зелёный варёный"
+    },
+    "kcal": 84,
+    "protein": 5.4,
+    "fat": 0.2,
+    "carbs": 15.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 160
+      }
+    ]
+  },
+  {
+    "id": "usda:100052",
+    "names": {
+      "en": "Sweet corn, boiled",
+      "ru": "Кукуруза варёная"
+    },
+    "kcal": 96,
+    "protein": 3.4,
+    "fat": 1.5,
+    "carbs": 21,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 100
+      }
+    ]
+  },
+  {
+    "id": "usda:100053",
+    "names": {
+      "en": "Mushrooms, fried",
+      "ru": "Грибы жареные"
+    },
+    "kcal": 132,
+    "protein": 3.6,
+    "fat": 11,
+    "carbs": 5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 110
+      }
+    ]
+  },
+  {
+    "id": "usda:100054",
+    "names": {
+      "en": "Champignons, raw",
+      "ru": "Шампиньоны"
+    },
+    "kcal": 22,
+    "protein": 3.1,
+    "fat": 0.3,
+    "carbs": 3.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 18
+      }
+    ]
+  },
+  {
+    "id": "usda:100055",
+    "names": {
+      "en": "Olives",
+      "ru": "Оливки"
+    },
+    "kcal": 115,
+    "protein": 0.8,
+    "fat": 10.7,
+    "carbs": 6.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 4
+      }
+    ]
+  },
+  {
+    "id": "usda:100056",
+    "names": {
+      "en": "Pickled cucumber",
+      "ru": "Огурец маринованный"
+    },
+    "kcal": 11,
+    "protein": 0.3,
+    "fat": 0.2,
+    "carbs": 2.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 65
+      }
+    ]
+  },
+  {
+    "id": "usda:100057",
+    "names": {
+      "en": "Buckwheat, boiled",
+      "ru": "Гречка, варёная"
+    },
+    "kcal": 92,
+    "protein": 3.4,
+    "fat": 0.6,
+    "carbs": 19.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 170
+      }
+    ]
+  },
+  {
+    "id": "usda:100058",
+    "names": {
+      "en": "Buckwheat, dry",
+      "ru": "Гречка, сухая"
+    },
+    "kcal": 343,
+    "protein": 13.3,
+    "fat": 3.4,
+    "carbs": 71.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 170
+      },
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100059",
+    "names": {
+      "en": "Rice, white, boiled",
+      "ru": "Рис белый, варёный"
+    },
+    "kcal": 130,
+    "protein": 2.7,
+    "fat": 0.3,
+    "carbs": 28.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 160
+      }
+    ]
+  },
+  {
+    "id": "usda:100060",
+    "names": {
+      "en": "Rice, white, dry",
+      "ru": "Рис белый, сухой"
+    },
+    "kcal": 365,
+    "protein": 7.1,
+    "fat": 0.7,
+    "carbs": 80,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 185
+      },
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100061",
+    "names": {
+      "en": "Rice, brown, boiled",
+      "ru": "Рис бурый, варёный"
+    },
+    "kcal": 123,
+    "protein": 2.7,
+    "fat": 1,
+    "carbs": 25.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 195
+      }
+    ]
+  },
+  {
+    "id": "usda:100062",
+    "names": {
+      "en": "Oatmeal, cooked with water",
+      "ru": "Овсянка на воде"
+    },
+    "kcal": 71,
+    "protein": 2.5,
+    "fat": 1.5,
+    "carbs": 12,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 235
+      }
+    ]
+  },
+  {
+    "id": "usda:100063",
+    "names": {
+      "en": "Oatmeal, cooked with milk",
+      "ru": "Овсянка на молоке"
+    },
+    "kcal": 116,
+    "protein": 4.1,
+    "fat": 3.6,
+    "carbs": 17,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ]
+  },
+  {
+    "id": "usda:100064",
+    "names": {
+      "en": "Rolled oats, dry",
+      "ru": "Овсяные хлопья"
+    },
+    "kcal": 379,
+    "protein": 13.2,
+    "fat": 6.5,
+    "carbs": 67.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 80
+      },
+      {
+        "kind": "tbsp",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100065",
+    "names": {
+      "en": "Semolina porridge with milk",
+      "ru": "Манная каша на молоке"
+    },
+    "kcal": 98,
+    "protein": 3,
+    "fat": 3.2,
+    "carbs": 15.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ]
+  },
+  {
+    "id": "usda:100066",
+    "names": {
+      "en": "Millet porridge",
+      "ru": "Пшённая каша"
+    },
+    "kcal": 119,
+    "protein": 3.5,
+    "fat": 1,
+    "carbs": 23.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 175
+      }
+    ]
+  },
+  {
+    "id": "usda:100067",
+    "names": {
+      "en": "Pearl barley, boiled",
+      "ru": "Перловка варёная"
+    },
+    "kcal": 123,
+    "protein": 2.3,
+    "fat": 0.4,
+    "carbs": 28.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 157
+      }
+    ]
+  },
+  {
+    "id": "usda:100068",
+    "names": {
+      "en": "Bulgur, boiled",
+      "ru": "Булгур варёный"
+    },
+    "kcal": 83,
+    "protein": 3.1,
+    "fat": 0.2,
+    "carbs": 18.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 182
+      }
+    ]
+  },
+  {
+    "id": "usda:100069",
+    "names": {
+      "en": "Quinoa, boiled",
+      "ru": "Киноа варёная"
+    },
+    "kcal": 120,
+    "protein": 4.4,
+    "fat": 1.9,
+    "carbs": 21.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 185
+      }
+    ]
+  },
+  {
+    "id": "usda:100070",
+    "names": {
+      "en": "Couscous, boiled",
+      "ru": "Кускус варёный"
+    },
+    "kcal": 112,
+    "protein": 3.8,
+    "fat": 0.2,
+    "carbs": 23.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 157
+      }
+    ]
+  },
+  {
+    "id": "usda:100071",
+    "names": {
+      "en": "Pasta, boiled",
+      "ru": "Макароны варёные"
+    },
+    "kcal": 158,
+    "protein": 5.8,
+    "fat": 0.9,
+    "carbs": 30.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 140
+      }
+    ]
+  },
+  {
+    "id": "usda:100072",
+    "names": {
+      "en": "Pasta, dry",
+      "ru": "Макароны сухие"
+    },
+    "kcal": 371,
+    "protein": 13,
+    "fat": 1.5,
+    "carbs": 74.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 100
+      }
+    ]
+  },
+  {
+    "id": "usda:100073",
+    "names": {
+      "en": "Spaghetti, boiled",
+      "ru": "Спагетти варёные"
+    },
+    "kcal": 158,
+    "protein": 5.8,
+    "fat": 0.9,
+    "carbs": 30.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 140
+      }
+    ]
+  },
+  {
+    "id": "usda:100074",
+    "names": {
+      "en": "Noodles, instant, prepared",
+      "ru": "Лапша быстрого приготовления"
+    },
+    "kcal": 138,
+    "protein": 3,
+    "fat": 5.4,
+    "carbs": 19,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 240
+      }
+    ]
+  },
+  {
+    "id": "usda:100075",
+    "names": {
+      "en": "Granola",
+      "ru": "Гранола"
+    },
+    "kcal": 471,
+    "protein": 10,
+    "fat": 20,
+    "carbs": 64,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 120
+      },
+      {
+        "kind": "tbsp",
+        "g": 12
+      }
+    ]
+  },
+  {
+    "id": "usda:100076",
+    "names": {
+      "en": "Cornflakes",
+      "ru": "Кукурузные хлопья"
+    },
+    "kcal": 357,
+    "protein": 7.5,
+    "fat": 0.4,
+    "carbs": 84,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100077",
+    "names": {
+      "en": "Muesli",
+      "ru": "Мюсли"
+    },
+    "kcal": 340,
+    "protein": 9.7,
+    "fat": 5.9,
+    "carbs": 66,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100078",
+    "names": {
+      "en": "White bread",
+      "ru": "Хлеб белый"
+    },
+    "kcal": 265,
+    "protein": 9,
+    "fat": 3.2,
+    "carbs": 49,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100079",
+    "names": {
+      "en": "Rye bread",
+      "ru": "Хлеб ржаной"
+    },
+    "kcal": 259,
+    "protein": 8.5,
+    "fat": 3.3,
+    "carbs": 48.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 32
+      }
+    ]
+  },
+  {
+    "id": "usda:100080",
+    "names": {
+      "en": "Whole wheat bread",
+      "ru": "Хлеб цельнозерновой"
+    },
+    "kcal": 252,
+    "protein": 12.5,
+    "fat": 3.5,
+    "carbs": 42.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 32
+      }
+    ]
+  },
+  {
+    "id": "usda:100081",
+    "names": {
+      "en": "Baguette",
+      "ru": "Багет"
+    },
+    "kcal": 274,
+    "protein": 10.8,
+    "fat": 2.7,
+    "carbs": 52,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 25
+      }
+    ]
+  },
+  {
+    "id": "usda:100082",
+    "names": {
+      "en": "Lavash",
+      "ru": "Лаваш"
+    },
+    "kcal": 275,
+    "protein": 9,
+    "fat": 1.2,
+    "carbs": 56,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 60
+      }
+    ]
+  },
+  {
+    "id": "usda:100083",
+    "names": {
+      "en": "Crispbread",
+      "ru": "Хлебцы"
+    },
+    "kcal": 366,
+    "protein": 9.6,
+    "fat": 1.7,
+    "carbs": 77,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100084",
+    "names": {
+      "en": "Croissant",
+      "ru": "Круассан"
+    },
+    "kcal": 406,
+    "protein": 8.2,
+    "fat": 21,
+    "carbs": 45.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 57
+      }
+    ]
+  },
+  {
+    "id": "usda:100085",
+    "names": {
+      "en": "Bun, sweet",
+      "ru": "Булочка сдобная"
+    },
+    "kcal": 339,
+    "protein": 7.9,
+    "fat": 9.4,
+    "carbs": 55.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 70
+      }
+    ]
+  },
+  {
+    "id": "usda:100086",
+    "names": {
+      "en": "Pancakes",
+      "ru": "Блины"
+    },
+    "kcal": 227,
+    "protein": 6.4,
+    "fat": 9.7,
+    "carbs": 28.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 40
+      }
+    ]
+  },
+  {
+    "id": "usda:100087",
+    "names": {
+      "en": "Fritters",
+      "ru": "Оладьи"
+    },
+    "kcal": 233,
+    "protein": 6.3,
+    "fat": 9,
+    "carbs": 31,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100088",
+    "names": {
+      "en": "Cheese pancakes",
+      "ru": "Сырники"
+    },
+    "kcal": 220,
+    "protein": 15,
+    "fat": 10,
+    "carbs": 18,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 50
+      }
+    ]
+  },
+  {
+    "id": "usda:100089",
+    "names": {
+      "en": "Dumplings with meat",
+      "ru": "Пельмени"
+    },
+    "kcal": 275,
+    "protein": 11.9,
+    "fat": 12.4,
+    "carbs": 29,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 12
+      },
+      {
+        "kind": "serving",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100090",
+    "names": {
+      "en": "Vareniki with potatoes",
+      "ru": "Вареники с картофелем"
+    },
+    "kcal": 148,
+    "protein": 4.3,
+    "fat": 3.1,
+    "carbs": 25.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 25
+      }
+    ]
+  },
+  {
+    "id": "usda:100091",
+    "names": {
+      "en": "Pizza, cheese",
+      "ru": "Пицца с сыром"
+    },
+    "kcal": 266,
+    "protein": 11.4,
+    "fat": 9.7,
+    "carbs": 33,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 107
+      }
+    ]
+  },
+  {
+    "id": "usda:100092",
+    "names": {
+      "en": "Hamburger",
+      "ru": "Гамбургер"
+    },
+    "kcal": 254,
+    "protein": 13,
+    "fat": 10,
+    "carbs": 29,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 110
+      }
+    ]
+  },
+  {
+    "id": "usda:100093",
+    "names": {
+      "en": "Hot dog",
+      "ru": "Хот-дог"
+    },
+    "kcal": 290,
+    "protein": 10.4,
+    "fat": 17,
+    "carbs": 24,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 98
+      }
+    ]
+  },
+  {
+    "id": "usda:100094",
+    "names": {
+      "en": "Shawarma",
+      "ru": "Шаурма"
+    },
+    "kcal": 210,
+    "protein": 10,
+    "fat": 10,
+    "carbs": 20,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100095",
+    "names": {
+      "en": "Chicken breast, cooked",
+      "ru": "Куриная грудка, варёная"
+    },
+    "kcal": 165,
+    "protein": 31,
+    "fat": 3.6,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 170
+      }
+    ]
+  },
+  {
+    "id": "usda:100096",
+    "names": {
+      "en": "Chicken breast, raw",
+      "ru": "Куриная грудка, сырая"
+    },
+    "kcal": 120,
+    "protein": 22.5,
+    "fat": 2.6,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100097",
+    "names": {
+      "en": "Chicken thigh, roasted",
+      "ru": "Куриное бедро, запечённое"
+    },
+    "kcal": 229,
+    "protein": 24.8,
+    "fat": 13.6,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 110
+      }
+    ]
+  },
+  {
+    "id": "usda:100098",
+    "names": {
+      "en": "Chicken drumstick, roasted",
+      "ru": "Куриная голень, запечённая"
+    },
+    "kcal": 216,
+    "protein": 27,
+    "fat": 11.2,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 75
+      }
+    ]
+  },
+  {
+    "id": "usda:100099",
+    "names": {
+      "en": "Chicken wings, fried",
+      "ru": "Куриные крылья жареные"
+    },
+    "kcal": 290,
+    "protein": 26.6,
+    "fat": 19.5,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 35
+      }
+    ]
+  },
+  {
+    "id": "usda:100100",
+    "names": {
+      "en": "Turkey breast, roasted",
+      "ru": "Индейка, грудка запечённая"
+    },
+    "kcal": 147,
+    "protein": 30.1,
+    "fat": 2.1,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100101",
+    "names": {
+      "en": "Beef, ground, cooked",
+      "ru": "Говяжий фарш, жареный"
+    },
+    "kcal": 250,
+    "protein": 25.9,
+    "fat": 15.4,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100102",
+    "names": {
+      "en": "Beef steak, grilled",
+      "ru": "Говяжий стейк"
+    },
+    "kcal": 271,
+    "protein": 25.2,
+    "fat": 18,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 220
+      }
+    ]
+  },
+  {
+    "id": "usda:100103",
+    "names": {
+      "en": "Beef, stewed",
+      "ru": "Говядина тушёная"
+    },
+    "kcal": 220,
+    "protein": 16.8,
+    "fat": 17,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100104",
+    "names": {
+      "en": "Pork chop, cooked",
+      "ru": "Свиная отбивная"
+    },
+    "kcal": 231,
+    "protein": 25.7,
+    "fat": 13.5,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100105",
+    "names": {
+      "en": "Pork, roasted",
+      "ru": "Свинина запечённая"
+    },
+    "kcal": 242,
+    "protein": 27.3,
+    "fat": 13.9,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100106",
+    "names": {
+      "en": "Bacon, fried",
+      "ru": "Бекон жареный"
+    },
+    "kcal": 541,
+    "protein": 37,
+    "fat": 41.8,
+    "carbs": 1.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 8
+      }
+    ]
+  },
+  {
+    "id": "usda:100107",
+    "names": {
+      "en": "Ham",
+      "ru": "Ветчина"
+    },
+    "kcal": 145,
+    "protein": 21,
+    "fat": 6,
+    "carbs": 1.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100108",
+    "names": {
+      "en": "Sausage, boiled",
+      "ru": "Колбаса варёная"
+    },
+    "kcal": 257,
+    "protein": 12.8,
+    "fat": 22.2,
+    "carbs": 1.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 20
+      }
+    ]
+  },
+  {
+    "id": "usda:100109",
+    "names": {
+      "en": "Salami",
+      "ru": "Салями"
+    },
+    "kcal": 336,
+    "protein": 21.7,
+    "fat": 26,
+    "carbs": 1.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100110",
+    "names": {
+      "en": "Frankfurters",
+      "ru": "Сосиски"
+    },
+    "kcal": 290,
+    "protein": 11.2,
+    "fat": 26,
+    "carbs": 2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 45
+      }
+    ]
+  },
+  {
+    "id": "usda:100111",
+    "names": {
+      "en": "Meatballs",
+      "ru": "Фрикадельки"
+    },
+    "kcal": 202,
+    "protein": 12,
+    "fat": 14,
+    "carbs": 7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100112",
+    "names": {
+      "en": "Cutlet, pork and beef",
+      "ru": "Котлета"
+    },
+    "kcal": 260,
+    "protein": 15,
+    "fat": 18,
+    "carbs": 9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 80
+      }
+    ]
+  },
+  {
+    "id": "usda:100113",
+    "names": {
+      "en": "Beef liver, fried",
+      "ru": "Печень говяжья жареная"
+    },
+    "kcal": 175,
+    "protein": 26.5,
+    "fat": 4.7,
+    "carbs": 5.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100114",
+    "names": {
+      "en": "Lamb, roasted",
+      "ru": "Баранина запечённая"
+    },
+    "kcal": 258,
+    "protein": 25.6,
+    "fat": 16.5,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100115",
+    "names": {
+      "en": "Plov",
+      "ru": "Плов"
+    },
+    "kcal": 180,
+    "protein": 6,
+    "fat": 7,
+    "carbs": 22,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100116",
+    "names": {
+      "en": "Salmon, baked",
+      "ru": "Лосось запечённый"
+    },
+    "kcal": 206,
+    "protein": 22.1,
+    "fat": 12.4,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100117",
+    "names": {
+      "en": "Salmon, salted",
+      "ru": "Сёмга малосольная"
+    },
+    "kcal": 202,
+    "protein": 22.5,
+    "fat": 12.5,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100118",
+    "names": {
+      "en": "Tuna, canned in water",
+      "ru": "Тунец консервированный в воде"
+    },
+    "kcal": 116,
+    "protein": 25.5,
+    "fat": 0.8,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100119",
+    "names": {
+      "en": "Cod, baked",
+      "ru": "Треска запечённая"
+    },
+    "kcal": 105,
+    "protein": 22.8,
+    "fat": 0.9,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 180
+      }
+    ]
+  },
+  {
+    "id": "usda:100120",
+    "names": {
+      "en": "Pollock, baked",
+      "ru": "Минтай запечённый"
+    },
+    "kcal": 111,
+    "protein": 23.5,
+    "fat": 1.2,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100121",
+    "names": {
+      "en": "Herring, salted",
+      "ru": "Сельдь солёная"
+    },
+    "kcal": 217,
+    "protein": 19.8,
+    "fat": 15.4,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100122",
+    "names": {
+      "en": "Mackerel, smoked",
+      "ru": "Скумбрия копчёная"
+    },
+    "kcal": 221,
+    "protein": 20.7,
+    "fat": 15.5,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100123",
+    "names": {
+      "en": "Shrimp, boiled",
+      "ru": "Креветки варёные"
+    },
+    "kcal": 99,
+    "protein": 24,
+    "fat": 0.3,
+    "carbs": 0.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 6
+      }
+    ]
+  },
+  {
+    "id": "usda:100124",
+    "names": {
+      "en": "Crab sticks",
+      "ru": "Крабовые палочки"
+    },
+    "kcal": 95,
+    "protein": 7.6,
+    "fat": 0.4,
+    "carbs": 15,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 17
+      }
+    ]
+  },
+  {
+    "id": "usda:100125",
+    "names": {
+      "en": "Squid, boiled",
+      "ru": "Кальмар варёный"
+    },
+    "kcal": 110,
+    "protein": 18,
+    "fat": 2.2,
+    "carbs": 3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 85
+      }
+    ]
+  },
+  {
+    "id": "usda:100126",
+    "names": {
+      "en": "Red caviar",
+      "ru": "Икра красная"
+    },
+    "kcal": 263,
+    "protein": 24.6,
+    "fat": 17.9,
+    "carbs": 2.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tsp",
+        "g": 6
+      }
+    ]
+  },
+  {
+    "id": "usda:100127",
+    "names": {
+      "en": "Sushi roll, salmon",
+      "ru": "Ролл с лососем"
+    },
+    "kcal": 150,
+    "protein": 6,
+    "fat": 3,
+    "carbs": 25,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100128",
+    "names": {
+      "en": "Egg, boiled",
+      "ru": "Яйцо варёное"
+    },
+    "kcal": 155,
+    "protein": 12.6,
+    "fat": 10.6,
+    "carbs": 1.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 50
+      }
+    ]
+  },
+  {
+    "id": "usda:100129",
+    "names": {
+      "en": "Egg, fried",
+      "ru": "Яичница"
+    },
+    "kcal": 196,
+    "protein": 13.6,
+    "fat": 14.8,
+    "carbs": 0.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 46
+      }
+    ]
+  },
+  {
+    "id": "usda:100130",
+    "names": {
+      "en": "Omelette",
+      "ru": "Омлет"
+    },
+    "kcal": 154,
+    "protein": 10.6,
+    "fat": 11.7,
+    "carbs": 0.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 120
+      }
+    ]
+  },
+  {
+    "id": "usda:100131",
+    "names": {
+      "en": "Egg, raw",
+      "ru": "Яйцо сырое"
+    },
+    "kcal": 143,
+    "protein": 12.6,
+    "fat": 9.5,
+    "carbs": 0.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 55
+      }
+    ]
+  },
+  {
+    "id": "usda:100132",
+    "names": {
+      "en": "Cottage cheese 5%",
+      "ru": "Творог 5%"
+    },
+    "kcal": 121,
+    "protein": 17.2,
+    "fat": 5,
+    "carbs": 1.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 17
+      }
+    ]
+  },
+  {
+    "id": "usda:100133",
+    "names": {
+      "en": "Cottage cheese 9%",
+      "ru": "Творог 9%"
+    },
+    "kcal": 159,
+    "protein": 16.7,
+    "fat": 9,
+    "carbs": 2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 17
+      }
+    ]
+  },
+  {
+    "id": "usda:100134",
+    "names": {
+      "en": "Cottage cheese, fat free",
+      "ru": "Творог обезжиренный"
+    },
+    "kcal": 71,
+    "protein": 16.5,
+    "fat": 0.2,
+    "carbs": 1.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 17
+      }
+    ]
+  },
+  {
+    "id": "usda:100135",
+    "names": {
+      "en": "Curd snack, glazed",
+      "ru": "Сырок глазированный"
+    },
+    "kcal": 407,
+    "protein": 8.5,
+    "fat": 27.8,
+    "carbs": 32,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 45
+      }
+    ]
+  },
+  {
+    "id": "usda:100136",
+    "names": {
+      "en": "Kefir 2.5%",
+      "ru": "Кефир 2,5%"
+    },
+    "kcal": 53,
+    "protein": 2.9,
+    "fat": 2.5,
+    "carbs": 4,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      },
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100137",
+    "names": {
+      "en": "Kefir 1%",
+      "ru": "Кефир 1%"
+    },
+    "kcal": 40,
+    "protein": 2.8,
+    "fat": 1,
+    "carbs": 4,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100138",
+    "names": {
+      "en": "Milk 3.2%",
+      "ru": "Молоко 3,2%"
+    },
+    "kcal": 60,
+    "protein": 2.9,
+    "fat": 3.2,
+    "carbs": 4.7,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      },
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100139",
+    "names": {
+      "en": "Milk 2.5%",
+      "ru": "Молоко 2,5%"
+    },
+    "kcal": 52,
+    "protein": 2.8,
+    "fat": 2.5,
+    "carbs": 4.7,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      },
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100140",
+    "names": {
+      "en": "Milk, skim",
+      "ru": "Молоко обезжиренное"
+    },
+    "kcal": 34,
+    "protein": 3.4,
+    "fat": 0.1,
+    "carbs": 5,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      },
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100141",
+    "names": {
+      "en": "Ryazhenka 4%",
+      "ru": "Ряженка 4%"
+    },
+    "kcal": 67,
+    "protein": 2.8,
+    "fat": 4,
+    "carbs": 4.2,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100142",
+    "names": {
+      "en": "Yogurt, plain",
+      "ru": "Йогурт натуральный"
+    },
+    "kcal": 61,
+    "protein": 3.5,
+    "fat": 3.3,
+    "carbs": 4.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 245
+      },
+      {
+        "kind": "serving",
+        "g": 125
+      }
+    ]
+  },
+  {
+    "id": "usda:100143",
+    "names": {
+      "en": "Yogurt, fruit",
+      "ru": "Йогурт фруктовый"
+    },
+    "kcal": 95,
+    "protein": 3.6,
+    "fat": 2.5,
+    "carbs": 15,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 125
+      }
+    ]
+  },
+  {
+    "id": "usda:100144",
+    "names": {
+      "en": "Greek yogurt",
+      "ru": "Греческий йогурт"
+    },
+    "kcal": 97,
+    "protein": 9,
+    "fat": 5,
+    "carbs": 3.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 200
+      },
+      {
+        "kind": "serving",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100145",
+    "names": {
+      "en": "Sour cream 15%",
+      "ru": "Сметана 15%"
+    },
+    "kcal": 162,
+    "protein": 2.6,
+    "fat": 15,
+    "carbs": 3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 20
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100146",
+    "names": {
+      "en": "Sour cream 20%",
+      "ru": "Сметана 20%"
+    },
+    "kcal": 206,
+    "protein": 2.5,
+    "fat": 20,
+    "carbs": 3.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 20
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100147",
+    "names": {
+      "en": "Cream 10%",
+      "ru": "Сливки 10%"
+    },
+    "kcal": 118,
+    "protein": 3,
+    "fat": 10,
+    "carbs": 4,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100148",
+    "names": {
+      "en": "Butter",
+      "ru": "Масло сливочное"
+    },
+    "kcal": 717,
+    "protein": 0.9,
+    "fat": 81.1,
+    "carbs": 0.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 14
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100149",
+    "names": {
+      "en": "Cheese, hard",
+      "ru": "Сыр твёрдый"
+    },
+    "kcal": 402,
+    "protein": 25,
+    "fat": 33,
+    "carbs": 1.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 20
+      }
+    ]
+  },
+  {
+    "id": "usda:100150",
+    "names": {
+      "en": "Mozzarella",
+      "ru": "Моцарелла"
+    },
+    "kcal": 280,
+    "protein": 27.5,
+    "fat": 17,
+    "carbs": 3.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100151",
+    "names": {
+      "en": "Feta",
+      "ru": "Фета"
+    },
+    "kcal": 264,
+    "protein": 14.2,
+    "fat": 21.3,
+    "carbs": 4.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100152",
+    "names": {
+      "en": "Cream cheese",
+      "ru": "Сливочный сыр"
+    },
+    "kcal": 342,
+    "protein": 6,
+    "fat": 34,
+    "carbs": 4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100153",
+    "names": {
+      "en": "Processed cheese",
+      "ru": "Сыр плавленый"
+    },
+    "kcal": 300,
+    "protein": 16,
+    "fat": 24,
+    "carbs": 5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 20
+      }
+    ]
+  },
+  {
+    "id": "usda:100154",
+    "names": {
+      "en": "Suluguni",
+      "ru": "Сулугуни"
+    },
+    "kcal": 290,
+    "protein": 20,
+    "fat": 24,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 25
+      }
+    ]
+  },
+  {
+    "id": "usda:100155",
+    "names": {
+      "en": "Ice cream, vanilla",
+      "ru": "Мороженое пломбир"
+    },
+    "kcal": 227,
+    "protein": 3.2,
+    "fat": 15,
+    "carbs": 20,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 80
+      },
+      {
+        "kind": "cup",
+        "g": 130
+      }
+    ]
+  },
+  {
+    "id": "usda:100156",
+    "names": {
+      "en": "Condensed milk",
+      "ru": "Сгущённое молоко"
+    },
+    "kcal": 321,
+    "protein": 7.9,
+    "fat": 8.7,
+    "carbs": 54.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 20
+      },
+      {
+        "kind": "tsp",
+        "g": 7
+      }
+    ]
+  },
+  {
+    "id": "usda:100157",
+    "names": {
+      "en": "Sunflower oil",
+      "ru": "Масло подсолнечное"
+    },
+    "kcal": 884,
+    "protein": 0,
+    "fat": 100,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 14
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100158",
+    "names": {
+      "en": "Olive oil",
+      "ru": "Масло оливковое"
+    },
+    "kcal": 884,
+    "protein": 0,
+    "fat": 100,
+    "carbs": 0,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 14
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100159",
+    "names": {
+      "en": "Mayonnaise",
+      "ru": "Майонез"
+    },
+    "kcal": 680,
+    "protein": 1,
+    "fat": 75,
+    "carbs": 0.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 15
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100160",
+    "names": {
+      "en": "Ketchup",
+      "ru": "Кетчуп"
+    },
+    "kcal": 101,
+    "protein": 1,
+    "fat": 0.1,
+    "carbs": 27.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 17
+      },
+      {
+        "kind": "tsp",
+        "g": 6
+      }
+    ]
+  },
+  {
+    "id": "usda:100161",
+    "names": {
+      "en": "Mustard",
+      "ru": "Горчица"
+    },
+    "kcal": 66,
+    "protein": 4.4,
+    "fat": 4,
+    "carbs": 5.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100162",
+    "names": {
+      "en": "Soy sauce",
+      "ru": "Соевый соус"
+    },
+    "kcal": 53,
+    "protein": 8.1,
+    "fat": 0.6,
+    "carbs": 4.9,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 16
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100163",
+    "names": {
+      "en": "Sugar",
+      "ru": "Сахар"
+    },
+    "kcal": 387,
+    "protein": 0,
+    "fat": 0,
+    "carbs": 100,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tsp",
+        "g": 4
+      },
+      {
+        "kind": "tbsp",
+        "g": 12
+      }
+    ]
+  },
+  {
+    "id": "usda:100164",
+    "names": {
+      "en": "Honey",
+      "ru": "Мёд"
+    },
+    "kcal": 304,
+    "protein": 0.3,
+    "fat": 0,
+    "carbs": 82.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tsp",
+        "g": 7
+      },
+      {
+        "kind": "tbsp",
+        "g": 21
+      }
+    ]
+  },
+  {
+    "id": "usda:100165",
+    "names": {
+      "en": "Jam",
+      "ru": "Варенье"
+    },
+    "kcal": 278,
+    "protein": 0.4,
+    "fat": 0.1,
+    "carbs": 69,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tsp",
+        "g": 7
+      },
+      {
+        "kind": "tbsp",
+        "g": 20
+      }
+    ]
+  },
+  {
+    "id": "usda:100166",
+    "names": {
+      "en": "Chocolate, dark",
+      "ru": "Шоколад тёмный"
+    },
+    "kcal": 598,
+    "protein": 7.8,
+    "fat": 42.6,
+    "carbs": 45.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 5
+      },
+      {
+        "kind": "serving",
+        "g": 25
+      }
+    ]
+  },
+  {
+    "id": "usda:100167",
+    "names": {
+      "en": "Chocolate, milk",
+      "ru": "Шоколад молочный"
+    },
+    "kcal": 535,
+    "protein": 7.7,
+    "fat": 29.7,
+    "carbs": 59.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 5
+      },
+      {
+        "kind": "serving",
+        "g": 25
+      }
+    ]
+  },
+  {
+    "id": "usda:100168",
+    "names": {
+      "en": "Chocolate candy",
+      "ru": "Конфеты шоколадные"
+    },
+    "kcal": 500,
+    "protein": 5,
+    "fat": 27,
+    "carbs": 60,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 12
+      }
+    ]
+  },
+  {
+    "id": "usda:100169",
+    "names": {
+      "en": "Marshmallow, zefir",
+      "ru": "Зефир"
+    },
+    "kcal": 326,
+    "protein": 0.8,
+    "fat": 0.1,
+    "carbs": 79.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 35
+      }
+    ]
+  },
+  {
+    "id": "usda:100170",
+    "names": {
+      "en": "Cookies",
+      "ru": "Печенье"
+    },
+    "kcal": 480,
+    "protein": 6,
+    "fat": 20,
+    "carbs": 70,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 10
+      }
+    ]
+  },
+  {
+    "id": "usda:100171",
+    "names": {
+      "en": "Gingerbread",
+      "ru": "Пряник"
+    },
+    "kcal": 364,
+    "protein": 5.8,
+    "fat": 6.5,
+    "carbs": 71.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 40
+      }
+    ]
+  },
+  {
+    "id": "usda:100172",
+    "names": {
+      "en": "Wafers",
+      "ru": "Вафли"
+    },
+    "kcal": 525,
+    "protein": 4.7,
+    "fat": 30,
+    "carbs": 61,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100173",
+    "names": {
+      "en": "Cake, cream",
+      "ru": "Торт кремовый"
+    },
+    "kcal": 380,
+    "protein": 4.5,
+    "fat": 20,
+    "carbs": 46,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 100
+      }
+    ]
+  },
+  {
+    "id": "usda:100174",
+    "names": {
+      "en": "Napoleon cake",
+      "ru": "Торт «Наполеон»"
+    },
+    "kcal": 410,
+    "protein": 6,
+    "fat": 25,
+    "carbs": 40,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 100
+      }
+    ]
+  },
+  {
+    "id": "usda:100175",
+    "names": {
+      "en": "Cheesecake",
+      "ru": "Чизкейк"
+    },
+    "kcal": 321,
+    "protein": 5.5,
+    "fat": 22.5,
+    "carbs": 25.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 125
+      }
+    ]
+  },
+  {
+    "id": "usda:100176",
+    "names": {
+      "en": "Donut",
+      "ru": "Пончик"
+    },
+    "kcal": 421,
+    "protein": 5,
+    "fat": 23,
+    "carbs": 49,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 60
+      }
+    ]
+  },
+  {
+    "id": "usda:100177",
+    "names": {
+      "en": "Halva",
+      "ru": "Халва"
+    },
+    "kcal": 516,
+    "protein": 12.5,
+    "fat": 29.7,
+    "carbs": 54,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100178",
+    "names": {
+      "en": "Potato chips",
+      "ru": "Чипсы картофельные"
+    },
+    "kcal": 536,
+    "protein": 7,
+    "fat": 34.6,
+    "carbs": 52.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100179",
+    "names": {
+      "en": "Popcorn",
+      "ru": "Попкорн"
+    },
+    "kcal": 387,
+    "protein": 13,
+    "fat": 4.5,
+    "carbs": 77.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 8
+      }
+    ]
+  },
+  {
+    "id": "usda:100180",
+    "names": {
+      "en": "Walnuts",
+      "ru": "Грецкие орехи"
+    },
+    "kcal": 654,
+    "protein": 15.2,
+    "fat": 65.2,
+    "carbs": 13.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 5
+      },
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100181",
+    "names": {
+      "en": "Almonds",
+      "ru": "Миндаль"
+    },
+    "kcal": 579,
+    "protein": 21.2,
+    "fat": 49.9,
+    "carbs": 21.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 1.2
+      },
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100182",
+    "names": {
+      "en": "Peanuts, roasted",
+      "ru": "Арахис жареный"
+    },
+    "kcal": 585,
+    "protein": 23.7,
+    "fat": 49.7,
+    "carbs": 21.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 28
+      },
+      {
+        "kind": "tbsp",
+        "g": 9
+      }
+    ]
+  },
+  {
+    "id": "usda:100183",
+    "names": {
+      "en": "Hazelnuts",
+      "ru": "Фундук"
+    },
+    "kcal": 628,
+    "protein": 15,
+    "fat": 60.8,
+    "carbs": 16.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100184",
+    "names": {
+      "en": "Cashews",
+      "ru": "Кешью"
+    },
+    "kcal": 553,
+    "protein": 18.2,
+    "fat": 43.9,
+    "carbs": 30.2,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100185",
+    "names": {
+      "en": "Sunflower seeds",
+      "ru": "Семечки подсолнечника"
+    },
+    "kcal": 584,
+    "protein": 20.8,
+    "fat": 51.5,
+    "carbs": 20,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 9
+      },
+      {
+        "kind": "serving",
+        "g": 28
+      }
+    ]
+  },
+  {
+    "id": "usda:100186",
+    "names": {
+      "en": "Peanut butter",
+      "ru": "Арахисовая паста"
+    },
+    "kcal": 588,
+    "protein": 25,
+    "fat": 50,
+    "carbs": 20,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 16
+      },
+      {
+        "kind": "tsp",
+        "g": 5
+      }
+    ]
+  },
+  {
+    "id": "usda:100187",
+    "names": {
+      "en": "Lentils, boiled",
+      "ru": "Чечевица варёная"
+    },
+    "kcal": 116,
+    "protein": 9,
+    "fat": 0.4,
+    "carbs": 20.1,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 198
+      }
+    ]
+  },
+  {
+    "id": "usda:100188",
+    "names": {
+      "en": "Chickpeas, boiled",
+      "ru": "Нут варёный"
+    },
+    "kcal": 164,
+    "protein": 8.9,
+    "fat": 2.6,
+    "carbs": 27.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 164
+      }
+    ]
+  },
+  {
+    "id": "usda:100189",
+    "names": {
+      "en": "Beans, red, boiled",
+      "ru": "Фасоль красная варёная"
+    },
+    "kcal": 127,
+    "protein": 8.7,
+    "fat": 0.5,
+    "carbs": 22.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 177
+      }
+    ]
+  },
+  {
+    "id": "usda:100190",
+    "names": {
+      "en": "Tofu",
+      "ru": "Тофу"
+    },
+    "kcal": 76,
+    "protein": 8.1,
+    "fat": 4.8,
+    "carbs": 1.9,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "slice",
+        "g": 80
+      }
+    ]
+  },
+  {
+    "id": "usda:100191",
+    "names": {
+      "en": "Hummus",
+      "ru": "Хумус"
+    },
+    "kcal": 166,
+    "protein": 7.9,
+    "fat": 9.6,
+    "carbs": 14.3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "tbsp",
+        "g": 15
+      }
+    ]
+  },
+  {
+    "id": "usda:100192",
+    "names": {
+      "en": "Borscht",
+      "ru": "Борщ"
+    },
+    "kcal": 49,
+    "protein": 1.1,
+    "fat": 2.2,
+    "carbs": 6.7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100193",
+    "names": {
+      "en": "Shchi",
+      "ru": "Щи"
+    },
+    "kcal": 31,
+    "protein": 0.8,
+    "fat": 1.8,
+    "carbs": 3,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100194",
+    "names": {
+      "en": "Chicken noodle soup",
+      "ru": "Куриный суп с лапшой"
+    },
+    "kcal": 62,
+    "protein": 3.2,
+    "fat": 2,
+    "carbs": 7.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100195",
+    "names": {
+      "en": "Pea soup",
+      "ru": "Гороховый суп"
+    },
+    "kcal": 66,
+    "protein": 4.4,
+    "fat": 2.4,
+    "carbs": 7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100196",
+    "names": {
+      "en": "Solyanka",
+      "ru": "Солянка"
+    },
+    "kcal": 69,
+    "protein": 4.5,
+    "fat": 4.6,
+    "carbs": 2.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100197",
+    "names": {
+      "en": "Okroshka on kefir",
+      "ru": "Окрошка на кефире"
+    },
+    "kcal": 61,
+    "protein": 3.2,
+    "fat": 3,
+    "carbs": 5.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100198",
+    "names": {
+      "en": "Mushroom soup",
+      "ru": "Грибной суп"
+    },
+    "kcal": 38,
+    "protein": 1.2,
+    "fat": 1.6,
+    "carbs": 4.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      },
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100199",
+    "names": {
+      "en": "Olivier salad",
+      "ru": "Салат «Оливье»"
+    },
+    "kcal": 198,
+    "protein": 5.5,
+    "fat": 16.5,
+    "carbs": 6.6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 180
+      }
+    ]
+  },
+  {
+    "id": "usda:100200",
+    "names": {
+      "en": "Caesar salad",
+      "ru": "Салат «Цезарь»"
+    },
+    "kcal": 190,
+    "protein": 8.7,
+    "fat": 15,
+    "carbs": 6,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100201",
+    "names": {
+      "en": "Greek salad",
+      "ru": "Греческий салат"
+    },
+    "kcal": 130,
+    "protein": 3.4,
+    "fat": 11,
+    "carbs": 4.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100202",
+    "names": {
+      "en": "Vinaigrette",
+      "ru": "Винегрет"
+    },
+    "kcal": 76,
+    "protein": 1.6,
+    "fat": 4.6,
+    "carbs": 7.4,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100203",
+    "names": {
+      "en": "Vegetable salad with oil",
+      "ru": "Салат овощной с маслом"
+    },
+    "kcal": 85,
+    "protein": 1,
+    "fat": 7,
+    "carbs": 4.5,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100204",
+    "names": {
+      "en": "Herring under a fur coat",
+      "ru": "Селёдка под шубой"
+    },
+    "kcal": 208,
+    "protein": 7.1,
+    "fat": 17,
+    "carbs": 6.8,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100205",
+    "names": {
+      "en": "Coleslaw",
+      "ru": "Салат из капусты"
+    },
+    "kcal": 152,
+    "protein": 1.1,
+    "fat": 11,
+    "carbs": 13,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 120
+      }
+    ]
+  },
+  {
+    "id": "usda:100206",
+    "names": {
+      "en": "Stuffed cabbage rolls",
+      "ru": "Голубцы"
+    },
+    "kcal": 105,
+    "protein": 6,
+    "fat": 6,
+    "carbs": 7,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "piece",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100207",
+    "names": {
+      "en": "Lasagna",
+      "ru": "Лазанья"
+    },
+    "kcal": 165,
+    "protein": 9,
+    "fat": 7,
+    "carbs": 16,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100208",
+    "names": {
+      "en": "Spaghetti bolognese",
+      "ru": "Спагетти болоньезе"
+    },
+    "kcal": 132,
+    "protein": 6.6,
+    "fat": 4.2,
+    "carbs": 17,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100209",
+    "names": {
+      "en": "Fried rice",
+      "ru": "Рис жареный"
+    },
+    "kcal": 163,
+    "protein": 4.2,
+    "fat": 6.2,
+    "carbs": 21,
+    "per": "g",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 200
+      }
+    ]
+  },
+  {
+    "id": "usda:100210",
+    "names": {
+      "en": "Water",
+      "ru": "Вода"
+    },
+    "kcal": 0,
+    "protein": 0,
+    "fat": 0,
+    "carbs": 0,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      },
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100211",
+    "names": {
+      "en": "Black tea, without sugar",
+      "ru": "Чай чёрный без сахара"
+    },
+    "kcal": 1,
+    "protein": 0,
+    "fat": 0,
+    "carbs": 0.3,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100212",
+    "names": {
+      "en": "Green tea, without sugar",
+      "ru": "Чай зелёный без сахара"
+    },
+    "kcal": 1,
+    "protein": 0.2,
+    "fat": 0,
+    "carbs": 0,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100213",
+    "names": {
+      "en": "Coffee, black",
+      "ru": "Кофе чёрный"
+    },
+    "kcal": 2,
+    "protein": 0.1,
+    "fat": 0,
+    "carbs": 0,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ]
+  },
+  {
+    "id": "usda:100214",
+    "names": {
+      "en": "Espresso",
+      "ru": "Эспрессо"
+    },
+    "kcal": 9,
+    "protein": 0.1,
+    "fat": 0.2,
+    "carbs": 1.7,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 30
+      }
+    ]
+  },
+  {
+    "id": "usda:100215",
+    "names": {
+      "en": "Cappuccino",
+      "ru": "Капучино"
+    },
+    "kcal": 41,
+    "protein": 2.2,
+    "fat": 2,
+    "carbs": 3.6,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 240
+      }
+    ]
+  },
+  {
+    "id": "usda:100216",
+    "names": {
+      "en": "Latte",
+      "ru": "Латте"
+    },
+    "kcal": 54,
+    "protein": 2.6,
+    "fat": 2,
+    "carbs": 5.4,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 350
+      }
+    ]
+  },
+  {
+    "id": "usda:100217",
+    "names": {
+      "en": "Cocoa with milk",
+      "ru": "Какао с молоком"
+    },
+    "kcal": 77,
+    "protein": 3.4,
+    "fat": 3,
+    "carbs": 9.3,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "cup",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100218",
+    "names": {
+      "en": "Orange juice",
+      "ru": "Апельсиновый сок"
+    },
+    "kcal": 45,
+    "protein": 0.7,
+    "fat": 0.2,
+    "carbs": 10.4,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100219",
+    "names": {
+      "en": "Apple juice",
+      "ru": "Яблочный сок"
+    },
+    "kcal": 46,
+    "protein": 0.1,
+    "fat": 0.1,
+    "carbs": 11.3,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100220",
+    "names": {
+      "en": "Tomato juice",
+      "ru": "Томатный сок"
+    },
+    "kcal": 17,
+    "protein": 0.9,
+    "fat": 0.3,
+    "carbs": 3.5,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100221",
+    "names": {
+      "en": "Cola",
+      "ru": "Кола"
+    },
+    "kcal": 42,
+    "protein": 0,
+    "fat": 0,
+    "carbs": 10.6,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 330
+      }
+    ]
+  },
+  {
+    "id": "usda:100222",
+    "names": {
+      "en": "Kvass",
+      "ru": "Квас"
+    },
+    "kcal": 27,
+    "protein": 0.2,
+    "fat": 0,
+    "carbs": 5.2,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100223",
+    "names": {
+      "en": "Kompot",
+      "ru": "Компот"
+    },
+    "kcal": 60,
+    "protein": 0.2,
+    "fat": 0,
+    "carbs": 15,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 250
+      }
+    ]
+  },
+  {
+    "id": "usda:100224",
+    "names": {
+      "en": "Beer",
+      "ru": "Пиво"
+    },
+    "kcal": 43,
+    "protein": 0.5,
+    "fat": 0,
+    "carbs": 3.6,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 500
+      }
+    ]
+  },
+  {
+    "id": "usda:100225",
+    "names": {
+      "en": "Red wine, dry",
+      "ru": "Вино красное сухое"
+    },
+    "kcal": 85,
+    "protein": 0.1,
+    "fat": 0,
+    "carbs": 2.6,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100226",
+    "names": {
+      "en": "White wine, dry",
+      "ru": "Вино белое сухое"
+    },
+    "kcal": 82,
+    "protein": 0.1,
+    "fat": 0,
+    "carbs": 2.6,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 150
+      }
+    ]
+  },
+  {
+    "id": "usda:100227",
+    "names": {
+      "en": "Vodka",
+      "ru": "Водка"
+    },
+    "kcal": 231,
+    "protein": 0,
+    "fat": 0,
+    "carbs": 0,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "serving",
+        "g": 50
+      }
+    ]
+  },
+  {
+    "id": "usda:100228",
+    "names": {
+      "en": "Protein shake",
+      "ru": "Протеиновый коктейль"
+    },
+    "kcal": 80,
+    "protein": 13,
+    "fat": 1.2,
+    "carbs": 4.5,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 300
+      }
+    ]
+  },
+  {
+    "id": "usda:100229",
+    "names": {
+      "en": "Smoothie, fruit",
+      "ru": "Смузи фруктовый"
+    },
+    "kcal": 60,
+    "protein": 0.8,
+    "fat": 0.3,
+    "carbs": 14,
+    "per": "ml",
+    "portions": [
+      {
+        "kind": "glass",
+        "g": 300
+      }
+    ]
+  }
+]

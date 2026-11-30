@@ -21,6 +21,7 @@ import { session } from './auth/session.js';
 import { diaryRoutes } from './diary/routes.js';
 import { drinkRoutes } from './drinks/routes.js';
 import { exportRoutes } from './export/routes.js';
+import { foodRoutes } from './foods/routes.js';
 import { mealRoutes } from './meals/routes.js';
 import { importRoutes } from './imports/routes.js';
 import { illustrationRoutes } from './illustrations/routes.js';
@@ -122,6 +123,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', tokenRoutes(deps));
   app.route('/api', webhookRoutes(deps));
   app.route('/api', barcodeRoutes(deps));
+  app.route('/api', foodRoutes(deps));
   app.route('/api', aiRoutes(deps));
   app.route('/api', consentRoutes(deps));
   app.route('/api', ownAiRoutes(deps));
