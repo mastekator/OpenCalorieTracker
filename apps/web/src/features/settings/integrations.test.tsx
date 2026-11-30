@@ -131,14 +131,14 @@ describe('IntegrationsScreen (OCT-313 §4)', () => {
     await wrap(<IntegrationsScreen />);
     // The tokens card, with none, says «Off» too.
     expect((await screen.findAllByText(status)).length).toBeGreaterThan(0);
-    expect(screen.getByText('Barcode lookup')).toBeTruthy();
+    expect(screen.getByText('Open Food Facts lookup')).toBeTruthy();
   });
 
   it('groups follow OCT-187 1.1; the in-app hint is not a control', async () => {
     await seed(false);
     serveBlocked(false);
     await wrap(<IntegrationsScreen />);
-    await screen.findByText('Barcode lookup');
+    await screen.findByText('Open Food Facts lookup');
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual(['Your data', 'Connections', 'In the app']);
@@ -251,7 +251,9 @@ describe('BarcodeIntegrationScreen', () => {
     await wrap(<BarcodeIntegrationScreen />);
     fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
     expect(
-      screen.getByText('Turn off barcode lookup? Your products are kept.'),
+      screen.getByText(
+        'Turn off Open Food Facts lookup? Branded products leave the search; yours are kept.',
+      ),
     ).toBeTruthy();
     expect((await local()).s.offEnabled).toBe(true);
     const dialog = screen.getByRole('alertdialog');
@@ -469,7 +471,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     const calls = serve();
     await wrap(<IntegrationsScreen />);
     for (const name of [
-      'Barcode lookup',
+      'Open Food Facts lookup',
       'Access tokens',
       'Webhooks',
       'MCP for AI assistants',
@@ -489,7 +491,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     await seed(false);
     serveBlocked(false);
     await wrap(<IntegrationsScreen />);
-    await screen.findByText('Barcode lookup');
+    await screen.findByText('Open Food Facts lookup');
     expect(screen.queryAllByRole('button', { name: /^Turn off/ })).toEqual([]);
   });
 
@@ -528,7 +530,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
   });
 
   it.each([
-    ['Barcode lookup', 'offEnabled'],
+    ['Open Food Facts lookup', 'offEnabled'],
     ['MCP for AI assistants', 'mcpEnabled'],
   ] as const)('%s: turns the user switch off', async (name, key) => {
     await seedOn();
@@ -562,7 +564,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     await seedOn();
     offline();
     await wrap(<IntegrationsScreen />);
-    const button = (await offOf('Barcode lookup')) as HTMLButtonElement;
+    const button = (await offOf('Open Food Facts lookup')) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByText('Turning off needs a network')).toBeTruthy();
   });

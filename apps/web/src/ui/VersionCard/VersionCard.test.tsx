@@ -21,7 +21,7 @@ describe('VersionCard', () => {
       </I18nProvider>,
     );
     const card = await screen.findByRole('region', {
-      name: 'On another device, 712 kcal',
+      name: 'On another device, 712\u00a0kcal',
     });
     expect(card.querySelector('.version-card__unit')?.textContent).toBe('kcal');
     expect(card.querySelector('s')?.textContent).toBe('Sauce');

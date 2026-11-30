@@ -57,6 +57,19 @@ describe('dictionaries', () => {
     else if (missing.length) console.info(`[i18n] ${locale} missing:`, missing);
   });
 
+  // A plain space lets the dash wrap to the start of the next line.
+  it('ru: no plain space before a dash', () => {
+    const plain: string[] = [];
+    const walk = (v: unknown, path: string) => {
+      if (typeof v === 'string') {
+        if (v.includes(' —')) plain.push(path);
+      } else if (v && typeof v === 'object')
+        for (const [k, c] of Object.entries(v)) walk(c, `${path}.${k}`);
+    };
+    walk(ru, 'ru');
+    expect(plain).toEqual([]);
+  });
+
   it('reports missing keys and plural categories', () => {
     const partial = { common: { tryAgainIn: { one: 'x', other: 'y' } } };
     const missing = missingKeys('ru', partial);

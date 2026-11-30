@@ -158,7 +158,7 @@ describe('ConflictProvider', () => {
     expect(sheet.textContent).toContain('Dinner, Nov 14');
     const [mine, other] = screen.getAllByRole('region');
     expect(mine!.getAttribute('aria-label')).toMatch(
-      /^On this device, .*450 kcal$/,
+      /^On this device, .*450\u00a0kcal$/,
     );
     expect(other!.textContent).toContain('Sour cream');
     expect(mine!.textContent).toContain('Sour creamnot in this version');
