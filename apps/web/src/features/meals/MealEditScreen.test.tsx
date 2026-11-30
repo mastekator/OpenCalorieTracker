@@ -10,6 +10,7 @@ import {
 import { useLocation } from 'wouter';
 import { mergePackages } from '@oct/shared';
 import type {
+  DishItemInput,
   MealInput,
   PreviousDishesInput,
   PreviousDishesResponse,
@@ -158,7 +159,7 @@ describe('MealEditScreen', () => {
     const [first, second] = onSave.mock.calls.map((c) => c[0]);
     expect(second!.clientId).toBe(first!.clientId);
     expect(second!.items[0]).toMatchObject({ grams: 200, kcal: 400 });
-    expect(second!.items[0]!.confidence).toBeUndefined();
+    expect((second!.items[0] as DishItemInput).confidence).toBeUndefined();
   });
 
   it('saves with ⌘/Ctrl+Enter', async () => {
@@ -672,7 +673,9 @@ describe('MealEditScreen: manual entry (OCT-60)', () => {
     enter('Tea');
     await save();
     const input = onSave.mock.calls[0]![0];
-    expect(input.items.map((i) => [i.source, i.confidence])).toEqual([
+    expect(
+      (input.items as DishItemInput[]).map((i) => [i.source, i.confidence]),
+    ).toEqual([
       ['ai', 0.6],
       ['manual', undefined],
     ]);

@@ -12,7 +12,7 @@ if (typeof document !== 'undefined' && !document.getElementById('illo-plate'))
   document.body.insertAdjacentHTML('afterbegin', sprite);
 
 type Props = {
-  id: IllustrationId;
+  id: IllustrationId | 'quick';
   /** CSS length from the tokens; default `--dish-illo-size`. */
   size?: string;
 };
@@ -27,7 +27,8 @@ export function DishIllustration({ id, size }: Props) {
       data-illo={id}
     >
       <svg viewBox="0 0 48 48">
-        <use href={`#illo-${id}`} />
+        {/* shortcut: quick shows the plate until its own art lands (OCT-615). */}
+        <use href={`#illo-${id === 'quick' ? 'plate' : id}`} />
       </svg>
     </span>
   );

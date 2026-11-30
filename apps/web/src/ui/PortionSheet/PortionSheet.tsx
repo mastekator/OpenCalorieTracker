@@ -2,11 +2,11 @@ import { useState, type MouseEvent } from 'react';
 import { Clock, Minus, Plus } from 'lucide-react';
 import {
   DISH_GRAMS,
-  mealItemInputSchema,
+  dishItemInputSchema,
   mealTypeAt,
   recipePortion,
   servingG,
-  type MealItemInput,
+  type DishItemInput,
   type MealType,
   type Recipe,
   type Units,
@@ -61,7 +61,7 @@ type Props = {
    * The dish as a recipe portion. With `log` the sheet also picks the meal and time
    * («Log to dinner», from the recipe card); without it, it is «Add» to a meal being edited.
    */
-  onAdd: (item: MealItemInput, when?: { mealType: MealType; at: Date }) => void;
+  onAdd: (item: DishItemInput, when?: { mealType: MealType; at: Date }) => void;
   log?: boolean;
   /** Weights in grams or ounces (AC-2.6); the portion is grams either way. */
   units?: Units;
@@ -100,7 +100,7 @@ export function PortionSheet({
 
   const item = grams === null ? null : recipePortion(recipe, grams);
   // The exact dish the outbox gets: past the meal limits it would be refused with 400.
-  const valid = !!item && mealItemInputSchema.safeParse(item).success;
+  const valid = !!item && dishItemInputSchema.safeParse(item).success;
   // Rounded as shown, so the plural form matches the number: «1 serving», not «1 servings».
   const servings =
     serving && grams !== null ? Math.round((grams / serving) * 10) / 10 : null;

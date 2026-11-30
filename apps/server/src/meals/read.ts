@@ -48,7 +48,10 @@ function selectMeals(
     const list = items.get(mealId) ?? [];
     list.push({
       ...i,
-      illustration: resolveIllustration(i.illustration, i.name),
+      illustration:
+        i.source === 'quick'
+          ? 'quick'
+          : resolveIllustration(i.illustration, i.name),
       illustrationManual: !!manual,
     });
     items.set(mealId, list);

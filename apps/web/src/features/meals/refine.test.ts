@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   drinkEntryInputSchema,
-  type MealItemInput,
+  type DishItemInput,
   type RecognizedDish,
 } from '@oct/shared';
 import { PILAF } from '../kitchen/fixtures';
@@ -587,7 +587,7 @@ describe('gross → edible (ADR-0039 §5)', () => {
 });
 
 describe('drinks from a photo (ADR-0028 §6)', () => {
-  const entry = (item: MealItemInput) => ({
+  const entry = (item: DishItemInput) => ({
     clientId: crypto.randomUUID(),
     date: '2026-11-27',
     takenAt: '2026-11-27T10:00:00.000Z',

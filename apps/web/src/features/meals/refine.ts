@@ -14,10 +14,10 @@ import {
   type AiQuestion,
   type Amount,
   type DrinkEntryInput,
-  type DishSource,
   type Edible,
   type FixedField,
   type IllustrationId,
+  type DishItemInput,
   type MealItemInput,
   type MergedDish,
   type Recipe,
@@ -69,7 +69,7 @@ export type Row = {
   id: string;
   /** As recognized or entered, with the current name: every recalculation starts from here (AC-3.2). */
   original: Dish;
-  source: DishSource;
+  source: DishItemInput['source'];
   /** Null while the weight field is invalid (AC-3.4). */
   grams: number | null;
   /** Last valid weight: the numbers stay on it while the field is invalid. */
@@ -146,7 +146,7 @@ export function toRow(original: Dish, source: Row['source'] = 'ai'): Row {
   };
 }
 
-export const itemOf = (row: Row): MealItemInput => {
+export const itemOf = (row: Row): DishItemInput => {
   const { name, kcal, proteinG, fatG, carbsG, grams, confidence } = scaleItem(
     row.original,
     row.shown,
@@ -324,7 +324,7 @@ const clamp = (n: number, max: number, min = 0) =>
  * in 10–2000, a cut volume scales the numbers. A refused entry would get stuck in the queue.
  */
 export function drinkOf(
-  item: MealItemInput,
+  item: DishItemInput,
   illustration: IllustrationId,
 ): PhotoDrink {
   const ml = clamp(Math.round(item.grams), DRINK_ML.max, DRINK_ML.min);
@@ -346,7 +346,7 @@ export function drinkOf(
 
 /** The server keeps it as the user's own product on save (ADR-0034 §6). */
 export const remembers = (i: MealItemInput) =>
-  !!i.barcode && i.kcal > 0 && (i.source === 'label' || i.source === 'manual');
+  (i.source === 'label' || i.source === 'manual') && !!i.barcode && i.kcal > 0;
 
 /** A new answer brings its own questions; the old ones go (ADR-0020 §4). */
 const unasked = (row: Row): Row =>
@@ -354,7 +354,7 @@ const unasked = (row: Row): Row =>
 
 /** A recognized dish; glued with a package (`mergePackages`) it carries its source and code. */
 export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
-  source?: DishSource;
+  source?: DishItemInput['source'];
   edible?: Edible;
   barcode?: string | null;
   /** Loose as the AI's answer; anything but 'ml' is grams. */

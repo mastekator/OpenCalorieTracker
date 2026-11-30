@@ -24,7 +24,11 @@ export function applyMealPatch(
     localDate: 'eatenAt' in patch ? patch.localDate : meal.localDate,
     photo: patch.photoId !== undefined ? { id: patch.photoId } : meal.photo,
     items: patch.items
-      ? patch.items.map((i) => ({ ...i, unit: i.unit ?? 'g' }))
+      ? patch.items.map((i) =>
+          i.source === 'quick'
+            ? { ...i, grams: null, unit: null }
+            : { ...i, unit: i.unit ?? 'g' },
+        )
       : meal.items,
   };
 }

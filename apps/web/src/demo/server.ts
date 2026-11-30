@@ -242,28 +242,33 @@ async function createMeal(db: ServerDb, input: MealInput): Promise<Stored> {
 
 /** The meal as `GET /api/sync` gives it: resolved illustrations and totals from the shared sum. */
 function view(m: Stored, choices: Kv['choices']): Meal {
-  const items = m.items.map((i: MealItemInput) => ({
-    name: i.name,
-    grams: i.grams,
-    unit: i.unit ?? 'g',
-    kcal: i.kcal,
-    proteinG: i.proteinG,
-    fatG: i.fatG,
-    carbsG: i.carbsG,
-    source: i.source,
-    aiProvider: null,
-    aiModel: null,
-    confidence: i.confidence ?? null,
-    aiGrams: i.aiGrams ?? null,
-    recipeId: i.recipeId ?? null,
-    barcode: i.barcode ?? null,
-    foodId: i.foodId ?? null,
-    illustration:
-      i.illustration ??
-      choices[nameKey(i.name)]?.illustration ??
-      matchIllustration(i.name),
-    illustrationManual: i.illustration !== undefined,
-  }));
+  const items = m.items.map((i: MealItemInput) => {
+    // A quick dish has no amount and a fixed illustration (ADR-0044 §1).
+    const d = i.source === 'quick' ? undefined : i;
+    return {
+      name: i.name,
+      grams: d?.grams ?? null,
+      unit: d ? (d.unit ?? 'g') : null,
+      kcal: i.kcal,
+      proteinG: i.proteinG,
+      fatG: i.fatG,
+      carbsG: i.carbsG,
+      source: i.source,
+      aiProvider: null,
+      aiModel: null,
+      confidence: d?.confidence ?? null,
+      aiGrams: d?.aiGrams ?? null,
+      recipeId: d?.recipeId ?? null,
+      barcode: d?.barcode ?? null,
+      foodId: d?.foodId ?? null,
+      illustration: d
+        ? (d.illustration ??
+          choices[nameKey(i.name)]?.illustration ??
+          matchIllustration(i.name))
+        : ('quick' as const),
+      illustrationManual: d?.illustration !== undefined,
+    };
+  });
   return {
     id: m.id,
     clientId: m.clientId,
@@ -449,21 +454,23 @@ function previous(
         const meal = view(m, choices);
         const hit = meal.items.find(
           (i) =>
+            i.source !== 'quick' &&
             nameKey(i.name) === nameKey(name) &&
             (kcalPer100 === undefined ||
-              isSimilarDensity((i.kcal / i.grams) * 100, kcalPer100)),
+              isSimilarDensity((i.kcal / i.grams!) * 100, kcalPer100)),
         );
+        // Not a quick dish (filtered above): it has an amount and a pickable illustration.
         if (hit)
           return {
             mealId: m.id,
             eatenAt: m.eatenAt,
-            grams: hit.grams,
-            unit: hit.unit,
+            grams: hit.grams!,
+            unit: hit.unit!,
             kcal: hit.kcal,
             proteinG: hit.proteinG,
             fatG: hit.fatG,
             carbsG: hit.carbsG,
-            illustration: hit.illustration,
+            illustration: hit.illustration as IllustrationId,
           };
       }
       return null;

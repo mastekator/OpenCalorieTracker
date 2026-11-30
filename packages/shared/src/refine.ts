@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { mealItemInputSchema } from './meals.js';
+import { dishItemInputSchema } from './meals.js';
 import { recognitionSchema } from './recognition.js';
 
 /** What the user set on a dish by hand; the AI keeps it unless the note is about it (ADR-0020 §2). */
 export const fixedFieldSchema = z.enum(['name', 'grams', 'nutrients']);
 export type FixedField = z.infer<typeof fixedFieldSchema>;
 
-const item = mealItemInputSchema.shape;
+const item = dishItemInputSchema.shape;
 
 /** A dish of the current list sent for refining; `id` lives only for one request (ADR-0020 §3). */
 export const refineDishInSchema = z.object({

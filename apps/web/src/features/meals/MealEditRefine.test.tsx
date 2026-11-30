@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import type {
+  DishItemInput,
   MealInput,
   RecognitionStatus,
   RecognizedDish,
@@ -480,7 +481,9 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
     );
     await act(async () => fireEvent.click(button('Save')!));
     const input = onSave.mock.calls[0]![0];
-    expect(input.items.map((i) => [i.name, i.grams, i.source])).toEqual([
+    expect(
+      (input.items as DishItemInput[]).map((i) => [i.name, i.grams, i.source]),
+    ).toEqual([
       ['Mie goreng', 240, 'ai'],
       ['Fried egg', 50, 'ai'],
     ]);

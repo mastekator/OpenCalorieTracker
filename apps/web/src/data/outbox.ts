@@ -16,6 +16,7 @@ import {
   type Meal,
   type MealInput,
   type MealItem,
+  type DishItemInput,
   type MealItemInput,
   type MealPatch,
   type PhotoRetentionDays,
@@ -131,10 +132,24 @@ function withChange(
   // The server sets `full` by the retention setting; the sync brings it.
   if (photoId) next.photo = { id: photoId, full: true };
   if (!items) return next;
-  next.items = items.map(
+  next.items = items.map((i): MealItem => {
+    if (i.source === 'quick')
+      return {
+        ...i,
+        grams: null,
+        unit: null,
+        recipeId: null,
+        barcode: null,
+        aiProvider: null,
+        aiModel: null,
+        confidence: null,
+        illustration: 'quick',
+        illustrationManual: false,
+      };
     // `pack` is the product's, not the dish's (ADR-0037 §2).
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    ({ illustration, confidence, recipeId, barcode, pack, ...item }) => ({
+    const { illustration, confidence, recipeId, barcode, pack, ...item } = i;
+    return {
       ...item,
       unit: item.unit ?? 'g',
       recipeId: recipeId ?? null,
@@ -147,8 +162,8 @@ function withChange(
         choices[nameKey(item.name)] ??
         matchIllustration(item.name),
       illustrationManual: illustration !== undefined,
-    }),
-  );
+    };
+  });
   // Sticky, as on the server (ADR-0032 §2).
   if (items.some((i) => i.source === 'ai')) next.recognized = true;
   for (const k of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const)
@@ -157,9 +172,7 @@ function withChange(
 }
 
 /** The product the server makes of a manual dish (meals/routes.ts), until `refreshMyProducts` brings it. */
-function ownProduct(
-  item: MealInput['items'][number] & { barcode: string },
-): Product {
+function ownProduct(item: DishItemInput & { barcode: string }): Product {
   const per100 = (v: number) => Math.round((v * 1000) / item.grams) / 10;
   return {
     code: item.barcode,
@@ -180,6 +193,7 @@ function ownProduct(
 async function rememberPacks(tx: Tx, items: MealInput['items'] | undefined) {
   const products = tx.objectStore('products');
   for (const item of items ?? []) {
+    if (item.source === 'quick') continue;
     const { barcode, pack } = item;
     if (!barcode || !pack) continue;
     // A manual dish is the user's product before the server says so: the next scan offline has it (OCT-419).
@@ -635,7 +649,7 @@ async function send(db: Db, s: State): Promise<boolean> {
 
 /** The server remembers a dish saved with a barcode as the user's product: bring it to this device. */
 const remembered = (db: Db, body: Pick<MealPatch, 'items'>) => {
-  if (body.items?.some((i) => i.barcode))
+  if (body.items?.some((i) => i.source !== 'quick' && i.barcode))
     void refreshMyProducts(db).catch(() => {});
 };
 
@@ -951,23 +965,35 @@ export const conflictOf = async (db: Db, clientId: string) =>
   )?.conflict ?? null;
 
 /** A stored dish as the API takes it back; `illustration` only when picked by hand, or it freezes. */
-const inputItem = (i: MealItem): MealItemInput => ({
-  name: i.name,
-  grams: i.grams,
-  unit: i.unit,
-  kcal: i.kcal,
-  proteinG: i.proteinG,
-  fatG: i.fatG,
-  carbsG: i.carbsG,
-  source: i.source,
-  ...(i.source === 'ai' &&
-    i.confidence !== null && { confidence: i.confidence }),
-  ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
-  ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
-  ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
-  ...(i.barcode && { barcode: i.barcode }),
-  ...(i.illustrationManual && { illustration: i.illustration }),
-});
+const inputItem = (i: MealItem): MealItemInput =>
+  i.source === 'quick'
+    ? {
+        source: 'quick',
+        name: i.name,
+        kcal: i.kcal,
+        proteinG: i.proteinG,
+        fatG: i.fatG,
+        carbsG: i.carbsG,
+      }
+    : {
+        name: i.name,
+        // Only a quick dish has no amount (meal_items CHECK).
+        grams: i.grams!,
+        unit: i.unit!,
+        kcal: i.kcal,
+        proteinG: i.proteinG,
+        fatG: i.fatG,
+        carbsG: i.carbsG,
+        source: i.source,
+        ...(i.source === 'ai' &&
+          i.confidence !== null && { confidence: i.confidence }),
+        ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
+        ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
+        ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
+        ...(i.barcode && { barcode: i.barcode }),
+        ...(i.illustrationManual &&
+          i.illustration !== 'quick' && { illustration: i.illustration }),
+      };
 
 const contentOf = (meal: Meal) => ({
   mealType: meal.mealType,
