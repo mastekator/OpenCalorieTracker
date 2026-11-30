@@ -168,7 +168,9 @@ const exp = (kcal: number): Expenditure => ({
   status: 'ok',
   kcal,
   avgKcal: kcal,
+  mealDays: 21,
   trendChangeKg: 0,
+  trendKg: 80,
   from: addDays(today, -21),
   to: addDays(today, -1),
 });
