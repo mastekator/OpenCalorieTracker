@@ -14,14 +14,24 @@ type ListProps = {
   title?: ReactNode;
   /** Caption under the group: explains the rows or why they are disabled. */
   footer?: ReactNode;
+  /** A small plain button at the title's end, e.g. «Copy day» (OCT-592 5.1). */
+  action?: ReactNode;
   children: ReactNode;
 };
 
 /** Grouped list (OCT-13 §3): a surface card of ListRow items. */
-export function List({ title, footer, children }: ListProps) {
+export function List({ title, footer, action, children }: ListProps) {
+  const heading = title && <h2 className="list__title">{title}</h2>;
   return (
     <section className="list">
-      {title && <h2 className="list__title">{title}</h2>}
+      {action ? (
+        <div className="list__head">
+          {heading}
+          {action}
+        </div>
+      ) : (
+        heading
+      )}
       <ul className="list__rows">{children}</ul>
       {footer && <p className="list__footer">{footer}</p>}
     </section>

@@ -23,6 +23,7 @@ import {
   waterGoalOn,
   waterOfDay,
 } from '@oct/shared';
+import { CopyDay, CopyDayButton } from '../meals/CopyDay';
 import { useSession } from '../../app/SessionContext';
 import {
   saveDrink,
@@ -108,6 +109,8 @@ type ViewProps = {
   /** «AI on this device» is off: a line under the date says why photos aren't recognized (OCT-178 4.5). */
   aiOff?: boolean;
   units?: Units;
+  /** Opens «Copy day»; the button shows only with meals. */
+  onCopyDay?: () => void;
 };
 
 const DESKTOP = '(min-width: 1024px)';
@@ -142,6 +145,7 @@ export function TodayView({
   waterOn = false,
   aiOff = false,
   units = 'metric',
+  onCopyDay,
 }: ViewProps) {
   const { t, locale } = useT();
   const desktop = useDesktop();
@@ -218,7 +222,16 @@ export function TodayView({
         drinksRow,
       );
     }
-    list = <List title={t('today.meals')}>{rows}</List>;
+    list = (
+      <List
+        title={t('today.meals')}
+        action={
+          meals.length > 0 && onCopyDay && <CopyDayButton onClick={onCopyDay} />
+        }
+      >
+        {rows}
+      </List>
+    );
   } else
     list = (
       <div className="today__empty">
@@ -283,6 +296,7 @@ export function TodayScreen() {
   const profile = useProfile();
   const weighings = useWeighings();
   const [weighIn, setWeighIn] = useState(false);
+  const [copyDay, setCopyDay] = useState(false);
   const water = useWater(today, units);
   // Read once: a reload or coming back later doesn't flash again.
   const [highlight] = useState(
@@ -300,64 +314,76 @@ export function TodayScreen() {
       today,
     ).remaining?.kcal;
 
+  const meals = weekDrinks && weekMeals?.filter((m) => m.localDate === today);
   return (
-    <TodayView
-      today={today}
-      meals={weekDrinks && weekMeals?.filter((m) => m.localDate === today)}
-      drinks={weekDrinks?.filter((e) => e.date === today)}
-      norm={norm}
-      weekRemainingKcal={weekRemainingKcal}
-      highlight={highlight}
-      onOpen={(meal) => navigate(mealPath(meal.clientId))}
-      onSetNorm={() => navigate('/profile')}
-      water={water}
-      waterOn={settings?.waterEnabled ?? false}
-      aiOff={!deviceAi}
-      units={units}
-      weight={
-        <>
-          <WeightCard
-            today={today}
-            units={units}
-            weighings={weighings}
-            profile={profile}
-            online={online}
-            onAdd={() => setWeighIn(true)}
-            onOpen={() => navigate('/weight')}
-            onSetGoal={() => navigate('/profile')}
-            onMaintain={() =>
-              profile
-                ? saveProfile(db, {
-                    profile: {
-                      ...profile.profile,
-                      goal: 'maintain',
-                      targetWeightKg: null,
-                      deadline: null,
-                    },
-                    manual: profile.manual,
-                  }).then(
-                    () => toast({ text: t('save.done') }),
-                    () => toast({ text: t('save.error') }),
-                  )
-                : Promise.resolve()
-            }
-            onRetry={(w) => void putWeighing(db, w.date, w.weightKg)}
-          />
-          {profile && weighings && (
-            <WeighInSheet
-              open={weighIn}
-              onClose={() => setWeighIn(false)}
+    <>
+      <TodayView
+        today={today}
+        meals={meals}
+        onCopyDay={() => setCopyDay(true)}
+        drinks={weekDrinks?.filter((e) => e.date === today)}
+        norm={norm}
+        weekRemainingKcal={weekRemainingKcal}
+        highlight={highlight}
+        onOpen={(meal) => navigate(mealPath(meal.clientId))}
+        onSetNorm={() => navigate('/profile')}
+        water={water}
+        waterOn={settings?.waterEnabled ?? false}
+        aiOff={!deviceAi}
+        units={units}
+        weight={
+          <>
+            <WeightCard
               today={today}
               units={units}
               weighings={weighings}
               profile={profile}
-              onPut={(date, kg) => putWeighing(db, date, kg)}
-              onDelete={(date) => deleteWeighing(db, date)}
+              online={online}
+              onAdd={() => setWeighIn(true)}
+              onOpen={() => navigate('/weight')}
+              onSetGoal={() => navigate('/profile')}
+              onMaintain={() =>
+                profile
+                  ? saveProfile(db, {
+                      profile: {
+                        ...profile.profile,
+                        goal: 'maintain',
+                        targetWeightKg: null,
+                        deadline: null,
+                      },
+                      manual: profile.manual,
+                    }).then(
+                      () => toast({ text: t('save.done') }),
+                      () => toast({ text: t('save.error') }),
+                    )
+                  : Promise.resolve()
+              }
+              onRetry={(w) => void putWeighing(db, w.date, w.weightKg)}
             />
-          )}
-        </>
-      }
-    />
+            {profile && weighings && (
+              <WeighInSheet
+                open={weighIn}
+                onClose={() => setWeighIn(false)}
+                today={today}
+                units={units}
+                weighings={weighings}
+                profile={profile}
+                onPut={(date, kg) => putWeighing(db, date, kg)}
+                onDelete={(date) => deleteWeighing(db, date)}
+              />
+            )}
+          </>
+        }
+      />
+      {meals && (
+        <CopyDay
+          date={today}
+          meals={meals}
+          open={copyDay}
+          onClose={() => setCopyDay(false)}
+        />
+      )}
+    </>
   );
 }
 
