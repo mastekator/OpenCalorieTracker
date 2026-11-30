@@ -675,7 +675,9 @@ async function route(
       if (!(body instanceof Blob)) throw new ApiError(400, 'validation_failed');
       const photoId = crypto.randomUUID();
       await db.put('photos', { id: photoId, blob: body });
-      keepDemoPhoto(photoId, body);
+      // The URL comes from the stored copy, the same way as after a reload.
+      const stored = await db.get('photos', photoId);
+      keepDemoPhoto(photoId, stored!.blob);
       return { photoId };
     }
   }
