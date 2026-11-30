@@ -18,7 +18,8 @@ const ready =
     ? import('./demo/server').then((m) => m.startDemo())
     : Promise.resolve();
 
-void ready.then(() =>
+// A failed start still renders: the app shows its error states instead of a blank page.
+void ready.catch(() => {}).then(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary root>
