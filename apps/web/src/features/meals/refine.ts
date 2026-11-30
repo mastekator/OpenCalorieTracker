@@ -98,6 +98,8 @@ export type Row = {
   edible?: RowEdible;
   /** Saved as a drink entry, not a dish (ADR-0028 §6); false: a drink the user made food; none: never a drink. */
   drink?: boolean;
+  /** The row before «Find in database» replaced it: «Undo» puts it back until the meal is saved. */
+  before?: Row;
 };
 
 export type RowEdible = Edible & {

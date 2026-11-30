@@ -32,6 +32,7 @@ import {
   entryDay,
   matchIllustration,
   mealTypeAt,
+  scaleItem,
   nameKey,
   per100,
   recipePortion,
@@ -600,6 +601,41 @@ export function MealEditScreen({
     edible?: RowEdible,
   ) => {
     setEditing(null);
+    if (replaced && 'swap' in replaced) {
+      // «Find in database»: another dish at the same weight; the first row is kept for «Undo» (ADR-0042 §7).
+      const { swap } = replaced;
+      const { kcal, proteinG, fatG, carbsG } = scaleItem(
+        { ...swap, grams: 100 },
+        grams,
+      );
+      setApplied(null);
+      setRows((rs) =>
+        rs.map((r) =>
+          r.id === id
+            ? {
+                ...toRow(
+                  {
+                    name,
+                    grams,
+                    unit: swap.unit,
+                    kcal,
+                    proteinG,
+                    fatG,
+                    carbsG,
+                    ...(swap.barcode && { barcode: swap.barcode }),
+                  },
+                  swap.source,
+                ),
+                id,
+                recipeId: swap.recipeId,
+                foodId: swap.foodId,
+                before: r.before ?? r,
+              }
+            : r,
+        ),
+      );
+      return;
+    }
     const row = rows.find((r) => r.id === id);
     const renamed =
       !!row && name !== (replaced?.dish?.name ?? row.original.name);
@@ -1848,6 +1884,34 @@ export function MealEditScreen({
           product={shareOf(editingRow)?.product}
           amount={shareOf(editingRow)?.amount}
           edible={editingRow.edible}
+          find={
+            editingRow.source !== 'food' &&
+            editingRow.source !== 'barcode' &&
+            !editingRow.before
+              ? {
+                  foods,
+                  history,
+                  products: products ? [...products.values()] : [],
+                  recipes,
+                }
+              : undefined
+          }
+          revert={
+            editingRow.before && {
+              kcal: scaleItem(
+                editingRow.before.original,
+                editingRow.grams ?? editingRow.shown,
+              ).kcal,
+              onRevert: () => {
+                const { before } = editingRow;
+                setEditing(null);
+                setApplied(null);
+                setRows((rs) =>
+                  rs.map((r) => (r.id === editingRow.id ? before! : r)),
+                );
+              },
+            }
+          }
           onDone={(name, grams, replaced, amount, pack, edible) =>
             applySheet(
               editingRow.id,

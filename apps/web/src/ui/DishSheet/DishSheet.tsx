@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Search, Undo2 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import {
   DISH_GRAMS,
@@ -33,20 +34,30 @@ import {
 import type { PackageKind } from '../SourceBadge/SourceBadge';
 import { useWeight } from '../weightUnits';
 import { Field } from '../Field/Field';
+import {
+  ReplaceDishSheet,
+  type ReplaceSearch,
+  type Swap,
+} from '../ManualDishSheet/ReplaceDishSheet';
 import { Sheet } from '../Sheet/Sheet';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
 import './DishSheet.css';
 
-/** «Replace» in the sheet: the new code and, when it has a product, the dish from it (AC-3, AC-4). */
-export type Replaced = {
-  barcode: string;
-  dish?: Nutrients & {
-    name: string;
-    grams: number;
-    unit: DishUnit;
-    from: NonNullable<BarcodeResult['from']>;
-  };
-};
+/**
+ * «Replace» in the sheet: the new code and, when it has a product, the dish from it (AC-3, AC-4);
+ * or `swap`, the dish picked by «Find in database» (ADR-0042 §7).
+ */
+export type Replaced =
+  | {
+      barcode: string;
+      dish?: Nutrients & {
+        name: string;
+        grams: number;
+        unit: DishUnit;
+        from: NonNullable<BarcodeResult['from']>;
+      };
+    }
+  | { swap: Swap };
 
 type Props = {
   /** Values every recalculation starts from (AC-3.2); `name` is the current name. */
@@ -91,6 +102,10 @@ type Props = {
   deleteLabel?: string;
   /** «Ingredient» in a recipe; «Dish» by default. */
   title?: string;
+  /** Set: «Find in database» by the name replaces the dish, the weight stays (OCT-587 4.1). */
+  find?: ReplaceSearch;
+  /** Replaced before and not saved yet: «Undo» puts the dish back as it was (OCT-587 4.3). */
+  revert?: { kcal: number; onRevert: () => void };
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */
@@ -111,6 +126,8 @@ export function DishSheet({
   edibleTitle,
   deleteLabel,
   title,
+  find,
+  revert,
 }: Props) {
   const { t, num } = useT();
   const [name, setName] = useState(original.name);
@@ -121,7 +138,11 @@ export function DishSheet({
   const [nameErr, setNameErr] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   // «Replace» is part of the draft: «Close» drops it (OCT-383 2.2).
-  const [replaced, setReplaced] = useState<Replaced>();
+  const [replaced, setReplaced] =
+    useState<Extract<Replaced, { barcode: string }>>();
+  // «Find in database»: the search open, then the dish picked (part of the draft too).
+  const [finding, setFinding] = useState(false);
+  const [swap, setSwap] = useState<Swap>();
   // «Replace» brings another product: its amount starts over (AC-5.2).
   const [prod, setProd] = useState(product);
   const [amount, setAmount] = useState<Amount>(
@@ -146,7 +167,7 @@ export function DishSheet({
       }),
     },
   );
-  const base = replaced?.dish ?? original;
+  const base = swap ? { ...swap, grams: 100 } : (replaced?.dish ?? original);
   const unit = prod?.per ?? base.unit ?? 'g';
   const w = useWeight(units, unit);
   const label = t(
@@ -217,8 +238,45 @@ export function DishSheet({
       return nameRef.current?.focus();
     }
     if (grams !== null)
-      onDone(trimmed, grams, replaced, prod && amount, prod && pack, edible);
+      onDone(
+        trimmed,
+        grams,
+        swap ? { swap } : replaced,
+        prod && amount,
+        prod && pack,
+        edible,
+      );
   };
+
+  const pick = (s: Swap) => {
+    setFinding(false);
+    setSwap(s);
+    setName(s.name);
+    setNameErr(false);
+    // Another dish: the gross weight was about the old one; the weight itself stays.
+    setEdible(undefined);
+    setGrams(grams ?? initial);
+  };
+  const undo = () => {
+    setSwap(undefined);
+    setName(original.name);
+    setEdible(initialEdible);
+  };
+  // The kcal before the replacement, at the weight now: «350 → 220 kcal» (OCT-587 4.3).
+  const was = swap ? scaleItem(original, grams ?? initial).kcal : revert?.kcal;
+
+  if (finding && find)
+    return (
+      <ReplaceDishSheet
+        {...find}
+        name={name.trim() || original.name}
+        grams={grams ?? initial}
+        unit={unit}
+        units={units}
+        onPick={pick}
+        onClose={() => setFinding(false)}
+      />
+    );
 
   return (
     <Sheet
@@ -245,6 +303,17 @@ export function DishSheet({
             setName(e.target.value);
             setNameErr(false);
           }}
+          action={
+            find &&
+            !swap &&
+            !replaced &&
+            !revert && (
+              <Button variant="tonal" small onClick={() => setFinding(true)}>
+                <Search aria-hidden="true" />
+                {t('edit.dish.find')}
+              </Button>
+            )
+          }
         />
         {edible && !edible.unlinked && !merged ? (
           <EdibleBlock
@@ -344,7 +413,26 @@ export function DishSheet({
         {edible && !edible.unlinked && !merged && (
           <EdibleSource edible={edible} original={base} />
         )}
-        {source && (
+        {was !== undefined && (
+          <div className="dish-sheet__swap tabular-nums" role="status">
+            <span>
+              {t('edit.dish.replaced', {
+                old: num(Math.round(was)),
+                new: num(Math.round(shown.kcal)),
+                w: w.text(grams ?? initial),
+              })}
+            </span>
+            <Button
+              variant="plain"
+              small
+              onClick={swap ? undo : revert?.onRevert}
+            >
+              <Undo2 aria-hidden="true" />
+              {t('edit.dish.undo')}
+            </Button>
+          </div>
+        )}
+        {source && !swap && (
           <DishSourceBlock
             kind={
               replaced?.dish
@@ -358,7 +446,7 @@ export function DishSheet({
             savedAt={replaced?.dish ? undefined : source.savedAt}
           />
         )}
-        {hint && (
+        {hint && !swap && (
           <AltBarcodeHint state={hint} onReplace={() => void replace()} />
         )}
       </div>
