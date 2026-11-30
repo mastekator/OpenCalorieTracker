@@ -8,6 +8,7 @@ dist
 # The dev DATA_DIR; the built-in food database in it is source (ADR-0042 §2).
 /apps/server/data/*
 !/apps/server/data/foods.json
+!/apps/server/data/foods-ru.tsv
 storybook-static
 /.e2e-data
 /playwright-report
