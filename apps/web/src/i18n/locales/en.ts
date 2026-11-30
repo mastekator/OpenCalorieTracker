@@ -1034,6 +1034,7 @@ export const en = {
     value: 'kcal a day · last {days} days',
     bar_burn: 'Burned',
     bar_target: 'Target',
+    bars_sr: 'Burned {burn} kcal, target {target} kcal',
     vs_above: '{n} kcal above your target',
     vs_below: '{n} kcal below your target',
     vs_same: 'Matches your target',
@@ -1071,7 +1072,8 @@ export const en = {
     how_trend_sub: 'over {days} days: {a} → {b} {unit}',
     how_deficit: '≈ daily deficit',
     how_surplus: '≈ daily surplus',
-    how_energy_sub: '{kg} kg × {per} kcal ÷ {days} days',
+    how_energy_sub: '{n} kg × {per} kcal ÷ {days} days',
+    how_energy_sub_lb: '{n} lb × {per} kcal ÷ {days} days',
     how_burn: 'Expenditure',
     how_burn_sub: '{ate} {sign} {d} — what you burn a day',
     how_note:

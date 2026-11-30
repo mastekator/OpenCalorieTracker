@@ -10,6 +10,7 @@ import {
   actualExpenditure,
   EXPENDITURE_RULES,
   KCAL_PER_KG,
+  KG_PER_LB,
   type DayTotals,
   type Expenditure,
   type Units,
@@ -40,6 +41,8 @@ const {
   minWeighings,
   plausible,
 } = EXPENDITURE_RULES;
+/** The usual «3,500 kcal per lb» rule of thumb, from the same energy density as kg. */
+const KCAL_PER_LB = Math.round((KCAL_PER_KG * KG_PER_LB) / 100) * 100;
 /** Closer than this to the norm reads «matches» (OCT-590). */
 const SAME_KCAL = 50;
 
@@ -177,6 +180,12 @@ export function BurnCard({
               </span>
               <span className="burn__n">{num(normKcal)}</span>
             </div>
+            <p className="burn__sr">
+              {t('adaptive.bars_sr', {
+                burn: num(e.kcal),
+                target: num(normKcal),
+              })}
+            </p>
             <p className="burn__vs">
               {Math.abs(d) < SAME_KCAL
                 ? t('adaptive.vs_same')
@@ -242,16 +251,12 @@ export function HowItWorksSheet({
   expenditure: Extract<Expenditure, { status: 'ok' }>;
   units: Units;
 }) {
-  const { t, num, locale } = useT();
+  const { t, num } = useT();
   const f = useWeightFormat(units);
   const range = useRange();
   const kcal = (n: number) => t('adaptive.kcal', { n: num(n) });
   const ate = Math.round(e.avgKcal);
   const d = e.kcal - ate;
-  const kg = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(Math.abs(e.trendChangeKg));
   const rows: [label: string, value: string, sub: string, sum?: boolean][] = [
     [
       t('adaptive.how_ate'),
@@ -275,11 +280,17 @@ export function HowItWorksSheet({
     [
       t(d >= 0 ? 'adaptive.how_deficit' : 'adaptive.how_surplus'),
       kcal(Math.abs(d)),
-      t('adaptive.how_energy_sub', {
-        kg,
-        per: num(KCAL_PER_KG),
-        days: WINDOW,
-      }),
+      // One unit per sheet: pounds use the per-lb rule, not kg (OCT-622 review).
+      t(
+        units === 'us'
+          ? 'adaptive.how_energy_sub_lb'
+          : 'adaptive.how_energy_sub',
+        {
+          n: f.n1(f.shown(Math.abs(e.trendChangeKg))),
+          per: num(units === 'us' ? KCAL_PER_LB : KCAL_PER_KG),
+          days: WINDOW,
+        },
+      ),
     ],
     [
       t('adaptive.how_burn'),

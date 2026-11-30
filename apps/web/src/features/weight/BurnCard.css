@@ -54,6 +54,15 @@
 .burn__muted {
   color: var(--color-text-secondary);
 }
+.burn__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .burn__cmp {
   display: grid;
   grid-template-columns: auto 1fr auto;

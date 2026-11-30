@@ -56,8 +56,10 @@ export const WeighInsTooCloseDark: Story = {
   ...WeighInsTooClose,
   globals: dark,
 };
-/** E-9: under 1,000 kcal. */
-export const UnusualLow: Story = { args: { days: burnDays(900) } };
+/** E-9: under 1,000 kcal: little logged food while the weight goes up. */
+export const UnusualLow: Story = {
+  args: { days: burnDays(900), weighings: burnWeighings(120, 1 / 21, 1, 80) },
+};
 export const UnusualLowDark: Story = { ...UnusualLow, globals: dark };
 /** Over 5,000 kcal. */
 export const UnusualHigh: Story = { args: { days: burnDays(5100) } };
@@ -81,3 +83,8 @@ export const HowItWorksRussian: Story = {
   globals: { locale: 'ru' },
 };
 export const HowItWorksPounds: Story = { args: { units: 'us' }, play: openHow };
+export const HowItWorksPoundsRussian: Story = {
+  args: { units: 'us' },
+  play: openHow,
+  globals: { locale: 'ru' },
+};

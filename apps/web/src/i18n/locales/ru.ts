@@ -1108,6 +1108,7 @@ const ru: DeepPartial<typeof en> = {
     value: 'ккал в день · за {days} день',
     bar_burn: 'Расход',
     bar_target: 'Норма',
+    bars_sr: 'Расход {burn} ккал, норма {target} ккал',
     vs_above: 'На {n} ккал выше вашей нормы',
     vs_below: 'На {n} ккал ниже вашей нормы',
     vs_same: 'Совпадает с вашей нормой',
@@ -1148,7 +1149,8 @@ const ru: DeepPartial<typeof en> = {
     how_trend_sub: 'за {days} день: {a} → {b} {unit}',
     how_deficit: '≈ дефицит в день',
     how_surplus: '≈ профицит в день',
-    how_energy_sub: '{kg} кг × {per} ккал ÷ {days} день',
+    how_energy_sub: '{n} кг × {per} ккал ÷ {days} день',
+    how_energy_sub_lb: '{n} фунта × {per} ккал ÷ {days} день',
     how_burn: 'Расход',
     how_burn_sub: '{ate} {sign} {d} — столько вы тратите в день',
     how_note:

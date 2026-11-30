@@ -33,6 +33,8 @@ describe('BurnCard', () => {
     await show();
     expect(text()).toContain('2,000kcal a day · last 21 days');
     expect(text()).toContain('200 kcal above your target');
+    // The bars are aria-hidden; screen readers get both numbers in one line.
+    expect(text()).toContain('Burned 2,000 kcal, target 1,800 kcal');
     expect(text()).toMatch(/Nov\s1\s*–\s*21 · Not medical advice/);
     expect(screen.getByRole('button', { name: /How it works/ })).toBeTruthy();
   });
@@ -129,5 +131,7 @@ describe('BurnCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /How it works/ }));
     const s = (await screen.findByRole('dialog')).textContent ?? '';
     expect(s).toMatch(/Weight trend−1\.3\slb/);
+    expect(s).toContain('1.3 lb × 3,500 kcal ÷ 21 days');
+    expect(s).not.toContain('kg');
   });
 });
