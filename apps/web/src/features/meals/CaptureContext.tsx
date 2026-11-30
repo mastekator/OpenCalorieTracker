@@ -1,6 +1,8 @@
 import { flushSync } from 'react-dom';
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   useRef,
@@ -24,11 +26,20 @@ import {
 } from '../../demo/samples';
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
-import { DemoSamplePicker } from '../../ui/DemoSamplePicker/DemoSamplePicker';
 import { DropOverlay } from '../../ui/DropOverlay/DropOverlay';
 import { CaptureMenu } from './CaptureMenu';
 import { ImageDecodeError, prepareImage } from './prepareImage';
 import type { MealEditState } from './RecognitionScreen';
+
+// MODE inline, not the imported DEMO flag: only then Rollup drops the chunk (and its CSS) from the normal build.
+const DemoSamplePicker =
+  import.meta.env.MODE === 'demo'
+    ? lazy(() =>
+        import('../../ui/DemoSamplePicker/DemoSamplePicker').then((m) => ({
+          default: m.DemoSamplePicker,
+        })),
+      )
+    : null;
 
 /** The meal flow; the recognition screen (OCT-57) reads `?photo=` and passes `?date=` on to the edit screen. */
 export const MEAL_NEW_PATH = '/meal/new';
@@ -400,20 +411,22 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         onCancel={() => setDialog(null)}
       />
       <DropOverlay open={dragging} />
-      {DEMO && (
-        <DemoSamplePicker
-          open={samples}
-          samples={SAMPLES.map((s) => ({
-            id: s.id,
-            src: demoPhotoUrl(`sample:${s.file}`),
-          }))}
-          onSample={(id) => void startSample(id)}
-          onOwn={() => {
-            setSamples(false);
-            pickFile();
-          }}
-          onClose={() => setSamples(false)}
-        />
+      {DemoSamplePicker && (
+        <Suspense fallback={null}>
+          <DemoSamplePicker
+            open={samples}
+            samples={SAMPLES.map((s) => ({
+              id: s.id,
+              src: demoPhotoUrl(`sample:${s.file}`),
+            }))}
+            onSample={(id) => void startSample(id)}
+            onOwn={() => {
+              setSamples(false);
+              pickFile();
+            }}
+            onClose={() => setSamples(false)}
+          />
+        </Suspense>
       )}
     </CaptureContext>
   );

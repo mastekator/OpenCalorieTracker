@@ -11,6 +11,9 @@ import { CaptureProvider, useCapture } from './CaptureContext';
 import { prepareImage } from './prepareImage';
 
 vi.mock('../../demo/flag', () => ({ DEMO: true }));
+// The sample picker is gated on MODE at module load: demo only while importing, the API client stays real.
+vi.hoisted(() => vi.stubEnv('MODE', 'demo'));
+vi.unstubAllEnvs();
 vi.mock('./prepareImage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepareImage')>()),
   prepareImage: vi.fn(),
