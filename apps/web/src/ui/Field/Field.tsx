@@ -79,7 +79,10 @@ export function Field({
           </span>
         )}
         {action && <span className="field__end">{action}</span>}
-        {locked && <Lock className="field__icon" aria-hidden="true" />}
+        {/* A button in the box says more than the lock. */}
+        {locked && !action && (
+          <Lock className="field__icon" aria-hidden="true" />
+        )}
         {isPassword && !locked && (
           <button
             type="button"

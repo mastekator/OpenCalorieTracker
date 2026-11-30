@@ -20,7 +20,14 @@ import {
   type Units,
 } from '@oct/shared';
 import { AmountPicker, type Pack } from '../AmountPicker/AmountPicker';
-import { parsePackG, parsePieces } from '../AmountPicker/amount';
+import {
+  foodAmount,
+  foodPortions,
+  foodProduct,
+  parsePackG,
+  parsePieces,
+  type Portion,
+} from '../AmountPicker/amount';
 import { matchRecipes } from '../../features/kitchen/matchRecipes';
 import type { BarcodeResult } from '../../data/products';
 import type { HistoryDish } from '../../data/DataContext';
@@ -163,7 +170,12 @@ export function ManualDishSheet({
   const [amount, setAmount] = useState<Amount>({ mode: 'weight', value: 100 });
   const [pickG, setPickG] = useState<number | null>(null);
   const [pack, setPack] = useState<Pack>({});
-  const merged = prod && { ...prod, ...pack };
+  // A food picked from the database: counted by its portions, only grams saved (OCT-602).
+  const [food, setFood] = useState<FoodHit | null>(null);
+  const [kind, setKind] = useState<Portion | null>(null);
+  // The query the food was picked from: × goes back to it (OCT-587 2.1).
+  const query = useRef('');
+  const merged = prod ? { ...prod, ...pack } : food && foodProduct(food, kind);
   // Search first, unless a barcode came with the sheet (OCT-587 §1).
   const [searching, setSearching] = useState(
     !!foods && !initialBarcode && !photoNotFound,
@@ -283,8 +295,9 @@ export function ManualDishSheet({
       name,
       grams: round1(grams),
       ...unitOf(merged ? merged.per : dishUnit),
-      ...(merged && { amount, pack, product: merged }),
-      ...(foodId && !merged && { foodId }),
+      // Not a product of the user's: no `product`, so it stays out of «my products».
+      ...(prod && merged && { amount, pack, product: merged }),
+      ...(foodId && (!merged || food) && { foodId }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),
       fatG: round1(totals.fatG),
@@ -360,7 +373,30 @@ export function ManualDishSheet({
     });
     refs.current.weight?.focus();
   };
-  const pickFood = (f: FoodHit) =>
+  const pickFood = (f: FoodHit) => {
+    const start = foodAmount(f);
+    query.current = text.name;
+    setSearching(false);
+    setFood(f);
+    setFoodId(f.id);
+    setKind(start.kind);
+    setAmount(start.amount);
+    setPickG(amountGrams(foodProduct(f, start.kind), start.amount));
+    setText((s) => ({ ...s, name: f.name }));
+  };
+  // × on the picked food: the search again, with the same query.
+  const unpickFood = () => {
+    flushSync(() => {
+      setFood(null);
+      setFoodId(null);
+      setSearching(true);
+      setText((s) => ({ ...s, name: query.current }));
+    });
+    refs.current.name?.focus();
+  };
+  // «Change» under the per-100 line: the usual fields with these values and grams.
+  const editFood = (f: FoodHit) => {
+    setFood(null);
     fillPer100(
       f.name,
       {
@@ -370,9 +406,10 @@ export function ManualDishSheet({
         carbsG: f.carbs100,
       },
       f.per,
-      f.last ?? 100,
+      pickG ?? 100,
       f.id,
     );
+  };
   const pickHistory = (d: HistoryDish) =>
     fillPer100(
       d.name,
@@ -507,7 +544,7 @@ export function ManualDishSheet({
               {t(`manual_dish.barcode.ai_for_labels.${photoNotFound}`)}
             </Banner>
           )}
-          {lookup && (
+          {lookup && !food && (
             <BarcodeField
               ref={(el) => {
                 refs.current.barcode = el;
@@ -528,13 +565,34 @@ export function ManualDishSheet({
               autoFind={autoFind}
             />
           )}
-          <Field
-            {...field('name')}
-            label={required(t('manual_dish.name'))}
-            maxLength={80}
-            placeholder={t('manual_dish.name_ph')}
-          />
-          {recipeList}
+          {food ? (
+            <Field
+              label={t('manual_dish.name')}
+              value={food.name}
+              locked
+              hint={t('manual_dish.from_base')}
+              action={
+                <button
+                  type="button"
+                  className="field__action"
+                  aria-label={t('manual_dish.another')}
+                  onClick={unpickFood}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              }
+            />
+          ) : (
+            <>
+              <Field
+                {...field('name')}
+                label={required(t('manual_dish.name'))}
+                maxLength={80}
+                placeholder={t('manual_dish.name_ph')}
+              />
+              {recipeList}
+            </>
+          )}
           {merged ? (
             <>
               <AmountPicker
@@ -554,6 +612,16 @@ export function ManualDishSheet({
                   setPickG(g);
                 }}
                 onPack={(p) => setPack((was) => ({ ...was, ...p }))}
+                food={
+                  food
+                    ? {
+                        portions: foodPortions(food.portions),
+                        kind,
+                        last: food.last,
+                        onKind: setKind,
+                      }
+                    : undefined
+                }
               />
               {totals && (
                 // The same result line as the dish sheet (mockup 5.1).
@@ -570,6 +638,27 @@ export function ManualDishSheet({
                     c: num(round1(totals.carbsG)),
                   })}
                 </p>
+              )}
+              {food && (
+                <div className="amount__package">
+                  <p className="tabular-nums">
+                    {t(
+                      food.per === 'ml'
+                        ? 'manual_dish.per100ml'
+                        : 'manual_dish.per100',
+                    )}
+                    : {t('meal.kcal', { n: num(food.kcal100) })}
+                    <br />
+                    {t('edit.macros', {
+                      p: num(food.protein100),
+                      f: num(food.fat100),
+                      c: num(food.carbs100),
+                    })}
+                  </p>
+                  <Button small variant="plain" onClick={() => editFood(food)}>
+                    {t('edit.dish.pack.change')}
+                  </Button>
+                </div>
               )}
             </>
           ) : (

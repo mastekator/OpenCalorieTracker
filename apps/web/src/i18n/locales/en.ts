@@ -1393,6 +1393,53 @@ export const en = {
       per100_ml: 'per 100\u00a0ml',
       for: 'for {amount}',
     },
+    from_base: 'From the product database',
+    another: 'Another product',
+    /** Household portions of a database food (OCT-602); `aria` names the segment in full. */
+    portion: {
+      piece: {
+        name: 'Pieces',
+        aria: 'Pieces, about {w} each',
+        n: { one: 'pc', other: 'pcs' },
+        part: 'pc',
+      },
+      slice: {
+        name: 'Slices',
+        aria: 'Slices, about {w} each',
+        n: { one: 'slice', other: 'slices' },
+        part: 'slice',
+      },
+      cup: {
+        name: 'Cups',
+        aria: 'Cups, about {w} each',
+        n: { one: 'cup', other: 'cups' },
+        part: 'cup',
+      },
+      glass: {
+        name: 'Glasses',
+        aria: 'Glasses, about {w} each',
+        n: { one: 'glass', other: 'glasses' },
+        part: 'glass',
+      },
+      tbsp: {
+        name: 'Tbsp',
+        aria: 'Tablespoons, about {w} each',
+        n: { one: 'tbsp', other: 'tbsp' },
+        part: 'tbsp',
+      },
+      tsp: {
+        name: 'Tsp',
+        aria: 'Teaspoons, about {w} each',
+        n: { one: 'tsp', other: 'tsp' },
+        part: 'tsp',
+      },
+      serving: {
+        name: 'Servings',
+        aria: 'Servings, about {w} each',
+        n: { one: 'serving', other: 'servings' },
+        part: 'serving',
+      },
+    },
     recipes_footer: 'Or type a name — your recipes come first.',
     recipes_recent: 'My recipes · recent',
     recipes: 'My recipes',

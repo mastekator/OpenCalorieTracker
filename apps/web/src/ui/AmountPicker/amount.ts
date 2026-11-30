@@ -5,6 +5,7 @@ import {
   packPrefsSchema,
   type Amount,
   type AmountMode,
+  type FoodHit,
   type Product,
 } from '@oct/shared';
 import { parseDecimal } from '../FormList/FormList';
@@ -81,3 +82,61 @@ export function parsePieces(s: string | null) {
     ? n
     : null;
 }
+
+/** A household portion of a database food: «1 pc ≈ 180 g» (ADR-0042 §2). */
+export type Portion = FoodHit['portions'][number];
+
+/** The sheet's portion segments: the first weight of each kind, in the data's order, at most 3 (OCT-602). */
+export function foodPortions(portions: Portion[]): Portion[] {
+  const out: Portion[] = [];
+  for (const p of portions)
+    if (!out.some((o) => o.kind === p.kind)) out.push(p);
+  return out.slice(0, 3);
+}
+
+/** A database food as a product: the picked portion is its serving, no package. */
+export const foodProduct = (f: FoodHit, kind: Portion | null): Product => ({
+  code: '',
+  name: f.name,
+  brand: null,
+  kcal100: f.kcal100,
+  protein100: f.protein100,
+  fat100: f.fat100,
+  carbs100: f.carbs100,
+  per: f.per,
+  servingG: kind?.g ?? null,
+  servingText: null,
+});
+
+/** `grams` as a count of `g` portions on the ½ grid; null when they do not divide (tolerance, not `%` on floats). */
+function halves(grams: number, g: number) {
+  const twice = (grams / g) * 2;
+  const n = Math.round(twice);
+  return n >= 1 && Math.abs(twice - n) < 0.01 ? n / 2 : null;
+}
+
+/** Where the sheet opens: last grams as the first kind they divide into by ½, else as grams; none → 1 of the first kind, or 100 g. */
+export function foodAmount(f: FoodHit): {
+  kind: Portion | null;
+  amount: Amount;
+} {
+  const kinds = foodPortions(f.portions);
+  if (f.last === null)
+    return kinds[0]
+      ? { kind: kinds[0], amount: { mode: 'serving', value: 1 } }
+      : { kind: null, amount: { mode: 'weight', value: 100 } };
+  for (const k of kinds) {
+    const value = halves(f.last, k.g);
+    if (value !== null) return { kind: k, amount: { mode: 'serving', value } };
+  }
+  return { kind: null, amount: { mode: 'weight', value: f.last } };
+}
+
+/** Another kind keeps the grams: to the nearest ½ of it, at least ½; grams exactly. */
+export const toKind = (grams: number, kind: Portion | null): Amount =>
+  kind
+    ? {
+        mode: 'serving',
+        value: Math.max(0.5, Math.round((grams / kind.g) * 2) / 2),
+      }
+    : { mode: 'weight', value: grams };
