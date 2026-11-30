@@ -1770,7 +1770,7 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     const row = await screen.findByRole('button', {
       name: /Buckwheat, boiled/,
     });
-    expect(row.textContent).toContain('220 kcal');
+    expect(row.textContent).toContain('220\u00a0kcal');
     expect(row.textContent).toContain('for 200');
     fireEvent.click(row);
   };
