@@ -41,16 +41,24 @@ export const currentInstallPlatform = () =>
   });
 
 const HIDE_KEY = 'oct.installHintHiddenAt';
+// shortcut: legacy key from v0.5.x, remove after v0.7
+const LEGACY_HIDE_KEY = 'install-hint-hidden-at';
 export const HIDE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** × on the card hides it for 30 days on this device (AC-1.4); a broken value counts as not hidden. */
 export function isInstallHidden(now: number) {
-  const age = now - Number(localStorage.getItem(HIDE_KEY) ?? NaN);
+  const at =
+    localStorage.getItem(HIDE_KEY) ??
+    localStorage.getItem(LEGACY_HIDE_KEY) ??
+    NaN;
+  const age = now - Number(at);
   return age >= 0 && age < HIDE_MS;
 }
 
-export const hideInstall = (now: number) =>
+export function hideInstall(now: number) {
   localStorage.setItem(HIDE_KEY, String(now));
+  localStorage.removeItem(LEGACY_HIDE_KEY);
+}
 
 /** Where the app lives, for «Copy address»: the base path, not a guess about the host. */
 export const appUrl = () =>

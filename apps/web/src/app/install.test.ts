@@ -77,6 +77,27 @@ describe('30-day hide', () => {
     localStorage.setItem('oct.installHintHiddenAt', 'soon');
     expect(isInstallHidden(now)).toBe(false);
   });
+
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('honours the pre-0.6 key until its 30 days run out', () => {
+    localStorage.setItem('install-hint-hidden-at', String(now - 10 * DAY));
+    expect(isInstallHidden(now)).toBe(true);
+    expect(isInstallHidden(now + 21 * DAY)).toBe(false);
+  });
+
+  it('the new key wins over the old one', () => {
+    localStorage.setItem('install-hint-hidden-at', String(now - 31 * DAY));
+    localStorage.setItem('oct.installHintHiddenAt', String(now - DAY));
+    expect(isInstallHidden(now)).toBe(true);
+  });
+
+  it('hiding again drops the old key', () => {
+    localStorage.setItem('install-hint-hidden-at', String(now - DAY));
+    hideInstall(now);
+    expect(localStorage.getItem('install-hint-hidden-at')).toBeNull();
+    expect(localStorage.getItem('oct.installHintHiddenAt')).toBe(String(now));
+  });
 });
 
 describe('useInstallPrompt', () => {
