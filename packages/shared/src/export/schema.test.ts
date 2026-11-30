@@ -110,6 +110,21 @@ describe('octExportSchema', () => {
     ).toEqual(['usda:1', 'usda:2', undefined, undefined]);
   });
 
+  it('takes null grams and unit, and an empty name, only on a quick dish (ADR-0044 §1)', () => {
+    const ok = (patch: object) => {
+      const file = structuredClone(valid);
+      file.meals[0]!.dishes = [
+        { ...valid.meals[0]!.dishes[0]!, ...patch },
+      ] as never;
+      return octExportSchema.safeParse(file).success;
+    };
+    const quick = { source: 'quick', name: '', grams: null, unit: null };
+    expect(ok(quick)).toBe(true);
+    expect(ok({ ...quick, grams: 100 })).toBe(false);
+    expect(ok({ ...quick, source: 'manual', name: 'X' })).toBe(false);
+    expect(ok({ name: '' })).toBe(false);
+  });
+
   it('rejects a newer version and another format', () => {
     expect(
       octExportSchema.safeParse({ ...valid, version: OCT_EXPORT_VERSION + 1 })

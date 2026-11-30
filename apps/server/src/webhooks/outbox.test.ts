@@ -153,6 +153,7 @@ describe('webhook outbox (ADR-0027 §3)', () => {
               proteinG: 10,
               fatG: 5,
               carbsG: 50,
+              source: 'manual',
             },
           ],
           kcal: 300,
@@ -173,6 +174,24 @@ describe('webhook outbox (ADR-0027 §3)', () => {
         mealType: 'dinner',
       },
     });
+  });
+
+  it('tells a quick dish without grams or unit (ADR-0044 §1)', async () => {
+    const t = await setup();
+    await t.hook();
+    await t.meal({
+      items: [{ source: 'quick', name: '', kcal: 350, proteinG: 12 }],
+    });
+    expect(JSON.parse(t.outbox()[0]!.body).data.meal.items).toEqual([
+      {
+        name: '',
+        kcal: 350,
+        proteinG: 12,
+        fatG: 0,
+        carbsG: 0,
+        source: 'quick',
+      },
+    ]);
   });
 
   it('sends nothing for an import undo', async () => {

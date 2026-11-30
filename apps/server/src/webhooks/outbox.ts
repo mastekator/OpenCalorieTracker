@@ -56,12 +56,13 @@ export function enqueueMealSaved(
         eatenAt: m.eatenAt,
         items: m.items.map((i) => ({
           name: i.name,
-          grams: i.grams,
-          unit: i.unit,
+          // A quick dish has no amount at all, not null (ADR-0044 §1).
+          ...(i.source !== 'quick' && { grams: i.grams, unit: i.unit }),
           kcal: i.kcal,
           proteinG: i.proteinG,
           fatG: i.fatG,
           carbsG: i.carbsG,
+          source: i.source,
         })),
         kcal: m.kcal,
         proteinG: m.proteinG,

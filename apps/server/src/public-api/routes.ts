@@ -9,6 +9,7 @@ import {
   entryDay,
   dishItemInputSchema,
   mealTypeAt,
+  quickItemInputSchema,
   mealTypeSchema,
   remainingOf,
   sumDay,
@@ -49,14 +50,24 @@ export const apiMealSchema = z.object({
   mealType: mealTypeSchema.optional(),
   dishes: z
     .array(
-      z.object({
-        name: dish.name,
-        grams: dish.grams,
-        kcal: dish.kcal,
-        proteinG: dish.proteinG.default(0),
-        fatG: dish.fatG.default(0),
-        carbsG: dish.carbsG.default(0),
-      }),
+      z.union([
+        z.object({
+          name: dish.name,
+          grams: dish.grams,
+          kcal: dish.kcal,
+          proteinG: dish.proteinG.default(0),
+          fatG: dish.fatG.default(0),
+          carbsG: dish.carbsG.default(0),
+          // Any other source (a GET answer sent back) is dropped as before; a quick dish must
+          // not pass as a dish with grams.
+          source: z
+            .string()
+            .refine((s) => s !== 'quick')
+            .optional()
+            .transform(() => undefined),
+        }),
+        quickItemInputSchema,
+      ]),
     )
     .min(1)
     .max(50),
@@ -119,8 +130,8 @@ const publicMeal = (m: Meal) => ({
   carbsG: m.carbsG,
   dishes: m.items.map((i) => ({
     name: i.name,
-    grams: i.grams,
-    unit: i.unit,
+    // A quick dish has no amount at all, not null (ADR-0044 §1).
+    ...(i.source !== 'quick' && { grams: i.grams, unit: i.unit }),
     kcal: i.kcal,
     proteinG: i.proteinG,
     fatG: i.fatG,
@@ -205,10 +216,9 @@ export function publicApiRoutes(deps: AppDeps) {
           localDate: entryDay(ms, tzOffsetMin, 'today'),
           mealType: body.mealType ?? mealTypeAt(localHour),
           // 'api' is stored (CHECK allows it) but is not a source the app's clients may send.
-          items: body.dishes.map((d) => ({
-            ...d,
-            source: 'api' as DishSource,
-          })),
+          items: body.dishes.map((d) =>
+            d.source === 'quick' ? d : { ...d, source: 'api' as DishSource },
+          ),
         });
         return c.json(publicMeal(meal), created ? 201 : 200);
       },

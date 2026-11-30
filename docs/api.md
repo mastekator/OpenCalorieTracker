@@ -117,7 +117,7 @@ Meals with their dishes, up to 31 days. Photos are not included.
 }
 ```
 
-`mealType` is one of `breakfast`, `lunch`, `dinner`, `snack`. A dish with `source: "food"` also carries `foodId`, its product in the built-in food database (`usda:<id>`).
+`mealType` is one of `breakfast`, `lunch`, `dinner`, `snack`. A dish with `source: "food"` also carries `foodId`, its product in the built-in food database (`usda:<id>`). A dish with `source: "quick"` (only kcal and macros were logged) has no `grams` and no `unit` keys at all, and its `name` may be empty.
 
 ### `GET /api/v1/profile`
 
@@ -139,6 +139,7 @@ The profile, the manual norm if set, display units, language and today's norm. N
 ```
 
 - `dishes`: 1–50; `name` 1–80 characters, `grams` 0.1–5000, `kcal` 0–10000; `proteinG`, `fatG`, `carbsG` default to 0.
+- A quick dish without an amount: `{ "source": "quick", "kcal": 220, "proteinG": 20 }`. `kcal` is a whole number 1–10000, `name` is optional (up to 60 characters), macros default to 0; any other key, such as `grams`, answers `400`. Any other `source` on a dish is ignored: it is saved as `api`.
 - `eatenAt` defaults to now and must not be in the future. The diary day and, without `mealType`, the meal type come from the user's time zone.
 - `clientId` (a UUID) makes the call safe to retry: a repeat returns the saved meal with `200` and creates nothing. Without it every call is a new meal.
 - Answers `201` with the meal in the `GET /meals` format.

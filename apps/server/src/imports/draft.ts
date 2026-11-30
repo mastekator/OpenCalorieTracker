@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  MEALS_CSV_HEADER,
   OCT_EXPORT_VERSION,
   octExportSchema,
   type Locale,
@@ -88,6 +89,7 @@ async function* octRows(data: OctExport): AsyncGenerator<Row> {
           mealType: meal.mealType,
           name: d.name,
           grams: d.grams,
+          ...(d.source === 'quick' && { quick: true as const }),
           kcal: d.kcal,
           proteinG: d.proteinG,
           fatG: d.fatG,
@@ -115,6 +117,10 @@ export async function csvRecords(path: string, draft: Draft, locale: Locale) {
   const ctx = {
     columns: mapping.columns,
     headers,
+    // Quick dishes are told only by the `source` column of our own export (ADR-0044 §1).
+    sourceColumn: MEALS_CSV_HEADER.every((h, i) => headers[i]?.trim() === h)
+      ? MEALS_CSV_HEADER.indexOf('source')
+      : undefined,
     dateOrder,
     decimal: mapping.decimal,
     locale,

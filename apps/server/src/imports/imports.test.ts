@@ -15,6 +15,7 @@ import { OCT_EXPORT_VERSION, sumDay } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
 import { writeZip } from '../export/zip.js';
+import { readZipEntry } from './unzip.js';
 import { setCookie, testApp } from '../test/app.js';
 import { dataRows, MAX_IMPORT_BYTES } from './draft.js';
 import { DRAFT_AGE_MS, sweepImports } from './sweep.js';
@@ -624,6 +625,81 @@ describe('POST /api/imports/:id/commit', () => {
         .pluck()
         .all(userIdOf(t, 'b@example.com')),
     ).toEqual(['usda:171688', null]);
+  });
+
+  it('restores a quick dish as quick through JSON and CSV export (ADR-0044 §1)', async () => {
+    const t = await setup();
+    const m = meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100);
+    m.items[1] = {
+      source: 'quick',
+      name: '',
+      kcal: 350,
+      proteinG: 12,
+    } as never;
+    expect((await t.call('POST', '/meals', m)).status).toBe(201);
+    const json = await (await t.call('GET', '/export?format=json')).text();
+    expect(JSON.parse(json).meals[0].dishes[1]).toEqual({
+      name: '',
+      grams: null,
+      unit: null,
+      kcal: 350,
+      proteinG: 12,
+      fatG: 0,
+      carbsG: 0,
+      source: 'quick',
+    });
+    const zipPath = join(t.dataDir, 'export.zip');
+    await writeFile(
+      zipPath,
+      Buffer.from(
+        await (await t.call('GET', '/export?format=csv')).arrayBuffer(),
+      ),
+    );
+    const csv = String(await readZipEntry(zipPath, (n) => n === 'meals.csv'));
+    expect(csv).toContain(',lunch,,,,350,12,0,0,quick,');
+
+    const dishes = (userId: number) =>
+      t.db
+        .prepare(
+          `SELECT i.name, i.grams, i.unit, i.kcal, i.protein_g, i.source FROM meals m
+           JOIN meal_items i ON i.meal_id = m.id WHERE m.user_id = ? ORDER BY i.position`,
+        )
+        .all(userId);
+    const quick = {
+      name: '',
+      grams: null,
+      unit: null,
+      kcal: 350,
+      protein_g: 12,
+      source: 'quick',
+    };
+    for (const [source, file] of [
+      ['oct', json],
+      ['csv', csv],
+    ] as const) {
+      const email = `${source}@example.com`;
+      const as = await t.addUser(email);
+      const draft = (await (await t.upload(source, file, as)).json()) as {
+        id: number;
+        columns?: object;
+      };
+      if (draft.columns)
+        await t.call(
+          'PUT',
+          `/imports/${draft.id}/mapping`,
+          { columns: draft.columns },
+          as,
+        );
+      expect(
+        await (
+          await t.call('POST', `/imports/${draft.id}/commit`, {}, as)
+        ).json(),
+      ).toEqual({ records: 2 });
+      expect(dishes(userIdOf(t, email))).toEqual([
+        expect.objectContaining({ name: 'Soup', grams: 300, source: 'import' }),
+        quick,
+      ]);
+    }
   });
 
   it('writes nothing twice on a repeat', async () => {
