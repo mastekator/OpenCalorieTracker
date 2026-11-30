@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-164 · Calories burned: chart options</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* OCT-164 · eaten vs burned on Week / Month — three options to pick from. Tokens only (../oct-13/tokens.css); new: --color-burned. */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-6); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+.opts { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+.opt { width: 375px; display: grid; gap: var(--space-4); }
+.opt h2 { margin: 0; font-size: var(--text-headline-size); }
+.opt h2 small { display: block; margin-top: var(--space-1); font-size: var(--text-footnote-size); font-weight: 400; line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.opt.rec h2::after { content: attr(data-rec); margin-left: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-full); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-caption-size); vertical-align: middle; }
+.screen { padding: var(--space-6) var(--screen-gutter); border-radius: 32px; background: var(--color-bg); outline: 1px solid var(--color-separator); display: grid; gap: var(--space-4); }
+.screen h3 { margin: 0; font: 600 var(--text-headline-size)/1.2 var(--font-sans); }
+.screen h3 small { margin-left: var(--space-2); font-weight: 400; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+svg { display: block; overflow: visible; }
+svg text { font: var(--text-caption-weight) var(--text-caption-size) var(--font-sans); fill: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+svg text.today { fill: var(--color-accent); font-weight: 600; }
+svg text.strong { fill: var(--color-text); font-weight: 600; }
+.band { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-footnote-size); }
+.band b { font-weight: 600; }
+.band span { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.legend span { display: flex; align-items: center; gap: var(--space-1); }
+.legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--color-accent); }
+.legend i.b { background: var(--color-burned); }
+.legend i.ln { height: 0; border-top: 2px dashed var(--color-text-secondary); border-radius: 0; background: none; }
+.avg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-separator); }
+.avg div { display: grid; gap: 2px; font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.avg b { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-headline-size); color: var(--color-text); font-variant-numeric: tabular-nums; }
+.avg b i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+.avg b i.b { background: var(--color-burned); }
+.notes { max-width: 375px; margin: 0; padding-left: var(--space-5); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+</style></head><body><div id="doc"></div><script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, NB);
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const WD = () => lang === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const MON = () => L('нояб.', 'Nov');
+
+// same data as prototype.html: [eaten, burned]; burned null = no Health data; last filled day = today (in progress)
+const WEEK = [[2450, 380], [2710, 520], [2380, null], [2290, 610], [2620, 450], [2900, 890], [640, 420]];
+const MONTHD = Array.from({ length: 30 }, (_, i) => i > 28 ? [null, null] : [[2300, 2540, 2410, 2600, 2380, 2950, 2700, 2200, 2480, 2520, 2390, 2610, 2870, 2440, 2330, 2560, 2700, 2480, 2250, 2390, 2810, 2600, 2450, 2710, 2380, 2290, 2620, 2900, 640][i],
+  [450, 520, null, null, 610, 780, 300, 410, 560, 480, 520, 600, 940, 380, null, 420, 510, 470, 650, 390, 700, 560, 380, 520, null, 610, 450, 890, 420][i]]);
+const NORM = 2600, W = 303;
+const avg = (d, k) => { const v = d.slice(0, -1).map(x => x[k]).filter(x => x != null); return Math.round(v.reduce((a, b) => a + b, 0) / v.length / 10) * 10; };
+const todayIdx = d => { const f = d.findIndex(x => x[0] == null); return (f < 0 ? d.length : f) - 1; };
+
+// geometry helpers
+const slots = (cnt, gap) => { const w = (W - gap * (cnt - 1)) / cnt; return i => ({ x: i * (w + gap), w }); };
+const bar = (x, w, y, h, fill, op, up = true) => h <= 0 ? '' : (() => { const r = Math.min(4, w / 2, h);
+  return up ? `<path d="M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z" style="fill:${fill}" opacity="${op}"/>`
+    : `<path d="M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z" style="fill:${fill}" opacity="${op}"/>`; })();
+const xLabels = (d, s, y, month) => d.map((_, i) => { const { x, w } = s(i), t = todayIdx(d);
+  const show = !month || [1, 8, 15, 22].includes(i + 1) || i === t; if (!show) return '';
+  return `<text x="${x + w / 2}" y="${y}" text-anchor="middle" class="${i === t ? 'today' : ''}">${month ? i + 1 : WD()[i]}</text>`; }).join('');
+const label = (d, month) => L(`Съедено и потрачено по дням, ${month ? 'ноябрь' : '23–29 ноября'}`, `Eaten and burned by day, ${month ? 'November' : 'Nov 23–29'}`);
+const dayDesc = (d, i, month) => { const [e, b] = d[i]; if (e == null) return '';
+  return `${month ? '' : WD()[i] + ' '}${(month ? 1 : 23) + i} ${MON()}: ${L('съедено', 'eaten')} ${kc(e)}, ${b == null ? L('потрачено — нет данных', 'burned — no data') : `${L('потрачено', 'burned')} ${kc(b)}`}`; };
+const a11y = (d, month) => `<ul hidden>${d.map((_, i) => dayDesc(d, i, month)).filter(Boolean).map(t => `<li>${t}</li>`).join('')}</ul>`;
+const ACC = 'var(--color-accent)', BUR = 'var(--color-burned)', MUTE = 'var(--color-separator)';
+const legend = (o = {}) => `<div class="legend" aria-hidden="true"><span><i></i>${L('съедено', 'eaten')}</span><span><i class="b"></i>${L('потрачено', 'burned')}</span><span><i class="ln"></i>${L('норма', 'target')} ${n(NORM)}</span>${o.today ? `<span>${L('бледнее — сегодня, день идёт', 'paler — today, in progress')}</span>` : ''}</div>`;
+const avgs = d => `<div class="avg"><div>${L('Съедено в среднем', 'Eaten, average')}<b><i></i>${n(avg(d, 0))}</b></div><div>${L('Потрачено в среднем', 'Burned, average')}<b><i class="b"></i>${n(avg(d, 1))}</b></div></div>`;
+
+// A · mirror: eaten up, burned down from one baseline, each with its own scale
+function mirror(d, month) {
+  const top = 150, bot = 64, H = top + bot + 22, s = slots(d.length, month ? 3 : 14), t = todayIdx(d);
+  const eMax = Math.max(NORM, ...d.map(x => x[0] || 0)) * 1.08, bMax = 1000;
+  let g = `<line x1="0" x2="${W}" y1="${top}" y2="${top}" style="stroke:var(--color-separator)" stroke-width="1"/>`;
+  g += `<line x1="0" x2="${W}" y1="${top - NORM / eMax * top}" y2="${top - NORM / eMax * top}" style="stroke:var(--color-text-secondary)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  d.forEach(([e, b], i) => { if (e == null) return; const { x, w } = s(i), op = i === t ? .45 : 1, he = e / eMax * (top - 4);
+    g += bar(x, w, top - 2 - he, he, ACC, op);
+    if (b != null) g += bar(x, w, top + 2, b / bMax * (bot - 4), BUR, op, false);
+    if (!month && i === 5) g += `<text x="${x + w / 2}" y="${top - he - 6}" text-anchor="middle" class="strong">${n(e)}</text><text x="${x + w / 2}" y="${top + 2 + b / bMax * (bot - 4) + 12}" text-anchor="middle" class="strong">${n(b)}</text>`; });
+  g += xLabels(d, s, H - 4, month);
+  return `<svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+}
+// B · two bands: «Съедено» vs target, then a smaller «Потрачено» with its own scale; one shared day axis
+function bands(d, month) {
+  const h1 = 120, h2 = 56, gapY = 34, H = h1 + gapY + h2 + 22, s = slots(d.length, month ? 3 : 14), t = todayIdx(d);
+  const eMax = Math.max(NORM, ...d.map(x => x[0] || 0)) * 1.08, bMax = 1000, y2 = h1 + gapY;
+  let g = `<line x1="0" x2="${W}" y1="${h1 - NORM / eMax * h1}" y2="${h1 - NORM / eMax * h1}" style="stroke:var(--color-text-secondary)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  g += `<text x="0" y="${h1 + 22}" class="strong">${L('Потрачено', 'Burned')}</text><text x="${W}" y="${h1 + 22}" text-anchor="end">${L('из «Здоровья»', 'from Health')}</text>`;
+  d.forEach(([e, b], i) => { const { x, w } = s(i), op = i === t ? .45 : 1;
+    if (e == null) { g += bar(x, w, h1 - 3, 3, MUTE, 1) + bar(x, w, y2 + h2 - 3, 3, MUTE, 1); return; }
+    const he = e / eMax * h1; g += bar(x, w, h1 - he, he, ACC, op);
+    if (b == null) { g += `<rect x="${x}" y="${y2 + h2 - 2}" width="${w}" height="2" rx="1" style="fill:var(--color-separator)"/>`; return; }
+    const hb = b / bMax * h2; g += bar(x, w, y2 + h2 - hb, hb, BUR, op); });
+  g += `<line x1="0" x2="${W}" y1="${y2 + h2 + .5}" y2="${y2 + h2 + .5}" style="stroke:var(--color-separator)"/>` + xLabels(d, s, H - 4, month);
+  return `<div class="band"><b>${L('Съедено', 'Eaten')}</b><span>${L('норма', 'target')} ${n(NORM)}</span></div><svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+}
+// C · lines: soft area for eaten vs target, burned as a line on its own lower band
+function lines(d, month) {
+  const h1 = 120, h2 = 56, gapY = 20, H = h1 + gapY + h2 + 22, t = todayIdx(d), cnt = d.length;
+  const X = i => cnt === 1 ? W / 2 : 6 + i * (W - 12) / (cnt - 1), eMax = Math.max(NORM, ...d.map(x => x[0] || 0)) * 1.08, bMax = 1000, y2 = h1 + gapY;
+  const pts = (k, base, h, max) => d.map((x, i) => x[k] == null || i > t ? null : [X(i), base + h - x[k] / max * (h - 6)]);
+  const path = p => { let s = '', pen = false; p.forEach(q => { if (!q) { pen = false; return; } s += `${pen ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`; pen = true; }); return s; };
+  const pe = pts(0, 0, h1, eMax).slice(0, t), pb = pts(1, y2, h2, bMax).slice(0, t); // today drawn apart: still in progress
+  const area = `M${pe[0][0]},${h1}` + pe.map(q => `L${q[0]},${q[1]}`).join('') + `L${pe[pe.length - 1][0]},${h1}Z`;
+  let g = `<path d="${area}" style="fill:var(--color-accent-soft)"/><line x1="0" x2="${W}" y1="${h1 - NORM / eMax * (h1 - 6)}" y2="${h1 - NORM / eMax * (h1 - 6)}" style="stroke:var(--color-text-secondary)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  g += `<line x1="0" x2="${W}" y1="${h1 + .5}" y2="${h1 + .5}" style="stroke:var(--color-separator)"/><line x1="0" x2="${W}" y1="${y2 + h2 + .5}" y2="${y2 + h2 + .5}" style="stroke:var(--color-separator)"/>`;
+  g += `<path d="${path(pe)}" fill="none" style="stroke:${ACC}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${path(pb)}" fill="none" style="stroke:${BUR}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const r = month ? 2.5 : 4;
+  pe.forEach(q => q && (g += `<circle cx="${q[0]}" cy="${q[1]}" r="${r}" style="fill:var(--color-surface);stroke:${ACC}" stroke-width="2"/>`));
+  pb.forEach(q => q && (g += `<circle cx="${q[0]}" cy="${q[1]}" r="${r}" style="fill:var(--color-surface);stroke:${BUR}" stroke-width="2"/>`));
+  const te = pts(0, 0, h1, eMax)[t], tb = pts(1, y2, h2, bMax)[t];
+  g += `<circle cx="${te[0]}" cy="${te[1]}" r="${r}" style="fill:var(--color-surface);stroke:${ACC}" stroke-width="2" stroke-dasharray="2 2"/>`;
+  if (tb) g += `<circle cx="${tb[0]}" cy="${tb[1]}" r="${r}" style="fill:var(--color-surface);stroke:${BUR}" stroke-width="2" stroke-dasharray="2 2"/>`;
+  const s = i => ({ x: X(i) - 6, w: 12 });
+  g += xLabels(d, s, H - 4, month);
+  return `<svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+}
+
+const screen = (fn, month, o = {}) => `<div class="screen"><h3>${month ? L('Ноябрь', 'November') : L('Эта неделя', 'This week')}<small>${month ? '2026' : L('23–29 ноября', 'Nov 23–29')}</small></h3>
+  <div class="card">${fn(month ? MONTHD : WEEK, month)}${legend(o)}${avgs(month ? MONTHD : WEEK)}</div></div>`;
+const OPTS = () => [
+  { id: 'A', fn: mirror, t: L('A · Зеркало', 'A · Mirror'), s: L('Съедено растёт вверх, потрачено — вниз от одной линии. Каждая серия в своём масштабе, поэтому 400 ккал не теряются рядом с 2 600.', 'Eaten grows up, burned grows down from one baseline. Each has its own scale, so 400 kcal isn’t lost next to 2,600.'),
+    notes: [L('Самый компактный: одна картинка, видно оба числа дня сразу.', 'Most compact: one picture, both numbers of a day at once.'), L('Минус: «вниз» можно прочитать как «минус к съеденному».', 'Downside: “down” may read as “minus from eaten”.')] },
+  { id: 'B', fn: bands, rec: true, t: L('B · Две полосы', 'B · Two bands'), s: L('Сверху — «Съедено» против нормы, как сейчас. Под ним — своя небольшая полоса «Потрачено». Общая ось дней.', 'On top — Eaten vs target, as today. Below — its own small Burned band. One shared day axis.'),
+    notes: [L('Основной график не меняется: кто не носит часы, видит тот же экран.', 'The main chart doesn’t change: no watch — same screen as now.'), L('Расход отдельно — не спорит с нормой и не выглядит как вычет.', 'Burned stays apart — doesn’t compete with the target or look like a deduction.'), L('Нет данных за день — серая черта, не ноль.', 'No data for a day — a grey dash, not zero.')] },
+  { id: 'C', fn: lines, t: L('C · Линии', 'C · Lines'), s: L('Съедено — мягкая заливка с линией, потрачено — линия в своей полосе. Видно тренд, особенно за месяц.', 'Eaten — a soft area with a line, burned — a line in its own band. Shows the trend, best for a month.'),
+    notes: [L('Самый «воздушный», но день прочитать сложнее, чем столбик.', 'The airiest, but a single day is harder to read than a bar.'), L('Дни без данных — разрыв линии.', 'Days without data — a gap in the line.')] },
+];
+
+function render() {
+  document.documentElement.lang = lang;
+  document.getElementById('doc').innerHTML = `<h1 class="doc-h1">OCT-164 · ${L('Съедено и потрачено: варианты графика', 'Eaten and burned: chart options')}</h1>
+<p class="doc-lead">${L('Неделя и месяц для каждого варианта, телефон 375 pt. Потрачено — новый тёплый цвет (токен --color-burned), съедено — зелёный акцент. В обоих случаях бледнее — сегодня, день идёт. Внизу — средние в день без сегодняшнего. Касание дня — подсказка с обоими числами, как раньше; на вебе — те же графики шире.', 'Week and month for each option, 375 pt phone. Burned gets a new warm color (token --color-burned), eaten is the green accent. Paler — today, still in progress. Below — daily averages excluding today. Tap a day — a tip with both numbers, as before; the web uses the same charts, wider.')}</p>
+<div class="opts">${OPTS().map(o => `<section class="opt${o.rec ? ' rec' : ''}" id="opt-${o.id}"><h2 data-rec="${L('рекомендую', 'recommended')}">${o.t}<small>${o.s}</small></h2>${screen(o.fn, false, { today: true })}${screen(o.fn, true)}<ul class="notes">${o.notes.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script></body></html>
