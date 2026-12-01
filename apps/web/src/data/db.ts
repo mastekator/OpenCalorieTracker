@@ -19,6 +19,7 @@ import type {
   PhotoRetention,
   Product,
   ProfileResponse,
+  ReadyDish,
   Recipe,
   StoredAward,
   WaterGoal,
@@ -26,7 +27,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 /** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
 export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
@@ -75,6 +76,8 @@ export interface OctDb extends DBSchema {
   weighings: { key: string; value: Weighing };
   /** Recipes, read-only offline (ADR-0023 §4). */
   recipes: { key: number; value: Recipe };
+  /** Cooked leftovers (ADR-0047); never deleted, a discarded one keeps `discardedAt`. */
+  readyDishes: { key: number; value: ReadyDish };
   /** Products found by barcode and the user's own, for the offline lookup (ADR-0034 §7). */
   products: { key: string; value: Product };
   /** Earned awards and the months' challenges (ADR-0032 §4). */
@@ -167,6 +170,10 @@ export function openUserDb(userId: number) {
         }).createIndex('date', 'date');
         db.createObjectStore('waterGoals', { keyPath: 'fromDate' });
         // Drinks synced before this version are past `rev`: pull everything once.
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
+      if (oldVersion < 7) {
+        db.createObjectStore('readyDishes', { keyPath: 'id' });
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
     },

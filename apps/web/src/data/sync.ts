@@ -60,6 +60,7 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
       'drinks',
       'drinkEntries',
       'waterGoals',
+      'readyDishes',
     ],
     'readwrite',
   );
@@ -112,6 +113,8 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   const recipes = tx.objectStore('recipes');
   for (const recipe of page.recipes ?? []) await recipes.put(recipe);
   for (const id of page.deletedRecipeIds ?? []) await recipes.delete(id);
+  const ready = tx.objectStore('readyDishes');
+  for (const dish of page.readyDishes ?? []) await ready.put(dish);
   // Merged, not skipped while a putAwards is queued: the merge is idempotent (ADR-0032 §3).
   const awards = tx.objectStore('awards');
   for (const award of page.awards ?? [])

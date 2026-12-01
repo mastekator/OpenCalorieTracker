@@ -10,7 +10,8 @@ import {
 import { gToOz, ozToG } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { CookDoneSheet, CookMode, useWakeLock, withCookedG } from './CookMode';
+import { CookMode, useWakeLock, withCookedG } from './CookMode';
+import { FinishSheet } from './FinishSheet';
 import { PILAF } from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
@@ -137,7 +138,7 @@ describe('CookMode', () => {
   });
 });
 
-describe('CookDoneSheet', () => {
+describe('CookMode «Done!»', () => {
   const done = async (props: Parameters<typeof view>[0] = {}) => {
     const spies = await view(props);
     fireEvent.click(screen.getByRole('button', { name: 'All steps' }));
@@ -260,7 +261,7 @@ describe('CookDoneSheet', () => {
     const onLog = vi.fn();
     const sheet = (online: boolean) => (
       <I18nProvider>
-        <CookDoneSheet
+        <FinishSheet
           open
           recipe={PILAF}
           online={online}
