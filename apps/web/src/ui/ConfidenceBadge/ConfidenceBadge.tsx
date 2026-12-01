@@ -5,7 +5,7 @@ import { Badge } from '../Badge/Badge';
 import './ConfidenceBadge.css';
 
 type Props = {
-  source: DishSource;
+  source: DishSource | 'import';
   /** 0..1 for AI dishes; omit once the user edited the dish (AC-2.9). */
   confidence?: number;
 };

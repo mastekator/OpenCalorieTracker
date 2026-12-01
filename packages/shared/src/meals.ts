@@ -73,9 +73,9 @@ export const foodIdSchema = z
   .max(40)
   .regex(/^usda:\d+$/);
 
-/** A food database link only on a `food` dish or ingredient; null reads as omitted. */
+/** A food database link only on a `food` dish or ingredient, or an imported one; null reads as omitted. */
 export const foodIdOk = (i: { foodId?: string | null; source: string }) =>
-  i.foodId == null || i.source === 'food';
+  i.foodId == null || i.source === 'food' || i.source === 'import';
 
 /** The edible share the user chose for a reference key (ADR-0039 §4). */
 export const edibleChoiceSchema = z.object({
@@ -96,7 +96,8 @@ export const dishItemInputSchema = z
     proteinG: macro,
     fatG: macro,
     carbsG: macro,
-    source: dishSourceSchema.exclude(['quick']),
+    /** `import` comes back from a dish an import wrote (ADR-0026); it is not a dish source of its own. */
+    source: z.enum([...dishSourceSchema.exclude(['quick']).options, 'import']),
     confidence: z.number().min(0).max(1).optional(),
     /** Grams as recognition returned them (ADR-0032 §2); AI dishes only. */
     aiGrams: grams.optional(),
@@ -205,7 +206,8 @@ export interface MealItem {
   proteinG: number;
   fatG: number;
   carbsG: number;
-  source: DishSource;
+  /** `import` on a dish an import wrote. */
+  source: DishSource | 'import';
   aiProvider: string | null;
   aiModel: string | null;
   confidence: number | null;

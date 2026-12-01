@@ -248,8 +248,9 @@ describe('PUT /api/imports/:id/mapping and GET preview', () => {
           time: null,
           mealType: 'breakfast',
           name: 'Oatmeal; milk',
-          grams: 0,
-          kcal: 250.5,
+          grams: null,
+          quick: true,
+          kcal: 251,
           proteinG: 8,
           fatG: 0,
           carbsG: 0,
@@ -259,7 +260,8 @@ describe('PUT /api/imports/:id/mapping and GET preview', () => {
           time: null,
           mealType: 'lunch',
           name: 'Lunch total',
-          grams: 0,
+          grams: null,
+          quick: true,
           kcal: 700,
           proteinG: 0,
           fatG: 0,
@@ -371,8 +373,9 @@ describe('MyFitnessPal and Cronometer exports (ADR-0026 §6)', () => {
           time: '08:12',
           mealType: 'breakfast',
           name: 'Breakfast total',
-          grams: 0,
-          kcal: 412.5,
+          grams: null,
+          quick: true,
+          kcal: 413,
           proteinG: 18.2,
           fatG: 12.1,
           carbsG: 55.3,
@@ -432,7 +435,8 @@ describe('MyFitnessPal and Cronometer exports (ADR-0026 §6)', () => {
           fatG: 3.3,
           carbsG: 33.8,
         },
-        { name: 'Milk, 2%', grams: 0, kcal: 122 },
+        // A cup is not grams: the dish is quick.
+        { name: 'Milk, 2%', grams: null, quick: true, kcal: 122 },
         { name: 'Chicken Breast, Roasted', mealType: 'lunch' },
         // «Uncategorized» without a time is a snack.
         { name: 'Apple', mealType: 'snack', grams: 182 },
@@ -756,6 +760,86 @@ describe('POST /api/imports/:id/commit', () => {
         ['', 151, 0],
         ['x'.repeat(60), 90, 0],
       ]);
+      const res = await t.call(
+        'PATCH',
+        `/meals/${mealId}`,
+        { items: meal.items.map(inputItem) },
+        as,
+      );
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('writes dishes the meals API takes back: an import keeps its source, no grams make it quick', async () => {
+    const t = await setup();
+    const long = 'y'.repeat(90);
+    const dish = (grams: number, kcal: number, more = {}) => ({
+      name: 'Rice',
+      grams,
+      unit: 'g',
+      kcal,
+      proteinG: 3,
+      fatG: 0,
+      carbsG: 30,
+      source: 'import',
+      ...more,
+    });
+    const file = JSON.parse(octFile());
+    file.meals[0].dishes = [
+      dish(120, 150, { foodId: 'usda:171688' }),
+      dish(0, 80),
+      dish(0, 0),
+    ];
+    const cases = [
+      // A foreign CSV without a grams column: every dish is quick.
+      [
+        'csv',
+        'date,meal,name,kcal\n2026-11-20,breakfast,Oats,300\n2026-11-20,breakfast,Water,0\n',
+        { date: 0, meal: 1, name: 2, kcal: 3 },
+        [['Oats', null, 300, 'quick']],
+      ],
+      [
+        'csv',
+        `date,meal,name,grams,kcal\n2026-11-20,breakfast,Oats,150.25,300\n2026-11-20,breakfast,${long},100,50\n2026-11-20,breakfast,${long},6000,90\n`,
+        { date: 0, meal: 1, name: 2, grams: 3, kcal: 4 },
+        [
+          ['Oats', 150.3, 300, 'import'],
+          [long.slice(0, 80), 100, 50, 'import'],
+          [long.slice(0, 60), null, 90, 'quick'],
+        ],
+      ],
+      [
+        'oct',
+        JSON.stringify(file),
+        undefined,
+        [
+          ['Rice', 120, 150, 'import'],
+          ['Rice', null, 80, 'quick'],
+        ],
+      ],
+    ] as const;
+    for (const [n, [source, body, columns, items]] of cases.entries()) {
+      const as = await t.addUser(`${n}@example.com`);
+      const draft = (await (await t.upload(source, body, as)).json()) as {
+        id: number;
+      };
+      if (columns)
+        await t.call('PUT', `/imports/${draft.id}/mapping`, { columns }, as);
+      expect(
+        await (
+          await t.call('POST', `/imports/${draft.id}/commit`, {}, as)
+        ).json(),
+      ).toEqual({ records: items.length });
+      const mealId = t.db
+        .prepare('SELECT id FROM meals WHERE client_id = ?')
+        .pluck()
+        .get(`import:${draft.id}:1`) as number;
+      const meal = (await (
+        await t.call('GET', `/meals/${mealId}`, undefined, as)
+      ).json()) as Meal;
+      expect(
+        meal.items.map((i) => [i.name, i.grams, i.kcal, i.source]),
+      ).toEqual(items);
       const res = await t.call(
         'PATCH',
         `/meals/${mealId}`,
