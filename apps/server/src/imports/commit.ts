@@ -7,7 +7,7 @@ import {
 } from '@oct/shared';
 import { bumpRev } from '../sync/rev.js';
 import { csvRecords, readOct, type Draft } from './draft.js';
-import { quickDish } from './rules.js';
+import { octDish } from './rules.js';
 
 /** Dishes per transaction (ADR-0026 §5); the event loop gets a turn between batches. */
 export const COMMIT_BATCH = 500;
@@ -51,9 +51,8 @@ export async function draftMeals(
         mealType: m.mealType,
         // Same rule as the preview (octRows): a quick dish under 1 kcal is not written.
         dishes: m.dishes.flatMap((d) => {
-          if (d.source !== 'quick') return [{ ...d, quick: false }];
-          const q = quickDish(d);
-          return q ? [{ ...q, quick: true }] : [];
+          const q = octDish(d);
+          return q ? [q] : [];
         }),
       }))
       .filter((m) => m.dishes.length > 0);
