@@ -445,3 +445,8 @@
   --thumb-size: var(--drink-tile-size);
   display: contents;
 }
+
+/* Round like the other tiles in the row; recipe lists keep the square thumb. */
+.drink-tile__art .recipe-thumb {
+  border-radius: var(--radius-full);
+}
