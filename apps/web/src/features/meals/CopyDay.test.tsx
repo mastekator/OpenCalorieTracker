@@ -216,17 +216,40 @@ describe('«Copy day» (OCT-618)', () => {
     );
   });
 
-  it('an empty target says «same meals»; the day itself in «Other day» copies nothing', async () => {
+  it('an empty target says «same meals»; «Other day» never picks the day itself', async () => {
     setup(day());
     const sheet = await openSheet();
     expect(
       await within(sheet).findByText('Dishes go into the same meals.'),
     ).toBeTruthy();
-    fireEvent.change(within(sheet).getByLabelText('Other day'), {
-      target: { value: twoAgo },
-    });
-    expect((copyButton() as HTMLButtonElement).disabled).toBe(true);
-    expect(within(sheet).queryByText(/^This day already has/)).toBeNull();
+    const picked = within(sheet)
+      .getAllByRole('button', { pressed: true })
+      .map((b) => b.textContent);
+    const other = within(sheet).getByLabelText('Other day') as HTMLInputElement;
+    fireEvent.change(other, { target: { value: twoAgo } });
+    expect(other.value).not.toBe(twoAgo);
+    expect(
+      within(sheet)
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent),
+    ).toEqual(picked);
+    expect((copyButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('copying today: the picker stops at yesterday, a later day lands there', async () => {
+    setup(
+      [meal(today, 'breakfast', 'Oatmeal'), meal(today, 'dinner', 'Buckwheat')],
+      today,
+    );
+    const sheet = await openSheet();
+    const other = within(sheet).getByLabelText('Other day') as HTMLInputElement;
+    expect(other.max).toBe(addDays(today, -1));
+    fireEvent.change(other, { target: { value: addDays(today, 3) } });
+    expect(
+      within(sheet)
+        .getByRole('button', { name: /^Yesterday/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('copies offline: the whole copy waits in the queue', async () => {
