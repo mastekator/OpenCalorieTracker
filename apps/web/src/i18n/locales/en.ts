@@ -1091,7 +1091,7 @@ export const en = {
       'From your weight and food log over 3 weeks, you burn ≈\u00a0{kcal} kcal a day.',
     step: 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.',
     floor:
-      'This is the app’s lower limit: we never suggest less than {floor} kcal.',
+      'This is the app’s lower limit: we never suggest less than {floor}\u00a0kcal.',
     apply: 'Apply',
     later: 'Not now',
     need_net: 'Needs a connection',

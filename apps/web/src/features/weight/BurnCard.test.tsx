@@ -65,6 +65,10 @@ describe('BurnCard', () => {
     expect(text()).toContain('3 of 4 weigh-ins in 3 weeks');
     expect(text()).toMatch(/Estimate available on/);
     expect(screen.queryByRole('button', { name: /How it works/ })).toBeNull();
+    // Weigh-ins, then food days, then the date (OCT-590 mockup).
+    const order = ['Weigh in 1 more time', '5 more days', 'Estimate available'];
+    const at = order.map((s) => text().indexOf(s));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('not enough data: only the weigh-ins are too close', async () => {
