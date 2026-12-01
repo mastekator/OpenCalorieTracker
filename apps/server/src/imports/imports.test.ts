@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Database } from 'better-sqlite3';
-import { OCT_EXPORT_VERSION, sumDay } from '@oct/shared';
+import { inputItem, OCT_EXPORT_VERSION, sumDay, type Meal } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
 import { writeZip } from '../export/zip.js';
@@ -733,6 +733,70 @@ describe('POST /api/imports/:id/commit', () => {
         expect.objectContaining({ name: 'Soup', grams: 300, source: 'import' }),
         quick,
       ]);
+    }
+  });
+
+  it('writes quick rows the meals API takes back: an edit of the meal is not refused', async () => {
+    const t = await setup();
+    const quick = (name: string, kcal: number) => ({
+      name,
+      grams: null,
+      unit: null,
+      kcal,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      source: 'quick',
+    });
+    const file = JSON.parse(octFile());
+    file.meals[0].dishes = [
+      quick('', 150.5),
+      quick('Zero', 0),
+      quick('x'.repeat(70), 90),
+    ];
+    const header =
+      'date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo';
+    const csv = `${header}\n2026-11-20,08:15,breakfast,,,,150.5,0,0,0,quick,\n2026-11-20,08:15,breakfast,Zero,,,0,0,0,0,quick,\n2026-11-20,08:15,breakfast,${'x'.repeat(70)},,,90,1500,0,0,quick,\n`;
+    for (const [source, body] of [
+      ['oct', JSON.stringify(file)],
+      ['csv', csv],
+    ] as const) {
+      const email = `${source}@example.com`;
+      const as = await t.addUser(email);
+      const draft = (await (await t.upload(source, body, as)).json()) as {
+        id: number;
+        columns?: object;
+      };
+      if (draft.columns)
+        await t.call(
+          'PUT',
+          `/imports/${draft.id}/mapping`,
+          { columns: draft.columns },
+          as,
+        );
+      expect(
+        await (
+          await t.call('POST', `/imports/${draft.id}/commit`, {}, as)
+        ).json(),
+      ).toEqual({ records: 2 });
+      const mealId = t.db
+        .prepare('SELECT id FROM meals WHERE client_id = ?')
+        .pluck()
+        .get(`import:${draft.id}:1`) as number;
+      const meal = (await (
+        await t.call('GET', `/meals/${mealId}`, undefined, as)
+      ).json()) as Meal;
+      expect(meal.items.map((i) => [i.name, i.kcal, i.proteinG])).toEqual([
+        ['', 151, 0],
+        ['x'.repeat(60), 90, 0],
+      ]);
+      const res = await t.call(
+        'PATCH',
+        `/meals/${mealId}`,
+        { items: meal.items.map(inputItem) },
+        as,
+      );
+      expect(res.status).toBe(200);
     }
   });
 
