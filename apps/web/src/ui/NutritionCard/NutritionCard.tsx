@@ -5,6 +5,7 @@ import {
   recipeBasisG,
   recipeTotals,
   servingG,
+  type DishUnit,
   type Nutrients,
   type Recipe,
   type Units,
@@ -33,20 +34,31 @@ export function nutritionFor(recipe: Props, basis: Basis) {
   return { n: p100, g: 100 };
 }
 
-/** Recipe nutrition (OCT-160 2.1): Serving / 100 g / Whole; without servings 100 g, no Serving option; no Whole without ingredients. */
-export function NutritionCard({ units, ...recipe }: Props & { units?: Units }) {
+/**
+ * Recipe nutrition (OCT-160 2.1): Serving / 100 g / Whole; without servings 100 g, no Serving
+ * option; no Whole without ingredients. A drink recipe counts in ml (ADR-0046 §2).
+ */
+export function NutritionCard({
+  units,
+  unit = 'g',
+  ...recipe
+}: Props & { units?: Units; unit?: DishUnit }) {
   const { t, num } = useT();
   const hasServings = servingG(recipe) !== null;
   const [basis, setBasis] = useState<Basis>(hasServings ? 'portion' : 'per100');
   const shown = !hasServings && basis === 'portion' ? 'per100' : basis;
   const { n, g } = nutritionFor(recipe, shown);
-  const w = useWeight(units);
+  const w = useWeight(units, unit);
+  const ml = unit === 'ml';
   const grams = (v: number) => `${num(v)}\u00a0${t('macro.g')}`;
   const options = [
     ...(hasServings
       ? [{ value: 'portion' as const, label: t('recipe.nut.portion') }]
       : []),
-    { value: 'per100' as const, label: t('recipe.nut.per100') },
+    {
+      value: 'per100' as const,
+      label: t(ml ? 'recipe.nut.per100_ml' : 'recipe.nut.per100'),
+    },
     // A recipe without ingredients has no whole weight (OCT-352 2.1).
     ...(recipe.per100
       ? []
@@ -64,7 +76,9 @@ export function NutritionCard({ units, ...recipe }: Props & { units?: Units }) {
       <div aria-live="polite">
         <p className="nutrition-card__kcal">
           <span className="nutrition-card__value">{num(n.kcal)}</span>{' '}
-          {t(`recipe.nut.kcal_${shown}`, { g: w.fmt(g), u: w.u })}
+          {ml && shown === 'per100'
+            ? t('recipe.nut.kcal_per100_ml')
+            : t(`recipe.nut.kcal_${shown}`, { g: w.fmt(g), u: w.u })}
         </p>
         <p className="nutrition-card__macros">
           {(

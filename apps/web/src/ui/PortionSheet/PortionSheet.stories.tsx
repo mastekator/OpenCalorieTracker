@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, within } from 'storybook/test';
-import { PILAF, SALAD } from '../../features/kitchen/fixtures';
+import { PILAF, SALAD, SHAKE } from '../../features/kitchen/fixtures';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { PortionSheet } from './PortionSheet';
@@ -79,4 +79,30 @@ export const Desktop: Story = { args: { log: true }, globals: desktop };
 export const DesktopDark: Story = {
   args: { log: true },
   globals: { ...desktop, ...dark },
+};
+
+/** OCT-627 6c: a drink recipe with water on — ml, «Log to Drinks», where the serving goes. */
+const toWater = {
+  args: {
+    recipe: { ...SHAKE, isDrink: true },
+    log: true,
+    drink: 'water' as const,
+  },
+};
+export const DrinkToWater: Story = toWater;
+export const DrinkToWaterDark: Story = { ...toWater, globals: dark };
+export const DrinkToWaterRussian: Story = {
+  ...toWater,
+  globals: { locale: 'ru' },
+};
+/** OCT-627 6d: water tracking off — a meal as usual, with the note. */
+const toMeal = { args: { ...toWater.args, drink: 'meal' as const } };
+export const DrinkWaterOff: Story = toMeal;
+export const DrinkWaterOffDark: Story = { ...toMeal, globals: dark };
+/** Under 10 ml a serving can't go to Drinks: the button is disabled. */
+export const DrinkTooSmall: Story = {
+  args: {
+    ...toWater.args,
+    recipe: { ...SHAKE, isDrink: true, servings: 100 },
+  },
 };

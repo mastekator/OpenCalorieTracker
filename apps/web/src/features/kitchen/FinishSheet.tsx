@@ -5,6 +5,7 @@ import {
   recipeTotals,
   servingG,
   weightWarning,
+  type DishUnit,
   type ReadyDish,
   type Recipe,
   type Units,
@@ -22,9 +23,9 @@ import { useToday } from '../diary/useToday';
 import { useWeightFormat } from '../weight/format';
 
 /** «≈ 6 servings · 2 100 g», «< ½ serving · 120 g» or just the weight without servings (ADR-0047 §5). */
-export function useLeftText(units?: Units) {
+export function useLeftText(units?: Units, unit: DishUnit = 'g') {
   const { t, num } = useT();
-  const w = useWeight(units);
+  const w = useWeight(units, unit);
   return (leftG: number, serving: number | null) => {
     const g = { w: w.fmt(leftG), u: w.u };
     const n = readyServings(leftG, serving);
@@ -76,10 +77,13 @@ export function FinishSheet({
   onDiscard,
 }: Props) {
   const { t, num } = useT();
-  const w = useWeight(units);
+  // A drink recipe counts its yield in ml (1 ml = 1 g, ADR-0038).
+  const drink = !!recipe.isDrink;
+  const unit = drink ? 'ml' : 'g';
+  const w = useWeight(units, unit);
   const { u } = w;
   const toast = useToast();
-  const leftText = useLeftText(units);
+  const leftText = useLeftText(units, unit);
   const today = useToday();
   const { when } = useWeightFormat('metric');
   const [cookedG, setCookedG] = useState(recipe.cookedG);
@@ -158,7 +162,7 @@ export function FinishSheet({
     onExit();
   };
 
-  let note = t('cook.finish.weigh');
+  let note = t(drink ? 'cook.finish.measure' : 'cook.finish.weigh');
   if (!online)
     note = t(changed ? 'cook.finish.offline_old' : 'cook.finish.offline');
   else if (changed && cookedG !== null && !valid)
@@ -237,9 +241,9 @@ export function FinishSheet({
           </span>
         }
       >
-        <FormRow label={t('cook.finish.weight')}>
+        <FormRow label={t(drink ? 'cook.finish.volume' : 'cook.finish.weight')}>
           <InlineNumber
-            label={t('cook.finish.weight')}
+            label={t(drink ? 'cook.finish.volume' : 'cook.finish.weight')}
             value={cookedG === null ? null : w.show(cookedG)}
             // Untouched ounces keep the saved grams, so «Save weight» doesn't appear by itself.
             onChange={(v) =>

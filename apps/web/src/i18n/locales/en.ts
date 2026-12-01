@@ -2575,6 +2575,8 @@ export const en = {
     other_amount: 'Other amount…',
     hide: 'Hide from the row',
     edit_drink: 'Edit drink',
+    open_recipe: 'Open recipe',
+    recipe_label: '{name}, recipe, one serving',
     own_tile: 'Your own',
     own_tile_label: 'Your drink',
     amount: 'Other amount',
@@ -2800,6 +2802,8 @@ export const en = {
       whole: 'Whole',
       kcal_portion: 'kcal · serving {g}\u00a0{u}',
       kcal_per100: 'kcal · 100\u00a0g',
+      per100_ml: '100 ml',
+      kcal_per100_ml: 'kcal · 100\u00a0ml',
       kcal_whole: 'kcal · whole {g}\u00a0{u}',
       p: 'P {g}',
       f: 'F {g}',
@@ -2811,6 +2815,17 @@ export const en = {
     cooking: 'Cook',
     cooked_btn: 'Cooked',
     log: 'Log a serving',
+    is_drink: 'It’s a drink',
+    is_drink_off:
+      'For shakes, smoothies and fruit drinks: a serving counts as water.',
+    is_drink_on:
+      'Yield and servings in ml. A serving counts as water; the calories count towards the day.',
+    drink_ask_title: 'Is this a drink?',
+    drink_ask:
+      'The {ingredient} is in ml. Mark it, and a serving counts as water, with the yield and servings in ml.',
+    drink_ask_yes: 'Yes, it’s a drink',
+    drink_ask_no: 'No',
+    drink_error: 'Couldn’t save the recipe. Try again.',
     zero_kcal: 'not counted in kcal',
     delete: {
       action: 'Delete recipe',
@@ -2873,7 +2888,10 @@ export const en = {
     finish: {
       title: 'Done!',
       weight: 'Cooked weight',
+      volume: 'Final volume',
       weight_err: 'More than 0\u00a0{u}',
+      measure:
+        'Measure the finished drink\u00a0— kcal per 100\u00a0ml get more accurate.',
       weigh:
         'Weigh the pot without the lid, minus its weight — kcal per 100\u00a0g get more accurate.',
       check_weight: {
@@ -2917,6 +2935,10 @@ export const en = {
     grams: 'Grams',
     ounces: 'Ounces',
     count: { one: '{n} serving', other: '{n} servings' },
+    millilitres: 'Millilitres',
+    log_drinks: 'Log to Drinks',
+    to_water: '{ml} counts as water, {kcal}\u00a0kcal go to the day’s Drinks.',
+    water_off: 'Water tracking is off, so the serving goes to a meal.',
     less: 'Half a serving less',
     more: 'Half a serving more',
     add: 'Add',

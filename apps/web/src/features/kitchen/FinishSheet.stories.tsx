@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, within } from 'storybook/test';
 import { FinishSheet } from './FinishSheet';
-import { PILAF, PILAF_READY } from './fixtures';
+import { PILAF, PILAF_READY, SHAKE } from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/FinishSheet',
@@ -42,6 +42,20 @@ export const Cooked: Story = {
   args: { cooked: true, ready: [{ dish: PILAF_READY, leftG: 420 }] },
 };
 export const CookedDark: Story = { ...Cooked, globals: dark };
+/** A drink recipe: «Final volume», kcal per 100 ml and the leftovers in ml. */
+const drinkCooked = {
+  args: {
+    cooked: true,
+    recipe: { ...SHAKE, isDrink: true },
+    ready: [{ dish: { ...PILAF_READY, recipeId: SHAKE.id }, leftG: 700 }],
+  },
+};
+export const DrinkCooked: Story = drinkCooked;
+export const DrinkCookedDark: Story = { ...drinkCooked, globals: dark };
+export const DrinkCookedRussian: Story = {
+  ...drinkCooked,
+  globals: { locale: 'ru' },
+};
 /** 1.3: offline the switch is off and disabled, the reason under it; a serving still logs. */
 export const Offline: Story = { args: { online: false } };
 export const OfflineDark: Story = { ...Offline, globals: dark };

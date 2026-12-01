@@ -2,9 +2,10 @@ import { useLayoutEffect, type KeyboardEvent } from 'react';
 import { ChevronRight, EyeOff, Pencil, Star, StarOff } from 'lucide-react';
 import { entryFrom, type Units } from '@oct/shared';
 import { useT } from '../../i18n';
-import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { useModalDialog } from '../../ui/useModalDialog';
 import { useVolume } from './format';
+import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { RecipeThumb } from '../../ui/RecipeThumb/RecipeThumb';
 import type { DrinkTileInfo } from './WaterCard';
 import './DrinkMenu.css';
 
@@ -14,8 +15,7 @@ export const MENU_ML = [250, 500] as const;
 const GAP_PX = 8;
 
 /** `hiddenDrinks` takes built-ins only, and water always stays (ADR-0028 §5). */
-export const hideable = (key: string) =>
-  key !== 'water' && !key.startsWith('custom:');
+export const hideable = (key: string) => key !== 'water' && !key.includes(':');
 
 type Props = {
   /** The drink whose tile was held; null keeps the menu closed. */
@@ -27,13 +27,24 @@ type Props = {
   onPick: (ml: number) => void;
   onOther: () => void;
   onHide: () => void;
-  /** «Edit drink»: own drinks only. */
+  /** «Edit drink» of an own drink, «Open recipe» of a drink recipe. */
   onEdit: () => void;
   /** «Add to favorites» / «Remove from favorites» (OCT-595 AC-3.1). */
   onFavorite: () => void;
   /** `favoriteDrinks` is at its limit: only «Remove» is offered. */
   favoritesFull: boolean;
 };
+
+/** The tile picture: a drink recipe's photo or illustration, else the drink's illustration. */
+export function DrinkArt({ drink }: { drink: DrinkTileInfo }) {
+  return drink.recipe ? (
+    <span className="drink-tile__art">
+      <RecipeThumb recipe={drink.recipe} />
+    </span>
+  ) : (
+    <DishIllustration id={drink.illustration} size="var(--drink-tile-size)" />
+  );
+}
 
 /** OCT-147 1.2: the amount menu of a drink tile, over a scrim; the tile is lifted above it. */
 export function DrinkMenu({
@@ -115,10 +126,7 @@ export function DrinkMenu({
       {drink && (
         <>
           <span className="drink-menu__tile" aria-hidden="true">
-            <DishIllustration
-              id={drink.illustration}
-              size="var(--drink-tile-size)"
-            />
+            <DrinkArt drink={drink} />
             <span className="drink-tile__name">{drink.name}</span>
           </span>
           <div className="drink-menu__list" role="menu" onKeyDown={move}>
@@ -173,14 +181,14 @@ export function DrinkMenu({
                 )}
               </button>
             )}
-            {drink.key.startsWith('custom:') ? (
+            {drink.key.includes(':') ? (
               <button
                 type="button"
                 role="menuitem"
                 className="drink-menu__item"
                 onClick={() => choose(onEdit)}
               >
-                {t('water.edit_drink')}
+                {t(drink.recipe ? 'water.open_recipe' : 'water.edit_drink')}
                 <ChevronRight aria-hidden="true" />
               </button>
             ) : (

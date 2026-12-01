@@ -4,6 +4,7 @@ import {
   BUILTIN_DRINKS,
   entryFrom,
   inputItem,
+  per100,
   matchIllustration,
   nameKey,
   type AccountSettings,
@@ -74,6 +75,7 @@ type Tx = IDBPTransaction<
     | 'challengeMonths'
     | 'drinks'
     | 'drinkEntries'
+    | 'recipes'
   )[],
   'readwrite'
 >;
@@ -92,6 +94,7 @@ async function local<T>(db: Db, change: (tx: Tx) => Promise<T>) {
       'challengeMonths',
       'drinks',
       'drinkEntries',
+      'recipes',
     ],
     'readwrite',
   );
@@ -608,9 +611,22 @@ export function createDrinkEntry(
 async function drinkSource(tx: Tx, key: string) {
   const builtin = BUILTIN_DRINKS.find((d) => d.key === key);
   if (builtin) return builtin;
-  const own = key.startsWith('custom:')
-    ? await tx.objectStore('drinks').get(Number(key.slice('custom:'.length)))
-    : undefined;
+  const [kind, id] = key.split(':');
+  if (kind === 'recipe') {
+    // A serving of a drink recipe (ADR-0046 §2): snapshot as recipeDrinkEntry builds it.
+    const recipe = await tx.objectStore('recipes').get(Number(id));
+    return (
+      recipe && {
+        name: recipe.name,
+        illustration: 'drinks' as const,
+        per100: per100(recipe),
+      }
+    );
+  }
+  const own =
+    kind === 'custom'
+      ? await tx.objectStore('drinks').get(Number(id))
+      : undefined;
   return own && { ...own, per100: own };
 }
 

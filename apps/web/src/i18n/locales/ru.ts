@@ -2736,6 +2736,8 @@ const ru: DeepPartial<typeof en> = {
     other_amount: 'Другой объём…',
     hide: 'Скрыть из ряда',
     edit_drink: 'Изменить напиток',
+    open_recipe: 'Открыть рецепт',
+    recipe_label: '{name}, рецепт, одна порция',
     own_tile: 'Свой',
     own_tile_label: 'Свой напиток',
     amount: 'Другой объём',
@@ -2985,6 +2987,8 @@ const ru: DeepPartial<typeof en> = {
       whole: 'Целиком',
       kcal_portion: 'ккал · порция {g}\u00a0{u}',
       kcal_per100: 'ккал · 100\u00a0г',
+      per100_ml: '100 мл',
+      kcal_per100_ml: 'ккал · 100\u00a0мл',
       kcal_whole: 'ккал · целиком {g}\u00a0{u}',
       p: 'Б {g}',
       f: 'Ж {g}',
@@ -2996,6 +3000,16 @@ const ru: DeepPartial<typeof en> = {
     cooking: 'Готовлю',
     cooked_btn: 'Приготовил',
     log: 'Записать порцию',
+    is_drink: 'Это напиток',
+    is_drink_off: 'Для коктейлей, смузи и морсов: порция пойдёт в воду.',
+    is_drink_on:
+      'Вес и порции\u00a0— в мл. Порция идёт в воду, калории\u00a0— в день.',
+    drink_ask_title: 'Это напиток?',
+    drink_ask:
+      '{ingredient}\u00a0— в мл. Если отметить, порция пойдёт в воду, а вес и порции\u00a0— в мл.',
+    drink_ask_yes: 'Да, это напиток',
+    drink_ask_no: 'Нет',
+    drink_error: 'Не удалось сохранить рецепт. Попробуйте ещё раз.',
     zero_kcal: 'не учитывается в ккал',
     delete: {
       action: 'Удалить рецепт',
@@ -3058,7 +3072,10 @@ const ru: DeepPartial<typeof en> = {
     finish: {
       title: 'Готово!',
       weight: 'Вес готового',
+      volume: 'Объём готового',
       weight_err: 'Больше 0\u00a0{u}',
+      measure:
+        'Отмерьте объём готового напитка\u00a0— ккал на 100\u00a0мл станут точнее.',
       weigh:
         'Взвесьте кастрюлю без крышки минус её вес\u00a0— ккал на 100\u00a0г станут точнее.',
       check_weight: {
@@ -3103,6 +3120,11 @@ const ru: DeepPartial<typeof en> = {
     servings: 'Порции',
     grams: 'Граммы',
     ounces: 'Унции',
+    millilitres: 'Миллилитры',
+    log_drinks: 'Записать в напитки',
+    to_water:
+      '{ml} пойдёт в воду, {kcal}\u00a0ккал\u00a0— в «Напитки» за день.',
+    water_off: 'Модуль воды выключен\u00a0— запишем порцию в приём пищи.',
     count: {
       one: '{n} порция',
       few: '{n} порции',

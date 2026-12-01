@@ -15,12 +15,11 @@ import {
   Plus,
   Star,
 } from 'lucide-react';
-import type { IllustrationId, Macros, Units } from '@oct/shared';
+import type { IllustrationId, Macros, Recipe, Units } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
-import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
-import { DrinkMenu } from './DrinkMenu';
+import { DrinkArt, DrinkMenu } from './DrinkMenu';
 import { useVolume } from './format';
 import './WaterCard.css';
 
@@ -34,7 +33,7 @@ export const HOLD_MS = 500;
 const HOLD_SLOP_PX = 10;
 
 export type DrinkTileInfo = {
-  /** `water`, a built-in key or `custom:<id>`. */
+  /** `water`, a built-in key, `custom:<id>` or `recipe:<id>`. */
   key: string;
   name: string;
   illustration: IllustrationId;
@@ -42,6 +41,10 @@ export type DrinkTileInfo = {
   per100: Macros;
   /** In `favoriteDrinks`: a star on the tile (OCT-595 AC-3.1). */
   favorite?: boolean;
+  /** A drink recipe: its photo on the tile, a tap logs one serving (ADR-0046 §4). */
+  recipe?: Recipe;
+  /** ml a tap logs; TAP_ML when absent. */
+  tapMl?: number;
 };
 
 type Props = {
@@ -231,7 +234,7 @@ export function WaterCard({
       // detail 0: Enter or Space, never the end of a hold.
       if (held.current && event.detail !== 0)
         return void (held.current = false);
-      onLog(d.key, TAP_ML);
+      onLog(d.key, d.tapMl ?? TAP_ML);
     },
   });
 
@@ -372,23 +375,20 @@ export function WaterCard({
               <button
                 type="button"
                 className="drink-tile"
-                aria-label={t(
-                  d.countsWater ? 'water.log' : 'water.log_no_water',
-                  {
-                    name: d.favorite
-                      ? t('water.fav_label', { name: d.name })
-                      : d.name,
-                    amount: volume(TAP_ML),
-                  },
-                )}
+                aria-label={(() => {
+                  const name = d.recipe
+                    ? t('water.recipe_label', { name: d.name })
+                    : d.name;
+                  return t(d.countsWater ? 'water.log' : 'water.log_no_water', {
+                    name: d.favorite ? t('water.fav_label', { name }) : name,
+                    amount: volume(d.tapMl ?? TAP_ML),
+                  });
+                })()}
                 aria-keyshortcuts="Shift+F10"
                 aria-description={t('water.hold_hint')}
                 {...tileEvents(d)}
               >
-                <DishIllustration
-                  id={d.illustration}
-                  size="var(--drink-tile-size)"
-                />
+                <DrinkArt drink={d} />
                 {d.favorite && (
                   <span className="drink-tile__star" aria-hidden="true">
                     <Star />

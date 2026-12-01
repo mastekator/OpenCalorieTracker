@@ -640,12 +640,22 @@ export async function findHistoryDishes(db: Db, query: string, limit = 10) {
   const meals = (await db.getAll('meals')).sort((a, b) =>
     b.eatenAt.localeCompare(a.eatenAt),
   );
+  // A drink recipe's serving logged as a meal is a drink, not a dish to reuse (ADR-0046 §5).
+  const drinks = new Set(
+    (await db.getAll('recipes')).filter((r) => r.isDrink).map((r) => r.id),
+  );
   const found = new Map<string, HistoryDish>();
   for (const m of meals)
     for (const i of m.items) {
       const { name, grams, unit, kcal, proteinG, fatG, carbsG } = i;
       const key = nameKey(name);
-      if (!q || !grams || found.has(key) || !searchKey(name).includes(q))
+      if (
+        !q ||
+        !grams ||
+        found.has(key) ||
+        drinks.has(i.recipeId ?? 0) ||
+        !searchKey(name).includes(q)
+      )
         continue;
       found.set(key, {
         name,
