@@ -25,6 +25,8 @@ const meta = {
     onEdit: () => {},
     onAdd: () => {},
     onOpenDay: () => {},
+    onFavorite: () => {},
+    favoritesFull: false,
   },
   // Names follow the story locale; `drinks` adds own ones after the built-ins.
   render: function Render(args) {
@@ -98,3 +100,52 @@ const own = {
 };
 export const MenuOwn: Story = own;
 export const MenuOwnDark: Story = { ...own, globals: dark };
+
+/** OCT-627 4a: starred drinks right after water, a star at top left. */
+const favorites = {
+  render: function Render(args: React.ComponentProps<typeof WaterCard>) {
+    const all = useRow();
+    const fav = new Set(['juice', 'tea']);
+    const drinks = [
+      all[0]!,
+      ...all
+        .filter((d) => fav.has(d.key))
+        .map((d) => ({ ...d, favorite: true })),
+      ...all.filter((d) => d.key !== 'water' && !fav.has(d.key)),
+    ];
+    return <WaterCard {...args} drinks={drinks} />;
+  },
+};
+export const Favorites: Story = favorites;
+export const FavoritesDark: Story = { ...favorites, globals: dark };
+export const FavoritesRussian: Story = {
+  ...favorites,
+  globals: { locale: 'ru' },
+};
+/** OCT-627 4b: held starred «Juice» — «Remove from favorites». */
+export const MenuFavorite: Story = { ...favorites, ...menuOf(1) };
+export const MenuFavoriteDark: Story = {
+  ...favorites,
+  ...menuOf(1),
+  globals: dark,
+};
+/** 20 favourites: no «Add to favorites», only the other items. */
+export const MenuFavoritesFull: Story = {
+  args: { favoritesFull: true },
+  ...menuOf(1),
+};
+
+/** OCT-627 5a: a photo drink logged 3 times — «Save to my drinks?» under the card. */
+const tip = {
+  args: {
+    tip: { name: 'Coconut latte', onSave: () => {}, onClose: () => {} },
+  },
+};
+export const Tip: Story = tip;
+export const TipDark: Story = { ...tip, globals: dark };
+export const TipRussian: Story = {
+  args: {
+    tip: { name: 'Кокосовый латте', onSave: () => {}, onClose: () => {} },
+  },
+  globals: { locale: 'ru' },
+};

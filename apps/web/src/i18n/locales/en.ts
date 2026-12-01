@@ -2556,7 +2556,15 @@ export const en = {
     title: 'Water',
     of: 'of {goal} · {pct}% of the goal',
     done: 'Goal reached',
-    hint: 'Tap a drink to log {amount}. Hold to choose the amount.',
+    hint: 'Tap a drink to log it. Hold to choose the amount or add it to favorites.',
+    fav_add: 'Add to favorites',
+    fav_remove: 'Remove from favorites',
+    fav_label: '{name}, favorite',
+    tip_title: 'Save to my drinks?',
+    tip_body:
+      '{name}, from a photo 3 times now. In the row you can log it with one tap.',
+    tip_save: 'Save',
+
     row: 'Drinks: a tap logs {amount}',
     log: '{name}, add {amount}',
     hold_hint: 'Press and hold for another amount',

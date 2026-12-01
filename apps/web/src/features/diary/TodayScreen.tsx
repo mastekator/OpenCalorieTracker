@@ -2,6 +2,7 @@ import {
   useEffect,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -10,7 +11,9 @@ import { useLocation } from 'wouter';
 import {
   addDays,
   BUILTIN_DRINKS,
+  drinkFromRecognized,
   drinkRowOrder,
+  photoDrinkHint,
   entryDay,
   remainingOf,
   sumDay,
@@ -450,6 +453,14 @@ export function TodayScreen() {
   );
 }
 
+/** `favoriteDrinks` takes this many keys (favoriteDrinksSchema). */
+const MAX_FAVORITES = 20;
+/** localStorage flag: the «Save to my drinks?» tip for this name is closed for good (AC-3.3). */
+export const tipKey = (name: string) =>
+  `oct.drinkHint.${name.trim().toLowerCase()}`;
+const sameName = (a: string | undefined, b: string) =>
+  a?.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** The Water card from the local copy; null with the module off or while it loads (ADR-0028 §5). */
 function useWater(today: string, units: Units) {
   const db = useDb();
@@ -473,20 +484,26 @@ function useWater(today: string, units: Units) {
   const [day, setDay] = useState(false);
   // undefined: closed; null: a new drink (OCT-147 3.4–3.5).
   const [editing, setEditing] = useState<Drink | null | undefined>();
+  // A new own drink prefilled from the photo-drink tip (AC-3.3).
+  const [draft, setDraft] =
+    useState<ComponentProps<typeof CustomDrinkSheet>['draft']>();
+  const [, setTipClosed] = useState(0);
   const deleteOwn = useDeleteDrink();
   if (!settings?.waterEnabled || !entries || !custom || !goals) return null;
 
+  const favorites = settings.favoriteDrinks ?? [];
   const tiles = drinkRowOrder({
     entries,
     customDrinks: custom,
-    // The drink row with recipes and favourites comes with OCT-637/638.
+    // Drink recipes join the row with OCT-637.
     recipeDrinks: [],
     hidden: settings.hiddenDrinks ?? [],
-    favorites: [],
+    favorites,
     today,
   }).map((key): DrinkTileInfo => {
+    const favorite = favorites.includes(key);
     const own = custom.find((d) => `custom:${d.id}` === key);
-    if (own) return { key, ...own, per100: own };
+    if (own) return { key, ...own, per100: own, favorite };
     const builtin = BUILTIN_DRINKS.find((d) => d.key === key)!;
     return {
       key,
@@ -494,8 +511,42 @@ function useWater(today: string, units: Units) {
       illustration: builtin.illustration,
       countsWater: true,
       per100: builtin.per100,
+      favorite,
     };
   });
+
+  // Live favourites in order: a deleted own drink or a hidden built-in frees its slot.
+  const starred = tiles.filter((d) => d.favorite).map((d) => d.key);
+
+  // Closed tips drop out before the count, so the next photo drink can show (AC-3.3).
+  const tipName = photoDrinkHint(
+    entries.filter((e) => !e.name || !localStorage.getItem(tipKey(e.name))),
+    custom,
+    today,
+  );
+  const tip = tipName && {
+    name: tipName,
+    onSave: () => {
+      const last = entries
+        .filter((e) => e.drinkKey === null && sameName(e.name, tipName))
+        .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
+        .at(-1);
+      setDraft(
+        (last && drinkFromRecognized({ ...last, name: tipName })) ?? {
+          name: tipName,
+        },
+      );
+      setEditing(null);
+    },
+    onClose: () => {
+      localStorage.setItem(tipKey(tipName), '1');
+      setTipClosed((n) => n + 1);
+    },
+  };
+  const close = () => {
+    setEditing(undefined);
+    setDraft(undefined);
+  };
 
   const log = async (key: string, ml: number) => {
     let clientId: string;
@@ -554,24 +605,35 @@ function useWater(today: string, units: Units) {
         }
         onAdd={() => setEditing(null)}
         onOpenDay={() => setDay(true)}
+        onFavorite={(key) =>
+          void patchSettings(db, {
+            // Water never reaches here (DrinkMenu); a new star goes last, in the order starred.
+            favoriteDrinks: starred.includes(key)
+              ? starred.filter((k) => k !== key)
+              : [...starred, key],
+          })
+        }
+        favoritesFull={starred.length >= MAX_FAVORITES}
+        tip={tip || null}
       />
       {editing !== undefined && (
         <CustomDrinkSheet
           drink={editing ?? undefined}
+          draft={draft}
           online={online}
           onSave={async (input) => {
             await saveDrink(db, input, editing?.id);
-            setEditing(undefined);
+            close();
           }}
           onDelete={
             editing
               ? () => {
-                  setEditing(undefined);
+                  close();
                   deleteOwn(editing);
                 }
               : undefined
           }
-          onClose={() => setEditing(undefined)}
+          onClose={close}
         />
       )}
       <AmountSheet
