@@ -4,6 +4,7 @@ import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
   actualExpenditure,
+  ageYears,
   type Profile,
   type ProfileRequest,
   type ProfileResponse,
@@ -139,24 +140,30 @@ export function ProfileScreen() {
         onWeighIn={() => setWeighIn(true)}
         sections={
           <>
-            <List>
-              <ListRow
-                icon={<TrendingUp aria-hidden="true" />}
-                description={t('adaptive.setting_sub')}
-                value={
-                  <Switch
-                    // null = on (ADR-0045 §3); works offline through the outbox.
-                    checked={settings?.normSuggestEnabled !== false}
-                    onChange={(on) =>
-                      void patchSettings(db, { normSuggestEnabled: on })
-                    }
-                    label={t('adaptive.setting')}
-                  />
-                }
-              >
-                {t('adaptive.setting')}
-              </ListRow>
-            </List>
+            {/* Not for minors, like the card and the goal (ADR-0045 §4). */}
+            {!(
+              profile.profile?.birthDate != null &&
+              ageYears(profile.profile.birthDate, today) < 18
+            ) && (
+              <List>
+                <ListRow
+                  icon={<TrendingUp aria-hidden="true" />}
+                  description={t('adaptive.setting_sub')}
+                  value={
+                    <Switch
+                      // null = on (ADR-0045 §3); works offline through the outbox.
+                      checked={settings?.normSuggestEnabled !== false}
+                      onChange={(on) =>
+                        void patchSettings(db, { normSuggestEnabled: on })
+                      }
+                      label={t('adaptive.setting')}
+                    />
+                  }
+                >
+                  {t('adaptive.setting')}
+                </ListRow>
+              </List>
+            )}
             <List>
               {/* A link: the kitchen reads the local copy and works offline, past the disabled fieldset. */}
               <ListRow

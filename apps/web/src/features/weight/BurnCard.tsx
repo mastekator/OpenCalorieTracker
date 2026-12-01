@@ -85,6 +85,13 @@ export function BurnCard({
   let body: ReactNode;
   if (e.status === 'insufficient') {
     const conds: [ok: boolean, text: string, sub?: string][] = [];
+    // Weigh-ins, then food days, then the date (OCT-590 mockup).
+    if (e.weighingsNeeded)
+      conds.push([
+        false,
+        t('adaptive.few_weight', { count: e.weighingsNeeded }),
+        t('adaptive.few_weight_sub', { k: e.weighings, of: minWeighings }),
+      ]);
     conds.push(
       e.mealDaysNeeded
         ? [
@@ -94,12 +101,6 @@ export function BurnCard({
           ]
         : [true, t('adaptive.few_food_ok', { k: e.mealDays, of: WINDOW })],
     );
-    if (e.weighingsNeeded)
-      conds.push([
-        false,
-        t('adaptive.few_weight', { count: e.weighingsNeeded }),
-        t('adaptive.few_weight_sub', { k: e.weighings, of: minWeighings }),
-      ]);
     const date = f.short(e.readyOn);
     conds.push(
       !e.mealDaysNeeded && !e.weighingsNeeded && e.tooClose

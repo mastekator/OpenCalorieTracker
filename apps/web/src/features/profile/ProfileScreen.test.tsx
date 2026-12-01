@@ -104,6 +104,49 @@ describe('ProfileScreen offline (8.15)', () => {
   });
 });
 
+describe('ProfileScreen, weight-based target suggestions (AC-3.3)', () => {
+  const SETTING = 'Suggest target adjustments from weight';
+  async function show(birthDate: string | null) {
+    const db = await openUserDb(USER.id);
+    await db.put(
+      'kv',
+      { ...PROFILE, profile: { ...PROFILE.profile!, birthDate } },
+      'profile',
+    );
+    await db.put('kv', 3, 'rev');
+    db.close();
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <DataProvider user={USER}>
+              <ProfileScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByDisplayValue('180');
+  }
+
+  it.each([null, '1996-01-01'])('shown to an adult (birth %s)', async (b) => {
+    await show(b);
+    expect(screen.getByRole('switch', { name: SETTING })).toBeTruthy();
+  });
+
+  it('hidden from a minor, like the card', async () => {
+    await show(addDays(localToday(), -365 * 16));
+    expect(screen.queryByRole('switch', { name: SETTING })).toBeNull();
+  });
+});
+
 describe('ProfileScreen, AI configured but not answering (8.14)', () => {
   it('«Recalculate with the assistant» shows a banner instead of the chat', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
