@@ -9,8 +9,8 @@
   /* D.1: summary and chart on the left, the list on the right. */
   .weight-screen {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    /* The last row takes the list's length, so the card keeps its own height. */
-    grid-template-rows: auto auto 1fr;
+    /* The last, empty row takes the list's length, so the cards keep their own height. */
+    grid-template-rows: auto auto auto 1fr;
     column-gap: var(--space-6);
   }
   .weight-screen__list {
