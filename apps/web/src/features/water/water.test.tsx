@@ -25,6 +25,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { TodayScreen } from '../diary/TodayScreen';
 import { UndoDeleteProvider } from '../diary/undoDelete';
+import { PILAF, SHAKE } from '../kitchen/fixtures';
 import { amountMl } from './AmountSheet';
 import { HOLD_MS, levelY, SPARKS_KEY, WaterCard } from './WaterCard';
 
@@ -560,6 +561,34 @@ describe('Water on Today (OCT-147)', () => {
       '/api/drinks/3',
       expect.objectContaining({ method: 'PATCH' }),
     );
+  });
+
+  it('a drink recipe joins the row: a tap logs one serving, the menu opens the recipe (ADR-0046 §4)', async () => {
+    serve();
+    await seed(true);
+    const db = await openUserDb(USER.id);
+    await db.put('recipes', { ...SHAKE, isDrink: true });
+    await db.put('recipes', { ...PILAF });
+    db.close();
+    renderToday();
+    const tile = await screen.findByRole('button', {
+      name: /^Protein shake, recipe, one serving, add 350\sml$/,
+    });
+    expect(row()).not.toContain('Homemade pilaf');
+    fireEvent.click(tile);
+    expect(await screen.findByText(/^\+350 ml · Protein shake/)).toBeTruthy();
+    expect((await localEntries()).map((e) => [e.drinkKey, e.ml])).toEqual([
+      ['recipe:4', 350],
+    ]);
+
+    fireEvent.contextMenu(tile);
+    expect(screen.getByRole('menuitem', { name: 'Open recipe' })).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', { name: 'Add to favorites' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide from the row' }),
+    ).toBeNull();
   });
 
   it('«Your drink» at the end of the row creates a drink, which joins the row', async () => {

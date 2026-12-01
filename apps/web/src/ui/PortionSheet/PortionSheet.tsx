@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from 'react';
-import { Clock, Minus, Plus } from 'lucide-react';
+import { Clock, Droplet, Info, Minus, Plus } from 'lucide-react';
 import {
   DISH_GRAMS,
+  DRINK_ML,
   dishItemInputSchema,
   mealTypeAt,
   recipePortion,
@@ -43,12 +44,17 @@ export function todayAt(time: string, now: Date) {
   return at > now ? now : at;
 }
 
-/** ±½ serving from `grams`: to the next half on the way, at most 5000 g but never under half a serving. */
-export function stepServings(grams: number, serving: number, dir: 1 | -1) {
+/** ±½ serving from `grams`: to the next half on the way, at most `maxG` but never under half a serving. */
+export function stepServings(
+  grams: number,
+  serving: number,
+  dir: 1 | -1,
+  maxG: number = DISH_GRAMS.max,
+) {
   // Grams are whole, so a typed weight is rarely an exact half: round off the noise first.
   const halves = Math.round((grams / serving) * 200) / 100;
   const next = (dir > 0 ? Math.floor(halves) + 1 : Math.ceil(halves) - 1) / 2;
-  const max = Math.floor((DISH_GRAMS.max / serving) * 2) / 2;
+  const max = Math.floor((maxG / serving) * 2) / 2;
   // Half a serving is the floor even past the max: a serving over 5000 g must not step to 0 g.
   return Math.round(Math.max(0.5, Math.min(max, next)) * serving);
 }
@@ -67,6 +73,13 @@ type Props = {
   units?: Units;
   /** Opened at; stories and tests pin it. */
   now?: Date;
+  /**
+   * A drink recipe (ADR-0046 §2): amounts in ml. 'water' logs to Drinks (10–2000 ml,
+   * no meal to pick), 'meal' is a meal as usual with water tracking off (AC-2.3).
+   */
+  drink?: 'water' | 'meal';
+  /** Amount to start from without servings; 100 by default. */
+  startG?: number;
 };
 
 /** A serving of a recipe (OCT-160 §5, 3.1–3.3): servings or grams, live kcal and macros. */
@@ -78,15 +91,18 @@ export function PortionSheet({
   log = false,
   units = 'metric',
   now = new Date(),
+  drink,
+  startG = 100,
 }: Props) {
   const { t, num, locale } = useT();
-  const w = useWeight(units);
+  const w = useWeight(units, drink ? 'ml' : 'g');
+  const water = drink === 'water';
   const serving = servingG(recipe);
   const [mode, setMode] = useState<'servings' | 'grams'>(
     serving ? 'servings' : 'grams',
   );
   const [grams, setGrams] = useState<number | null>(
-    serving ? Math.round(serving) : 100,
+    serving ? Math.round(serving) : startG,
   );
   const [mealType, setMealType] = useState<MealType>(
     mealTypeAt(now.getHours()),
@@ -94,13 +110,29 @@ export function PortionSheet({
   const [time, setTime] = useState(() => hhmm(now));
   const press = usePressRepeat((dir) =>
     setGrams((g) =>
-      serving ? stepServings(g ?? Math.round(serving), serving, dir) : g,
+      serving
+        ? stepServings(
+            g ?? Math.round(serving),
+            serving,
+            dir,
+            water ? DRINK_ML.max : undefined,
+          )
+        : g,
     ),
   );
 
-  const item = grams === null ? null : recipePortion(recipe, grams);
+  const item =
+    grams === null
+      ? null
+      : {
+          ...recipePortion(recipe, grams),
+          ...(drink && { unit: 'ml' as const }),
+        };
   // The exact dish the outbox gets: past the meal limits it would be refused with 400.
-  const valid = !!item && dishItemInputSchema.safeParse(item).success;
+  const valid =
+    !!item &&
+    dishItemInputSchema.safeParse(item).success &&
+    (!water || (item.grams >= DRINK_ML.min && item.grams <= DRINK_ML.max));
   // Rounded as shown, so the plural form matches the number: «1 serving», not «1 servings».
   const servings =
     serving && grams !== null ? Math.round((grams / serving) * 10) / 10 : null;
@@ -129,7 +161,11 @@ export function PortionSheet({
             )
           }
         >
-          {log ? t(`portion.log_to.${mealType}`) : t('portion.add')}
+          {water
+            ? t('portion.log_drinks')
+            : log
+              ? t(`portion.log_to.${mealType}`)
+              : t('portion.add')}
         </Button>
       }
     >
@@ -141,7 +177,13 @@ export function PortionSheet({
               { value: 'servings', label: t('portion.servings') },
               {
                 value: 'grams',
-                label: t(w.us ? 'portion.ounces' : 'portion.grams'),
+                label: t(
+                  w.us
+                    ? 'portion.ounces'
+                    : drink
+                      ? 'portion.millilitres'
+                      : 'portion.grams',
+                ),
               },
             ]}
             value={mode}
@@ -181,6 +223,7 @@ export function PortionSheet({
             <WeightStepper
               grams={grams}
               units={units}
+              unit={drink ? 'ml' : 'g'}
               label={t('edit.weight.label', { dish: recipe.name })}
               onChange={setGrams}
             />
@@ -234,9 +277,26 @@ export function PortionSheet({
             <p>—</p>
           )}
         </div>
+        {drink && item && (
+          <p className={`portion__note${water ? ' portion__note--water' : ''}`}>
+            {water ? (
+              <Droplet aria-hidden="true" />
+            ) : (
+              <Info aria-hidden="true" />
+            )}
+            {water
+              ? t('portion.to_water', {
+                  ml: w.text(item.grams),
+                  kcal: num(item.kcal),
+                })
+              : t('portion.water_off')}
+          </p>
+        )}
         {log && (
           <>
-            <MealTypeSegment value={mealType} onChange={setMealType} />
+            {!water && (
+              <MealTypeSegment value={mealType} onChange={setMealType} />
+            )}
             {/* The time in the app's language; the native picker covers it transparently. */}
             <label className="portion__when">
               <Clock aria-hidden="true" />

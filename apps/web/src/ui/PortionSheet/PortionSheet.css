@@ -130,3 +130,24 @@
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
+
+/* Where a drink recipe's serving goes (OCT-627 6c, 6d). */
+.portion__note {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.portion__note svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.portion__note--water {
+  color: var(--color-water);
+  font-weight: var(--text-headline-weight);
+}

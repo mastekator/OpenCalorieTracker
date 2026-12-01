@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
 import type { Meal, Recipe, RecipeInput, SyncResponse } from '@oct/shared';
-import { PILAF, SALAD } from '../features/kitchen/fixtures';
+import { PILAF, SALAD, SHAKE } from '../features/kitchen/fixtures';
 import {
   byLastLogged,
   deleteRecipe,
@@ -269,4 +269,29 @@ it('findHistoryDishes: a saved database dish comes back with its foodId, ё = е
   } as Meal);
   expect((await findHistoryDishes(db, 'творог'))[0]!.foodId).toBe('usda:1');
   expect((await findHistoryDishes(db, 'ежик'))[0]!.foodId).toBeUndefined();
+});
+
+it('findHistoryDishes: a drink recipe’s serving logged as a meal stays out of «Earlier» (ADR-0046 §5)', async () => {
+  db = await openUserDb(7);
+  await db.put('recipes', { ...SHAKE, isDrink: true });
+  await db.put('recipes', PILAF);
+  const portion = (name: string, recipeId: number) => ({
+    name,
+    grams: 350,
+    kcal: 300,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    source: 'recipe',
+    recipeId,
+  });
+  await db.put('meals', {
+    clientId: 'a',
+    eatenAt: '2026-11-01T12:00:00.000Z',
+    localDate: '2026-11-01',
+    items: [portion('Protein shake', 4), portion('Homemade pilaf', 1)],
+  } as unknown as Meal);
+  expect((await findHistoryDishes(db, 'o')).map((d) => d.name)).toEqual([
+    'Homemade pilaf',
+  ]);
 });

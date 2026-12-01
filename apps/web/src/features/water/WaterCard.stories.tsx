@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, waitFor } from 'storybook/test';
+import { SHAKE } from '../kitchen/fixtures';
 import { useRow } from './fixtures';
 import { WaterCard } from './WaterCard';
 
@@ -148,4 +149,32 @@ export const TipRussian: Story = {
     tip: { name: 'Кокосовый латте', onSave: () => {}, onClose: () => {} },
   },
   globals: { locale: 'ru' },
+};
+
+/** OCT-627 4c: drink recipes in the row — the recipe photo, or its illustration without one. */
+const recipeTile = (id: number, name: string, photoId: string | null) => ({
+  key: `recipe:${id}`,
+  name,
+  illustration: 'drinks' as const,
+  countsWater: true,
+  per100: { kcal: 87, proteinG: 8.7, fatG: 1.6, carbsG: 9.4 },
+  recipe: { ...SHAKE, id, name, photoId, isDrink: true },
+  tapMl: 350,
+});
+const recipes = {
+  args: {
+    drinks: [
+      recipeTile(4, 'Protein shake', 'banana.jpg'),
+      recipeTile(5, 'Berry smoothie', null),
+    ],
+  },
+};
+export const Recipes: Story = recipes;
+export const RecipesDark: Story = { ...recipes, globals: dark };
+/** A recipe tile's menu: «Open recipe», no «Hide from the row». */
+export const MenuRecipe: Story = { ...recipes, ...menuOf(8) };
+export const MenuRecipeDark: Story = {
+  ...recipes,
+  ...menuOf(8),
+  globals: dark,
 };

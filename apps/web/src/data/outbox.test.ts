@@ -31,6 +31,7 @@ import {
   undoCopy,
 } from './outbox';
 import { pull } from './sync';
+import { SHAKE } from '../features/kitchen/fixtures';
 import { clearLocal } from './user';
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -1154,6 +1155,31 @@ describe('drink entries', () => {
       name: 'Cocoa',
       kcal: 160,
       countsWater: false,
+    });
+  });
+
+  it('a drink recipe’s serving: the snapshot from the local recipe goes with the op (ADR-0046 §2)', async () => {
+    await db.put('recipes', { ...SHAKE, isDrink: true });
+    const id = await createDrinkEntry(db, {
+      ...tea,
+      drinkKey: 'recipe:4',
+      ml: 350,
+    });
+    await settle();
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      drinkKey: 'recipe:4',
+      name: 'Protein shake',
+      illustration: 'drinks',
+      ml: 350,
+      kcal: 305.5,
+      countsWater: true,
+    });
+    expect((await ops())[0]).toMatchObject({
+      kind: 'createDrinkEntry',
+      body: {
+        drinkKey: 'recipe:4',
+        snapshot: { name: 'Protein shake', kcal: 305.5 },
+      },
     });
   });
 

@@ -88,6 +88,28 @@ export const CHEESECAKE: Recipe = {
   updatedAt: '2026-11-20T10:00:00.000Z',
 };
 
+/** OCT-627 §6: milk in ml makes it look like a drink; 611 kcal, 700 ml, 2 servings of 350 ml. Not marked a drink. */
+export const SHAKE: Recipe = {
+  id: 4,
+  name: 'Protein shake',
+  cookedG: 700,
+  servings: 2,
+  note: null,
+  photoId: null,
+  ingredients: [
+    { ...ing('Milk 1.5%', 400, 188, 12, 6, 19), unit: 'ml' },
+    ing('Vanilla protein', 60, 228, 45, 3, 5),
+    ing('Banana', 120, 107, 1, 0, 27),
+    ing('Rolled oats', 25, 88, 3, 2, 15),
+    ing('Ice', 100, 0),
+  ],
+  steps: [],
+  per100: null,
+  servingG: null,
+  lastLoggedAt: null,
+  updatedAt: '2026-11-25T10:00:00.000Z',
+};
+
 export const RECIPES: Recipe[] = [
   PILAF,
   {

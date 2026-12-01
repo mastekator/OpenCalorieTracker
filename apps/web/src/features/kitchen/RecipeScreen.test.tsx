@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { CHEESECAKE, PILAF, SALAD } from './fixtures';
+import { CHEESECAKE, PILAF, SALAD, SHAKE } from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
 afterEach(cleanup);
@@ -191,5 +191,130 @@ describe('RecipeView', () => {
     expect(
       document.querySelectorAll('.nutrition-card__macros .macro__dot'),
     ).toHaveLength(3);
+  });
+});
+
+describe('RecipeView: a drink recipe (ADR-0046 §2)', () => {
+  const DRINK = { ...SHAKE, isDrink: true };
+  afterEach(() => localStorage.clear());
+
+  const drinkView = (props: Partial<Parameters<typeof RecipeView>[0]> = {}) => {
+    const onDrink = vi.fn<(isDrink: boolean) => Promise<void>>(async () => {});
+    const onLogDrink = vi.fn<(ml: number, at: Date) => Promise<string>>(
+      async () => 'c1',
+    );
+    return {
+      onDrink,
+      onLogDrink,
+      ...view({ recipe: DRINK, water: true, onDrink, onLogDrink, ...props }),
+    };
+  };
+  const logServing = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Log a serving' }));
+    return screen.findByRole('dialog');
+  };
+
+  it('the switch saves «It’s a drink»; offline it is disabled', async () => {
+    const { onDrink, result } = drinkView({ recipe: PILAF });
+    await result;
+    const toggle = screen.getByRole('switch', { name: 'It’s a drink' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(onDrink).toHaveBeenCalledWith(true));
+    cleanup();
+    await drinkView({ recipe: PILAF, online: false }).result;
+    expect((screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('«Is this a drink?» for ml ingredients: «No» hides it for good, nothing switches on by itself (AC-2.6)', async () => {
+    const { onDrink, result } = drinkView({ recipe: SHAKE });
+    await result;
+    expect(screen.getByText('Is this a drink?')).toBeTruthy();
+    expect(screen.getByText(/The Milk 1\.5% is in ml/)).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    expect(screen.queryByText('Is this a drink?')).toBeNull();
+    expect(onDrink).not.toHaveBeenCalled();
+    cleanup();
+    await drinkView({ recipe: SHAKE }).result;
+    expect(screen.queryByText('Is this a drink?')).toBeNull();
+  });
+
+  it('«Yes, it’s a drink» saves it; a recipe in grams gets no question', async () => {
+    const { onDrink, result } = drinkView({ recipe: SHAKE });
+    await result;
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, it’s a drink' }));
+    await waitFor(() => expect(onDrink).toHaveBeenCalledWith(true));
+    cleanup();
+    await drinkView({ recipe: PILAF }).result;
+    expect(screen.queryByText('Is this a drink?')).toBeNull();
+  });
+
+  it('weights in ml: meta and nutrition (AC-2.1)', async () => {
+    await drinkView().result;
+    expect(
+      screen.getByText(/^2 servings of 350.ml · cooked 700.ml$/),
+    ).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '100 ml' })).toBeTruthy();
+  });
+
+  it('water on: a serving goes to Drinks, not a meal (AC-2.2)', async () => {
+    const { onLogDrink, onLog, result } = drinkView();
+    await result;
+    await logServing();
+    expect(screen.getByText(/350.ml counts as water, 306.kcal/)).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'Meal' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Drinks' }));
+    await waitFor(() => expect(onLogDrink).toHaveBeenCalledOnce());
+    expect(onLogDrink.mock.calls[0]![0]).toBe(350);
+    expect(onLog).not.toHaveBeenCalled();
+  });
+
+  it('no servings: starts from the last logged amount, else 250 ml (AC-2.4)', async () => {
+    const plain = { ...DRINK, servings: null };
+    const { onLogDrink, result } = drinkView({ recipe: plain, lastMl: 300 });
+    await result;
+    await logServing();
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Drinks' }));
+    await waitFor(() => expect(onLogDrink.mock.calls[0]![0]).toBe(300));
+    cleanup();
+    const second = drinkView({ recipe: plain });
+    await second.result;
+    await logServing();
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Drinks' }));
+    await waitFor(() => expect(second.onLogDrink.mock.calls[0]![0]).toBe(250));
+  });
+
+  it('a serving under 10 ml cannot be logged (AC-2.4)', async () => {
+    await drinkView({ recipe: { ...DRINK, servings: 100 } }).result;
+    await logServing();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Log to Drinks',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('water off: logged as a meal in ml, with the reason (AC-2.3)', async () => {
+    const { onLogDrink, onLog, result } = drinkView({ water: false });
+    await result;
+    await logServing();
+    expect(
+      screen.getByText('Water tracking is off, so the serving goes to a meal.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Log to / }));
+    await waitFor(() => expect(onLog).toHaveBeenCalledOnce());
+    expect(onLog.mock.calls[0]![0]).toMatchObject({
+      grams: 350,
+      unit: 'ml',
+      recipeId: 4,
+    });
+    expect(onLogDrink).not.toHaveBeenCalled();
   });
 });

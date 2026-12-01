@@ -439,3 +439,9 @@
     display: none;
   }
 }
+
+/* A drink recipe's photo or illustration at the tile size (OCT-627 4c). */
+.drink-tile__art {
+  --thumb-size: var(--drink-tile-size);
+  display: contents;
+}

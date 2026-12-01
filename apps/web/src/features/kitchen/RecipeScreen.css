@@ -90,7 +90,8 @@
 }
 
 /* «Cook»: a tonal button the width of the column (OCT-160 §3). */
-.recipe__actions {
+.recipe__actions,
+.recipe__drink {
   display: grid;
   gap: var(--space-2);
 }
@@ -99,11 +100,12 @@
 @media (min-width: 1024px) {
   .recipe {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto auto 1fr;
     grid-template-areas:
       'head head head'
       'hero ingr steps'
       'nut ingr steps'
+      'drink ingr steps'
       'act ingr steps'
       'light ingr steps';
     align-items: start;
@@ -117,6 +119,9 @@
   }
   .recipe__nutrition {
     grid-area: nut;
+  }
+  .recipe__drink {
+    grid-area: drink;
   }
   .recipe__actions {
     grid-area: act;

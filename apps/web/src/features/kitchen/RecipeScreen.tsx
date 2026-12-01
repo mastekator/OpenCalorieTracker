@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Ellipsis, Feather, Play, Plus } from 'lucide-react';
+import { BookOpen, Droplet, Ellipsis, Feather, Play, Plus } from 'lucide-react';
 import { Link, Redirect, useLocation } from 'wouter';
 import {
+  addDays,
+  looksLikeDrink,
   matchIllustration,
+  recipeDrinkEntry,
   recipeTotals,
   servingG,
   type DishItemInput,
@@ -12,12 +15,17 @@ import {
 } from '@oct/shared';
 import {
   deleteRecipe,
+  saveRecipe,
   useAiStatus,
   useDb,
+  useDrinkEntries,
   useRecipe,
+  useSettings,
 } from '../../data/DataContext';
+import { createDrinkEntry, deleteDrinkEntry } from '../../data/outbox';
 import { thumbUrl } from '../../data/thumbs';
 import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
@@ -27,15 +35,20 @@ import { NutritionCard } from '../../ui/NutritionCard/NutritionCard';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { PhotoViewer, ViewerMark } from '../../ui/PhotoViewer/PhotoViewer';
 import { useToday } from '../diary/useToday';
+import { useVolume } from '../water/format';
 import { useWeightFormat } from '../weight/format';
 import { useWeight } from '../../ui/weightUnits';
 import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
 import './RecipeScreen.css';
+
+/** localStorage flag: «No» on «Is this a drink?» for this recipe (OCT-627 6a). */
+export const drinkAskKey = (id: number) => `oct.drinkAsk.${id}`;
 
 /** /kitchen/:id from the local copy; a recipe that is gone (deleted here or elsewhere) goes back to the list. */
 export function RecipeScreen({ id }: { id: string }) {
@@ -48,14 +61,53 @@ export function RecipeScreen({ id }: { id: string }) {
   const toast = useToast();
   const { t } = useT();
   const units = useUnits();
+  const settings = useSettings();
+  const entries = useDrinkEntries(addDays(today, -29), today);
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
+  const key = `recipe:${recipe.id}`;
+  // The latest live entry of this recipe: the amount a recipe without servings starts from.
+  const lastMl =
+    entries
+      ?.filter((e) => e.drinkKey === key && !e.deleted)
+      .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
+      .at(-1)?.ml ?? null;
   return (
     <RecipeView
       recipe={recipe}
       units={units}
       today={today}
       online={online}
+      water={!!settings?.waterEnabled}
+      lastMl={lastMl}
+      onDrink={async (isDrink) => {
+        const r = recipe;
+        await saveRecipe(
+          db,
+          {
+            name: r.name,
+            cookedG: r.cookedG,
+            servings: r.servings,
+            note: r.note,
+            photoId: r.photoId,
+            ingredients: r.ingredients,
+            steps: r.steps,
+            per100: r.per100,
+            servingG: r.servingG,
+            isDrink,
+          },
+          r,
+        );
+      }}
+      onLogDrink={(ml, at) =>
+        createDrinkEntry(db, {
+          drinkKey: key,
+          ml,
+          date: at.toLocaleDateString('sv'),
+          takenAt: at.toISOString(),
+        })
+      }
+      onUndoDrink={(clientId) => void deleteDrinkEntry(db, clientId)}
       lighter={
         online && !!ai.status && ai.status.recognition !== 'not_configured'
       }
@@ -85,6 +137,15 @@ type Props = {
   /** «Make it lighter» entries: AI is set up and online (OCT-160 §9). */
   lighter: boolean;
   onDelete: () => Promise<void>;
+  /** Water tracking is on: a drink recipe's serving is a drink entry (ADR-0046 §2). */
+  water?: boolean;
+  /** ml of the latest entry of this recipe, for a drink recipe without servings. */
+  lastMl?: number | null;
+  /** «It's a drink» changed: saves the recipe, online only. */
+  onDrink?: (isDrink: boolean) => Promise<void>;
+  /** A drink recipe's serving to Drinks through the outbox; resolves to the entry id. */
+  onLogDrink?: (ml: number, at: Date) => Promise<string>;
+  onUndoDrink?: (clientId: string) => void;
   /** «Log to {meal}»: a new meal through the outbox, so it works offline. */
   onLog: (
     item: DishItemInput,
@@ -101,10 +162,40 @@ export function RecipeView({
   lighter,
   onDelete,
   onLog,
+  water = false,
+  lastMl = null,
+  onDrink,
+  onLogDrink,
+  onUndoDrink,
 }: Props) {
   const { t, num } = useT();
-  const w = useWeight(units);
+  const isDrink = !!recipe.isDrink;
+  const w = useWeight(units, isDrink ? 'ml' : 'g');
   const { u } = w;
+  const volume = useVolume(units ?? 'metric');
+  const [saving, setSaving] = useState(false);
+  const [askClosed, setAskClosed] = useState(
+    () => !!localStorage.getItem(drinkAskKey(recipe.id)),
+  );
+  const mlIngredient = recipe.ingredients.find((i) => i.unit === 'ml');
+  const ask =
+    !isDrink &&
+    !askClosed &&
+    !!onDrink &&
+    !!mlIngredient &&
+    looksLikeDrink(recipe.ingredients);
+  const setDrink = (on: boolean) => {
+    if (!onDrink) return;
+    setSaving(true);
+    onDrink(on).then(
+      () => setSaving(false),
+      () => {
+        setSaving(false);
+        toast({ text: t('recipe.drink_error') });
+      },
+    );
+  };
+  const toWater = isDrink && water && !!onLogDrink;
   const [, navigate] = useLocation();
   const toast = useToast();
   const [portion, setPortion] = useState(false);
@@ -214,8 +305,63 @@ export function RecipeView({
           {meta && <p className="recipe__meta">{meta}</p>}
         </header>
         <div className="recipe__nutrition">
-          <NutritionCard {...recipe} units={units} />
+          <NutritionCard
+            {...recipe}
+            units={units}
+            unit={isDrink ? 'ml' : 'g'}
+          />
         </div>
+        {onDrink && (
+          <div className="recipe__drink">
+            {ask && (
+              <Banner
+                tone="accent"
+                title={t('recipe.drink_ask_title')}
+                actions={
+                  <>
+                    <Button
+                      small
+                      disabled={!online || saving}
+                      onClick={() => setDrink(true)}
+                    >
+                      {t('recipe.drink_ask_yes')}
+                    </Button>
+                    <Button
+                      small
+                      variant="plain"
+                      onClick={() => {
+                        localStorage.setItem(drinkAskKey(recipe.id), '1');
+                        setAskClosed(true);
+                      }}
+                    >
+                      {t('recipe.drink_ask_no')}
+                    </Button>
+                  </>
+                }
+              >
+                {t('recipe.drink_ask', { ingredient: mlIngredient.name })}
+              </Banner>
+            )}
+            <List>
+              <ListRow
+                description={t(
+                  isDrink ? 'recipe.is_drink_on' : 'recipe.is_drink_off',
+                )}
+                value={
+                  // Offline the recipe is read-only (OCT-25): the offline bar says why.
+                  <Switch
+                    checked={isDrink}
+                    onChange={setDrink}
+                    label={t('recipe.is_drink')}
+                    disabled={!online || saving}
+                  />
+                }
+              >
+                {t('recipe.is_drink')}
+              </ListRow>
+            </List>
+          </div>
+        )}
         <div className="recipe__actions">
           <Button onClick={() => setPortion(true)}>{t('recipe.log')}</Button>
           {recipe.steps.length > 0 && (
@@ -384,9 +530,36 @@ export function RecipeView({
           recipe={recipe}
           units={units}
           log
+          drink={isDrink ? (toWater ? 'water' : 'meal') : undefined}
+          startG={
+            isDrink ? (recipeDrinkEntry(recipe, lastMl)?.ml ?? 250) : undefined
+          }
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
+            if (toWater)
+              return void onLogDrink!(item.grams, when.at).then(
+                (clientId) => {
+                  setPortion(false);
+                  const amount = volume(item.grams);
+                  toast({
+                    text: item.kcal
+                      ? t('water.logged_kcal', {
+                          amount,
+                          name: item.name,
+                          kcal: num(item.kcal),
+                        })
+                      : t('water.logged', { amount, name: item.name }),
+                    icon: <Droplet aria-hidden="true" />,
+                    ms: 5000,
+                    action: onUndoDrink && {
+                      label: t('water.undo'),
+                      onClick: () => onUndoDrink(clientId),
+                    },
+                  });
+                },
+                () => toast({ text: t('water.log_failed') }),
+              );
             void onLog(item, when).then(
               () => {
                 setPortion(false);

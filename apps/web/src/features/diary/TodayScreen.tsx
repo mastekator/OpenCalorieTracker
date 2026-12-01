@@ -11,6 +11,8 @@ import { useLocation } from 'wouter';
 import {
   addDays,
   BUILTIN_DRINKS,
+  per100,
+  recipeDrinkEntry,
   drinkFromRecognized,
   drinkRowOrder,
   photoDrinkHint,
@@ -34,6 +36,7 @@ import { useSession } from '../../app/SessionContext';
 import {
   saveDrink,
   useCustomDrinks,
+  useRecipes,
   useDb,
   useDrinkEntries,
   useHasDrinkEntries,
@@ -478,6 +481,11 @@ function useWater(today: string, units: Units) {
   const custom = useCustomDrinks()?.filter(
     (d) => !hidden.has(`custom:${d.id}`),
   );
+  // A serving under 10 ml can't be logged (AC-2.4): such a recipe stays out of the row.
+  const recipes = useRecipes()?.filter(
+    (r) => r.isDrink && recipeDrinkEntry(r, null),
+  );
+  const [, navigate] = useLocation();
   const goals = useWaterGoals();
   const any = useHasDrinkEntries();
   const [other, setOther] = useState<DrinkTileInfo | null>(null);
@@ -489,14 +497,14 @@ function useWater(today: string, units: Units) {
     useState<ComponentProps<typeof CustomDrinkSheet>['draft']>();
   const [, setTipClosed] = useState(0);
   const deleteOwn = useDeleteDrink();
-  if (!settings?.waterEnabled || !entries || !custom || !goals) return null;
+  if (!settings?.waterEnabled || !entries || !custom || !recipes || !goals)
+    return null;
 
   const favorites = settings.favoriteDrinks ?? [];
   const tiles = drinkRowOrder({
     entries,
     customDrinks: custom,
-    // Drink recipes join the row with OCT-637.
-    recipeDrinks: [],
+    recipeDrinks: recipes,
     hidden: settings.hiddenDrinks ?? [],
     favorites,
     today,
@@ -504,6 +512,25 @@ function useWater(today: string, units: Units) {
     const favorite = favorites.includes(key);
     const own = custom.find((d) => `custom:${d.id}` === key);
     if (own) return { key, ...own, per100: own, favorite };
+    const recipe = recipes.find((r) => `recipe:${r.id}` === key);
+    if (recipe) {
+      // A tap logs one serving: the serving in ml, else the last amount, else 250 (AC-2.4).
+      const last = entries
+        .filter((e) => e.drinkKey === key && !e.deleted)
+        .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
+        .at(-1);
+      const entry = recipeDrinkEntry(recipe, last?.ml ?? null);
+      return {
+        key,
+        name: recipe.name,
+        illustration: 'drinks',
+        countsWater: true,
+        per100: per100(recipe),
+        favorite,
+        recipe,
+        tapMl: entry!.ml,
+      };
+    }
     const builtin = BUILTIN_DRINKS.find((d) => d.key === key)!;
     return {
       key,
@@ -601,7 +628,9 @@ function useWater(today: string, units: Units) {
           })
         }
         onEdit={(key) =>
-          setEditing(custom.find((d) => `custom:${d.id}` === key))
+          key.startsWith('recipe:')
+            ? navigate(`/kitchen/${key.slice('recipe:'.length)}`)
+            : setEditing(custom.find((d) => `custom:${d.id}` === key))
         }
         onAdd={() => setEditing(null)}
         onOpenDay={() => setDay(true)}

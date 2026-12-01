@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, waitFor, within } from 'storybook/test';
 import { RecipeView } from './RecipeScreen';
-import { CHEESECAKE, PILAF, SALAD } from './fixtures';
+import { CHEESECAKE, PILAF, SALAD, SHAKE } from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/RecipeScreen',
@@ -81,4 +81,28 @@ export const NoIngredientsDark: Story = {
 export const NoIngredientsDesktop: Story = {
   args: { recipe: CHEESECAKE },
   globals: desktop,
+};
+
+/** OCT-627 6a: ml ingredients — «Is this a drink?»; the switch stays off until confirmed. */
+const ask = {
+  args: { recipe: SHAKE, water: true, onDrink: fn(async () => {}) },
+};
+export const DrinkAsk: Story = ask;
+export const DrinkAskDark: Story = { ...ask, globals: dark };
+export const DrinkAskRussian: Story = { ...ask, globals: { locale: 'ru' } };
+
+/** OCT-627 6b: a drink recipe — yield and servings in ml, kcal per 100 ml. */
+const drink = {
+  args: {
+    recipe: { ...SHAKE, isDrink: true, photoId: 'banana.jpg' },
+    water: true,
+    onDrink: fn(async () => {}),
+    onLogDrink: fn(async () => 'c1'),
+  },
+};
+export const Drink: Story = drink;
+export const DrinkDark: Story = { ...drink, globals: dark };
+export const DrinkDesktop: Story = { ...drink, globals: desktop };
+export const DrinkOffline: Story = {
+  args: { ...drink.args, online: false },
 };
