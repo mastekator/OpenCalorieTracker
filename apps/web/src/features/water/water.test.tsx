@@ -411,9 +411,12 @@ describe('Water on Today (OCT-147)', () => {
     ).toBeNull();
   });
 
-  it('20 favourites: «Add to favorites» is gone, «Remove» stays (OCT-638)', async () => {
+  it('20 favourites: «Add to favorites» is gone, «Remove» stays; a deleted one frees its slot (OCT-638)', async () => {
     serve();
-    await seed(true);
+    const own = Array.from({ length: 19 }, (_, i) =>
+      drink(i + 1, `Own ${i + 1}`),
+    );
+    await seed(true, [], own);
     const db = await openUserDb(USER.id);
     const keys = [
       'tea',
@@ -444,6 +447,19 @@ describe('Water on Today (OCT-147)', () => {
     );
     expect(
       screen.getByRole('menuitem', { name: 'Remove from favorites' }),
+    ).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    cleanup();
+    const db2 = await openUserDb(USER.id);
+    await db2.put('drinks', { ...own[0]!, deleted: true });
+    db2.close();
+    renderToday();
+    fireEvent.contextMenu(
+      await screen.findByRole('button', { name: /^Juice, add/ }),
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Add to favorites' }),
     ).toBeTruthy();
   });
 

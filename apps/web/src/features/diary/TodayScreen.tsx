@@ -515,6 +515,9 @@ function useWater(today: string, units: Units) {
     };
   });
 
+  // Live favourites in order: a deleted own drink or a hidden built-in frees its slot.
+  const starred = tiles.filter((d) => d.favorite).map((d) => d.key);
+
   // Closed tips drop out before the count, so the next photo drink can show (AC-3.3).
   const tipName = photoDrinkHint(
     entries.filter((e) => !e.name || !localStorage.getItem(tipKey(e.name))),
@@ -605,12 +608,12 @@ function useWater(today: string, units: Units) {
         onFavorite={(key) =>
           void patchSettings(db, {
             // Water never reaches here (DrinkMenu); a new star goes last, in the order starred.
-            favoriteDrinks: favorites.includes(key)
-              ? favorites.filter((k) => k !== key)
-              : [...favorites, key],
+            favoriteDrinks: starred.includes(key)
+              ? starred.filter((k) => k !== key)
+              : [...starred, key],
           })
         }
-        favoritesFull={favorites.length >= MAX_FAVORITES}
+        favoritesFull={starred.length >= MAX_FAVORITES}
         tip={tip || null}
       />
       {editing !== undefined && (
