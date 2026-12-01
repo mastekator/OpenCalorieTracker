@@ -102,6 +102,8 @@ export const dishItemInputSchema = z
     aiGrams: grams.optional(),
     /** The recipe this portion was logged from (ADR-0023 §5); the dish stays a snapshot. */
     recipeId: z.number().int().positive().optional(),
+    /** The ready dish this portion was logged from (ADR-0047 §4); recipe portions only. */
+    readyDishId: z.number().int().positive().optional(),
     /** The product's barcode; stored normalized (ADR-0034 §3). */
     barcode: barcodeSchema.optional(),
     /** The food database product (ADR-0042 §5); the dish stays a snapshot. */
@@ -121,6 +123,9 @@ export const dishItemInputSchema = z
   })
   .refine((i) => i.recipeId === undefined || i.source === 'recipe', {
     path: ['recipeId'],
+  })
+  .refine((i) => i.readyDishId === undefined || i.source === 'recipe', {
+    path: ['readyDishId'],
   })
   .refine((i) => i.pack === undefined || i.barcode !== undefined, {
     path: ['pack'],
@@ -213,6 +218,8 @@ export interface MealItem {
   aiGrams?: number | null;
   /** Recipe the portion was logged from; null once that recipe is deleted (the dish stays). */
   recipeId: number | null;
+  /** Ready dish the portion was logged from; null otherwise. Absent on meals cached before v0.7. */
+  readyDishId?: number | null;
   /** Normalized GTIN of the packaged product, if the dish has one. */
   barcode: string | null;
   /** Food database product of a `food` dish. Absent on meals cached before v0.6. */

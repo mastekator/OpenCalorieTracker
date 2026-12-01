@@ -32,6 +32,7 @@ import { photoRoutes } from './photos/routes.js';
 import { profileRoutes } from './profile/routes.js';
 import { publicApiRoutes } from './public-api/routes.js';
 import { recipeRoutes } from './recipes/routes.js';
+import { readyDishRoutes } from './recipes/ready.js';
 import { setupRoutes } from './setup/routes.js';
 import { syncRoutes } from './sync/routes.js';
 import { tokenAuth } from './tokens/auth.js';
@@ -130,6 +131,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', photoRoutes(deps));
   app.route('/api', mealRoutes(deps));
   app.route('/api', recipeRoutes(deps));
+  app.route('/api', readyDishRoutes(deps));
   app.route('/api', illustrationRoutes(deps));
   app.route('/api', diaryRoutes(deps));
   app.route('/api', normAgentRoutes(deps));

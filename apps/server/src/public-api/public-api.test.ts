@@ -202,6 +202,16 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
       'proteinG',
     ]);
     expect(meals[0].dishes[0]).not.toHaveProperty('foodId');
+    // A portion of a ready dish keeps the link internal (ADR-0047 §4).
+    t.db.exec(
+      `INSERT INTO ready_dishes (user_id, name, kcal_100, protein_100, fat_100, carbs_100,
+         initial_g, cooked_at, rev) SELECT id, 'Soup', 50, 2, 2, 5, 1000, 0, 0 FROM users LIMIT 1;
+       UPDATE meal_items SET source = 'recipe', ready_dish_id = last_insert_rowid();`,
+    );
+    const ready = await (
+      await t.v1(read, '/meals?from=2026-11-12&to=2026-11-12')
+    ).json();
+    expect(ready.meals[0].dishes[0]).not.toHaveProperty('readyDishId');
     // A food database dish tells its product (ADR-0042 §5).
     t.db.exec("UPDATE meal_items SET source = 'food', food_id = 'usda:171688'");
     const food = await (

@@ -1,0 +1,69 @@
+import { z } from 'zod';
+import { COOKED_G_MAX } from './recipes.js';
+
+/** A cooked dish kept as leftovers (ADR-0047 §2): a snapshot of the recipe at cooking time. */
+export const readyDishSchema = z.object({
+  id: z.number().int(),
+  /** Null once the recipe is deleted; the dish stays. */
+  recipeId: z.number().int().nullable(),
+  name: z.string(),
+  per100: z.object({
+    kcal: z.number(),
+    proteinG: z.number(),
+    fatG: z.number(),
+    carbsG: z.number(),
+  }),
+  /** Null: the recipe had no servings. */
+  servingG: z.number().nullable(),
+  initialG: z.number(),
+  adjustG: z.number(),
+  cookedAt: z.iso.datetime(),
+  discardedAt: z.iso.datetime().nullable(),
+});
+export type ReadyDish = z.infer<typeof readyDishSchema>;
+
+/** `POST /api/ready-dishes` (ADR-0047 §3). */
+export const readyDishInputSchema = z.object({
+  recipeId: z.number().int().positive(),
+  cookedG: z.number().positive().max(COOKED_G_MAX),
+});
+export type ReadyDishInput = z.infer<typeof readyDishInputSchema>;
+
+/** `PATCH /api/ready-dishes/:id`: exactly one of the two. */
+export const readyDishPatchSchema = z.union([
+  z.strictObject({ leftG: z.number().min(0).max(COOKED_G_MAX) }),
+  z.strictObject({ discarded: z.boolean() }),
+]);
+export type ReadyDishPatch = z.infer<typeof readyDishPatchSchema>;
+
+/** Grams left: initial + adjustment − grams logged from this dish, never below 0. */
+export function readyLeftG(
+  dish: Pick<ReadyDish, 'id' | 'initialG' | 'adjustG'>,
+  items: { readyDishId?: number | null; grams: number | null }[],
+) {
+  let left = dish.initialG + dish.adjustG;
+  for (const i of items) if (i.readyDishId === dish.id) left -= i.grams ?? 0;
+  return Math.max(0, left);
+}
+
+/** Servings left rounded to ½, or null for a dish without servings. */
+export const readyServings = (leftG: number, servingG: number | null) =>
+  servingG ? Math.round((leftG / servingG) * 2) / 2 : null;
+
+/** Shown in leftovers: not discarded and something is left. */
+export const readyVisible = (
+  dish: Pick<ReadyDish, 'discardedAt'>,
+  leftG: number,
+) => dish.discardedAt === null && leftG > 0;
+
+/** Whole calendar days (device time zone) since cooking. */
+export function readyAgeDays(cookedAt: string, now: Date) {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(now) - day(new Date(cookedAt))) / 86_400_000);
+}
+
+/** Grams a portion starts with: one serving, else the last portion from it, else 100 g. */
+export const readyPortionDefault = (
+  dish: Pick<ReadyDish, 'servingG'>,
+  lastGrams: number | null,
+) => dish.servingG ?? lastGrams ?? 100;

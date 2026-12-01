@@ -86,14 +86,18 @@ export function mealStore({
   ) => {
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
-         fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id,
+         ready_dish_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
     // Another user's or a deleted recipe (the meal waited in the offline queue) → no link, no error.
     const ownRecipe = db
       .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
+      .pluck();
+    const ownReady = db
+      .prepare('SELECT id FROM ready_dishes WHERE id = ? AND user_id = ?')
       .pluck();
     items.forEach((i, pos) => {
       const isAi = i.source === 'ai';
@@ -121,6 +125,10 @@ export function mealStore({
           : ((ownRecipe.get(d.recipeId, userId) as number | undefined) ?? null),
         d?.barcode ?? null,
         d?.foodId ?? null,
+        d?.readyDishId === undefined
+          ? null
+          : ((ownReady.get(d.readyDishId, userId) as number | undefined) ??
+              null),
       );
       if (d) remember(userId, d, now);
     });
