@@ -229,7 +229,12 @@ export const OfflineManual: Story = {
 export const AdaptiveGoalChanged: Story = {
   args: {
     initial: {
-      profile: filled,
+      profile: {
+        ...filled,
+        goal: 'maintain',
+        targetWeightKg: null,
+        deadline: null,
+      },
       manual: {
         kcal: 1970,
         proteinPct: 26,
