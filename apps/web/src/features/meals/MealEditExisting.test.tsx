@@ -268,6 +268,86 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     }
   });
 
+  /** «Add a dish manually» → the name → «Just kcal» → 600 kcal, 20 g protein → Save (OCT-644). */
+  async function addQuick(name: string) {
+    fireEvent.click(button('Add a dish manually'));
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /^Name/ }), {
+      target: { value: name },
+    });
+    fireEvent.click(within(sheet).getByText('Just kcal'));
+    const quick = await screen.findByRole('dialog', { name: 'Quick add kcal' });
+    // The typed name is the label; the meal's type and day are not asked.
+    expect(
+      (within(quick).getByLabelText('Label · optional') as HTMLInputElement)
+        .value,
+    ).toBe(name);
+    expect(within(quick).queryByRole('radiogroup')).toBeNull();
+    fireEvent.change(within(quick).getByLabelText('Kcal'), {
+      target: { value: '600' },
+    });
+    fireEvent.change(within(quick).getByLabelText('Protein'), {
+      target: { value: '20' },
+    });
+    fireEvent.click(within(quick).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick add kcal' }),
+      ).toBeNull(),
+    );
+  }
+
+  it('«Just kcal» adds a quick dish: no grams, the totals count it (AC-2.7)', async () => {
+    const { onPatch } = await setup();
+    await addQuick('Cafe');
+    expect(screen.getByText('Cafe')).toBeTruthy();
+    expect(
+      screen.queryByRole('textbox', { name: 'Weight of Cafe' }),
+    ).toBeNull();
+    expect(document.querySelector('.meal-edit__kcal')!.textContent).toBe(
+      '850 kcal',
+    );
+    await act(async () => fireEvent.click(button('Save')));
+    expect(onPatch.mock.calls[0]![0]!.items).toEqual([
+      expect.objectContaining({ name: 'Buckwheat', grams: 200 }),
+      {
+        source: 'quick',
+        name: 'Cafe',
+        kcal: 600,
+        proteinG: 20,
+        fatG: 0,
+        carbsG: 0,
+      },
+    ]);
+  });
+
+  it('a saved quick dish opens as one, not a 0 g dish, and saves unchanged', async () => {
+    const base = saved();
+    const { onPatch } = await setup(
+      saved({
+        items: [
+          ...base.items,
+          {
+            ...base.items[0]!,
+            name: '',
+            grams: null,
+            unit: null,
+            kcal: 600,
+            source: 'quick',
+            illustration: 'quick',
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText('Quick entry')).toBeTruthy();
+    expect(screen.getAllByRole('textbox', { name: /^Weight of/ })).toHaveLength(
+      1,
+    );
+    expect(isDirty()).toBe(false);
+    await act(async () => fireEvent.click(button('Save')));
+    expect(onPatch).toHaveBeenCalledWith(null);
+  });
+
   it('Save without edits queues nothing', async () => {
     const { onPatch } = await setup();
     await act(async () => fireEvent.click(button('Save')));
@@ -453,6 +533,35 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     await waitFor(() =>
       expect(sent).toMatchObject([{ method: 'POST', url: '/api/meals' }]),
     );
+  });
+
+  it('a quick dish added to a saved meal goes through the queue as quick (OCT-644)', async () => {
+    const meal = onYesterday();
+    setup(meal);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add a dish manually' }),
+    );
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.click(await within(sheet).findByText('Just kcal'));
+    const quick = await screen.findByRole('dialog', { name: 'Quick add kcal' });
+    fireEvent.change(within(quick).getByLabelText('Kcal'), {
+      target: { value: '300' },
+    });
+    fireEvent.click(within(quick).getByRole('button', { name: 'Save' }));
+    await act(async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' })),
+    );
+    await waitFor(() =>
+      expect(sent).toMatchObject([{ method: 'PATCH', url: '/api/meals/5' }]),
+    );
+    expect((sent[0]!.body as MealPatch).items?.[1]).toEqual({
+      source: 'quick',
+      name: '',
+      kcal: 300,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+    });
   });
 
   it('a refused photo has its own text', async () => {

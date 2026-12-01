@@ -14,6 +14,7 @@ import {
   fixedOf,
   itemOf,
   nudgePct,
+  quickRow,
   relink,
   requestDishes,
   setEdible,
@@ -33,6 +34,8 @@ const dish = (name: string, grams: number, kcal: number) => ({
   fatG: 5,
   carbsG: 20,
 });
+// Every row here is a dish, not a quick one.
+const dishOf = (row: Row) => itemOf(row) as DishItemInput;
 const ai = (name: string, grams: number, kcal: number, ref?: string | null) =>
   ({ ...dish(name, grams, kcal), confidence: 0.8, ref }) as RecognizedDish;
 
@@ -51,9 +54,9 @@ describe('fixedOf', () => {
   });
 
   it('an edited AI dish loses its confidence', () => {
-    expect(itemOf(porridge()).confidence).toBe(0.9);
+    expect(dishOf(porridge()).confidence).toBe(0.9);
     expect(
-      itemOf({ ...porridge(), fixed: ['name'] }).confidence,
+      dishOf({ ...porridge(), fixed: ['name'] }).confidence,
     ).toBeUndefined();
   });
 });
@@ -63,14 +66,14 @@ it('itemOf passes the barcode of a manual dish (AC-4.5)', () => {
     { ...dish('Yogurt', 140, 92), barcode: '96385074' },
     'manual',
   );
-  expect(itemOf(row).barcode).toBe('96385074');
-  expect('barcode' in itemOf(bread())).toBe(false);
+  expect(dishOf(row).barcode).toBe('96385074');
+  expect('barcode' in dishOf(bread())).toBe(false);
 });
 
 it('itemOf sends foodId only on a food dish (ADR-0042 §5)', () => {
   const row = { ...toRow(dish('Apple', 182, 95), 'food'), foodId: 'usda:1' };
-  expect(itemOf(row).foodId).toBe('usda:1');
-  expect('foodId' in itemOf({ ...row, source: 'manual' })).toBe(false);
+  expect(dishOf(row).foodId).toBe('usda:1');
+  expect('foodId' in dishOf({ ...row, source: 'manual' })).toBe(false);
 });
 
 it('toRows keeps the source and code of a glued package, itemOf sends them', () => {
@@ -201,16 +204,16 @@ describe('aiGrams (ADR-0032 §2)', () => {
     const [row] = toRows([dish('Rice', 180.04, 230)]);
     const edited: Row = { ...row!, grams: 200, shown: 200, fixed: ['grams'] };
     expect(itemOf(edited)).toMatchObject({ grams: 200, aiGrams: 180 });
-    expect(itemOf({ ...edited, source: 'manual' }).aiGrams).toBeUndefined();
+    expect(dishOf({ ...edited, source: 'manual' }).aiGrams).toBeUndefined();
     expect(
       toRows([{ ...dish('Yogurt', 125, 80), source: 'barcode' }]).map(
-        itemOf,
+        dishOf,
       )[0]!.aiGrams,
     ).toBeUndefined();
     const refined = applyRefine([edited], [ai('Rice', 150, 190, 'd1')]);
-    expect(itemOf(refined.rows[0]!).aiGrams).toBe(150);
+    expect(dishOf(refined.rows[0]!).aiGrams).toBe(150);
     const again = applyAgain([edited], [ai('Rice', 160, 200)]);
-    expect(itemOf(again.rows[0]!).aiGrams).toBe(160);
+    expect(dishOf(again.rows[0]!).aiGrams).toBe(160);
   });
 });
 
@@ -532,7 +535,7 @@ describe('gross → edible (ADR-0039 §5)', () => {
     const back = relink(manual);
     expect(back.edible?.unlinked).toBeUndefined();
     expect(back.shown).toBe(579);
-    expect(itemOf(back).edible).toEqual({ key: 'sapodilla', pct: 75 });
+    expect(dishOf(back).edible).toEqual({ key: 'sapodilla', pct: 75 });
   });
 
   it('«Whole» sends 100 % and keeps the share for «Peeled»', () => {
@@ -542,7 +545,7 @@ describe('gross → edible (ADR-0039 §5)', () => {
     };
     const r = relink(unlink(whole));
     expect(r.shown).toBe(772);
-    expect(itemOf(r).edible).toEqual({ key: 'sapodilla', pct: 100 });
+    expect(dishOf(r).edible).toEqual({ key: 'sapodilla', pct: 100 });
     // A share picked after «Whole» is «Peeled» again.
     expect(setEdible(r, { pct: 75 }).edible).not.toHaveProperty('whole');
     expect(setEdible(r, { pct: 75 }).shown).toBe(579);
@@ -660,5 +663,32 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
       ],
     );
     expect(res.rows.map((r) => r.drink)).toEqual([false, true]);
+  });
+});
+
+describe('a quick dish (ADR-0044 §1)', () => {
+  const quick = () =>
+    quickRow({ name: 'Cafe', kcal: 600, proteinG: 20, fatG: 30, carbsG: 50 });
+
+  it('goes as typed: no grams, no scaling', () => {
+    expect(itemOf(quick())).toEqual({
+      source: 'quick',
+      name: 'Cafe',
+      kcal: 600,
+      proteinG: 20,
+      fatG: 30,
+      carbsG: 50,
+    });
+  });
+
+  it('is not sent to the AI and survives «Refine» and «Recognize again»', () => {
+    const rice = toRows([dish('Rice', 180, 230)])[0]!;
+    const q = quick();
+    expect(toRequest([q, rice]).map((d) => d.name)).toEqual(['Rice']);
+    expect(requestDishes('again', [q, rice])).toEqual([]);
+    const refined = applyRefine([q, rice], [ai('Rice', 150, 190, 'd1')]);
+    expect(refined.rows.map((r) => r.original.name)).toEqual(['Rice', 'Cafe']);
+    expect(refined.removed).toEqual([]);
+    expect(applyAgain([q, rice], []).rows).toEqual([q]);
   });
 });

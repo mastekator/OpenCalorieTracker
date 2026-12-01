@@ -20,6 +20,7 @@ function Demo(props: {
   barcode?: string;
   photoNotFound?: 'admin' | 'user';
   amountTitle?: string;
+  onQuick?: (name: string) => void;
 }) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
@@ -39,6 +40,7 @@ function Demo(props: {
           barcode={props.barcode}
           photoNotFound={props.photoNotFound}
           amountTitle={props.amountTitle}
+          onQuick={props.onQuick}
           onAdd={(dish) => {
             props.onAdd(dish);
             setOpen(false);
@@ -369,5 +371,13 @@ export const NotFoundPackErrorsDark: Story = {
 export const NotFoundPackRussian: Story = {
   args: withMissing,
   play: scan,
+  globals: { locale: 'ru' },
+};
+
+/** «Just kcal» under the name, inside a meal being edited (OCT-644). */
+export const JustKcal: Story = { args: { ...withRecipes, onQuick: fn() } };
+export const JustKcalDark: Story = { ...JustKcal, globals: dark };
+export const JustKcalRussian: Story = {
+  ...JustKcal,
   globals: { locale: 'ru' },
 };
