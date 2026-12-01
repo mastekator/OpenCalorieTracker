@@ -1,0 +1,47 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn, within } from 'storybook/test';
+import { FinishSheet } from './FinishSheet';
+import { PILAF, PILAF_READY } from './fixtures';
+
+const meta = {
+  title: 'Screens/Kitchen/FinishSheet',
+  component: FinishSheet,
+  args: {
+    open: true,
+    recipe: PILAF,
+    online: true,
+    onClose: fn(),
+    onExit: fn(),
+    onSave: fn(async () => {}),
+    onLog: fn(),
+    onKeep: fn(async () => PILAF_READY),
+    onDiscard: fn(async () => {}),
+  },
+} satisfies Meta<typeof FinishSheet>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { theme: 'dark' };
+
+/** OCT-629 1.1: «Done!» in cooking mode, «Keep leftovers» on: Log a serving / Save and close. */
+export const Keep: Story = {};
+export const KeepDark: Story = { globals: dark };
+export const KeepRussian: Story = { globals: { locale: 'ru' } };
+/** Switched off: the buttons as before (Log a serving / Just close). */
+export const KeepOff: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('switch', { name: 'Keep leftovers' }),
+    );
+  },
+};
+export const KeepOffDark: Story = { ...KeepOff, globals: dark };
+/** 1.2: «Cooked» on the recipe card, with leftovers from yesterday. */
+export const Cooked: Story = {
+  args: { cooked: true, ready: [{ dish: PILAF_READY, leftG: 420 }] },
+};
+export const CookedDark: Story = { ...Cooked, globals: dark };
+/** 1.3: offline the switch is off and disabled, the reason under it; a serving still logs. */
+export const Offline: Story = { args: { online: false } };
+export const OfflineDark: Story = { ...Offline, globals: dark };

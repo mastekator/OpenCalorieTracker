@@ -1,0 +1,292 @@
+import { useEffect, useState } from 'react';
+import {
+  readyServings,
+  recipeInputSchema,
+  recipeTotals,
+  servingG,
+  weightWarning,
+  type ReadyDish,
+  type Recipe,
+  type Units,
+} from '@oct/shared';
+import type { ReadyLeft } from '../../data/DataContext';
+import { useT } from '../../i18n';
+import { Button } from '../../ui/Button/Button';
+import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
+import { List, ListRow } from '../../ui/List/List';
+import { Sheet } from '../../ui/Sheet/Sheet';
+import { Switch } from '../../ui/Switch/Switch';
+import { useToast } from '../../ui/Toast/Toast';
+import { useWeight } from '../../ui/weightUnits';
+import { useToday } from '../diary/useToday';
+import { useWeightFormat } from '../weight/format';
+
+/** «≈ 6 servings · 2 100 g», «< ½ serving · 120 g» or just the weight without servings (ADR-0047 §5). */
+export function useLeftText(units?: Units) {
+  const { t, num } = useT();
+  const w = useWeight(units);
+  return (leftG: number, serving: number | null) => {
+    const g = { w: w.fmt(leftG), u: w.u };
+    const n = readyServings(leftG, serving);
+    if (n === null) return `${g.w}\u00a0${g.u}`;
+    if (n < 0.5) return t('ready.left_lt_half', g);
+    return t('ready.left_servings', { count: n, n: num(n), ...g });
+  };
+}
+
+type Props = {
+  open: boolean;
+  recipe: Recipe;
+  online: boolean;
+  units?: Units;
+  /** «Cooked» on the recipe card: the same sheet outside cooking mode. */
+  cooked?: boolean;
+  /** The recipe's visible leftovers, for «left from the last time». */
+  ready?: ReadyLeft[];
+  /** «×», Esc, scrim: back to the last step. */
+  onClose: () => void;
+  /** «Just close» / «Save and close»: out of the mode. */
+  onExit: () => void;
+  /** PUT /api/recipes/:id with the new cooked weight; throws on failure. */
+  onSave: (cookedG: number) => Promise<void>;
+  /** «Log a serving»; `readyDishId` when the leftovers were kept, the serving comes from them. */
+  onLog?: (readyDishId?: number) => void;
+  /** POST /api/ready-dishes; throws on failure. Absent: no «Keep leftovers». */
+  onKeep?: (cookedG: number) => Promise<ReadyDish>;
+  /** «Undo» on «kept»: PATCH discarded. */
+  onDiscard?: (id: number) => Promise<unknown>;
+};
+
+/**
+ * «Done!» (OCT-160 4.2, OCT-629 1.1–1.3): refine the cooked weight, keep the leftovers
+ * (online only), log a serving or just close. No write-off.
+ */
+export function FinishSheet({
+  open,
+  recipe,
+  online,
+  units,
+  cooked = false,
+  ready = [],
+  onClose,
+  onExit,
+  onSave,
+  onLog,
+  onKeep,
+  onDiscard,
+}: Props) {
+  const { t, num } = useT();
+  const w = useWeight(units);
+  const { u } = w;
+  const toast = useToast();
+  const leftText = useLeftText(units);
+  const today = useToday();
+  const { when } = useWeightFormat('metric');
+  const [cookedG, setCookedG] = useState(recipe.cookedG);
+  const [keep, setKeep] = useState(true);
+  const [busy, setBusy] = useState(false);
+  // The local copy changed (saved here or synced): start from the new weight.
+  useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
+  // Each opening starts with «Keep leftovers» on (OCT-629 1.1).
+  useEffect(() => {
+    if (open) setKeep(true);
+  }, [open]);
+  const valid =
+    cookedG !== null &&
+    recipeInputSchema.shape.cookedG.safeParse(cookedG).success;
+  const changed = cookedG !== recipe.cookedG;
+  const { rawG } = recipeTotals(recipe.ingredients);
+  const warn = valid && weightWarning({ ...recipe, cookedG });
+  const ratio =
+    valid && rawG ? Math.max(cookedG, rawG) / Math.min(cookedG, rawG) : 0;
+  const keeping = !!onKeep && online && keep;
+  const prev = ready.at(-1);
+
+  /** True once the weight is saved. */
+  const save = async () => {
+    if (!valid) return false;
+    setBusy(true);
+    try {
+      await onSave(cookedG);
+      toast({ text: t('cook.finish.saved') });
+      return true;
+    } catch {
+      toast({ text: t('cook.finish.error') });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** The kept dish, after saving an edited weight; null on a failure (toasted). */
+  const keepNow = async () => {
+    if (!valid || !onKeep) return null;
+    if (changed && !(await save())) return null;
+    setBusy(true);
+    try {
+      return await onKeep(cookedG);
+    } catch {
+      toast({ text: t('ready.error') });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A serving is counted from the saved weight: save an edited one first.
+  const log = async () => {
+    if (keeping) {
+      const dish = await keepNow();
+      if (dish) onLog?.(dish.id);
+      return;
+    }
+    if (online && changed && valid && !(await save())) return;
+    onLog?.();
+  };
+
+  const saveClose = async () => {
+    const dish = await keepNow();
+    if (!dish) return;
+    toast({
+      text: t('ready.kept', { name: recipe.name }),
+      ms: 5000,
+      action: {
+        label: t('common.undo'),
+        onClick: () => void onDiscard?.(dish.id),
+      },
+    });
+    onExit();
+  };
+
+  let note = t('cook.finish.weigh');
+  if (!online)
+    note = t(changed ? 'cook.finish.offline_old' : 'cook.finish.offline');
+  else if (changed && cookedG !== null && !valid)
+    note = t('cook.finish.weight_err', { u });
+  else if (warn)
+    note = t(
+      cookedG > rawG
+        ? 'cook.finish.check_weight.heavier'
+        : 'cook.finish.check_weight.lighter',
+      { x: num(ratio), w: w.fmt(rawG), u },
+    );
+
+  let keepSub = t('ready.keep_off_sub');
+  if (!online) keepSub = t('ready.keep_offline');
+  else if (keep && valid)
+    keepSub = t('ready.keep_sub', {
+      left: leftText(cookedG, servingG({ ...recipe, cookedG })),
+    });
+
+  return (
+    <Sheet
+      open={open}
+      title={t(cooked ? 'ready.cooked_title' : 'cook.finish.title')}
+      onClose={onClose}
+      footer={
+        keeping ? (
+          <>
+            {onLog && (
+              <Button
+                disabled={!valid}
+                loading={busy}
+                onClick={() => void log()}
+              >
+                {t('cook.finish.log')}
+              </Button>
+            )}
+            <Button
+              variant="plain"
+              disabled={!valid || busy}
+              onClick={() => void saveClose()}
+            >
+              {t('ready.save_close')}
+            </Button>
+          </>
+        ) : (
+          <>
+            {online && changed && (
+              <Button
+                disabled={!valid}
+                loading={busy}
+                onClick={() => void save()}
+              >
+                {busy ? t('cook.finish.saving') : t('cook.finish.save')}
+              </Button>
+            )}
+            {onLog && (
+              <Button
+                variant="tonal"
+                disabled={busy}
+                onClick={() => void log()}
+              >
+                {t('cook.finish.log')}
+              </Button>
+            )}
+            <Button variant="plain" onClick={onExit}>
+              {t('cook.finish.close')}
+            </Button>
+          </>
+        )
+      }
+    >
+      <List
+        footer={
+          <span className={warn && online ? 'cook__note--warn' : undefined}>
+            {note}
+          </span>
+        }
+      >
+        <FormRow label={t('cook.finish.weight')}>
+          <InlineNumber
+            label={t('cook.finish.weight')}
+            value={cookedG === null ? null : w.show(cookedG)}
+            // Untouched ounces keep the saved grams, so «Save weight» doesn't appear by itself.
+            onChange={(v) =>
+              setCookedG(
+                v === null
+                  ? null
+                  : recipe.cookedG !== null && v === w.show(recipe.cookedG)
+                    ? recipe.cookedG
+                    : w.toG(v),
+              )
+            }
+            unit={u}
+            decimals={w.us ? 1 : 0}
+            error={changed && cookedG !== null && !valid}
+            readOnly={!online}
+          />
+        </FormRow>
+      </List>
+      {onKeep && (
+        <List
+          footer={
+            keeping && prev
+              ? t('ready.prev', {
+                  when: when(
+                    new Date(prev.dish.cookedAt).toLocaleDateString('sv'),
+                    today,
+                  ),
+                  left: leftText(prev.leftG, prev.dish.servingG),
+                })
+              : undefined
+          }
+        >
+          <ListRow
+            description={keepSub}
+            value={
+              <Switch
+                checked={keeping}
+                onChange={setKeep}
+                label={t('ready.keep')}
+                disabled={!online}
+              />
+            }
+          >
+            {t('ready.keep')}
+          </ListRow>
+        </List>
+      )}
+    </Sheet>
+  );
+}

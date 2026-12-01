@@ -1,18 +1,23 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type PointerEvent,
+} from 'react';
 import { ChevronLeft, ChevronRight, ListOrdered, Sun, X } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
+import { recipeInputSchema, type Recipe, type Units } from '@oct/shared';
 import {
-  recipeInputSchema,
-  recipeTotals,
-  weightWarning,
-  type Recipe,
-  type Units,
-} from '@oct/shared';
-import { saveRecipe, useDb, useRecipe } from '../../data/DataContext';
+  saveReadyDish,
+  saveRecipe,
+  useDb,
+  useReadyDishes,
+  useRecipe,
+} from '../../data/DataContext';
 import { thumbUrl } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
-import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { useBarVariant } from '../../app/connection';
@@ -21,6 +26,7 @@ import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { useWeight } from '../../ui/weightUnits';
+import { FinishSheet } from './FinishSheet';
 import { logPortion } from './portion';
 import { useUnits } from './units';
 import './CookMode.css';
@@ -96,7 +102,9 @@ export function CookScreen({ id }: { id: string }) {
   const w = useWeight(units);
   const { t } = useT();
   const toast = useToast();
-  const [portion, setPortion] = useState(false);
+  const ready = useReadyDishes(Number(id));
+  // The kept dish the serving comes from, or true for a plain serving.
+  const [portion, setPortion] = useState<number | boolean>(false);
   const card = `/kitchen/${id}`;
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
@@ -112,7 +120,12 @@ export function CookScreen({ id }: { id: string }) {
         onSaveWeight={async (cookedG) => {
           await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
         }}
-        onLog={() => setPortion(true)}
+        onLog={(readyDishId) => setPortion(readyDishId ?? true)}
+        onKeep={(cookedG) =>
+          saveReadyDish(db, { recipeId: recipe.id, cookedG })
+        }
+        onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
+        ready={ready}
       />
       {portion && (
         // Over «Done!»: logged, the cooking is over — back to the card.
@@ -124,7 +137,14 @@ export function CookScreen({ id }: { id: string }) {
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
-            void logPortion(db, item, when, recipe.photoId).then(
+            const readyDishId =
+              typeof portion === 'number' ? portion : undefined;
+            void logPortion(
+              db,
+              { ...item, readyDishId },
+              when,
+              recipe.photoId,
+            ).then(
               () => {
                 toast({
                   text: t('portion.logged', {
@@ -153,9 +173,10 @@ type Props = {
   /** «×», Esc and «Just close»: back to the recipe card. */
   onExit: () => void;
   onSaveWeight: (cookedG: number) => Promise<void>;
-  /** «Log a serving»: opens the portion sheet; not rendered without it. */
-  onLog?: () => void;
-};
+} & Pick<
+  ComponentProps<typeof FinishSheet>,
+  'onLog' | 'onKeep' | 'onDiscard' | 'ready'
+>;
 
 /** Full screen, one step at a time (OCT-160 4.1, 4.2); desktop: the whole main area, ← / → page. */
 export function CookMode({
@@ -166,6 +187,9 @@ export function CookMode({
   onExit,
   onSaveWeight,
   onLog,
+  onKeep,
+  onDiscard,
+  ready,
 }: Props) {
   const { t } = useT();
   const [i, setI] = useState(0);
@@ -322,7 +346,7 @@ export function CookMode({
           ))}
         </List>
       </Sheet>
-      <CookDoneSheet
+      <FinishSheet
         open={sheet === 'done'}
         recipe={recipe}
         online={online}
@@ -331,143 +355,10 @@ export function CookMode({
         onExit={onExit}
         onSave={onSaveWeight}
         onLog={onLog}
+        onKeep={onKeep}
+        onDiscard={onDiscard}
+        ready={ready}
       />
     </div>
-  );
-}
-
-type DoneProps = {
-  open: boolean;
-  recipe: Recipe;
-  online: boolean;
-  units?: Units;
-  /** «×», Esc, scrim: back to the last step. */
-  onClose: () => void;
-  /** «Just close»: out of the mode. */
-  onExit: () => void;
-  /** PUT /api/recipes/:id with the new cooked weight; throws on failure. */
-  onSave: (cookedG: number) => Promise<void>;
-  onLog?: () => void;
-};
-
-/** «Done!» (OCT-160 4.2): refine the cooked weight, log a serving or just close. No write-off in wave 1. */
-export function CookDoneSheet({
-  open,
-  recipe,
-  online,
-  units,
-  onClose,
-  onExit,
-  onSave,
-  onLog,
-}: DoneProps) {
-  const { t, num } = useT();
-  const w = useWeight(units);
-  const { u } = w;
-  const toast = useToast();
-  const [cookedG, setCookedG] = useState(recipe.cookedG);
-  const [busy, setBusy] = useState(false);
-  // The local copy changed (saved here or synced): start from the new weight.
-  useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
-  const valid =
-    cookedG !== null &&
-    recipeInputSchema.shape.cookedG.safeParse(cookedG).success;
-  const changed = cookedG !== recipe.cookedG;
-  const { rawG } = recipeTotals(recipe.ingredients);
-  const warn = valid && weightWarning({ ...recipe, cookedG });
-  const ratio =
-    valid && rawG ? Math.max(cookedG, rawG) / Math.min(cookedG, rawG) : 0;
-
-  /** True once the weight is saved. */
-  const save = async () => {
-    if (!valid) return false;
-    setBusy(true);
-    try {
-      await onSave(cookedG);
-      toast({ text: t('cook.finish.saved') });
-      return true;
-    } catch {
-      toast({ text: t('cook.finish.error') });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // A serving is counted from the saved weight: save an edited one first.
-  const log = async () => {
-    if (online && changed && valid && !(await save())) return;
-    onLog?.();
-  };
-
-  let note = t('cook.finish.weigh');
-  if (!online)
-    note = t(changed ? 'cook.finish.offline_old' : 'cook.finish.offline');
-  else if (changed && cookedG !== null && !valid)
-    note = t('cook.finish.weight_err', { u });
-  else if (warn)
-    note = t(
-      cookedG > rawG
-        ? 'cook.finish.check_weight.heavier'
-        : 'cook.finish.check_weight.lighter',
-      { x: num(ratio), w: w.fmt(rawG), u },
-    );
-
-  return (
-    <Sheet
-      open={open}
-      title={t('cook.finish.title')}
-      onClose={onClose}
-      footer={
-        <>
-          {online && changed && (
-            <Button
-              disabled={!valid}
-              loading={busy}
-              onClick={() => void save()}
-            >
-              {busy ? t('cook.finish.saving') : t('cook.finish.save')}
-            </Button>
-          )}
-          {onLog && (
-            <Button variant="tonal" disabled={busy} onClick={() => void log()}>
-              {t('cook.finish.log')}
-            </Button>
-          )}
-          <Button variant="plain" onClick={onExit}>
-            {t('cook.finish.close')}
-          </Button>
-        </>
-      }
-    >
-      <List
-        footer={
-          <span className={warn && online ? 'cook__note--warn' : undefined}>
-            {note}
-          </span>
-        }
-      >
-        <FormRow label={t('cook.finish.weight')}>
-          <InlineNumber
-            label={t('cook.finish.weight')}
-            value={cookedG === null ? null : w.show(cookedG)}
-            // Untouched ounces keep the saved grams, so «Save weight» doesn't appear by itself.
-            onChange={(v) =>
-              setCookedG(
-                v === null
-                  ? null
-                  : recipe.cookedG !== null && v === w.show(recipe.cookedG)
-                    ? recipe.cookedG
-                    : w.toG(v),
-              )
-            }
-            unit={u}
-            decimals={w.us ? 1 : 0}
-            error={changed && cookedG !== null && !valid}
-            readOnly={!online}
-          />
-        </FormRow>
-      </List>
-    </Sheet>
   );
 }

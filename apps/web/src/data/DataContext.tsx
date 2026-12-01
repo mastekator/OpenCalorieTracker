@@ -12,6 +12,9 @@ import {
   effectiveNorm,
   integrationsSchema,
   nameKey,
+  readyDishSchema,
+  readyLeftG,
+  readyVisible,
   searchKey,
   type AccountSettings,
   type AiStatus,
@@ -23,6 +26,9 @@ import {
   type ProfileResponse,
   type DishUnit,
   type Nutrients,
+  type ReadyDish,
+  type ReadyDishInput,
+  type ReadyDishPatch,
   type Recipe,
   type RecipeInput,
 } from '@oct/shared';
@@ -483,6 +489,48 @@ export const useProducts = () =>
 /** One recipe; null when it is not in the local copy (deleted, wrong id). */
 export const useRecipe = (id: number) =>
   useLocal(`recipe:${id}`, async (db) => (await db.get('recipes', id)) ?? null);
+
+/** A kept dish with what is left of it now. */
+export type ReadyLeft = { dish: ReadyDish; leftG: number };
+
+/**
+ * Visible leftovers (ADR-0047 §5), oldest cooked first; `recipeId` narrows to one recipe.
+ * Counted from local meals, unsent ones included, so logging offline subtracts at once.
+ */
+export const useReadyDishes = (recipeId?: number) =>
+  useLocal(`readyDishes:${recipeId ?? ''}`, async (db) => {
+    const dishes = (await db.getAll('readyDishes')).filter(
+      (d) => recipeId === undefined || d.recipeId === recipeId,
+    );
+    if (!dishes.length) return [];
+    // shortcut: one pass over all meals per change, no index; add one if history gets slow.
+    const items = (await db.getAll('meals')).flatMap((m) =>
+      m.items.filter((i) => i.readyDishId != null),
+    );
+    return dishes
+      .map((dish) => ({ dish, leftG: readyLeftG(dish, items) }))
+      .filter(({ dish, leftG }) => readyVisible(dish, leftG))
+      .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
+  });
+
+/**
+ * POST or PATCH /api/ready-dishes, then the server's dish into the local copy at once,
+ * so «Left ≈» shows without waiting for a sync. A failure throws (online only).
+ */
+export async function saveReadyDish(
+  db: Db,
+  body: ReadyDishInput | ReadyDishPatch,
+  id?: number,
+) {
+  const dish = await api(
+    id ? `/api/ready-dishes/${id}` : '/api/ready-dishes',
+    readyDishSchema,
+    { method: id ? 'PATCH' : 'POST', body },
+  );
+  await db.put('readyDishes', dish);
+  emitChange();
+  return dish;
+}
 
 /**
  * DELETE /api/recipes/:id, then out of the local copy. A 404 means it is already gone
