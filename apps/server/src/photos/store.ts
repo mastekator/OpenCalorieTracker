@@ -11,19 +11,24 @@ sharp.cache(false);
 
 export type PhotoSize = 'full' | 'preview';
 
-/** A photo already owned by a meal, another recipe or another recipe's step; `recipeId` is the owner to skip, null for none. */
+/**
+ * A photo already owned by a meal, another recipe or its step, or another own drink;
+ * `recipeId` / `drinkId` is the owner to skip, null for none.
+ */
 export const photoTaken = (
   db: Database,
   photoId: string,
   recipeId: number | null,
+  drinkId: number | null = null,
 ) =>
   !!db
     .prepare(
       `SELECT 1 FROM meals WHERE photo_id = @p
        UNION ALL SELECT 1 FROM recipes WHERE photo_id = @p AND id IS NOT @r
-       UNION ALL SELECT 1 FROM recipe_steps WHERE photo_id = @p AND recipe_id IS NOT @r`,
+       UNION ALL SELECT 1 FROM recipe_steps WHERE photo_id = @p AND recipe_id IS NOT @r
+       UNION ALL SELECT 1 FROM drinks WHERE photo_id = @p AND id IS NOT @d`,
     )
-    .get({ p: photoId, r: recipeId });
+    .get({ p: photoId, r: recipeId, d: drinkId });
 
 const PHOTO_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 const EXT: Record<PhotoSize, string> = { full: 'jpg', preview: 'webp' };

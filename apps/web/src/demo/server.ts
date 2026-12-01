@@ -221,6 +221,7 @@ async function seedAll(db: ServerDb) {
     timeZone: null,
     waterEnabled: false,
     hiddenDrinks: [],
+    favoriteDrinks: [],
     streaksEnabled: true,
     normSuggestEnabled: null,
     normSnoozedUntil: null,

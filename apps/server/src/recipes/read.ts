@@ -13,6 +13,7 @@ interface RecipeRow {
   per100_fat_g: number | null;
   per100_carbs_g: number | null;
   serving_g: number | null;
+  is_drink: 0 | 1;
   last_logged_at: number | null;
   updated_at: number;
 }
@@ -63,6 +64,7 @@ function selectRecipes(db: Database, where: string, ...params: unknown[]) {
             carbsG: r.per100_carbs_g ?? 0,
           },
     servingG: r.serving_g,
+    isDrink: r.is_drink === 1,
     lastLoggedAt:
       r.last_logged_at === null
         ? null

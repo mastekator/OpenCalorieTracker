@@ -17,6 +17,8 @@ const own: Drink[] = [
     fatG: 3.2,
     carbsG: 5,
     countsWater: true,
+    photoId: null,
+    defaultMl: null,
     deleted: false,
   },
   {
@@ -28,6 +30,8 @@ const own: Drink[] = [
     fatG: 0,
     carbsG: 3.6,
     countsWater: false,
+    photoId: null,
+    defaultMl: null,
     deleted: false,
   },
 ];

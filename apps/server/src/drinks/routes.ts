@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { Hono } from 'hono';
 import {
   addDays,
@@ -16,6 +17,7 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -28,6 +30,8 @@ export interface DrinkRow {
   fat_g: number;
   carbs_g: number;
   counts_water: 0 | 1;
+  photo_id: string | null;
+  default_ml: number | null;
   deleted: 0 | 1;
 }
 
@@ -56,6 +60,8 @@ export const toDrink = (r: DrinkRow): Drink => ({
   fatG: r.fat_g,
   carbsG: r.carbs_g,
   countsWater: r.counts_water === 1,
+  photoId: r.photo_id,
+  defaultMl: r.default_ml,
   deleted: r.deleted === 1,
 });
 
@@ -110,7 +116,7 @@ const drinkCols = (d: DrinkInput) =>
   ] as const;
 
 /** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
-export function drinkRoutes({ db }: AppDeps) {
+export function drinkRoutes({ config, db }: AppDeps) {
   const findDrink = (userId: number, id: string) =>
     db
       .prepare('SELECT * FROM drinks WHERE id = ? AND user_id = ?')
@@ -121,6 +127,18 @@ export function drinkRoutes({ db }: AppDeps) {
         'SELECT * FROM drink_entries WHERE user_id = ? AND client_id = ?',
       )
       .get(userId, clientId) as EntryRow | undefined;
+
+  /** A photo to attach: the user's upload (404) not owned by anything but this drink (409), as for meals. */
+  const checkPhoto = (
+    userId: number,
+    photoId: string,
+    drinkId: number | null,
+  ) => {
+    const preview = photoPath(config.dataDir, userId, photoId, 'preview');
+    if (!preview || !existsSync(preview)) throw new ApiError(404, 'not_found');
+    if (photoTaken(db, photoId, null, drinkId))
+      throw new ApiError(409, 'photo_in_use');
+  };
 
   /**
    * The snapshot of a drink by key. An own drink, deleted too, takes the client's `snapshot`
@@ -134,6 +152,14 @@ export function drinkRoutes({ db }: AppDeps) {
   ): DrinkSnapshot => {
     const builtin = BUILTIN_DRINKS.find((d) => d.key === key);
     if (builtin) return entryFrom(builtin, ml);
+    // The recipe is not read: a recipe deleted while the entry was queued keeps the entry (ADR-0046 §3).
+    if (key.startsWith('recipe:')) {
+      if (!snapshot)
+        throw new ApiError(400, 'validation_failed', [
+          { path: ['snapshot'], code: 'custom' },
+        ]);
+      return { ...snapshot, ml };
+    }
     const own = findDrink(userId, key.slice('custom:'.length));
     if (!own) throw new ApiError(404, 'not_found');
     if (snapshot) return { ...snapshot, ml };
@@ -156,17 +182,23 @@ export function drinkRoutes({ db }: AppDeps) {
   return new Hono<AuthEnv>()
     .post('/drinks', requireUser, validate('json', drinkInputSchema), (c) => {
       const userId = c.var.user.id;
+      const input = c.req.valid('json');
+      const photoId = input.photoId ?? null;
+      if (photoId) checkPhoto(userId, photoId, null);
       const now = Date.now();
       const id = db.transaction(
         () =>
           db
             .prepare(
               `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
-                 counts_water, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 counts_water, photo_id, default_ml, rev, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               userId,
-              ...drinkCols(c.req.valid('json')),
+              ...drinkCols(input),
+              photoId,
+              input.defaultMl ?? null,
               bumpRev(db, userId),
               now,
               now,
@@ -178,27 +210,41 @@ export function drinkRoutes({ db }: AppDeps) {
       '/drinks/:id',
       requireUser,
       validate('json', drinkInputSchema),
-      (c) => {
+      async (c) => {
         const userId = c.var.user.id;
         const drink = findDrink(userId, c.req.param('id'));
         if (!drink || drink.deleted) throw new ApiError(404, 'not_found');
+        const input = c.req.valid('json');
+        // Omitted (older clients) keeps the stored value; photoId null removes the photo.
+        const photoId =
+          input.photoId === undefined ? drink.photo_id : input.photoId;
+        if (photoId && photoId !== drink.photo_id)
+          checkPhoto(userId, photoId, drink.id);
         db.transaction(() =>
           db
             .prepare(
               `UPDATE drinks SET name = ?, illustration = ?, kcal = ?, protein_g = ?, fat_g = ?,
-               carbs_g = ?, counts_water = ?, rev = ?, updated_at = ? WHERE id = ?`,
+               carbs_g = ?, counts_water = ?, photo_id = ?, default_ml = ?, rev = ?, updated_at = ?
+               WHERE id = ?`,
             )
             .run(
-              ...drinkCols(c.req.valid('json')),
+              ...drinkCols(input),
+              photoId,
+              input.defaultMl === undefined
+                ? drink.default_ml
+                : input.defaultMl,
               bumpRev(db, userId),
               Date.now(),
               drink.id,
             ),
         )();
+        // Database first, then files (as sweepPhotos).
+        if (drink.photo_id && drink.photo_id !== photoId)
+          await removePhoto(config.dataDir, userId, drink.photo_id);
         return c.json(toDrink(findDrink(userId, String(drink.id))!));
       },
     )
-    .delete('/drinks/:id', requireUser, (c) => {
+    .delete('/drinks/:id', requireUser, async (c) => {
       const userId = c.var.user.id;
       const drink = findDrink(userId, c.req.param('id'));
       if (!drink) throw new ApiError(404, 'not_found');
@@ -207,10 +253,12 @@ export function drinkRoutes({ db }: AppDeps) {
         db.transaction(() =>
           db
             .prepare(
-              'UPDATE drinks SET deleted = 1, rev = ?, updated_at = ? WHERE id = ?',
+              'UPDATE drinks SET deleted = 1, photo_id = NULL, rev = ?, updated_at = ? WHERE id = ?',
             )
             .run(bumpRev(db, userId), Date.now(), drink.id),
         )();
+      if (drink.photo_id)
+        await removePhoto(config.dataDir, userId, drink.photo_id);
       return c.body(null, 204);
     })
     .put(

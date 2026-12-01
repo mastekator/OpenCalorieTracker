@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { addDays, type Drink, type DrinkEntry } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
+import { photoPath } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
 import { setCookie, testApp } from '../test/app.js';
 
@@ -65,7 +68,25 @@ async function setup() {
   };
   const syncRev = () =>
     t.db.prepare('SELECT sync_rev FROM users WHERE id = 1').pluck().get();
-  return { ...t, call, log, addUser, syncRev };
+  const upload = async (as = cookie) => {
+    const img = await sharp({
+      create: { width: 64, height: 48, channels: 3, background: '#a52' },
+    })
+      .jpeg()
+      .toBuffer();
+    const res = await t.app.request('/api/photos', {
+      method: 'POST',
+      headers: { 'content-type': 'image/jpeg', cookie: as },
+      body: new Uint8Array(img),
+    });
+    return ((await res.json()) as { photoId: string }).photoId;
+  };
+  /** Both files of the admin's photo exist. */
+  const stored = (photoId: string) =>
+    (['full', 'preview'] as const).every((s) =>
+      existsSync(photoPath(t.config.dataDir, 1, photoId, s)!),
+    );
+  return { ...t, call, log, addUser, syncRev, upload, stored };
 }
 
 describe('/api/drinks', () => {
@@ -74,7 +95,13 @@ describe('/api/drinks', () => {
     const res = await t.call('POST', '/drinks', LATTE);
     expect(res.status).toBe(201);
     const drink = (await res.json()) as Drink;
-    expect(drink).toEqual({ id: drink.id, ...LATTE, deleted: false });
+    expect(drink).toEqual({
+      id: drink.id,
+      ...LATTE,
+      photoId: null,
+      defaultMl: null,
+      deleted: false,
+    });
 
     const edited = await t.call('PATCH', `/drinks/${drink.id}`, {
       ...LATTE,
@@ -89,6 +116,92 @@ describe('/api/drinks', () => {
     expect((await t.call('PATCH', `/drinks/${drink.id}`, LATTE)).status).toBe(
       404,
     );
+  });
+
+  it('keeps a photo and a default volume; replacing, removing and deleting drop the files', async () => {
+    const t = await setup();
+    const first = await t.upload();
+    const res = await t.call('POST', '/drinks', {
+      ...LATTE,
+      photoId: first,
+      defaultMl: 330,
+    });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as Drink;
+    // An older client's edit without the new fields keeps them.
+    expect(
+      await (await t.call('PATCH', `/drinks/${id}`, LATTE)).json(),
+    ).toMatchObject({
+      photoId: first,
+      defaultMl: 330,
+    });
+
+    const second = await t.upload();
+    const replaced = await t.call('PATCH', `/drinks/${id}`, {
+      ...LATTE,
+      photoId: second,
+      defaultMl: null,
+    });
+    expect(await replaced.json()).toMatchObject({
+      photoId: second,
+      defaultMl: null,
+    });
+    expect([t.stored(first), t.stored(second)]).toEqual([false, true]);
+
+    const removed = await t.call('PATCH', `/drinks/${id}`, {
+      ...LATTE,
+      photoId: null,
+    });
+    expect(await removed.json()).toMatchObject({ photoId: null });
+    expect(t.stored(second)).toBe(false);
+
+    const third = await t.upload();
+    await t.call('PATCH', `/drinks/${id}`, { ...LATTE, photoId: third });
+    expect((await t.call('DELETE', `/drinks/${id}`)).status).toBe(204);
+    expect(t.stored(third)).toBe(false);
+    expect(
+      t.db.prepare('SELECT photo_id FROM drinks WHERE id = ?').pluck().get(id),
+    ).toBeNull();
+  });
+
+  it("refuses a missing, another user's or a taken photo", async () => {
+    const t = await setup();
+    const other = await t.addUser('other@example.com');
+    const theirs = await t.upload(other.cookie);
+    for (const photoId of ['x'.repeat(22), theirs, '../etc'])
+      expect(
+        (await t.call('POST', '/drinks', { ...LATTE, photoId })).status,
+      ).toBe(404);
+
+    const photoId = await t.upload();
+    const { id } = (await (
+      await t.call('POST', '/drinks', { ...LATTE, photoId })
+    ).json()) as Drink;
+    const taken = await t.call('POST', '/drinks', { ...LATTE, photoId });
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toEqual({ error: { code: 'photo_in_use' } });
+    // Its own photo is not "taken" by itself.
+    expect(
+      (await t.call('PATCH', `/drinks/${id}`, { ...LATTE, photoId })).status,
+    ).toBe(200);
+    // Nor can a recipe take a drink's photo; the same recipe without it is fine.
+    const recipe = {
+      name: 'Tea',
+      cookedG: null,
+      servings: null,
+      note: null,
+      ingredients: [],
+      steps: [],
+      per100: { kcal: 1 },
+      servingG: null,
+    };
+    expect(
+      (await t.call('POST', '/recipes', { ...recipe, photoId })).status,
+    ).toBe(400);
+    expect(
+      (await t.call('POST', '/recipes', { ...recipe, photoId: null })).status,
+    ).toBe(201);
+    expect(t.stored(photoId)).toBe(true);
   });
 
   it("hides another user's drinks", async () => {
@@ -207,6 +320,23 @@ describe('/api/drink-entries', () => {
     ).json()) as Drink;
     for (const key of [`custom:${id}`, 'custom:999'])
       expect((await t.log({ drinkKey: key, snapshot: SNAP })).status).toBe(404);
+  });
+
+  it('needs a snapshot for a recipe key and never reads the recipe (ADR-0046 §3)', async () => {
+    const t = await setup();
+    const bare = await t.log({ drinkKey: 'recipe:5' });
+    expect(bare.status).toBe(400);
+    expect(await bare.json()).toMatchObject({
+      error: { code: 'validation_failed' },
+    });
+    // Recipe 5 does not exist (deleted while the entry was queued): the snapshot stays.
+    const res = await t.log({ drinkKey: 'recipe:5', snapshot: SNAP });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({
+      drinkKey: 'recipe:5',
+      ...SNAP,
+      ml: 250,
+    });
   });
 
   it('stores a photo snapshot as sent', async () => {

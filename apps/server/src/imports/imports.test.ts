@@ -169,9 +169,43 @@ describe('POST /api/imports (ADR-0026 §5)', () => {
     });
   });
 
-  it('answers an OCT file with its preview at once', async () => {
+  it('answers an OCT file with its preview at once, drinks with a photo and a recipe key aside', async () => {
     const t = await setup();
-    const res = await t.upload('oct', octFile());
+    // Drinks are not imported (ADR-0046 §6); their new fields must not break the meals.
+    const file = {
+      ...(JSON.parse(octFile()) as object),
+      drinks: [
+        {
+          key: 'custom:3',
+          name: 'Kvass',
+          illustration: 'drinks',
+          kcal: 27,
+          proteinG: 0.2,
+          fatG: 0,
+          carbsG: 5.2,
+          countsWater: true,
+          defaultMl: 330,
+          photo: 'photos/abc.jpg',
+        },
+      ],
+      drinkEntries: [
+        {
+          clientId: 'd',
+          date: '2026-11-20',
+          takenAt: '2026-11-20T06:00:00.000Z',
+          drinkKey: 'recipe:7',
+          name: 'Lemonade',
+          illustration: 'drinks',
+          ml: 250,
+          countsWater: true,
+          kcal: 100,
+          proteinG: 0,
+          fatG: 0,
+          carbsG: 25,
+        },
+      ],
+    };
+    const res = await t.upload('oct', JSON.stringify(file));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       period: { from: '2026-11-20', to: '2026-11-20' },
