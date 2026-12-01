@@ -18,6 +18,7 @@ import {
   type Meal,
   type MealPatch,
   type MeResponse,
+  readyLeftG,
 } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb, type Op } from '../../data/db';
@@ -618,6 +619,50 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       fatG: 0,
       carbsG: 0,
     });
+  });
+
+  it('a serving from a ready dish keeps its link on save: «Left» follows the new grams (OCT-669)', async () => {
+    const base = onYesterday();
+    const meal = saved({
+      ...base,
+      items: [
+        {
+          ...base.items[0]!,
+          source: 'recipe',
+          recipeId: 3,
+          readyDishId: 1,
+        },
+      ],
+    });
+    const dish = { id: 1, initialG: 1000, adjustG: 0 };
+    setup(meal);
+    // Offline: the local copy keeps the edit, as the leftovers count it before any reply.
+    const online = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const res = await online(url, init);
+      if (init?.method === 'PATCH') throw new TypeError('offline');
+      return res;
+    });
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Weight of Buckwheat' }),
+      {
+        target: { value: '300' },
+      },
+    );
+    await act(async () => fireEvent.click(button('Save')));
+    await waitFor(() =>
+      expect(sent).toMatchObject([{ method: 'PATCH', url: '/api/meals/5' }]),
+    );
+    expect((sent[0]!.body as MealPatch).items?.[0]).toMatchObject({
+      grams: 300,
+      source: 'recipe',
+      recipeId: 3,
+      readyDishId: 1,
+    });
+    const db = await openUserDb(9);
+    const stored = (await db.get('meals', meal.clientId))!;
+    db.close();
+    expect(readyLeftG(dish, stored.items)).toBe(700);
   });
 
   it('a refused photo has its own text', async () => {

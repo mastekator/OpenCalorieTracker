@@ -32,6 +32,8 @@ export const inputItem = (i: MealItem): MealItemInput =>
           i.confidence !== null && { confidence: i.confidence }),
         ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
         ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
+        ...(i.source === 'recipe' &&
+          i.readyDishId && { readyDishId: i.readyDishId }),
         ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
         ...(i.barcode && { barcode: i.barcode }),
         ...(i.illustrationManual &&
@@ -41,9 +43,13 @@ export const inputItem = (i: MealItem): MealItemInput =>
 /**
  * A copied dish: a snapshot without AI fields. An AI dish becomes `history`, or the server
  * would credit the copy to the current model and set `recognized` (ADR-0044 §2).
+ * A copy does not take from the ready dish's leftovers: no `readyDishId` (OCT-669).
  */
 export function copyItem(i: MealItem): MealItemInput {
-  const item = inputItem(i);
+  const input = inputItem(i);
+  if (input.source === 'quick') return input;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { readyDishId, ...item } = input;
   if (item.source !== 'ai') return item;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { confidence, aiGrams, ...rest } = item;
