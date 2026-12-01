@@ -168,6 +168,8 @@ function StoryWater() {
       onEdit={() => {}}
       onAdd={() => {}}
       onOpenDay={() => {}}
+      onFavorite={() => {}}
+      favoritesFull={false}
       drinks={useRow()}
     />
   );

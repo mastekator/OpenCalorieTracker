@@ -44,6 +44,8 @@ const show = (n: number, locale: string) =>
 type Props = {
   /** Set: «Drink» with its values and «Delete drink»; none: a new one. */
   drink?: Drink;
+  /** A new drink prefilled, as from a photo drink (OCT-595 AC-3.3). */
+  draft?: Pick<DrinkInput, 'name'> & Partial<DrinkInput>;
   online: boolean;
   /** Resolves when saved; a rejection keeps the sheet open with an error. */
   onSave: (input: DrinkInput) => Promise<unknown>;
@@ -54,18 +56,20 @@ type Props = {
 /** OCT-147 3.4–3.5: the user's own drink, per 100 ml. The screen mounts it while open. */
 export function CustomDrinkSheet({
   drink,
+  draft,
   online,
   onSave,
   onDelete,
   onClose,
 }: Props) {
   const { t, locale, num } = useT();
+  const from = drink ?? draft;
   const [text, setText] = useState<Record<Fields, string>>({
-    name: drink?.name ?? '',
-    kcal: show(drink?.kcal ?? 0, locale),
-    proteinG: show(drink?.proteinG ?? 0, locale),
-    fatG: show(drink?.fatG ?? 0, locale),
-    carbsG: show(drink?.carbsG ?? 0, locale),
+    name: from?.name ?? '',
+    kcal: show(from?.kcal ?? 0, locale),
+    proteinG: show(from?.proteinG ?? 0, locale),
+    fatG: show(from?.fatG ?? 0, locale),
+    carbsG: show(from?.carbsG ?? 0, locale),
   });
   // null: follows the name, as a dish's picture (OCT-33).
   const [picked, setPicked] = useState<IllustrationId | null>(

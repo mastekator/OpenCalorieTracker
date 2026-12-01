@@ -99,6 +99,8 @@ function serve({ offline = false } = {}) {
       );
     if (path.startsWith('/api/drink-entries/'))
       return new Response(null, { status: 204 });
+    if (path === '/api/account/settings' && init?.method === 'PATCH')
+      return new Response(null, { status: 204 });
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal('fetch', fetch);
@@ -183,7 +185,7 @@ describe('Water on Today (OCT-147)', () => {
     // No entry yet: the hint.
     expect(
       await screen.findByText(
-        'Tap a drink to log 250 ml. Hold to choose the amount.',
+        'Tap a drink to log it. Hold to choose the amount or add it to favorites.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Tea, add 250\sml$/ }));
@@ -361,6 +363,153 @@ describe('Water on Today (OCT-147)', () => {
     const settings = (await db.get('kv', 'settings')) as AccountSettings;
     db.close();
     expect(settings.hiddenDrinks).toEqual(['tea']);
+  });
+
+  it('«Add to favorites» lifts a drink after water in the order starred; «Remove» puts it back (OCT-638)', async () => {
+    const fetch = serve();
+    await seed(true);
+    renderToday();
+    const star = async (name: string, item: string) => {
+      fireEvent.contextMenu(
+        await screen.findByRole('button', { name: new RegExp(`^${name},`) }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: item }));
+    };
+    const start = (await screen.findAllByRole('button', { name: /, add/ }))
+      .length;
+    expect(row()[1]).not.toBe('Juice');
+
+    await star('Juice', 'Add to favorites');
+    await screen.findByRole('button', { name: /^Juice, favorite, add/ });
+    expect(row().slice(0, 2)).toEqual(['Water', 'Juice']);
+    await star('Tea', 'Add to favorites');
+    await screen.findByRole('button', { name: /^Tea, favorite, add/ });
+    expect(row().slice(0, 3)).toEqual(['Water', 'Juice', 'Tea']);
+
+    await star('Juice', 'Remove from favorites');
+    await waitFor(() => expect(row().slice(0, 2)).toEqual(['Water', 'Tea']));
+    expect(screen.getAllByRole('button', { name: /, add/ })).toHaveLength(
+      start,
+    );
+    const db = await openUserDb(USER.id);
+    const settings = (await db.get('kv', 'settings')) as AccountSettings;
+    db.close();
+    expect(settings.favoriteDrinks).toEqual(['tea']);
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls
+          .filter(([path]) => path === '/api/account/settings')
+          .map(([, init]) => JSON.parse(init!.body as string).favoriteDrinks)
+          .at(-1),
+      ).toEqual(['tea']),
+    );
+
+    // Water stays first: it has no star item.
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^Water, add/ }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
+    ).toBeNull();
+  });
+
+  it('20 favourites: «Add to favorites» is gone, «Remove» stays (OCT-638)', async () => {
+    serve();
+    await seed(true);
+    const db = await openUserDb(USER.id);
+    const keys = [
+      'tea',
+      ...Array.from({ length: 19 }, (_, i) => `custom:${i + 1}`),
+    ];
+    await db.put(
+      'kv',
+      {
+        units: 'metric',
+        locale: 'en',
+        waterEnabled: true,
+        favoriteDrinks: keys,
+      } as AccountSettings,
+      'settings',
+    );
+    db.close();
+    renderToday();
+    fireEvent.contextMenu(
+      await screen.findByRole('button', { name: /^Juice, add/ }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: 'Add to favorites' }),
+    ).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.contextMenu(
+      screen.getByRole('button', { name: /^Tea, favorite/ }),
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Remove from favorites' }),
+    ).toBeTruthy();
+  });
+
+  it('a photo drink 3 times: «Save to my drinks?»; closing is kept per name, «Save» opens the drink form (OCT-638)', async () => {
+    serve();
+    const photo = (n: number, name: string, date = TODAY) =>
+      entry({
+        clientId: `00000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
+        date,
+        takenAt: `${date}T0${n % 10}:00:00.000Z`,
+        drinkKey: null,
+        name,
+        illustration: 'drinks',
+        ml: 300,
+        countsWater: true,
+        kcal: 180,
+        proteinG: 6,
+        fatG: 9,
+        carbsG: 18,
+      });
+    await seed(true, [
+      photo(1, 'Flat white', '2026-11-01'),
+      photo(2, 'Flat white', '2026-11-05'),
+      photo(3, 'Flat white'),
+      photo(4, 'Coconut latte', '2026-11-02'),
+      photo(5, 'Coconut latte', '2026-11-10'),
+      photo(6, 'Coconut latte'),
+      photo(7, 'Mint tea'),
+      photo(8, 'Mint tea'),
+    ]);
+    renderToday();
+    const tip = () =>
+      screen.queryByText('Save to my drinks?')?.closest('.banner') as
+        HTMLElement | null | undefined;
+    await waitFor(() => expect(tip()).toBeTruthy());
+    const first = tip()!.textContent!.includes('Flat white')
+      ? 'Flat white'
+      : 'Coconut latte';
+    const second = first === 'Flat white' ? 'Coconut latte' : 'Flat white';
+    fireEvent.click(within(tip()!).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(tip()?.textContent).toContain(second));
+
+    // Closed for good: a new render shows the second name, never the first.
+    cleanup();
+    renderToday();
+    await waitFor(() => expect(tip()?.textContent).toContain(second));
+    expect(tip()!.textContent).not.toContain(first);
+
+    fireEvent.click(within(tip()!).getByRole('button', { name: 'Save' }));
+    expect(
+      ((await screen.findByLabelText('Name')) as HTMLInputElement).value,
+    ).toBe(second);
+    // 180 kcal in 300 ml: 60 per 100 ml.
+    expect((screen.getByLabelText(/^Calories/) as HTMLInputElement).value).toBe(
+      '60',
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+
+    // Mint tea twice only; with both others closed there is no tip.
+    fireEvent.click(within(tip()!).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(tip()).toBeFalsy());
+    for (const n of [first, second])
+      localStorage.removeItem(`oct.drinkHint.${n.toLowerCase()}`);
   });
 
   it('«Edit drink» opens an own drink with its values; saving renames the tile', async () => {
@@ -603,6 +752,8 @@ describe('WaterCard', () => {
     onEdit: () => {},
     onAdd: () => {},
     onOpenDay: () => {},
+    onFavorite: () => {},
+    favoritesFull: false,
   };
   const level = () =>
     screen.getByTestId('water-level').getAttribute('style') ?? '';
