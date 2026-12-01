@@ -119,7 +119,7 @@ export function DishRow({
   const pencil = (
     <button
       type="button"
-      className="dish-row__edit"
+      className={`dish-row__edit${quick ? ' dish-row__edit--inline' : ''}`}
       aria-label={t('edit.edit', { dish: name })}
       onClick={onEdit}
     >
@@ -133,7 +133,15 @@ export function DishRow({
         {...bind}
       >
         <div
-          className={`dish-row${dish.illustration ? ' dish-row--illo' : ''}${mark ? ' dish-row--marked' : ''}`}
+          className={`dish-row${dish.illustration ? ' dish-row--illo' : ''}${mark ? ' dish-row--marked' : ''}${quick ? ' dish-row--quick' : ''}`}
+          // Quick: the whole row opens the form; its own buttons keep their action, the pencil is the keyboard path.
+          onClick={
+            quick
+              ? (event) => {
+                  if (!(event.target as Element).closest('button')) onEdit();
+                }
+              : undefined
+          }
         >
           {dish.illustration &&
             (onIllustration ? (
@@ -218,6 +226,7 @@ export function DishRow({
                 c: num(dish.carbsG),
               })}
             </span>
+            {quick && pencil}
           </div>
           {!quick && (
             <div className="dish-row__weight">
@@ -316,12 +325,6 @@ export function DishRow({
                     )
                   ))}
               </div>
-              {pencil}
-            </div>
-          )}
-          {quick && (
-            <div className="dish-row__weight">
-              <span className="dish-row__weight-main" />
               {pencil}
             </div>
           )}
