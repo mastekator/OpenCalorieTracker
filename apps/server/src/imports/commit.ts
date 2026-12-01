@@ -7,6 +7,7 @@ import {
 } from '@oct/shared';
 import { bumpRev } from '../sync/rev.js';
 import { csvRecords, readOct, type Draft } from './draft.js';
+import { quickDish } from './rules.js';
 
 /** Dishes per transaction (ADR-0026 §5); the event loop gets a turn between batches. */
 export const COMMIT_BATCH = 500;
@@ -42,13 +43,20 @@ export async function draftMeals(
   tzOffsetMin: number,
 ): Promise<ImportMeal[]> {
   if (draft.source === 'oct')
-    return (await readOct(path)).meals.map((m) => ({
-      localDate: m.localDate,
-      eatenAt: Date.parse(m.eatenAt),
-      tzOffsetMin: m.tzOffsetMin,
-      mealType: m.mealType,
-      dishes: m.dishes.map((d) => ({ ...d, quick: d.source === 'quick' })),
-    }));
+    return (await readOct(path)).meals
+      .map((m) => ({
+        localDate: m.localDate,
+        eatenAt: Date.parse(m.eatenAt),
+        tzOffsetMin: m.tzOffsetMin,
+        mealType: m.mealType,
+        // Same rule as the preview (octRows): a quick dish under 1 kcal is not written.
+        dishes: m.dishes.flatMap((d) => {
+          if (d.source !== 'quick') return [{ ...d, quick: false }];
+          const q = quickDish(d);
+          return q ? [{ ...q, quick: true }] : [];
+        }),
+      }))
+      .filter((m) => m.dishes.length > 0);
   const meals = new Map<string, ImportMeal>();
   for await (const { record: r } of (await csvRecords(path, draft, locale))
     .rows) {

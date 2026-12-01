@@ -46,6 +46,45 @@ const record = (row: string[], over: Partial<RowContext> = {}) =>
   toRecord(row, { ...ctx, ...over });
 
 describe('import rules (ADR-0026 §5)', () => {
+  it('keeps a quick row only as the meals API takes it back on an edit', () => {
+    const quick = (name: string, kcal: string, protein = '0') =>
+      record(
+        [
+          '2024-03-04',
+          '08:30',
+          'Lunch',
+          name,
+          '',
+          kcal,
+          protein,
+          '',
+          '',
+          'quick',
+        ],
+        {
+          sourceColumn: 9,
+        },
+      );
+    expect(quick('', '150.5')).toMatchObject({
+      quick: true,
+      kcal: 151,
+      name: '',
+    });
+    expect(quick('', '0')).toBe('kcal_out_of_range');
+    expect(quick('', '0.4')).toBe('kcal_out_of_range');
+    expect(quick('x'.repeat(70), '100')).toMatchObject({
+      quick: true,
+      name: 'x'.repeat(60),
+    });
+    expect(quick('', '100', '1500')).toMatchObject({
+      quick: true,
+      proteinG: 0,
+    });
+    expect(
+      record(['2024-03-04', '', '', 'Soup', '300', '200', '1500', '', '']),
+    ).toMatchObject({ proteinG: 0, kcal: 200 });
+  });
+
   it('reads a dish row', () => {
     expect(
       record([
