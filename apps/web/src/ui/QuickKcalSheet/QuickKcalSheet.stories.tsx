@@ -68,3 +68,9 @@ export const LateNight: Story = {
   args: { now: new Date(2026, 10, 29, 1, 15) },
   globals: { locale: 'ru' },
 };
+
+/** Inside a meal being edited (OCT-644): no meal type or day; the name typed in «Add dish manually» is the label. */
+export const InMeal: Story = {
+  args: { onSave: undefined, onAdd: fn(), label: 'Cafe dinner' },
+};
+export const InMealDark: Story = { ...InMeal, globals: dark };

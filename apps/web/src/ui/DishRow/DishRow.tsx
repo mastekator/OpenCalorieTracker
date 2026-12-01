@@ -113,6 +113,9 @@ export function DishRow({
           ? t('meal.kcal', { n: num(mark.kcal) }).replace(' ', '\u00a0') // «was 420 kcal» never splits
           : text.weight(mark.grams);
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
+  // Just kcal: no weight to change and nothing to edit here yet, only delete (ADR-0044 §1).
+  const quick = dish.source === 'quick';
+  const name = dish.name || t('quick.untitled');
   return (
     <>
       <div
@@ -143,14 +146,18 @@ export function DishRow({
               </span>
             ))}
           <div className="dish-row__head">
-            <button
-              type="button"
-              className="dish-row__name"
-              tabIndex={-1} // the pencil is the keyboard and screen reader path
-              onClick={onEdit}
-            >
-              {dish.name}
-            </button>
+            {quick ? (
+              <span className="dish-row__name">{name}</span>
+            ) : (
+              <button
+                type="button"
+                className="dish-row__name"
+                tabIndex={-1} // the pencil is the keyboard and screen reader path
+                onClick={onEdit}
+              >
+                {dish.name}
+              </button>
+            )}
             <span className="dish-row__kcal tabular-nums">
               {t('meal.kcal', { n: num(dish.kcal) })}
             </span>
@@ -206,111 +213,113 @@ export function DishRow({
               })}
             </span>
           </div>
-          <div className="dish-row__weight">
-            <div className="dish-row__weight-main">
-              {share && shareMode ? (
-                <div className="stepper__row">
-                  <button
-                    type="button"
-                    className="stepper__button"
-                    aria-label={t('edit.amount.less', { step })}
-                    disabled={share.amount.value <= STEP[shareMode]}
-                    {...press.bind(-1)}
-                  >
-                    <Minus aria-hidden="true" />
-                  </button>
-                  <span
-                    className="stepper__box dish-row__share tabular-nums"
-                    aria-live="polite"
-                  >
-                    {text.row(share.product, share.amount)}
-                  </span>
-                  <button
-                    type="button"
-                    className="stepper__button"
-                    aria-label={t('edit.amount.more', { step })}
-                    {...press.bind(1)}
-                  >
-                    <Plus aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <WeightStepper
-                  grams={dish.grams}
-                  units={units}
-                  unit={unit}
-                  label={t(
-                    unit === 'ml'
-                      ? 'edit.weight.label_ml'
-                      : 'edit.weight.label',
-                    { dish: dish.name },
-                  )}
-                  onChange={onGramsChange}
-                />
-              )}
-              {was && (
-                <p
-                  className={`dish-row__was${mark?.kind === 'changed' && mark.name !== dish.name ? ' dish-row__was--name' : ''}`}
-                >
-                  {t('edit.refine.mark.was', { what: was })}
-                </p>
-              )}
-              {edible &&
-                (edible.unlinked ? (
-                  <div className="dish-row__edible dish-row__edible--manual">
-                    <span>
-                      {t('edit.edible.manual', {
-                        gross: text.weight(edible.grossG),
-                        kind: edible.whole
-                          ? t('edit.edible.whole')
-                          : t(
-                              `edit.edible.gross_kind.${grossKind(edible.key)}`,
-                            ),
-                      })}
+          {!quick && (
+            <div className="dish-row__weight">
+              <div className="dish-row__weight-main">
+                {share && shareMode ? (
+                  <div className="stepper__row">
+                    <button
+                      type="button"
+                      className="stepper__button"
+                      aria-label={t('edit.amount.less', { step })}
+                      disabled={share.amount.value <= STEP[shareMode]}
+                      {...press.bind(-1)}
+                    >
+                      <Minus aria-hidden="true" />
+                    </button>
+                    <span
+                      className="stepper__box dish-row__share tabular-nums"
+                      aria-live="polite"
+                    >
+                      {text.row(share.product, share.amount)}
                     </span>
-                    {onRelink && (
-                      <button
-                        type="button"
-                        className="dish-row__relink"
-                        aria-label={t('edit.edible.relink_label', {
-                          dish: dish.name,
-                        })}
-                        onClick={onRelink}
-                      >
-                        {t('edit.edible.relink')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="stepper__button"
+                      aria-label={t('edit.amount.more', { step })}
+                      {...press.bind(1)}
+                    >
+                      <Plus aria-hidden="true" />
+                    </button>
                   </div>
                 ) : (
-                  // No «edible 0 g» while the dish has no grams yet.
-                  !!dish.grams && (
-                    <p className="dish-row__edible tabular-nums">
-                      {t('edit.edible.line', {
-                        gross: text.weight(edible.grossG),
-                        kind: edible.whole
-                          ? t('edit.edible.whole')
-                          : t(
-                              `edit.edible.gross_kind.${grossKind(edible.key)}`,
-                            ),
-                        net: text.weight(dish.grams),
-                        pct: num(edible.whole ? 100 : edible.pct),
-                        source: t(
-                          `edit.edible.source.${edible.chosen ? 'user' : edible.source}`,
-                        ),
-                      })}
-                    </p>
-                  )
-                ))}
+                  <WeightStepper
+                    grams={dish.grams}
+                    units={units}
+                    unit={unit}
+                    label={t(
+                      unit === 'ml'
+                        ? 'edit.weight.label_ml'
+                        : 'edit.weight.label',
+                      { dish: dish.name },
+                    )}
+                    onChange={onGramsChange}
+                  />
+                )}
+                {was && (
+                  <p
+                    className={`dish-row__was${mark?.kind === 'changed' && mark.name !== dish.name ? ' dish-row__was--name' : ''}`}
+                  >
+                    {t('edit.refine.mark.was', { what: was })}
+                  </p>
+                )}
+                {edible &&
+                  (edible.unlinked ? (
+                    <div className="dish-row__edible dish-row__edible--manual">
+                      <span>
+                        {t('edit.edible.manual', {
+                          gross: text.weight(edible.grossG),
+                          kind: edible.whole
+                            ? t('edit.edible.whole')
+                            : t(
+                                `edit.edible.gross_kind.${grossKind(edible.key)}`,
+                              ),
+                        })}
+                      </span>
+                      {onRelink && (
+                        <button
+                          type="button"
+                          className="dish-row__relink"
+                          aria-label={t('edit.edible.relink_label', {
+                            dish: dish.name,
+                          })}
+                          onClick={onRelink}
+                        >
+                          {t('edit.edible.relink')}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    // No «edible 0 g» while the dish has no grams yet.
+                    !!dish.grams && (
+                      <p className="dish-row__edible tabular-nums">
+                        {t('edit.edible.line', {
+                          gross: text.weight(edible.grossG),
+                          kind: edible.whole
+                            ? t('edit.edible.whole')
+                            : t(
+                                `edit.edible.gross_kind.${grossKind(edible.key)}`,
+                              ),
+                          net: text.weight(dish.grams),
+                          pct: num(edible.whole ? 100 : edible.pct),
+                          source: t(
+                            `edit.edible.source.${edible.chosen ? 'user' : edible.source}`,
+                          ),
+                        })}
+                      </p>
+                    )
+                  ))}
+              </div>
+              <button
+                type="button"
+                className="dish-row__edit"
+                aria-label={t('edit.edit', { dish: dish.name })}
+                onClick={onEdit}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              className="dish-row__edit"
-              aria-label={t('edit.edit', { dish: dish.name })}
-              onClick={onEdit}
-            >
-              <Pencil aria-hidden="true" />
-            </button>
-          </div>
+          )}
         </div>
         {onDelete && (
           // Always in the DOM: the screen reader's «Delete» and the keyboard reach it without a swipe.
@@ -318,7 +327,7 @@ export function DishRow({
             ref={remove}
             type="button"
             className="dish-row__delete"
-            aria-label={t('edit.delete_dish', { dish: dish.name })}
+            aria-label={t('edit.delete_dish', { dish: name })}
             onClick={confirm}
           >
             <Trash2 aria-hidden="true" />

@@ -170,6 +170,22 @@ export const LongName: Story = {
   },
   globals: { viewport: { value: 'iphoneSE' } },
 };
+/** Just kcal: no weight, no edit, only delete (OCT-644). */
+const dinner = {
+  name: 'Cafe dinner',
+  grams: null,
+  kcal: 850,
+  proteinG: 30,
+  fatG: 40,
+  carbsG: 90,
+  source: 'quick' as const,
+};
+export const Quick: Story = { args: { dish: dinner } };
+export const QuickDark: Story = { ...Quick, globals: { theme: 'dark' } };
+/** No label: «Quick entry». */
+export const QuickUntitled: Story = {
+  args: { dish: { ...dinner, name: '' } },
+};
 export const Dark: Story = { globals: { theme: 'dark' } };
 export const ErrorDark: Story = { ...WeightError, globals: { theme: 'dark' } };
 export const Russian: Story = {

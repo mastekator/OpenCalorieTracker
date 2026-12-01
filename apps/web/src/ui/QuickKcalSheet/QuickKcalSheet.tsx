@@ -37,11 +37,16 @@ export type QuickEntry = {
 };
 
 type Props = {
-  onSave: (entry: QuickEntry) => void;
   onClose: () => void;
   /** When the sheet opened; picks the meal type and the late-night day choice. */
   now?: Date;
-};
+  /** Starting label, e.g. the name typed in «Add dish manually». */
+  label?: string;
+} & (
+  | { onSave: (entry: QuickEntry) => void; onAdd?: never }
+  /** Inside a meal being edited (AC-2.7): its type and day are the meal's, the sheet asks neither. */
+  | { onAdd: (item: QuickItemInput) => void; onSave?: never }
+);
 
 // Only digits and one separator can be typed.
 const typed = (s: string) => s.replace(/[^\d.,]/g, '');
@@ -49,7 +54,13 @@ const typed = (s: string) => s.replace(/[^\d.,]/g, '');
 const read = (s: string) => (s.trim() ? (parseDecimal(s.trim()) ?? NaN) : 0);
 
 /** «Just kcal» (OCT-592 §1–2, ADR-0044 §1): one quick dish, a meal type and a day. The screen mounts it while open. */
-export function QuickKcalSheet({ onSave, onClose, now = new Date() }: Props) {
+export function QuickKcalSheet({
+  onSave,
+  onAdd,
+  onClose,
+  now = new Date(),
+  label: initialLabel = '',
+}: Props) {
   const { t, num } = useT();
   const formId = useId();
   const errorId = useId();
@@ -57,6 +68,7 @@ export function QuickKcalSheet({ onSave, onClose, now = new Date() }: Props) {
   const offset = -opened.getTimezoneOffset();
   // 00:00–03:59: a late snack may count toward yesterday (OCT-4).
   const late =
+    !onAdd &&
     entryDay(opened, offset, 'yesterday') !== entryDay(opened, offset, 'today');
   const [day, setDay] = useState<DayChoice>('yesterday');
   const [mealType, setMealType] = useState<MealType>(() =>
@@ -68,9 +80,9 @@ export function QuickKcalSheet({ onSave, onClose, now = new Date() }: Props) {
     fatG: '',
     carbsG: '',
   });
-  const [label, setLabel] = useState('');
+  const [label, setLabel] = useState(initialLabel.slice(0, MAX_LABEL));
   const [more, setMore] = useState(
-    () => localStorage.getItem(MORE_KEY) === '1',
+    () => !!initialLabel || localStorage.getItem(MORE_KEY) === '1',
   );
 
   const kcal = Math.round(read(kcalText));
@@ -107,11 +119,14 @@ export function QuickKcalSheet({ onSave, onClose, now = new Date() }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
-    onSave({
-      item: { source: 'quick', name: label.trim(), kcal, ...macros },
-      mealType,
-      day: late ? day : 'today',
-    });
+    const item = {
+      source: 'quick' as const,
+      name: label.trim(),
+      kcal,
+      ...macros,
+    };
+    if (onAdd) onAdd(item);
+    else onSave({ item, mealType, day: late ? day : 'today' });
   };
 
   return (
@@ -168,7 +183,7 @@ export function QuickKcalSheet({ onSave, onClose, now = new Date() }: Props) {
             </p>
           )
         )}
-        <MealTypeSegment value={mealType} onChange={setMealType} />
+        {!onAdd && <MealTypeSegment value={mealType} onChange={setMealType} />}
         {late && (
           <Segment
             label={t('edit.late.label')}

@@ -1403,6 +1403,7 @@ const ru: DeepPartial<typeof en> = {
   },
   quick: {
     title: 'Быстро добавить ккал',
+    untitled: 'Быстрая запись',
     kcal_label: 'Ккал',
     save: 'Сохранить',
     saved: 'Записано · {kcal}\u00a0ккал',
@@ -1523,6 +1524,8 @@ const ru: DeepPartial<typeof en> = {
     ok: 'Войти',
   },
   manual_dish: {
+    quick: 'Только ккал',
+    quick_hint: 'Без названия и граммов',
     barcode: {
       label: 'Штрихкод',
       ph: 'Цифры под штрихкодом',
