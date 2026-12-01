@@ -479,7 +479,10 @@ function useWater(today: string, units: Units) {
   const tiles = drinkRowOrder({
     entries,
     customDrinks: custom,
+    // The drink row with recipes and favourites comes with OCT-637/638.
+    recipeDrinks: [],
     hidden: settings.hiddenDrinks ?? [],
+    favorites: [],
     today,
   }).map((key): DrinkTileInfo => {
     const own = custom.find((d) => `custom:${d.id}` === key);

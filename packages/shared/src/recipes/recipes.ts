@@ -88,6 +88,8 @@ export const recipeInputSchema = z
       .nullable(),
     /** Grams in one serving of a recipe without ingredients; null: grams only. */
     servingG: z.number().min(1).max(5000).refine(oneDecimal).nullable(),
+    /** Shown in ml and logged as water (ADR-0046 §1); nothing else changes. Omitted: false on create, kept on edit. */
+    isDrink: z.boolean().optional(),
   })
   .superRefine((r, ctx) => {
     const issue = (path: (string | number)[]) =>
@@ -131,6 +133,8 @@ export interface Recipe {
   /** Set for a recipe without ingredients (ADR-0035). */
   per100: Nutrients | null;
   servingG: number | null;
+  /** Absent on recipes cached before v0.7. */
+  isDrink?: boolean;
   /** ISO time of the latest meal logged from this recipe; sorts the list. */
   lastLoggedAt: string | null;
   updatedAt: string;

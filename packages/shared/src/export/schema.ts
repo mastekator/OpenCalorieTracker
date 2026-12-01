@@ -116,10 +116,14 @@ export const octExportSchema = z.object({
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
   drinkEntries: z.array(octExportDrinkEntrySchema).optional(),
-  /** The user's own drinks, whole; `key` is what `drinkEntries[].drinkKey` holds. */
+  /** The user's own drinks, whole; `key` is what `drinkEntries[].drinkKey` holds. `recipe:<id>` keys point nowhere: recipes are not exported. */
   drinks: z
     .array(
-      drinkInputSchema.extend({ key: z.string().regex(/^custom:[1-9]\d*$/) }),
+      drinkInputSchema.extend({
+        key: z.string().regex(/^custom:[1-9]\d*$/),
+        /** Path in the ZIP, like a meal's; only with photos (ADR-0046 §6). */
+        photo: z.string().min(1).optional(),
+      }),
     )
     .optional(),
   /** Goal history, whole: the goal of day D is the latest `fromDate <= D`. */

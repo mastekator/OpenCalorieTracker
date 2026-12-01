@@ -330,6 +330,73 @@ describe('GET /api/export', () => {
     );
   });
 
+  it("exports an own drink's default volume and photo, and recipe keys of entries (ADR-0046 §6)", async () => {
+    const t = await setup();
+    const call = (path: string, body: unknown) =>
+      t.app.request(`/api${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: t.cookie },
+        body: JSON.stringify(body),
+      });
+    const photoId = await t.upload();
+    expect(
+      (
+        await call('/drinks', {
+          name: 'Kvass',
+          illustration: 'drinks',
+          kcal: 27,
+          proteinG: 0,
+          fatG: 0,
+          carbsG: 5,
+          countsWater: true,
+          photoId,
+          defaultMl: 330,
+        })
+      ).status,
+    ).toBe(201);
+    const snapshot = {
+      name: 'Lemonade',
+      illustration: 'drinks',
+      kcal: 100,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 25,
+      countsWater: true,
+    };
+    expect(
+      (
+        await call('/drink-entries', {
+          clientId: randomUUID(),
+          date: '2026-11-20',
+          takenAt: '2026-11-20T09:30:00.000Z',
+          ml: 250,
+          drinkKey: 'recipe:7',
+          snapshot,
+        })
+      ).status,
+    ).toBe(201);
+
+    const { body } = await t.download('/export?photos=1');
+    const file = octExportSchema.parse(
+      JSON.parse(await entry(body, 'oct-export.json')),
+    );
+    expect(file.drinks).toEqual([
+      expect.objectContaining({
+        name: 'Kvass',
+        defaultMl: 330,
+        photo: `photos/${photoId}.jpg`,
+      }),
+    ]);
+    expect(file.drinks![0]).not.toHaveProperty('photoId');
+    expect(file.drinkEntries!.map((e) => e.drinkKey)).toEqual(['recipe:7']);
+    expect(await unzip(body, '-t')).toContain(`photos/${photoId}.jpg`);
+
+    const plain = JSON.parse((await t.download('/export')).body.toString()) as {
+      drinks: object[];
+    };
+    expect(plain.drinks[0]).not.toHaveProperty('photo');
+  });
+
   it('counts photos always, adds them only when asked: the full one, else the preview', async () => {
     const t = await setup();
     const full = await t.upload();

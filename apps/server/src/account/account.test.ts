@@ -42,6 +42,7 @@ describe('PATCH /api/account/settings', () => {
       timeZone: null,
       waterEnabled: false,
       hiddenDrinks: [],
+      favoriteDrinks: [],
       streaksEnabled: null,
       normSuggestEnabled: null,
       normSnoozedUntil: null,
@@ -63,6 +64,7 @@ describe('PATCH /api/account/settings', () => {
       timeZone: null,
       waterEnabled: false,
       hiddenDrinks: [],
+      favoriteDrinks: [],
       streaksEnabled: null,
       normSuggestEnabled: null,
       normSnoozedUntil: null,
@@ -82,6 +84,25 @@ describe('PATCH /api/account/settings', () => {
     ).toMatchObject({ waterEnabled: true, hiddenDrinks: ['soda', 'kefir'] });
     expect((await patch({ hiddenDrinks: ['water'] })).status).toBe(400);
     expect((await patch({ hiddenDrinks: ['custom:1'] })).status).toBe(400);
+  });
+
+  it('saves drink row favourites in order: up to 20 valid keys, no water, no repeats (ADR-0046 §3)', async () => {
+    const { patch } = await setup();
+    const favoriteDrinks = ['recipe:3', 'kefir', 'custom:12'];
+    expect(await (await patch({ favoriteDrinks })).json()).toMatchObject({
+      favoriteDrinks,
+    });
+    for (const bad of [
+      ['water'],
+      ['tea', 'tea'],
+      ['custom:x'],
+      ['dish:1'],
+      Array.from({ length: 21 }, (_, i) => `custom:${i + 1}`),
+    ])
+      expect((await patch({ favoriteDrinks: bad })).status).toBe(400);
+    expect(await (await patch({ favoriteDrinks: [] })).json()).toMatchObject({
+      favoriteDrinks: [],
+    });
   });
 
   it('saves the norm suggestion switch and "Not now" with a new settingsRev', async () => {

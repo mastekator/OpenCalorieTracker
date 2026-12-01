@@ -544,6 +544,26 @@ describe('recipes', () => {
     ).toEqual([0, 0, 0, 0]);
   });
 
+  it('marks a drink recipe: false by default, kept when an older client omits it, synced (ADR-0046 §1)', async () => {
+    const t = await setup();
+    const plain = (await t.call('POST', '/recipes', input())).body as Recipe;
+    expect(plain.isDrink).toBe(false);
+    const drink = (
+      await t.call('POST', '/recipes', input({ name: 'Морс', isDrink: true }))
+    ).body as Recipe;
+    expect(drink.isDrink).toBe(true);
+    expect((await t.put(drink.id, input({ name: 'Морс' }))).body).toMatchObject(
+      { isDrink: true },
+    );
+    expect((await t.sync(0)).recipes?.map((r) => r.isDrink)).toEqual([
+      false,
+      true,
+    ]);
+    expect(
+      (await t.put(drink.id, input({ name: 'Морс', isDrink: false }))).body,
+    ).toMatchObject({ isDrink: false });
+  });
+
   it('syncs created, edited and deleted recipes by rev', async () => {
     const t = await setup();
     const first = await t.sync(0);
