@@ -25,7 +25,8 @@ export const recipeParseModelSchema = z.object({
       name: z.string(),
       /** Null: "to taste" or no amount in the text. */
       grams: z.number().nullable(),
-      per100: nutrientsSchema.nullable(),
+      /** Required even for water or salt (zeros): a nullable one let models skip it (OCT-670). */
+      per100: nutrientsSchema,
     }),
   ),
   steps: z.array(z.string()),
@@ -46,11 +47,13 @@ const inRange = (v: number | null, min: number, max: number) =>
  * The model's answer made a valid `RecipeInput` by code (ADR-0023 §8): totals come from per 100 g ×
  * grams, texts and counts are cut to the limits of `recipeInputSchema`. A row without grams gets 0 g,
  * a row with impossible values gets zeros or the limit; both go to `unsure`. Null when nothing usable
- * is left: no name or no ingredients.
+ * is left: no name, no ingredients, or rows with grams but not one valid per 100 g (OCT-670).
  */
 export function parsedDraft(m: RecipeParseModel): RecipeParseResponse | null {
   const name = m.name.trim().slice(0, 80);
   const unsure: number[] = [];
+  let weighed = 0;
+  let priced = 0;
   const ingredients = m.ingredients
     .map((row) => ({ ...row, name: row.name.trim().slice(0, 80) }))
     .filter((row) => row.name)
@@ -61,6 +64,10 @@ export function parsedDraft(m: RecipeParseModel): RecipeParseResponse | null {
         : 0;
       const per100 = validPer100(row.per100) ? row.per100 : ZERO;
       const n = fromPer100(per100, grams);
+      if (grams > 0) {
+        weighed++;
+        if (per100 !== ZERO) priced++;
+      }
       // Pure fat at 5000 g passes per 100 g but not the totals limits.
       const capped = n.kcal > 10000 || n.proteinG + n.fatG + n.carbsG > 1000;
       if (grams === 0 || per100 === ZERO || row.grams! > 5000 || capped)
@@ -76,6 +83,8 @@ export function parsedDraft(m: RecipeParseModel): RecipeParseResponse | null {
       };
     });
   if (!name || !ingredients.length) return null;
+  // Grams but not one usable per 100 g: a recipe of zeros reads as a bug, so it is a parse failure.
+  if (weighed && !priced) return null;
   return {
     draft: {
       name,

@@ -13,7 +13,11 @@ const parsed = {
       grams: 200,
       per100: { kcal: 350, proteinG: 12, fatG: 1.5, carbsG: 70 },
     },
-    { name: 'Salt', grams: null, per100: null },
+    {
+      name: 'Salt',
+      grams: null,
+      per100: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
+    },
   ],
   steps: ['Boil it.'],
 };
