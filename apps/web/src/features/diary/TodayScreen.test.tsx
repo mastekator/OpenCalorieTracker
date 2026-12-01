@@ -18,6 +18,7 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { ToastProvider } from '../../ui/Toast/Toast';
 import { TodayScreen } from './TodayScreen';
 import { UndoDeleteProvider } from './undoDelete';
 import { useToday } from './useToday';
@@ -94,9 +95,11 @@ function renderToday() {
           }}
         >
           <DataProvider user={USER}>
-            <UndoDeleteProvider>
-              <TodayScreen />
-            </UndoDeleteProvider>
+            <ToastProvider>
+              <UndoDeleteProvider>
+                <TodayScreen />
+              </UndoDeleteProvider>
+            </ToastProvider>
           </DataProvider>
         </SessionContext>
       </Router>
@@ -124,6 +127,49 @@ afterEach(async () => {
 });
 
 describe('TodayScreen', () => {
+  it('«Just kcal»: tile → 600 → Save is 3 taps; saved offline through the queue without AI, Undo removes it (OCT-592 §1)', async () => {
+    const fetch = serve(profile(null));
+    // Offline: every send fails at the network.
+    fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/sync'))
+        return Response.json({
+          rev: 1,
+          more: false,
+          meals: [],
+          deletedMealClientIds: [],
+          profile: profile(null),
+        });
+      throw new TypeError('Failed to fetch');
+    });
+    await seed();
+    renderToday();
+    fireEvent.click(await screen.findByRole('button', { name: 'Just kcal' }));
+    const kcal = await screen.findByRole('textbox', { name: 'Kcal' });
+    fireEvent.change(kcal, { target: { value: '600,4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Saved · 600 kcal')).toBeTruthy();
+    const db = await openUserDb(USER.id);
+    const [saved] = await db.getAll('meals');
+    expect(saved).toMatchObject({
+      localDate: '2026-11-14',
+      mealType: 'lunch',
+      items: [{ source: 'quick', kcal: 600, proteinG: 0, name: '' }],
+    });
+    // The queued POST went out (and failed offline); nothing asked the AI.
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/meals', expect.anything()),
+    );
+    expect(
+      fetch.mock.calls.filter(([path]) => String(path).includes('/ai')),
+    ).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await db.getAll('meals')).toEqual([]));
+    db.close();
+  });
+
   it('AI off on this device: a line under the date links to Settings → AI; on: no line (OCT-178 4.5)', async () => {
     serve(profile(null));
     await seed();

@@ -4,12 +4,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { Droplet, ImagePlus, Pencil, Utensils } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { Droplet, ImagePlus, Pencil, Utensils, Zap } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   addDays,
   BUILTIN_DRINKS,
   drinkRowOrder,
+  entryDay,
   remainingOf,
   sumDay,
   summarize,
@@ -21,6 +23,7 @@ import {
   type Meal,
   type Units,
   waterGoalOn,
+  uuid,
   waterOfDay,
 } from '@oct/shared';
 import { CopyDay, CopyDayButton } from '../meals/CopyDay';
@@ -40,20 +43,25 @@ import {
 } from '../../data/DataContext';
 import {
   createDrinkEntry,
+  createMeal,
   deleteDrinkEntry,
+  deleteMeal,
   deleteWeighing,
   patchSettings,
   putWeighing,
 } from '../../data/outbox';
 import { useDeviceAi } from '../../data/deviceAi';
 import { useT } from '../../i18n';
-import { Button } from '../../ui/Button/Button';
 import { DeviceAiOffNote } from '../../ui/DeviceAiOffNote/DeviceAiOffNote';
 import { List } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useToast } from '../../ui/Toast/Toast';
+import {
+  QuickKcalSheet,
+  type QuickEntry,
+} from '../../ui/QuickKcalSheet/QuickKcalSheet';
 import { useCapture } from '../meals/CaptureContext';
 import { DropZone } from '../meals/DropZone';
 import { saveProfile } from '../profile/ProfileScreen';
@@ -114,6 +122,8 @@ type ViewProps = {
   units?: Units;
   /** Opens «Copy day»; the button shows only with meals. */
   onCopyDay?: () => void;
+  /** Opens «Just kcal» (OCT-592 §1). */
+  onQuick?: () => void;
 };
 
 const DESKTOP = '(min-width: 1024px)';
@@ -150,6 +160,7 @@ export function TodayView({
   aiOff = false,
   units = 'metric',
   onCopyDay,
+  onQuick,
 }: ViewProps) {
   const { t, locale } = useT();
   const desktop = useDesktop();
@@ -253,14 +264,22 @@ export function TodayView({
         {aiOff && <DeviceAiOffNote href={AI_SETTINGS_PATH} />}
         {summary}
         <div className="today__capture">
-          <Button variant="tonal" onClick={capture.pick}>
+          <button type="button" className="today__tile" onClick={capture.pick}>
             <ImagePlus aria-hidden="true" />
             {t('capture.gallery')}
-          </Button>
-          <Button variant="tonal" onClick={capture.manual}>
+          </button>
+          <button
+            type="button"
+            className="today__tile"
+            onClick={capture.manual}
+          >
             <Pencil aria-hidden="true" />
             {t('capture.manual')}
-          </Button>
+          </button>
+          <button type="button" className="today__tile" onClick={onQuick}>
+            <Zap aria-hidden="true" />
+            {t('capture.quick')}
+          </button>
         </div>
         {list}
       </div>
@@ -291,7 +310,7 @@ export function TodayScreen() {
   const norm = useNorm(today);
   const [, navigate] = useLocation();
   const db = useDb();
-  const { t } = useT();
+  const { t, num } = useT();
   const toast = useToast();
   const online = useOnline();
   const { user } = useSession();
@@ -302,10 +321,11 @@ export function TodayScreen() {
   const weighings = useWeighings();
   const [weighIn, setWeighIn] = useState(false);
   const [copyDay, setCopyDay] = useState(false);
+  const [quick, setQuick] = useState(false);
   const water = useWater(today, units);
   const burnDays = useBurnDays(today);
   // Read once: a reload or coming back later doesn't flash again.
-  const [highlight] = useState(
+  const [highlight, setHighlight] = useState(
     () => (history.state as TodayState | null)?.saved,
   );
   useEffect(() => {
@@ -321,12 +341,45 @@ export function TodayScreen() {
     ).remaining?.kcal;
 
   const meals = weekDrinks && weekMeals?.filter((m) => m.localDate === today);
+
+  // Through the outbox, so it works offline; no AI (ADR-0044 §1).
+  const saveQuick = ({ item, mealType, day }: QuickEntry) => {
+    const at = new Date();
+    const tzOffsetMin = -at.getTimezoneOffset();
+    const clientId = uuid();
+    // The toast must not land in the closing sheet.
+    flushSync(() => setQuick(false));
+    createMeal(db, {
+      clientId,
+      eatenAt: at.toISOString(),
+      tzOffsetMin,
+      localDate: entryDay(at, tzOffsetMin, day),
+      mealType,
+      loggedAt: at.toISOString(),
+      items: [item],
+    }).then(
+      () => {
+        setHighlight(clientId);
+        toast({
+          text: t('quick.saved', { kcal: num(item.kcal) }),
+          ms: 5000,
+          action: {
+            label: t('common.undo'),
+            onClick: () => void deleteMeal(db, clientId),
+          },
+        });
+      },
+      () => toast({ text: t('save.error') }),
+    );
+  };
+
   return (
     <>
       <TodayView
         today={today}
         meals={meals}
         onCopyDay={() => setCopyDay(true)}
+        onQuick={() => setQuick(true)}
         drinks={weekDrinks?.filter((e) => e.date === today)}
         norm={norm}
         weekRemainingKcal={weekRemainingKcal}
@@ -389,6 +442,9 @@ export function TodayScreen() {
           open={copyDay}
           onClose={() => setCopyDay(false)}
         />
+      )}
+      {quick && (
+        <QuickKcalSheet onSave={saveQuick} onClose={() => setQuick(false)} />
       )}
     </>
   );

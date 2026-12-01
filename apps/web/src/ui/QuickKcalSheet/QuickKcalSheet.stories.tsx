@@ -1,0 +1,70 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, fn, within } from 'storybook/test';
+import { MORE_KEY, QuickKcalSheet } from './QuickKcalSheet';
+
+const meta = {
+  title: 'UI/QuickKcalSheet',
+  component: QuickKcalSheet,
+  args: { onSave: fn(), onClose: fn(), now: new Date(2026, 10, 29, 19, 40) },
+  // Each story starts with «Protein, fat, carbs, label» folded.
+  beforeEach: () => localStorage.removeItem(MORE_KEY),
+} satisfies Meta<typeof QuickKcalSheet>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Types into the fields by label; `more` opens the macros first. */
+const fill =
+  (values: {
+    kcal?: string;
+    p?: string;
+    f?: string;
+    c?: string;
+    label?: string;
+  }) =>
+  async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const set = async (name: RegExp, value?: string) => {
+      if (value !== undefined)
+        fireEvent.change(await body.findByRole('textbox', { name }), {
+          target: { value },
+        });
+    };
+    await set(/^(Kcal|Ккал)$/, values.kcal);
+    if (values.p ?? values.f ?? values.c ?? values.label) {
+      (await body.findByRole('button', { name: /^(Protein|Белки)/ })).click();
+      await set(/^(Protein|Белки)/, values.p);
+      await set(/^(Fat|Жиры)/, values.f);
+      await set(/^(Carbs|Углеводы)/, values.c);
+      await set(/^(Label|Подпись)/, values.label);
+    }
+  };
+
+const dark = { theme: 'dark' };
+
+/** 1.2: kcal focused, Save off; meal type from the time of day. */
+export const Empty: Story = {};
+export const EmptyDark: Story = { globals: dark };
+
+/** 1.3: 600 typed, the third tap is Save. */
+export const Typed: Story = { play: fill({ kcal: '600' }) };
+export const TypedDark: Story = { ...Typed, globals: dark };
+
+/** 2.1: macros and label open; macros give ~990 — a soft note, Save stays on. */
+export const Mismatch: Story = {
+  play: fill({ kcal: '600', p: '30', f: '70', c: '60', label: 'Dinner out' }),
+};
+export const MismatchDark: Story = { ...Mismatch, globals: dark };
+
+/** 2.2: over 10,000 — the line and the text turn danger, Save off. */
+export const TooMuch: Story = { play: fill({ kcal: '12000' }) };
+export const TooMuchDark: Story = { ...TooMuch, globals: dark };
+
+/** 2.3: macros only — «Enter kcal», no auto-count. */
+export const NeedKcal: Story = { play: fill({ p: '30', f: '20', c: '80' }) };
+export const NeedKcalDark: Story = { ...NeedKcal, globals: dark };
+
+/** 00:00–03:59: the day choice, yesterday by default (OCT-4). */
+export const LateNight: Story = {
+  args: { now: new Date(2026, 10, 29, 1, 15) },
+  globals: { locale: 'ru' },
+};

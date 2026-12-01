@@ -1309,9 +1309,27 @@ export const en = {
     discard: 'Don’t save',
     stay: 'Stay',
   },
+  quick: {
+    title: 'Quick add kcal',
+    kcal_label: 'Kcal',
+    save: 'Save',
+    saved: 'Saved · {kcal}\u00a0kcal',
+    more: 'Protein, fat, carbs, label',
+    protein: 'Protein',
+    fat: 'Fat',
+    carbs: 'Carbs',
+    label: 'Label · optional',
+    label_ph: 'E.g. “Dinner out”',
+    need_kcal: 'Enter kcal',
+    too_much: 'At most 10,000 kcal per entry — split it into several',
+    err_macro: '0 to {max}\u00a0g',
+    mismatch:
+      'Macros add up to ~{kcal}\u00a0kcal. We’ll keep your number — check it if it’s a typo.',
+  },
   capture: {
     gallery: 'From library',
     manual: 'Manually',
+    quick: 'Just kcal',
     ai_off: 'AI is off on this device',
     ai_off_link: 'Settings',
     menu: {

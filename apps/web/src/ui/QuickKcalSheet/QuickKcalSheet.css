@@ -1,0 +1,111 @@
+.quick {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.quick__big {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+.quick__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.quick__input {
+  min-width: 1ch;
+  max-width: 7ch;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: var(--text-display-weight) var(--text-display-size) /
+    var(--text-display-lh) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+  text-align: center;
+  field-sizing: content;
+}
+
+.quick__input::placeholder {
+  color: var(--color-text-disabled);
+}
+
+.quick__input:focus-visible {
+  outline: none;
+}
+
+.quick__unit {
+  font-size: var(--text-title-size);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.quick__line {
+  width: 60%;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.quick__big--err .quick__line {
+  background: var(--color-danger);
+}
+
+.quick__msg {
+  margin: 0;
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.quick__msg svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.quick__msg--err {
+  color: var(--color-danger);
+}
+
+.quick__msg--warn {
+  justify-content: flex-start;
+  text-align: start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.quick__macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.quick__more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: 600 var(--text-subhead-size) / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.quick__more svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
