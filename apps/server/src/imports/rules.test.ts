@@ -137,7 +137,8 @@ describe('import rules (ADR-0026 §5)', () => {
     const row = ['2024-03-04', '', 'Lunch', '', '', '700', '', '', ''];
     expect(record(row)).toMatchObject({
       name: 'Lunch total',
-      grams: 0,
+      grams: null,
+      quick: true,
       kcal: 700,
     });
     expect(record(row, { locale: 'ru' })).toMatchObject({
@@ -155,15 +156,17 @@ describe('import rules (ADR-0026 §5)', () => {
     expect(r.grams).toBeCloseTo(56.699);
   });
 
-  it('reads a unit in the grams cell; other servings are 0 g with their kcal', () => {
+  it('reads a unit in the grams cell to 0.1 g; other servings make a quick dish', () => {
     const grams = (cell: string) =>
       (record(['2024-03-04', '', '', 'Tea', cell, '100']) as ImportRecord)
         .grams;
     expect(grams('150.00 g')).toBe(150);
     expect(grams('150 г')).toBe(150);
-    expect(grams('5.00 oz')).toBeCloseTo(141.75);
-    expect(grams('1.00 cup')).toBe(0);
-    expect(grams('a little')).toBe(0);
+    expect(grams('5.00 oz')).toBe(141.7);
+    expect(grams('1.00 cup')).toBeNull();
+    expect(grams('a little')).toBeNull();
+    expect(grams('0.04')).toBeNull();
+    expect(grams('5000.1')).toBeNull();
   });
 
   it('names every row of a file without a name column by its meal total, never empty', () => {

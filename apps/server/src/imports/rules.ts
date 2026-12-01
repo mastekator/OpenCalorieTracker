@@ -6,6 +6,7 @@ import {
   type Locale,
   type Mapping,
   type MealType,
+  type OctExportDish,
   type Preview,
   type RowReason,
 } from '@oct/shared';
@@ -35,6 +36,21 @@ export function quickDish<T extends { name: string; kcal: number }>(
 ): T | null {
   const kcal = Math.round(d.kcal);
   return kcal < 1 ? null : { ...d, name: d.name.trim().slice(0, 60), kcal };
+}
+
+/** Grams the meals API takes back on an edit (dishItemInputSchema). */
+const gramsOk = (g: number | null): g is number =>
+  g !== null && g >= 0.1 && g <= 5000;
+
+/**
+ * A dish of our export as the meals API takes it back on an edit: one without such grams
+ * (an older import wrote 0 g) becomes quick. Null when it is dropped as kcal_out_of_range.
+ */
+export function octDish<T extends OctExportDish>(d: T) {
+  if (d.source !== 'quick' && gramsOk(d.grams))
+    return { ...d, grams: d.grams, name: d.name.slice(0, 80), quick: false };
+  const q = quickDish(d);
+  return q && { ...q, grams: null, unit: null, quick: true };
 }
 
 // Header words for guessing columns: our export headers plus common RU/EN ones.
@@ -228,7 +244,7 @@ function gramsOf(text: string, header: string, decimal?: '.' | ',') {
   const unit = m[2]!.toLowerCase();
   if (unit === 'oz' || (!unit && isOz(header))) return ozToGrams(n);
   if (!unit || /^(g|gr|grams?|г|гр)$/.test(unit)) return n;
-  // shortcut: servings not in grams (cup, pcs) import as 0 g with their kcal and macros; upgrade with per-food serving weights.
+  // shortcut: servings not in grams (cup, pcs) import as quick dishes with their kcal and macros; upgrade with per-food serving weights.
   return 0;
 }
 
@@ -284,7 +300,16 @@ export function toRecord(
     fatG: macro(num(columns.fat)),
     carbsG: macro(num(columns.carbs)),
   };
-  if (quick) {
+  const grams =
+    columns.grams === undefined
+      ? 0
+      : Math.round(
+          gramsOf(cell(columns.grams), headers[columns.grams] ?? '', decimal) *
+            10,
+        ) / 10;
+  // Bad macros do not drop a dish that has its kcal: they read as 0. Without grams the
+  // meals API takes back on an edit, the dish is quick: kcal and macros only (ADR-0044 §1).
+  if (quick || !gramsOk(grams)) {
     const q = quickDish({ name, kcal });
     if (!q) return 'kcal_out_of_range';
     return {
@@ -292,23 +317,17 @@ export function toRecord(
       time,
       mealType,
       grams: null,
-      quick,
+      quick: true,
       ...q,
       ...macros,
     };
   }
-
-  const grams =
-    columns.grams === undefined
-      ? 0
-      : gramsOf(cell(columns.grams), headers[columns.grams] ?? '', decimal);
-  // Bad macros or grams do not drop a dish that has its kcal: they read as 0.
   return {
     localDate,
     time,
     mealType,
-    name,
-    grams: nonNeg(grams),
+    name: name.slice(0, 80),
+    grams,
     kcal,
     ...macros,
   };

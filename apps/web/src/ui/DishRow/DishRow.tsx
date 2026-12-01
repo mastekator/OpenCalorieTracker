@@ -40,7 +40,7 @@ export type DishRowDish = Nutrients & {
   grams: number | null;
   /** 'ml': `grams` are millilitres (ADR-0038); none: grams. */
   unit?: DishUnit;
-  source: DishSource;
+  source: DishSource | 'import';
   /** AI only; dropped by the screen after a weight or name edit (AC-2.9). */
   confidence?: number;
   /** `source: 'barcode'`: the numbers are the user's own product (E-8). */
