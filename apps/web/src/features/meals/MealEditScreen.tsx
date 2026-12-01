@@ -237,6 +237,7 @@ const savedRow = (item: Meal['items'][number]): Row =>
           item.source,
         ),
         ...(item.recipeId && { recipeId: item.recipeId }),
+        ...(item.readyDishId && { readyDishId: item.readyDishId }),
         ...(item.foodId && { foodId: item.foodId }),
       };
 
@@ -713,6 +714,7 @@ export function MealEditScreen({
                 r.source === 'recipe' && {
                   source: 'manual' as const,
                   recipeId: undefined,
+                  readyDishId: undefined,
                 }),
               // A question about another dish (E-10.a).
               question: other ? undefined : r.question,

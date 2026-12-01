@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import {
+  planCopy,
   recipePortion,
   type MeResponse,
   type ReadyDish,
@@ -12,7 +13,7 @@ import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../ui/Toast/Toast';
 import { DataProvider, saveReadyDish, useReadyDishes } from './DataContext';
 import { openUserDb, type Db } from './db';
-import { createMeal, deleteMeal, patchMeal } from './outbox';
+import { copyMeals, createMeal, deleteMeal, patchMeal } from './outbox';
 import { pull } from './sync';
 import { clearLocal } from './user';
 
@@ -125,5 +126,34 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
 
     await act(() => deleteMeal(db!, meal.clientId));
     await screen.findByText('left: 1=1000,2=1000');
+  });
+
+  it('a copy appended to a meal with a serving from a ready dish leaves «Left» as it was', async () => {
+    db = await openUserDb(7);
+    await db.put('readyDishes', OLD);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <DataProvider user={{ id: 7, email: 'a@example.com' } as MeResponse}>
+            <Left />
+          </DataProvider>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    const meal = portionMeal(item(350, 1), 'lunch', new Date());
+    await act(() => createMeal(db!, meal));
+    await screen.findByText('left: 1=650');
+
+    // The meal's own serving is sent again with its link; the copy has none.
+    const stored = (await db.get('meals', meal.clientId))!;
+    const plan = planCopy([stored], [stored], stored.localDate);
+    expect(plan).toMatchObject([{ kind: 'append' }]);
+    await act(async () => {
+      await copyMeals(db!, plan);
+    });
+    const after = (await db.get('meals', meal.clientId))!;
+    expect(after.items.map((i) => i.readyDishId ?? null)).toEqual([1, null]);
+    await screen.findByText('left: 1=650');
   });
 });
