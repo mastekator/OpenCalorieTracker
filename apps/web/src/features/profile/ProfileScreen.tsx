@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChefHat, TrendingUp } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
+  actualExpenditure,
   type Profile,
   type ProfileRequest,
   type ProfileResponse,
@@ -24,6 +25,7 @@ import { deleteWeighing, patchSettings, putWeighing } from '../../data/outbox';
 import type { Db } from '../../data/db';
 import { storeProfile } from '../../data/sync';
 import { localToday } from '../diary/day';
+import { useBurnDays } from '../weight/NormOffer';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -87,6 +89,14 @@ export function ProfileScreen() {
     .sort((a, b) => a.fromDate.localeCompare(b.fromDate))
     .at(-1);
   const manualGoal = goalRow?.goalMl != null;
+  const burnDays = useBurnDays(today);
+  const expenditure = useMemo(
+    () =>
+      burnDays && weighings
+        ? actualExpenditure(burnDays, weighings, today)
+        : undefined,
+    [burnDays, weighings, today],
+  );
 
   if (!profile || (online && !interview))
     return (
@@ -123,6 +133,7 @@ export function ProfileScreen() {
           void patchSettings(db, { normDisclaimerHidden: true })
         }
         manualAt={manualAt}
+        expenditure={expenditure}
         agentDraft={agentDraft}
         weighedOn={weighings?.at(-1)?.date}
         onWeighIn={() => setWeighIn(true)}

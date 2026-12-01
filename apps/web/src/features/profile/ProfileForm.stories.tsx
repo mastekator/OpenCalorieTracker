@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
 import type { Profile, ProfileRequest } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { ProfileForm } from './ProfileForm';
@@ -222,4 +223,40 @@ export const Offline: Story = { args: { readOnly: true } };
 export const OfflineDark: Story = { ...Offline, globals: { theme: 'dark' } };
 export const OfflineManual: Story = {
   args: { ...ManualSet.args, readOnly: true },
+};
+
+/** ADR-0045 §3: the target is from expenditure and the goal changed — «Recalculate» / «Keep». */
+export const AdaptiveGoalChanged: Story = {
+  args: {
+    initial: {
+      profile: filled,
+      manual: {
+        kcal: 1970,
+        proteinPct: 26,
+        fatPct: 30,
+        carbsPct: 44,
+        adaptiveAt: '2026-11-07',
+      },
+      rev: 1,
+    },
+    expenditure: {
+      status: 'ok',
+      kcal: 2220,
+      avgKcal: 2100,
+      mealDays: 19,
+      trendChangeKg: -0.4,
+      trendKg: 80,
+      from: '2026-10-24',
+      to: '2026-11-13',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement);
+    (await body.findByRole('radio', { name: /Gain|Набрать/ })).click();
+  },
+};
+
+export const AdaptiveGoalChangedDark: Story = {
+  ...AdaptiveGoalChanged,
+  globals: { theme: 'dark' },
 };
