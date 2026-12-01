@@ -32,6 +32,32 @@ const recipe: Recipe = {
   lastLoggedAt: null,
   updatedAt: '2026-11-22T00:00:00.000Z',
 };
+// The pasted text that gave all-zero kcal (OCT-670).
+const soup = `Homemade Pork & Chicken Soup
+
+Ingredients
+
+* Pork neck – 290 g
+* Chicken upper thighs – 480 g
+* Celery – 38 g
+* Onion – 170 g
+* Carrot – 82 g
+* Potatoes – 332 g
+* Frozen green peas – 84 g
+* Fresh cauliflower – 228 g
+* Bay leaves – 2 pcs
+* Black peppercorns – 5–7 pcs
+* Sunflower oil – as needed
+* Water – as needed
+* Salt – to taste
+
+Cooking Instructions
+
+1. Place the pork neck and chicken thighs in a pot and cover with water. Bring to a boil, skimming off the foam.
+2. Fry the celery, onion and carrot in sunflower oil until softened.
+3. Add the diced potatoes to the broth and cook until they begin to soften.
+4. Add the vegetables, peas, cauliflower, bay leaves and peppercorns. Season with salt.
+5. Simmer until tender, remove the bay leaves and serve hot.`;
 const profile = {
   sex: null,
   birthDate: null,
@@ -69,8 +95,12 @@ const calls: [string, () => Promise<unknown>][] = [
   ],
   [
     'parse',
-    () =>
-      parseRecipe(model, 'Pancakes: 200 g flour, 2 eggs, 300 ml milk.', 'en'),
+    async () => {
+      const r = await parseRecipe(model, soup, 'en');
+      // Meat with grams must come with kcal, not zeros (OCT-670).
+      if (!r.draft.ingredients.slice(0, 2).every((i) => i.kcal > 0))
+        throw new Error('parse: weighed meat came with 0 kcal');
+    },
   ],
   ['lighter', () => lighterRecipe(model, recipe, 'en')],
   [

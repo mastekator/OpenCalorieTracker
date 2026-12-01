@@ -503,35 +503,28 @@ exports[`model response schemas (OCT-437) > parse: no optional fields or length 
             "type": "string",
           },
           "per100": {
-            "anyOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "carbsG": {
-                    "type": "number",
-                  },
-                  "fatG": {
-                    "type": "number",
-                  },
-                  "kcal": {
-                    "type": "number",
-                  },
-                  "proteinG": {
-                    "type": "number",
-                  },
-                },
-                "required": [
-                  "kcal",
-                  "proteinG",
-                  "fatG",
-                  "carbsG",
-                ],
-                "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "carbsG": {
+                "type": "number",
               },
-              {
-                "type": "null",
+              "fatG": {
+                "type": "number",
               },
+              "kcal": {
+                "type": "number",
+              },
+              "proteinG": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "kcal",
+              "proteinG",
+              "fatG",
+              "carbsG",
             ],
+            "type": "object",
           },
         },
         "required": [
