@@ -14,12 +14,14 @@ import {
   ftInToCm,
   goalSchema,
   manualNormSchema,
+  suggestNorm,
   targetWeightError,
   addDays,
   addYears,
   unitRanges,
   weightFromKg,
   weightToKg,
+  type Expenditure,
   type Goal,
   type ManualNorm,
   type Profile,
@@ -133,6 +135,8 @@ type Props = {
   onWeighIn?: () => void;
   /** First group of the form column: «Kitchen» (OCT-160 §1). */
   sections?: ReactNode;
+  /** Actual expenditure (ADR-0045): recalculates a target from expenditure for a new goal. */
+  expenditure?: Expenditure;
 };
 
 /** Profile screen body (OCT-22 §2, D.1): the form in rows, live norm, Save. */
@@ -151,8 +155,9 @@ export function ProfileForm({
   weighedOn,
   onWeighIn,
   sections,
+  expenditure,
 }: Props) {
-  const { t, locale } = useT();
+  const { t, num, locale } = useT();
   const toast = useToast();
   const formRef = useRef<HTMLFieldSetElement>(null);
   const [saved, setSaved] = useState(initial);
@@ -170,6 +175,9 @@ export function ProfileForm({
   const [laterRev, later] = useReachedLater();
   const [disclaimerClosed, setDisclaimerClosed] = useState(false);
   const [manual, setManual] = useState(() => toDraft(initial.manual));
+  // «Recalculate for the new goal?» (ADR-0045 §3): the draft it filled in, or «Keep».
+  const [recalced, setRecalced] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
   // The rest goes to fat when carbs were edited last (8.8a).
   const lastEdited = useRef<Macro | null>(null);
   const [fillOpen, setFillOpen] = useState(false);
@@ -322,7 +330,12 @@ export function ProfileForm({
     filled && {
       ...toManual(manual.kcal!, fill ? filled.pct : pct!),
       // A suggestion applied from expenditure stays marked until the goal is edited by hand.
-      adaptiveAt: manualChanged ? null : (saved.manual?.adaptiveAt ?? null),
+      // «Recalculate» for a new goal is not a hand edit: it is a fresh target from expenditure.
+      adaptiveAt: !manualChanged
+        ? (saved.manual?.adaptiveAt ?? null)
+        : JSON.stringify(manual) === recalced
+          ? today
+          : null,
     };
   // An empty kcal is not an error yet (8.1 style), but there is nothing to save.
   const manualEmpty = manual?.kcal === null;
@@ -365,6 +378,21 @@ export function ProfileForm({
 
   // The norm: live from the draft (AC-1.2), the same function the server uses (ADR-0014 §4).
   const calc = errorFields.length ? null : calculateNorm(profile, today);
+  // The goal or its pace changed while the target is from expenditure: no answer keeps it.
+  const goalChanged = (['goal', 'targetWeightKg', 'deadline'] as const).some(
+    changed,
+  );
+  const recalc =
+    calc?.status === 'ok' &&
+    expenditure &&
+    goalChanged &&
+    manual &&
+    !manualChanged &&
+    saved.manual?.adaptiveAt &&
+    !kept &&
+    !readOnly
+      ? suggestNorm(expenditure, profile, null, today, { capStep: false })
+      : null;
   const norm = manual
     ? manualError || manualEmpty
       ? null
@@ -745,6 +773,8 @@ export function ProfileForm({
       setSaved(res);
       setDraft(res.profile);
       setManual(toDraft(res.manual));
+      setRecalced(null);
+      setKept(false);
       setFtIn(null);
       toast(
         undo
@@ -1041,6 +1071,53 @@ export function ProfileForm({
               </>
             )}
           </List>
+
+          {recalc && expenditure?.status === 'ok' && calc?.status === 'ok' && (
+            <div
+              className="profile__ask"
+              role="group"
+              aria-label={t('adaptive.ask_label')}
+            >
+              <span>{t('adaptive.goal_changed')}</span>
+              <span className="profile__ask-sub">
+                {calc.steps.deltaKcal === 0 || recalc.floorHit
+                  ? t('adaptive.goal_changed_n', { n: num(recalc.kcal) })
+                  : t('adaptive.goal_changed_sub', {
+                      n: num(recalc.kcal),
+                      burn: num(Math.round(expenditure.kcal)),
+                      sign: calc.steps.deltaKcal > 0 ? '+' : '−',
+                      d: num(Math.abs(calc.steps.deltaKcal)),
+                      goal: t(
+                        calc.steps.deltaKcal > 0
+                          ? 'adaptive.for_gain'
+                          : 'adaptive.for_lose',
+                      ),
+                    })}
+              </span>
+              <div className="profile__ask-acts">
+                <Button
+                  small
+                  onClick={() => {
+                    const next = toDraft(
+                      toManual(recalc.kcal, {
+                        protein: recalc.proteinPct,
+                        fat: recalc.fatPct,
+                        carbs: recalc.carbsPct,
+                      }),
+                    );
+                    lastEdited.current = null;
+                    setManual(next);
+                    setRecalced(JSON.stringify(next));
+                  }}
+                >
+                  {t('adaptive.recalc')}
+                </Button>
+                <Button variant="plain" small onClick={() => setKept(true)}>
+                  {t('adaptive.keep')}
+                </Button>
+              </div>
+            </div>
+          )}
 
           <List title={t('manual.title')} footer={manualFooter}>
             <FormRow label={t('manual.toggle')}>

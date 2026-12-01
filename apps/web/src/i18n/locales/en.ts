@@ -1098,6 +1098,16 @@ export const en = {
     applied: 'Target set to {n} kcal',
     later_toast: 'OK, we’ll check again in a week',
     source: 'Based on actual expenditure, {date}',
+    goal_changed:
+      'Your target is based on actual expenditure. Recalculate for the new goal?',
+    goal_changed_sub:
+      'It will be {n} kcal: {burn} burned {sign} {d} for {goal}.',
+    goal_changed_n: 'It will be {n} kcal.',
+    for_lose: 'losing',
+    for_gain: 'gaining',
+    recalc: 'Recalculate',
+    keep: 'Keep',
+    ask_label: 'Target and new goal',
     setting: 'Suggest target adjustments from weight',
     setting_sub:
       'Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.',

@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react';
 import {
   calculateNorm,
+  suggestNorm,
+  type Expenditure,
   type ManualNorm,
   type Profile,
   type ProfileRequest,
@@ -655,6 +657,104 @@ describe('ProfileForm', () => {
     expect(echo.mock.calls[0]![0].manual).toMatchObject({
       kcal: 2100,
       adaptiveAt: null,
+    });
+  });
+
+  describe('«Recalculate for the new goal?» (ADR-0045 §3)', () => {
+    const adaptive = {
+      kcal: 2000,
+      proteinPct: 25,
+      fatPct: 30,
+      carbsPct: 45,
+      adaptiveAt: '2025-12-28',
+    };
+    const expenditure: Expenditure = {
+      status: 'ok',
+      kcal: 2800,
+      avgKcal: 2700,
+      mealDays: 20,
+      trendChangeKg: 0.3,
+      trendKg: 80,
+      from: '2025-12-11',
+      to: today,
+    };
+    const ask = () =>
+      screen.queryByRole('group', { name: 'Target and new goal' });
+    const gain = async () =>
+      fireEvent.click(await screen.findByRole('radio', { name: 'Gain' }));
+    const sent = async () => {
+      fireEvent.click(save());
+      await waitFor(() => expect(echo).toHaveBeenCalled());
+      return echo.mock.calls[0]![0];
+    };
+
+    it('«Recalculate» fills the new target without the ±250 step, saved with adaptiveAt today', async () => {
+      setup(base, { manual: adaptive, expenditure });
+      await gain();
+      const group = ask()!;
+      const s = suggestNorm(
+        expenditure,
+        { ...base, goal: 'gain' },
+        null,
+        today,
+        { capStep: false },
+      )!;
+      expect(Math.abs(s.kcal - adaptive.kcal)).toBeGreaterThan(250);
+      within(group).getByText(`It will be ${kcal(s.kcal)} kcal`, {
+        exact: false,
+      });
+      fireEvent.click(
+        within(group).getByRole('button', { name: 'Recalculate' }),
+      );
+      expect(ask()).toBeNull();
+      screen.getByText('not saved');
+      expect((await sent()).manual).toEqual({
+        kcal: s.kcal,
+        proteinPct: s.proteinPct,
+        fatPct: s.fatPct,
+        carbsPct: s.carbsPct,
+        adaptiveAt: today,
+      });
+    });
+
+    it('«Keep» and no answer save the target as it was', async () => {
+      setup(base, { manual: adaptive, expenditure });
+      await gain();
+      fireEvent.click(within(ask()!).getByRole('button', { name: 'Keep' }));
+      expect(ask()).toBeNull();
+      expect(await sent()).toEqual({
+        profile: { ...base, goal: 'gain' },
+        manual: adaptive,
+      });
+      cleanup();
+      echo.mockClear();
+
+      setup(base, { manual: adaptive, expenditure });
+      await gain();
+      expect(ask()).not.toBeNull();
+      expect((await sent()).manual).toEqual(adaptive);
+    });
+
+    it('no line without adaptiveAt or with an implausible expenditure', async () => {
+      const manual = { ...adaptive, adaptiveAt: null };
+      setup(base, { manual, expenditure });
+      await gain();
+      expect(ask()).toBeNull();
+      cleanup();
+
+      setup(base, {
+        manual: adaptive,
+        expenditure: { status: 'implausible', kcal: 900 },
+      });
+      await gain();
+      expect(ask()).toBeNull();
+    });
+
+    it('saving the profile without touching the target keeps adaptiveAt', async () => {
+      setup(base, { manual: adaptive, expenditure });
+      await type('Height', '181');
+      expect(ask()).toBeNull();
+      expect((await sent()).manual).toEqual(adaptive);
     });
   });
 
