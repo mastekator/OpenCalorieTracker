@@ -8,8 +8,8 @@ type Props = {
   icon?: boolean;
   action?: boolean;
   long?: boolean;
-  /** «Open» and «Undo», as after a copy (OCT-592 4.4). */
-  two?: boolean;
+  /** The toast after copying a meal («Open» and «Undo», OCT-592 4.4) or a day («Undo» only). */
+  copy?: 'meal' | 'day';
   ms?: number;
 };
 
@@ -28,25 +28,34 @@ const check = (
 );
 
 // Shows on load; the button shows it again (it hides after 3 s).
-function Demo({
-  icon = false,
-  action = false,
-  long = false,
-  two = false,
-  ms,
-}: Props) {
-  const { t } = useT();
+function Demo({ icon = false, action = false, long = false, copy, ms }: Props) {
+  const { t, locale } = useT();
   const show = useToast();
+  const date = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date('2026-11-15T00:00:00Z'));
   const toast = () =>
     show({
-      text: long ? t('errors.ai_not_configured') : t('link_ready.copied'),
+      text:
+        copy === 'meal'
+          ? t('copy.meal_done', { meal: t('meal.type.lunch'), date })
+          : copy === 'day'
+            ? t('copy.day_done', { count: 3, date })
+            : long
+              ? t('errors.ai_not_configured')
+              : t('link_ready.copied'),
       icon: icon ? check : undefined,
-      action: two
+      action: copy
         ? { label: t('copy.undo'), onClick: () => {} }
         : action
           ? { label: t('link_ready.share'), onClick: () => {} }
           : undefined,
-      secondary: two ? { label: t('copy.open'), onClick: () => {} } : undefined,
+      secondary:
+        copy === 'meal'
+          ? { label: t('copy.open'), onClick: () => {} }
+          : undefined,
       ms,
     });
   useEffect(toast, []);
@@ -93,13 +102,25 @@ export const Desktop: Story = {
   args: { icon: true, action: true },
   globals: { viewport: { value: 'desktop' } },
 };
-/** Two actions under the text (OCT-592 4.4). */
-export const TwoActions: Story = { args: { icon: true, two: true, ms: 5000 } };
+/** After copying a meal: two actions under the text (OCT-592 4.4). */
+export const TwoActions: Story = {
+  args: { icon: true, copy: 'meal', ms: 5000 },
+};
 export const TwoActionsDark: Story = {
-  args: { icon: true, two: true, ms: 5000 },
+  args: { icon: true, copy: 'meal', ms: 5000 },
   globals: { theme: 'dark', locale: 'ru' },
 };
 export const TwoActionsDesktop: Story = {
-  args: { icon: true, two: true, ms: 5000 },
+  args: { icon: true, copy: 'meal', ms: 5000 },
+  globals: { viewport: { value: 'desktop' } },
+};
+/** After copying a day: «Undo» only. */
+export const CopyDay: Story = { args: { icon: true, copy: 'day', ms: 5000 } };
+export const CopyDayDark: Story = {
+  args: { icon: true, copy: 'day', ms: 5000 },
+  globals: { theme: 'dark', locale: 'ru' },
+};
+export const CopyDayDesktop: Story = {
+  args: { icon: true, copy: 'day', ms: 5000 },
   globals: { viewport: { value: 'desktop' } },
 };
