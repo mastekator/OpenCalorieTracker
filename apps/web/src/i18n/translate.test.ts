@@ -70,6 +70,12 @@ describe('dictionaries', () => {
     expect(plain).toEqual([]);
   });
 
+  // The unit must not wrap away from the number (OCT-658).
+  it('adaptive floor note: NBSP between the number and kcal', () => {
+    expect(en.adaptive.floor).toContain('{floor} kcal');
+    expect(ru.adaptive?.floor).toContain('{floor} ккал');
+  });
+
   it('reports missing keys and plural categories', () => {
     const partial = { common: { tryAgainIn: { one: 'x', other: 'y' } } };
     const missing = missingKeys('ru', partial);
