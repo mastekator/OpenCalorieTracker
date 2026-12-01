@@ -5,6 +5,7 @@ import { addDays } from '@oct/shared';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
+import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
 import type { CardWeighing } from './WeightCard';
 import { WeightView } from './WeightScreen';
 
@@ -143,3 +144,21 @@ export const TenYearsDark: Story = { ...TenYears, globals: dark };
 /** D.1: chart on the left, the list on the right; hover lights up the row and the dot. */
 export const Desktop: Story = { globals: desktop };
 export const DesktopDark: Story = { globals: { ...desktop, ...dark } };
+/** «Actual expenditure» under «Add weigh-in»: on a desktop it keeps its own height. */
+export const WithBurn: Story = {
+  args: {
+    today: BURN_TODAY,
+    weighings: burnWeighings(120, -0.6 / 21, 1, 85).map((w) => ({
+      ...w,
+      status: 'synced' as const,
+    })),
+    days: burnDays(2000),
+    normKcal: 2000,
+  },
+};
+export const WithBurnDark: Story = { ...WithBurn, globals: dark };
+export const WithBurnDesktop: Story = { ...WithBurn, globals: desktop };
+export const WithBurnDesktopDark: Story = {
+  ...WithBurn,
+  globals: { ...desktop, ...dark },
+};
