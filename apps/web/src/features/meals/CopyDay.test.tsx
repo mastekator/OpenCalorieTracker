@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { Route, Router } from 'wouter';
+import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import {
   addDays,
@@ -26,6 +26,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
 import { DiaryScreen } from '../diary/DiaryScreen';
 import { UndoDeleteProvider } from '../diary/undoDelete';
+import { MealEditExisting } from './MealEditScreen';
 
 const today = localToday();
 const twoAgo = addDays(today, -2);
@@ -119,9 +120,14 @@ function setup(meals: Meal[], date = twoAgo) {
               user={{ id: 9, email: 'a@example.com' } as MeResponse}
             >
               <UndoDeleteProvider>
-                <Route path="/diary/:date">
-                  {({ date }) => <DiaryScreen date={date} />}
-                </Route>
+                <Switch>
+                  <Route path="/meal/:clientId">
+                    {({ clientId }) => <MealEditExisting clientId={clientId} />}
+                  </Route>
+                  <Route path="/diary/:date">
+                    {({ date }) => <DiaryScreen date={date} />}
+                  </Route>
+                </Switch>
               </UndoDeleteProvider>
             </DataProvider>
           </SessionContext>
@@ -129,6 +135,7 @@ function setup(meals: Meal[], date = twoAgo) {
       </ToastProvider>
     </I18nProvider>,
   );
+  return at;
 }
 
 const dayMeals = async (date: string) => {
@@ -213,6 +220,28 @@ describe('«Copy day» (OCT-618)', () => {
     );
     await waitFor(() =>
       expect(sent.filter((s) => s.method !== 'GET').length).toBeGreaterThan(0),
+    );
+  });
+
+  it('an edit of the second meal the copy touched takes «Undo» away (OCT-668)', async () => {
+    // Breakfast is created, dinner joins today's Soup: the edit is of the joined one.
+    const soup = meal(today, 'dinner', 'Soup');
+    const at = setup([...day(), soup]);
+    await openSheet();
+    await act(async () => fireEvent.click(copyButton()));
+    await screen.findByText(/^2 meals copied to /);
+    await waitFor(() =>
+      expect(sent.filter((s) => s.method !== 'GET').length).toBe(2),
+    );
+    act(() => at.navigate(`/meal/${soup.clientId}`));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Lunch' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Save' })),
+    );
+    await waitFor(() => expect(screen.queryByText(/copied to/)).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await waitFor(() =>
+      expect(sent.filter((s) => s.method === 'PATCH').length).toBe(2),
     );
   });
 

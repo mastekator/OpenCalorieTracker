@@ -17,8 +17,8 @@ export type ToastOptions = {
   action?: { label: string; onClick: () => void };
   /** A second action left of `action`, e.g. «Open» before «Undo»; the two go on their own line. */
   secondary?: { label: string; onClick: () => void };
-  /** For `useDismissToast()(key)`: hides this toast and no other. */
-  key?: string;
+  /** For `useDismissToast()(key)`: hides this toast and no other; a list answers to any of its keys. */
+  key?: string | string[];
   /** How long it stays, TOAST_MS by default (5 s for «Undo», OCT-22 8.10). */
   ms?: number;
 };
@@ -95,7 +95,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback(
     (key: string) => {
-      if (toastRef.current?.key === key) hide();
+      if ([toastRef.current?.key].flat().includes(key)) hide();
     },
     [hide],
   );

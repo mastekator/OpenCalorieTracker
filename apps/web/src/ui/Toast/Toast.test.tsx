@@ -62,6 +62,12 @@ describe('Toast', () => {
     act(() => dismiss('copy:a'));
     expect(screen.getByRole('status').textContent).toBe('');
     expect(open).toHaveBeenCalledOnce();
+    // A list of keys answers to any of them (OCT-668).
+    toast({ ...two, key: ['copy:a', 'copy:b'] });
+    act(() => dismiss('copy:c'));
+    expect(screen.getByRole('status').textContent).not.toBe('');
+    act(() => dismiss('copy:b'));
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('keeps an empty live region mounted and hides itself after 3 s', () => {

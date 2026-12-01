@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Macros, Meal } from '@oct/shared';
+import { fn } from 'storybook/test';
 import { entry } from '../water/fixtures';
 import { DiaryDay } from './DiaryDay';
 
@@ -72,6 +73,7 @@ const meta = {
     onOpen: noop,
     onDelete: noop,
     onAdd: noop,
+    onCopyDay: fn(),
   },
 } satisfies Meta<typeof DiaryDay>;
 export default meta;
