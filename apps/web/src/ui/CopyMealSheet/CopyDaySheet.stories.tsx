@@ -65,8 +65,6 @@ export const EmptyDay: Story = { args: { there: 0 } };
 export const FromToday: Story = {
   args: { from: TODAY, date: '2026-11-28', count: 1, kcal: 520 },
 };
-/** «Other day» picked the day itself: nothing to copy, the button is off. */
-export const SameDay: Story = { args: { date: '2026-11-28' } };
 /** After the tap: the button keeps a spinner until the copy is queued. */
 export const Copying: Story = {
   args: { onCopy: fn(() => new Promise<void>(() => {})) },

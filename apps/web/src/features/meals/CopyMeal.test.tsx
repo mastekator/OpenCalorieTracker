@@ -222,6 +222,15 @@ describe('«Copy to…» of a meal (OCT-617)', () => {
     );
   });
 
+  it('«Other day» still picks the day of the meal itself', async () => {
+    setup([source]);
+    await openSheet();
+    const other = screen.getByLabelText('Other day') as HTMLInputElement;
+    fireEvent.change(other, { target: { value: twoAgo } });
+    expect(other.value).toBe(twoAgo);
+    expect((copyButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('a double tap makes one copy; «Open» goes to the day', async () => {
     const at = setup([source]);
     await openSheet();
