@@ -13,6 +13,7 @@ import { csvRows } from './csv.js';
 import {
   guessDateOrder,
   MAX_IMPORT_ROWS,
+  quickDish,
   summarize,
   toRecord,
   type ImportRecord,
@@ -80,7 +81,12 @@ async function* octRows(data: OctExport): AsyncGenerator<Row> {
     const time = new Date(Date.parse(meal.eatenAt) + meal.tzOffsetMin * 60_000)
       .toISOString()
       .slice(11, 16);
-    for (const d of meal.dishes)
+    for (const dish of meal.dishes) {
+      const d = dish.source === 'quick' ? quickDish(dish) : dish;
+      if (!d) {
+        yield { line, record: 'kcal_out_of_range' };
+        continue;
+      }
       yield {
         line,
         record: {
@@ -96,6 +102,7 @@ async function* octRows(data: OctExport): AsyncGenerator<Row> {
           carbsG: d.carbsG,
         },
       };
+    }
   }
 }
 

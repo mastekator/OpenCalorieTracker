@@ -26,6 +26,17 @@ export const MAX_IMPORT_KCAL = 10_000;
 const KJ_PER_KCAL = 4.184;
 const GRAMS_PER_OZ = 28.3495;
 
+/**
+ * A quick dish as the meals API takes it back on an edit (quickItemInputSchema): whole kcal,
+ * the name cut to 60. Null when its kcal round below 1 — the row is dropped as kcal_out_of_range.
+ */
+export function quickDish<T extends { name: string; kcal: number }>(
+  d: T,
+): T | null {
+  const kcal = Math.round(d.kcal);
+  return kcal < 1 ? null : { ...d, name: d.name.trim().slice(0, 60), kcal };
+}
+
 // Header words for guessing columns: our export headers plus common RU/EN ones.
 const HEADERS: [keyof Columns, RegExp][] = [
   ['date', /^(date|day|дата|день)(?!\p{L})/iu],
@@ -253,8 +264,7 @@ export function toRecord(
   // Undo the formula guard of the OCT CSV export (`'=1+1` → `=1+1`).
   let name = cell(columns.name).replace(/^'(?=[=+\-@\t\r])/, '');
   // A quick dish of our export: empty grams, and its name may be empty (ADR-0044 §1).
-  const quick =
-    cell(sourceColumn) === 'quick' && !cell(columns.grams) && name.length <= 60;
+  const quick = cell(sourceColumn) === 'quick' && !cell(columns.grams);
   if (!name && !quick) {
     // Without a name column every row is its meal's total, whatever the meal is called.
     if (columns.name !== undefined && !mealTypeFromWord(mealWord))
@@ -267,22 +277,26 @@ export function toRecord(
   if (isKj(headers[columns.kcal] ?? '')) kcal = kjToKcal(kcal);
   if (kcal < 0 || kcal > MAX_IMPORT_KCAL) return 'kcal_out_of_range';
   const nonNeg = (n: number | null) => (n !== null && n > 0 ? n : 0);
+  // Over 1000 g the meals API refuses the dish on its next edit.
+  const macro = (n: number | null) => (n !== null && n <= 1000 ? nonNeg(n) : 0);
   const macros = {
-    proteinG: nonNeg(num(columns.protein)),
-    fatG: nonNeg(num(columns.fat)),
-    carbsG: nonNeg(num(columns.carbs)),
+    proteinG: macro(num(columns.protein)),
+    fatG: macro(num(columns.fat)),
+    carbsG: macro(num(columns.carbs)),
   };
-  if (quick)
+  if (quick) {
+    const q = quickDish({ name, kcal });
+    if (!q) return 'kcal_out_of_range';
     return {
       localDate,
       time,
       mealType,
-      name,
       grams: null,
       quick,
-      kcal,
+      ...q,
       ...macros,
     };
+  }
 
   const grams =
     columns.grams === undefined
