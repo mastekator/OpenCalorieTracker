@@ -209,6 +209,17 @@ describe('RecipeView', () => {
     expect(head.textContent).toContain('Left ≈\u00a06 servings · 2,100\u00a0g');
   });
 
+  it('a drink recipe: «Left ≈» in ml', async () => {
+    const { result } = view({
+      recipe: { ...SHAKE, isDrink: true },
+      ready: [{ dish: PILAF_READY, leftG: 700 }],
+    });
+    await result;
+    expect(document.querySelector('.recipe__head')!.textContent).toContain(
+      'Left ≈\u00a02 servings · 700\u00a0ml',
+    );
+  });
+
   it('no leftovers: no «Left ≈» row', async () => {
     await view().result;
     expect(document.querySelector('.recipe__head')!.textContent).not.toContain(

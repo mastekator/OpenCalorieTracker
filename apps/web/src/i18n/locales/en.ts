@@ -2888,7 +2888,10 @@ export const en = {
     finish: {
       title: 'Done!',
       weight: 'Cooked weight',
+      volume: 'Final volume',
       weight_err: 'More than 0\u00a0{u}',
+      measure:
+        'Measure the finished drink\u00a0— kcal per 100\u00a0ml get more accurate.',
       weigh:
         'Weigh the pot without the lid, minus its weight — kcal per 100\u00a0g get more accurate.',
       check_weight: {

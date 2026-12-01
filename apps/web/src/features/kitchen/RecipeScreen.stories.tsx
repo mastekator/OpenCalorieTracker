@@ -115,6 +115,15 @@ const drink = {
 export const Drink: Story = drink;
 export const DrinkDark: Story = { ...drink, globals: dark };
 export const DrinkDesktop: Story = { ...drink, globals: desktop };
+/** A drink recipe with leftovers: «Left ≈» in ml, like the rest of the card. */
+const drinkLeft = {
+  args: {
+    ...drink.args,
+    ready: [{ dish: { ...PILAF_READY, recipeId: SHAKE.id }, leftG: 700 }],
+  },
+};
+export const DrinkWithLeftovers: Story = drinkLeft;
+export const DrinkWithLeftoversDark: Story = { ...drinkLeft, globals: dark };
 export const DrinkOffline: Story = {
   args: { ...drink.args, online: false },
 };

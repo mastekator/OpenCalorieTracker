@@ -231,7 +231,7 @@ export function RecipeView({
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
   const [cooked, setCooked] = useState(false);
-  const leftText = useLeftText(units);
+  const leftText = useLeftText(units, isDrink ? 'ml' : 'g');
   const { when } = useWeightFormat('metric');
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);

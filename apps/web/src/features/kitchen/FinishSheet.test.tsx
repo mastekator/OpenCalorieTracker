@@ -4,7 +4,7 @@ import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { FinishSheet } from './FinishSheet';
-import { PILAF, PILAF_READY } from './fixtures';
+import { PILAF, PILAF_READY, SHAKE } from './fixtures';
 
 afterEach(cleanup);
 
@@ -115,6 +115,22 @@ describe('FinishSheet «Keep leftovers»', () => {
     expect(document.body.textContent).toContain(
       '≈\u00a01 serving · 420\u00a0g left from the last time (',
     );
+  });
+
+  it('a drink recipe: volume, kcal per 100 ml and leftovers in ml', async () => {
+    await sheet({
+      cooked: true,
+      recipe: { ...SHAKE, isDrink: true },
+      ready: [{ dish: DISH, leftG: 420 }],
+    });
+    expect(screen.getByLabelText('Final volume')).toBeTruthy();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('kcal per 100\u00a0ml');
+    expect(text).toContain('≈\u00a02 servings · 700\u00a0ml\u00a0— on Today');
+    expect(text).toContain(
+      '≈\u00a01 serving · 420\u00a0ml left from the last time (',
+    );
+    expect(text).not.toMatch(/\d\u00a0g\b/);
   });
 
   it('no handler: no switch (cooking mode as before)', async () => {
