@@ -119,3 +119,7 @@
   height: var(--space-2);
   background: var(--color-surface-2);
 }
+
+.drink-menu__item--fav svg {
+  color: var(--color-accent);
+}

@@ -1,5 +1,5 @@
 import { useLayoutEffect, type KeyboardEvent } from 'react';
-import { ChevronRight, EyeOff, Pencil } from 'lucide-react';
+import { ChevronRight, EyeOff, Pencil, Star, StarOff } from 'lucide-react';
 import { entryFrom, type Units } from '@oct/shared';
 import { useT } from '../../i18n';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
@@ -29,6 +29,10 @@ type Props = {
   onHide: () => void;
   /** «Edit drink»: own drinks only. */
   onEdit: () => void;
+  /** «Add to favorites» / «Remove from favorites» (OCT-595 AC-3.1). */
+  onFavorite: () => void;
+  /** `favoriteDrinks` is at its limit: only «Remove» is offered. */
+  favoritesFull: boolean;
 };
 
 /** OCT-147 1.2: the amount menu of a drink tile, over a scrim; the tile is lifted above it. */
@@ -41,6 +45,8 @@ export function DrinkMenu({
   onOther,
   onHide,
   onEdit,
+  onFavorite,
+  favoritesFull,
 }: Props) {
   const { t, num } = useT();
   const volume = useVolume(units);
@@ -149,33 +155,45 @@ export function DrinkMenu({
               {t('water.other_amount')}
               <Pencil aria-hidden="true" />
             </button>
+            {drink.key !== 'water' && (
+              <div className="drink-menu__gap" role="separator" />
+            )}
+            {drink.key !== 'water' && (drink.favorite || !favoritesFull) && (
+              <button
+                type="button"
+                role="menuitem"
+                className="drink-menu__item drink-menu__item--fav"
+                onClick={() => choose(onFavorite)}
+              >
+                {t(drink.favorite ? 'water.fav_remove' : 'water.fav_add')}
+                {drink.favorite ? (
+                  <StarOff aria-hidden="true" />
+                ) : (
+                  <Star aria-hidden="true" />
+                )}
+              </button>
+            )}
             {drink.key.startsWith('custom:') ? (
-              <>
-                <div className="drink-menu__gap" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                className="drink-menu__item"
+                onClick={() => choose(onEdit)}
+              >
+                {t('water.edit_drink')}
+                <ChevronRight aria-hidden="true" />
+              </button>
+            ) : (
+              hideable(drink.key) && (
                 <button
                   type="button"
                   role="menuitem"
                   className="drink-menu__item"
-                  onClick={() => choose(onEdit)}
+                  onClick={() => choose(onHide)}
                 >
-                  {t('water.edit_drink')}
-                  <ChevronRight aria-hidden="true" />
+                  {t('water.hide')}
+                  <EyeOff aria-hidden="true" />
                 </button>
-              </>
-            ) : (
-              hideable(drink.key) && (
-                <>
-                  <div className="drink-menu__gap" role="separator" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="drink-menu__item"
-                    onClick={() => choose(onHide)}
-                  >
-                    {t('water.hide')}
-                    <EyeOff aria-hidden="true" />
-                  </button>
-                </>
               )
             )}
           </div>

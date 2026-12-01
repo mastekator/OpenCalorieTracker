@@ -221,6 +221,26 @@
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 
+.drink-tile__star {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--drink-tile-size) / 2 - var(--space-1));
+  display: grid;
+  place-items: center;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-separator);
+}
+
+.drink-tile__star svg {
+  width: 70%;
+  height: 70%;
+  fill: currentColor;
+}
+
 .drink-tile__plus svg {
   width: 70%;
   height: 70%;

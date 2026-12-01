@@ -7,9 +7,18 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { Check, ChevronDown, ChevronRight, Droplet, Plus } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Droplet,
+  Plus,
+  Star,
+} from 'lucide-react';
 import type { IllustrationId, Macros, Units } from '@oct/shared';
 import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
+import { Button } from '../../ui/Button/Button';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { DrinkMenu } from './DrinkMenu';
 import { useVolume } from './format';
@@ -31,6 +40,8 @@ export type DrinkTileInfo = {
   illustration: IllustrationId;
   countsWater: boolean;
   per100: Macros;
+  /** In `favoriteDrinks`: a star on the tile (OCT-595 AC-3.1). */
+  favorite?: boolean;
 };
 
 type Props = {
@@ -55,6 +66,12 @@ type Props = {
   onAdd: () => void;
   /** A tap on the amount: the day's entries (OCT-147 2.3). */
   onOpenDay: () => void;
+  /** Toggles the drink in `favoriteDrinks` (OCT-595 AC-3.1). */
+  onFavorite: (key: string) => void;
+  /** `favoriteDrinks` is at its limit: the menu offers no «Add to favorites». */
+  favoritesFull: boolean;
+  /** A photo drink logged 3 times: «Save to my drinks?» under the card (AC-3.3). */
+  tip?: { name: string; onSave: () => void; onClose: () => void } | null;
 };
 
 // Glass geometry from the OCT-147 prototype, viewBox 0 0 100 120.
@@ -92,6 +109,9 @@ export function WaterCard({
   onEdit,
   onAdd,
   onOpenDay,
+  onFavorite,
+  favoritesFull,
+  tip,
 }: Props) {
   const { t } = useT();
   const volume = useVolume(units);
@@ -216,206 +236,230 @@ export function WaterCard({
   });
 
   return (
-    <section className="water-card" aria-label={t('water.title')}>
-      <div className="water-card__top">
-        <svg
-          className="water-glass"
-          viewBox="0 0 100 120"
-          aria-hidden="true"
-          style={{ ['--water-grad' as string]: `url(#${id}g)` }}
-        >
-          <defs>
-            <clipPath id={`${id}c`}>
-              <path d={INNER} />
-            </clipPath>
-            <linearGradient
-              id={`${id}g`}
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1="-4"
-              x2="0"
-              y2="100"
-            >
-              <stop offset="0" className="water-glass__top" />
-              <stop offset="1" className="water-glass__bottom" />
-            </linearGradient>
-          </defs>
-          {done && (
-            <g
-              className={`water-glass__sparks${sparkle ? ' water-glass__sparks--play' : ''}`}
-            >
-              <path d="M6 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
-              <path d="M93 20l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" />
-              <path d="M96 52l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" />
-            </g>
-          )}
-          <path className="water-glass__glass" d={OUTER} />
-          <g clipPath={`url(#${id}c)`}>
-            <g
-              className="water-glass__level"
-              data-testid="water-level"
-              style={{ transform: `translateY(${y}px)` }}
-            >
-              <g
-                key={pour}
-                className={`water-glass__crest${pour ? ' water-glass__crest--slosh' : ''}`}
+    <>
+      <section className="water-card" aria-label={t('water.title')}>
+        <div className="water-card__top">
+          <svg
+            className="water-glass"
+            viewBox="0 0 100 120"
+            aria-hidden="true"
+            style={{ ['--water-grad' as string]: `url(#${id}g)` }}
+          >
+            <defs>
+              <clipPath id={`${id}c`}>
+                <path d={INNER} />
+              </clipPath>
+              <linearGradient
+                id={`${id}g`}
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1="-4"
+                x2="0"
+                y2="100"
               >
-                <path className="water-glass__wave-back" d={wave(2.5)} />
-                <path
-                  className="water-glass__wave-front"
-                  d={wave(3)}
-                  transform="translate(-12 1)"
-                />
-              </g>
-              <rect
-                className="water-glass__body"
-                x="0"
-                y="4"
-                width="100"
-                height="120"
-              />
-            </g>
-            {pour > 0 && (
-              <g key={pour} className="water-glass__pour">
-                <path
-                  className="water-glass__drop"
-                  style={{ ['--fall' as string]: `${y + 4}px` }}
-                  d="M50 -2q3.4 4.6 3.4 7a3.4 3.4 0 0 1-6.8 0q0-2.4 3.4-7z"
-                />
-                {BUBBLES.map(([cx, r, delay, dx]) => (
-                  <circle
-                    key={cx}
-                    className="water-glass__bubble"
-                    cx={cx}
-                    cy="102"
-                    r={r}
-                    style={{
-                      ['--rise' as string]: `${y - 98}px`,
-                      ['--dx' as string]: `${dx}px`,
-                      animationDelay: `calc(var(--duration-fill) * ${delay})`,
-                    }}
-                  />
-                ))}
+                <stop offset="0" className="water-glass__top" />
+                <stop offset="1" className="water-glass__bottom" />
+              </linearGradient>
+            </defs>
+            {done && (
+              <g
+                className={`water-glass__sparks${sparkle ? ' water-glass__sparks--play' : ''}`}
+              >
+                <path d="M6 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+                <path d="M93 20l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" />
+                <path d="M96 52l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" />
               </g>
             )}
-          </g>
-          <path className="water-glass__base" d={BASE} />
-          <ellipse
-            className="water-glass__rim"
-            cx="50"
-            cy="10"
-            rx="36"
-            ry="2.2"
-          />
-          <path
-            className="water-glass__glint"
-            d="M22 18q1.8-1 2.6.4l6 80q0 1.8-1.6 1.6q-1.2-.2-1.4-1.6z"
-          />
-        </svg>
-        <button
-          type="button"
-          className="water-card__sum"
-          aria-haspopup="dialog"
-          onClick={onOpenDay}
-        >
-          <span className="water-card__label">
-            <Droplet aria-hidden="true" />
-            {t('water.title')}
-          </span>
-          <span className="water-card__big">
-            {big}
-            <span className="water-card__unit">{unit}</span>
-            <ChevronRight className="water-card__chevron" aria-hidden="true" />
-          </span>
-          <span className="water-card__of">
-            {t('water.of', { goal: volume(goalMl), pct })}
-          </span>
-          {done && (
-            <span className="water-card__done">
-              <Check aria-hidden="true" />
-              {t('water.done')}
+            <path className="water-glass__glass" d={OUTER} />
+            <g clipPath={`url(#${id}c)`}>
+              <g
+                className="water-glass__level"
+                data-testid="water-level"
+                style={{ transform: `translateY(${y}px)` }}
+              >
+                <g
+                  key={pour}
+                  className={`water-glass__crest${pour ? ' water-glass__crest--slosh' : ''}`}
+                >
+                  <path className="water-glass__wave-back" d={wave(2.5)} />
+                  <path
+                    className="water-glass__wave-front"
+                    d={wave(3)}
+                    transform="translate(-12 1)"
+                  />
+                </g>
+                <rect
+                  className="water-glass__body"
+                  x="0"
+                  y="4"
+                  width="100"
+                  height="120"
+                />
+              </g>
+              {pour > 0 && (
+                <g key={pour} className="water-glass__pour">
+                  <path
+                    className="water-glass__drop"
+                    style={{ ['--fall' as string]: `${y + 4}px` }}
+                    d="M50 -2q3.4 4.6 3.4 7a3.4 3.4 0 0 1-6.8 0q0-2.4 3.4-7z"
+                  />
+                  {BUBBLES.map(([cx, r, delay, dx]) => (
+                    <circle
+                      key={cx}
+                      className="water-glass__bubble"
+                      cx={cx}
+                      cy="102"
+                      r={r}
+                      style={{
+                        ['--rise' as string]: `${y - 98}px`,
+                        ['--dx' as string]: `${dx}px`,
+                        animationDelay: `calc(var(--duration-fill) * ${delay})`,
+                      }}
+                    />
+                  ))}
+                </g>
+              )}
+            </g>
+            <path className="water-glass__base" d={BASE} />
+            <ellipse
+              className="water-glass__rim"
+              cx="50"
+              cy="10"
+              rx="36"
+              ry="2.2"
+            />
+            <path
+              className="water-glass__glint"
+              d="M22 18q1.8-1 2.6.4l6 80q0 1.8-1.6 1.6q-1.2-.2-1.4-1.6z"
+            />
+          </svg>
+          <button
+            type="button"
+            className="water-card__sum"
+            aria-haspopup="dialog"
+            onClick={onOpenDay}
+          >
+            <span className="water-card__label">
+              <Droplet aria-hidden="true" />
+              {t('water.title')}
             </span>
-          )}
-        </button>
-      </div>
-      <ul
-        ref={row}
-        className={`water-card__drinks${more ? ' water-card__drinks--more' : ''}`}
-        aria-label={t('water.row', { amount: volume(TAP_ML) })}
-      >
-        {drinks.map((d) => (
-          <li key={d.key}>
+            <span className="water-card__big">
+              {big}
+              <span className="water-card__unit">{unit}</span>
+              <ChevronRight
+                className="water-card__chevron"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="water-card__of">
+              {t('water.of', { goal: volume(goalMl), pct })}
+            </span>
+            {done && (
+              <span className="water-card__done">
+                <Check aria-hidden="true" />
+                {t('water.done')}
+              </span>
+            )}
+          </button>
+        </div>
+        <ul
+          ref={row}
+          className={`water-card__drinks${more ? ' water-card__drinks--more' : ''}`}
+          aria-label={t('water.row', { amount: volume(TAP_ML) })}
+        >
+          {drinks.map((d) => (
+            <li key={d.key}>
+              <button
+                type="button"
+                className="drink-tile"
+                aria-label={t(
+                  d.countsWater ? 'water.log' : 'water.log_no_water',
+                  {
+                    name: d.favorite
+                      ? t('water.fav_label', { name: d.name })
+                      : d.name,
+                    amount: volume(TAP_ML),
+                  },
+                )}
+                aria-keyshortcuts="Shift+F10"
+                aria-description={t('water.hold_hint')}
+                {...tileEvents(d)}
+              >
+                <DishIllustration
+                  id={d.illustration}
+                  size="var(--drink-tile-size)"
+                />
+                {d.favorite && (
+                  <span className="drink-tile__star" aria-hidden="true">
+                    <Star />
+                  </span>
+                )}
+                <span className="drink-tile__plus" aria-hidden="true">
+                  <Plus />
+                </span>
+                <span className="drink-tile__name" aria-hidden="true">
+                  {d.name}
+                </span>
+              </button>
+              {/* Desktop hover (D.1), visually hidden otherwise so screen readers still reach it; the keyboard has Shift+F10, so no extra Tab stop. */}
+              <button
+                type="button"
+                className="drink-tile__more"
+                tabIndex={-1}
+                aria-haspopup="menu"
+                aria-label={t('water.more', { name: d.name })}
+                onClick={(event) =>
+                  openMenu(d, event.currentTarget.parentElement!)
+                }
+              >
+                <ChevronDown aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+          <li>
             <button
               type="button"
-              className="drink-tile"
-              aria-label={t(
-                d.countsWater ? 'water.log' : 'water.log_no_water',
-                {
-                  name: d.name,
-                  amount: volume(TAP_ML),
-                },
-              )}
-              aria-keyshortcuts="Shift+F10"
-              aria-description={t('water.hold_hint')}
-              {...tileEvents(d)}
+              className="drink-tile drink-tile--new"
+              aria-label={t('water.own_tile_label')}
+              onClick={onAdd}
             >
-              <DishIllustration
-                id={d.illustration}
-                size="var(--drink-tile-size)"
-              />
-              <span className="drink-tile__plus" aria-hidden="true">
+              <span className="drink-tile__add" aria-hidden="true">
                 <Plus />
               </span>
               <span className="drink-tile__name" aria-hidden="true">
-                {d.name}
+                {t('water.own_tile')}
               </span>
             </button>
-            {/* Desktop hover (D.1), visually hidden otherwise so screen readers still reach it; the keyboard has Shift+F10, so no extra Tab stop. */}
-            <button
-              type="button"
-              className="drink-tile__more"
-              tabIndex={-1}
-              aria-haspopup="menu"
-              aria-label={t('water.more', { name: d.name })}
-              onClick={(event) =>
-                openMenu(d, event.currentTarget.parentElement!)
-              }
-            >
-              <ChevronDown aria-hidden="true" />
-            </button>
           </li>
-        ))}
-        <li>
-          <button
-            type="button"
-            className="drink-tile drink-tile--new"
-            aria-label={t('water.own_tile_label')}
-            onClick={onAdd}
-          >
-            <span className="drink-tile__add" aria-hidden="true">
-              <Plus />
-            </span>
-            <span className="drink-tile__name" aria-hidden="true">
-              {t('water.own_tile')}
-            </span>
-          </button>
-        </li>
-      </ul>
-      {hint && (
-        <p className="water-card__hint">
-          {t('water.hint', { amount: volume(TAP_ML) })}
-        </p>
+        </ul>
+        {hint && <p className="water-card__hint">{t('water.hint')}</p>}
+        <DrinkMenu
+          drink={menu?.drink ?? null}
+          anchor={menu?.anchor ?? null}
+          units={units}
+          onClose={() => setMenu(null)}
+          onPick={(ml) => menu && onLog(menu.drink.key, ml)}
+          onOther={() => menu && onOther(menu.drink.key)}
+          onHide={() => menu && onHide(menu.drink.key)}
+          onEdit={() => menu && onEdit(menu.drink.key)}
+          onFavorite={() => menu && onFavorite(menu.drink.key)}
+          favoritesFull={favoritesFull}
+        />
+      </section>
+      {tip && (
+        <Banner
+          tone="accent"
+          title={t('water.tip_title')}
+          onClose={tip.onClose}
+          actions={
+            <Button small onClick={tip.onSave}>
+              {t('water.tip_save')}
+            </Button>
+          }
+        >
+          {t('water.tip_body', { name: tip.name })}
+        </Banner>
       )}
-      <DrinkMenu
-        drink={menu?.drink ?? null}
-        anchor={menu?.anchor ?? null}
-        units={units}
-        onClose={() => setMenu(null)}
-        onPick={(ml) => menu && onLog(menu.drink.key, ml)}
-        onOther={() => menu && onOther(menu.drink.key)}
-        onHide={() => menu && onHide(menu.drink.key)}
-        onEdit={() => menu && onEdit(menu.drink.key)}
-      />
-    </section>
+    </>
   );
 }
