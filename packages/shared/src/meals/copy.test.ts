@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { entryDay } from '../dates.js';
 import type { Meal, MealItem } from '../meals.js';
 import { copyItem, inputItem, planCopy } from './copy.js';
 
@@ -248,5 +249,45 @@ describe('planCopy', () => {
     });
     const [b] = planCopy([meal()], [], '2026-11-25', undefined, NOW);
     expect(b).toMatchObject({ input: { eatenAt: '2026-11-25T08:30:00.000Z' } });
+  });
+
+  describe('clamped to now in another zone', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("takes the device's zone, so the server sees today", () => {
+      vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
+      // 08:00 in New York; copied from Moscow at 01:00 on Dec 1.
+      const src = meal({
+        eatenAt: '2026-11-20T13:00:00.000Z',
+        tzOffsetMin: -300,
+      });
+      const now = Date.parse('2026-11-30T22:00:00.000Z');
+      const [a] = planCopy([src], [], '2026-12-01', undefined, now);
+      expect(a).toMatchObject({
+        input: {
+          eatenAt: '2026-11-30T22:00:00.000Z',
+          tzOffsetMin: 180,
+          localDate: '2026-12-01',
+        },
+      });
+      const { input } = a as {
+        input: { eatenAt: string; tzOffsetMin: number; localDate: string };
+      };
+      expect(
+        entryDay(Date.parse(input.eatenAt), input.tzOffsetMin, 'today'),
+      ).toBe(input.localDate);
+    });
+
+    it('keeps the source zone when the time is not clamped', () => {
+      vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
+      const src = meal({
+        eatenAt: '2026-11-20T13:00:00.000Z',
+        tzOffsetMin: -300,
+      });
+      const [a] = planCopy([src], [], '2026-11-24', undefined, NOW);
+      expect(a).toMatchObject({
+        input: { eatenAt: '2026-11-24T13:00:00.000Z', tzOffsetMin: -300 },
+      });
+    });
   });
 });

@@ -64,14 +64,23 @@ export type CopyAction =
 const MAX_ITEMS = 50;
 const MIN_MS = 60_000;
 
-/** The source's local time of day on `toDate` in its own zone, never later than `now` (the server refuses the future). */
+/**
+ * The source's local time of day on `toDate` in its own zone, never later than `now` (the server
+ * refuses the future). Clamped to `now`, the meal takes the device's zone: the server checks
+ * `localDate` (the device's today) against the day of `eatenAt` in `tzOffsetMin`.
+ */
 function movedTime(source: Meal, toDate: string, now: number) {
   const offset = source.tzOffsetMin * MIN_MS;
   const time = new Date(Date.parse(source.eatenAt) + offset)
     .toISOString()
     .slice(10);
-  const at = Math.min(Date.parse(toDate + time) - offset, now);
-  return new Date(at).toISOString();
+  const at = Date.parse(toDate + time) - offset;
+  return at > now
+    ? {
+        eatenAt: new Date(now).toISOString(),
+        tzOffsetMin: -new Date(now).getTimezoneOffset(),
+      }
+    : { eatenAt: new Date(at).toISOString(), tzOffsetMin: source.tzOffsetMin };
 }
 
 /**
@@ -118,8 +127,7 @@ export function planCopy(
         kind: 'create',
         input: {
           clientId: uuid(),
-          eatenAt: movedTime(source, toDate, now),
-          tzOffsetMin: source.tzOffsetMin,
+          ...movedTime(source, toDate, now),
           localDate: toDate,
           mealType: type,
           loggedAt: new Date(now).toISOString(),
