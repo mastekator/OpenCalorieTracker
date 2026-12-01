@@ -74,3 +74,21 @@ export const InMeal: Story = {
   args: { onSave: undefined, onAdd: fn(), label: 'Cafe dinner' },
 };
 export const InMealDark: Story = { ...InMeal, globals: dark };
+
+/** Editing a quick dish of the meal (OCT-615): «Quick entry», its values, the source line, «Delete entry». */
+export const Edit: Story = {
+  args: {
+    onSave: undefined,
+    onAdd: fn(),
+    onDelete: fn(),
+    initial: {
+      source: 'quick',
+      name: 'Cafe dinner',
+      kcal: 600,
+      proteinG: 30,
+      fatG: 20,
+      carbsG: 70,
+    },
+  },
+};
+export const EditDark: Story = { ...Edit, globals: dark };
