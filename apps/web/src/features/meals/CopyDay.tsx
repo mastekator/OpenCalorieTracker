@@ -1,16 +1,13 @@
-import { addDays, planCopy, sumDay, type Meal } from '@oct/shared';
+import { addDays, sumDay, type Meal } from '@oct/shared';
 import { useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { CalendarPlus, Check } from 'lucide-react';
-import { useDb, useDrinkEntries, useMeals } from '../../data/DataContext';
-import { copyMeals, undoCopy } from '../../data/outbox';
+import { CalendarPlus } from 'lucide-react';
+import { useDrinkEntries, useMeals } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { CopyDaySheet } from '../../ui/CopyMealSheet/CopyDaySheet';
-import { useToast } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
-import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
-import { copyToastKey } from './CopyMeal';
+import { useUndoDelete } from '../diary/undoDelete';
+import { useCopy } from './useCopy';
 
 type Props = {
   /** The day being copied. */
@@ -23,9 +20,7 @@ type Props = {
 
 /** «Copy day» of a meals list: every meal into the same types, one queued copy (ADR-0044 §2). */
 export function CopyDay({ date: from, meals, open, onClose }: Props) {
-  const { t, locale } = useT();
-  const db = useDb();
-  const toast = useToast();
+  const { t } = useT();
   const { hidden } = useUndoDelete();
   // No day after today (OCT-611): today's copy goes to yesterday by default.
   const first = () => {
@@ -33,6 +28,7 @@ export function CopyDay({ date: from, meals, open, onClose }: Props) {
     return from === today ? addDays(today, -1) : today;
   };
   const [date, setDate] = useState(first);
+  const run = useCopy(date, onClose);
   useEffect(() => {
     if (open) setDate(first()); // on open only, like «Copy to…»
   }, [open]);
@@ -45,43 +41,10 @@ export function CopyDay({ date: from, meals, open, onClose }: Props) {
       ? undefined
       : sumDay([...dayMeals, ...dayDrinks]).kcal;
 
-  const copy = async () => {
-    // Read here, not from the hook: the plan must see the day as it is now.
-    const run = async () => {
-      const day = (await db.getAllFromIndex('meals', 'localDate', date)).filter(
-        (m) => !hidden.has(m.clientId),
-      );
-      return copyMeals(db, planCopy(meals, day, date));
-    };
-    // A meal it was joining is gone since: plan once more, then give up whole.
-    const done = await run()
-      .catch(run)
-      .catch(() => null);
-    if (!done) {
-      toast({ text: t('copy.error') });
-      return;
-    }
-    // Closed now, not on the next render: the toast must not go into this sheet's dialog.
-    flushSync(onClose);
-    toast({
-      text: t('copy.day_done', {
-        count: meals.length,
-        date: new Intl.DateTimeFormat(locale, {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'UTC',
-        }).format(new Date(`${date}T00:00:00Z`)),
-      }),
-      icon: <Check />,
-      key: copyToastKey(done.created[0] ?? done.appended[0]!.clientId),
-      ms: UNDO_MS,
-      action: {
-        label: t('copy.undo'),
-        onClick: () =>
-          void undoCopy(db, done).then(() => toast({ text: t('copy.undone') })),
-      },
+  const copy = () =>
+    run(meals, undefined, {
+      text: (shown) => t('copy.day_done', { count: meals.length, date: shown }),
     });
-  };
 
   return (
     <CopyDaySheet
