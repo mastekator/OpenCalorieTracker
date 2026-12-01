@@ -113,9 +113,19 @@ export function DishRow({
           ? t('meal.kcal', { n: num(mark.kcal) }).replace(' ', '\u00a0') // «was 420 kcal» never splits
           : text.weight(mark.grams);
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
-  // Just kcal: no weight to change and nothing to edit here yet, only delete (ADR-0044 §1).
+  // Just kcal: no weight to change; the pencil opens the quick entry form (ADR-0044 §1).
   const quick = dish.source === 'quick';
   const name = dish.name || t('quick.untitled');
+  const pencil = (
+    <button
+      type="button"
+      className="dish-row__edit"
+      aria-label={t('edit.edit', { dish: name })}
+      onClick={onEdit}
+    >
+      <Pencil aria-hidden="true" />
+    </button>
+  );
   return (
     <>
       <div
@@ -146,18 +156,14 @@ export function DishRow({
               </span>
             ))}
           <div className="dish-row__head">
-            {quick ? (
-              <span className="dish-row__name">{name}</span>
-            ) : (
-              <button
-                type="button"
-                className="dish-row__name"
-                tabIndex={-1} // the pencil is the keyboard and screen reader path
-                onClick={onEdit}
-              >
-                {dish.name}
-              </button>
-            )}
+            <button
+              type="button"
+              className="dish-row__name"
+              tabIndex={-1} // the pencil is the keyboard and screen reader path
+              onClick={onEdit}
+            >
+              {name}
+            </button>
             <span className="dish-row__kcal tabular-nums">
               {t('meal.kcal', { n: num(dish.kcal) })}
             </span>
@@ -310,14 +316,13 @@ export function DishRow({
                     )
                   ))}
               </div>
-              <button
-                type="button"
-                className="dish-row__edit"
-                aria-label={t('edit.edit', { dish: dish.name })}
-                onClick={onEdit}
-              >
-                <Pencil aria-hidden="true" />
-              </button>
+              {pencil}
+            </div>
+          )}
+          {quick && (
+            <div className="dish-row__weight">
+              <span className="dish-row__weight-main" />
+              {pencil}
             </div>
           )}
         </div>

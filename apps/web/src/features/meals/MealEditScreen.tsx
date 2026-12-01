@@ -1947,7 +1947,28 @@ export function MealEditScreen({
           onClose={() => setPortion(null)}
         />
       )}
-      {editingRow && (
+      {editingRow?.source === 'quick' && (
+        <QuickKcalSheet
+          initial={itemOf(editingRow) as QuickItemInput}
+          onAdd={(item) => {
+            setEditing(null);
+            setApplied(null);
+            setRows((rs) =>
+              rs.map((r) =>
+                r.id === editingRow.id
+                  ? { ...r, original: quickRow(item).original }
+                  : r,
+              ),
+            );
+          }}
+          onDelete={() => {
+            setEditing(null);
+            remove(editingRow.id);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editingRow && editingRow.source !== 'quick' && (
         <DishSheet
           original={editingRow.original}
           grams={editingRow.grams ?? editingRow.shown}

@@ -348,6 +348,62 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     expect(onPatch).toHaveBeenCalledWith(null);
   });
 
+  const withQuick = () => {
+    const base = saved();
+    return saved({
+      items: [
+        ...base.items,
+        {
+          ...base.items[0]!,
+          name: 'Cafe',
+          grams: null,
+          unit: null,
+          kcal: 600,
+          proteinG: 20,
+          fatG: 0,
+          carbsG: 0,
+          source: 'quick',
+          illustration: 'quick',
+        },
+      ],
+    });
+  };
+
+  it('a quick dish opens in «Quick entry»: kcal changes, it stays quick (OCT-615)', async () => {
+    const { onPatch } = await setup(withQuick());
+    fireEvent.click(button('Edit Cafe'));
+    const sheet = await screen.findByRole('dialog', { name: 'Quick entry' });
+    expect(sheet.textContent).toContain('Source: quick entry');
+    const kcal = within(sheet).getByLabelText('Kcal') as HTMLInputElement;
+    expect(kcal.value).toBe('600');
+    fireEvent.change(kcal, { target: { value: '700' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Quick entry' })).toBeNull(),
+    );
+    await act(async () => fireEvent.click(button('Save')));
+    expect(onPatch.mock.calls[0]![0]!.items?.[1]).toEqual({
+      source: 'quick',
+      name: 'Cafe',
+      kcal: 700,
+      proteinG: 20,
+      fatG: 0,
+      carbsG: 0,
+    });
+  });
+
+  it('«Delete entry» removes the quick dish like any dish (OCT-615)', async () => {
+    const { onPatch } = await setup(withQuick());
+    fireEvent.click(button('Edit Cafe'));
+    const sheet = await screen.findByRole('dialog', { name: 'Quick entry' });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Delete entry' }),
+    );
+    await waitFor(() => expect(screen.queryByText('Cafe')).toBeNull());
+    await act(async () => fireEvent.click(button('Save')));
+    expect(onPatch.mock.calls[0]![0]!.items).toHaveLength(1);
+  });
+
   it('Save without edits queues nothing', async () => {
     const { onPatch } = await setup();
     await act(async () => fireEvent.click(button('Save')));

@@ -1404,6 +1404,8 @@ const ru: DeepPartial<typeof en> = {
   quick: {
     title: 'Быстро добавить ккал',
     untitled: 'Быстрая запись',
+    source: 'Источник: быстрая запись',
+    delete: 'Удалить запись',
     kcal_label: 'Ккал',
     save: 'Сохранить',
     saved: 'Записано · {kcal}\u00a0ккал',

@@ -67,4 +67,16 @@ describe('mealIllustration', () => {
     ).toBe('meat');
     expect(mealIllustration([])).toBe('plate');
   });
+
+  it('shows quick only for a meal of quick entries alone', () => {
+    expect(
+      mealIllustration([
+        { illustration: 'quick', kcal: 600 },
+        { illustration: 'salad', kcal: 100 },
+      ]),
+    ).toBe('salad');
+    expect(mealIllustration([{ illustration: 'quick', kcal: 600 }])).toBe(
+      'quick',
+    );
+  });
 });
