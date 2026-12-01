@@ -314,6 +314,7 @@ const existing = {
   onPatch: fn(async () => {}),
   onDelete: fn(),
   onRecipe: fn(),
+  onCopy: fn(),
 } satisfies Partial<Props>;
 export const Existing: Story = { args: existing };
 /** OCT-160 3.6: «⋯» of a saved meal → «Save as recipe». */
@@ -332,6 +333,10 @@ export const ExistingMenuDark: Story = { ...existingMenu, globals: dark };
 export const ExistingMenuDesktop: Story = {
   ...existingMenu,
   globals: { viewport: { value: 'desktop' } },
+};
+export const ExistingMenuDesktopDark: Story = {
+  ...existingMenu,
+  globals: { ...dark, viewport: { value: 'desktop' } },
 };
 export const ExistingDark: Story = { args: existing, globals: dark };
 export const ExistingDesktop: Story = {

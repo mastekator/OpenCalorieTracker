@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Macros, Meal } from '@oct/shared';
+import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { atPath } from '../../ui/navStory';
@@ -109,6 +110,7 @@ const meta = {
     weekRemainingKcal: 7270,
     onOpen: () => {},
     onSetNorm: () => {},
+    onCopyDay: fn(),
     weight: WEIGHT,
   },
 } satisfies Meta<typeof TodayView>;
