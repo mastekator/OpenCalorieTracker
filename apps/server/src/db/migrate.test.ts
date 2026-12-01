@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(40);
+    expect(db.pragma('user_version', { simple: true })).toBe(41);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -45,6 +45,7 @@ describe('migrate', () => {
       'passwords',
       'product_prefs',
       'profiles',
+      'ready_dishes',
       'recipe_ingredients',
       'recipe_steps',
       'recipe_tombstones',
@@ -98,7 +99,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(40);
+    expect(db.pragma('user_version', { simple: true })).toBe(41);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -233,10 +234,15 @@ describe('migrate', () => {
     const rows = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
+    // 0041 adds ready_dish_id and its index on top.
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
-      rows,
+      rows.map((r) => ({ ...(r as object), ready_dish_id: null })),
     );
-    expect(indexes()).toEqual(before);
+    expect(
+      indexes().filter(
+        (i) => (i as { name: string }).name !== 'meal_items_ready_dish_id',
+      ),
+    ).toEqual(before);
     const add = (grams: number | null, unit: string | null, source: string) =>
       db
         .prepare(
@@ -333,7 +339,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(40);
+    expect(db.pragma('user_version', { simple: true })).toBe(41);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -343,6 +349,7 @@ describe('migrate', () => {
         unit: 'g',
         ai_grams: null,
         food_id: null,
+        ready_dish_id: null,
       })),
     );
     db.prepare("UPDATE meal_items SET unit = 'ml' WHERE name = 'Чай'").run();
