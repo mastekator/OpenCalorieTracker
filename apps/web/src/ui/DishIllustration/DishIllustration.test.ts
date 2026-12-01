@@ -9,11 +9,11 @@ describe('illustration sprite', () => {
     );
   });
 
-  it('has a symbol for every illustration id and no others', () => {
+  it('has a symbol for every illustration id and quick, no others', () => {
     const ids = [...sprite.matchAll(/<symbol id="illo-([^"]+)"/g)].map(
       (m) => m[1],
     );
-    expect(ids.sort()).toEqual([...ILLUSTRATION_IDS].sort());
+    expect(ids.sort()).toEqual([...ILLUSTRATION_IDS, 'quick'].sort());
   });
 
   it('paints only with --illo-* tokens', () => {

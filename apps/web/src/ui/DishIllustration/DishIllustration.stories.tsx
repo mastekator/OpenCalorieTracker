@@ -41,3 +41,7 @@ export const All: Story = {
     </div>
   ),
 };
+
+/** A quick entry (kcal only): plate with a bolt, never offered in the picker. */
+export const Quick: Story = { args: { id: 'quick' } };
+export const QuickDark: Story = { ...Quick, globals: { theme: 'dark' } };
