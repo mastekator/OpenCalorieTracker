@@ -109,7 +109,7 @@ function Body({
         <span>{t('copy.day_skip')}</span>
       </p>
 
-      {/* The «Other day» picker can land on the day itself: nothing to copy there. */}
+      {/* A safeguard: DayGrid never picks the day itself, nothing to copy there. */}
       <Button
         loading={busy}
         disabled={date === from}

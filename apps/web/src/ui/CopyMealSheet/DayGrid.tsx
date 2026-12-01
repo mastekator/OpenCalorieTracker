@@ -28,6 +28,8 @@ export function DayGrid({ today, date, onDate, skip, labelledBy }: Props) {
     .filter((day) => day !== skip)
     .slice(0, TILES);
   const other = !days.includes(date);
+  // The picker can't grey out one day inside its range; only a skipped today fits max.
+  const max = skip === today ? yesterday : today;
 
   return (
     <div className="copy-meal__days" role="group" aria-labelledby={labelledBy}>
@@ -67,7 +69,7 @@ export function DayGrid({ today, date, onDate, skip, labelledBy }: Props) {
           className="copy-meal__input"
           aria-label={t('copy.other_day')}
           value={date}
-          max={today}
+          max={max}
           onClick={(event) => {
             // Desktop browsers open the picker only from its icon.
             try {
@@ -78,7 +80,10 @@ export function DayGrid({ today, date, onDate, skip, labelledBy }: Props) {
           }}
           onChange={(event) => {
             const value = event.target.value;
-            if (value) onDate(value > today ? today : value);
+            if (!value) return;
+            const day = value > max ? max : value;
+            // The skipped day is never picked: the controlled field falls back to the choice.
+            if (day !== skip) onDate(day);
           }}
         />
       </label>
