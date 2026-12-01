@@ -6,6 +6,7 @@ import {
 } from '../illustrations/dictionary.js';
 import type { Macros } from '../norm/calculate.js';
 import type { Sex } from '../norm/schemas.js';
+import { per100, servingG } from '../recipes/recipes.js';
 import { round1 } from '../units.js';
 
 /**
@@ -32,10 +33,10 @@ export type BuiltinDrinkKey = (typeof BUILTIN_DRINKS)[number]['key'];
 export const builtinDrinkKeySchema = z.enum(
   BUILTIN_DRINKS.map((d) => d.key) as [BuiltinDrinkKey, ...BuiltinDrinkKey[]],
 );
-/** A built-in key or `custom:<id>` of the user's own drink. */
+/** A built-in key, `custom:<id>` of the user's own drink or `recipe:<id>` of a drink recipe. */
 export const drinkKeySchema = z.union([
   builtinDrinkKeySchema,
-  z.string().regex(/^custom:[1-9]\d*$/),
+  z.string().regex(/^(custom|recipe):[1-9]\d*$/),
 ]);
 
 export const DRINK_ML = { min: 10, max: 2000 } as const;
@@ -55,6 +56,10 @@ export const drinkInputSchema = per100Schema.extend({
   name: z.string().trim().min(1).max(40),
   illustration: illustrationIdSchema,
   countsWater: z.boolean(),
+  /** From `POST /api/photos`; null in `PATCH` removes the photo (ADR-0046 §3). */
+  photoId: z.string().min(1).nullish(),
+  /** Tap on the tile logs this much; null = 250 ml. */
+  defaultMl: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max).nullish(),
 });
 export type DrinkInput = z.infer<typeof drinkInputSchema>;
 
@@ -166,19 +171,24 @@ export const waterGoalOn = (
 };
 
 /**
- * Keys of the drink row (AC-3.7): water first, then by how many live entries
- * fall in `today-29…today`. Ties keep the built-in order, own drinks after
- * them by id. Hidden built-ins and deleted own drinks are left out.
+ * Keys of the drink row (AC-3.7, ADR-0046 §2): water, then live favourites in their
+ * order, then the rest by how many live entries fall in `today-29…today`. Ties: built-ins
+ * in their order, own drinks by id, drink recipes by id. Hidden built-ins, deleted own
+ * drinks and recipes are left out.
  */
 export const drinkRowOrder = ({
   entries,
   customDrinks,
+  recipeDrinks,
   hidden,
+  favorites,
   today,
 }: {
   entries: readonly DrinkEntryLike[];
   customDrinks: readonly { id: number; deleted?: boolean }[];
+  recipeDrinks: readonly { id: number; deleted?: boolean }[];
   hidden: readonly string[];
+  favorites: readonly string[];
   today: string;
 }): string[] => {
   const from = addDays(today, -29);
@@ -186,25 +196,128 @@ export const drinkRowOrder = ({
   for (const e of entries)
     if (!e.deleted && e.drinkKey !== null && e.date >= from && e.date <= today)
       count.set(e.drinkKey, (count.get(e.drinkKey) ?? 0) + 1);
-  const rest = [
+  const live = (list: typeof customDrinks, prefix: string) =>
+    list
+      .filter((d) => !d.deleted)
+      .sort((a, b) => a.id - b.id)
+      .map((d) => `${prefix}:${d.id}`);
+  const all = [
     ...BUILTIN_DRINKS.map((d) => d.key as string).filter(
       (k) => k !== 'water' && !hidden.includes(k),
     ),
-    ...customDrinks
-      .filter((d) => !d.deleted)
-      .sort((a, b) => a.id - b.id)
-      .map((d) => `custom:${d.id}`),
+    ...live(customDrinks, 'custom'),
+    ...live(recipeDrinks, 'recipe'),
   ];
+  const favs = [...new Set(favorites)].filter((k) => all.includes(k));
+  const rest = all.filter((k) => !favs.includes(k));
   // Array.prototype.sort is stable, so ties keep the order above.
   rest.sort((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0));
-  return ['water', ...rest];
+  return ['water', ...favs, ...rest];
 };
 
 /** The user's own drink as the server returns it; `deleted` ones stay for sync. */
-export interface Drink extends DrinkInput {
+export interface Drink extends Omit<DrinkInput, 'photoId' | 'defaultMl'> {
   id: number;
+  photoId: string | null;
+  defaultMl: number | null;
   deleted: boolean;
 }
+
+/** `favoriteDrinks` of the account settings: row keys in order, water is always first anyway. */
+export const favoriteDrinksSchema = z
+  .array(drinkKeySchema.refine((k) => k !== 'water'))
+  .max(20)
+  .refine((keys) => new Set(keys).size === keys.length);
+
+/**
+ * Draft of an own drink from a recognised item (ADR-0046 §2, AC-1.2): totals of `ml`
+ * become per 100 ml. No volume → null, the UI asks for it (E-2).
+ */
+export const drinkFromRecognized = ({
+  name,
+  ml,
+  illustration = 'drinks',
+  ...totals
+}: Macros & {
+  name: string;
+  ml: number | null | undefined;
+  illustration?: IllustrationId;
+}): DrinkInput | null => {
+  if (!ml || ml <= 0) return null;
+  const to100 = (v: number) => round1((v / ml) * 100);
+  return {
+    name: name.trim().slice(0, 40),
+    illustration,
+    countsWater: true,
+    kcal: to100(totals.kcal),
+    proteinG: to100(totals.proteinG),
+    fatG: to100(totals.fatG),
+    carbsG: to100(totals.carbsG),
+    defaultMl: Math.min(Math.max(Math.round(ml), DRINK_ML.min), DRINK_ML.max),
+  };
+};
+
+/**
+ * Entry of one serving of a drink recipe (ADR-0046 §2, AC-2.2, 2.4): the serving weight
+ * in ml (1 ml = 1 g), else `lastMl`, else 250; capped at 2000, under 10 → null.
+ */
+export const recipeDrinkEntry = (
+  recipe: Parameters<typeof per100>[0] & { id: number; name: string },
+  lastMl: number | null,
+): (DrinkSnapshot & { drinkKey: string }) | null => {
+  const serving = servingG(recipe);
+  const ml = Math.min(Math.round(serving ?? lastMl ?? 250), DRINK_ML.max);
+  if (ml < DRINK_ML.min) return null;
+  return {
+    drinkKey: `recipe:${recipe.id}`,
+    ...entryFrom(
+      { name: recipe.name, illustration: 'drinks', per100: per100(recipe) },
+      ml,
+    ),
+  };
+};
+
+/** Ingredients in ml make at least half the raw weight: offer «It's a drink» (AC-2.6). */
+export const looksLikeDrink = (
+  ingredients: readonly { grams: number; unit?: string }[],
+) => {
+  const total = ingredients.reduce((s, i) => s + i.grams, 0);
+  const ml = ingredients.reduce(
+    (s, i) => (i.unit === 'ml' ? s + i.grams : s),
+    0,
+  );
+  return total > 0 && ml * 2 >= total;
+};
+
+/**
+ * Name of a photo drink logged 3+ times in `today-29…today` that is not an own drink yet
+ * (ADR-0046 §2, AC-3.3); names compare trimmed and case-blind. Otherwise null.
+ */
+export const photoDrinkHint = (
+  entries: readonly {
+    drinkKey: string | null;
+    date: string;
+    name?: string;
+    deleted?: boolean;
+  }[],
+  customDrinks: readonly { name: string; deleted?: boolean }[],
+  today: string,
+): string | null => {
+  const from = addDays(today, -29);
+  const norm = (n: string) => n.trim().toLowerCase();
+  const own = new Set(
+    customDrinks.filter((d) => !d.deleted).map((d) => norm(d.name)),
+  );
+  const count = new Map<string, number>();
+  for (const e of entries) {
+    if (e.deleted || e.drinkKey !== null || !e.name?.trim()) continue;
+    if (e.date < from || e.date > today || own.has(norm(e.name))) continue;
+    const n = (count.get(norm(e.name)) ?? 0) + 1;
+    count.set(norm(e.name), n);
+    if (n === 3) return e.name.trim();
+  }
+  return null;
+};
 
 /** A logged entry as the server returns it: the snapshot plus where it came from. */
 export interface DrinkEntry extends DrinkSnapshot {

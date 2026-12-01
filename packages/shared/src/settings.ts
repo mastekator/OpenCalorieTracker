@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { BUILTIN_DRINKS, builtinDrinkKeySchema } from './drinks/drinks.js';
+import {
+  BUILTIN_DRINKS,
+  builtinDrinkKeySchema,
+  favoriteDrinksSchema,
+} from './drinks/drinks.js';
 import { LOCALES } from './locales.js';
 import { unitsSchema } from './units.js';
 
@@ -72,6 +76,8 @@ export const accountSettingsSchema = z.object({
   waterEnabled: z.boolean().optional(),
   /** Built-in drinks hidden from the row; water cannot be hidden. Absent in settings stored by older clients. */
   hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
+  /** Drink row favourites in order (ADR-0046 §3). Absent in settings stored by older clients. */
+  favoriteDrinks: favoriteDrinksSchema.optional(),
   /** Streaks and awards (ADR-0032 §3); null = the default by age, see `streaksOn`. Absent in settings stored by older clients. */
   streaksEnabled: z.boolean().nullable().optional(),
   /** Norm suggestions from the actual expenditure (ADR-0045 §2); null = on. Absent in settings stored by older clients. */
@@ -96,6 +102,7 @@ export const accountSettingsPatchSchema = z.object({
     .array(builtinDrinkKeySchema.exclude(['water']))
     .max(BUILTIN_DRINKS.length)
     .optional(),
+  favoriteDrinks: favoriteDrinksSchema.optional(),
   streaksEnabled: z.boolean().nullable().optional(),
   normSuggestEnabled: z.boolean().nullable().optional(),
   normSnoozedUntil: z.iso.date().nullable().optional(),

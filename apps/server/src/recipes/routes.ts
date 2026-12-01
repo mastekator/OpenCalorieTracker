@@ -120,9 +120,9 @@ export function recipeRoutes({ config, db }: AppDeps) {
         const id = db
           .prepare(
             `INSERT INTO recipes (user_id, name, name_key, cooked_g, servings, note, photo_id,
-                 per100_kcal, per100_protein_g, per100_fat_g, per100_carbs_g, serving_g, rev,
-                 created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                 per100_kcal, per100_protein_g, per100_fat_g, per100_carbs_g, serving_g, is_drink,
+                 rev, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
           )
           .pluck()
           .get(
@@ -134,6 +134,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
             input.note || null,
             input.photoId,
             ...per100Cols(input),
+            +(input.isDrink ?? false),
             bumpRev(db, userId),
             now,
             now,
@@ -166,7 +167,8 @@ export function recipeRoutes({ config, db }: AppDeps) {
           db.prepare(
             `UPDATE recipes SET name = ?, name_key = ?, cooked_g = ?, servings = ?, note = ?,
                photo_id = ?, per100_kcal = ?, per100_protein_g = ?, per100_fat_g = ?,
-               per100_carbs_g = ?, serving_g = ?, rev = ?, updated_at = ? WHERE id = ?`,
+               per100_carbs_g = ?, serving_g = ?, is_drink = COALESCE(?, is_drink), rev = ?,
+               updated_at = ? WHERE id = ?`,
           ).run(
             input.name,
             nameKey(input.name),
@@ -175,6 +177,8 @@ export function recipeRoutes({ config, db }: AppDeps) {
             input.note || null,
             input.photoId,
             ...per100Cols(input),
+            // Omitted by an older client: the flag stays.
+            input.isDrink === undefined ? null : +input.isDrink,
             bumpRev(db, userId),
             // Strictly newer, so two saves in one millisecond still tell versions apart.
             Math.max(Date.now(), updatedAt + 1),

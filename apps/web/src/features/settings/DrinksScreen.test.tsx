@@ -35,6 +35,8 @@ const BEER: Drink = {
   fatG: 0,
   carbsG: 3.6,
   countsWater: false,
+  photoId: null,
+  defaultMl: null,
   deleted: false,
 };
 const PAST: DrinkEntry = {
@@ -180,6 +182,8 @@ describe('Drinks screen (OCT-147 3.3–3.5)', () => {
         entries: [],
         customDrinks: drinks,
         hidden: settings.hiddenDrinks!,
+        recipeDrinks: [],
+        favorites: [],
         today: '2026-11-14',
       }),
     ).not.toContain('tea');

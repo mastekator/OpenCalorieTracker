@@ -4,8 +4,14 @@ import {
   BUILTIN_DRINKS,
   drinkEntryInputSchema,
   drinkInputSchema,
+  drinkFromRecognized,
+  drinkKeySchema,
   drinkRowOrder,
   entryFrom,
+  favoriteDrinksSchema,
+  looksLikeDrink,
+  photoDrinkHint,
+  recipeDrinkEntry,
   waterGoalOn,
   waterGoalSchema,
   waterOfDay,
@@ -135,7 +141,9 @@ describe('drinkRowOrder', () => {
           entry('soda', { date: '2026-11-27' }), // future: not counted
         ],
         customDrinks: [{ id: 2 }, { id: 1 }],
+        recipeDrinks: [],
         hidden: [],
+        favorites: [],
         today,
       }),
     ).toEqual([
@@ -157,7 +165,9 @@ describe('drinkRowOrder', () => {
       drinkRowOrder({
         entries: [entry('tea'), entry('custom:3')],
         customDrinks: [{ id: 3, deleted: true }],
+        recipeDrinks: [],
         hidden: ['water', 'tea', 'coffee', 'juice', 'milk', 'soda', 'kefir'],
+        favorites: [],
         today,
       }),
     ).toEqual(['water', 'coffee_milk']);
@@ -285,5 +295,180 @@ describe('schemas', () => {
       expect(waterGoalSchema.safeParse(v).success).toBe(true);
     for (const v of [499, 6001, 1500.5])
       expect(waterGoalSchema.safeParse(v).success).toBe(false);
+  });
+});
+
+describe('ADR-0046 helpers', () => {
+  const today = '2026-11-26';
+
+  it('accepts recipe keys and checks favourites', () => {
+    expect(drinkKeySchema.safeParse('recipe:7').success).toBe(true);
+    expect(drinkKeySchema.safeParse('recipe:0').success).toBe(false);
+    expect(drinkKeySchema.safeParse('dish:7').success).toBe(false);
+    const fav = (v: unknown) => favoriteDrinksSchema.safeParse(v).success;
+    expect(fav(['tea', 'custom:1', 'recipe:2'])).toBe(true);
+    expect(fav(['water'])).toBe(false);
+    expect(fav(['tea', 'tea'])).toBe(false);
+    expect(fav(['custom:x'])).toBe(false);
+    expect(fav(Array.from({ length: 21 }, (_, i) => `custom:${i + 1}`))).toBe(
+      false,
+    );
+  });
+
+  it('turns a recognised item into per 100 ml, no volume → null (E-2)', () => {
+    const item = {
+      name: ' Smoothie ',
+      kcal: 150,
+      proteinG: 3,
+      fatG: 1,
+      carbsG: 33.3,
+    };
+    expect(drinkFromRecognized({ ...item, ml: 300 })).toEqual({
+      name: 'Smoothie',
+      illustration: 'drinks',
+      countsWater: true,
+      kcal: 50,
+      proteinG: 1,
+      fatG: 0.3,
+      carbsG: 11.1,
+      defaultMl: 300,
+    });
+    expect(drinkFromRecognized({ ...item, ml: 0 })).toBeNull();
+    expect(drinkFromRecognized({ ...item, ml: null })).toBeNull();
+  });
+
+  describe('recipeDrinkEntry', () => {
+    const ing = (grams: number, kcal: number) => ({
+      grams,
+      kcal,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+    });
+    const recipe = {
+      id: 4,
+      name: 'Lemonade',
+      cookedG: null,
+      servings: 4,
+      ingredients: [ing(1000, 400)],
+    };
+
+    it('logs one serving in ml with the per 100 g snapshot', () => {
+      expect(recipeDrinkEntry(recipe, 300)).toEqual({
+        drinkKey: 'recipe:4',
+        name: 'Lemonade',
+        illustration: 'drinks',
+        ml: 250,
+        countsWater: true,
+        kcal: 100,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+      });
+    });
+
+    it('without servings uses the last ml, else 250', () => {
+      const none = { ...recipe, servings: null };
+      expect(recipeDrinkEntry(none, 330)?.ml).toBe(330);
+      expect(recipeDrinkEntry(none, null)?.ml).toBe(250);
+    });
+
+    it('caps at 2000 ml and refuses under 10', () => {
+      expect(recipeDrinkEntry({ ...recipe, servings: 1 }, null)).toMatchObject({
+        ml: 1000,
+      });
+      expect(
+        recipeDrinkEntry({ ...recipe, cookedG: 5000, servings: 1 }, null)?.ml,
+      ).toBe(2000);
+      expect(recipeDrinkEntry({ ...recipe, servings: 100 }, null)).toEqual(
+        expect.objectContaining({ ml: 10 }),
+      );
+      expect(
+        recipeDrinkEntry({ ...recipe, cookedG: 900, servings: 100 }, null),
+      ).toBeNull();
+    });
+  });
+
+  it('looksLikeDrink: ml make at least half the raw weight', () => {
+    expect(
+      looksLikeDrink([
+        { grams: 500, unit: 'ml' },
+        { grams: 500, unit: 'g' },
+      ]),
+    ).toBe(true);
+    expect(looksLikeDrink([{ grams: 400, unit: 'ml' }, { grams: 600 }])).toBe(
+      false,
+    );
+    expect(looksLikeDrink([])).toBe(false);
+  });
+
+  it('orders favourites first, then recipes by use, skipping hidden and deleted', () => {
+    expect(
+      drinkRowOrder({
+        entries: [entry('recipe:5'), entry('recipe:5'), entry('custom:1')],
+        customDrinks: [{ id: 1 }, { id: 2, deleted: true }],
+        recipeDrinks: [{ id: 6 }, { id: 5 }, { id: 9, deleted: true }],
+        hidden: ['tea', 'coffee', 'coffee_milk', 'juice', 'milk', 'soda'],
+        favorites: [
+          'recipe:6',
+          'water',
+          'custom:2',
+          'tea',
+          'kefir',
+          'recipe:9',
+        ],
+        today,
+      }),
+    ).toEqual(['water', 'recipe:6', 'kefir', 'recipe:5', 'custom:1']);
+  });
+
+  it('breaks ties: built-ins, own drinks by id, then recipes by id', () => {
+    expect(
+      drinkRowOrder({
+        entries: [],
+        customDrinks: [{ id: 3 }],
+        recipeDrinks: [{ id: 2 }, { id: 1 }],
+        hidden: ['tea', 'coffee', 'coffee_milk', 'juice', 'milk', 'soda'],
+        favorites: [],
+        today,
+      }),
+    ).toEqual(['water', 'kefir', 'custom:3', 'recipe:1', 'recipe:2']);
+  });
+
+  describe('photoDrinkHint', () => {
+    const photo = (name: string, over = {}) => ({
+      drinkKey: null,
+      date: today,
+      name,
+      ...over,
+    });
+
+    it('suggests a photo drink logged 3 times in 30 days, not 2', () => {
+      const two = [photo('Matcha latte'), photo(' matcha LATTE ')];
+      expect(photoDrinkHint(two, [], today)).toBeNull();
+      expect(
+        photoDrinkHint(
+          [
+            ...two,
+            photo('Matcha latte', { date: '2026-10-27' }), // too old
+            photo('Matcha latte', { deleted: true }),
+            { drinkKey: 'tea', date: today, name: 'Matcha latte' },
+          ],
+          [],
+          today,
+        ),
+      ).toBeNull();
+      expect(photoDrinkHint([...two, photo('Matcha latte ')], [], today)).toBe(
+        'Matcha latte',
+      );
+    });
+
+    it('stays quiet once the drink is saved, unless the own one is deleted', () => {
+      const three = [photo('Kvass'), photo('Kvass'), photo('kvass')];
+      expect(photoDrinkHint(three, [{ name: 'KVASS' }], today)).toBeNull();
+      expect(
+        photoDrinkHint(three, [{ name: 'Kvass', deleted: true }], today),
+      ).toBe('kvass');
+    });
   });
 });

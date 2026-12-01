@@ -127,6 +127,28 @@ describe('sweepPhotos', () => {
       ]);
   });
 
+  it('keeps a live own drink photo past the orphan age, not a deleted one (ADR-0046 §1)', async () => {
+    const t = await setup();
+    const own = 'drink'.padEnd(22, 'a');
+    const gone = 'gone'.padEnd(22, 'a');
+    await t.files(own, ORPHAN_AGE_MS * 10);
+    await t.files(gone, ORPHAN_AGE_MS * 10);
+    const insert = t.db.prepare(
+      `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
+         counts_water, photo_id, deleted, rev, created_at, updated_at)
+       VALUES (?, 'Kvass', 'drinks', 27, 0, 0, 5, 1, ?, ?, 1, 0, 0)`,
+    );
+    insert.run(t.userId, own, 0);
+    // A deleted drink lets go of its photo (photo_id NULL), so the file is an orphan.
+    insert.run(t.userId, null, 1);
+    await sweepPhotos(t.db, t.dataDir, NOW);
+    expect([t.exists(own, 'full'), t.exists(own, 'preview')]).toEqual([
+      true,
+      true,
+    ]);
+    expect(t.exists(gone, 'preview')).toBe(false);
+  });
+
   it("deletes a deleted user's folder", async () => {
     const t = await setup();
     await t.files('gone'.padEnd(22, 'a'), 0, 999);

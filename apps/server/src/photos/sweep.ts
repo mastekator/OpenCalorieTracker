@@ -44,11 +44,13 @@ export async function sweepPhotos(db: Database, dataDir: string, now: number) {
   const meal = db.prepare(
     'SELECT photo_full FROM meals WHERE user_id = ? AND photo_id = ?',
   );
-  // Recipe photos are kept whole while the recipe lives; retention applies to meals only (ADR-0023 §7).
+  // Recipe and own drink photos are kept whole while the owner lives; retention applies to
+  // meals only (ADR-0023 §7, ADR-0046 §1). A deleted drink has no photo_id.
   const recipe = db.prepare(
     `SELECT 1 FROM recipes WHERE user_id = @u AND photo_id = @p
      UNION ALL SELECT 1 FROM recipe_steps s JOIN recipes r ON r.id = s.recipe_id
-     WHERE r.user_id = @u AND s.photo_id = @p`,
+     WHERE r.user_id = @u AND s.photo_id = @p
+     UNION ALL SELECT 1 FROM drinks WHERE user_id = @u AND photo_id = @p`,
   );
   for (const name of await list(root)) {
     if (!/^[1-9]\d*$/.test(name)) continue;

@@ -21,6 +21,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        photo_retention_days AS photoRetentionDays, norm_disclaimer_hidden AS normDisclaimerHidden,
        off_enabled AS offEnabled, off_hint_at AS offHintAt, time_zone AS timeZone,
        mcp_enabled AS mcpEnabled, water_enabled AS waterEnabled, hidden_drinks AS hiddenDrinks,
+       favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
        norm_snoozed_until AS normSnoozedUntil
        FROM users WHERE id = ?`,
@@ -32,6 +33,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'mcpEnabled'
     | 'waterEnabled'
     | 'hiddenDrinks'
+    | 'favoriteDrinks'
     | 'streaksEnabled'
     | 'normSuggestEnabled'
   > & {
@@ -40,6 +42,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     mcpEnabled: 0 | 1;
     waterEnabled: 0 | 1;
     hiddenDrinks: string;
+    favoriteDrinks: string;
     streaksEnabled: 0 | 1 | null;
     normSuggestEnabled: 0 | 1 | null;
   };
@@ -52,6 +55,9 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     hiddenDrinks: JSON.parse(
       row.hiddenDrinks,
     ) as AccountSettings['hiddenDrinks'],
+    favoriteDrinks: JSON.parse(
+      row.favoriteDrinks,
+    ) as AccountSettings['favoriteDrinks'],
     streaksEnabled:
       row.streaksEnabled === null ? null : row.streaksEnabled === 1,
     normSuggestEnabled:
@@ -66,6 +72,7 @@ const COLUMNS: Record<string, string> = {
   mcpEnabled: 'mcp_enabled',
   waterEnabled: 'water_enabled',
   hiddenDrinks: 'hidden_drinks',
+  favoriteDrinks: 'favorite_drinks',
   streaksEnabled: 'streaks_enabled',
   normSuggestEnabled: 'norm_suggest_enabled',
   normSnoozedUntil: 'norm_snoozed_until',

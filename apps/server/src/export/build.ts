@@ -85,7 +85,8 @@ export async function planExport(
   // shortcut: the text part is built in memory (a few MB for years of meals); stream it if diaries get far bigger.
   const meals: OctExportMeal[] = [];
   // Meals with a photo; `full` is false once the full photo expired.
-  const withPhoto: { meal: OctExportMeal; id: string; full: boolean }[] = [];
+  const withPhoto: { meal: { photo?: string }; id: string; full: boolean }[] =
+    [];
   let dishes = 0;
   let last: number | undefined;
   for (const r of db
@@ -158,12 +159,19 @@ export async function planExport(
         'SELECT * FROM drinks WHERE user_id = ? AND deleted = 0 ORDER BY id',
       )
       .all(userId) as DrinkRow[]
-  ).map((r) => ({
-    key: `custom:${r.id}`,
-    ...toDrink(r),
-    id: undefined,
-    deleted: undefined,
-  }));
+  ).map((r) => {
+    const { photoId, ...d } = toDrink(r);
+    // `undefined` drops the key from the JSON.
+    const drink = {
+      key: `custom:${r.id}`,
+      ...d,
+      id: undefined,
+      deleted: undefined,
+    } as NonNullable<OctExport['drinks']>[number];
+    // Kept whole like a recipe's (ADR-0046 §1); goes to the ZIP like a meal's.
+    if (photoId) withPhoto.push({ meal: drink, id: photoId, full: true });
+    return drink;
+  });
   const waterGoals = db
     .prepare(
       'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ? ORDER BY from_date',

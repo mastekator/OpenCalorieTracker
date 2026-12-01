@@ -12,6 +12,8 @@ const beer: Drink = {
   fatG: 0,
   carbsG: 3.6,
   countsWater: false,
+  photoId: null,
+  defaultMl: null,
   deleted: false,
 };
 
