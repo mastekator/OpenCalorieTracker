@@ -139,7 +139,9 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     const spot = dialog.querySelectorAll<HTMLElement>(FOCUSABLE)[back];
     if (spot) restore(spot);
     else
+      // A field marked in the content (a form's main input) beats the title.
       (
+        dialog.querySelector<HTMLElement>(':not(h2)[data-autofocus]') ??
         dialog.querySelector<HTMLElement>('[data-autofocus]') ??
         dialog.querySelector<HTMLElement>(FOCUSABLE)
       )?.focus();
