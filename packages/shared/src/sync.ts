@@ -3,6 +3,7 @@ import type { Drink, DrinkEntry, WaterGoal } from './drinks/drinks.js';
 import type { IllustrationId } from './illustrations/dictionary.js';
 import type { Meal } from './meals.js';
 import type { ProfileResponse } from './norm/schemas.js';
+import type { ReadyDish } from './recipes/ready.js';
 import type { Recipe } from './recipes/recipes.js';
 import type { AccountSettings } from './settings.js';
 import type { ChallengeMonth, StoredAward } from './streaks/awards.js';
@@ -38,6 +39,8 @@ export interface SyncResponse {
   /** Created or edited recipes, by rev (ADR-0023 §4). */
   recipes?: Recipe[];
   deletedRecipeIds?: number[];
+  /** Created or edited ready dishes, by rev; never deleted (ADR-0047 §5). */
+  readyDishes?: ReadyDish[];
   /** The user's own drinks, `deleted: true` included (ADR-0028 §3). */
   drinks?: Drink[];
   /** Drink entries, `deleted: true` included. */

@@ -53,6 +53,12 @@ describe('mealItemInputSchema', () => {
     expect(ok({ source: 'recipe', recipeId: 1.5 })).toBe(false);
   });
 
+  it('takes readyDishId only on a recipe portion (ADR-0047 §4)', () => {
+    expect(ok({ source: 'recipe', recipeId: 3, readyDishId: 5 })).toBe(true);
+    expect(ok({ source: 'manual', readyDishId: 5 })).toBe(false);
+    expect(ok({ source: 'recipe', readyDishId: 0 })).toBe(false);
+  });
+
   it('takes confidence only from the AI', () => {
     expect(ok({ source: 'ai', confidence: 0.9 })).toBe(true);
     expect(ok({ confidence: 0.9 })).toBe(false);

@@ -5,12 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import type {
-  Meal,
-  MealInput,
-  Recipe,
-  RecipeInput,
-  SyncResponse,
+import {
+  per100,
+  readyLeftG,
+  type Meal,
+  type MealInput,
+  type ReadyDish,
+  type Recipe,
+  type RecipeInput,
+  type SyncResponse,
 } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
@@ -749,5 +752,205 @@ describe('portions logged from a recipe (ADR-0023 §5)', () => {
       ...saved,
       items: [{ ...saved.items[0], recipeId: null }],
     });
+  });
+});
+
+describe('ready dishes (ADR-0047)', () => {
+  const portion = (
+    grams: number,
+    readyDishId?: number,
+  ): MealInput['items'][number] => ({
+    name: 'Плов домашний',
+    grams,
+    kcal: 100,
+    proteinG: 2,
+    fatG: 3,
+    carbsG: 15,
+    source: 'recipe',
+    ...(readyDishId === undefined ? {} : { readyDishId }),
+  });
+  const meal = (items: MealInput['items']): MealInput => ({
+    clientId: randomUUID(),
+    eatenAt: '2026-01-10T12:00:00.000Z',
+    tzOffsetMin: 0,
+    localDate: '2026-01-10',
+    mealType: 'lunch',
+    items,
+  });
+  const cook = async (
+    t: Awaited<ReturnType<typeof setup>>,
+    recipeId: number,
+    cookedG = 1800,
+  ) => t.call('POST', '/ready-dishes', { recipeId, cookedG });
+
+  it('keeps a snapshot that outlives the recipe', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const res = await cook(t, recipe.id);
+    expect(res.status).toBe(201);
+    const dish = res.body as ReadyDish;
+    expect(dish).toMatchObject({
+      recipeId: recipe.id,
+      name: 'Плов домашний',
+      per100: per100(recipe),
+      servingG: 300, // 1800 g cooked this time over 6 servings
+      initialG: 1800,
+      adjustG: 0,
+      discardedAt: null,
+    });
+    expect(Date.parse(dish.cookedAt)).toBeGreaterThan(0);
+
+    expect((await t.call('DELETE', `/recipes/${recipe.id}`)).status).toBe(204);
+    const [kept] = (await t.sync(0)).readyDishes!;
+    expect(kept).toEqual({ ...dish, recipeId: null });
+  });
+
+  it('takes the serving weight of a recipe given per 100 g', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', typedInput()))
+      .body as Recipe;
+    const dish = (await cook(t, recipe.id, 900)).body as ReadyDish;
+    expect(dish).toMatchObject({ per100: recipe.per100, servingG: 120 });
+    const noServings = (
+      await t.call('POST', '/recipes', input({ servings: null }))
+    ).body as Recipe;
+    expect(
+      ((await cook(t, noServings.id)).body as ReadyDish).servingG,
+    ).toBeNull();
+  });
+
+  it('refuses a foreign or deleted recipe and a foreign dish with 404', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const foreign = (await t.call('POST', '/recipes', input(), other.cookie))
+      .body as Recipe;
+    const gone = (await t.call('POST', '/recipes', input())).body as Recipe;
+    await t.call('DELETE', `/recipes/${gone.id}`);
+    expect((await cook(t, foreign.id)).status).toBe(404);
+    expect((await cook(t, gone.id)).status).toBe(404);
+    expect((await cook(t, 999)).status).toBe(404);
+
+    const theirs = (
+      await t.call(
+        'POST',
+        '/ready-dishes',
+        { recipeId: foreign.id, cookedG: 500 },
+        other.cookie,
+      )
+    ).body as ReadyDish;
+    for (const path of [
+      `/ready-dishes/${theirs.id}`,
+      '/ready-dishes/999',
+      '/ready-dishes/x',
+    ])
+      expect((await t.call('PATCH', path, { discarded: true })).status).toBe(
+        404,
+      );
+    expect(
+      t.db
+        .prepare('SELECT discarded_at FROM ready_dishes WHERE id = ?')
+        .pluck()
+        .get(theirs.id),
+    ).toBeNull();
+  });
+
+  it('sets exactly the left grams over logged portions, and discards and restores', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const dish = (await cook(t, recipe.id)).body as ReadyDish;
+    await t.call(
+      'POST',
+      '/meals',
+      meal([portion(300, dish.id), portion(200, dish.id), portion(100)]),
+    );
+    const meals = (await t.sync(0)).meals;
+
+    const left = (
+      await t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG: 900 })
+    ).body as ReadyDish;
+    expect(
+      readyLeftG(
+        left,
+        meals.flatMap((m) => m.items),
+      ),
+    ).toBe(900);
+    expect(left.adjustG).toBe(-400);
+    // More than cooked is fine: someone added to the pot.
+    const more = (
+      await t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG: 2000 })
+    ).body as ReadyDish;
+    expect(
+      readyLeftG(
+        more,
+        meals.flatMap((m) => m.items),
+      ),
+    ).toBe(2000);
+
+    const gone = (
+      await t.call('PATCH', `/ready-dishes/${dish.id}`, { discarded: true })
+    ).body as ReadyDish;
+    expect(gone.discardedAt).not.toBeNull();
+    const back = (
+      await t.call('PATCH', `/ready-dishes/${dish.id}`, { discarded: false })
+    ).body as ReadyDish;
+    expect(back.discardedAt).toBeNull();
+
+    for (const bad of [{}, { leftG: 100, discarded: true }, { leftG: -1 }])
+      expect(
+        (await t.call('PATCH', `/ready-dishes/${dish.id}`, bad)).status,
+      ).toBe(400);
+  });
+
+  it('links only own ready dishes, without an error otherwise', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const mine = (await cook(t, recipe.id)).body as ReadyDish;
+    const foreignRecipe = (
+      await t.call('POST', '/recipes', input(), other.cookie)
+    ).body as Recipe;
+    const theirs = (
+      await t.call(
+        'POST',
+        '/ready-dishes',
+        { recipeId: foreignRecipe.id, cookedG: 500 },
+        other.cookie,
+      )
+    ).body as ReadyDish;
+    await t.call('PATCH', `/ready-dishes/${mine.id}`, { discarded: true });
+
+    const res = await t.call(
+      'POST',
+      '/meals',
+      meal([
+        portion(100, mine.id),
+        portion(100, theirs.id),
+        portion(100, 999),
+        portion(100),
+      ]),
+    );
+    expect(res.status).toBe(201);
+    // A discarded dish still takes the link: the portion may have waited offline.
+    expect((res.body as Meal).items.map((i) => i.readyDishId)).toEqual([
+      mine.id,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('sends changed ready dishes in sync after since', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const a = (await cook(t, recipe.id)).body as ReadyDish;
+    const since = (await t.sync(0)).rev;
+    expect((await t.sync(since)).readyDishes).toBeUndefined();
+    const b = (await cook(t, recipe.id, 900)).body as ReadyDish;
+    const edited = (
+      await t.call('PATCH', `/ready-dishes/${a.id}`, { leftG: 500 })
+    ).body as ReadyDish;
+    const synced = await t.sync(since);
+    expect(synced.readyDishes).toEqual([b, edited]);
+    expect((await t.sync(synced.rev)).readyDishes).toBeUndefined();
   });
 });

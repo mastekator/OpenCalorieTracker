@@ -784,6 +784,7 @@ describe('meals', () => {
       confidence: null,
       aiGrams: null,
       recipeId: null,
+      readyDishId: null,
       barcode: null,
       foodId: null,
       illustration: 'quick',

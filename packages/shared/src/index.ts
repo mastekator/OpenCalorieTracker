@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { authMethodSchema } from './auth.js';
 
 /** Raised only on a breaking API change; older web clients then get 409 client_outdated (ADR-0012). */
-export const API_VERSION = 6;
+export const API_VERSION = 7;
 
 /** Stable error codes in `{ error: { code } }` bodies; clients translate them (ADR-0001). */
 export type ErrorCode =
@@ -140,6 +140,7 @@ export * from './recipes/recipes.js';
 export * from './recipes/lighter.js';
 export * from './recipes/parse.js';
 export * from './recipes/ingredients.js';
+export * from './recipes/ready.js';
 export * from './export/schema.js';
 export * from './streaks/streaks.js';
 export * from './streaks/awards.js';
