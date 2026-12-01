@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { CircleAlert, Info, Plus } from 'lucide-react';
+import { CircleAlert, Info, Plus, Trash2, Zap } from 'lucide-react';
 import {
   entryDay,
   macrosDiverge,
@@ -43,9 +43,20 @@ type Props = {
   /** Starting label, e.g. the name typed in «Add dish manually». */
   label?: string;
 } & (
-  | { onSave: (entry: QuickEntry) => void; onAdd?: never }
+  | {
+      onSave: (entry: QuickEntry) => void;
+      onAdd?: never;
+      initial?: never;
+      onDelete?: never;
+    }
   /** Inside a meal being edited (AC-2.7): its type and day are the meal's, the sheet asks neither. */
-  | { onAdd: (item: QuickItemInput) => void; onSave?: never }
+  | {
+      onAdd: (item: QuickItemInput) => void;
+      onSave?: never;
+      /** Editing a quick dish of the meal (OCT-615): its values, the source line and «Delete entry». */
+      initial?: QuickItemInput;
+      onDelete?: () => void;
+    }
 );
 
 // Only digits and one separator can be typed.
@@ -60,8 +71,10 @@ export function QuickKcalSheet({
   onClose,
   now = new Date(),
   label: initialLabel = '',
+  initial,
+  onDelete,
 }: Props) {
-  const { t, num } = useT();
+  const { t, num, locale } = useT();
   const formId = useId();
   const errorId = useId();
   const [opened] = useState(now);
@@ -74,15 +87,24 @@ export function QuickKcalSheet({
   const [mealType, setMealType] = useState<MealType>(() =>
     mealTypeAt(opened.getHours()),
   );
-  const [kcalText, setKcalText] = useState('');
-  const [macroText, setMacroText] = useState<Record<Macro, string>>({
-    proteinG: '',
-    fatG: '',
-    carbsG: '',
-  });
-  const [label, setLabel] = useState(initialLabel.slice(0, MAX_LABEL));
+  // No grouping, the locale's decimal mark: `read` parses it back.
+  const shown = (n = 0) =>
+    n ? String(n).replace('.', locale === 'ru' ? ',' : '.') : '';
+  const [kcalText, setKcalText] = useState(() => shown(initial?.kcal));
+  const [macroText, setMacroText] = useState<Record<Macro, string>>(() => ({
+    proteinG: shown(initial?.proteinG),
+    fatG: shown(initial?.fatG),
+    carbsG: shown(initial?.carbsG),
+  }));
+  const [label, setLabel] = useState(
+    (initial?.name ?? initialLabel).slice(0, MAX_LABEL),
+  );
   const [more, setMore] = useState(
-    () => !!initialLabel || localStorage.getItem(MORE_KEY) === '1',
+    () =>
+      !!initialLabel ||
+      !!initial?.name ||
+      MACROS.some((k) => initial?.[k]) ||
+      localStorage.getItem(MORE_KEY) === '1',
   );
 
   const kcal = Math.round(read(kcalText));
@@ -133,11 +155,25 @@ export function QuickKcalSheet({
     <Sheet
       open
       onClose={onClose}
-      title={t('quick.title')}
+      title={t(initial ? 'quick.untitled' : 'quick.title')}
       footer={
-        <Button type="submit" form={formId} disabled={!valid}>
-          {t('quick.save')}
-        </Button>
+        <>
+          {initial && (
+            <p className="quick__msg">
+              <Zap aria-hidden="true" />
+              {t('quick.source')}
+            </p>
+          )}
+          <Button type="submit" form={formId} disabled={!valid}>
+            {t('quick.save')}
+          </Button>
+          {onDelete && (
+            <Button variant="danger-plain" onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
+              {t('quick.delete')}
+            </Button>
+          )}
+        </>
       }
     >
       <form id={formId} className="quick" onSubmit={submit} noValidate>

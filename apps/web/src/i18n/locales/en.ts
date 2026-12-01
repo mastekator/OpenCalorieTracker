@@ -1322,6 +1322,8 @@ export const en = {
   quick: {
     title: 'Quick add kcal',
     untitled: 'Quick entry',
+    source: 'Source: quick entry',
+    delete: 'Delete entry',
     kcal_label: 'Kcal',
     save: 'Save',
     saved: 'Saved · {kcal}\u00a0kcal',

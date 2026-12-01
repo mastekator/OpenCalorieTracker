@@ -253,11 +253,16 @@ export function matchIllustration(name: string): IllustrationId {
   return best?.id ?? 'plate';
 }
 
-/** Preview of a meal without a photo: the dish with the most kcal, the first on a tie (AC-2.2). */
+/**
+ * Preview of a meal without a photo: the dish with the most kcal, the first on a tie (AC-2.2).
+ * Quick entries count only when the meal has nothing else (ADR-0044 §1).
+ */
 export function mealIllustration(
   items: readonly { illustration: IllustrationId | 'quick'; kcal: number }[],
 ): IllustrationId | 'quick' {
-  let best = items[0];
-  for (const i of items) if (i.kcal > best!.kcal) best = i;
+  const dishes = items.filter((i) => i.illustration !== 'quick');
+  const pool = dishes.length ? dishes : items;
+  let best = pool[0];
+  for (const i of pool) if (i.kcal > best!.kcal) best = i;
   return best?.illustration ?? 'plate';
 }

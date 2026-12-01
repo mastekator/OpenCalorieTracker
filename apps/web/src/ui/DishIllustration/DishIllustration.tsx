@@ -27,8 +27,7 @@ export function DishIllustration({ id, size }: Props) {
       data-illo={id}
     >
       <svg viewBox="0 0 48 48">
-        {/* shortcut: quick shows the plate until its own art lands (OCT-615). */}
-        <use href={`#illo-${id === 'quick' ? 'plate' : id}`} />
+        <use href={`#illo-${id}`} />
       </svg>
     </span>
   );

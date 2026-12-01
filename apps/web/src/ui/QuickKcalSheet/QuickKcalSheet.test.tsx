@@ -141,4 +141,41 @@ describe('QuickKcalSheet', () => {
     await open();
     expect(screen.queryByRole('radio', { name: 'Yesterday' })).toBeNull();
   });
+
+  it('editing a quick dish: its values, the source line, «Delete entry» (OCT-615)', async () => {
+    const onAdd = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      <QuickKcalSheet
+        initial={{
+          source: 'quick',
+          name: 'Cafe',
+          kcal: 1200,
+          proteinG: 12.5,
+          fatG: 0,
+          carbsG: 0,
+        }}
+        onAdd={onAdd}
+        onDelete={onDelete}
+        onClose={() => {}}
+      />,
+      { wrapper: I18nProvider },
+    );
+    const kcal = await screen.findByRole('textbox', { name: 'Kcal' });
+    expect(screen.getByRole('dialog', { name: 'Quick entry' })).toBeTruthy();
+    expect(screen.getByText('Source: quick entry')).toBeTruthy();
+    expect((kcal as HTMLInputElement).value).toBe('1200');
+    expect((macro('Protein') as HTMLInputElement).value).toBe('12.5');
+    fireEvent.submit(kcal.closest('form')!);
+    expect(onAdd).toHaveBeenCalledWith({
+      source: 'quick',
+      name: 'Cafe',
+      kcal: 1200,
+      proteinG: 12.5,
+      fatG: 0,
+      carbsG: 0,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete entry' }));
+    expect(onDelete).toHaveBeenCalled();
+  });
 });
