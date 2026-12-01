@@ -178,3 +178,45 @@ export const SyncStatusNarrow: Story = {
   ...SyncStatus,
   globals: { viewport: { value: 'iphoneSE' } },
 };
+
+// The server sends quick entries (kcal and macros only) with the "quick" illustration, the bolt.
+const quick = (name: string, kcal: number) =>
+  ({
+    name,
+    source: 'quick',
+    illustration: 'quick',
+    kcal,
+  }) as Meal['items'][number];
+
+/** OCT-546: a meal of quick entries only gets the bolt; a dish next to a quick entry gives its own illustration. */
+export const Quick: Story = {
+  render: () => (
+    <List title="Today">
+      {[
+        meal({
+          id: 5,
+          mealType: 'snack',
+          items: [quick('Quick entry', 250)],
+          kcal: 250,
+        }),
+        meal({
+          id: 4,
+          mealType: 'dinner',
+          items: [quick('Quick entry', 400), ...dishes('Chicken soup')],
+          kcal: 500,
+        }),
+      ].map((m) => (
+        <MealRow key={m.id} meal={m} onOpen={() => {}} />
+      ))}
+    </List>
+  ),
+};
+export const QuickDark: Story = { ...Quick, globals: { theme: 'dark' } };
+export const QuickDesktop: Story = {
+  ...Quick,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const QuickDesktopDark: Story = {
+  ...Quick,
+  globals: { theme: 'dark', viewport: { value: 'desktop' } },
+};
