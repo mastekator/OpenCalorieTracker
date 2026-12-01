@@ -1,5 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Droplet, Ellipsis, Feather, Play, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import {
+  BookOpen,
+  CookingPot,
+  Droplet,
+  Ellipsis,
+  Feather,
+  Play,
+  Plus,
+} from 'lucide-react';
 import { Link, Redirect, useLocation } from 'wouter';
 import {
   addDays,
@@ -15,12 +23,15 @@ import {
 } from '@oct/shared';
 import {
   deleteRecipe,
+  saveReadyDish,
   saveRecipe,
   useAiStatus,
   useDb,
   useDrinkEntries,
+  useReadyDishes,
   useRecipe,
   useSettings,
+  type ReadyLeft,
 } from '../../data/DataContext';
 import { createDrinkEntry, deleteDrinkEntry } from '../../data/outbox';
 import { thumbUrl } from '../../data/thumbs';
@@ -42,6 +53,8 @@ import { useToday } from '../diary/useToday';
 import { useVolume } from '../water/format';
 import { useWeightFormat } from '../weight/format';
 import { useWeight } from '../../ui/weightUnits';
+import { withCookedG } from './CookMode';
+import { FinishSheet, useLeftText } from './FinishSheet';
 import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
@@ -63,6 +76,7 @@ export function RecipeScreen({ id }: { id: string }) {
   const units = useUnits();
   const settings = useSettings();
   const entries = useDrinkEntries(addDays(today, -29), today);
+  const ready = useReadyDishes(Number(id));
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
   const key = `recipe:${recipe.id}`;
@@ -114,6 +128,12 @@ export function RecipeScreen({ id }: { id: string }) {
       onLog={async (item, when) => {
         await logPortion(db, item, when, recipe.photoId);
       }}
+      ready={ready}
+      onSaveWeight={async (cookedG) => {
+        await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
+      }}
+      onKeep={(cookedG) => saveReadyDish(db, { recipeId: recipe.id, cookedG })}
+      onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
       onDelete={async () => {
         try {
           await deleteRecipe(db, recipe.id);
@@ -151,6 +171,12 @@ type Props = {
     item: DishItemInput,
     when: { mealType: MealType; at: Date },
   ) => Promise<void>;
+  /** The recipe's visible leftovers, oldest first: the «Left ≈» row. */
+  ready?: ReadyLeft[];
+  /** «Cooked»: the «Done!» sheet outside cooking mode; no button without it. */
+  onSaveWeight?: (cookedG: number) => Promise<void>;
+  onKeep?: ComponentProps<typeof FinishSheet>['onKeep'];
+  onDiscard?: ComponentProps<typeof FinishSheet>['onDiscard'];
 };
 
 /** The recipe card (OCT-160 2.1, 2.2, 2.7); desktop: three columns (§10). */
@@ -167,6 +193,10 @@ export function RecipeView({
   onDrink,
   onLogDrink,
   onUndoDrink,
+  ready = [],
+  onSaveWeight,
+  onKeep,
+  onDiscard,
 }: Props) {
   const { t, num } = useT();
   const isDrink = !!recipe.isDrink;
@@ -198,7 +228,10 @@ export function RecipeView({
   const toWater = isDrink && water && !!onLogDrink;
   const [, navigate] = useLocation();
   const toast = useToast();
-  const [portion, setPortion] = useState(false);
+  // The kept dish the serving comes from, or true for a plain serving.
+  const [portion, setPortion] = useState<number | boolean>(false);
+  const [cooked, setCooked] = useState(false);
+  const leftText = useLeftText(units);
   const { when } = useWeightFormat('metric');
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -303,6 +336,24 @@ export function RecipeView({
             {recipe.name}
           </h2>
           {meta && <p className="recipe__meta">{meta}</p>}
+          {ready.length > 0 && (
+            <List>
+              <ListRow
+                icon={<CookingPot aria-hidden="true" />}
+                description={when(
+                  new Date(ready[0]!.dish.cookedAt).toLocaleDateString('sv'),
+                  today,
+                )}
+              >
+                {t('ready.left_line', {
+                  left: leftText(
+                    ready.reduce((sum, r) => sum + r.leftG, 0),
+                    ready[0]!.dish.servingG,
+                  ),
+                })}
+              </ListRow>
+            </List>
+          )}
         </header>
         <div className="recipe__nutrition">
           <NutritionCard
@@ -364,15 +415,23 @@ export function RecipeView({
         )}
         <div className="recipe__actions">
           <Button onClick={() => setPortion(true)}>{t('recipe.log')}</Button>
-          {recipe.steps.length > 0 && (
-            <Link
-              href={`/kitchen/${recipe.id}/cook`}
-              className="button button--tonal"
-            >
-              <Play aria-hidden="true" />
-              {t('recipe.cooking')}
-            </Link>
-          )}
+          <div className="recipe__cook">
+            {recipe.steps.length > 0 && (
+              <Link
+                href={`/kitchen/${recipe.id}/cook`}
+                className="button button--tonal"
+              >
+                <Play aria-hidden="true" />
+                {t('recipe.cooking')}
+              </Link>
+            )}
+            {onSaveWeight && (
+              <Button variant="tonal" onClick={() => setCooked(true)}>
+                <CookingPot aria-hidden="true" />
+                {t('recipe.cooked_btn')}
+              </Button>
+            )}
+          </div>
         </div>
         {lighter && (
           <div className="recipe__lighter">
@@ -524,7 +583,26 @@ export function RecipeView({
       >
         {null}
       </Sheet>
-      {portion && (
+      {onSaveWeight && (
+        <FinishSheet
+          open={cooked}
+          cooked
+          recipe={recipe}
+          online={online}
+          units={units}
+          ready={ready}
+          onClose={() => setCooked(false)}
+          onExit={() => setCooked(false)}
+          onSave={onSaveWeight}
+          onLog={(readyDishId) => {
+            setCooked(false);
+            setPortion(readyDishId ?? true);
+          }}
+          onKeep={onKeep}
+          onDiscard={onDiscard}
+        />
+      )}
+      {portion !== false && (
         <PortionSheet
           open
           recipe={recipe}
@@ -560,7 +638,9 @@ export function RecipeView({
                 },
                 () => toast({ text: t('water.log_failed') }),
               );
-            void onLog(item, when).then(
+            const readyDishId =
+              typeof portion === 'number' ? portion : undefined;
+            void onLog({ ...item, readyDishId }, when).then(
               () => {
                 setPortion(false);
                 toast({

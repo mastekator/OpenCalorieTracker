@@ -5,10 +5,11 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { CHEESECAKE, PILAF, SALAD, SHAKE } from './fixtures';
+import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
 afterEach(cleanup);
@@ -191,6 +192,51 @@ describe('RecipeView', () => {
     expect(
       document.querySelectorAll('.nutrition-card__macros .macro__dot'),
     ).toHaveLength(3);
+  });
+
+  it('«Left ≈» sums the leftovers under the title, dated by the oldest', async () => {
+    const { result } = view({
+      ready: [
+        { dish: PILAF_READY, leftG: 1400 },
+        { dish: { ...PILAF_READY, id: 8 }, leftG: 700 },
+      ],
+    });
+    await result;
+    const head = document.querySelector('.recipe__head')!;
+    expect(head.querySelector('.list-row__description')?.textContent).toBe(
+      'yesterday',
+    );
+    expect(head.textContent).toContain('Left ≈\u00a06 servings · 2,100\u00a0g');
+  });
+
+  it('no leftovers: no «Left ≈» row', async () => {
+    await view().result;
+    expect(document.querySelector('.recipe__head')!.textContent).not.toContain(
+      'Left',
+    );
+  });
+
+  it('«Cooked» opens the «Done!» sheet titled «Cooked»; kept leftovers then log a serving from them', async () => {
+    const onKeep = vi.fn(async () => PILAF_READY);
+    const { onLog, result } = view({
+      onSaveWeight: async () => {},
+      onKeep,
+    });
+    await result;
+    fireEvent.click(screen.getByRole('button', { name: 'Cooked' }));
+    expect(await screen.findByRole('heading', { name: 'Cooked' })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Log a serving',
+      }),
+    );
+    await waitFor(() => expect(onKeep).toHaveBeenCalledWith(2100));
+    fireEvent.click(await screen.findByRole('button', { name: /^Log to / }));
+    await waitFor(() => expect(onLog).toHaveBeenCalledOnce());
+    expect(onLog.mock.calls[0]![0]).toMatchObject({
+      recipeId: 1,
+      readyDishId: PILAF_READY.id,
+    });
   });
 });
 

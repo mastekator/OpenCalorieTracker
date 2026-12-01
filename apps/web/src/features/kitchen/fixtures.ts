@@ -1,4 +1,4 @@
-import type { Meal, MealType, Recipe } from '@oct/shared';
+import type { Meal, MealType, ReadyDish, Recipe } from '@oct/shared';
 
 const ing = (name: string, grams: number, kcal: number, p = 0, f = 0, c = 0) =>
   ({
@@ -185,3 +185,16 @@ export const MEALS: Meal[] = [
   ]),
   meal(1, '2026-11-12', 'dinner', [['Homemade pilaf', 350, 581]]),
 ];
+
+/** PILAF kept as leftovers (ADR-0047): 2 100 g, a serving of 350 g. */
+export const PILAF_READY: ReadyDish = {
+  id: 7,
+  recipeId: 1,
+  name: 'Homemade pilaf',
+  per100: { kcal: 166, proteinG: 7, fatG: 7, carbsG: 20 },
+  servingG: 350,
+  initialG: 2100,
+  adjustG: 0,
+  cookedAt: '2026-11-18T08:00:00.000Z',
+  discardedAt: null,
+};

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, waitFor, within } from 'storybook/test';
 import { RecipeView } from './RecipeScreen';
-import { CHEESECAKE, PILAF, SALAD, SHAKE } from './fixtures';
+import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/RecipeScreen',
@@ -14,6 +14,9 @@ const meta = {
     lighter: true,
     onDelete: fn(async () => {}),
     onLog: fn(async () => {}),
+    onSaveWeight: fn(async () => {}),
+    onKeep: fn(async () => PILAF_READY),
+    onDiscard: fn(async () => {}),
   },
 } satisfies Meta<typeof RecipeView>;
 export default meta;
@@ -28,6 +31,15 @@ export const NoAi: Story = { args: { lighter: false } };
 export const WithServings: Story = {};
 export const WithServingsDark: Story = { globals: dark };
 export const WithServingsRussian: Story = { globals: { locale: 'ru' } };
+/** OCT-629 1.4: «Left ≈ 6 servings» under the title, «Cook» and «Cooked» side by side. */
+export const WithLeftovers: Story = {
+  args: { ready: [{ dish: PILAF_READY, leftG: 2100 }] },
+};
+export const WithLeftoversDark: Story = { ...WithLeftovers, globals: dark };
+export const WithLeftoversDesktop: Story = {
+  ...WithLeftovers,
+  globals: desktop,
+};
 /** 2.2: scrolled past the page title, the navbar shows the recipe name (before scrolling — 2.1, none). */
 export const Scrolled: Story = {
   play: async ({ canvas, canvasElement }) => {

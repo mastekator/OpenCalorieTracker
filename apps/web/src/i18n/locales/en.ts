@@ -2813,6 +2813,7 @@ export const en = {
     steps: 'Steps · {n}',
     step: 'Step {i}',
     cooking: 'Cook',
+    cooked_btn: 'Cooked',
     log: 'Log a serving',
     is_drink: 'It’s a drink',
     is_drink_off:
@@ -2906,6 +2907,24 @@ export const en = {
       log: 'Log a serving',
       close: 'Just close',
     },
+  },
+  ready: {
+    keep: 'Keep leftovers',
+    keep_sub: '{left}\u00a0— on Today and in Kitchen; servings are subtracted',
+    keep_off_sub: 'Cooked weight only\u00a0— no leftovers kept',
+    keep_offline:
+      'Needs a connection. Once online, tap «Cooked» in the recipe.',
+    prev: '{left} left from the last time ({when})\u00a0— this one gets its own row.',
+    save_close: 'Save and close',
+    kept: '{name}\u00a0— kept',
+    error: 'Couldn’t keep the leftovers. Try again.',
+    cooked_title: 'Cooked',
+    left_servings: {
+      one: '≈\u00a0{n} serving · {w}\u00a0{u}',
+      other: '≈\u00a0{n} servings · {w}\u00a0{u}',
+    },
+    left_lt_half: '<\u00a0½ serving · {w}\u00a0{u}',
+    left_line: 'Left {left}',
   },
   portion: {
     mode: 'Amount',
