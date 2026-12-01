@@ -170,6 +170,26 @@
   stroke-width: var(--icon-stroke);
 }
 
+/* Quick (OCT-663): at the end of the macros line, no taller than it; 44 px to tap through ::after. */
+.dish-row__edit--inline {
+  position: relative;
+  height: calc(var(--text-footnote-size) * var(--text-footnote-lh));
+  margin-inline-start: auto;
+}
+
+.dish-row__edit--inline::after {
+  content: '';
+  position: absolute;
+  inset: calc(
+      (var(--text-footnote-size) * var(--text-footnote-lh) - var(--tap-min)) / 2
+    )
+    0;
+}
+
+.dish-row--quick {
+  cursor: pointer;
+}
+
 @media (hover: hover) {
   .dish-row__edit:hover {
     background: var(--color-hover);
