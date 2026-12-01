@@ -182,6 +182,14 @@ const dinner = {
 };
 export const Quick: Story = { args: { dish: dinner } };
 export const QuickDark: Story = { ...Quick, globals: { theme: 'dark' } };
+export const QuickDesktop: Story = {
+  ...Quick,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const QuickDesktopDark: Story = {
+  ...Quick,
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};
 /** No label: «Quick entry». */
 export const QuickUntitled: Story = {
   args: { dish: { ...dinner, name: '' } },
