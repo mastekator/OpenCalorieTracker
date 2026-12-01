@@ -40,6 +40,7 @@ import {
   type Meal,
   type MealInput,
   type DishItemInput,
+  type QuickItemInput,
   type Recipe,
   type MealPatch,
   type DayChoice,
@@ -114,6 +115,7 @@ import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
+import { QuickKcalSheet } from '../../ui/QuickKcalSheet/QuickKcalSheet';
 import { RecipeHint } from '../../ui/RecipeHint/RecipeHint';
 import { RefineBar } from '../../ui/RefineBar/RefineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
@@ -139,6 +141,7 @@ import {
   applyAgain,
   applyRefine,
   drinkOf,
+  forAi,
   itemOf,
   previousSchema,
   remembers,
@@ -146,6 +149,7 @@ import {
   shownQuestion,
   relink,
   toRequest,
+  quickRow,
   toRow,
   toRows,
   unlink,
@@ -209,28 +213,32 @@ const localInput = (at: Date) =>
     .slice(0, 16);
 
 /** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
-// shortcut: a quick dish opens as a 0 g manual one that the API refuses; OCT-614 brings its own row.
-const savedRow = (item: Meal['items'][number]): Row => ({
-  ...toRow(
-    {
-      name: item.name,
-      grams: item.grams ?? 0,
-      ...unitOf(item.unit ?? 'g'),
-      kcal: item.kcal,
-      proteinG: item.proteinG,
-      fatG: item.fatG,
-      carbsG: item.carbsG,
-      confidence: item.confidence ?? undefined,
-      ...(item.aiGrams != null && { aiGrams: item.aiGrams }),
-      ...(item.illustrationManual &&
-        item.illustration !== 'quick' && { illustration: item.illustration }),
-      ...(item.barcode && { barcode: item.barcode }),
-    },
-    item.source === 'quick' ? 'manual' : item.source,
-  ),
-  ...(item.recipeId && { recipeId: item.recipeId }),
-  ...(item.foodId && { foodId: item.foodId }),
-});
+const savedRow = (item: Meal['items'][number]): Row =>
+  item.source === 'quick'
+    ? quickRow(item)
+    : {
+        ...toRow(
+          {
+            name: item.name,
+            grams: item.grams ?? 0,
+            ...unitOf(item.unit ?? 'g'),
+            kcal: item.kcal,
+            proteinG: item.proteinG,
+            fatG: item.fatG,
+            carbsG: item.carbsG,
+            confidence: item.confidence ?? undefined,
+            ...(item.aiGrams != null && { aiGrams: item.aiGrams }),
+            ...(item.illustrationManual &&
+              item.illustration !== 'quick' && {
+                illustration: item.illustration,
+              }),
+            ...(item.barcode && { barcode: item.barcode }),
+          },
+          item.source,
+        ),
+        ...(item.recipeId && { recipeId: item.recipeId }),
+        ...(item.foodId && { foodId: item.foodId }),
+      };
 
 type Props = {
   /** Recognized dishes; empty for manual entry. */
@@ -406,6 +414,8 @@ export function MealEditScreen({
   }, [adding]);
   // A recipe tapped in the manual sheet: its portion sheet (OCT-160 3.4).
   const [portion, setPortion] = useState<Recipe | null>(null);
+  // «Just kcal» from the manual sheet: the label it starts with; null: closed.
+  const [quick, setQuick] = useState<string | null>(null);
   // Recognized, uploaded from the slot, or kept on the device when the upload failed.
   const [photo, setPhoto] = useState<
     { id: string; url: string } | { blob: Blob; url: string } | null
@@ -525,7 +535,9 @@ export function MealEditScreen({
   // One request for all recognized dishes, by the AI's kcal per 100 g; a recipe portion needs none.
   useEffect(() => {
     const pending = lookups.current;
-    const wanted = rows.filter((r) => r.source !== 'recipe').slice(0, 20);
+    const wanted = rows
+      .filter((r) => r.source !== 'recipe' && forAi(r))
+      .slice(0, 20);
     if (wanted.length) findHints('ai', wanted);
     return () => pending.forEach((c) => c.abort());
   }, []);
@@ -540,7 +552,9 @@ export function MealEditScreen({
   const total = (k: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') =>
     items.reduce((s, i) => s + i[k], 0);
   const valid =
-    rows.length > 0 && rows.every((r) => r.grams !== null) && (!meal || !!when);
+    rows.length > 0 &&
+    rows.every((r) => r.grams !== null || !forAi(r)) &&
+    (!meal || !!when);
   // What a saved meal compares against: the screen is dirty once any of it differs (AC-2.10).
   const itemsKey = JSON.stringify(items);
   // Against the saved meal, not a draft brought back from a recalculation.
@@ -748,6 +762,14 @@ export function MealEditScreen({
     setApplied(null);
     setRows((rs) => [...rs, row]);
     findHints(row.id, [row], LOOKUP_DELAY_MS);
+  };
+
+  const addQuick = (item: QuickItemInput) => {
+    setQuick(null);
+    const row = quickRow(item);
+    focusRow.current = row.id;
+    setApplied(null);
+    setRows((rs) => [...rs, row]);
   };
 
   const addRecipe = (item: DishItemInput) => {
@@ -1005,9 +1027,13 @@ export function MealEditScreen({
           items: food,
         },
         kept && 'blob' in kept ? kept.blob : undefined,
-        rows.flatMap((r, i) =>
-          isDrink(r) ? [drinkOf(items[i]!, illustrationOf(r))] : [],
-        ),
+        rows.flatMap((r, i) => {
+          const item = items[i]!;
+          // A quick dish is never a drink: it has no volume.
+          return isDrink(r) && item.source !== 'quick'
+            ? [drinkOf(item, illustrationOf(r))]
+            : [];
+        }),
       );
       return true;
     } catch {
@@ -1252,7 +1278,9 @@ export function MealEditScreen({
                   recipeFromMeal({
                     mealType,
                     localDate: (when || initial.when).slice(0, 10),
-                    items,
+                    items: items.map((i) =>
+                      i.source === 'quick' ? { ...i, grams: null } : i,
+                    ),
                   }),
                 );
               }}
@@ -1480,7 +1508,9 @@ export function MealEditScreen({
                       : mixed
                         ? t('edit.package_caption')
                         : t(
-                            items.some((i) => i.unit === 'ml')
+                            items.some(
+                              (i) => i.source !== 'quick' && i.unit === 'ml',
+                            )
                               ? 'edit.estimate_ml'
                               : 'edit.estimate',
                           )}
@@ -1582,7 +1612,9 @@ export function MealEditScreen({
                         dish={{
                           ...item,
                           grams: row.grams,
-                          confidence: item.confidence,
+                          ...(item.source !== 'quick' && {
+                            confidence: item.confidence,
+                          }),
                           mine: packageOf(row)?.kind === 'mine',
                           check: !!row.original.alt,
                           illustration: illustrationOf(row),
@@ -1893,6 +1925,17 @@ export function MealEditScreen({
             setAdding(false);
             setPortion(recipe);
           }}
+          onQuick={(name) => {
+            setAdding(false);
+            setQuick(name);
+          }}
+        />
+      )}
+      {quick !== null && (
+        <QuickKcalSheet
+          label={quick}
+          onAdd={addQuick}
+          onClose={() => setQuick(null)}
         />
       )}
       {portion && (

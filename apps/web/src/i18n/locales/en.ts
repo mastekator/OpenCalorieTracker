@@ -1321,6 +1321,7 @@ export const en = {
   },
   quick: {
     title: 'Quick add kcal',
+    untitled: 'Quick entry',
     kcal_label: 'Kcal',
     save: 'Save',
     saved: 'Saved · {kcal}\u00a0kcal',
@@ -1426,6 +1427,8 @@ export const en = {
     ok: 'Sign in',
   },
   manual_dish: {
+    quick: 'Just kcal',
+    quick_hint: 'No name or grams',
     barcode: {
       label: 'Barcode',
       ph: 'Digits under the barcode',

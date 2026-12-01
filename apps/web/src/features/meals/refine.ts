@@ -19,6 +19,7 @@ import {
   type IllustrationId,
   type DishItemInput,
   type MealItemInput,
+  type QuickItemInput,
   type MergedDish,
   type Recipe,
   type RecognizedDish,
@@ -69,7 +70,8 @@ export type Row = {
   id: string;
   /** As recognized or entered, with the current name: every recalculation starts from here (AC-3.2). */
   original: Dish;
-  source: DishItemInput['source'];
+  /** `quick`: kcal and macros only, never any grams (ADR-0044 §1). */
+  source: MealItemInput['source'];
   /** Null while the weight field is invalid (AC-3.4). */
   grams: number | null;
   /** Last valid weight: the numbers stay on it while the field is invalid. */
@@ -146,7 +148,24 @@ export function toRow(original: Dish, source: Row['source'] = 'ai'): Row {
   };
 }
 
-export const itemOf = (row: Row): DishItemInput => {
+/** A quick dish as a row: its numbers stay as typed, it has no weight to scale by. */
+export const quickRow = ({
+  name,
+  kcal,
+  proteinG,
+  fatG,
+  carbsG,
+}: Omit<QuickItemInput, 'source'>): Row =>
+  toRow({ name, grams: 0, kcal, proteinG, fatG, carbsG }, 'quick');
+
+/** Neither sent to the AI nor looked up in the history: a quick dish has nothing to check by. */
+export const forAi = (row: Row) => row.source !== 'quick';
+
+export const itemOf = (row: Row): MealItemInput => {
+  if (row.source === 'quick') {
+    const { name, kcal, proteinG, fatG, carbsG } = row.original;
+    return { source: 'quick', name, kcal, proteinG, fatG, carbsG };
+  }
   const { name, kcal, proteinG, fatG, carbsG, grams, confidence } = scaleItem(
     row.original,
     row.shown,
@@ -226,10 +245,10 @@ export const fixedOf = (row: Row): FixedField[] =>
 
 /** The numbers as they go to the AI and are compared back: one decimal. */
 const valuesOf = (row: Row) => {
-  const { name, grams, kcal, proteinG, fatG, carbsG } = itemOf(row);
+  const { name, kcal, proteinG, fatG, carbsG } = itemOf(row);
   return {
     name,
-    grams: round1(grams),
+    grams: round1(row.shown),
     kcal: round1(kcal),
     proteinG: round1(proteinG),
     fatG: round1(fatG),
@@ -239,7 +258,7 @@ const valuesOf = (row: Row) => {
 
 /** The list for POST /api/ai/refine: ids `d1…dN` live only for this request (ADR-0020 §3). */
 export const toRequest = (rows: Row[]): RefineDishIn[] =>
-  rows.map((row, i) => ({
+  rows.filter(forAi).map((row, i) => ({
     id: `d${i + 1}`,
     ...valuesOf(row),
     fixed: fixedOf(row),
@@ -543,11 +562,13 @@ export function applyRefine(
   dishes: RecognizedDish[],
   questions?: AiQuestion[],
 ): Applied {
+  // `ref` indexes what was sent; quick dishes were not, and stay as they are.
+  const sent = rows.filter(forAi);
   const used = new Set<number>();
   const marks: Applied['marks'] = {};
   const next = dishes.map((dish) => {
     const at = dish.ref ? Number(/^d(\d+)$/.exec(dish.ref)?.[1]) - 1 : -1;
-    const old = rows[at];
+    const old = sent[at];
     if (!old || used.has(at)) {
       const row = aiRow(dish);
       marks[row.id] = { kind: 'new' };
@@ -569,9 +590,9 @@ export function applyRefine(
   });
   return result(
     rows,
-    withQuestions(next, questions),
+    [...withQuestions(next, questions), ...rows.filter((r) => !forAi(r))],
     marks,
-    rows.filter((_, i) => !used.has(i)),
+    sent.filter((_, i) => !used.has(i)),
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ChefHat, X } from 'lucide-react';
+import { ChefHat, X, Zap } from 'lucide-react';
 import {
   amountGrams,
   defaultAmount,
@@ -120,6 +120,8 @@ type Props = {
   history?: (q: string) => Promise<HistoryDish[]>;
   /** «Earlier»: own products on this device. */
   products?: Product[];
+  /** Set: «Just kcal» under the name opens the quick form; the typed name becomes its label (OCT-592 §1). */
+  onQuick?: (name: string) => void;
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -139,6 +141,7 @@ export function ManualDishSheet({
   off,
   history,
   products = [],
+  onQuick,
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -449,6 +452,18 @@ export function ManualDishSheet({
     autoComplete: 'off',
   });
 
+  const quickRow = onQuick && (
+    <List>
+      <ListRow
+        icon={<Zap />}
+        description={t('manual_dish.quick_hint')}
+        onClick={() => onQuick(text.name.trim())}
+      >
+        {t('manual_dish.quick')}
+      </ListRow>
+    </List>
+  );
+
   const recipeList = found.length > 0 && (
     <List
       title={t(name ? 'manual_dish.recipes' : 'manual_dish.recipes_recent')}
@@ -514,6 +529,7 @@ export function ManualDishSheet({
               )
             }
           />
+          {quickRow}
           {/* Recent recipes before typing, as before the search (OCT-160 3.4). */}
           {!name && recipeList}
           <FoodSearch
@@ -594,6 +610,7 @@ export function ManualDishSheet({
                 maxLength={80}
                 placeholder={t('manual_dish.name_ph')}
               />
+              {quickRow}
               {recipeList}
             </>
           )}
