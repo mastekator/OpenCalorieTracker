@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Meal, MealItem } from '../meals.js';
-import { copyItem, planCopy } from './copy.js';
+import { copyItem, inputItem, planCopy } from './copy.js';
 
 const dish = (name: string, over: Partial<MealItem> = {}): MealItem => ({
   name,
@@ -40,6 +40,22 @@ const meal = (over: Partial<Meal> = {}): Meal => ({
 });
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
+
+describe('inputItem', () => {
+  it('keeps the ready dish of a recipe portion', () => {
+    expect(
+      inputItem(
+        dish('Stew', { source: 'recipe', recipeId: 7, readyDishId: 3 }),
+      ),
+    ).toMatchObject({ source: 'recipe', recipeId: 7, readyDishId: 3 });
+  });
+
+  it('sends no ready dish for a dish of another source', () => {
+    expect(inputItem(dish('Stew', { readyDishId: 3 }))).not.toHaveProperty(
+      'readyDishId',
+    );
+  });
+});
 
 describe('copyItem', () => {
   it('turns an AI dish into history without AI fields', () => {
@@ -82,6 +98,14 @@ describe('copyItem', () => {
       barcode: '4600000000001',
       illustration: 'salad',
     });
+  });
+
+  it('drops the ready dish: a copy does not take from its leftovers', () => {
+    const copy = copyItem(
+      dish('Stew', { source: 'recipe', recipeId: 7, readyDishId: 3 }),
+    );
+    expect(copy).toMatchObject({ source: 'recipe', recipeId: 7 });
+    expect(copy).not.toHaveProperty('readyDishId');
   });
 
   it('copies a quick dish as is', () => {
