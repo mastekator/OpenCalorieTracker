@@ -18,6 +18,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import { thumbUrl } from '../../data/thumbs';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -167,6 +168,21 @@ describe('Drinks screen (OCT-147 3.3–3.5)', () => {
     });
     await waitFor(async () => expect((await local()).drinks[0]!.kcal).toBe(60));
     expect((await local()).entries).toEqual([PAST]);
+  });
+
+  it('an own drink with a photo shows its thumbnail, without one the illustration (OCT-686)', async () => {
+    serve();
+    await seed();
+    const db = await openUserDb(USER.id);
+    await db.put('drinks', { ...BEER, id: 5, name: 'Kvass', photoId: 'k.jpg' });
+    db.close();
+    renderScreen();
+    const kvass = (await screen.findByText('Kvass')).closest('li')!;
+    expect(kvass.querySelector('img.drink-thumb')?.getAttribute('src')).toBe(
+      thumbUrl('k.jpg'),
+    );
+    const beer = screen.getByText('Beer').closest('li')!;
+    expect(beer.querySelector('img.drink-thumb')).toBeNull();
   });
 
   it('a built-in switched off goes to hiddenDrinks and leaves the row', async () => {

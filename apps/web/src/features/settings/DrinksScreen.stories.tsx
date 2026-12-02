@@ -17,7 +17,7 @@ const own: Drink[] = [
     fatG: 3.2,
     carbsG: 5,
     countsWater: true,
-    photoId: null,
+    photoId: 'banana.jpg',
     defaultMl: null,
     deleted: false,
   },

@@ -14,6 +14,7 @@ import {
 import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Switch } from '../../ui/Switch/Switch';
@@ -62,7 +63,14 @@ export function DrinksScreen() {
           {own.map((d) => (
             <ListRow
               key={d.id}
-              icon={<DishIllustration id={d.illustration} size="100%" />}
+              icon={
+                <DrinkThumb
+                  drinkKey={null}
+                  photoId={d.photoId ?? null}
+                  illustration={d.illustration}
+                  size="100%"
+                />
+              }
               description={
                 d.countsWater
                   ? per100(d.kcal)
