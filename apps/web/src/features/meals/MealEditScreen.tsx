@@ -14,6 +14,7 @@ import {
   Calendar,
   Camera,
   ChefHat,
+  CookingPot,
   Copy,
   Clock,
   Droplet,
@@ -49,6 +50,7 @@ import {
   type AiQuestion,
   type RecognitionStatus,
   type Units,
+  type DishUnit,
   type Product,
   type Amount,
   type PhotoBarcodesResponse,
@@ -58,6 +60,7 @@ import {
 } from '@oct/shared';
 import type { ReadyDishPatch } from '@oct/shared';
 import { ReadyBlock } from '../diary/ReadyBlock';
+import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import { searchFoods, searchOff } from '../../api/foods';
@@ -92,6 +95,7 @@ import {
   putIllustrationChoice,
 } from '../../data/outbox';
 import { useT } from '../../i18n';
+import { useWeight } from '../../ui/weightUnits';
 import { useBarVariant } from '../../app/connection';
 import { useSession } from '../../app/SessionContext';
 import { useDirty } from '../../app/dirty';
@@ -1677,6 +1681,16 @@ export function MealEditScreen({
                             : undefined
                         }
                       >
+                        {row.readyDishId != null && (
+                          <ReadyNote
+                            left={ready?.find(
+                              (r) => r.dish.id === row.readyDishId,
+                            )}
+                            grams={row.original.grams}
+                            unit={row.original.unit}
+                            units={units}
+                          />
+                        )}
                         {shown[i] && (
                           <Question
                             text={shown[i].text}
@@ -2078,6 +2092,35 @@ export function MealEditScreen({
         />
       )}
     </div>
+  );
+}
+
+/** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
+function ReadyNote({
+  left,
+  grams,
+  unit,
+  units,
+}: {
+  left?: ReadyLeft;
+  grams: number;
+  unit?: DishUnit;
+  units?: Units;
+}) {
+  const { t } = useT();
+  const leftText = useLeftText(units, unit);
+  const w = useWeight(units, unit);
+  if (!left) return null;
+  return (
+    <p className="meal-edit__ready">
+      <CookingPot aria-hidden="true" />
+      <span>
+        {t('ready.meal_note', {
+          left: leftText(left.leftG, left.dish.servingG),
+          g: w.text(grams),
+        })}
+      </span>
+    </p>
   );
 }
 
