@@ -4,6 +4,54 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-02
+
+A built-in food database, quick entry with just kcal, copying meals and days, a target that follows your weight, and a public site with a live demo.
+
+### Food database and search
+
+- A built-in food database from USDA with typo-tolerant search
+- Search in manual entry: your earlier dishes, the food database and Open Food Facts by name (after consent), or fill it in yourself
+- Household portions and the last amount you used for a database food
+- «Find in database» in the dish sheet replaces a dish with a database food at the same weight, with undo
+- An About screen with data source attribution
+
+### Quick entry
+
+- «Just kcal»: a quick entry sheet and a third capture tile on Today, kcal with optional protein, fat and carbs, saved offline
+- The same quick entry inside «Add dish manually» and in an existing meal; quick dishes have their own illustration and are edited from their diary row
+- Quick dishes in the data export and import, the public API, MCP and webhooks; an import only accepts rows the meals API takes back
+
+### Copy meals and days
+
+- Copy a meal to another day, and a whole day to another day, from the list header; one «Undo» for the copy, kept until you edit a copied meal
+- A copy to today uses the device's time zone; the day being copied is not offered as the target
+
+### Target that follows your weight
+
+- «Actual expenditure» on the weight screen, worked out from your weight trend and the kcal you logged, with «How it works»
+- An offer to adjust the daily target on Today, and to recalculate it when your goal changes; not offered to users under 18
+
+### Drinks and recipes
+
+- Drinks from a photo keep their drink mark without refining, and more drinks are recognised (coconut water, jamu and the like)
+- A barcode product measured per ml is logged as a drink
+- A portion logged from a recipe gets the recipe photo
+- A recipe pasted as text no longer comes in with 0 kcal: every parsed ingredient needs its values per 100 g
+
+### Site and demo
+
+- A project site with privacy notes and a live demo that runs fully in the browser, published to GitHub Pages on each release
+- README with real screenshots and a one-command install
+
+### Accessibility
+
+- Struck-through old kcal has a screen reader label; distinct link names for licenses; 44px tap area for the site Copy button
+
+### Upgrade from 0.5.1
+
+Set `image: ghcr.io/mastekator/opencalorietracker:0.6.0` in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Database migrations run on start. No new environment variables.
+
 ## 0.5.1 — 2026-11-29
 
 Fixes for a crash in Settings → Integrations after 0.5.0.
