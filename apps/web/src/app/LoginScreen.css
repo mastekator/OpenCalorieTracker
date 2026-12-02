@@ -5,8 +5,8 @@
   gap: var(--space-4);
   /* Minus .page padding, safe areas included, so the first screen never scrolls. */
   min-height: calc(
-    100dvh - 2 * var(--space-6) - var(--safe-top, env(safe-area-inset-top)) -
-      env(safe-area-inset-bottom)
+    var(--app-height) - 2 * var(--space-6) -
+      var(--safe-top, env(safe-area-inset-top)) - env(safe-area-inset-bottom)
   );
 }
 

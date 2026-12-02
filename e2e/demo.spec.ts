@@ -22,6 +22,16 @@ test('the demo works offline from its own origin', async ({
   await page
     .getByRole('textbox', { name: 'Weight of Green salad' })
     .fill('200');
+  // OCT-673: the bar above the app leaves Save in the window.
+  await expect
+    .poll(() =>
+      page
+        .getByRole('button', { name: 'Save' })
+        .evaluate(
+          (n) => n.getBoundingClientRect().bottom <= window.innerHeight,
+        ),
+    )
+    .toBe(true);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/Crepes with salmon/)).toBeVisible();
 
@@ -44,4 +54,44 @@ test('the demo works offline from its own origin', async ({
         new URL(url).pathname.includes('/api/')),
   );
   expect(foreign).toEqual([]);
+});
+
+// OCT-673: in the site's phone frame the app fits under the demo bar, bottom buttons included.
+test('the framed demo fits its frame', async ({ page, baseURL }) => {
+  const host = new URL('/host.html', baseURL).href;
+  await page.route(host, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<iframe src="${baseURL}" style="width:392px;height:700px;border:0"></iframe>`,
+    }),
+  );
+  await page.goto(host);
+  const frame = page.frameLocator('iframe');
+  const app = page.frames()[1]!;
+  // The element's bottom edge, against the frame's window.
+  const fits = (el: import('@playwright/test').Locator) =>
+    el.evaluate((n) => n.getBoundingClientRect().bottom <= window.innerHeight);
+  const noScroll = () =>
+    app.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight,
+    );
+
+  await expect(frame.getByText('Oatmeal, Banana')).toBeVisible();
+  expect(
+    await app.evaluate(
+      () => getComputedStyle(document.documentElement).scrollbarWidth,
+    ),
+  ).toBe('none');
+
+  await frame.getByRole('button', { name: 'Take a photo of food' }).click();
+  const sheet = frame.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  // The sheet slides in: its bottom edge settles on the frame's.
+  await expect.poll(() => fits(sheet)).toBe(true);
+
+  await sheet.getByRole('button', { name: /Lunch plate/ }).click();
+  const save = frame.getByRole('button', { name: 'Save' });
+  await expect(save).toBeVisible();
+  await expect.poll(() => fits(save)).toBe(true);
+  expect(await noScroll()).toBe(true);
 });

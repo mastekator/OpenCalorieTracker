@@ -107,3 +107,18 @@
   height: var(--icon-size-xs);
   margin-top: 1px;
 }
+
+/* The app fits under the demo bar (OCT-673); in the site's phone frame it scrolls like a phone, without bars. */
+html.demo {
+  --app-height: calc(100dvh - var(--demo-bar-offset, var(--demo-bar-height)));
+}
+
+html.demo-framed,
+html.demo-framed * {
+  scrollbar-width: none;
+}
+
+html.demo-framed::-webkit-scrollbar,
+html.demo-framed ::-webkit-scrollbar {
+  display: none;
+}
