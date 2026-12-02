@@ -520,3 +520,21 @@ export const DrinkRussian: Story = {
   args: { dish: { ...latte, name: 'Латте' }, drink: true },
   globals: { locale: 'ru' },
 };
+/** A serving from cooked leftovers (OCT-629 3.5): «from cooked» with a pot. */
+export const FromCooked: Story = {
+  args: {
+    dish: { ...rice, name: 'Homemade pilaf', source: 'recipe', readyDishId: 7 },
+  },
+};
+export const FromCookedDark: Story = {
+  ...FromCooked,
+  globals: { theme: 'dark' },
+};
+export const FromCookedDesktop: Story = {
+  ...FromCooked,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const FromCookedDesktopDark: Story = {
+  ...FromCooked,
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   CircleAlert,
   CirclePlus,
+  CookingPot,
   Droplet,
   Minus,
   Pencil,
@@ -49,6 +50,8 @@ export type DishRowDish = Nutrients & {
   check?: boolean;
   /** Shown left of the name and macros (OCT-33). */
   illustration?: IllustrationId;
+  /** A serving from cooked leftovers: «from cooked» instead of «recipe» (ADR-0047 §4). */
+  readyDishId?: number | null;
 };
 
 type Props = {
@@ -202,7 +205,12 @@ export function DishRow({
                 </Badge>
               </span>
             )}
-            {dish.source === 'barcode' || dish.source === 'label' ? (
+            {dish.readyDishId != null ? (
+              <Badge>
+                <CookingPot aria-hidden="true" />
+                {t('ready.badge')}
+              </Badge>
+            ) : dish.source === 'barcode' || dish.source === 'label' ? (
               <SourceBadge kind={dish.mine ? 'mine' : dish.source} />
             ) : (
               <ConfidenceBadge

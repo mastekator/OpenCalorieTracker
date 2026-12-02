@@ -2912,6 +2912,9 @@ export const en = {
     },
   },
   ready: {
+    block_today: 'Cooked at home',
+    row_a11y: '{name}, {left} left. Log a serving',
+    badge: 'from cooked',
     keep: 'Keep leftovers',
     keep_sub: '{left}\u00a0— on Today and in Kitchen; servings are subtracted',
     keep_off_sub: 'Cooked weight only\u00a0— no leftovers kept',
