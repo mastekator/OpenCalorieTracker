@@ -200,6 +200,9 @@ const READY: Story = {
   args: {
     ready: (
       <ReadyBlock
+        title="Cooked at home"
+        online
+        onSave={async () => {}}
         today="2026-11-14"
         recipes={[PILAF]}
         ready={[
@@ -210,7 +213,7 @@ const READY: Story = {
               recipeId: null,
               name: 'Borscht',
               servingG: null,
-              cookedAt: '2026-11-12T15:00:00.000Z',
+              cookedAt: '2026-11-10T15:00:00.000Z',
             },
             leftG: 1400,
           },

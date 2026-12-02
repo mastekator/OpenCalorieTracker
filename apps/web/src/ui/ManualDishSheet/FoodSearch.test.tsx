@@ -90,6 +90,12 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     expect(screen.getByText(/Start typing/)).toBeTruthy();
   });
 
+  it('leaving the empty search shows no «Enter a name»', async () => {
+    await setup();
+    fireEvent.blur(screen.getByRole('searchbox'));
+    expect(screen.queryByText('Enter a name')).toBeNull();
+  });
+
   it('our own clear button empties the field and keeps the focus there', async () => {
     const { search } = await setup();
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();

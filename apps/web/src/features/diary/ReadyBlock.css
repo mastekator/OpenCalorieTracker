@@ -1,0 +1,101 @@
+.ready-row {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.ready-row__front {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  background: var(--color-surface);
+  transform: translateX(var(--swipe-offset, 0));
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.ready-row--dragging .ready-row__front {
+  transition: none;
+}
+
+.ready-row__main {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 0;
+}
+
+.ready-row__more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-inline-end: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.ready-row__more svg,
+.ready-row__discard svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.ready-row__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-warning);
+}
+
+.ready-row__stale svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+/* Behind the row; a swipe left uncovers it (OCT-629 4.4). */
+.ready-row__discard {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: var(--swipe-action-width);
+  padding: 0;
+  border: none;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  font-weight: var(--text-headline-weight);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.ready-row--shifted .ready-row__discard {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .ready-row__more:hover {
+    background: var(--color-hover);
+  }
+}
+
+/* Desktop: «⋯» only, no swipe (OCT-629 §5). */
+@media (min-width: 1024px) {
+  .ready-row__discard {
+    display: none;
+  }
+}

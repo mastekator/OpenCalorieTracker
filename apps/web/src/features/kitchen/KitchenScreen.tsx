@@ -1,18 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { History, Pencil, Plus, Sparkle } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { addDays, type Meal, type Recipe } from '@oct/shared';
-import { useAiStatus, usePeriod, useRecipes } from '../../data/DataContext';
+import {
+  saveReadyDish,
+  useAiStatus,
+  useDb,
+  usePeriod,
+  useReadyDishes,
+  useRecipes,
+  useSettings,
+} from '../../data/DataContext';
+import { deleteMeal } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { List, ListRow } from '../../ui/List/List';
 import { MealPickerSheet } from '../../ui/MealPickerSheet/MealPickerSheet';
 import { NavBar } from '../../ui/NavBar/NavBar';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { RecipeRow } from '../../ui/RecipeRow/RecipeRow';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
+import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
 
 export const NEW_RECIPE_PATH = '/kitchen/new';
@@ -23,9 +35,30 @@ export function KitchenScreen() {
   const ai = useAiStatus();
   const today = useToday();
   const period = usePeriod(addDays(today, -29), today);
+  const db = useDb();
+  const online = useOnline();
+  const recipes = useRecipes();
+  const ready = useReadyDishes();
+  const units = useSettings()?.units;
+  const { t } = useT();
   return (
     <KitchenView
-      recipes={useRecipes()}
+      recipes={recipes}
+      ready={
+        !!ready?.length && (
+          <ReadyBlock
+            ready={ready}
+            title={t('ready.block_kitchen')}
+            recipes={recipes}
+            today={today}
+            units={units}
+            online={online}
+            onSave={(id, patch) => saveReadyDish(db, patch, id)}
+            onLog={(item, when, photoId) => logPortion(db, item, when, photoId)}
+            onUndoLog={(clientId) => deleteMeal(db, clientId)}
+          />
+        )
+      }
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
@@ -44,8 +77,11 @@ export function KitchenView({
   recipes,
   ai = false,
   meals = [],
+  ready,
 }: {
   recipes: Recipe[] | undefined;
+  /** «Cooked» above the recipes (OCT-629 §2). */
+  ready?: ReactNode;
   /** An AI provider is set up: the AI ways to add a recipe (OCT-160 §9). */
   ai?: boolean;
   /** Recent meals for «From a meal», newest first. */
@@ -73,6 +109,7 @@ export function KitchenView({
         }}
       />
       <main className="screen__body">
+        {ready}
         {recipes && !recipes.length && (
           <ScreenState
             icon={
@@ -103,7 +140,11 @@ export function KitchenView({
           </ScreenState>
         )}
         {!!recipes?.length && (
-          <List footer={t('recipes.sort_note')}>
+          <List
+            // Under «Cooked» the recipes need their own heading (OCT-629 §2).
+            title={ready ? t('recipes.title') : undefined}
+            footer={t('recipes.sort_note')}
+          >
             {recipes.map((r) => (
               <RecipeRow key={r.id} recipe={r} href={`/kitchen/${r.id}`} />
             ))}
