@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { saveToday } from './app';
 
 // The demo build on vite preview (ADR-0043): its server runs in the browser.
 test('the demo works offline from its own origin', async ({
@@ -32,7 +33,9 @@ test('the demo works offline from its own origin', async ({
         ),
     )
     .toBe(true);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await saveToday(page);
+  // The edit screen lists the dish too: check Today, not the screen being left.
+  await page.waitForURL((url) => !url.pathname.includes('/edit'));
   await expect(page.getByText(/Crepes with salmon/)).toBeVisible();
 
   // Reset brings back the sample diary only.
