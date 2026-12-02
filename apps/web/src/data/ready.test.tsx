@@ -52,7 +52,10 @@ function Left() {
   const ready = useReadyDishes(PILAF.id);
   if (!ready) return null;
   return (
-    <p>{`left: ${ready.map((r) => `${r.dish.id}=${r.leftG}`).join(',')}`}</p>
+    <>
+      <p>{`left: ${ready.map((r) => `${r.dish.id}=${r.leftG}`).join(',')}`}</p>
+      <p>{`last: ${ready.map((r) => `${r.dish.id}=${r.lastG}`).join(',')}`}</p>
+    </>
   );
 }
 
@@ -117,12 +120,15 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     const meal = portionMeal(item(350, 1), 'lunch', new Date());
     await act(() => createMeal(db!, meal));
     await screen.findByText('left: 1=650,2=1000');
+    // The latest portion: where a dish without servings starts.
+    await screen.findByText('last: 1=350,2=null');
 
     await act(() => patchMeal(db!, meal.clientId, { items: [item(1000, 1)] }));
     await screen.findByText('left: 2=1000');
 
     await act(() => patchMeal(db!, meal.clientId, { items: [item(200, 1)] }));
     await screen.findByText('left: 1=800,2=1000');
+    await screen.findByText('last: 1=200,2=null');
 
     await act(() => deleteMeal(db!, meal.clientId));
     await screen.findByText('left: 1=1000,2=1000');

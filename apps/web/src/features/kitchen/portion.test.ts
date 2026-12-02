@@ -23,11 +23,12 @@ describe('logPortion', () => {
   it('offline: the meal is saved locally and queued', async () => {
     const item = recipePortion(PILAF, 350);
     const at = new Date(2026, 10, 19, 19, 40);
-    await logPortion(db, item, { mealType: 'dinner', at });
+    const clientId = await logPortion(db, item, { mealType: 'dinner', at });
     const [op] = await db.getAll('outbox');
     expect(op).toMatchObject({
       kind: 'createMeal',
       body: {
+        clientId,
         mealType: 'dinner',
         eatenAt: at.toISOString(),
         localDate: '2026-11-19',

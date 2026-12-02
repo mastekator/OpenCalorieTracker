@@ -27,6 +27,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { useWeight } from '../../ui/weightUnits';
 import { FinishSheet } from './FinishSheet';
+import { deleteMeal } from '../../data/outbox';
 import { logPortion } from './portion';
 import { useUnits } from './units';
 import './CookMode.css';
@@ -134,6 +135,7 @@ export function CookScreen({ id }: { id: string }) {
           recipe={recipe}
           units={units}
           log
+          ready={ready?.find((r) => r.dish.id === portion)}
           onClose={() => setPortion(false)}
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
@@ -145,13 +147,31 @@ export function CookScreen({ id }: { id: string }) {
               when,
               recipe.photoId,
             ).then(
-              () => {
-                toast({
-                  text: t('portion.logged', {
-                    name: item.name,
-                    w: `${w.fmt(item.grams)}\u00a0${w.u}`,
-                  }),
-                });
+              (clientId) => {
+                const amount = `${w.fmt(item.grams)}\u00a0${w.u}`;
+                toast(
+                  readyDishId
+                    ? {
+                        text: t(`ready.logged.${when.mealType}`, {
+                          name: item.name,
+                          w: amount,
+                        }),
+                        ms: 5000,
+                        action: {
+                          label: t('common.undo'),
+                          onClick: () =>
+                            void deleteMeal(db, clientId).catch(() =>
+                              toast({ text: t('ready.undo_error') }),
+                            ),
+                        },
+                      }
+                    : {
+                        text: t('portion.logged', {
+                          name: item.name,
+                          w: amount,
+                        }),
+                      },
+                );
                 navigate(card, { replace: true });
               },
               () => toast({ text: t('portion.error') }),

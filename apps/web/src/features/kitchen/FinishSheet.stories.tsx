@@ -31,12 +31,20 @@ export const KeepRussian: Story = { globals: { locale: 'ru' } };
 export const KeepOff: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await body.findByRole('switch', { name: 'Keep leftovers' }),
-    );
+    // By role alone: with RU picked in the toolbar the English name never matches.
+    await userEvent.click(await body.findByRole('switch'));
   },
 };
 export const KeepOffDark: Story = { ...KeepOff, globals: dark };
+export const KeepOffRussian: Story = {
+  ...KeepOff,
+  globals: { locale: 'ru' },
+};
+/** On with no cooked weight yet: the line says what happens, without a number. */
+export const KeepNoWeight: Story = {
+  args: { recipe: { ...PILAF, cookedG: null } },
+};
+export const KeepNoWeightDark: Story = { ...KeepNoWeight, globals: dark };
 /** 1.2: «Cooked» on the recipe card, with leftovers from yesterday. */
 export const Cooked: Story = {
   args: { cooked: true, ready: [{ dish: PILAF_READY, leftG: 420 }] },

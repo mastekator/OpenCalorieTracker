@@ -5,7 +5,12 @@ import { en } from '../../i18n/locales/en';
 import ru from '../../i18n/locales/ru';
 import { translate } from '../../i18n/translate';
 import { renderLoaded } from '../../test-utils';
-import { CHEESECAKE, PILAF, SALAD } from '../../features/kitchen/fixtures';
+import {
+  CHEESECAKE,
+  PILAF,
+  PILAF_READY,
+  SALAD,
+} from '../../features/kitchen/fixtures';
 import { PortionSheet, stepServings, todayAt } from './PortionSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -214,5 +219,76 @@ describe('PortionSheet', () => {
     const when = onAdd.mock.calls[0]![1];
     expect(when.mealType).toBe('dinner');
     expect([when.at.getHours(), when.at.getMinutes()]).toEqual([18, 15]);
+  });
+});
+
+describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
+  const dish = { ...PILAF_READY, per100: { ...PILAF_READY.per100, kcal: 200 } };
+  const left = (text: string) =>
+    document.querySelector('.portion__left')?.textContent === text;
+  const add = (onAdd: ReturnType<typeof vi.fn>) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return onAdd.mock.calls[0]![0];
+  };
+
+  it('starts at one serving; the snapshot gives kcal, the dish its id', async () => {
+    const { onAdd } = open({ ready: { dish, leftG: 2100 } });
+    expect(
+      (await screen.findByText(/from cooked · /)).textContent,
+    ).toBeTruthy();
+    expect(
+      left('Left ≈ 6 servings · 2,100 g → will be ≈ 5 servings · 1,750 g'),
+    ).toBe(true);
+    // No servings/grams switch: the amount is grams.
+    expect(screen.queryByRole('radiogroup', { name: 'Amount' })).toBeNull();
+    expect(add(onAdd)).toMatchObject({
+      name: 'Homemade pilaf',
+      grams: 350,
+      kcal: 700,
+      source: 'recipe',
+      recipeId: 1,
+      readyDishId: 7,
+    });
+  });
+
+  it('without servings: the last portion, else 100 g; gram chips', async () => {
+    const plain = { ...dish, servingG: null };
+    open({ ready: { dish: plain, leftG: 800, lastG: 250 } });
+    await screen.findByText(/from cooked · /);
+    expect(left('Left 800 g → will be 550 g')).toBe(true);
+    expect(
+      screen
+        .getByRole('button', { name: '300 g' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    cleanup();
+    const { onAdd } = open({ ready: { dish: plain, leftG: 800 } });
+    await screen.findByText(/from cooked · /);
+    fireEvent.click(screen.getByRole('button', { name: '300 g' }));
+    expect(add(onAdd).grams).toBe(300);
+  });
+
+  it('chips: ½ · 1 · 2 servings and «All», which leaves nothing', async () => {
+    const { onAdd } = open({ ready: { dish, leftG: 420 } });
+    await screen.findByText(/from cooked · /);
+    for (const name of ['½ servings', '1 serving', '2 servings'])
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    const all = screen.getByRole('button', { name: 'All · 420 g' });
+    fireEvent.click(all);
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(left('Left ≈ 1 serving · 420 g → nothing left')).toBe(true);
+    expect(add(onAdd).grams).toBe(420);
+  });
+
+  it('more than is left: a warning, and the typed grams are still logged', async () => {
+    const { onAdd } = open({ ready: { dish, leftG: 300 } });
+    await screen.findByText(/from cooked · /);
+    expect(screen.getByRole('status').textContent).toContain(
+      'More than is left (≈ 1 serving · 300 g). We’ll log 350 g',
+    );
+    expect(document.querySelector('.portion__left')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Add' });
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(add(onAdd).grams).toBe(350);
   });
 });

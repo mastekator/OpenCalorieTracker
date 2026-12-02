@@ -12,6 +12,8 @@ import {
 } from '@oct/shared';
 import type { ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
+import { CookingPot } from 'lucide-react';
+import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
@@ -26,9 +28,14 @@ import { useWeightFormat } from '../weight/format';
 export function useLeftText(units?: Units, unit: DishUnit = 'g') {
   const { t, num } = useT();
   const w = useWeight(units, unit);
-  return (leftG: number, serving: number | null) => {
+  /** `servings` overrides the count, e.g. summed per cooking for several dishes. */
+  return (
+    leftG: number,
+    serving: number | null,
+    servings = readyServings(leftG, serving),
+  ) => {
     const g = { w: w.fmt(leftG), u: w.u };
-    const n = readyServings(leftG, serving);
+    const n = servings;
     if (n === null) return `${g.w}\u00a0${g.u}`;
     if (n < 0.5) return t('ready.left_lt_half', g);
     return t('ready.left_servings', { count: n, n: num(n), ...g });
@@ -156,7 +163,10 @@ export function FinishSheet({
       ms: 5000,
       action: {
         label: t('common.undo'),
-        onClick: () => void onDiscard?.(dish.id),
+        onClick: () =>
+          void onDiscard?.(dish.id).catch(() =>
+            toast({ text: t('ready.undo_error') }),
+          ),
       },
     });
     onExit();
@@ -181,6 +191,7 @@ export function FinishSheet({
     keepSub = t('ready.keep_sub', {
       left: leftText(cookedG, servingG({ ...recipe, cookedG })),
     });
+  else if (keep) keepSub = t('ready.keep_sub_empty');
 
   return (
     <Sheet
@@ -263,19 +274,7 @@ export function FinishSheet({
         </FormRow>
       </List>
       {onKeep && (
-        <List
-          footer={
-            keeping && prev
-              ? t('ready.prev', {
-                  when: when(
-                    new Date(prev.dish.cookedAt).toLocaleDateString('sv'),
-                    today,
-                  ),
-                  left: leftText(prev.leftG, prev.dish.servingG),
-                })
-              : undefined
-          }
-        >
+        <List>
           <ListRow
             description={keepSub}
             value={
@@ -290,6 +289,17 @@ export function FinishSheet({
             {t('ready.keep')}
           </ListRow>
         </List>
+      )}
+      {keeping && prev && (
+        <Banner icon={<CookingPot aria-hidden="true" />}>
+          {t('ready.prev', {
+            when: when(
+              new Date(prev.dish.cookedAt).toLocaleDateString('sv'),
+              today,
+            ),
+            left: leftText(prev.leftG, prev.dish.servingG),
+          })}
+        </Banner>
       )}
     </Sheet>
   );

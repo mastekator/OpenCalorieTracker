@@ -109,10 +109,29 @@ describe('FinishSheet «Keep leftovers»', () => {
     expect(onKeep).not.toHaveBeenCalled();
   });
 
+  it('on with the weight cleared: the line says what happens, without a number', async () => {
+    await sheet();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cooked weight' }), {
+      target: { value: '' },
+    });
+    expect(document.body.textContent).toContain(
+      'On Today and in Kitchen; servings are subtracted',
+    );
+    expect(document.body.textContent).not.toContain('Cooked weight only');
+  });
+
+  it('a failed «Undo» on the toast is shown', async () => {
+    await sheet({ onDiscard: vi.fn(async () => Promise.reject(new Error())) });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Couldn’t undo. Try again.')).toBeTruthy();
+  });
+
   it('«Cooked» on the card: its title, and what is left from the last time', async () => {
     await sheet({ cooked: true, ready: [{ dish: DISH, leftG: 420 }] });
     expect(screen.getByRole('heading', { name: 'Cooked' })).toBeTruthy();
-    expect(document.body.textContent).toContain(
+    // A notice with an icon, not a grey footnote.
+    expect(document.querySelector('.banner')!.textContent).toContain(
       '≈\u00a01 serving · 420\u00a0g left from the last time (',
     );
   });

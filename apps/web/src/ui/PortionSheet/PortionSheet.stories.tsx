@@ -1,7 +1,12 @@
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, within } from 'storybook/test';
-import { PILAF, SALAD, SHAKE } from '../../features/kitchen/fixtures';
+import {
+  PILAF,
+  PILAF_READY,
+  SALAD,
+  SHAKE,
+} from '../../features/kitchen/fixtures';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { PortionSheet } from './PortionSheet';
@@ -106,3 +111,38 @@ export const DrinkTooSmall: Story = {
     recipe: { ...SHAKE, isDrink: true, servings: 100 },
   },
 };
+
+/** OCT-629 3: a serving from cooked leftovers — the snapshot's kcal, «Left … → will be …». */
+const fromCooked = {
+  log: true,
+  ready: { dish: PILAF_READY, leftG: 2100 },
+} as const;
+export const FromCooked: Story = { args: fromCooked };
+export const FromCookedDark: Story = { args: fromCooked, globals: dark };
+export const FromCookedRussian: Story = {
+  args: fromCooked,
+  globals: { locale: 'ru', viewport: { value: 'iphoneSE' } },
+};
+export const FromCookedDesktop: Story = { args: fromCooked, globals: desktop };
+export const FromCookedDesktopDark: Story = {
+  args: fromCooked,
+  globals: { ...desktop, ...dark },
+};
+/** 3.3: no servings — gram chips, starting from the last portion. */
+const noServings = {
+  log: true,
+  ready: {
+    dish: { ...PILAF_READY, servingG: null },
+    leftG: 800,
+    lastG: 250,
+  },
+} as const;
+export const FromCookedNoServings: Story = { args: noServings };
+export const FromCookedNoServingsDark: Story = {
+  args: noServings,
+  globals: dark,
+};
+/** 3.4: more than is left — a warning, «Log» stays on. */
+const over = { log: true, ready: { dish: PILAF_READY, leftG: 300 } } as const;
+export const FromCookedOver: Story = { args: over };
+export const FromCookedOverDark: Story = { args: over, globals: dark };
