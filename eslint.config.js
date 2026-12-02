@@ -9,6 +9,7 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       '.e2e-data/**',
+      'graphify-out/**',
     ],
   },
   js.configs.recommended,
