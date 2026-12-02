@@ -170,10 +170,7 @@ export function PortionSheet({
             [1, '1'],
             [2, '2'],
           ] as const
-        ).map(([n, label]) => [
-          Math.round(n * serving),
-          chipLabel(n, label),
-        ])
+        ).map(([n, label]) => [Math.round(n * serving), chipLabel(n, label)])
       : [200, 300, 400].map((g) => [g, `${w.fmt(g)}\u00a0${w.u}`]);
   if (ready)
     chips.push([

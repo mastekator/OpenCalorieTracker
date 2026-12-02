@@ -59,9 +59,7 @@ describe('portion.count', () => {
 
   it('no «» quotes anywhere in the English dictionary', () => {
     const strings = (v: unknown): string[] =>
-      typeof v === 'string'
-        ? [v]
-        : Object.values(v as object).flatMap(strings);
+      typeof v === 'string' ? [v] : Object.values(v as object).flatMap(strings);
     expect(strings(en).filter((s) => /[«»]/.test(s))).toEqual([]);
   });
 });
