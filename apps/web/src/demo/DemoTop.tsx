@@ -43,6 +43,14 @@ export function DemoTop() {
       toast({ text: t('demo.reset_done') });
     } else if (silentlyReset) toast({ text: t('demo.updated') });
   }, [t, toast]);
+  const framed = window.parent !== window;
+  // The app takes the height the bar leaves; the frame hides scrollbars (ui/DemoBar/DemoBar.css).
+  useEffect(() => {
+    const names = framed ? ['demo', 'demo-framed'] : ['demo'];
+    const html = document.documentElement.classList;
+    html.add(...names);
+    return () => html.remove(...names);
+  }, [framed]);
   const bar = useRef<HTMLDivElement>(null);
   // Award toasts drop in from the top: they go under the bar and its warning, not over «Reset».
   useEffect(() => {
@@ -58,7 +66,6 @@ export function DemoTop() {
       root.removeProperty('--demo-bar-offset');
     };
   }, []);
-  const framed = window.parent !== window;
   // The demo lives at <site>/demo/ (ADR-0043 §2).
   const siteUrl = `${import.meta.env.BASE_URL}../`;
   return (

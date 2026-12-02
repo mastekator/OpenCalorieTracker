@@ -145,7 +145,7 @@
   .auth-layout {
     display: grid;
     place-items: center;
-    min-height: 100dvh;
+    min-height: var(--app-height);
     padding: var(--desktop-gutter);
   }
 
