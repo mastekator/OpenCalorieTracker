@@ -67,7 +67,6 @@ export function stepServings(
 
 type Props = {
   open: boolean;
-  recipe: Recipe;
   onClose: () => void;
   /**
    * The dish as a recipe portion. With `log` the sheet also picks the meal and time
@@ -91,6 +90,8 @@ type Props = {
    * snapshot, grams only, «Left … → will be …» and a warning past what is left.
    */
   ready?: ReadyLeft;
+  /** Required without `ready`; from Today the leftovers' recipe may be gone (ADR-0047 §5). */
+  recipe?: Recipe | null;
 };
 
 /** A serving of a recipe (OCT-160 §5, 3.1–3.3): servings or grams, live kcal and macros. */
@@ -107,11 +108,12 @@ export function PortionSheet({
   ready,
 }: Props) {
   const { t, num, locale } = useT();
+  const name = recipe?.name ?? ready!.dish.name;
   const w = useWeight(units, drink ? 'ml' : 'g');
   const leftText = useLeftText(units, drink ? 'ml' : 'g');
   const { when } = useWeightFormat('metric');
   const water = drink === 'water';
-  const serving = ready ? ready.dish.servingG : servingG(recipe);
+  const serving = ready ? ready.dish.servingG : servingG(recipe!);
   const [mode, setMode] = useState<'servings' | 'grams'>(
     serving && !ready ? 'servings' : 'grams',
   );
@@ -153,7 +155,7 @@ export function PortionSheet({
                 recipeId: ready.dish.recipeId ?? undefined,
                 readyDishId: ready.dish.id,
               }
-            : recipePortion(recipe, grams)),
+            : recipePortion(recipe!, grams)),
           ...(drink && { unit: 'ml' as const }),
         };
   const chips: [number, string][] = !ready
@@ -195,7 +197,7 @@ export function PortionSheet({
   return (
     <Sheet
       open={open}
-      title={recipe.name}
+      title={name}
       onClose={onClose}
       footer={
         <Button
@@ -282,7 +284,7 @@ export function PortionSheet({
               grams={grams}
               units={units}
               unit={drink ? 'ml' : 'g'}
-              label={t('edit.weight.label', { dish: recipe.name })}
+              label={t('edit.weight.label', { dish: name })}
               onChange={setGrams}
             />
           </div>
@@ -319,7 +321,7 @@ export function PortionSheet({
           </div>
         )}
         <div className="portion__total">
-          <RecipeThumb recipe={recipe} />
+          <RecipeThumb recipe={recipe ?? { name, photoId: null }} />
           {item ? (
             <div className="tabular-nums">
               <p>

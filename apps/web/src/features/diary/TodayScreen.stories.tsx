@@ -9,6 +9,8 @@ import { EMPTY_PROFILE } from '../../data/DataContext';
 import { WeightCard } from '../weight/WeightCard';
 import { DRINKS, useRow } from '../water/fixtures';
 import { WaterCard } from '../water/WaterCard';
+import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import { ReadyBlock } from './ReadyBlock';
 import { TodayView } from './TodayScreen';
 
 const NORM: Macros = { kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 };
@@ -190,5 +192,44 @@ export const WaterDark: Story = { ...WATER, globals: dark };
 export const WaterDesktop: Story = { ...WATER, globals: desktop };
 export const WaterDesktopDark: Story = {
   ...WATER,
+  globals: { ...desktop, ...dark },
+};
+
+/** OCT-629 2.1: «Cooked at home» between the tiles and the meals, oldest first; a tap opens the serving sheet. */
+const READY: Story = {
+  args: {
+    ready: (
+      <ReadyBlock
+        today="2026-11-14"
+        recipes={[PILAF]}
+        ready={[
+          {
+            dish: {
+              ...PILAF_READY,
+              id: 5,
+              recipeId: null,
+              name: 'Borscht',
+              servingG: null,
+              cookedAt: '2026-11-12T15:00:00.000Z',
+            },
+            leftG: 1400,
+          },
+          {
+            dish: { ...PILAF_READY, cookedAt: '2026-11-14T08:00:00.000Z' },
+            leftG: 1750,
+          },
+        ]}
+        now={new Date('2026-11-14T10:00:00')}
+        onLog={async () => 'story'}
+        onUndoLog={async () => {}}
+      />
+    ),
+  },
+};
+export const Ready: Story = READY;
+export const ReadyDark: Story = { ...READY, globals: dark };
+export const ReadyDesktop: Story = { ...READY, globals: desktop };
+export const ReadyDesktopDark: Story = {
+  ...READY,
   globals: { ...desktop, ...dark },
 };

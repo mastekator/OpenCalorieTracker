@@ -55,4 +55,15 @@ describe('DishRow', () => {
     fireEvent.click(await screen.findByText(/850/));
     expect(onEdit).not.toHaveBeenCalled();
   });
+
+  it('a serving from cooked leftovers: «from cooked» instead of «recipe»', async () => {
+    renderRow({ ...dish, grams: 350, source: 'recipe', readyDishId: 7 });
+    expect(await screen.findByText('from cooked')).toBeTruthy();
+    expect(screen.queryByText('recipe')).toBeNull();
+    cleanup();
+    renderRow({ ...dish, grams: 350, source: 'recipe', readyDishId: null });
+    await screen.findByText(/850/);
+    expect(screen.queryByText('from cooked')).toBeNull();
+    expect(screen.getByText('recipe')).toBeTruthy();
+  });
 });

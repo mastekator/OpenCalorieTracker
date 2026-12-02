@@ -32,6 +32,8 @@ import {
   waterOfDay,
 } from '@oct/shared';
 import { CopyDay, CopyDayButton } from '../meals/CopyDay';
+import { logPortion } from '../kitchen/portion';
+import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
   saveDrink,
@@ -43,6 +45,7 @@ import {
   useNorm,
   usePeriod,
   useProfile,
+  useReadyDishes,
   useSettings,
   useWaterGoals,
   useWeighings,
@@ -121,6 +124,8 @@ type ViewProps = {
   offer?: ReactNode;
   /** The water card, module on: under the day total on the phone, atop the side column on desktop (OCT-147). */
   water?: ReactNode;
+  /** «Cooked at home» between the tiles and the meals (ADR-0047 §5). */
+  ready?: ReactNode;
   /** Water module on: kcal drinks get a row among the meals (OCT-147 4.3). */
   waterOn?: boolean;
   /** «AI on this device» is off: a line under the date says why photos aren't recognized (OCT-178 4.5). */
@@ -162,6 +167,7 @@ export function TodayView({
   weight,
   offer,
   water,
+  ready,
   waterOn = false,
   aiOff = false,
   units = 'metric',
@@ -287,6 +293,7 @@ export function TodayView({
             {t('capture.quick')}
           </button>
         </div>
+        {ready}
         {list}
       </div>
       <div className="today__side">
@@ -323,6 +330,8 @@ export function TodayScreen() {
   const [deviceAi] = useDeviceAi(user?.id);
   const settings = useSettings();
   const units = settings?.units ?? user?.units ?? 'metric';
+  const readyDishes = useReadyDishes();
+  const allRecipes = useRecipes();
   const profile = useProfile();
   const weighings = useWeighings();
   const [weighIn, setWeighIn] = useState(false);
@@ -393,6 +402,20 @@ export function TodayScreen() {
         onOpen={(meal) => navigate(mealPath(meal.clientId))}
         onSetNorm={() => navigate('/profile')}
         water={water}
+        ready={
+          readyDishes && (
+            <ReadyBlock
+              ready={readyDishes}
+              recipes={allRecipes}
+              today={today}
+              units={units}
+              onLog={(item, when, photoId) =>
+                logPortion(db, item, when, photoId)
+              }
+              onUndoLog={(clientId) => deleteMeal(db, clientId)}
+            />
+          )
+        }
         offer={<NormOffer today={today} days={burnDays} />}
         waterOn={settings?.waterEnabled ?? false}
         aiOff={!deviceAi}
