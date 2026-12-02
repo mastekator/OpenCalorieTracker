@@ -3186,6 +3186,7 @@ const ru: DeepPartial<typeof en> = {
       many: '{n} порций',
       other: '{n} порции',
     },
+    half: '½ порции',
     less: 'Меньше на ½ порции',
     more: 'Больше на ½ порции',
     add: 'Добавить',

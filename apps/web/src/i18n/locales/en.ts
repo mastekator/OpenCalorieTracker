@@ -247,7 +247,7 @@ export const en = {
     turn_on: 'Turn on',
     not_now: 'Not now',
     turn_off: 'Turn off',
-    turn_off_label: 'Turn off «{name}»',
+    turn_off_label: 'Turn off “{name}”',
     off_need_net: 'Turning off needs a network',
     barcode: {
       title: 'Open Food Facts lookup',
@@ -443,7 +443,7 @@ export const en = {
       never_used: 'not used yet',
       revoke: 'Revoke',
       delete: 'Delete',
-      revoke_title: 'Revoke «{name}»?',
+      revoke_title: 'Revoke “{name}”?',
       revoke_body: 'Programs using this token stop working at once.',
       revoke_all: 'Revoke all tokens',
       revoke_all_title: 'Revoke all tokens?',
@@ -500,7 +500,7 @@ export const en = {
       },
       fails: '{n} failed in a row',
       auto_off: 'after {n} failures in a row',
-      turn_on_label: 'Turn on «{name}»',
+      turn_on_label: 'Turn on “{name}”',
       never_holds:
         'Food is saved right away and the event follows — a webhook never holds up saving.',
       off_all: 'Turn off all webhooks',
@@ -2956,7 +2956,7 @@ export const en = {
     keep_sub: '{left}\u00a0— on Today and in Kitchen; servings are subtracted',
     keep_off_sub: 'Cooked weight only\u00a0— no leftovers kept',
     keep_offline:
-      'Needs a connection. Once online, tap «Cooked» in the recipe.',
+      'Needs a connection. Once online, tap “Cooked” in the recipe.',
     prev: '{left} left from the last time ({when})\u00a0— this one gets its own row.',
     save_close: 'Save and close',
     kept: '{name}\u00a0— kept',
@@ -2988,6 +2988,7 @@ export const en = {
     grams: 'Grams',
     ounces: 'Ounces',
     count: { one: '{n} serving', other: '{n} servings' },
+    half: '½ serving',
     millilitres: 'Millilitres',
     log_drinks: 'Log to Drinks',
     to_water: '{ml} counts as water, {kcal}\u00a0kcal go to the day’s Drinks.',

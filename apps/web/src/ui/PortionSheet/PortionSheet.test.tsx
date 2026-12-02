@@ -39,12 +39,10 @@ const macros = () => document.querySelector('.portion__macros')!.textContent;
 
 describe('portion.count', () => {
   it.each([
-    ['en', 0.5, '½', '½ servings'],
     ['en', 1, '1', '1 serving'],
     ['en', 1.5, '1½', '1½ servings'],
     ['en', 2, '2', '2 servings'],
     ['en', 5, '5', '5 servings'],
-    ['ru', 0.5, '½', '½ порции'],
     ['ru', 1, '1', '1 порция'],
     ['ru', 1.5, '1½', '1½ порции'],
     ['ru', 2, '2', '2 порции'],
@@ -52,6 +50,17 @@ describe('portion.count', () => {
   ] as const)('%s %d: «%s»', (locale, count, n, label) => {
     const dict = locale === 'en' ? en : ru;
     expect(translate(locale, dict, 'portion.count', { n, count })).toBe(label);
+  });
+
+  it('the ½ chip reads as one serving', () => {
+    expect(translate('en', en, 'portion.half')).toBe('½ serving');
+    expect(translate('ru', ru, 'portion.half')).toBe('½ порции');
+  });
+
+  it('no «» quotes anywhere in the English dictionary', () => {
+    const strings = (v: unknown): string[] =>
+      typeof v === 'string' ? [v] : Object.values(v as object).flatMap(strings);
+    expect(strings(en).filter((s) => /[«»]/.test(s))).toEqual([]);
   });
 });
 
@@ -145,7 +154,7 @@ describe('PortionSheet', () => {
     const { onAdd, result } = open({ recipe: SALAD });
     await result;
     expect(screen.queryByRole('radiogroup')).toBeNull();
-    expect(screen.queryByRole('button', { name: '½ servings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '½ serving' })).toBeNull();
     // No photo: the illustration instead.
     expect(document.querySelector('.portion__total img')).toBeNull();
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('100');
@@ -271,7 +280,7 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
   it('chips: ½ · 1 · 2 servings and «All», which leaves nothing', async () => {
     const { onAdd } = open({ ready: { dish, leftG: 420 } });
     await screen.findByText(/from cooked · /);
-    for (const name of ['½ servings', '1 serving', '2 servings'])
+    for (const name of ['½ serving', '1 serving', '2 servings'])
       expect(screen.getByRole('button', { name })).toBeTruthy();
     const all = screen.getByRole('button', { name: 'All · 420 g' });
     fireEvent.click(all);
