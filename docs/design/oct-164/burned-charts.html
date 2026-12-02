@@ -39,6 +39,32 @@ svg text.strong { fill: var(--color-text); font-weight: 600; }
 .avg b { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-headline-size); color: var(--color-text); font-variant-numeric: tabular-nums; }
 .avg b i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
 .avg b i.b { background: var(--color-burned); }
+/* chart style picker: the user picks one of the options; all stay in the app */
+.pick { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; margin-bottom: var(--space-12); }
+.phone { position: relative; width: 375px; height: 700px; overflow: hidden; border-radius: 32px; outline: 1px solid var(--color-separator); background: var(--color-bg); }
+.phone .screen { outline: 0; border-radius: 0; }
+.chead { display: flex; justify-content: space-between; align-items: center; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; }
+.chead b { font: 600 var(--text-subhead-size)/var(--text-subhead-lh) var(--font-sans); }
+.vbtn { min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-full); background: none; color: var(--color-accent); font: 600 var(--text-footnote-size) var(--font-sans); cursor: pointer; }
+.vbtn svg { width: 18px; height: 18px; }
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: var(--space-3); padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.grab { width: 36px; height: 5px; margin: 0 auto var(--space-2); border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet h2 { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.styles { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.sty { width: 100%; display: grid; grid-template-columns: 88px 1fr 24px; gap: var(--space-3); align-items: center; padding: var(--space-3); border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-text); text-align: left; font: inherit; cursor: pointer; }
+.sty[aria-checked="true"] { border-color: var(--color-accent); }
+.sty .th { height: 52px; display: grid; place-items: end center; overflow: hidden; }
+.sty .th svg { width: 88px; height: auto; max-height: 52px; }
+.sty .th text, .sty .th .band { display: none; }
+.sty b { display: block; font-weight: 600; }
+.sty small { display: block; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.sty .ck { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--color-border-strong); box-sizing: border-box; }
+.sty[aria-checked="true"] .ck { border: 7px solid var(--color-accent); }
+.foot { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.spec { max-width: 375px; display: grid; gap: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.spec h2 { margin: 0; font-size: var(--text-headline-size); color: var(--color-text); }
+.spec p { margin: 0; }
 .notes { max-width: 375px; margin: 0; padding-left: var(--space-5); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
 </style></head><body><div id="doc"></div><script>
 const NB = ' ';
@@ -87,7 +113,7 @@ function mirror(d, month) {
     if (b != null) g += bar(x, w, top + 2, b / bMax * (bot - 4), BUR, op, false);
     if (!month && i === 5) g += `<text x="${x + w / 2}" y="${top - he - 6}" text-anchor="middle" class="strong">${n(e)}</text><text x="${x + w / 2}" y="${top + 2 + b / bMax * (bot - 4) + 12}" text-anchor="middle" class="strong">${n(b)}</text>`; });
   g += xLabels(d, s, H - 4, month);
-  return `<svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
 }
 // B · two bands: «Съедено» vs target, then a smaller «Потрачено» with its own scale; one shared day axis
 function bands(d, month) {
@@ -101,7 +127,7 @@ function bands(d, month) {
     if (b == null) { g += `<rect x="${x}" y="${y2 + h2 - 2}" width="${w}" height="2" rx="1" style="fill:var(--color-separator)"/>`; return; }
     const hb = b / bMax * h2; g += bar(x, w, y2 + h2 - hb, hb, BUR, op); });
   g += `<line x1="0" x2="${W}" y1="${y2 + h2 + .5}" y2="${y2 + h2 + .5}" style="stroke:var(--color-separator)"/>` + xLabels(d, s, H - 4, month);
-  return `<div class="band"><b>${L('Съедено', 'Eaten')}</b><span>${L('норма', 'target')} ${n(NORM)}</span></div><svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+  return `<div class="band"><b>${L('Съедено', 'Eaten')}</b><span>${L('норма', 'target')} ${n(NORM)}</span></div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
 }
 // C · lines: soft area for eaten vs target, burned as a line on its own lower band
 function lines(d, month) {
@@ -122,7 +148,7 @@ function lines(d, month) {
   if (tb) g += `<circle cx="${tb[0]}" cy="${tb[1]}" r="${r}" style="fill:var(--color-surface);stroke:${BUR}" stroke-width="2" stroke-dasharray="2 2"/>`;
   const s = i => ({ x: X(i) - 6, w: 12 });
   g += xLabels(d, s, H - 4, month);
-  return `<svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
 }
 
 // D · one bar: the eaten bar as before; its lower part, on the same scale, is the burned share. Burned > eaten → the rest sticks out as a dashed outline
@@ -140,7 +166,7 @@ function oneBar(d, month) {
     if (!month && i === 5) g += `<text x="${x + w / 2}" y="${top - he - 6}" text-anchor="middle" class="strong">${n(e)}</text>`; });
   g += `<line x1="0" x2="${W}" y1="${top - NORM / max * (top - 4)}" y2="${top - NORM / max * (top - 4)}" style="stroke:var(--color-text-secondary)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
   g += xLabels(d, s, H - 4, month);
-  return `<svg width="${W}" height="${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label(d, month)}">${g}</svg>${a11y(d, month)}`;
 }
 
 const screen = (fn, month, o = {}) => `<div class="screen"><h3>${month ? L('Ноябрь', 'November') : L('Эта неделя', 'This week')}<small>${month ? '2026' : L('23–29 ноября', 'Nov 23–29')}</small></h3>
@@ -156,11 +182,36 @@ const OPTS = () => [
     notes: [L('Самый «воздушный», но день прочитать сложнее, чем столбик.', 'The airiest, but a single day is harder to read than a bar.'), L('Дни без данных — разрыв линии.', 'Days without data — a gap in the line.')] },
 ];
 
+// chart style: one per account (phone and web), default D; the picker is the only entry point
+let style = 'D', open = false;
+const FN = { D: oneBar, A: mirror, B: bands, C: lines };
+const STY = () => [
+  ['D', L('Внутри столбика', 'Inside the bar'), L('Какая часть съеденного ушла на активность', 'How much of what you ate went to activity')],
+  ['A', L('Зеркало', 'Mirror'), L('Съедено вверх, потрачено вниз', 'Eaten up, burned down')],
+  ['B', L('Две полосы', 'Two bands'), L('Потрачено — отдельным графиком', 'Burned as a separate chart')],
+  ['C', L('Линии', 'Lines'), L('Тренд за неделю и месяц', 'The trend over a week or month')],
+];
+const VI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>';
+const picker = () => `<div class="pick" id="style"><div class="phone"><div class="screen"><h3>${L('Эта неделя', 'This week')}<small>${L('23–29 ноября', 'Nov 23–29')}</small></h3>
+  <div class="card"><div class="chead"><b>${L('Съедено и потрачено', 'Eaten and burned')}</b><button class="vbtn" data-open aria-haspopup="dialog" aria-label="${L('Вид графика', 'Chart style')}: ${STY().find(x => x[0] === style)[1]}">${VI}${L('Вид', 'Style')}</button></div>
+  ${FN[style](WEEK, false)}${legend({ today: true })}${avgs(WEEK)}</div></div>
+  ${open ? `<div class="dim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-sty"><div class="grab"></div><h2 id="h-sty">${L('Вид графика', 'Chart style')}</h2>
+  <ul class="styles" role="radiogroup" aria-labelledby="h-sty">${STY().map(([id, t, d]) => `<li><button class="sty" role="radio" aria-checked="${id === style}" data-s="${id}"><span class="th">${FN[id](WEEK, false)}</span><span><b>${t}</b><small>${d}</small></span><span class="ck"></span></button></li>`).join('')}</ul>
+  <p class="foot">${L('Для недели и месяца, на телефоне и в вебе.', 'For week and month, on the phone and on the web.')}</p></div>` : ''}</div>
+  <div class="spec"><h2>${L('Выбор вида', 'Picking a style')}</h2>
+  <p>${L('Все четыре варианта остаются в приложении. Кнопка «Вид» в карточке графика на «Неделе» и «Месяце» открывает лист с превью; выбор применяется сразу, лист закрывается. По умолчанию — «Внутри столбика».', 'All four options stay in the app. The Style button on the Week and Month chart card opens a sheet with previews; a pick applies at once and closes the sheet. Default — Inside the bar.')}</p>
+  <p>${L('Вид один для аккаунта: тот же на телефоне и в вебе (в вебе — меню под кнопкой вместо листа). Кнопка есть, только когда есть данные о расходе: без них график один.', 'One style per account: the same on the phone and the web (on the web a menu under the button instead of a sheet). The button shows only when there is burned data: without it there is just one chart.')}</p>
+  <p>${L('Нажмите «Вид» слева — переключение работает.', 'Tap Style on the left — switching works.')}</p></div></div>`;
+
 function render() {
   document.documentElement.lang = lang;
   document.getElementById('doc').innerHTML = `<h1 class="doc-h1">OCT-164 · ${L('Съедено и потрачено: варианты графика', 'Eaten and burned: chart options')}</h1>
 <p class="doc-lead">${L('Неделя и месяц для каждого варианта, телефон 375 pt. Потрачено — новый тёплый цвет (токен --color-burned), съедено — зелёный акцент. В обоих случаях бледнее — сегодня, день идёт. Внизу — средние в день без сегодняшнего. Касание дня — подсказка с обоими числами, как раньше; на вебе — те же графики шире.', 'Week and month for each option, 375 pt phone. Burned gets a new warm color (token --color-burned), eaten is the green accent. Paler — today, still in progress. Below — daily averages excluding today. Tap a day — a tip with both numbers, as before; the web uses the same charts, wider.')}</p>
+${picker()}<h2 class="doc-h1">${L('Все варианты рядом', 'All options side by side')}</h2>
 <div class="opts">${OPTS().map(o => `<section class="opt${o.rec ? ' rec' : ''}" id="opt-${o.id}"><h2 data-rec="${L('рекомендую', 'recommended')}">${o.t}<small>${o.s}</small></h2>${screen(o.fn, false, { today: true })}${screen(o.fn, true)}<ul class="notes">${o.notes.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { open = true; render(); document.querySelector('.sty[aria-checked="true"]').focus(); });
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { open = false; render(); });
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { style = b.dataset.s; open = false; render(); document.querySelector('[data-open]').focus(); });
   const bar = document.querySelector('.pv-bar');
   if (bar && !bar.querySelector('.lang-bar')) {
     const seg = document.createElement('div');
@@ -171,5 +222,6 @@ function render() {
   }
   document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { open = false; render(); document.querySelector('[data-open]').focus(); } });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 </script></body></html>
