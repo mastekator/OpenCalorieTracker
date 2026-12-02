@@ -108,6 +108,9 @@ export function PortionSheet({
   ready,
 }: Props) {
   const { t, num, locale } = useT();
+  // English plural rules give "½ servings"; a half reads as one serving.
+  const chipLabel = (n: number, label: string) =>
+    n === 0.5 ? t('portion.half') : t('portion.count', { n: label, count: n });
   const name = recipe?.name ?? ready!.dish.name;
   const w = useWeight(units, drink ? 'ml' : 'g');
   const leftText = useLeftText(units, drink ? 'ml' : 'g');
@@ -169,7 +172,7 @@ export function PortionSheet({
           ] as const
         ).map(([n, label]) => [
           Math.round(n * serving),
-          t('portion.count', { n: label, count: n }),
+          chipLabel(n, label),
         ])
       : [200, 300, 400].map((g) => [g, `${w.fmt(g)}\u00a0${w.u}`]);
   if (ready)
@@ -312,7 +315,7 @@ export function PortionSheet({
                 type="button"
                 className="portion__chip tabular-nums"
                 aria-pressed={grams === Math.round(n * serving)}
-                aria-label={t('portion.count', { n: label, count: n })}
+                aria-label={chipLabel(n, label)}
                 onClick={() => setGrams(Math.round(n * serving))}
               >
                 {label}
