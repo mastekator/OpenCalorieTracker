@@ -391,6 +391,18 @@ describe('RecipeView: a drink recipe (ADR-0046 §2)', () => {
     await waitFor(() => expect(second.onLogDrink.mock.calls[0]![0]).toBe(250));
   });
 
+  it('US units: 8 fl oz go to Drinks as whole ml', async () => {
+    const plain = { ...DRINK, servings: null };
+    const { onLogDrink, result } = drinkView({ recipe: plain, units: 'us' });
+    await result;
+    const dialog = await logServing();
+    fireEvent.change(within(dialog).getByRole('textbox'), {
+      target: { value: '8' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Log to Drinks' }));
+    await waitFor(() => expect(onLogDrink.mock.calls[0]![0]).toBe(237));
+  });
+
   it('a serving under 10 ml cannot be logged (AC-2.4)', async () => {
     await drinkView({ recipe: { ...DRINK, servings: 100 } }).result;
     await logServing();
