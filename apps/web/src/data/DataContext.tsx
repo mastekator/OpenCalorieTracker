@@ -490,8 +490,12 @@ export const useProducts = () =>
 export const useRecipe = (id: number) =>
   useLocal(`recipe:${id}`, async (db) => (await db.get('recipes', id)) ?? null);
 
-/** A kept dish with what is left of it now. */
-export type ReadyLeft = { dish: ReadyDish; leftG: number };
+/** A kept dish with what is left of it now and the grams of its latest portion. */
+export type ReadyLeft = {
+  dish: ReadyDish;
+  leftG: number;
+  lastG?: number | null;
+};
 
 /**
  * Visible leftovers (ADR-0047 §5), oldest cooked first; `recipeId` narrows to one recipe.
@@ -504,11 +508,20 @@ export const useReadyDishes = (recipeId?: number) =>
     );
     if (!dishes.length) return [];
     // shortcut: one pass over all meals per change, no index; add one if history gets slow.
-    const items = (await db.getAll('meals')).flatMap((m) =>
+    const meals = (await db.getAll('meals')).sort((a, b) =>
+      a.eatenAt.localeCompare(b.eatenAt),
+    );
+    const items = meals.flatMap((m) =>
       m.items.filter((i) => i.readyDishId != null),
     );
+    // Eaten order, so the last one set wins: a dish without servings starts from it.
+    const last = new Map(items.map((i) => [i.readyDishId!, i.grams]));
     return dishes
-      .map((dish) => ({ dish, leftG: readyLeftG(dish, items) }))
+      .map((dish) => ({
+        dish,
+        leftG: readyLeftG(dish, items),
+        lastG: last.get(dish.id) ?? null,
+      }))
       .filter(({ dish, leftG }) => readyVisible(dish, leftG))
       .sort((a, b) => a.dish.cookedAt.localeCompare(b.dish.cookedAt));
   });

@@ -4,7 +4,9 @@ import {
   DISH_GRAMS,
   DRINK_ML,
   dishItemInputSchema,
+  fromPer100,
   mealTypeAt,
+  readyPortionDefault,
   recipePortion,
   servingG,
   type DishItemInput,
@@ -12,7 +14,11 @@ import {
   type Recipe,
   type Units,
 } from '@oct/shared';
+import type { ReadyLeft } from '../../data/DataContext';
+import { useLeftText } from '../../features/kitchen/FinishSheet';
+import { useWeightFormat } from '../../features/weight/format';
 import { useT } from '../../i18n';
+import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
 import { MealTypeSegment } from '../MealTypeSegment/MealTypeSegment';
 import { Segment } from '../Segment/Segment';
@@ -80,6 +86,11 @@ type Props = {
   drink?: 'water' | 'meal';
   /** Amount to start from without servings; 100 by default. */
   startG?: number;
+  /**
+   * A serving from cooked leftovers (ADR-0047 §4, OCT-629 3): kcal and macros of the
+   * snapshot, grams only, «Left … → will be …» and a warning past what is left.
+   */
+  ready?: ReadyLeft;
 };
 
 /** A serving of a recipe (OCT-160 §5, 3.1–3.3): servings or grams, live kcal and macros. */
@@ -93,16 +104,23 @@ export function PortionSheet({
   now = new Date(),
   drink,
   startG = 100,
+  ready,
 }: Props) {
   const { t, num, locale } = useT();
   const w = useWeight(units, drink ? 'ml' : 'g');
+  const leftText = useLeftText(units, drink ? 'ml' : 'g');
+  const { when } = useWeightFormat('metric');
   const water = drink === 'water';
-  const serving = servingG(recipe);
+  const serving = ready ? ready.dish.servingG : servingG(recipe);
   const [mode, setMode] = useState<'servings' | 'grams'>(
-    serving ? 'servings' : 'grams',
+    serving && !ready ? 'servings' : 'grams',
   );
-  const [grams, setGrams] = useState<number | null>(
-    serving ? Math.round(serving) : startG,
+  const [grams, setGrams] = useState<number | null>(() =>
+    ready
+      ? Math.round(readyPortionDefault(ready.dish, ready.lastG ?? null))
+      : serving
+        ? Math.round(serving)
+        : startG,
   );
   const [mealType, setMealType] = useState<MealType>(
     mealTypeAt(now.getHours()),
@@ -125,9 +143,39 @@ export function PortionSheet({
     grams === null
       ? null
       : {
-          ...recipePortion(recipe, grams),
+          ...(ready
+            ? {
+                // The snapshot: kcal as cooked, even if the recipe changed or is gone.
+                name: ready.dish.name,
+                grams,
+                ...fromPer100(ready.dish.per100, grams),
+                source: 'recipe' as const,
+                recipeId: ready.dish.recipeId ?? undefined,
+                readyDishId: ready.dish.id,
+              }
+            : recipePortion(recipe, grams)),
           ...(drink && { unit: 'ml' as const }),
         };
+  const chips: [number, string][] = !ready
+    ? []
+    : serving
+      ? (
+          [
+            [0.5, '½'],
+            [1, '1'],
+            [2, '2'],
+          ] as const
+        ).map(([n, label]) => [
+          Math.round(n * serving),
+          t('portion.count', { n: label, count: n }),
+        ])
+      : [200, 300, 400].map((g) => [g, `${w.fmt(g)}\u00a0${w.u}`]);
+  if (ready)
+    chips.push([
+      ready.leftG,
+      t('ready.all', { g: `${w.fmt(ready.leftG)}\u00a0${w.u}` }),
+    ]);
+  const after = ready && grams !== null ? ready.leftG - grams : null;
   // The exact dish the outbox gets: past the meal limits it would be refused with 400.
   const valid =
     !!item &&
@@ -170,7 +218,17 @@ export function PortionSheet({
       }
     >
       <div className="portion">
-        {serving && (
+        {ready && (
+          <p className="portion__from">
+            {t('ready.from', {
+              when: when(
+                new Date(ready.dish.cookedAt).toLocaleDateString('sv'),
+                now.toLocaleDateString('sv'),
+              ),
+            })}
+          </p>
+        )}
+        {serving && !ready && (
           <Segment
             label={t('portion.mode')}
             options={[
@@ -229,7 +287,22 @@ export function PortionSheet({
             />
           </div>
         )}
-        {serving && (
+        {ready && (
+          <div className="portion__chips">
+            {chips.map(([g, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="portion__chip tabular-nums"
+                aria-pressed={grams === g}
+                onClick={() => setGrams(g)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {serving && !ready && (
           <div className="portion__chips">
             {CHIPS.map(([n, label]) => (
               <button
@@ -277,6 +350,33 @@ export function PortionSheet({
             <p>—</p>
           )}
         </div>
+        {ready && after !== null && (
+          // one persistent live region, so the switch to the over-banner is announced
+          <div aria-live="polite">
+            {after < 0 ? (
+              <Banner tone="warning">
+                {t('ready.over', {
+                  left: leftText(ready.leftG, serving),
+                  g: `${w.fmt(grams!)}\u00a0${w.u}`,
+                })}
+              </Banner>
+            ) : (
+              <p className="portion__left tabular-nums">
+                <span className="portion__nowrap">
+                  {t('ready.left_line', {
+                    left: leftText(ready.leftG, serving),
+                  })}
+                </span>{' '}
+                <span className="portion__nowrap">
+                  <span aria-hidden="true">→</span>{' '}
+                  {after > 0
+                    ? t('ready.will_be', { left: leftText(after, serving) })
+                    : t('ready.nothing_left')}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
         {drink && item && (
           <p className={`portion__note${water ? ' portion__note--water' : ''}`}>
             {water ? (

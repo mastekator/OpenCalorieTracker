@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
+import { ToastProvider } from '../../ui/Toast/Toast';
 import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
@@ -17,19 +18,21 @@ afterEach(cleanup);
 const view = (props: Partial<Parameters<typeof RecipeView>[0]> = {}) => {
   const onDelete = vi.fn(async () => {});
   const onLog = vi.fn<Parameters<typeof RecipeView>[0]['onLog']>(
-    async () => {},
+    async () => 'meal-1',
   );
   const result = renderLoaded(
     <I18nProvider>
-      <RecipeView
-        recipe={PILAF}
-        today="2026-11-19"
-        online
-        lighter
-        onDelete={onDelete}
-        onLog={onLog}
-        {...props}
-      />
+      <ToastProvider>
+        <RecipeView
+          recipe={PILAF}
+          today="2026-11-19"
+          online
+          lighter
+          onDelete={onDelete}
+          onLog={onLog}
+          {...props}
+        />
+      </ToastProvider>
     </I18nProvider>,
   );
   return { onDelete, onLog, result };
@@ -207,6 +210,48 @@ describe('RecipeView', () => {
       'yesterday',
     );
     expect(head.textContent).toContain('Left ≈\u00a06 servings · 2,100\u00a0g');
+  });
+
+  it('«Left ≈» counts servings per cooking: their sizes may differ', async () => {
+    const { result } = view({
+      ready: [
+        { dish: PILAF_READY, leftG: 700 },
+        { dish: { ...PILAF_READY, id: 8, servingG: 175 }, leftG: 700 },
+      ],
+    });
+    await result;
+    expect(document.querySelector('.recipe__head')!.textContent).toContain(
+      'Left ≈\u00a06 servings · 1,400\u00a0g',
+    );
+  });
+
+  it('with leftovers «Log a serving» takes from the oldest; the toast undoes it', async () => {
+    const onUndoLog = vi.fn(async () => {});
+    const { onLog, result } = view({
+      ready: [
+        {
+          dish: {
+            ...PILAF_READY,
+            per100: { ...PILAF_READY.per100, kcal: 200 },
+          },
+          leftG: 420,
+        },
+        { dish: { ...PILAF_READY, id: 8 }, leftG: 2100 },
+      ],
+      onUndoLog,
+    });
+    await result;
+    fireEvent.click(screen.getByRole('button', { name: 'Log a serving' }));
+    expect(await screen.findByText(/^from cooked · /)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Log to / }));
+    await waitFor(() => expect(onLog).toHaveBeenCalledOnce());
+    expect(onLog.mock.calls[0]![0]).toMatchObject({
+      grams: 350,
+      kcal: 700,
+      readyDishId: PILAF_READY.id,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(onUndoLog).toHaveBeenCalledWith('meal-1');
   });
 
   it('a drink recipe: «Left ≈» in ml', async () => {

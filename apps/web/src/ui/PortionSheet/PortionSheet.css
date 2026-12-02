@@ -27,6 +27,7 @@
 
 .portion__chips {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
 }
@@ -43,6 +44,7 @@
   color: var(--color-text);
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
@@ -150,4 +152,22 @@
 .portion__note--water {
   color: var(--color-water);
   font-weight: var(--text-headline-weight);
+}
+
+/* OCT-629 3: «from cooked · yesterday» under the title, «Left … → will be …» under the chips. */
+.portion__from,
+.portion__left {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.portion__left {
+  text-align: center;
+}
+
+/* the line breaks only at the arrow */
+.portion__nowrap {
+  white-space: nowrap;
 }

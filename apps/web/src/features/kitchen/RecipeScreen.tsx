@@ -13,6 +13,7 @@ import {
   addDays,
   looksLikeDrink,
   matchIllustration,
+  readyServings,
   recipeDrinkEntry,
   recipeTotals,
   servingG,
@@ -33,7 +34,11 @@ import {
   useSettings,
   type ReadyLeft,
 } from '../../data/DataContext';
-import { createDrinkEntry, deleteDrinkEntry } from '../../data/outbox';
+import {
+  createDrinkEntry,
+  deleteDrinkEntry,
+  deleteMeal,
+} from '../../data/outbox';
 import { thumbUrl } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -125,9 +130,8 @@ export function RecipeScreen({ id }: { id: string }) {
       lighter={
         online && !!ai.status && ai.status.recognition !== 'not_configured'
       }
-      onLog={async (item, when) => {
-        await logPortion(db, item, when, recipe.photoId);
-      }}
+      onLog={(item, when) => logPortion(db, item, when, recipe.photoId)}
+      onUndoLog={(clientId) => deleteMeal(db, clientId)}
       ready={ready}
       onSaveWeight={async (cookedG) => {
         await saveRecipe(db, withCookedG(recipe, cookedG), recipe);
@@ -166,11 +170,13 @@ type Props = {
   /** A drink recipe's serving to Drinks through the outbox; resolves to the entry id. */
   onLogDrink?: (ml: number, at: Date) => Promise<string>;
   onUndoDrink?: (clientId: string) => void;
-  /** «Log to {meal}»: a new meal through the outbox, so it works offline. */
+  /** «Log to {meal}»: a new meal through the outbox, so it works offline; resolves to its id. */
   onLog: (
     item: DishItemInput,
     when: { mealType: MealType; at: Date },
-  ) => Promise<void>;
+  ) => Promise<string | void>;
+  /** «Undo» on the toast of a serving from leftovers: deletes that meal. */
+  onUndoLog?: (clientId: string) => Promise<unknown>;
   /** The recipe's visible leftovers, oldest first: the «Left ≈» row. */
   ready?: ReadyLeft[];
   /** «Cooked»: the «Done!» sheet outside cooking mode; no button without it. */
@@ -188,6 +194,7 @@ export function RecipeView({
   lighter,
   onDelete,
   onLog,
+  onUndoLog,
   water = false,
   lastMl = null,
   onDrink,
@@ -346,9 +353,18 @@ export function RecipeView({
                 )}
               >
                 {t('ready.left_line', {
+                  // Servings per cooking, rounded each: their sizes may differ.
                   left: leftText(
                     ready.reduce((sum, r) => sum + r.leftG, 0),
                     ready[0]!.dish.servingG,
+                    ready[0]!.dish.servingG
+                      ? ready.reduce(
+                          (sum, r) =>
+                            sum +
+                            (readyServings(r.leftG, r.dish.servingG) ?? 0),
+                          0,
+                        )
+                      : null,
                   ),
                 })}
               </ListRow>
@@ -414,7 +430,12 @@ export function RecipeView({
           </div>
         )}
         <div className="recipe__actions">
-          <Button onClick={() => setPortion(true)}>{t('recipe.log')}</Button>
+          {/* With leftovers, the serving comes from the oldest cooking (OCT-629 3). */}
+          <Button
+            onClick={() => setPortion((!toWater && ready[0]?.dish.id) || true)}
+          >
+            {t('recipe.log')}
+          </Button>
           <div className="recipe__cook">
             {recipe.steps.length > 0 && (
               <Link
@@ -608,6 +629,7 @@ export function RecipeView({
           recipe={recipe}
           units={units}
           log
+          ready={ready.find((r) => r.dish.id === portion)}
           drink={isDrink ? (toWater ? 'water' : 'meal') : undefined}
           startG={
             isDrink ? (recipeDrinkEntry(recipe, lastMl)?.ml ?? 250) : undefined
@@ -641,13 +663,26 @@ export function RecipeView({
             const readyDishId =
               typeof portion === 'number' ? portion : undefined;
             void onLog({ ...item, readyDishId }, when).then(
-              () => {
+              (clientId) => {
                 setPortion(false);
+                const amount = `${w.fmt(item.grams)}\u00a0${u}`;
+                if (readyDishId && clientId && onUndoLog)
+                  return toast({
+                    text: t(`ready.logged.${when.mealType}`, {
+                      name: item.name,
+                      w: amount,
+                    }),
+                    ms: 5000,
+                    action: {
+                      label: t('common.undo'),
+                      onClick: () =>
+                        void onUndoLog(clientId).catch(() =>
+                          toast({ text: t('ready.undo_error') }),
+                        ),
+                    },
+                  });
                 toast({
-                  text: t('portion.logged', {
-                    name: item.name,
-                    w: `${w.fmt(item.grams)}\u00a0${u}`,
-                  }),
+                  text: t('portion.logged', { name: item.name, w: amount }),
                 });
               },
               () => toast({ text: t('portion.error') }),

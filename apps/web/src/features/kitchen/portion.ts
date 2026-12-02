@@ -52,19 +52,22 @@ export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
   }
 }
 
-/** «Log to dinner» from the recipe card or «Done!»: through the outbox, so it works offline. */
-export const logPortion = async (
+/**
+ * «Log to dinner» from the recipe card or «Done!»: through the outbox, so it works offline.
+ * Resolves to the meal's client id, for «Undo».
+ */
+export async function logPortion(
   db: Db,
   item: DishItemInput,
   when: { mealType: MealType; at: Date },
   photoId?: string | null,
-) =>
-  createMeal(
+) {
+  const meal = portionMeal(item, when.mealType, when.at);
+  await createMeal(
     db,
-    {
-      ...portionMeal(item, when.mealType, when.at),
-      // The tap; the queue sends this very value later (ADR-0032 §2).
-      loggedAt: new Date().toISOString(),
-    },
+    // The tap; the queue sends this very value later (ADR-0032 §2).
+    { ...meal, loggedAt: new Date().toISOString() },
     photoId ? await recipePhoto(photoId) : undefined,
   );
+  return meal.clientId;
+}
