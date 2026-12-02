@@ -106,6 +106,43 @@ const failing = { onSave: fn(() => Promise.reject(new Error('quota'))) };
 export const Recognized: Story = {};
 export const RecognizedDark: Story = { globals: dark };
 
+const drink = { unit: 'ml' as const, confidence: 0.8, drink: true };
+/** Two photo drinks, each with «Save to my drinks» named after it for screen readers (OCT-687). */
+const saveDrinks: Story = {
+  args: {
+    dishes: [
+      dishes[0]!,
+      {
+        ...drink,
+        name: 'Latte',
+        grams: 250,
+        kcal: 120,
+        proteinG: 6,
+        fatG: 5,
+        carbsG: 10,
+      },
+      {
+        ...drink,
+        name: 'Orange juice',
+        grams: 200,
+        kcal: 90,
+        proteinG: 1,
+        fatG: 0,
+        carbsG: 21,
+      },
+    ],
+    waterEnabled: true,
+    onSaveDrink: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole('button', { name: /Latte/ });
+    await c.findByRole('button', { name: /Orange juice/ });
+  },
+};
+export const SaveDrinks: Story = saveDrinks;
+export const SaveDrinksDark: Story = { ...saveDrinks, globals: dark };
+
 /**
  * OCT-313 §2: a package found by barcode, an own product and a label beside the AI's dish —
  * source badges, the package caption and «we'll remember».

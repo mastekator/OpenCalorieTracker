@@ -409,7 +409,7 @@ export function RecipeView({
                 {t('recipe.drink_ask', { ingredient: mlIngredient.name })}
               </Banner>
             )}
-            <List>
+            <List footer={online ? undefined : t('drink_form.offline')}>
               <ListRow
                 description={t(
                   isDrink ? 'recipe.is_drink_on' : 'recipe.is_drink_off',

@@ -379,6 +379,7 @@ export function CustomDrinkSheet({
                   checked={!countsWater}
                   onChange={(on) => setCountsWater(!on)}
                   label={t('drink_form.not_water')}
+                  disabled={!online}
                 />
               }
             >

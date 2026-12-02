@@ -61,7 +61,7 @@ test('recognise → save to my drinks → the tile in the drinks row (OCT-660)',
     .getByTestId('capture-pick')
     .setInputFiles(resolve('apps/server/test-photos/crepes-salad.jpg'));
 
-  await page.getByRole('button', { name: 'Save to my drinks' }).click();
+  await page.getByRole('button', { name: `Save ${name} to my drinks` }).click();
   const sheet = page.getByRole('dialog', { name: 'To my drinks' });
   await expect(sheet.getByLabel('Name')).toHaveValue(name);
   const saved = page.waitForResponse(

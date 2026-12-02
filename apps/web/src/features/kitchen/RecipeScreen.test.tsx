@@ -321,6 +321,7 @@ describe('RecipeView: a drink recipe (ADR-0046 §2)', () => {
     await result;
     const toggle = screen.getByRole('switch', { name: 'It’s a drink' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByText(/Without a connection/)).toBeNull();
     fireEvent.click(toggle);
     await waitFor(() => expect(onDrink).toHaveBeenCalledWith(true));
     cleanup();
@@ -328,6 +329,11 @@ describe('RecipeView: a drink recipe (ADR-0046 §2)', () => {
     expect((screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(
       true,
     );
+    expect(
+      screen.getByText(
+        'Without a connection you can log drinks, but not create or change them.',
+      ),
+    ).toBeTruthy();
   });
 
   it('«Is this a drink?» for ml ingredients: «No» hides it for good, nothing switches on by itself (AC-2.6)', async () => {

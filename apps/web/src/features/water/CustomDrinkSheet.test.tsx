@@ -171,4 +171,11 @@ it('offline: a banner, the photo is shown but cannot change', async () => {
   expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(
     true,
   );
+  expect(
+    (
+      screen.getByRole('switch', {
+        name: 'Don’t count as water',
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
 });
