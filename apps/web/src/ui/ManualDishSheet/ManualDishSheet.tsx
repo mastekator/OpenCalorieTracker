@@ -284,7 +284,11 @@ export function ManualDishSheet({
       setFoodId(null);
     setText((s) => ({ ...s, [k]: e.target.value }));
   };
-  const blur = (k: Fields) => () => setTouched((s) => ({ ...s, [k]: true }));
+  const blur = (k: Fields) => () => {
+    // Leaving an empty search (e.g. for a cooked row's «⋯») isn't a mistake yet.
+    if (searching && !text[k]) return;
+    setTouched((s) => ({ ...s, [k]: true }));
+  };
 
   const add = () => {
     if (searching) return;

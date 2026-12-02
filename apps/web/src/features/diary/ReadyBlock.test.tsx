@@ -98,7 +98,9 @@ async function show(
 // The text has no-break spaces; \s matches them.
 const row = (left: RegExp) =>
   screen.findByRole('button', {
-    name: new RegExp(`^Homemade pilaf, ${left.source} left\\. Log a serving$`),
+    name: new RegExp(
+      `^Homemade pilaf, ${left.source} left, .+\\. Log a serving$`,
+    ),
   });
 
 describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
@@ -197,6 +199,12 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     await show(2100, { cookedAt: '2026-11-10T08:00:00.000Z' });
     expect(
       await screen.findByText(/^Standing for \d+ days\s— check it$/),
+    ).toBeTruthy();
+    // VoiceOver hears the date and the note too.
+    expect(
+      screen.getByRole('button', {
+        name: /^Homemade pilaf, .+ left, .+\. Standing for \d+ days\s— check it\. Log a serving$/,
+      }),
     ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions: Homemade pilaf' }),

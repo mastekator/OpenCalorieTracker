@@ -112,7 +112,7 @@ export function ReadyBlock({
               ),
           },
         }),
-      () => toast({ text: t('ready.error') }),
+      () => toast({ text: t('ready.discard_error') }),
     );
   };
 
@@ -138,6 +138,7 @@ export function ReadyBlock({
           <List>
             <ListRow
               icon={<Plus />}
+              chevron={false}
               onClick={() => {
                 setMenu(null);
                 log(acting);
@@ -147,6 +148,7 @@ export function ReadyBlock({
             </ListRow>
             <ListRow
               icon={<Pencil />}
+              chevron={false}
               description={t(
                 online ? 'ready.act.edit_sub' : 'ready.act.offline',
               )}
@@ -163,6 +165,7 @@ export function ReadyBlock({
             {acting.dish.recipeId !== null && !onOpen && (
               <ListRow
                 icon={<BookOpen />}
+                chevron={false}
                 onClick={() => navigate(`/kitchen/${acting.dish.recipeId}`)}
               >
                 {t('ready.act.recipe')}
@@ -170,6 +173,7 @@ export function ReadyBlock({
             )}
             <ListRow
               icon={<Trash2 />}
+              chevron={false}
               danger
               description={online ? undefined : t('ready.act.offline')}
               disabled={!online}
@@ -265,6 +269,9 @@ function Row({
   const { name, cookedAt, servingG } = r.dish;
   const left = leftText(r.leftG, servingG);
   const age = readyAgeDays(cookedAt, now ?? new Date());
+  const date = when(new Date(cookedAt).toLocaleDateString('sv'), today);
+  const stale =
+    age > STALE_DAYS ? t('ready.stale', { count: age, n: num(age) }) : '';
   return (
     <li className="list__item">
       <div
@@ -275,20 +282,24 @@ function Row({
           <button
             type="button"
             className="list-row list-row--interactive ready-row__main"
-            aria-label={t('ready.row_a11y', { name, left })}
+            aria-label={t('ready.row_a11y', {
+              name,
+              left,
+              when: date,
+              stale: stale && `${stale}. `,
+            })}
             onClick={onLog}
           >
             <RecipeThumb recipe={recipe ?? { name, photoId: null }} />
             <span className="recipe-row__main">
               <span className="recipe-row__name">{name}</span>
               <span className="recipe-row__kcal">
-                {left} ·{' '}
-                {when(new Date(cookedAt).toLocaleDateString('sv'), today)}
+                {left} · {date}
               </span>
-              {age > STALE_DAYS && (
+              {stale && (
                 <span className="ready-row__stale">
                   <TriangleAlert aria-hidden="true" />
-                  {t('ready.stale', { count: age, n: num(age) })}
+                  {stale}
                 </span>
               )}
             </span>

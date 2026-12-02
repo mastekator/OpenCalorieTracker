@@ -1741,7 +1741,7 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
       target: { value: 'PILAF' },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: /^Homemade pilaf, .* left\./ }),
+      screen.getByRole('button', { name: /^Homemade pilaf, .* left, / }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const [item] = await save();
