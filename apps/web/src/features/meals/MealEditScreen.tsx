@@ -2150,7 +2150,6 @@ export function MealEditScreen({
   );
 }
 
-/** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
 /** OCT-627 1b–1c: the own-drink sheet filled from a recognised drink row. */
 function SaveDrinkSheet({
   row,
@@ -2182,6 +2181,7 @@ function SaveDrinkSheet({
   );
 }
 
+/** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
 function ReadyNote({
   left,
   grams,
