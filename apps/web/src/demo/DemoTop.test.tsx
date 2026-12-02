@@ -81,3 +81,25 @@ it('sets the bar height for the award toast and drops it on unmount', async () =
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+it('marks the page as the demo, framed only inside the site frame, and unmarks it on unmount (OCT-673)', async () => {
+  const tree = (
+    <I18nProvider>
+      <ToastProvider>
+        <DemoTop />
+      </ToastProvider>
+    </I18nProvider>
+  );
+  const html = document.documentElement.classList;
+  const alone = await renderLoaded(tree);
+  expect(html.contains('demo')).toBe(true);
+  expect(html.contains('demo-framed')).toBe(false);
+  alone.unmount();
+  expect(html.contains('demo')).toBe(false);
+  vi.spyOn(window, 'parent', 'get').mockReturnValue({} as Window);
+  const framed = await renderLoaded(tree);
+  expect(html.contains('demo-framed')).toBe(true);
+  framed.unmount();
+  expect(html.contains('demo-framed')).toBe(false);
+  vi.restoreAllMocks();
+});

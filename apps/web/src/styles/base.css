@@ -16,7 +16,7 @@ html {
 }
 
 body {
-  min-height: 100dvh;
+  min-height: var(--app-height);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);

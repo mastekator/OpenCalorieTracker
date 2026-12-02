@@ -2,7 +2,7 @@
 .cook {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: var(--app-height);
   width: 100%;
   max-width: var(--content-max-width);
   margin-inline: auto;
