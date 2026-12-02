@@ -63,6 +63,17 @@
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  position: relative;
+}
+
+/* A short word («No») still gets a 44 px wide hit area, centred, with no visual change. */
+.banner__actions button::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: max(100%, var(--tap-min));
+  translate: -50%;
 }
 
 .banner__actions .lucide {

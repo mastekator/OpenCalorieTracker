@@ -1672,7 +1672,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       vi.stubGlobal('fetch', fetch);
       const save = await open(true, [buckwheat, latte], own);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Save to my drinks' }),
+        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
       );
       expect(sheet().getByText('To my drinks')).toBeTruthy();
       expect(sheet().getByText('The shot from the review screen')).toBeTruthy();
@@ -1698,9 +1698,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       );
       expect(await screen.findByText('In my drinks')).toBeTruthy();
       // Saved once: no second button to make a duplicate.
-      expect(
-        screen.queryByRole('button', { name: 'Save to my drinks' }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /to my drinks/ })).toBeNull();
       const { input, drinks } = await save();
       // ADR-0008: the meal keeps the review photo, the drink has its own d1.
       expect(input).toMatchObject({ photoId: 'p1' });
@@ -1712,7 +1710,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       vi.stubGlobal('fetch', photos());
       await open(true, [{ ...latte, grams: 0 }], own);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Save to my drinks' }),
+        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
       );
       expect(sheet().getByText(/We couldn’t read the amount/)).toBeTruthy();
       const kcal = sheet().getByRole('textbox', {
@@ -1740,7 +1738,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       await open(true, [buckwheat, latte], own);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Save to my drinks' }),
+        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
       );
       expect(sheet().getByText(/Without a connection/)).toBeTruthy();
       expect(
@@ -1752,9 +1750,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
 
     it('water off: no button', async () => {
       await open(false, [buckwheat, latte], own);
-      expect(
-        screen.queryByRole('button', { name: 'Save to my drinks' }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /to my drinks/ })).toBeNull();
     });
   });
 });

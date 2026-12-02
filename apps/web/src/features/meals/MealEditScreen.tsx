@@ -1712,6 +1712,7 @@ export function MealEditScreen({
                           row.source !== 'quick' && (
                             <SaveDrinkButton
                               saved={!!own[row.id]}
+                              name={row.original.name}
                               onClick={() => setToDrink(row)}
                             />
                           )}
