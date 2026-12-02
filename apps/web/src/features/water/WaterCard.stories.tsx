@@ -101,7 +101,7 @@ const own = {
 };
 export const MenuOwn: Story = own;
 export const MenuOwnDark: Story = { ...own, globals: dark };
-/** OCT-627 4a: an own drink with a photo, a favourite — the photo on the tile and the lifted tile. */
+/** OCT-627 4a: an own drink with a photo, a favourite — the photo on the tile and the lifted tile, right after water. */
 const ownPhoto = {
   args: {
     drinks: [
@@ -113,13 +113,17 @@ const ownPhoto = {
       },
     ],
   },
+  render: function Render(args: React.ComponentProps<typeof WaterCard>) {
+    const [water, ...rest] = useRow();
+    return <WaterCard {...args} drinks={[water!, ...args.drinks, ...rest]} />;
+  },
 };
 export const OwnPhoto: Story = ownPhoto;
 export const OwnPhotoDark: Story = { ...ownPhoto, globals: dark };
-export const MenuOwnPhoto: Story = { ...ownPhoto, ...menuOf(8) };
+export const MenuOwnPhoto: Story = { ...ownPhoto, ...menuOf(1) };
 export const MenuOwnPhotoDark: Story = {
   ...ownPhoto,
-  ...menuOf(8),
+  ...menuOf(1),
   globals: dark,
 };
 
