@@ -6,6 +6,7 @@ import { Badge } from '../../ui/Badge/Badge';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
+import { SaveDrinkButton } from './SaveDrinkButton';
 import { useVolume } from './format';
 import './WaterDaySheet.css';
 
@@ -23,6 +24,8 @@ type Props = {
   online: boolean;
   /** Hides the entry with «Deleted · Undo»; offline only for one not sent yet (AC-5.3). */
   onDelete: (entry: DrinkEntry) => void;
+  /** OCT-627 2a: «Save to my drinks» on an entry from a photo (OCT-660). */
+  onSaveDrink?: (entry: DrinkEntry) => void;
 };
 
 /** OCT-147 2.3–2.4: «Water today» (or a past day), the day's entries with delete and no edit (AC-3.9). */
@@ -36,6 +39,7 @@ export function WaterDaySheet({
   units,
   online,
   onDelete,
+  onSaveDrink,
 }: Props) {
   const { t, locale } = useT();
   const volume = useVolume(units);
@@ -72,6 +76,11 @@ export function WaterDaySheet({
                 units={units}
                 online={online}
                 onDelete={() => onDelete(e)}
+                onSave={
+                  onSaveDrink && e.drinkKey === null
+                    ? () => onSaveDrink(e)
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -95,11 +104,13 @@ function EntryRow({
   units,
   online,
   onDelete,
+  onSave,
 }: {
   entry: DrinkEntry;
   units: Units;
   online: boolean;
   onDelete: () => void;
+  onSave?: () => void;
 }) {
   const { t, num, locale } = useT();
   const volume = useVolume(units);
@@ -165,6 +176,12 @@ function EntryRow({
         >
           <Trash2 aria-hidden="true" />
         </button>
+        {/* Own line under name and caption (OCT-627 2a), so the kcal column does not squeeze it. */}
+        {onSave && (
+          <span className="water-day__save">
+            <SaveDrinkButton name={name} onClick={onSave} />
+          </span>
+        )}
       </div>
     </li>
   );

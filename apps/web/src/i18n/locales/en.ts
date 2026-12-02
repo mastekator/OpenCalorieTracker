@@ -2560,6 +2560,10 @@ export const en = {
     fav_add: 'Add to favorites',
     fav_remove: 'Remove from favorites',
     fav_label: '{name}, favorite',
+    save_drink: 'Save to my drinks',
+    save_drink_label: 'Save {name} to my drinks',
+    saved_drink: 'In my drinks',
+    saved_drink_toast: 'Saved to my drinks',
     tip_title: 'Save to my drinks?',
     tip_body:
       '{name}, from a photo 3 times now. In the row you can log it with one tap.',
@@ -2697,6 +2701,12 @@ export const en = {
     photo_add: 'Add photo',
     photo_change: 'Change photo',
     photo_remove: 'Remove photo',
+    from_shot: 'To my drinks',
+    shot_note: 'The shot from the review screen',
+    no_amount:
+      'We couldn’t read the amount. How much is a usual glass? We’ll work out kcal per 100\u00a0ml from it.',
+    recognised:
+      'Worked out from the recognised drink: {kcal}\u00a0kcal in {ml}\u00a0ml. You can change it.',
     photo_none: 'Without a photo we show a picture.',
     photo_removed: 'Photo removed',
     photo_error: 'Couldn’t upload the photo. Try again.',

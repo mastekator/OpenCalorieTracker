@@ -1,0 +1,31 @@
+.save-drink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  margin: calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.save-drink svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.save-drink--done {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.save-drink--done svg {
+  color: var(--color-accent);
+}

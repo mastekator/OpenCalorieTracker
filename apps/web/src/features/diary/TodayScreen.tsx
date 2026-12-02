@@ -524,6 +524,9 @@ function useWater(today: string, units: Units) {
   // A new own drink prefilled from the photo-drink tip (AC-3.3).
   const [draft, setDraft] =
     useState<ComponentProps<typeof CustomDrinkSheet>['draft']>();
+  // From an entry in «Water today» (OCT-660): «To my drinks» with its totals.
+  const [recognised, setRecognised] =
+    useState<ComponentProps<typeof CustomDrinkSheet>['recognised']>();
   const [, setTipClosed] = useState(0);
   const deleteOwn = useDeleteDrink();
   if (!settings?.waterEnabled || !entries || !custom || !recipes || !goals)
@@ -617,6 +620,7 @@ function useWater(today: string, units: Units) {
   const close = () => {
     setEditing(undefined);
     setDraft(undefined);
+    setRecognised(undefined);
   };
 
   const log = async (key: string, ml: number) => {
@@ -693,10 +697,14 @@ function useWater(today: string, units: Units) {
         <CustomDrinkSheet
           drink={editing ?? undefined}
           draft={draft}
+          recognised={recognised}
           online={online}
           onSave={async (input) => {
             await saveDrink(db, input, editing?.id);
-            close();
+            const saved = !!recognised;
+            // The toast must not land in the closing sheet.
+            flushSync(close);
+            if (saved) toast({ text: t('water.saved_drink_toast'), ms: 4000 });
           }}
           onDelete={
             editing
@@ -723,6 +731,17 @@ function useWater(today: string, units: Units) {
         goalMl={goalMl}
         units={units}
         online={online}
+        onSaveDrink={(e) => {
+          // Not the shot: an entry keeps no photo of its own (ADR-0046, question 2).
+          setRecognised(e);
+          setDraft(
+            drinkFromRecognized({ ...e, name: e.name ?? '' }) ?? {
+              name: e.name ?? '',
+            },
+          );
+          setDay(false);
+          setEditing(null);
+        }}
         onDelete={(e) =>
           hide(
             e.clientId,
