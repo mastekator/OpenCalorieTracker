@@ -105,3 +105,24 @@ export const Refused: Story = {
   },
 };
 export const RefusedDark: Story = { ...Refused, globals: dark };
+/** OCT-627 2a: an entry from a photo, «Save to my drinks» under it (OCT-660). */
+const fromPhoto = {
+  args: {
+    entries: [
+      entry({
+        drinkKey: null,
+        name: 'Coconut latte',
+        illustration: 'drinks',
+        ml: 350,
+        kcal: 210,
+        clientId: 'p1',
+        takenAt: at('13:10'),
+      }),
+      ...ENTRIES,
+    ],
+    ml: 850,
+    onSaveDrink: () => {},
+  },
+};
+export const FromPhoto: Story = fromPhoto;
+export const FromPhotoDark: Story = { ...fromPhoto, globals: dark };

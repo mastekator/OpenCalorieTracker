@@ -11,6 +11,7 @@ import { useLocation } from 'wouter';
 import { mergePackages } from '@oct/shared';
 import type {
   DishItemInput,
+  DrinkInput,
   MealInput,
   PreviousDishesInput,
   PreviousDishesResponse,
@@ -1478,6 +1479,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
   async function open(
     waterEnabled: boolean,
     dishes: Parameters<typeof MealEditScreen>[0]['dishes'] = [buckwheat, latte],
+    onSaveDrink?: Parameters<typeof MealEditScreen>[0]['onSaveDrink'],
   ) {
     const onSave = vi.fn(
       async (input: MealInput, photo?: Blob, drinks?: unknown[]) =>
@@ -1494,6 +1496,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
             onClose={() => {}}
             now={() => new Date(2026, 10, 15, 13, 24)}
             waterEnabled={waterEnabled}
+            onSaveDrink={onSaveDrink}
           />
         </ToastProvider>
       </I18nProvider>,
@@ -1636,6 +1639,129 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
     const { input, drinks } = await save();
     expect(input.items.map((i) => i.name)).toEqual(['Buckwheat', 'Latte']);
     expect(drinks).toEqual([]);
+  });
+
+  describe('«Save to my drinks» (OCT-660)', () => {
+    const drink = async (input: DrinkInput) => ({
+      ...input,
+      id: 9,
+      photoId: input.photoId ?? null,
+      defaultMl: input.defaultMl ?? null,
+      deleted: false,
+    });
+    let own = vi.fn(drink);
+    const photos = () =>
+      vi.fn(async (path: string, init?: RequestInit) =>
+        path === '/api/photos'
+          ? Response.json({ photoId: 'd1' }, { status: 201 })
+          : path.startsWith('/api/photos/')
+            ? new Response(new Blob(['jpeg']))
+            : Response.json(
+                (
+                  JSON.parse(String(init?.body)) as PreviousDishesInput
+                ).dishes.map(() => null),
+              ),
+      );
+    const sheet = () => within(screen.getByRole('dialog'));
+    beforeEach(() => {
+      own = vi.fn(drink);
+    });
+
+    it('saves the drink with its own copy of the shot; the entry goes as custom:<id>, the food keeps the photo', async () => {
+      const fetch = photos();
+      vi.stubGlobal('fetch', fetch);
+      const save = await open(true, [buckwheat, latte], own);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save to my drinks' }),
+      );
+      expect(sheet().getByText('To my drinks')).toBeTruthy();
+      expect(sheet().getByText('The shot from the review screen')).toBeTruthy();
+      expect(
+        sheet().getByText(/Worked out from the recognised drink: 120/),
+      ).toBeTruthy();
+      expect(
+        (sheet().getByRole('textbox', { name: 'Calories' }) as HTMLInputElement)
+          .value,
+      ).toBe('48');
+      await act(async () =>
+        fireEvent.click(sheet().getByRole('button', { name: 'Save' })),
+      );
+      expect(fetch).toHaveBeenCalledWith('/api/photos/p1?size=preview');
+      expect(own).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Latte',
+          photoId: 'd1',
+          defaultMl: 250,
+          kcal: 48,
+          proteinG: 2.4,
+        }),
+      );
+      expect(await screen.findByText('In my drinks')).toBeTruthy();
+      // Saved once: no second button to make a duplicate.
+      expect(
+        screen.queryByRole('button', { name: 'Save to my drinks' }),
+      ).toBeNull();
+      const { input, drinks } = await save();
+      // ADR-0008: the meal keeps the review photo, the drink has its own d1.
+      expect(input).toMatchObject({ photoId: 'p1' });
+      expect(input.items.map((i) => i.name)).toEqual(['Buckwheat']);
+      expect(drinks).toEqual([
+        {
+          ml: 250,
+          drinkKey: 'custom:9',
+          snapshot: expect.objectContaining({ name: 'Latte', kcal: 120 }),
+        },
+      ]);
+    });
+
+    it('E-2: no amount recognised — per 100 ml waits for the typed amount', async () => {
+      vi.stubGlobal('fetch', photos());
+      await open(true, [{ ...latte, grams: 0 }], own);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save to my drinks' }),
+      );
+      expect(sheet().getByText(/We couldn’t read the amount/)).toBeTruthy();
+      const kcal = sheet().getByRole('textbox', {
+        name: 'Calories',
+      }) as HTMLInputElement;
+      expect(kcal.disabled).toBe(true);
+      const amount = sheet().getByRole('textbox', { name: 'Default amount' });
+      await act(async () =>
+        fireEvent.click(sheet().getByRole('button', { name: 'Save' })),
+      );
+      expect(own).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(amount);
+      fireEvent.change(amount, { target: { value: '200' } });
+      expect(kcal.disabled).toBe(false);
+      expect(kcal.value).toBe('60');
+      await act(async () =>
+        fireEvent.click(sheet().getByRole('button', { name: 'Save' })),
+      );
+      expect(own).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultMl: 200, kcal: 60 }),
+      );
+    });
+
+    it('3e offline: the button stays, the sheet explains and Save is off', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      await open(true, [buckwheat, latte], own);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save to my drinks' }),
+      );
+      expect(sheet().getByText(/Without a connection/)).toBeTruthy();
+      expect(
+        (sheet().getByRole('button', { name: 'Save' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it('water off: no button', async () => {
+      await open(false, [buckwheat, latte], own);
+      expect(
+        screen.queryByRole('button', { name: 'Save to my drinks' }),
+      ).toBeNull();
+    });
   });
 });
 

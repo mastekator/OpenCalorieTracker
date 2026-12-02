@@ -674,6 +674,57 @@ describe('Water on Today (OCT-147)', () => {
     expect(art('Old kvass')).toBeNull();
   });
 
+  it('«Water today»: «Save to my drinks» on a photo entry opens the form from its snapshot, no photo (OCT-660)', async () => {
+    const fetch = serve();
+    await seed(true, [
+      entry({}),
+      entry({
+        clientId: '00000000-0000-4000-8000-0000000000d2',
+        drinkKey: null,
+        name: 'Coconut latte',
+        illustration: 'drinks',
+        ml: 350,
+        kcal: 210,
+        proteinG: 3.5,
+        fatG: 11,
+        carbsG: 15,
+      }),
+    ]);
+    renderToday();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /of 2,000\sml/ }),
+    );
+    const sheet = await screen.findByRole('dialog', { name: 'Water today' });
+    // Only the photo entry: water from the row has nothing to save.
+    const [button, ...more] = within(sheet).getAllByRole('button', {
+      name: 'Save to my drinks',
+    });
+    expect(more).toEqual([]);
+    fireEvent.click(button!);
+    const form = await screen.findByRole('dialog', { name: 'To my drinks' });
+    expect(
+      (within(form).getByLabelText('Name') as HTMLInputElement).value,
+    ).toBe('Coconut latte');
+    // 210 kcal in 350 ml: 60 per 100 ml.
+    expect(
+      (within(form).getByLabelText(/^Calories/) as HTMLInputElement).value,
+    ).toBe('60');
+    expect(form.querySelector('img')).toBeNull();
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved to my drinks')).toBeTruthy();
+    const post = fetch.mock.calls.find(
+      ([path, init]) => path === '/api/drinks' && init?.method === 'POST',
+    )!;
+    expect(JSON.parse(post[1]!.body as string)).toMatchObject({
+      name: 'Coconut latte',
+      kcal: 60,
+      fatG: 3.1,
+      defaultMl: 350,
+      photoId: null,
+    });
+    await waitFor(() => expect(row()).toContain('Coconut latte'));
+  });
+
   it('deleting from the row offers «Undo», which puts the drink back in its place', async () => {
     const fetch = serve();
     await seed(true, [], [drink(3, 'Beer'), drink(5, 'Kvass')]);

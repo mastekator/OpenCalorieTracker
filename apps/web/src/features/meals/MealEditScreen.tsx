@@ -4,8 +4,10 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ComponentProps,
   type MouseEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { Redirect, useLocation, useSearch } from 'wouter';
 import {
   Ban,
@@ -30,6 +32,7 @@ import {
 import { z } from 'zod';
 import {
   amountGrams,
+  drinkFromRecognized,
   defaultAmount,
   entryDay,
   matchIllustration,
@@ -38,6 +41,8 @@ import {
   nameKey,
   per100,
   recipePortion,
+  type Drink,
+  type DrinkInput,
   type Meal,
   type MealInput,
   type DishItemInput,
@@ -72,6 +77,7 @@ import {
   useMeal,
   useMealError,
   useProducts,
+  saveDrink,
   saveReadyDish,
   useReadyDishes,
   useRecipes,
@@ -165,6 +171,7 @@ import {
   unlink,
   withFixed,
   type Applied,
+  type OwnDrink,
   type PhotoDrink,
   type Recognized,
   type Previous,
@@ -176,6 +183,8 @@ import { usePackages } from './usePackages';
 import { useRefine, type RefineInput } from './useRefine';
 import './MealEditScreen.css';
 import { thumbUrl } from '../../data/thumbs';
+import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
+import { SaveDrinkButton } from '../water/SaveDrinkButton';
 
 /** Why the manual sheet opened (MealEditState); set: no AI dishes came. */
 type ManualReason = Extract<MealEditState, { manual: unknown }>['manual'];
@@ -269,8 +278,10 @@ type Props = {
   onSave: (
     input: MealInput,
     photo?: Blob,
-    drinks?: PhotoDrink[],
+    drinks?: (PhotoDrink | OwnDrink)[],
   ) => Promise<void>;
+  /** «Save to my drinks» on a drink row (OCT-660); its entry then goes as `custom:<id>`. */
+  onSaveDrink?: (input: DrinkInput) => Promise<Drink>;
   /**
    * The water module is on: a drink row gets the «Drink ↔ Food» chip and is passed to `onSave`
    * in `drinks`, not in the meal; no food, no meal and no photo (ADR-0028 §6).
@@ -375,10 +386,14 @@ export function MealEditScreen({
   history,
   ready,
   onSaveReady,
+  onSaveDrink,
 }: Props) {
   const { t, num, locale } = useT();
   const online = useOnline();
   const [opened] = useState(now);
+  // Drink rows saved to the user's drinks, by row id; and the row whose sheet is open.
+  const [own, setOwn] = useState<Record<string, Drink>>({});
+  const [toDrink, setToDrink] = useState<Row | null>(null);
   // 00:00-03:59: the two choices give different days, a late snack goes to yesterday (AC-0.1a).
   const late =
     !date &&
@@ -1053,9 +1068,22 @@ export function MealEditScreen({
         rows.flatMap((r, i) => {
           const item = items[i]!;
           // A quick dish is never a drink: it has no volume.
-          return isDrink(r) && item.source !== 'quick'
-            ? [drinkOf(item, illustrationOf(r))]
-            : [];
+          if (!isDrink(r) || item.source === 'quick') return [];
+          const d = drinkOf(item, illustrationOf(r));
+          const o = own[r.id];
+          return [
+            o
+              ? {
+                  ml: d.ml,
+                  drinkKey: `custom:${o.id}`,
+                  snapshot: {
+                    ...d.photo,
+                    name: o.name,
+                    illustration: o.illustration,
+                  },
+                }
+              : d,
+          ];
         }),
       );
       return true;
@@ -1691,6 +1719,14 @@ export function MealEditScreen({
                             units={units}
                           />
                         )}
+                        {onSaveDrink &&
+                          isDrink(row) &&
+                          row.source !== 'quick' && (
+                            <SaveDrinkButton
+                              saved={!!own[row.id]}
+                              onClick={() => setToDrink(row)}
+                            />
+                          )}
                         {shown[i] && (
                           <Question
                             text={shown[i].text}
@@ -1918,6 +1954,25 @@ export function MealEditScreen({
         onEnable={() => void packages.offEnable()}
         onClose={packages.offLater}
       />
+      {toDrink && onSaveDrink && (
+        <SaveDrinkSheet
+          row={toDrink}
+          illustration={illustrationOf(toDrink)}
+          shot={photo?.url}
+          online={online}
+          onSave={async (input) => {
+            const drink = await onSaveDrink(input);
+            const id = toDrink.id;
+            // The toast must not land in the closing sheet.
+            flushSync(() => {
+              setToDrink(null);
+              setOwn((o) => ({ ...o, [id]: drink }));
+            });
+            toast({ text: t('water.saved_drink_toast'), ms: 4000 });
+          }}
+          onClose={() => setToDrink(null)}
+        />
+      )}
       {pickingRow && (
         <IllustrationPicker
           open
@@ -2096,6 +2151,37 @@ export function MealEditScreen({
 }
 
 /** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
+/** OCT-627 1b–1c: the own-drink sheet filled from a recognised drink row. */
+function SaveDrinkSheet({
+  row,
+  illustration,
+  ...rest
+}: { row: Row; illustration: IllustrationId } & Omit<
+  ComponentProps<typeof CustomDrinkSheet>,
+  'draft' | 'recognised'
+>) {
+  const item = itemOf(row);
+  // A drink's grams are its ml (1 ml = 1 g); none: E-2, the totals as recognised.
+  const ml = ('grams' in item && item.grams) || null;
+  const { kcal, proteinG, fatG, carbsG } = ml ? item : row.original;
+  const recognised = { kcal, proteinG, fatG, carbsG, ml };
+  return (
+    <CustomDrinkSheet
+      {...rest}
+      draft={
+        drinkFromRecognized({
+          ...recognised,
+          name: item.name,
+          illustration,
+        }) ?? {
+          name: item.name.trim().slice(0, 40),
+        }
+      }
+      recognised={recognised}
+    />
+  );
+}
+
 function ReadyNote({
   left,
   grams,
@@ -2282,6 +2368,7 @@ export function MealEditRoute() {
       choices={choices}
       onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
       waterEnabled={settings?.waterEnabled ?? false}
+      onSaveDrink={(input) => saveDrink(db, input)}
       onSave={async (input, photo, drinks = []) => {
         const meal = input.items.length > 0;
         // A retry after a failed step writes only what is not stored yet (OCT-573).
@@ -2321,7 +2408,12 @@ export function MealEditRoute() {
           toast({
             text: t('water.saved_drinks', {
               count: ids.length,
-              kcal: num(drinks.reduce((s, d) => s + d.photo.kcal, 0)),
+              kcal: num(
+                drinks.reduce(
+                  (s, d) => s + ('photo' in d ? d.photo : d.snapshot).kcal,
+                  0,
+                ),
+              ),
             }),
             icon: <Droplet aria-hidden="true" />,
             ms: 5000,

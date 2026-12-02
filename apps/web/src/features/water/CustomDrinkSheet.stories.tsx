@@ -64,3 +64,41 @@ export const WithPhotoDark: Story = { ...photo, globals: dark };
 const offlinePhoto = { args: { ...photo.args, online: false } };
 export const OfflinePhoto: Story = offlinePhoto;
 export const OfflinePhotoDark: Story = { ...offlinePhoto, globals: dark };
+/** OCT-627 1b: from a recognised drink — the review shot, per 100 ml worked out, the source note. */
+const RECOGNISED = {
+  kcal: 210,
+  proteinG: 3.9,
+  fatG: 10.9,
+  carbsG: 15,
+  ml: 350,
+};
+const fromShot = {
+  args: {
+    draft: {
+      name: 'Coconut latte',
+      kcal: 60,
+      proteinG: 1.1,
+      fatG: 3.1,
+      carbsG: 4.3,
+      defaultMl: 350,
+    },
+    recognised: RECOGNISED,
+    shot: '/api/photos/banana.jpg',
+  },
+};
+export const FromShot: Story = fromShot;
+export const FromShotDark: Story = { ...fromShot, globals: dark };
+/** OCT-627 1c, E-2: no amount — the field takes the focus, per 100 ml waits for it. */
+const noAmount = {
+  args: {
+    ...fromShot.args,
+    draft: { name: 'Coconut latte' },
+    recognised: { ...RECOGNISED, ml: null },
+  },
+};
+export const NoAmount: Story = noAmount;
+export const NoAmountDark: Story = { ...noAmount, globals: dark };
+/** OCT-627 3e: offline the sheet still opens from review, with the reason; Save is off. */
+const fromShotOffline = { args: { ...fromShot.args, online: false } };
+export const FromShotOffline: Story = fromShotOffline;
+export const FromShotOfflineDark: Story = { ...fromShotOffline, globals: dark };
