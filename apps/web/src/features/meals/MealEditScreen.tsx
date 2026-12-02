@@ -2095,7 +2095,6 @@ export function MealEditScreen({
   );
 }
 
-/** Errors of POST /api/ai/refine (product OCT-232 §6): the list and the text stay. */
 /** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
 function ReadyNote({
   left,
@@ -2125,6 +2124,7 @@ function ReadyNote({
   );
 }
 
+/** Errors of POST /api/ai/refine (product OCT-232 §6): the list and the text stay. */
 function RefineError({
   code,
   source,
