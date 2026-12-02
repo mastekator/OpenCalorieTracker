@@ -3,21 +3,56 @@
   gap: var(--space-4);
 }
 
-.drink-form__head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
+.drink-form__photo {
+  display: flex;
+  align-items: center;
   gap: var(--space-4);
+}
+
+/* OCT-627 3a–3b: the photo, or the illustration, in a circle. */
+.drink-form__pic {
+  flex: none;
+  width: var(--drink-photo-size);
+  height: var(--drink-photo-size);
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--color-surface-2);
 }
 
 .drink-form__illo {
   position: relative;
   padding: 0;
   border: none;
-  border-radius: var(--radius-full);
   background: none;
   cursor: pointer;
-  --dish-illo-size: var(--control-height-lg);
+}
+
+.drink-form__illo:disabled {
+  cursor: default;
+}
+
+.drink-form__photo-acts {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.drink-form__photo-acts .button {
+  gap: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+}
+
+.drink-form__photo-acts svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.drink-form__photo-note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
 }
 
 .drink-form__illo-dot {

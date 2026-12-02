@@ -32,6 +32,8 @@ type Props = {
   actions?: ReactNode;
   /** Shows a 44×44 close button. */
   onClose?: () => void;
+  /** The close button's label; «Close» by default. */
+  closeLabel?: string;
 };
 
 export function Banner({
@@ -41,6 +43,7 @@ export function Banner({
   icon,
   actions,
   onClose,
+  closeLabel,
 }: Props) {
   const { t } = useT();
   const Icon = ICONS[tone];
@@ -62,7 +65,7 @@ export function Banner({
           <button
             type="button"
             className="banner__close"
-            aria-label={t('common.close')}
+            aria-label={closeLabel ?? t('common.close')}
             onClick={onClose}
           >
             <X aria-hidden="true" />

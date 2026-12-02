@@ -3,7 +3,7 @@ import type { DrinkEntry, Units } from '@oct/shared';
 import { useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
-import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useVolume } from './format';
@@ -120,8 +120,9 @@ function EntryRow({
       {...bind}
     >
       <div className="water-day__entry">
-        <DishIllustration
-          id={entry.illustration}
+        <DrinkThumb
+          drinkKey={entry.drinkKey}
+          illustration={entry.illustration}
           size="var(--meal-thumb-size)"
         />
         <span className="water-day__main">

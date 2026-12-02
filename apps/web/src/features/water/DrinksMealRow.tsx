@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { DrinkEntry, Units } from '@oct/shared';
 import { useT } from '../../i18n';
-import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { useVolume } from './format';
 import '../diary/MealRow.css';
 import './DrinksMealRow.css';
@@ -41,8 +41,9 @@ export function DrinksMealRow({ entries, units }: Props) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <DishIllustration
-          id={last.illustration}
+        <DrinkThumb
+          drinkKey={last.drinkKey}
+          illustration={last.illustration}
           size="var(--meal-thumb-size)"
         />
         <span className="meal-row__main">

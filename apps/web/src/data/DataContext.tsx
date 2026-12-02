@@ -48,6 +48,7 @@ import {
   mealError,
   mealStatus,
   pendingCount,
+  DRINK_GONE,
   type MealStatus,
 } from './outbox';
 import { refreshMyProducts } from './products';
@@ -75,6 +76,8 @@ export function DataProvider({
   const { t, locale, setLocale } = useT();
   const synced = useRef<(count: number) => void>(() => {});
   synced.current = (count) => toast({ text: t('sync.sent', { count }) });
+  const gone = useRef(() => {});
+  gone.current = () => toast({ text: t('water.drink_gone') });
 
   useEffect(() => {
     let open: Db | undefined;
@@ -102,7 +105,11 @@ export function DataProvider({
         await refreshMyProducts(d).catch(() => {});
         if (!closed)
           await prefetchThumbs(
-            photoIds(await d.getAll('meals'), await d.getAll('recipes')),
+            photoIds(
+              await d.getAll('meals'),
+              await d.getAll('recipes'),
+              await d.getAll('drinks'),
+            ),
           );
       } catch {
         // Offline or server down: the local copy stays, flush() retries.
@@ -114,6 +121,13 @@ export function DataProvider({
       open?.close();
     };
   }, [user]);
+
+  // OCT-595 E-3: the drink of a queued entry was deleted, so the entry is dropped.
+  useEffect(() => {
+    const onGone = () => gone.current();
+    addEventListener(DRINK_GONE, onGone);
+    return () => removeEventListener(DRINK_GONE, onGone);
+  }, []);
 
   // The network is back: send the queue, and say so once it is all sent (OCT-19 2.9).
   useEffect(() => {
@@ -267,6 +281,12 @@ export const useHasDrinkEntries = () =>
 /** The user's own drinks in the local copy, any order; sync removes deleted ones (data/sync). */
 export const useCustomDrinks = () =>
   useLocal('customDrinks', (db) => db.getAll('drinks'));
+
+/** The photo of an own drink by its `custom:<id>` key; none outside DataProvider (stories, view tests). */
+export const useDrinkPhoto = (key: string | null) =>
+  useLocal('customDrinks', async (db) => db.getAll('drinks'), true)?.find(
+    (d) => `custom:${d.id}` === key,
+  )?.photoId ?? null;
 
 /** Water goal history, by `fromDate`. */
 export const useWaterGoals = () =>

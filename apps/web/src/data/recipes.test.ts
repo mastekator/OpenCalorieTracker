@@ -237,6 +237,9 @@ it('byLastLogged: recently logged first, then never logged by last edit', () => 
 
 it('photoIds: meal, recipe and step photos', () => {
   expect(photoIds([], [PILAF, SALAD])).toEqual(['pilaf.jpg', 'spaghetti.jpg']);
+  expect(
+    photoIds([], [], [{ photoId: 'beer.jpg' }, { photoId: null }] as never),
+  ).toEqual(['beer.jpg']);
 });
 
 it('findHistoryDishes: a saved database dish comes back with its foodId, ё = е', async () => {

@@ -54,3 +54,13 @@ export const SaveError: Story = {
   play: save,
 };
 export const SaveErrorDark: Story = { ...SaveError, globals: dark };
+/** OCT-627 3b: an own drink with a photo and a default amount — «Change photo», «Remove photo». */
+const photo = {
+  args: { drink: { ...beer, photoId: 'banana.jpg', defaultMl: 330 } },
+};
+export const WithPhoto: Story = photo;
+export const WithPhotoDark: Story = { ...photo, globals: dark };
+/** OCT-627 3c offline: the photo is only shown, the banner says why. */
+const offlinePhoto = { args: { ...photo.args, online: false } };
+export const OfflinePhoto: Story = offlinePhoto;
+export const OfflinePhotoDark: Story = { ...offlinePhoto, globals: dark };

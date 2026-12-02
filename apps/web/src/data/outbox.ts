@@ -926,6 +926,9 @@ const notMeal = (op: Op) =>
   op.kind === 'putAwards' ||
   op.kind === 'putChallengeMonth';
 
+/** Window event: a queued drink entry was dropped, its own drink deleted before the send. */
+export const DRINK_GONE = 'oct:drink-gone';
+
 async function refuse(db: Db, op: Op, err: ApiError) {
   const tx = db.transaction(['outbox', 'meals', 'drinkEntries'], 'readwrite');
   const outbox = tx.objectStore('outbox');
@@ -937,7 +940,11 @@ async function refuse(db: Db, op: Op, err: ApiError) {
       if (op.kind === 'createDrinkEntry')
         await tx.objectStore('drinkEntries').delete(op.body.clientId);
     }
-    return tx.done;
+    await tx.done;
+    // A delete of an entry gone there is done anyway; a lost create is told (OCT-595 E-3).
+    if (err.status === 404 && op.kind === 'createDrinkEntry')
+      dispatchEvent(new Event(DRINK_GONE));
+    return;
   }
   const creates = op.kind === 'createMeal' || op.kind === 'uploadPhoto';
   const here = !!(await tx.objectStore('meals').get(op.clientId));

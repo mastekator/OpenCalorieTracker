@@ -4,7 +4,7 @@ import { entryFrom, type Units } from '@oct/shared';
 import { useT } from '../../i18n';
 import { useModalDialog } from '../../ui/useModalDialog';
 import { useVolume } from './format';
-import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { RecipeThumb } from '../../ui/RecipeThumb/RecipeThumb';
 import type { DrinkTileInfo } from './WaterCard';
 import './DrinkMenu.css';
@@ -35,14 +35,19 @@ type Props = {
   favoritesFull: boolean;
 };
 
-/** The tile picture: a drink recipe's photo or illustration, else the drink's illustration. */
+/** The tile picture: a drink recipe's photo or illustration, else the drink's photo or illustration. */
 export function DrinkArt({ drink }: { drink: DrinkTileInfo }) {
   return drink.recipe ? (
     <span className="drink-tile__art">
       <RecipeThumb recipe={drink.recipe} />
     </span>
   ) : (
-    <DishIllustration id={drink.illustration} size="var(--drink-tile-size)" />
+    <DrinkThumb
+      drinkKey={drink.key}
+      photoId={drink.photoId ?? null}
+      illustration={drink.illustration}
+      size="var(--drink-tile-size)"
+    />
   );
 }
 
@@ -127,6 +132,11 @@ export function DrinkMenu({
         <>
           <span className="drink-menu__tile" aria-hidden="true">
             <DrinkArt drink={drink} />
+            {drink.favorite && (
+              <span className="drink-tile__star">
+                <Star />
+              </span>
+            )}
             <span className="drink-tile__name">{drink.name}</span>
           </span>
           <div className="drink-menu__list" role="menu" onKeyDown={move}>

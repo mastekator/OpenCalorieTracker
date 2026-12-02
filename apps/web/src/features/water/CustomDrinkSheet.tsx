@@ -1,13 +1,18 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Pencil } from 'lucide-react';
+import { Camera, Pencil, Trash2, WifiOff } from 'lucide-react';
+import { z } from 'zod';
 import {
+  DRINK_ML,
   matchIllustration,
   type Drink,
   type DrinkInput,
   type IllustrationId,
 } from '@oct/shared';
+import { api, ApiError } from '../../api/client';
+import { thumbUrl } from '../../data/thumbs';
 import { useT } from '../../i18n';
+import { ImageDecodeError, prepareImage } from '../meals/prepareImage';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import {
@@ -20,6 +25,7 @@ import { IllustrationPicker } from '../../ui/IllustrationPicker/IllustrationPick
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
+import { useToast } from '../../ui/Toast/Toast';
 import './CustomDrinkSheet.css';
 
 /** The picture matched by the name; a name with no match gets the generic drink, not a plate. */
@@ -35,7 +41,8 @@ const NUMBERS = [
   ['carbsG', 'carbs', 100],
 ] as const;
 type Num = (typeof NUMBERS)[number][0];
-type Fields = 'name' | Num;
+type Fields = 'name' | 'defaultMl' | Num;
+const photoSchema = z.object({ photoId: z.string() });
 
 // The decimal separator follows the interface language; the parser takes both.
 const show = (n: number, locale: string) =>
@@ -63,9 +70,11 @@ export function CustomDrinkSheet({
   onClose,
 }: Props) {
   const { t, locale, num } = useT();
+  const toast = useToast();
   const from = drink ?? draft;
   const [text, setText] = useState<Record<Fields, string>>({
     name: from?.name ?? '',
+    defaultMl: from?.defaultMl ? String(from.defaultMl) : '',
     kcal: show(from?.kcal ?? 0, locale),
     proteinG: show(from?.proteinG ?? 0, locale),
     fatG: show(from?.fatG ?? 0, locale),
@@ -82,6 +91,9 @@ export function CustomDrinkSheet({
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [photoId, setPhotoId] = useState(from?.photoId ?? null);
+  const [uploading, setUploading] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
 
   const name = text.name.trim();
@@ -98,6 +110,16 @@ export function CustomDrinkSheet({
     else if (n > max) errors[k] = t('drink_form.err_max', { max: num(max) });
     else values[k] = n;
   }
+  // Empty: a tap logs 250 ml (ADR-0046 §4).
+  const ml = text.defaultMl.trim() ? Number(text.defaultMl.trim()) : null;
+  if (
+    ml !== null &&
+    !(Number.isInteger(ml) && ml >= DRINK_ML.min && ml <= DRINK_ML.max)
+  )
+    errors.defaultMl = t('drink_form.default_amount_err', {
+      min: num(DRINK_ML.min),
+      max: num(DRINK_ML.max),
+    });
 
   const field = (k: Fields) => ({
     ref: (el: HTMLInputElement | null) => {
@@ -109,7 +131,38 @@ export function CustomDrinkSheet({
     onBlur: () => setTouched((s) => ({ ...s, [k]: true })),
     error: touched[k] ? errors[k] : undefined,
     autoComplete: 'off',
+    disabled: !online,
   });
+
+  // A failed photo is a toast; the drink keeps the one it had (as RecipeEditor).
+  const onPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const blob = await prepareImage(file);
+      const { photoId: id } = await api('/api/photos', photoSchema, {
+        method: 'POST',
+        body: blob,
+      });
+      setPhotoId(id);
+    } catch (err) {
+      if (err instanceof ImageDecodeError || err instanceof ApiError)
+        toast({ text: t('drink_form.photo_error') });
+      else throw err;
+    } finally {
+      setUploading(false);
+    }
+  };
+  const removePhoto = () => {
+    const was = photoId;
+    setPhotoId(null);
+    toast({
+      text: t('drink_form.photo_removed'),
+      action: { label: t('water.undo'), onClick: () => setPhotoId(was) },
+    });
+  };
 
   const save = async () => {
     const first = (Object.keys(text) as Fields[]).find((k) => errors[k]);
@@ -124,7 +177,14 @@ export function CustomDrinkSheet({
     setSaving(true);
     setFailed(false);
     try {
-      await onSave({ name, illustration, countsWater, ...values });
+      await onSave({
+        name,
+        illustration,
+        countsWater,
+        ...values,
+        photoId,
+        defaultMl: ml,
+      });
     } catch {
       setFailed(true);
       setSaving(false);
@@ -139,9 +199,6 @@ export function CustomDrinkSheet({
         title={t(drink ? 'drink_form.edit' : 'drink_form.new')}
         footer={
           <div className="drink-form__footer">
-            {!online && (
-              <p className="drink-form__note">{t('drink_form.offline')}</p>
-            )}
             <Button
               disabled={!online}
               loading={saving}
@@ -153,27 +210,81 @@ export function CustomDrinkSheet({
         }
       >
         <div className="drink-form">
+          {!online && (
+            <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
+              {t('drink_form.offline')}
+            </Banner>
+          )}
           {failed && <Banner tone="danger">{t('drink_form.error')}</Banner>}
-          <div className="drink-form__head">
-            <button
-              type="button"
-              className="drink-form__illo"
-              aria-label={t('edit.illo.change', {
-                name: illustrationLabel(illustration, locale),
-              })}
-              onClick={() => setPicking(true)}
-            >
-              <DishIllustration id={illustration} />
-              <span className="drink-form__illo-dot" aria-hidden="true">
-                <Pencil />
-              </span>
-            </button>
-            <Field
-              {...field('name')}
-              label={t('drink_form.name')}
-              maxLength={40}
+          <div className="drink-form__photo">
+            {photoId ? (
+              <img className="drink-form__pic" src={thumbUrl(photoId)} alt="" />
+            ) : (
+              <button
+                type="button"
+                className="drink-form__pic drink-form__illo"
+                aria-label={t('edit.illo.change', {
+                  name: illustrationLabel(illustration, locale),
+                })}
+                disabled={!online}
+                onClick={() => setPicking(true)}
+              >
+                <DishIllustration id={illustration} size="100%" />
+                <span className="drink-form__illo-dot" aria-hidden="true">
+                  <Pencil />
+                </span>
+              </button>
+            )}
+            <div className="drink-form__photo-acts">
+              <Button
+                variant="plain"
+                small
+                disabled={!online}
+                loading={uploading}
+                onClick={() => photoInput.current?.click()}
+              >
+                <Camera aria-hidden="true" />
+                {t(
+                  photoId ? 'drink_form.photo_change' : 'drink_form.photo_add',
+                )}
+              </Button>
+              {photoId ? (
+                <Button
+                  variant="danger-plain"
+                  small
+                  disabled={!online}
+                  onClick={removePhoto}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {t('drink_form.photo_remove')}
+                </Button>
+              ) : (
+                <p className="drink-form__photo-note">
+                  {t('drink_form.photo_none')}
+                </p>
+              )}
+            </div>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => void onPhoto(e)}
             />
           </div>
+          <Field
+            {...field('name')}
+            label={t('drink_form.name')}
+            maxLength={40}
+          />
+          <Field
+            {...field('defaultMl')}
+            label={t('drink_form.default_amount')}
+            hint={t('drink_form.default_amount_note')}
+            inputMode="numeric"
+            placeholder="250"
+            suffix={t('unit.ml')}
+          />
           <h3 className="drink-form__label">{t('drink_form.per100')}</h3>
           <div className="drink-form__numbers">
             {NUMBERS.map(([k, label]) => (
