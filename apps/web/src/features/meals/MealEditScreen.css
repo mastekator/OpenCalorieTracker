@@ -4,7 +4,7 @@
 .meal-edit {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: var(--app-height);
 }
 
 .meal-edit__window {
@@ -204,13 +204,13 @@
     display: grid;
     place-items: center;
     height: auto;
-    min-height: 100dvh;
+    min-height: var(--app-height);
     padding: var(--desktop-gutter);
   }
 
   .meal-edit__window {
     max-width: var(--modal-flow-max-width);
-    max-height: 90dvh;
+    max-height: calc(var(--app-height) - 10dvh);
     border-radius: var(--radius-lg);
     background: var(--color-bg);
     box-shadow: var(--shadow-toast);
