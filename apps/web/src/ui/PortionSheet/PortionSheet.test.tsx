@@ -287,6 +287,10 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
       'More than is left (≈ 1 serving · 300 g). We’ll log 350 g',
     );
     expect(document.querySelector('.portion__left')).toBeNull();
+    // the warning lands in the same live region the «left» line used
+    expect(
+      screen.getByRole('status').parentElement!.getAttribute('aria-live'),
+    ).toBe('polite');
     const button = screen.getByRole('button', { name: 'Add' });
     expect(button.hasAttribute('disabled')).toBe(false);
     expect(add(onAdd).grams).toBe(350);

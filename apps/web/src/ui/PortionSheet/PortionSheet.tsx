@@ -350,24 +350,33 @@ export function PortionSheet({
             <p>—</p>
           )}
         </div>
-        {ready &&
-          after !== null &&
-          (after < 0 ? (
-            <Banner tone="warning">
-              {t('ready.over', {
-                left: leftText(ready.leftG, serving),
-                g: `${w.fmt(grams!)}\u00a0${w.u}`,
-              })}
-            </Banner>
-          ) : (
-            <p className="portion__left tabular-nums" aria-live="polite">
-              {t('ready.left_line', { left: leftText(ready.leftG, serving) })}{' '}
-              <span aria-hidden="true">→</span>{' '}
-              {after > 0
-                ? t('ready.will_be', { left: leftText(after, serving) })
-                : t('ready.nothing_left')}
-            </p>
-          ))}
+        {ready && after !== null && (
+          // one persistent live region, so the switch to the over-banner is announced
+          <div aria-live="polite">
+            {after < 0 ? (
+              <Banner tone="warning">
+                {t('ready.over', {
+                  left: leftText(ready.leftG, serving),
+                  g: `${w.fmt(grams!)}\u00a0${w.u}`,
+                })}
+              </Banner>
+            ) : (
+              <p className="portion__left tabular-nums">
+                <span className="portion__nowrap">
+                  {t('ready.left_line', {
+                    left: leftText(ready.leftG, serving),
+                  })}
+                </span>{' '}
+                <span className="portion__nowrap">
+                  <span aria-hidden="true">→</span>{' '}
+                  {after > 0
+                    ? t('ready.will_be', { left: leftText(after, serving) })
+                    : t('ready.nothing_left')}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
         {drink && item && (
           <p className={`portion__note${water ? ' portion__note--water' : ''}`}>
             {water ? (

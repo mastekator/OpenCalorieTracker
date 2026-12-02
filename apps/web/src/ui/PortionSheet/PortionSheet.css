@@ -166,3 +166,8 @@
 .portion__left {
   text-align: center;
 }
+
+/* the line breaks only at the arrow */
+.portion__nowrap {
+  white-space: nowrap;
+}
