@@ -15,6 +15,7 @@ import {
   entryDay,
   type AccountSettings,
   type DrinkEntryInput,
+  type DrinkInput,
   type Meal,
   type MealPatch,
   type MeResponse,
@@ -519,14 +520,24 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         if (url === '/api/drink-entries') {
           const body = JSON.parse(String(init?.body)) as DrinkEntryInput;
           sent.push({ method, url, body });
-          if (!('photo' in body)) throw new Error('a photo drink expected');
           return Response.json({
-            ...body.photo,
+            ...('photo' in body ? body.photo : body.snapshot),
             clientId: body.clientId,
             date: body.date,
             takenAt: body.takenAt,
             ml: body.ml,
-            drinkKey: null,
+            drinkKey: 'drinkKey' in body ? body.drinkKey : null,
+            deleted: false,
+          });
+        }
+        if (url === '/api/drinks') {
+          const body = JSON.parse(String(init?.body)) as DrinkInput;
+          sent.push({ method, url, body });
+          return Response.json({
+            ...body,
+            id: 9,
+            photoId: body.photoId ?? null,
+            defaultMl: body.defaultMl ?? null,
             deleted: false,
           });
         }
@@ -768,7 +779,11 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     };
     const posted = (url: string) => sent.filter((s) => s.url === url);
 
-    async function save(dishes: unknown[], failing = false) {
+    async function save(
+      dishes: unknown[],
+      failing = false,
+      before?: () => Promise<void>,
+    ) {
       const db = await openUserDb(9);
       await db.put(
         'kv',
@@ -789,6 +804,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         { name: 'Drink. Save as food' },
         { timeout: 5000 },
       );
+      await before?.();
       fireEvent.click(button('Save'));
       if (failing) {
         // The screen stays with its error; a second «Save» retries (OCT-573).
@@ -838,6 +854,25 @@ describe('MealEditExisting (/meal/:clientId)', () => {
       await save([latte]);
       await screen.findByText(/^\+1 drink · 120.kcal$/);
       expect(posted('/api/meals')).toEqual([]);
+    });
+
+    it('saved to my drinks with other kcal: the toast says what the diary got (OCT-689)', async () => {
+      await save([latte], false, async () => {
+        fireEvent.click(button('Save to my drinks'));
+        const sheet = within(screen.getByRole('dialog'));
+        fireEvent.change(sheet.getByRole('textbox', { name: 'Calories' }), {
+          target: { value: '0' },
+        });
+        await act(async () =>
+          fireEvent.click(sheet.getByRole('button', { name: 'Save' })),
+        );
+        await screen.findByText('In my drinks');
+      });
+      await screen.findByText(/^\+1 drink · 0.kcal$/);
+      const db = await openUserDb(9);
+      const [entry] = await db.getAll('drinkEntries');
+      db.close();
+      expect(entry).toMatchObject({ drinkKey: 'custom:9', kcal: 0 });
     });
   });
 
