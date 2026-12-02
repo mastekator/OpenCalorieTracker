@@ -339,12 +339,8 @@ export type PhotoDrink = Pick<
   'ml' | 'photo'
 >;
 
-/** A drink row saved to the user's drinks first (OCT-660): logged as `custom:<id>` with a snapshot. */
-export type OwnDrink = {
-  ml: number;
-  drinkKey: string;
-  snapshot: PhotoDrink['photo'];
-};
+/** A drink row saved to the user's drinks first (OCT-660): logged as `custom:<id>`. */
+export type OwnDrink = { ml: number; drinkKey: string };
 
 const clamp = (n: number, max: number, min = 0) =>
   Math.min(max, Math.max(min, n));

@@ -1705,13 +1705,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       // ADR-0008: the meal keeps the review photo, the drink has its own d1.
       expect(input).toMatchObject({ photoId: 'p1' });
       expect(input.items.map((i) => i.name)).toEqual(['Buckwheat']);
-      expect(drinks).toEqual([
-        {
-          ml: 250,
-          drinkKey: 'custom:9',
-          snapshot: expect.objectContaining({ name: 'Latte', kcal: 120 }),
-        },
-      ]);
+      expect(drinks).toEqual([{ ml: 250, drinkKey: 'custom:9' }]);
     });
 
     it('E-2: no amount recognised — per 100 ml waits for the typed amount', async () => {

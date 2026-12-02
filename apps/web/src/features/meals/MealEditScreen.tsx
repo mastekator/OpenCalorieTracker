@@ -1071,19 +1071,7 @@ export function MealEditScreen({
           if (!isDrink(r) || item.source === 'quick') return [];
           const d = drinkOf(item, illustrationOf(r));
           const o = own[r.id];
-          return [
-            o
-              ? {
-                  ml: d.ml,
-                  drinkKey: `custom:${o.id}`,
-                  snapshot: {
-                    ...d.photo,
-                    name: o.name,
-                    illustration: o.illustration,
-                  },
-                }
-              : d,
-          ];
+          return [o ? { ml: d.ml, drinkKey: `custom:${o.id}` } : d];
         }),
       );
       return true;
@@ -2404,16 +2392,15 @@ export function MealEditRoute() {
         else if (names.length)
           toast({ text: t('today.remembered', { name: names.join(', ') }) });
         // Drinks only: nothing new in the list says where they went (OCT-147 4.5).
-        else if (!meal)
+        else if (!meal) {
+          // What the diary got: an own drink is rebuilt from its saved values (OCT-689).
+          let kcal = 0;
+          for (const id of ids)
+            kcal += (await db.get('drinkEntries', id))?.kcal ?? 0;
           toast({
             text: t('water.saved_drinks', {
               count: ids.length,
-              kcal: num(
-                drinks.reduce(
-                  (s, d) => s + ('photo' in d ? d.photo : d.snapshot).kcal,
-                  0,
-                ),
-              ),
+              kcal: num(kcal),
             }),
             icon: <Droplet aria-hidden="true" />,
             ms: 5000,
@@ -2424,6 +2411,7 @@ export function MealEditRoute() {
               },
             },
           });
+        }
       }}
       onClose={() => navigate('/')}
     />
