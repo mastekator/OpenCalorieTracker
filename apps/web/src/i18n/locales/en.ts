@@ -2761,6 +2761,7 @@ export const en = {
     row: { sub: { one: '{count} recipe', other: '{count} recipes' } },
   },
   recipes: {
+    title: 'Recipes',
     new: 'New recipe',
     manual: 'Enter manually',
     paste: 'Recipe from text',
@@ -2913,6 +2914,30 @@ export const en = {
   },
   ready: {
     block_today: 'Cooked at home',
+    block_kitchen: 'Cooked',
+    stale: {
+      one: 'Standing for {n} day — check it',
+      other: 'Standing for {n} days — check it',
+    },
+    act: {
+      title: 'Actions: {name}',
+      log: 'Log a serving',
+      edit: 'Change leftovers',
+      edit_sub: 'Others ate it, gave some away',
+      recipe: 'Open recipe',
+      discard: 'Throw out leftovers',
+      discard_short: 'Throw out',
+      offline: 'Needs a connection',
+    },
+    discarded: '{name} removed from cooked',
+    edit: {
+      title: 'How much is left',
+      left: 'Left',
+      save: 'Save',
+      zero: 'Nothing left — the row goes away',
+      invalid: 'Enter how much is left',
+      note: 'Others ate some or you gave it away — enter what’s left in the pot. This doesn’t go to the diary.',
+    },
     row_a11y: '{name}, {left} left. Log a serving',
     badge: 'from cooked',
     keep: 'Keep leftovers',

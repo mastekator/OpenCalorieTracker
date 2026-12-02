@@ -37,6 +37,7 @@ import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
   saveDrink,
+  saveReadyDish,
   useCustomDrinks,
   useRecipes,
   useDb,
@@ -406,9 +407,12 @@ export function TodayScreen() {
           readyDishes && (
             <ReadyBlock
               ready={readyDishes}
+              title={t('ready.block_today')}
               recipes={allRecipes}
               today={today}
               units={units}
+              online={online}
+              onSave={(id, patch) => saveReadyDish(db, patch, id)}
               onLog={(item, when, photoId) =>
                 logPortion(db, item, when, photoId)
               }

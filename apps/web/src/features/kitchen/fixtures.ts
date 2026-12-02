@@ -1,3 +1,4 @@
+import type { ReadyLeft } from '../../data/DataContext';
 import type { Meal, MealType, ReadyDish, Recipe } from '@oct/shared';
 
 const ing = (name: string, grams: number, kcal: number, p = 0, f = 0, c = 0) =>
@@ -198,3 +199,22 @@ export const PILAF_READY: ReadyDish = {
   cookedAt: '2026-11-18T08:00:00.000Z',
   discardedAt: null,
 };
+
+/** Borscht: recipe deleted, 4 days old; pilaf: cooked today. Oldest first (OCT-629 §2). */
+export const READY_LEFT: ReadyLeft[] = [
+  {
+    dish: {
+      ...PILAF_READY,
+      id: 5,
+      recipeId: null,
+      name: 'Borscht',
+      servingG: null,
+      cookedAt: '2026-11-10T15:00:00.000Z',
+    },
+    leftG: 1400,
+  },
+  {
+    dish: { ...PILAF_READY, cookedAt: '2026-11-14T08:00:00.000Z' },
+    leftG: 1750,
+  },
+];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ChefHat, X, Zap } from 'lucide-react';
 import {
@@ -122,6 +122,8 @@ type Props = {
   products?: Product[];
   /** Set: «Just kcal» under the name opens the quick form; the typed name becomes its label (OCT-592 §1). */
   onQuick?: (name: string) => void;
+  /** «Cooked at home», first in the search (OCT-629 §2); gets the typed name to filter by. */
+  cooked?: (name: string) => ReactNode;
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -142,6 +144,7 @@ export function ManualDishSheet({
   history,
   products = [],
   onQuick,
+  cooked,
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -529,6 +532,7 @@ export function ManualDishSheet({
               )
             }
           />
+          {cooked?.(text.name)}
           {quickRow}
           {/* Recent recipes before typing, as before the search (OCT-160 3.4). */}
           {!name && recipeList}

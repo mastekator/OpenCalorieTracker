@@ -9,6 +9,7 @@ import {
 import type { MeResponse } from '@oct/shared';
 import {
   DataProvider,
+  saveReadyDish,
   useDb,
   useReadyDishes,
   useRecipes,
@@ -23,16 +24,36 @@ import { logPortion } from '../kitchen/portion';
 import { ReadyBlock } from './ReadyBlock';
 
 let db: Db | undefined;
+const patches: unknown[] = [];
+const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  if (init?.method !== 'PATCH' || !url.endsWith('/api/ready-dishes/7'))
+    throw new TypeError('offline');
+  const body = JSON.parse(String(init.body)) as {
+    leftG?: number;
+    discarded?: boolean;
+  };
+  patches.push(body);
+  const dish = (await db!.get('readyDishes', 7))!;
+  return Response.json({
+    ...dish,
+    ...(body.leftG !== undefined && { adjustG: body.leftG - dish.initialG }),
+    ...(body.discarded !== undefined && {
+      discardedAt: body.discarded ? '2026-11-18T09:00:00.000Z' : null,
+    }),
+  });
+});
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
   db?.close();
   db = undefined;
+  patches.length = 0;
+  fetchMock.mockClear();
   await clearLocal(7);
 });
 
 /** The block as Today wires it: the local copy and the outbox. */
-function Today() {
+function Today({ online = true }: { online?: boolean }) {
   const local = useDb();
   const ready = useReadyDishes();
   const recipes = useRecipes();
@@ -40,25 +61,32 @@ function Today() {
   return (
     <ReadyBlock
       ready={ready}
+      title="Cooked at home"
       recipes={recipes}
       today="2026-11-18"
+      online={online}
+      onSave={(id, patch) => saveReadyDish(local, patch, id)}
       onLog={(item, when, photoId) => logPortion(local, item, when, photoId)}
       onUndoLog={(clientId) => deleteMeal(local, clientId)}
     />
   );
 }
 
-async function show(initialG?: number) {
+async function show(
+  initialG?: number,
+  { online = true, cookedAt = PILAF_READY.cookedAt } = {},
+) {
   db = await openUserDb(7);
   await db.put('recipes', PILAF);
-  if (initialG) await db.put('readyDishes', { ...PILAF_READY, initialG });
-  // Offline: the meal stays in the outbox, «Left» counts it anyway.
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  if (initialG)
+    await db.put('readyDishes', { ...PILAF_READY, initialG, cookedAt });
+  // Only the ready-dish PATCH answers: meals stay in the outbox, «Left» counts them anyway.
+  vi.stubGlobal('fetch', fetchMock);
   render(
     <I18nProvider>
       <ToastProvider>
         <DataProvider user={{ id: 7, email: 'a@example.com' } as MeResponse}>
-          <Today />
+          <Today online={online} />
           <p>loaded</p>
         </DataProvider>
       </ToastProvider>
@@ -102,5 +130,77 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     );
     const meals = await db!.getAll('meals');
     expect(meals[0]!.items[0]).toMatchObject({ grams: 350, readyDishId: 7 });
+  });
+
+  it('«Throw out» hides the row at once; «Undo» brings it back (AC-7)', async () => {
+    await show(2100);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    fireEvent.click(await screen.findByText('Throw out leftovers'));
+    await waitFor(() =>
+      expect(screen.queryByText('Cooked at home')).toBeNull(),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await row(/≈\s6 servings · 2,100\sg/);
+    expect(patches).toEqual([{ discarded: true }, { discarded: false }]);
+  });
+
+  it('«Change leftovers» saves grams, logs nothing; 0 removes the row', async () => {
+    await show(2100);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    fireEvent.click(await screen.findByText('Change leftovers'));
+    const field = await screen.findByRole('textbox', { name: 'Left' });
+    fireEvent.change(field, { target: { value: '700' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await row(/≈\s2 servings · 700\sg/);
+    expect(await db!.getAll('meals')).toEqual([]);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    fireEvent.click(await screen.findByText('Change leftovers'));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Left' }), {
+      target: { value: '0' },
+    });
+    expect(
+      screen.getByText(/^Nothing left\s— the row goes away$/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Cooked at home')).toBeNull(),
+    );
+    expect(patches).toEqual([{ leftG: 700 }, { leftG: 0 }]);
+    expect(await db!.getAll('meals')).toEqual([]);
+  });
+
+  it('offline: «Change» and «Throw out» are disabled with the reason', async () => {
+    await show(2100, { online: false });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    const throwOut = (await screen.findByText('Throw out leftovers')).closest(
+      'button',
+    )!;
+    expect(throwOut.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getAllByText('Needs a connection')).toHaveLength(2);
+    fireEvent.click(throwOut);
+    fireEvent.click(screen.getByText('Change leftovers'));
+    expect(screen.queryByText('How much is left')).toBeNull();
+    expect(patches).toEqual([]);
+    await row(/≈\s6 servings · 2,100\sg/);
+  });
+
+  it('older than 3 days: «Standing for n days — check it»; with a recipe, «Open recipe»', async () => {
+    await show(2100, { cookedAt: '2026-11-10T08:00:00.000Z' });
+    expect(
+      await screen.findByText(/^Standing for \d+ days\s— check it$/),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions: Homemade pilaf' }),
+    );
+    expect(await screen.findByText('Open recipe')).toBeTruthy();
   });
 });
