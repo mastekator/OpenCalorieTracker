@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import {
   planCopy,
+  readyLeftG,
   recipePortion,
   type MeResponse,
   type ReadyDish,
@@ -11,8 +12,13 @@ import { PILAF } from '../features/kitchen/fixtures';
 import { portionMeal } from '../features/kitchen/portion';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../ui/Toast/Toast';
-import { DataProvider, saveReadyDish, useReadyDishes } from './DataContext';
-import { openUserDb, type Db } from './db';
+import {
+  DataProvider,
+  saveReadyDish,
+  unsentReadyG,
+  useReadyDishes,
+} from './DataContext';
+import { openUserDb, type Db, type Op } from './db';
 import { copyMeals, createMeal, deleteMeal, patchMeal } from './outbox';
 import { pull } from './sync';
 import { clearLocal } from './user';
@@ -90,6 +96,53 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     await saveReadyDish(db, { discarded: true }, 1);
     expect(fetch.mock.calls[1]![0]).toBe('/api/ready-dishes/1');
     expect((await db.get('readyDishes', 1))?.discardedAt).not.toBeNull();
+  });
+
+  it('a new «Left» adds unsent servings, so after they go out it is what was entered', async () => {
+    db = await openUserDb(7);
+    await db.put('readyDishes', OLD);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    await createMeal(db, portionMeal(item(350, 1), 'lunch', new Date()));
+    await createMeal(db, portionMeal(item(200, 2), 'dinner', new Date()));
+    const sent: unknown[] = [];
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      // Meals stay unsent: only the ready dish answers.
+      if (url !== '/api/ready-dishes/1') throw new TypeError('offline');
+      sent.push(JSON.parse(String(init!.body)));
+      const { leftG } = JSON.parse(String(init!.body)) as { leftG: number };
+      return Response.json({ ...OLD, adjustG: leftG - OLD.initialG });
+    });
+    vi.stubGlobal('fetch', fetch);
+    await saveReadyDish(db, { leftG: 400 }, 1);
+    expect(sent).toEqual([{ leftG: 750 }]);
+    // The server has no servings yet: 750 g there, minus the unsent 350 g here.
+    const local = await db.get('readyDishes', 1);
+    expect(readyLeftG(local!, [item(350, 1)])).toBe(400);
+
+    // Nothing unsent: sent as entered.
+    await db.clear('outbox');
+    await saveReadyDish(db, { leftG: 400 }, 1);
+    expect(sent[1]).toEqual({ leftG: 400 });
+  });
+
+  it('unsentReadyG sums the dish servings of queued creates only', () => {
+    const create = (grams: number, id: number) =>
+      ({
+        kind: 'createMeal',
+        clientId: `m${grams}`,
+        body: portionMeal(item(grams, id), 'lunch', new Date()),
+      }) as Op;
+    expect(
+      unsentReadyG(
+        [
+          create(350, 1),
+          create(200, 2),
+          { ...create(100, 1), error: 'x' } as Op,
+        ],
+        1,
+      ),
+    ).toBe(450);
+    expect(unsentReadyG([], 1)).toBe(0);
   });
 
   it('left counts unsent servings; edited grams and a deleted meal give it back; oldest first', async () => {

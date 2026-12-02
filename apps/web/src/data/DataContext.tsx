@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   accountSettingsSchema,
+  COOKED_G_MAX,
   aiStatusSchema,
   effectiveNorm,
   integrationsSchema,
@@ -42,7 +43,13 @@ import { useToast } from '../ui/Toast/Toast';
 import { unitOf } from '../ui/weightUnits';
 import { useUserId } from '../app/SessionContext';
 import { emitChange, onChange } from './changes';
-import { openUserDb, type Choices, type Conflict, type Db } from './db';
+import {
+  openUserDb,
+  type Choices,
+  type Conflict,
+  type Db,
+  type Op,
+} from './db';
 import {
   flush,
   mealError,
@@ -547,6 +554,25 @@ export const useReadyDishes = (recipeId?: number) =>
   });
 
 /**
+ * Grams of servings from ready dish `id` in queued meal creates, refused ones included
+ * (they are resent).
+ * shortcut: queued patchMeal/deleteMeal of a sent meal are not counted, and a create the
+ * outbox sends between this read and the PATCH counts twice; rare, revisit if it shows up.
+ */
+export const unsentReadyG = (ops: Op[], id: number) =>
+  ops.reduce(
+    (sum, o) =>
+      o.kind === 'createMeal'
+        ? o.body.items.reduce(
+            (s, i) =>
+              'readyDishId' in i && i.readyDishId === id ? s + i.grams : s,
+            sum,
+          )
+        : sum,
+    0,
+  );
+
+/**
  * POST or PATCH /api/ready-dishes, then the server's dish into the local copy at once,
  * so «Left ≈» shows without waiting for a sync. A failure throws (online only).
  */
@@ -555,6 +581,15 @@ export async function saveReadyDish(
   body: ReadyDishInput | ReadyDishPatch,
   id?: number,
 ) {
+  // The server subtracts only the servings it has: add the unsent ones (ADR-0047 §3).
+  // Read right before the request to keep the window short.
+  if (id && 'leftG' in body)
+    body = {
+      leftG: Math.min(
+        COOKED_G_MAX,
+        body.leftG + unsentReadyG(await db.getAll('outbox'), id),
+      ),
+    };
   const dish = await api(
     id ? `/api/ready-dishes/${id}` : '/api/ready-dishes',
     readyDishSchema,
