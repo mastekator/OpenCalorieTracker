@@ -56,6 +56,9 @@ export const readyVisible = (
   leftG: number,
 ) => dish.discardedAt === null && leftG > 0;
 
+/** Older than this many days: «Standing for n days — check it» (OCT-629 §6, AC-9). */
+export const READY_STALE_DAYS = 3;
+
 /** Whole calendar days (device time zone) since cooking. */
 export function readyAgeDays(cookedAt: string, now: Date) {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());

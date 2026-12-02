@@ -24,6 +24,7 @@ import { MealTypeSegment } from '../MealTypeSegment/MealTypeSegment';
 import { Segment } from '../Segment/Segment';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import { Sheet } from '../Sheet/Sheet';
+import { StaleNote, useStaleText } from '../StaleNote/StaleNote';
 import { usePressRepeat } from '../usePressRepeat';
 import { useWeight } from '../weightUnits';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
@@ -178,6 +179,7 @@ export function PortionSheet({
       t('ready.all', { g: `${w.fmt(ready.leftG)}\u00a0${w.u}` }),
     ]);
   const after = ready && grams !== null ? ready.leftG - grams : null;
+  const stale = useStaleText(ready?.dish.cookedAt, now);
   // The exact dish the outbox gets: past the meal limits it would be refused with 400.
   const valid =
     !!item &&
@@ -230,6 +232,7 @@ export function PortionSheet({
             })}
           </p>
         )}
+        <StaleNote text={stale} />
         {serving && !ready && (
           <Segment
             label={t('portion.mode')}
