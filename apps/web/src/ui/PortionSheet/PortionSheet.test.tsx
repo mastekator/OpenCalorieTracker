@@ -289,6 +289,19 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
     expect(add(onAdd).grams).toBe(420);
   });
 
+  it('a leftover standing past the threshold gets the «check it» note', async () => {
+    const now = new Date(2026, 10, 19, 19, 40);
+    const at = (d: number) => new Date(2026, 10, d, 12).toISOString();
+    open({ now, ready: { dish: { ...dish, cookedAt: at(18) }, leftG: 420 } });
+    await screen.findByText(/from cooked · /);
+    expect(document.querySelector('.stale-note')).toBeNull();
+    cleanup();
+    open({ now, ready: { dish: { ...dish, cookedAt: at(14) }, leftG: 420 } });
+    expect((await screen.findByText(/^Standing for 5 days/)).className).toBe(
+      'stale-note',
+    );
+  });
+
   it('more than is left: a warning, and the typed grams are still logged', async () => {
     const { onAdd } = open({ ready: { dish, leftG: 300 } });
     await screen.findByText(/from cooked · /);
