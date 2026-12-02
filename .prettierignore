@@ -6,3 +6,4 @@ storybook-static
 .e2e-data
 playwright-report
 test-results
+graphify-out
