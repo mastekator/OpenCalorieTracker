@@ -1,17 +1,22 @@
-import type { Meal, Recipe } from '@oct/shared';
+import type { Drink, Meal, Recipe } from '@oct/shared';
 import { DEMO } from '../demo/flag';
 import { demoPhotoUrl } from '../demo/photos';
 
 export const THUMBS_CACHE = 'thumbs-v1';
 
-/** Every photo the diary and the kitchen show: meal photos, recipe and step photos. */
-export const photoIds = (meals: Meal[], recipes: Recipe[]) => [
+/** Every photo the diary, the kitchen and the drinks row show: meal, recipe, step and own drink photos. */
+export const photoIds = (
+  meals: Meal[],
+  recipes: Recipe[],
+  drinks: Drink[] = [],
+) => [
   ...meals.flatMap((m) => (m.photo ? [m.photo.id] : [])),
   ...recipes.flatMap((r) =>
     [r.photoId, ...r.steps.map((s) => s.photoId)].filter(
       (id): id is string => !!id,
     ),
   ),
+  ...drinks.flatMap((d) => (d.photoId ? [d.photoId] : [])),
 ];
 
 /** Photo URL; no size is the thumbnail the SW's CacheFirst route keeps (ADR-0008). */

@@ -173,7 +173,7 @@ describe('TokensScreen (OCT-187 §4)', () => {
     await wrap();
     await screen.findByText('2 of 20');
     fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
-    expect(screen.getByText('Revoke «Home Assistant»?')).toBeTruthy();
+    expect(screen.getByText('Revoke “Home Assistant”?')).toBeTruthy();
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', {
         name: 'Revoke',

@@ -3,7 +3,9 @@ import { fireEvent, fn, within } from 'storybook/test';
 import type { FoodHit, Product } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import type { HistoryDish } from '../../data/DataContext';
-import { RECIPES } from '../../features/kitchen/fixtures';
+import { ReadyBlock } from '../../features/diary/ReadyBlock';
+import { PILAF, READY_LEFT, RECIPES } from '../../features/kitchen/fixtures';
+import { useT } from '../../i18n';
 import { ManualDishSheet } from './ManualDishSheet';
 import type { SearchFoods, SearchOff } from './FoodSearch';
 
@@ -120,6 +122,39 @@ const desktop = { viewport: { value: 'desktop' } };
 /** 1.1: open, focused, recent recipes and the hint. */
 export const Start: Story = {};
 export const StartDark: Story = { globals: dark };
+
+/** OCT-629 2.3: «Cooked at home» first, above «Earlier»; filtered with the search. */
+function CookedGroup({ name }: { name: string }) {
+  const { t } = useT();
+  return (
+    <ReadyBlock
+      ready={READY_LEFT.filter((r) =>
+        r.dish.name
+          .toLocaleLowerCase()
+          .includes(name.trim().toLocaleLowerCase()),
+      )}
+      title={t('ready.block_today')}
+      recipes={[PILAF]}
+      today="2026-11-14"
+      now={new Date('2026-11-14T10:00:00')}
+      online
+      onSave={async () => {}}
+      onOpen={fn()}
+    />
+  );
+}
+const cooked = {
+  args: { cooked: (name: string) => <CookedGroup name={name} /> },
+} satisfies Story;
+export const Cooked: Story = cooked;
+export const CookedDark: Story = { ...cooked, globals: dark };
+export const CookedRussian: Story = { ...cooked, globals: { locale: 'ru' } };
+export const CookedRussianDark: Story = {
+  ...cooked,
+  globals: { locale: 'ru', ...dark },
+};
+/** Typed «pil»: only the pilaf row is left in the group. */
+export const CookedFiltered: Story = { ...cooked, play: type('pil') };
 
 /** 1.2: «Earlier», «Product database» with «Show more», «Fill in yourself». */
 export const Results: Story = { play: type('buckw') };

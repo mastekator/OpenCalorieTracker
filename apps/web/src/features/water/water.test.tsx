@@ -500,7 +500,9 @@ describe('Water on Today (OCT-147)', () => {
       ? 'Flat white'
       : 'Coconut latte';
     const second = first === 'Flat white' ? 'Coconut latte' : 'Flat white';
-    fireEvent.click(within(tip()!).getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      within(tip()!).getByRole('button', { name: 'Dismiss tip' }),
+    );
     await waitFor(() => expect(tip()?.textContent).toContain(second));
 
     // Closed for good: a new render shows the second name, never the first.
@@ -523,7 +525,9 @@ describe('Water on Today (OCT-147)', () => {
     await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
 
     // Mint tea twice only; with both others closed there is no tip.
-    fireEvent.click(within(tip()!).getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      within(tip()!).getByRole('button', { name: 'Dismiss tip' }),
+    );
     await waitFor(() => expect(tip()).toBeFalsy());
     for (const n of [first, second])
       localStorage.removeItem(`oct.drinkHint.${n.toLowerCase()}`);
@@ -606,6 +610,68 @@ describe('Water on Today (OCT-147)', () => {
       expect(row().slice(-3)).toEqual(['Beer', 'My latte', 'Your drink']),
     );
     expect(screen.queryByLabelText('Name')).toBeNull();
+  });
+
+  it('an own drink: a tap logs its default amount, else 250; its photo on the tile and in «Water today» (ADR-0046 §4)', async () => {
+    serve();
+    await seed(
+      true,
+      [
+        entry({
+          drinkKey: 'custom:3',
+          name: 'Beer',
+          illustration: 'drinks',
+          kcal: 100,
+        }),
+        // Its drink is deleted: the snapshot's name and the illustration.
+        entry({
+          clientId: '00000000-0000-4000-8000-0000000000d2',
+          drinkKey: 'custom:8',
+          name: 'Old kvass',
+          illustration: 'drinks',
+          kcal: 50,
+        }),
+      ],
+      [
+        { ...drink(3, 'Beer'), photoId: 'beer.jpg', defaultMl: 330 },
+        drink(5, 'Kvass'),
+      ],
+    );
+    renderToday();
+    const beer = await screen.findByRole('button', {
+      name: /^Beer, not counted as water, add 330\sml$/,
+    });
+    expect(beer.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/photos/beer.jpg',
+    );
+    const kvass = screen.getByRole('button', { name: /^Kvass, not.*250\sml$/ });
+    expect(kvass.querySelector('img')).toBeNull();
+    expect(kvass.querySelector('.dish-illo')).toBeTruthy();
+
+    fireEvent.click(beer);
+    fireEvent.click(kvass);
+    await waitFor(async () =>
+      expect(
+        (await localEntries())
+          .filter((e) => e.date === TODAY && e.drinkKey !== 'custom:8')
+          .map((e) => [e.drinkKey, e.ml])
+          .sort(),
+      ).toEqual([
+        ['custom:3', 250],
+        ['custom:3', 330],
+        ['custom:5', 250],
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /of 2,000\sml/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Water today' });
+    const art = (name: string) =>
+      within(sheet)
+        .getAllByText(name)[0]!
+        .closest('.water-day__entry')!
+        .querySelector('img');
+    expect(art('Beer')!.getAttribute('src')).toBe('/api/photos/beer.jpg');
+    expect(art('Old kvass')).toBeNull();
   });
 
   it('deleting from the row offers «Undo», which puts the drink back in its place', async () => {
@@ -824,6 +890,36 @@ describe('WaterCard', () => {
     expect(level()).toContain(`translateY(${levelY(100)}px)`);
     expect(screen.getByText('Goal reached')).toBeTruthy();
     expect(localStorage.getItem(SPARKS_KEY)).toBe(TODAY);
+  });
+
+  it('the tip: the shot of its last meal, «Dismiss tip»; a favourite has a star', async () => {
+    render(
+      <I18nProvider>
+        <WaterCard
+          {...props}
+          ml={0}
+          drinks={[{ ...props.drinks[0]!, favorite: true }]}
+          tip={{
+            name: 'Coconut latte',
+            photoId: 'shot.jpg',
+            onSave: () => {},
+            onClose: () => {},
+          }}
+        />
+      </I18nProvider>,
+    );
+    const tip = (await screen.findByText('Save to my drinks?')).closest(
+      '.banner',
+    )!;
+    expect(tip.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/photos/shot.jpg',
+    );
+    expect(
+      within(tip as HTMLElement).getByRole('button', { name: 'Dismiss tip' }),
+    ).toBeTruthy();
+    expect(
+      document.querySelector('.drink-tile .drink-tile__star'),
+    ).toBeTruthy();
   });
 
   it('keeps ru digit groups in the large number (OCT-569)', async () => {

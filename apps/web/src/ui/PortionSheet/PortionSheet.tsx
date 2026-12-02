@@ -24,6 +24,7 @@ import { MealTypeSegment } from '../MealTypeSegment/MealTypeSegment';
 import { Segment } from '../Segment/Segment';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import { Sheet } from '../Sheet/Sheet';
+import { StaleNote, useStaleText } from '../StaleNote/StaleNote';
 import { usePressRepeat } from '../usePressRepeat';
 import { useWeight } from '../weightUnits';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
@@ -108,6 +109,9 @@ export function PortionSheet({
   ready,
 }: Props) {
   const { t, num, locale } = useT();
+  // English plural rules give "½ servings"; a half reads as one serving.
+  const chipLabel = (n: number, label: string) =>
+    n === 0.5 ? t('portion.half') : t('portion.count', { n: label, count: n });
   const name = recipe?.name ?? ready!.dish.name;
   const w = useWeight(units, drink ? 'ml' : 'g');
   const leftText = useLeftText(units, drink ? 'ml' : 'g');
@@ -167,10 +171,7 @@ export function PortionSheet({
             [1, '1'],
             [2, '2'],
           ] as const
-        ).map(([n, label]) => [
-          Math.round(n * serving),
-          t('portion.count', { n: label, count: n }),
-        ])
+        ).map(([n, label]) => [Math.round(n * serving), chipLabel(n, label)])
       : [200, 300, 400].map((g) => [g, `${w.fmt(g)}\u00a0${w.u}`]);
   if (ready)
     chips.push([
@@ -178,6 +179,7 @@ export function PortionSheet({
       t('ready.all', { g: `${w.fmt(ready.leftG)}\u00a0${w.u}` }),
     ]);
   const after = ready && grams !== null ? ready.leftG - grams : null;
+  const stale = useStaleText(ready?.dish.cookedAt, now);
   // The exact dish the outbox gets: past the meal limits it would be refused with 400.
   const valid =
     !!item &&
@@ -230,6 +232,7 @@ export function PortionSheet({
             })}
           </p>
         )}
+        <StaleNote text={stale} />
         {serving && !ready && (
           <Segment
             label={t('portion.mode')}
@@ -312,7 +315,7 @@ export function PortionSheet({
                 type="button"
                 className="portion__chip tabular-nums"
                 aria-pressed={grams === Math.round(n * serving)}
-                aria-label={t('portion.count', { n: label, count: n })}
+                aria-label={chipLabel(n, label)}
                 onClick={() => setGrams(Math.round(n * serving))}
               >
                 {label}

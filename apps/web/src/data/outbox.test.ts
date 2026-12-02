@@ -11,6 +11,7 @@ import type {
 import { dbName, openUserDb, type Db } from './db';
 import { planCopy } from '@oct/shared';
 import {
+  DRINK_GONE,
   copyMeals,
   createDrinkEntry,
   createMeal,
@@ -1280,9 +1281,13 @@ describe('drink entries', () => {
   it('a 404 on create (no such own drink on the server) drops the op and the entry', async () => {
     const id = await createDrinkEntry(db, tea);
     serve({ 'POST /api/drink-entries': () => status(404, 'not_found') });
+    const gone = vi.fn();
+    addEventListener(DRINK_GONE, gone);
     await flush(db);
+    removeEventListener(DRINK_GONE, gone);
     expect(await ops()).toEqual([]);
     expect(await db.get('drinkEntries', id)).toBeUndefined();
+    expect(gone).toHaveBeenCalledTimes(1); // the toast (OCT-595 E-3)
   });
 
   it('other refusals stay queued with their code', async () => {

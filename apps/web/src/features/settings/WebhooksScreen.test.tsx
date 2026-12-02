@@ -221,7 +221,7 @@ describe('WebhooksScreen (OCT-187 §5)', () => {
     ]);
     await wrap();
     expect(await screen.findByText('after 20 failures in a row')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on «ntfy»' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on “ntfy”' }));
     await waitFor(() =>
       expect(screen.queryByText('after 20 failures in a row')).toBeNull(),
     );
@@ -229,7 +229,7 @@ describe('WebhooksScreen (OCT-187 §5)', () => {
       calls.find((c) => c.method === 'PATCH' && c.url === '/api/webhooks/1')
         ?.body,
     ).toEqual({ enabled: true });
-    expect(screen.queryByRole('button', { name: 'Turn on «ntfy»' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn on “ntfy”' })).toBeNull();
   });
 
   it('«Turn off all» patches only the enabled ones, keeping their settings', async () => {
@@ -275,7 +275,7 @@ describe('WebhooksScreen (OCT-187 §5)', () => {
     });
     await wrap();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Turn on «ntfy»' }),
+      await screen.findByRole('button', { name: 'Turn on “ntfy”' }),
     );
     expect(
       await screen.findByText(/Your webhooks are kept but send nothing/),

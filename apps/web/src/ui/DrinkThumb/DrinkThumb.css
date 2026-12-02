@@ -1,0 +1,8 @@
+/* Round like the illustration tiles of the drinks row (OCT-627). */
+.drink-thumb {
+  flex: none;
+  display: block;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--color-surface-2);
+}

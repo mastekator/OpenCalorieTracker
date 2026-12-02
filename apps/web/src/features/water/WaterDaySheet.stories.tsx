@@ -15,7 +15,23 @@ const latte = {
   illustration: 'coffee',
   kcal: 75,
 } as const;
+// An own drink with a photo, and one whose drink is deleted: the illustration.
+const oat = {
+  drinkKey: 'custom:1',
+  name: 'Oat latte',
+  illustration: 'coffee',
+  kcal: 96,
+} as const;
 const ENTRIES = [
+  entry({ ...oat, clientId: 'o1', takenAt: at('16:00') }),
+  entry({
+    ...oat,
+    drinkKey: 'custom:9',
+    name: 'Old kvass',
+    illustration: 'drinks',
+    clientId: 'o2',
+    takenAt: at('15:00'),
+  }),
   entry({ ...water, clientId: 'w1', takenAt: at('12:00') }),
   entry({ ...water, clientId: 'w2', takenAt: at('10:30') }),
   entry({ ...latte, clientId: 'l1', takenAt: at('08:15') }),
@@ -31,6 +47,8 @@ const QUEUED = new Set(['drink:q1', 'drink:q2']);
 // Refused by the server (a clock ahead, say): «not saved» (OCT-573).
 const REFUSED = 'drink:r1';
 const stubDb = {
+  getAll: async (store: string) =>
+    store === 'drinks' ? [{ id: 1, photoId: 'banana.jpg' }] : [],
   getAllFromIndex: async (_store: string, _index: string, id: string) =>
     id === REFUSED
       ? [{ kind: 'createDrinkEntry', error: 'date_in_future' } as Partial<Op>]

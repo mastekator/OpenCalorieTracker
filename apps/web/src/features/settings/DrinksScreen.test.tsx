@@ -162,6 +162,8 @@ describe('Drinks screen (OCT-147 3.3–3.5)', () => {
       proteinG: 0.5,
       fatG: 0,
       carbsG: 3.6,
+      photoId: null,
+      defaultMl: null,
     });
     await waitFor(async () => expect((await local()).drinks[0]!.kcal).toBe(60));
     expect((await local()).entries).toEqual([PAST]);
@@ -224,6 +226,8 @@ describe('Drinks screen (OCT-147 3.3–3.5)', () => {
       proteinG: 0,
       fatG: 0,
       carbsG: 0,
+      photoId: null,
+      defaultMl: null,
     });
   });
 

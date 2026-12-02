@@ -68,6 +68,7 @@
   --progress-height: 8px;       /* kcal & macro bars on Today / Diary / Week */
   --water-figure-size: 120px;   /* OCT-147: water glass height on the Water card */
   --drink-tile-size: 56px;      /* OCT-147: round drink tile in the drinks row (hit area = tile + label) */
+  --drink-photo-size: 88px;     /* OCT-627: own drink photo in the drink sheet, a larger row tile */
   --drink-menu-width: 260px;    /* OCT-147 1.2: the drink amount menu */
   --hatch-size: 6px;            /* stripe period of the "over the norm" pattern (not colour-only) */
   --chart-height: 184px;        /* kcal-by-day plot on Week (OCT-19 §4) */

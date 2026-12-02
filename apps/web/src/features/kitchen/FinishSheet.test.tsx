@@ -101,7 +101,7 @@ describe('FinishSheet «Keep leftovers»', () => {
     expect(keep.getAttribute('aria-checked')).toBe('false');
     expect(keep.hasAttribute('disabled')).toBe(true);
     const reason = screen.getByText(
-      'Needs a connection. Once online, tap «Cooked» in the recipe.',
+      'Needs a connection. Once online, tap “Cooked” in the recipe.',
     );
     expect(keep.getAttribute('aria-describedby')).toBe(reason.id);
     fireEvent.click(screen.getByRole('button', { name: 'Log a serving' }));

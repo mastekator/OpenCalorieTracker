@@ -14,6 +14,7 @@ import {
   Calendar,
   Camera,
   ChefHat,
+  CookingPot,
   Copy,
   Clock,
   Droplet,
@@ -49,6 +50,7 @@ import {
   type AiQuestion,
   type RecognitionStatus,
   type Units,
+  type DishUnit,
   type Product,
   type Amount,
   type PhotoBarcodesResponse,
@@ -56,6 +58,9 @@ import {
   barcodeLookupSchema,
   uuid,
 } from '@oct/shared';
+import type { ReadyDishPatch } from '@oct/shared';
+import { ReadyBlock } from '../diary/ReadyBlock';
+import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import { searchFoods, searchOff } from '../../api/foods';
@@ -67,9 +72,12 @@ import {
   useMeal,
   useMealError,
   useProducts,
+  saveReadyDish,
+  useReadyDishes,
   useRecipes,
   useSettings,
   type HistoryDish,
+  type ReadyLeft,
 } from '../../data/DataContext';
 import {
   keepProduct,
@@ -87,6 +95,7 @@ import {
   putIllustrationChoice,
 } from '../../data/outbox';
 import { useT } from '../../i18n';
+import { useWeight } from '../../ui/weightUnits';
 import { useBarVariant } from '../../app/connection';
 import { useSession } from '../../app/SessionContext';
 import { useDirty } from '../../app/dirty';
@@ -321,6 +330,10 @@ type Props = {
   off?: SearchOff;
   /** «Earlier» in the manual sheet's search. */
   history?: (q: string) => Promise<HistoryDish[]>;
+  /** «Cooked at home» first in the manual sheet's search (OCT-629 §2). */
+  ready?: ReadyLeft[];
+  /** PATCH /api/ready-dishes/:id: «Change» and «Throw out» from that group. */
+  onSaveReady?: (id: number, patch: ReadyDishPatch) => Promise<unknown>;
 };
 
 /** Screen 4 (design OCT-16 §3, E.2): dishes, weights with live totals, meal type, save. */
@@ -360,6 +373,8 @@ export function MealEditScreen({
   foods,
   off,
   history,
+  ready,
+  onSaveReady,
 }: Props) {
   const { t, num, locale } = useT();
   const online = useOnline();
@@ -415,7 +430,11 @@ export function MealEditScreen({
     if (!adding) setPhotoCode(undefined);
   }, [adding]);
   // A recipe tapped in the manual sheet: its portion sheet (OCT-160 3.4).
-  const [portion, setPortion] = useState<Recipe | null>(null);
+  // A recipe, or a serving from cooked leftovers (OCT-629 §2).
+  const [portion, setPortion] = useState<{
+    recipe?: Recipe;
+    ready?: ReadyLeft;
+  } | null>(null);
   // «Just kcal» from the manual sheet: the label it starts with; null: closed.
   const [quick, setQuick] = useState<string | null>(null);
   // Recognized, uploaded from the slot, or kept on the device when the upload failed.
@@ -781,6 +800,7 @@ export function MealEditScreen({
     const row: Row = {
       ...toRow({ name, grams, kcal, proteinG, fatG, carbsG }, 'recipe'),
       recipeId,
+      ...(item.readyDishId && { readyDishId: item.readyDishId }),
     };
     focusRow.current = row.id;
     setApplied(null);
@@ -1661,6 +1681,16 @@ export function MealEditScreen({
                             : undefined
                         }
                       >
+                        {row.readyDishId != null && (
+                          <ReadyNote
+                            left={ready?.find(
+                              (r) => r.dish.id === row.readyDishId,
+                            )}
+                            grams={row.original.grams}
+                            unit={row.original.unit}
+                            units={units}
+                          />
+                        )}
                         {shown[i] && (
                           <Question
                             text={shown[i].text}
@@ -1922,11 +1952,34 @@ export function MealEditScreen({
           foods={foods}
           off={off}
           history={history}
+          cooked={
+            ready?.length && onSaveReady
+              ? (name) => (
+                  <ReadyBlock
+                    ready={ready.filter((r) =>
+                      r.dish.name
+                        .toLocaleLowerCase()
+                        .includes(name.trim().toLocaleLowerCase()),
+                    )}
+                    title={t('ready.block_today')}
+                    recipes={recipes}
+                    today={localToday()}
+                    units={units}
+                    online={online}
+                    onSave={onSaveReady}
+                    onOpen={(r) => {
+                      setAdding(false);
+                      setPortion({ ready: r });
+                    }}
+                  />
+                )
+              : undefined
+          }
           products={products && [...products.values()]}
           recipes={recipes}
           onRecipe={(recipe) => {
             setAdding(false);
-            setPortion(recipe);
+            setPortion({ recipe });
           }}
           onQuick={(name) => {
             setAdding(false);
@@ -1944,7 +1997,11 @@ export function MealEditScreen({
       {portion && (
         <PortionSheet
           open
-          recipe={portion}
+          recipe={
+            portion.recipe ??
+            recipes.find((r) => r.id === portion.ready?.dish.recipeId)
+          }
+          ready={portion.ready}
           units={units}
           onAdd={addRecipe}
           onClose={() => setPortion(null)}
@@ -2038,6 +2095,35 @@ export function MealEditScreen({
   );
 }
 
+/** Under a dish from cooked: what is left and what an edit or delete does (OCT-629 3.5); gone leftovers: nothing. */
+function ReadyNote({
+  left,
+  grams,
+  unit,
+  units,
+}: {
+  left?: ReadyLeft;
+  grams: number;
+  unit?: DishUnit;
+  units?: Units;
+}) {
+  const { t } = useT();
+  const leftText = useLeftText(units, unit);
+  const w = useWeight(units, unit);
+  if (!left) return null;
+  return (
+    <p className="meal-edit__ready">
+      <CookingPot aria-hidden="true" />
+      <span>
+        {t('ready.meal_note', {
+          left: leftText(left.leftG, left.dish.servingG),
+          g: w.text(grams),
+        })}
+      </span>
+    </p>
+  );
+}
+
 /** Errors of POST /api/ai/refine (product OCT-232 §6): the list and the text stay. */
 function RefineError({
   code,
@@ -2113,6 +2199,7 @@ export function MealEditRoute() {
     (q: string) => findHistoryDishes(db, q),
     [db],
   );
+  const ready = useReadyDishes();
   const settings = useSettings();
   const choices = useIllustrationChoices();
   const { user } = useSession();
@@ -2152,6 +2239,8 @@ export function MealEditRoute() {
       foods={searchFoods}
       off={settings?.offEnabled ? searchOff : undefined}
       history={findHistory}
+      ready={ready}
+      onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
       dishes={state && 'dishes' in state ? state.dishes : []}
       draft={state?.draft}
       codes={codes}
@@ -2260,6 +2349,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
     (q: string) => findHistoryDishes(db, q),
     [db],
   );
+  const ready = useReadyDishes();
   const settings = useSettings();
   const choices = useIllustrationChoices();
   const { user } = useSession();
@@ -2299,6 +2389,8 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         foods={searchFoods}
         off={settings?.offEnabled ? searchOff : undefined}
         history={findHistory}
+        ready={ready}
+        onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
         refused={refused}
         recalc={recalc}
         recognition={ai.status?.recognition}

@@ -37,6 +37,7 @@ import { ReadyBlock } from './ReadyBlock';
 import { useSession } from '../../app/SessionContext';
 import {
   saveDrink,
+  saveReadyDish,
   useCustomDrinks,
   useRecipes,
   useDb,
@@ -406,9 +407,12 @@ export function TodayScreen() {
           readyDishes && (
             <ReadyBlock
               ready={readyDishes}
+              title={t('ready.block_today')}
               recipes={allRecipes}
               today={today}
               units={units}
+              online={online}
+              onSave={(id, patch) => saveReadyDish(db, patch, id)}
               onLog={(item, when, photoId) =>
                 logPortion(db, item, when, photoId)
               }
@@ -508,6 +512,8 @@ function useWater(today: string, units: Units) {
   const recipes = useRecipes()?.filter(
     (r) => r.isDrink && recipeDrinkEntry(r, null),
   );
+  // The tip's thumbnail: a photo drink is saved with its meal, at the same time (MealEditScreen).
+  const meals = usePeriod(addDays(today, -29), today);
   const [, navigate] = useLocation();
   const goals = useWaterGoals();
   const any = useHasDrinkEntries();
@@ -534,7 +540,15 @@ function useWater(today: string, units: Units) {
   }).map((key): DrinkTileInfo => {
     const favorite = favorites.includes(key);
     const own = custom.find((d) => `custom:${d.id}` === key);
-    if (own) return { key, ...own, per100: own, favorite };
+    // A tap logs the drink's default amount, else TAP_ML (ADR-0046 §4).
+    if (own)
+      return {
+        key,
+        ...own,
+        per100: own,
+        favorite,
+        tapMl: own.defaultMl ?? undefined,
+      };
     const recipe = recipes.find((r) => `recipe:${r.id}` === key);
     if (recipe) {
       // A tap logs one serving: the serving in ml, else the last amount, else 250 (AC-2.4).
@@ -574,13 +588,20 @@ function useWater(today: string, units: Units) {
     custom,
     today,
   );
-  const tip = tipName && {
-    name: tipName,
-    onSave: () => {
-      const last = entries
+  const last = !tipName
+    ? undefined
+    : entries
         .filter((e) => e.drinkKey === null && sameName(e.name, tipName))
         .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
         .at(-1);
+  const tip = tipName && {
+    name: tipName,
+    photoId:
+      last &&
+      meals?.find(
+        (m) => m.photo && Date.parse(m.eatenAt) === Date.parse(last.takenAt),
+      )?.photo?.id,
+    onSave: () => {
       setDraft(
         (last && drinkFromRecognized({ ...last, name: tipName })) ?? {
           name: tipName,

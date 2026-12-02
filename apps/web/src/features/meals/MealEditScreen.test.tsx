@@ -21,7 +21,8 @@ import { loadDict } from '../../i18n/translate';
 import { renderLoaded } from '../../test-utils';
 import { LeaveGuard } from '../../app/LeaveGuard';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { PILAF } from '../kitchen/fixtures';
+import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import type { HistoryDish } from '../../data/DataContext';
 import { MealEditScreen } from './MealEditScreen';
 import { MEAL_EDIT_PATH, type MealEditState } from './RecognitionScreen';
 
@@ -1690,6 +1691,88 @@ describe('MealEditScreen: the food database in manual entry (OCT-601)', () => {
         foodId: 'usda:1',
       }),
     ]);
+  });
+});
+
+describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
+  async function open(history: HistoryDish[] = []) {
+    const onSave = vi.fn(async (input: MealInput) => void input);
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            dishes={[]}
+            manual="user"
+            units="metric"
+            onSave={onSave}
+            onClose={() => {}}
+            now={() => new Date(2026, 10, 15, 13, 24)}
+            history={async () => history}
+            foods={async () => ({ foods: [], more: false })}
+            recipes={[PILAF]}
+            ready={[{ dish: PILAF_READY, leftG: 2100 }]}
+            onSaveReady={async () => {}}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    const save = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await act(async () => {});
+      return onSave.mock.calls[0]![0].items;
+    };
+    return { save };
+  }
+
+  it('the group comes first and follows the typed name; a serving keeps the link', async () => {
+    const { save } = await open();
+    const group = screen.getByText('Cooked at home');
+    const earlier = screen.queryByText('Earlier');
+    if (earlier)
+      expect(
+        group.compareDocumentPosition(earlier) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'zzz' },
+    });
+    expect(screen.queryByText('Cooked at home')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'PILAF' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Homemade pilaf, .* left, / }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ name: 'Homemade pilaf', readyDishId: 7 });
+  });
+
+  it('«Earlier» repeats a dish without the cooked link (AC-12)', async () => {
+    const { save } = await open([
+      {
+        name: 'Homemade pilaf',
+        grams: 350,
+        kcal: 581,
+        proteinG: 24.5,
+        fatG: 24.5,
+        carbsG: 70,
+        eatenAt: '2026-11-14T12:00:00.000Z',
+        readyDishId: 7,
+      } as HistoryDish,
+    ]);
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'pilaf' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /Homemade pilaf.*same as last time/,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ name: 'Homemade pilaf', grams: 350 });
+    expect(item).not.toHaveProperty('readyDishId');
   });
 });
 

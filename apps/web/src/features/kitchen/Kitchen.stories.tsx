@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
+import { ReadyBlock } from '../diary/ReadyBlock';
 import { KitchenView } from './KitchenScreen';
-import { CHEESECAKE, MEALS, RECIPES } from './fixtures';
+import { CHEESECAKE, MEALS, PILAF, READY_LEFT, RECIPES } from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/KitchenScreen',
@@ -71,4 +72,30 @@ export const WithoutIngredients: Story = {
 export const WithoutIngredientsDark: Story = {
   args: { recipes: [CHEESECAKE, ...RECIPES] },
   globals: dark,
+};
+
+/** OCT-629 §2: «Cooked» above the recipes, oldest first. */
+const COOKED: Story = {
+  args: {
+    ready: (
+      <ReadyBlock
+        ready={READY_LEFT}
+        title="Cooked"
+        recipes={[PILAF]}
+        today="2026-11-14"
+        now={new Date('2026-11-14T10:00:00')}
+        online
+        onSave={async () => {}}
+        onLog={async () => 'story'}
+        onUndoLog={async () => {}}
+      />
+    ),
+  },
+};
+export const Cooked: Story = COOKED;
+export const CookedDark: Story = { ...COOKED, globals: dark };
+export const CookedDesktop: Story = { ...COOKED, globals: desktop };
+export const CookedDesktopDark: Story = {
+  ...COOKED,
+  globals: { ...desktop, ...dark },
 };

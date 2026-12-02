@@ -18,6 +18,7 @@ import {
 import type { IllustrationId, Macros, Recipe, Units } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Button } from '../../ui/Button/Button';
 import { DrinkArt, DrinkMenu } from './DrinkMenu';
 import { useVolume } from './format';
@@ -43,6 +44,8 @@ export type DrinkTileInfo = {
   favorite?: boolean;
   /** A drink recipe: its photo on the tile, a tap logs one serving (ADR-0046 §4). */
   recipe?: Recipe;
+  /** An own drink's photo on the tile (ADR-0046 §4). */
+  photoId?: string | null;
   /** ml a tap logs; TAP_ML when absent. */
   tapMl?: number;
 };
@@ -74,7 +77,13 @@ type Props = {
   /** `favoriteDrinks` is at its limit: the menu offers no «Add to favorites». */
   favoritesFull: boolean;
   /** A photo drink logged 3 times: «Save to my drinks?» under the card (AC-3.3). */
-  tip?: { name: string; onSave: () => void; onClose: () => void } | null;
+  tip?: {
+    name: string;
+    /** The photo of its last meal: a thumbnail instead of the icon. */
+    photoId?: string | null;
+    onSave: () => void;
+    onClose: () => void;
+  } | null;
 };
 
 // Glass geometry from the OCT-147 prototype, viewBox 0 0 100 120.
@@ -450,7 +459,18 @@ export function WaterCard({
         <Banner
           tone="accent"
           title={t('water.tip_title')}
+          icon={
+            tip.photoId ? (
+              <DrinkThumb
+                drinkKey={null}
+                photoId={tip.photoId}
+                illustration="drinks"
+                size="var(--dish-illo-size)"
+              />
+            ) : undefined
+          }
           onClose={tip.onClose}
+          closeLabel={t('water.tip_close')}
           actions={
             <Button small onClick={tip.onSave}>
               {t('water.tip_save')}

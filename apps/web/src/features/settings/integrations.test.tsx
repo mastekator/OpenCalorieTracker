@@ -464,7 +464,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     db.close();
   };
   const offOf = (name: string) =>
-    screen.findByRole('button', { name: `Turn off «${name}»` });
+    screen.findByRole('button', { name: `Turn off “${name}”` });
 
   it('each card that is on has its own «Turn off»; Cancel changes nothing', async () => {
     await seedOn();
@@ -505,7 +505,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Turn off «Access tokens»' }),
+        screen.queryByRole('button', { name: 'Turn off “Access tokens”' }),
       ).toBeNull(),
     );
     expect(calls).toEqual([{ url: '/api/tokens', method: 'DELETE' }]);
@@ -520,7 +520,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Turn off «Webhooks»' }),
+        screen.queryByRole('button', { name: 'Turn off “Webhooks”' }),
       ).toBeNull(),
     );
     expect(calls).toEqual([
@@ -541,7 +541,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
     await waitFor(async () => expect((await local()).s[key]).toBe(false));
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: `Turn off «${name}»` }),
+        screen.queryByRole('button', { name: `Turn off “${name}”` }),
       ).toBeNull(),
     );
   });
