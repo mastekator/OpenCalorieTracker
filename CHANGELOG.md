@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.6.1 — 2026-12-02
+
+### Fixed
+
+- The live demo on the site fits its frame: the screen sits under the demo bar and the frame shows no scrollbars.
+
+### Security
+
+- Updated `cross-spawn` and `terser` to versions without known vulnerabilities.
+
+### Upgrade from 0.6.0
+
+Change the image tag to `0.6.1`. No migrations and no new environment variables.
+
 ## 0.6.0 — 2026-12-02
 
 A built-in food database, quick entry with just kcal, copying meals and days, a target that follows your weight, and a public site with a live demo.
