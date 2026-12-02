@@ -46,21 +46,6 @@
   stroke-width: var(--icon-stroke);
 }
 
-.ready-row__stale {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-footnote-size);
-  line-height: var(--text-footnote-lh);
-  color: var(--color-warning);
-}
-
-.ready-row__stale svg {
-  flex: none;
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-}
-
 /* Behind the row; a swipe left uncovers it (OCT-629 4.4). */
 .ready-row__discard {
   position: absolute;

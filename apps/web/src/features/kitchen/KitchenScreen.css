@@ -1,0 +1,6 @@
+/* «Cooked» and «Recipes» spaced like the sections on Today (OCT-681). */
+.kitchen {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}

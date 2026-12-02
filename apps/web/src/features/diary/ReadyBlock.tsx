@@ -1,16 +1,8 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from 'wouter';
+import { BookOpen, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  BookOpen,
-  Ellipsis,
-  Pencil,
-  Plus,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
-import {
-  readyAgeDays,
   type DishItemInput,
   type MealType,
   type ReadyDishPatch,
@@ -23,6 +15,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { RecipeThumb } from '../../ui/RecipeThumb/RecipeThumb';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { StaleNote, useStaleText } from '../../ui/StaleNote/StaleNote';
 import { useToast } from '../../ui/Toast/Toast';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useWeight } from '../../ui/weightUnits';
@@ -31,9 +24,6 @@ import { useWeightFormat } from '../weight/format';
 import { ReadyLeftSheet } from './ReadyLeftSheet';
 import '../../ui/RecipeRow/RecipeRow.css';
 import './ReadyBlock.css';
-
-/** Older than this many days: «Standing for n days — check it» (OCT-629 §6, AC-9). */
-const STALE_DAYS = 3;
 
 type Props = {
   /** Visible leftovers, oldest cooked first; the block is not drawn without them. */
@@ -262,16 +252,14 @@ function Row({
   onMenu,
   onDiscard,
 }: RowProps) {
-  const { t, num } = useT();
+  const { t } = useT();
   const leftText = useLeftText(units);
   const { when } = useWeightFormat('metric');
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDiscard);
   const { name, cookedAt, servingG } = r.dish;
   const left = leftText(r.leftG, servingG);
-  const age = readyAgeDays(cookedAt, now ?? new Date());
   const date = when(new Date(cookedAt).toLocaleDateString('sv'), today);
-  const stale =
-    age > STALE_DAYS ? t('ready.stale', { count: age, n: num(age) }) : '';
+  const stale = useStaleText(cookedAt, now ?? new Date());
   return (
     <li className="list__item">
       <div
@@ -296,12 +284,7 @@ function Row({
               <span className="recipe-row__kcal">
                 {left} · {date}
               </span>
-              {stale && (
-                <span className="ready-row__stale">
-                  <TriangleAlert aria-hidden="true" />
-                  {stale}
-                </span>
-              )}
+              <StaleNote text={stale} />
             </span>
           </button>
           <button

@@ -26,6 +26,7 @@ import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
+import './KitchenScreen.css';
 
 export const NEW_RECIPE_PATH = '/kitchen/new';
 export const PASTE_PATH = '/kitchen/paste';
@@ -108,7 +109,7 @@ export function KitchenView({
           onClick: () => setAdd(true),
         }}
       />
-      <main className="screen__body">
+      <main className="screen__body kitchen">
         {ready}
         {recipes && !recipes.length && (
           <ScreenState

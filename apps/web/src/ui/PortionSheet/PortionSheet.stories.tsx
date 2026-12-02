@@ -146,3 +146,13 @@ export const FromCookedNoServingsDark: Story = {
 const over = { log: true, ready: { dish: PILAF_READY, leftG: 300 } } as const;
 export const FromCookedOver: Story = { args: over };
 export const FromCookedOverDark: Story = { args: over, globals: dark };
+/** Standing for 5 days: the same «check it» note as in the leftovers rows. */
+const stale = {
+  log: true,
+  ready: {
+    dish: { ...PILAF_READY, cookedAt: '2026-11-14T08:00:00.000Z' },
+    leftG: 2100,
+  },
+} as const;
+export const FromCookedStale: Story = { args: stale };
+export const FromCookedStaleDark: Story = { args: stale, globals: dark };
