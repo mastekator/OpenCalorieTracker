@@ -31,6 +31,7 @@ import { SessionContext } from '../../app/SessionContext';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
 import { UNDO_MS, UndoDeleteProvider } from '../diary/undoDelete';
+import { PILAF_READY } from '../kitchen/fixtures';
 import type { RecipeEditorState } from '../kitchen/RecipeEditor';
 import {
   MealEditExisting,
@@ -450,6 +451,57 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     ).toHaveLength(1);
     fireEvent.click(button('Delete entry'));
     expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MealEditScreen: what is left under a dish from cooked (OCT-682)', () => {
+  const pilaf = saved().items[0]!;
+  const meal = (readyDishId?: number) =>
+    saved({
+      items: [
+        {
+          ...pilaf,
+          name: 'Homemade pilaf',
+          grams: 350,
+          source: 'recipe',
+          recipeId: 1,
+          ...(readyDishId && { readyDishId }),
+        },
+      ],
+    });
+  const open = (m: Meal, leftG?: number) =>
+    renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            meal={m}
+            dishes={[]}
+            units="metric"
+            onSave={async () => {}}
+            onClose={() => {}}
+            ready={leftG === undefined ? [] : [{ dish: PILAF_READY, leftG }]}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+  const note = () => screen.queryByText(/left in cooked/);
+
+  it('shows the leftovers and the grams a delete gives back', async () => {
+    await open(meal(7), 1750);
+    expect(note()?.textContent).toBe(
+      '≈\u00a05 servings · 1,750\u00a0g left in cooked. Change the grams and the leftovers follow; delete the dish and 350\u00a0g go back.',
+    );
+  });
+
+  it('no line when the leftovers are gone', async () => {
+    await open(meal(7));
+    expect(screen.getByText('from cooked')).toBeTruthy();
+    expect(note()).toBeNull();
+  });
+
+  it('no line on a dish not from cooked', async () => {
+    await open(meal(), 1750);
+    expect(note()).toBeNull();
   });
 });
 

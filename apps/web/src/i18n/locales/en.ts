@@ -2966,6 +2966,8 @@ export const en = {
       one: '≈\u00a0{n} serving · {w}\u00a0{u}',
       other: '≈\u00a0{n} servings · {w}\u00a0{u}',
     },
+    meal_note:
+      '{left} left in cooked. Change the grams and the leftovers follow; delete the dish and {g} go back.',
     left_lt_half: '<\u00a0½ serving · {w}\u00a0{u}',
     left_line: 'Left {left}',
     keep_sub_empty: 'On Today and in Kitchen; servings are subtracted',

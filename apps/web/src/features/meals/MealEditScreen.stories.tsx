@@ -9,6 +9,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { MealEditScreen } from './MealEditScreen';
 import { MEAL_EDIT_PATH } from './RecognitionScreen';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
+import { PILAF, READY_LEFT } from '../kitchen/fixtures';
 
 type Props = ComponentProps<typeof MealEditScreen>;
 
@@ -317,6 +318,45 @@ const existing = {
   onCopy: fn(),
 } satisfies Partial<Props>;
 export const Existing: Story = { args: existing };
+/** OCT-629 3.5: a serving from cooked — the «from cooked» badge and what is left under it. */
+const fromCooked = {
+  ...existing,
+  meal: {
+    ...savedMeal,
+    mealType: 'lunch',
+    items: [
+      {
+        ...savedMeal.items[0]!,
+        name: 'Homemade pilaf',
+        grams: 350,
+        kcal: 581,
+        proteinG: 24.5,
+        fatG: 24.5,
+        carbsG: 70,
+        source: 'recipe',
+        recipeId: PILAF.id,
+        readyDishId: 7,
+        illustration: 'grains',
+      },
+    ],
+    kcal: 581,
+    proteinG: 24.5,
+    fatG: 24.5,
+    carbsG: 70,
+  },
+  recipes: [PILAF],
+  ready: READY_LEFT,
+} satisfies Partial<Props>;
+export const FromCooked: Story = { args: fromCooked };
+export const FromCookedDark: Story = { args: fromCooked, globals: dark };
+export const FromCookedRussian: Story = {
+  args: fromCooked,
+  globals: { locale: 'ru' },
+};
+export const FromCookedRussianDark: Story = {
+  args: fromCooked,
+  globals: { locale: 'ru', ...dark },
+};
 /** OCT-160 3.6: «⋯» of a saved meal → «Save as recipe». */
 const existingMenu: Story = {
   args: existing,

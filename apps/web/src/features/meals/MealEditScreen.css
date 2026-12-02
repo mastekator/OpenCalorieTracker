@@ -190,6 +190,22 @@
   text-align: center;
 }
 
+.meal-edit__ready {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.meal-edit__ready svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 2px;
+}
+
 .meal-edit__actions {
   /* Phone: stacked full-width buttons; the gap comes from .button-row. */
   display: grid;
