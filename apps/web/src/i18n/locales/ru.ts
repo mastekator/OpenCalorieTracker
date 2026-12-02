@@ -2722,7 +2722,7 @@ const ru: DeepPartial<typeof en> = {
     fav_remove: 'Убрать из избранного',
     fav_label: '{name}, в избранном',
     save_drink: 'Сохранить в мои напитки',
-    save_drink_label: 'Сохранить «{name}» в мои напитки',
+    save_drink_label: 'Сохранить в мои напитки: {name}',
     saved_drink: 'В моих напитках',
     saved_drink_toast: 'Сохранили в мои напитки',
     tip_title: 'Сохранить в мои напитки?',

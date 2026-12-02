@@ -858,7 +858,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
 
     it('saved to my drinks with other kcal: the toast says what the diary got (OCT-689)', async () => {
       await save([latte], false, async () => {
-        fireEvent.click(button('Save Latte to my drinks'));
+        fireEvent.click(button('Save to my drinks: Latte'));
         const sheet = within(screen.getByRole('dialog'));
         fireEvent.change(sheet.getByRole('textbox', { name: 'Calories' }), {
           target: { value: '0' },

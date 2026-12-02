@@ -22,6 +22,7 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { en } from '../../i18n/locales/en';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { TodayScreen } from '../diary/TodayScreen';
 import { UndoDeleteProvider } from '../diary/undoDelete';
@@ -697,9 +698,14 @@ describe('Water on Today (OCT-147)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Water today' });
     // Only the photo entry: water from the row has nothing to save.
     const [button, ...more] = within(sheet).getAllByRole('button', {
-      name: 'Save Coconut latte to my drinks',
+      name: 'Save to my drinks: Coconut latte',
     });
     expect(more).toEqual([]);
+    // WCAG 2.5.3: the name starts with the whole visible text, then the drink.
+    expect(button!.textContent).toBe(en.water.save_drink);
+    expect(button!.getAttribute('aria-label')).toMatch(
+      new RegExp(`^${en.water.save_drink}.*Coconut latte`),
+    );
     fireEvent.click(button!);
     const form = await screen.findByRole('dialog', { name: 'To my drinks' });
     expect(

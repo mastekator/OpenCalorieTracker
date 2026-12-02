@@ -18,6 +18,7 @@ import type {
   RecognizedDish,
 } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { en } from '../../i18n/locales/en';
 import { loadDict } from '../../i18n/translate';
 import { renderLoaded } from '../../test-utils';
 import { LeaveGuard } from '../../app/LeaveGuard';
@@ -1671,9 +1672,15 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       const fetch = photos();
       vi.stubGlobal('fetch', fetch);
       const save = await open(true, [buckwheat, latte], own);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
+      const button = screen.getByRole('button', {
+        name: 'Save to my drinks: Latte',
+      });
+      // WCAG 2.5.3: the name starts with the whole visible text, then the drink.
+      expect(button.textContent).toBe(en.water.save_drink);
+      expect(button.getAttribute('aria-label')).toMatch(
+        new RegExp(`^${en.water.save_drink}.*Latte`),
       );
+      fireEvent.click(button);
       expect(sheet().getByText('To my drinks')).toBeTruthy();
       expect(sheet().getByText('The shot from the review screen')).toBeTruthy();
       expect(
@@ -1710,7 +1717,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       vi.stubGlobal('fetch', photos());
       await open(true, [{ ...latte, grams: 0 }], own);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
+        screen.getByRole('button', { name: 'Save to my drinks: Latte' }),
       );
       expect(sheet().getByText(/We couldn’t read the amount/)).toBeTruthy();
       const kcal = sheet().getByRole('textbox', {
@@ -1738,7 +1745,7 @@ describe('MealEditScreen: drinks from a photo (ADR-0028 §6, OCT-147 4.5)', () =
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       await open(true, [buckwheat, latte], own);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Save Latte to my drinks' }),
+        screen.getByRole('button', { name: 'Save to my drinks: Latte' }),
       );
       expect(sheet().getByText(/Without a connection/)).toBeTruthy();
       expect(
