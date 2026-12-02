@@ -638,7 +638,7 @@ export function RecipeView({
           onAdd={(item, when) => {
             if (!when) return; // `log` always passes the meal and time
             if (toWater)
-              return void onLogDrink!(item.grams, when.at).then(
+              return void onLogDrink!(Math.round(item.grams), when.at).then(
                 (clientId) => {
                   setPortion(false);
                   const amount = volume(item.grams);
