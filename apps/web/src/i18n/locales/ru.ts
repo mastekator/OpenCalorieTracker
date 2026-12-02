@@ -2725,6 +2725,8 @@ const ru: DeepPartial<typeof en> = {
     tip_body:
       '{name}\u00a0— уже 3\u00a0раза с фото. В ряду его можно будет отметить одним касанием.',
     tip_save: 'Сохранить',
+    tip_close: 'Закрыть подсказку',
+    drink_gone: 'Напиток удалили\u00a0— отметку не сохранили',
 
     row: 'Напитки: касание\u00a0— {amount}',
     log: '{name}, добавить {amount}',
@@ -2851,6 +2853,15 @@ const ru: DeepPartial<typeof en> = {
     save: 'Сохранить',
     saving: 'Сохраняем…',
     error: 'Не удалось сохранить напиток. Попробуйте ещё раз.',
+    default_amount: 'Объём по умолчанию',
+    default_amount_note: 'Столько отметит касание плитки.',
+    default_amount_err: 'От {min} до {max}',
+    photo_add: 'Добавить фото',
+    photo_change: 'Заменить фото',
+    photo_remove: 'Убрать фото',
+    photo_none: 'Без фото покажем картинку.',
+    photo_removed: 'Фото убрали',
+    photo_error: 'Не удалось загрузить фото. Попробуйте ещё раз.',
   },
   day: { today: 'Сегодня', yesterday: 'Вчера' },
   copy: {

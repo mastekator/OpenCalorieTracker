@@ -101,6 +101,27 @@ const own = {
 };
 export const MenuOwn: Story = own;
 export const MenuOwnDark: Story = { ...own, globals: dark };
+/** OCT-627 4a: an own drink with a photo, a favourite — the photo on the tile and the lifted tile. */
+const ownPhoto = {
+  args: {
+    drinks: [
+      {
+        ...own.args.drinks[0]!,
+        photoId: 'banana.jpg',
+        favorite: true,
+        tapMl: 330,
+      },
+    ],
+  },
+};
+export const OwnPhoto: Story = ownPhoto;
+export const OwnPhotoDark: Story = { ...ownPhoto, globals: dark };
+export const MenuOwnPhoto: Story = { ...ownPhoto, ...menuOf(8) };
+export const MenuOwnPhotoDark: Story = {
+  ...ownPhoto,
+  ...menuOf(8),
+  globals: dark,
+};
 
 /** OCT-627 4a: starred drinks right after water, a star at top left. */
 const favorites = {
@@ -144,6 +165,19 @@ const tip = {
 };
 export const Tip: Story = tip;
 export const TipDark: Story = { ...tip, globals: dark };
+/** OCT-627 5a: the tip with the shot of the drink's last meal. */
+const tipPhoto = {
+  args: {
+    tip: {
+      name: 'Coconut latte',
+      photoId: 'banana.jpg',
+      onSave: () => {},
+      onClose: () => {},
+    },
+  },
+};
+export const TipPhoto: Story = tipPhoto;
+export const TipPhotoDark: Story = { ...tipPhoto, globals: dark };
 export const TipRussian: Story = {
   args: {
     tip: { name: 'Кокосовый латте', onSave: () => {}, onClose: () => {} },

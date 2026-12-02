@@ -2564,6 +2564,8 @@ export const en = {
     tip_body:
       '{name}, from a photo 3 times now. In the row you can log it with one tap.',
     tip_save: 'Save',
+    tip_close: 'Dismiss tip',
+    drink_gone: 'That drink was deleted, so the entry wasn’t saved',
 
     row: 'Drinks: a tap logs {amount}',
     log: '{name}, add {amount}',
@@ -2689,6 +2691,15 @@ export const en = {
     save: 'Save',
     saving: 'Saving…',
     error: 'Couldn’t save the drink. Try again.',
+    default_amount: 'Default amount',
+    default_amount_note: 'A tap on the tile logs this much.',
+    default_amount_err: 'From {min} to {max}',
+    photo_add: 'Add photo',
+    photo_change: 'Change photo',
+    photo_remove: 'Remove photo',
+    photo_none: 'Without a photo we show a picture.',
+    photo_removed: 'Photo removed',
+    photo_error: 'Couldn’t upload the photo. Try again.',
   },
   day: { today: 'Today', yesterday: 'Yesterday' },
   copy: {

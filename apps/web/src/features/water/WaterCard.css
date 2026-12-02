@@ -227,8 +227,9 @@
   left: calc(50% - var(--drink-tile-size) / 2 - var(--space-1));
   display: grid;
   place-items: center;
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
+  /* OCT-627: 22, between the icon tokens; one place, no token of its own. */
+  width: 22px;
+  height: 22px;
   border-radius: var(--radius-full);
   background: var(--color-surface);
   color: var(--color-accent);
