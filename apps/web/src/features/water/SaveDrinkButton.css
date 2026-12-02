@@ -10,6 +10,7 @@
   font: inherit;
   font-size: var(--text-subhead-size);
   font-weight: 600;
+  text-align: start;
   color: var(--color-accent);
   cursor: pointer;
 }

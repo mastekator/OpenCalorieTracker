@@ -2561,6 +2561,7 @@ export const en = {
     fav_remove: 'Remove from favorites',
     fav_label: '{name}, favorite',
     save_drink: 'Save to my drinks',
+    save_drink_label: 'Save {name} to my drinks',
     saved_drink: 'In my drinks',
     saved_drink_toast: 'Saved to my drinks',
     tip_title: 'Save to my drinks?',

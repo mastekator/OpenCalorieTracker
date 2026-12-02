@@ -697,7 +697,7 @@ describe('Water on Today (OCT-147)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Water today' });
     // Only the photo entry: water from the row has nothing to save.
     const [button, ...more] = within(sheet).getAllByRole('button', {
-      name: 'Save to my drinks',
+      name: 'Save Coconut latte to my drinks',
     });
     expect(more).toEqual([]);
     fireEvent.click(button!);

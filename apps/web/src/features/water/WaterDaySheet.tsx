@@ -156,7 +156,6 @@ function EntryRow({
               </Badge>
             )}
           </span>
-          {onSave && <SaveDrinkButton onClick={onSave} />}
         </span>
         {entry.kcal > 0 && (
           <span className="water-day__kcal">
@@ -177,6 +176,12 @@ function EntryRow({
         >
           <Trash2 aria-hidden="true" />
         </button>
+        {/* Own line under name and caption (OCT-627 2a), so the kcal column does not squeeze it. */}
+        {onSave && (
+          <span className="water-day__save">
+            <SaveDrinkButton name={name} onClick={onSave} />
+          </span>
+        )}
       </div>
     </li>
   );
