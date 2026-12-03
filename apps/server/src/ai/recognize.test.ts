@@ -95,7 +95,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=12 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=13 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -291,7 +291,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel(model, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=12 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=13 /);
   });
 
   it('maps a no-image error to ai_no_vision and remembers it', async () => {
@@ -355,8 +355,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(12);
-    expect(REFINE_PROMPT_VERSION).toBe(8);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(13);
+    expect(REFINE_PROMPT_VERSION).toBe(9);
   });
 
   it('OCT-593: drinks of any cuisine are drinks, soup and smoothie stay food', () => {
