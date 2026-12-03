@@ -1,7 +1,8 @@
-import { useId, useRef, useState, type PointerEvent } from 'react';
+import { useId, useRef } from 'react';
 import { Camera, CircleAlert, GripVertical } from 'lucide-react';
 import { thumbUrl } from '../../data/thumbs';
 import { useT } from '../../i18n';
+import { useDragReorder } from '../useDragReorder';
 import '../WeightStepper/WeightStepper.css';
 import './StepEditorRow.css';
 
@@ -23,9 +24,6 @@ type Props = {
   onMove: (to: number) => void;
 };
 
-/** Pointer travel before a press on the handle becomes a drag, px. */
-const DRAG_SLOP = 6;
-
 /** One step in the recipe editor (OCT-160 2.4): number, text, photo, drag handle. */
 export function StepEditorRow({
   index,
@@ -41,51 +39,12 @@ export function StepEditorRow({
 }: Props) {
   const { t } = useT();
   const fileInput = useRef<HTMLInputElement>(null);
-  const row = useRef<HTMLLIElement>(null);
-  const dragged = useRef(false);
   const errorId = useId();
-  const [dragging, setDragging] = useState(false);
-  // Read by the window listeners of a drag in progress, which outlive this render.
-  const latest = useRef({ index, onMove });
-  latest.current = { index, onMove };
+  const { dragging, handle } = useDragReorder({ index, onMove, onTap: onMenu });
   const i = index + 1;
 
-  // Listeners on window, not pointer capture: reordering moves this row in the DOM, which drops a capture.
-  const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
-    const startY = e.clientY;
-    let moved = false;
-    dragged.current = false;
-    const move = (ev: globalThis.PointerEvent) => {
-      if (!moved && Math.abs(ev.clientY - startY) < DRAG_SLOP) return;
-      if (!moved) setDragging(true);
-      moved = true;
-      const self = row.current;
-      const rows = [
-        ...(self?.parentElement?.querySelectorAll(':scope > .step-item') ?? []),
-      ];
-      // Steps above the pointer, not counting this one: where this one belongs.
-      const to = rows.filter((r) => {
-        if (r === self) return false;
-        const box = r.getBoundingClientRect();
-        return box.top + box.height / 2 < ev.clientY;
-      }).length;
-      if (to !== latest.current.index) latest.current.onMove(to);
-    };
-    const end = () => {
-      dragged.current = moved;
-      setDragging(false);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-
   return (
-    <li ref={row} className="list__item step-item">
+    <li className="list__item step-item">
       <div
         className={`list-row step-editor-row${dragging ? ' step-editor-row--dragging' : ''}`}
       >
@@ -147,12 +106,7 @@ export function StepEditorRow({
           className="step-editor-row__grip"
           aria-label={t('editor.step_move', { i })}
           aria-haspopup="dialog"
-          onPointerDown={onPointerDown}
-          onClick={() => {
-            // The click that ends a drag is not a tap.
-            if (dragged.current) dragged.current = false;
-            else onMenu();
-          }}
+          {...handle}
         >
           <GripVertical aria-hidden="true" />
         </button>

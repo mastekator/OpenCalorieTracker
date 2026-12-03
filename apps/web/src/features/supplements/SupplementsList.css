@@ -3,10 +3,22 @@
   gap: var(--space-6);
 }
 
-/* Until 5c the handle is a plain mark, not an accent tile. */
-.supp-list .list-row__icon:has(.lucide-grip-vertical) {
-  background: none;
-  color: var(--color-text-secondary);
+/* 2.1: drag by ⠿; the page must not scroll under the finger. */
+.supp-list__grip:enabled {
+  cursor: grab;
+  touch-action: none;
+}
+
+.supp-list__grip--dragging:enabled {
+  cursor: grabbing;
+}
+
+/* 2.7: the dragged row is lifted above its neighbours. */
+.list__item:has(> .supp-list__grip--dragging) {
+  z-index: 1;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-toast);
 }
 
 /* 2.1: «Not taking» is greyed; the «Taking again» button keeps its colour. */

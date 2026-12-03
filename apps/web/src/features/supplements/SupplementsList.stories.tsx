@@ -87,3 +87,28 @@ export const Limit: Story = {
 };
 export const LimitDark: Story = { ...Limit, globals: dark };
 export const LimitRu: Story = { ...Limit, globals: ru };
+
+const grip = () =>
+  within(document.body).findByRole('button', {
+    name: /^(Move|Переместить) Vitamin D3$/,
+  });
+
+/** 2.1: a tap or Enter on ⠿ opens «Move up / Move down». */
+export const MoveMenu: Story = {
+  play: async () => {
+    fireEvent.click(await grip());
+  },
+};
+export const MoveMenuDark: Story = { ...MoveMenu, globals: dark };
+export const MoveMenuRu: Story = { ...MoveMenu, globals: ru };
+
+/** 2.7: mid-drag, the row is lifted (the pointer stays down). */
+export const Dragging: Story = {
+  play: async () => {
+    const handle = await grip();
+    const { top } = handle.getBoundingClientRect();
+    fireEvent.pointerDown(handle, { button: 0, clientY: top + 10 });
+    fireEvent.pointerMove(window, { clientY: top + 20 });
+  },
+};
+export const DraggingDark: Story = { ...Dragging, globals: dark };

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GripVertical, Info, Plus, WifiOff } from 'lucide-react';
 import { SUPPLEMENTS_LIMIT, type Supplement } from '@oct/shared';
 import {
+  orderSupplements,
   saveSupplement,
   useDb,
   useSupplementList,
@@ -12,6 +13,8 @@ import { Button } from '../../ui/Button/Button';
 import { formatDate } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
+import { Sheet } from '../../ui/Sheet/Sheet';
+import { useDragReorder } from '../../ui/useDragReorder';
 import { localToday } from '../diary/useToday';
 import { AddSupplementSheet } from './AddSupplementSheet';
 import { useDoseText } from './format';
@@ -21,7 +24,7 @@ import './SupplementsList.css';
 
 export const SUPPLEMENTS_PATH = '/supplements';
 
-/** OCT-144 2.1, 2.6, 2.7: my list — taking, not taking, the disclaimer; reorder comes with 5c. */
+/** OCT-144 2.1, 2.6, 2.7: my list — taking (reordered by drag or the handle's menu), not taking, the disclaimer. */
 export function SupplementsList() {
   const { t, locale } = useT();
   const db = useDb();
@@ -33,8 +36,32 @@ export function SupplementsList() {
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The order being dragged or saved; fresh data from the server replaces it.
+  const [order, setOrder] = useState<number[] | null>(null);
+  const [menu, setMenu] = useState<number | null>(null);
+  useEffect(() => setOrder(null), [list]);
   if (!list) return null;
-  const active = list.filter((s) => s.stoppedOn === null);
+  const listed = list.filter((s) => s.stoppedOn === null);
+  const ids = order ?? listed.map((s) => s.id);
+  const active = ids.flatMap((id) => listed.find((s) => s.id === id) ?? []);
+
+  const move = (from: number, to: number) => {
+    const next = active.map((s) => s.id);
+    next.splice(to, 0, ...next.splice(from, 1));
+    setOrder(next);
+    return next;
+  };
+  const save = async (next: number[]) => {
+    setFailed(false);
+    try {
+      await orderSupplements(db, next);
+    } catch {
+      // Back to the server's order, not a local snapshot (it may have changed meanwhile).
+      setOrder(null);
+      setFailed(true);
+    }
+  };
+  const menuAt = active.findIndex((s) => s.id === menu);
   const stopped = list.filter((s) => s.stoppedOn !== null);
 
   const resume = async (s: Supplement) => {
@@ -68,18 +95,21 @@ export function SupplementsList() {
         title={t('supp.section_active', { n: active.length })}
         footer={active.length > 1 && t('supp.reorder_hint')}
       >
-        {active.map((s) => (
-          <ListRow
+        {active.map((s, i) => (
+          <ActiveRow
             key={s.id}
-            // Only shown until 5c makes it a drag handle.
-            icon={<GripVertical aria-hidden="true" />}
+            index={i}
+            supplement={s}
             description={[doseText(s), times(s), s.note]
               .filter(Boolean)
               .join(' · ')}
-            onClick={() => setForm(s)}
-          >
-            {s.name}
-          </ListRow>
+            // One supplement has nowhere to go; offline the list is read-only (2.6).
+            handle={active.length > 1 ? online : undefined}
+            onMove={(to) => move(i, to)}
+            onEnd={() => void save(active.map((a) => a.id))}
+            onMenu={() => setMenu(s.id)}
+            onOpen={() => setForm(s)}
+          />
         ))}
         <ListRow
           accent
@@ -132,6 +162,38 @@ export function SupplementsList() {
         <Info aria-hidden="true" />
         {t('supp.disclaimer')}
       </p>
+      <Sheet
+        open={menuAt >= 0}
+        title={active[menuAt]?.name ?? ''}
+        onClose={() => setMenu(null)}
+        footer={
+          <>
+            {(
+              [
+                ['editor.step_up', -1],
+                ['editor.step_down', 1],
+              ] as const
+            ).map(([label, dir]) => (
+              <Button
+                key={label}
+                variant="plain"
+                disabled={dir < 0 ? menuAt <= 0 : menuAt >= active.length - 1}
+                onClick={() => {
+                  setMenu(null);
+                  void save(move(menuAt, menuAt + dir));
+                }}
+              >
+                {t(label)}
+              </Button>
+            ))}
+            <Button variant="plain" onClick={() => setMenu(null)}>
+              {t('common.cancel')}
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </Sheet>
       <AddSupplementSheet
         open={adding}
         onClose={() => setAdding(false)}
@@ -147,5 +209,53 @@ export function SupplementsList() {
         />
       )}
     </div>
+  );
+}
+
+type RowProps = {
+  index: number;
+  supplement: Supplement;
+  description: string;
+  /** The drag handle: enabled, disabled (offline), or none. */
+  handle?: boolean;
+  onMove: (to: number) => void;
+  onEnd: () => void;
+  onMenu: () => void;
+  onOpen: () => void;
+};
+
+function ActiveRow({
+  index,
+  supplement,
+  description,
+  handle,
+  onMove,
+  onEnd,
+  onMenu,
+  onOpen,
+}: RowProps) {
+  const { t } = useT();
+  const drag = useDragReorder({ index, onMove, onTap: onMenu, onEnd });
+  return (
+    <ListRow
+      lead={
+        handle !== undefined && (
+          <button
+            type="button"
+            className={`list-row__lead supp-list__grip${drag.dragging ? ' supp-list__grip--dragging' : ''}`}
+            aria-label={t('supp.move', { name: supplement.name })}
+            aria-haspopup="dialog"
+            disabled={!handle}
+            {...drag.handle}
+          >
+            <GripVertical aria-hidden="true" />
+          </button>
+        )
+      }
+      description={description}
+      onClick={onOpen}
+    >
+      {supplement.name}
+    </ListRow>
   );
 }

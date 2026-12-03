@@ -129,9 +129,40 @@
   );
 }
 
+.list__item + .list__item--action:has(> .list-row__lead)::before {
+  inset-inline-start: calc(var(--space-2) + var(--tap-min));
+}
+
 .list__item--action > .list-row {
   flex: 1;
   min-width: 0;
+}
+
+/* The row's own start button, e.g. a drag handle: the row text moves next to it. */
+.list-row__lead {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  margin-inline-start: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.list-row__lead:disabled {
+  color: var(--color-text-disabled);
+}
+
+.list-row__lead + .list-row {
+  padding-inline-start: 0;
+}
+
+.list-row__lead svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 /* The row's own end button: a full-height tap zone behind a separator. */
