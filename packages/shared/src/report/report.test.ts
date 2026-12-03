@@ -1,0 +1,334 @@
+import { describe, expect, it } from 'vitest';
+import { sumDay } from '../diary/summarize.js';
+import type { MealType } from '../meals.js';
+import {
+  buildReport,
+  reviewTextSchema,
+  type ReportInput,
+  type ReportMeal,
+} from './report.js';
+
+const NORM = { kcal: 2000, proteinG: 100, fatG: 70, carbsG: 250 };
+
+interface Opts {
+  type?: MealType;
+  /** Local 'HH:MM'. */
+  time?: string;
+  tz?: number;
+  items?: { name: string; grams: number | null; kcal: number }[];
+  proteinG?: number;
+  fatG?: number;
+  carbsG?: number;
+}
+
+const meal = (localDate: string, kcal: number, o: Opts = {}): ReportMeal => {
+  const tz = o.tz ?? 0;
+  const local = Date.parse(`${localDate}T${o.time ?? '12:00'}:00Z`);
+  return {
+    localDate,
+    eatenAt: new Date(local - tz * 60_000).toISOString(),
+    tzOffsetMin: tz,
+    mealType: o.type ?? 'lunch',
+    kcal,
+    proteinG: o.proteinG ?? 0,
+    fatG: o.fatG ?? 0,
+    carbsG: o.carbsG ?? 0,
+    items: o.items ?? [{ name: 'Dish', grams: null, kcal }],
+  };
+};
+
+const report = (input: Partial<ReportInput>) =>
+  buildReport({
+    from: '2026-11-02',
+    to: '2026-11-08',
+    today: '2026-11-08',
+    meals: [],
+    weighings: [],
+    norm: NORM,
+    plan: null,
+    profileUpdatedAt: null,
+    ...input,
+  });
+
+describe('buildReport: calendar (AC-2.10, E-2.1)', () => {
+  it('colors a day by ±10 % of the norm, both edges inclusive', () => {
+    const r = report({
+      meals: [
+        meal('2026-11-02', 2200),
+        meal('2026-11-03', 2201),
+        meal('2026-11-04', 1800),
+        meal('2026-11-05', 1799),
+      ],
+    });
+    expect(r.days.map((d) => d.state)).toEqual([
+      'in',
+      'above',
+      'in',
+      'below',
+      'none',
+      'none',
+      'none',
+    ]);
+    expect(r.v).toBe(1);
+    expect(r.weight).toBeNull();
+  });
+
+  it('leaves out the days after today and the meals on them', () => {
+    const r = report({
+      today: '2026-11-04',
+      meals: [meal('2026-11-04', 500), meal('2026-11-05', 900)],
+    });
+    expect(r.days.map((d) => d.date)).toEqual([
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+    ]);
+    expect(r.summary.eaten.kcal).toBe(500);
+    expect(r.dishes.frequent[0]!.times).toBe(1);
+  });
+
+  it('shows only has / none without a norm and compares nothing (E-2.1)', () => {
+    const r = report({
+      norm: null,
+      meals: [
+        meal('2026-11-02', 3000),
+        meal('2026-11-03', 3000),
+        meal('2026-11-04', 3000),
+      ],
+    });
+    expect(r.days.slice(0, 4).map((d) => d.state)).toEqual([
+      'has',
+      'has',
+      'has',
+      'none',
+    ]);
+    expect(r.streaks).toEqual([]);
+    expect(r.weekdays).toEqual([]);
+    expect(r.summary.budget).toBeNull();
+    expect(r.macros.normShares).toBeNull();
+    expect(r.macros.skewed).toEqual([]);
+  });
+});
+
+describe('buildReport: day totals (AC-2.8)', () => {
+  it('gives each day exactly the sumDay of its diary meals', () => {
+    const meals = [
+      meal('2026-11-02', 412.3, { proteinG: 10.05, fatG: 9.9, carbsG: 20.1 }),
+      meal('2026-11-02', 2.2, { proteinG: 0.1, fatG: 0.1, carbsG: 0.7 }),
+      meal('2026-11-04', 1999.9, { proteinG: 88.8, fatG: 66.6, carbsG: 222.2 }),
+    ];
+    const r = report({ meals });
+    for (const day of r.days) {
+      const of = meals.filter((m) => m.localDate === day.date);
+      const { kcal, proteinG, fatG, carbsG } = day;
+      expect({ kcal, proteinG, fatG, carbsG }).toEqual(sumDay(of));
+      expect(day.meals).toBe(of.length);
+    }
+    expect(r.summary.daysWithMeals).toBe(2);
+  });
+});
+
+describe('buildReport: streaks and weekdays (AC-2.11)', () => {
+  it('finds runs of ≥ 2 days in one state, not counting no-data days', () => {
+    const r = report({
+      meals: [
+        meal('2026-11-02', 2500),
+        meal('2026-11-03', 2500),
+        meal('2026-11-04', 2000),
+        meal('2026-11-05', 1000),
+        meal('2026-11-08', 2000),
+      ],
+    });
+    expect(r.streaks).toEqual([
+      { state: 'above', from: '2026-11-02', to: '2026-11-03', days: 2 },
+    ]);
+  });
+
+  it('reports a weekday off the norm on 3 of 4 or on all of ≥ 2', () => {
+    // Saturdays 7, 14, 21, 28; Mondays 2, 9, 16, 23.
+    const r = report({
+      from: '2026-11-01',
+      to: '2026-11-28',
+      today: '2026-12-03',
+      meals: [
+        ...['07', '14', '21'].map((d) => meal(`2026-11-${d}`, 2600)),
+        meal('2026-11-28', 2000),
+        ...['02', '09'].map((d) => meal(`2026-11-${d}`, 1000)),
+      ],
+    });
+    expect(r.weekdays).toEqual([{ weekday: 6, state: 'above', k: 3, n: 4 }]);
+    const two = report({
+      from: '2026-11-02',
+      to: '2026-11-15',
+      today: '2026-11-15',
+      meals: [meal('2026-11-07', 2600), meal('2026-11-14', 2600)],
+    });
+    expect(two.weekdays).toEqual([{ weekday: 6, state: 'above', k: 2, n: 2 }]);
+  });
+});
+
+describe('buildReport: macros (AC-2.3)', () => {
+  // Norm shares are a third each.
+  const norm = { kcal: 1350, proteinG: 112.5, fatG: 50, carbsG: 112.5 };
+
+  it('does not flag a share exactly 20 % off the norm', () => {
+    // Protein 540 / 1350 kcal = 1.2 × ⅓, carbs 360 / 1350 = 0.8 × ⅓.
+    const r = report({
+      norm,
+      meals: [
+        meal('2026-11-02', 1350, { proteinG: 135, fatG: 50, carbsG: 90 }),
+      ],
+    });
+    expect(r.macros.shares!.proteinG).toBeCloseTo(0.4, 10);
+    expect(r.macros.normShares!.fatG).toBeCloseTo(1 / 3, 10);
+    expect(r.macros.skewed).toEqual([]);
+    expect(r.summary.average!.proteinG).toBe(135);
+  });
+
+  it('flags a share more than 20 % off the norm', () => {
+    const r = report({
+      norm,
+      meals: [
+        meal('2026-11-02', 1354, { proteinG: 136, fatG: 50, carbsG: 90 }),
+      ],
+    });
+    expect(r.macros.skewed).toEqual(['proteinG', 'carbsG']);
+  });
+});
+
+describe('buildReport: dishes (AC-2.5, E-2.4)', () => {
+  const dish = (name: string, kcal: number, grams: number | null = null) => ({
+    name,
+    grams,
+    kcal,
+  });
+
+  it('groups by name, picks the favorite and the most-calorie repeated dishes', () => {
+    const r = report({
+      meals: [
+        meal('2026-11-02', 0, {
+          items: [dish('Pasta', 600, 200), dish('Tea', 10)],
+        }),
+        meal('2026-11-03', 0, {
+          items: [dish(' pasta ', 300, 100), dish('Tea', 10)],
+        }),
+        meal('2026-11-04', 0, { items: [dish('PASTA', 500), dish('Tea', 10)] }),
+        meal('2026-11-05', 0, {
+          items: [dish('Pasta', 400, 100), dish('Tea', 10)],
+        }),
+        meal('2026-11-05', 0, {
+          items: [dish('Cake', 800), dish('Cake', 700)],
+        }),
+        meal('2026-11-06', 0, {
+          items: [dish('Cake', 900), dish('Soup', 200)],
+        }),
+        meal('2026-11-06', 0, {
+          items: [dish('Cake', 900), dish('Soup', 200)],
+        }),
+      ],
+    });
+    const pasta = r.dishes.frequent.find((d) => d.name === 'Pasta')!;
+    expect(pasta).toEqual({
+      name: 'Pasta',
+      times: 4,
+      kcalPerServing: 450,
+      totalKcal: 1800,
+      density: (1300 / 400) * 100,
+      days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'],
+    });
+    expect(
+      r.dishes.frequent.find((d) => d.name === 'Soup')!.density,
+    ).toBeNull();
+    // Cake and Tea and Pasta are all 4 times: the favorite has the largest sum.
+    expect(r.dishes.favorite!.name).toBe('Cake');
+    expect(r.dishes.topKcal.map((d) => d.name)).toEqual([
+      'Cake',
+      'Pasta',
+      'Soup',
+    ]);
+  });
+
+  it('keeps the frequent list to 10 dishes', () => {
+    const items = Array.from({ length: 12 }, (_, i) => dish(`Dish ${i}`, 100));
+    expect(
+      report({ meals: [meal('2026-11-02', 1200, { items })] }).dishes.frequent,
+    ).toHaveLength(10);
+  });
+
+  it('shows only frequent dishes with fewer than 2 repeated ones (E-2.4)', () => {
+    const r = report({
+      meals: ['02', '03', '04'].map((d) =>
+        meal(`2026-11-${d}`, 0, {
+          items: [dish('Oats', 300), dish(`Once ${d}`, 100)],
+        }),
+      ),
+    });
+    expect(r.dishes.frequent).toHaveLength(4);
+    expect(r.dishes.favorite).toBeNull();
+    expect(r.dishes.topKcal).toEqual([]);
+  });
+});
+
+describe('buildReport: meal times (AC-2.6)', () => {
+  it('averages kcal per meal type, finds the peak and late meals by local time', () => {
+    const tz = 180;
+    const meals = [
+      meal('2026-11-02', 400, { type: 'breakfast', time: '08:00', tz }),
+      meal('2026-11-03', 600, { type: 'breakfast', time: '09:30', tz }),
+      meal('2026-11-03', 900, { type: 'dinner', time: '19:10', tz }),
+      meal('2026-11-03', 100, { type: 'dinner', time: '19:40', tz }),
+      meal('2026-11-04', 300, { type: 'snack', time: '03:59', tz }),
+      meal('2026-11-04', 250, { type: 'snack', time: '04:00', tz }),
+    ];
+    const r = report({ meals });
+    expect(r.mealTimes.byType).toEqual({
+      breakfast: 500,
+      lunch: null,
+      dinner: 1000,
+      snack: 550,
+    });
+    expect(r.mealTimes.peakHour).toBe(19);
+    expect(r.mealTimes.late).toEqual({ meals: 1, kcal: 300 });
+    // Only aggregates leave: no meal's time is in the report.
+    const json = JSON.stringify(r);
+    expect(json).not.toContain('eatenAt');
+    for (const m of meals) expect(json).not.toContain(m.eatenAt.slice(0, 16));
+  });
+
+  it('has no peak hour without meals', () => {
+    expect(report({}).mealTimes.peakHour).toBeNull();
+  });
+});
+
+describe('buildReport: normChanged (AC-2.9)', () => {
+  it('is set when the profile changed on or after the period start', () => {
+    expect(
+      report({ profileUpdatedAt: '2026-11-01T23:59:59.000Z' }).normChanged,
+    ).toBe(false);
+    expect(
+      report({ profileUpdatedAt: '2026-11-02T00:00:00.000Z' }).normChanged,
+    ).toBe(true);
+    expect(report({ profileUpdatedAt: '2026-11-05' }).normChanged).toBe(true);
+    expect(report({ profileUpdatedAt: null }).normChanged).toBe(false);
+  });
+});
+
+describe('reviewTextSchema', () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `Line ${i}`);
+  const ok = (happened: number, toTry: number, weight: string | null = null) =>
+    reviewTextSchema.safeParse({
+      happened: lines(happened),
+      weight,
+      toTry: lines(toTry),
+    }).success;
+
+  it('takes 3–6 happened and 2–5 to-try lines, weight text or null', () => {
+    expect(ok(3, 2)).toBe(true);
+    expect(ok(6, 5, 'Weight went down')).toBe(true);
+    expect(ok(2, 2)).toBe(false);
+    expect(ok(7, 2)).toBe(false);
+    expect(ok(3, 1)).toBe(false);
+    expect(ok(3, 6)).toBe(false);
+    expect(ok(3, 2, '')).toBe(false);
+  });
+});

@@ -125,6 +125,7 @@ export * from './norm/adaptive.js';
 export * from './norm/interview.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
+export * from './report/report.js';
 export * from './locales.js';
 export * from './settings.js';
 export * from './integrations.js';
