@@ -19,21 +19,52 @@ export const supplementUnitSchema = z.enum(SUPPLEMENT_UNITS);
 export const SUPPLEMENTS_LIMIT = 30;
 export const SUPPLEMENT_DOSE_MAX = 999_999;
 
-/** `POST /api/supplements`, `PATCH /api/supplements/:id` body. */
+const supplementFields = {
+  name: z.string().trim().min(1).max(80),
+  doseAmount: z.number().gt(0).max(SUPPLEMENT_DOSE_MAX).nullable(),
+  doseUnit: supplementUnitSchema.nullable(),
+  /** null — "as needed": not counted in the day total. */
+  timesPerDay: z.number().int().min(1).max(4).nullable(),
+  note: z.string().max(200).nullable(),
+};
+
+/** Dose amount and unit are both set or both null. */
+export const dosePaired = (s: {
+  doseAmount: number | null;
+  doseUnit: SupplementUnit | null;
+}) => (s.doseAmount === null) === (s.doseUnit === null);
+const pairedError = {
+  path: ['doseUnit'],
+  message: 'doseAmount and doseUnit go together',
+};
+
+/** The supplement form. */
 export const supplementInputSchema = z
-  .strictObject({
-    name: z.string().trim().min(1).max(80),
-    doseAmount: z.number().gt(0).max(SUPPLEMENT_DOSE_MAX).nullable(),
-    doseUnit: supplementUnitSchema.nullable(),
-    /** null — "as needed": not counted in the day total. */
-    timesPerDay: z.number().int().min(1).max(4).nullable(),
-    note: z.string().max(200).nullable(),
-  })
-  .refine((s) => (s.doseAmount === null) === (s.doseUnit === null), {
-    path: ['doseUnit'],
-    message: 'doseAmount and doseUnit go together',
-  });
+  .strictObject(supplementFields)
+  .refine(dosePaired, pairedError);
 export type SupplementInput = z.infer<typeof supplementInputSchema>;
+
+/** `POST /api/supplements` body; `date` is the device day it shows from. */
+export const supplementCreateSchema = z
+  .strictObject({ ...supplementFields, date: z.iso.date() })
+  .refine(dosePaired, pairedError);
+export type SupplementCreate = z.infer<typeof supplementCreateSchema>;
+
+/**
+ * `PATCH /api/supplements/:id` body: changed fields only. `stopped: true` stops it on `date`,
+ * `false` takes it again from `date`. The server checks the dose pair on the merged row.
+ */
+export const supplementPatchSchema = z.strictObject({
+  ...z.strictObject(supplementFields).partial().shape,
+  stopped: z.boolean().optional(),
+  date: z.iso.date(),
+});
+export type SupplementPatch = z.infer<typeof supplementPatchSchema>;
+
+/** `PUT /api/supplements/order` body: every active supplement's id, in order. */
+export const supplementOrderSchema = z.strictObject({
+  ids: z.array(z.number().int().positive()).max(SUPPLEMENTS_LIMIT),
+});
 
 /** `POST /api/supplement-doses` body: one "taken" mark. */
 export const doseInputSchema = z.strictObject({
