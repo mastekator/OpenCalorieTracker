@@ -2985,7 +2985,7 @@ export const en = {
       title: 'No data: {n} d',
       body: '{dates} — no entries. That’s not 0 kcal: these days aren’t averaged.',
     },
-    set_norm: 'Set a target to compare against',
+    set_norm: 'Set a daily goal to compare against',
     disclaimer: 'Not medical advice. Targets are approximate.',
   },
   week: {

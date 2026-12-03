@@ -54,3 +54,13 @@
   line-height: var(--text-subhead-lh);
   color: var(--color-text-secondary);
 }
+
+/* Rows inside a card (OCT-153 2.6–2.7): the card is the surface, row text lines up with the title. */
+.report-numbers__rows {
+  margin-inline: calc(-1 * var(--space-4));
+  background: transparent;
+}
+
+.report-numbers__foot {
+  margin: 0;
+}

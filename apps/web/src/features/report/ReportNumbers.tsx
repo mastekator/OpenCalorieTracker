@@ -3,7 +3,7 @@ import type { MealType, ReportData } from '@oct/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Disclaimer } from '../../ui/Disclaimer/Disclaimer';
-import { List, ListRow } from '../../ui/List/List';
+import { ListRow } from '../../ui/List/List';
 import { MacroStat } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
@@ -155,42 +155,71 @@ export function ReportNumbers({ data, mode, onOpenDay }: Props) {
       )}
 
       {norm && above.length > 0 && (
-        <List
-          title={t('report.above.title')}
-          action={
+        <section className="wcard" aria-label={t('report.above.title')}>
+          <div className="wcard__head">
+            <h2 className="wcard__title">{t('report.above.title')}</h2>
             <span className="wcard__note">
               {t('report.above.count', { n: num(above.length) })}
             </span>
-          }
-        >
-          {(allAbove ? above : above.slice(0, ABOVE_SHOWN)).map((d) => (
-            <ListRow
-              key={d.date}
-              onClick={() => onOpenDay(d.date)}
-              value={
-                <span className="report-numbers__over">
-                  {t('report.day.kcal', { n: num(d.kcal) })}{' '}
-                  <b>+{num(d.kcal - norm.kcal)}</b>
-                </span>
-              }
-            >
-              {capital(dayLabel.format(utc(d.date)))}
-            </ListRow>
-          ))}
-          {!allAbove && above.length > ABOVE_SHOWN && (
-            <ListRow accent onClick={() => setAllAbove(true)}>
-              {t('report.above.more', { count: above.length - ABOVE_SHOWN })}
-            </ListRow>
-          )}
-        </List>
+          </div>
+          <ul className="list__rows report-numbers__rows">
+            {(allAbove ? above : above.slice(0, ABOVE_SHOWN)).map((d) => (
+              <ListRow
+                key={d.date}
+                onClick={() => onOpenDay(d.date)}
+                value={
+                  <span className="report-numbers__over">
+                    {t('report.day.kcal', { n: num(d.kcal) })}{' '}
+                    <b>+{num(d.kcal - norm.kcal)}</b>
+                  </span>
+                }
+              >
+                {capital(dayLabel.format(utc(d.date)))}
+              </ListRow>
+            ))}
+            {!allAbove && above.length > ABOVE_SHOWN && (
+              <ListRow
+                accent
+                expanded={false}
+                onClick={() => setAllAbove(true)}
+              >
+                {t('report.above.more', { count: above.length - ABOVE_SHOWN })}
+              </ListRow>
+            )}
+          </ul>
+        </section>
       )}
 
       {average && (
-        <List
-          title={t('report.meals.title')}
-          action={<span className="wcard__note">{t('report.meals.note')}</span>}
-          footer={
-            <>
+        <section className="wcard" aria-label={t('report.meals.title')}>
+          <div className="wcard__head">
+            <h2 className="wcard__title">{t('report.meals.title')}</h2>
+            <span className="wcard__note">{t('report.meals.note')}</span>
+          </div>
+          <ul className="list__rows report-numbers__rows">
+            {MEAL_TYPES.flatMap((type) => {
+              const k = mealTimes.byType[type];
+              return k === null
+                ? []
+                : [
+                    <ListRow
+                      key={type}
+                      value={
+                        <span className="report-numbers__meal">
+                          <b>{num(k)}</b>{' '}
+                          {t('report.meals.share', {
+                            p: pct(k / average.kcal),
+                          })}
+                        </span>
+                      }
+                    >
+                      {t(`meal.type.${type}`)}
+                    </ListRow>,
+                  ];
+            })}
+          </ul>
+          {(mealTimes.peakHour !== null || mealTimes.late.meals > 0) && (
+            <p className="wcard__note report-numbers__foot">
               {mealTimes.peakHour !== null &&
                 t('report.meals.peak', {
                   from: hour(mealTimes.peakHour),
@@ -201,30 +230,9 @@ export function ReportNumbers({ data, mode, onOpenDay }: Props) {
                   count: mealTimes.late.meals,
                   k: num(mealTimes.late.kcal / mealTimes.late.meals),
                 })}`}
-            </>
-          }
-        >
-          {MEAL_TYPES.flatMap((type) => {
-            const k = mealTimes.byType[type];
-            return k === null
-              ? []
-              : [
-                  <ListRow
-                    key={type}
-                    value={
-                      <span className="report-numbers__meal">
-                        <b>{num(k)}</b>{' '}
-                        {t('report.meals.share', {
-                          p: pct(k / average.kcal),
-                        })}
-                      </span>
-                    }
-                  >
-                    {t(`meal.type.${type}`)}
-                  </ListRow>,
-                ];
-          })}
-        </List>
+            </p>
+          )}
+        </section>
       )}
 
       {gaps.length > 0 && (

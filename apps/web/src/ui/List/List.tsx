@@ -5,7 +5,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useRouter } from 'wouter';
 import { Switch } from '../Switch/Switch';
 import './List.css';
@@ -54,6 +54,8 @@ type RowProps = {
   danger?: boolean;
   /** Accent-coloured action row without a chevron, e.g. «Add a passkey». */
   accent?: boolean;
+  /** A row that shows more rows: chevron down and aria-expanded, e.g. «3 more days». */
+  expanded?: boolean;
   /**
    * Greyed out but still focusable and clickable (aria-disabled), so a screen
    * can explain why on tap — e.g. admin rows offline show a toast (OCT-13 §7).
@@ -76,6 +78,7 @@ export function ListRow({
   chevron,
   danger = false,
   accent = false,
+  expanded,
   disabled = false,
   href,
   onClick,
@@ -120,7 +123,15 @@ export function ListRow({
             : value}
         </span>
       )}
-      {(chevron ?? (interactive && !toggle && !accent && !disabled)) && (
+      {expanded !== undefined && (
+        <ChevronDown className="list-row__chevron" aria-hidden="true" />
+      )}
+      {(chevron ??
+        (interactive &&
+          !toggle &&
+          !accent &&
+          !disabled &&
+          expanded === undefined)) && (
         <ChevronRight className="list-row__chevron" aria-hidden="true" />
       )}
     </>
@@ -129,6 +140,7 @@ export function ListRow({
     className,
     'aria-disabled': disabled || undefined,
     'aria-current': current,
+    'aria-expanded': expanded,
   };
   let row;
   if (href !== undefined)

@@ -15,15 +15,24 @@ export const NORM: Macros = {
 /** Grams per kcal of protein, fat and carbs. */
 const RATIOS = [0.045, 0.034, 0.11] as const;
 
+/** A day's kcal split by meal type: share and local time. */
+const DAY = [
+  ['breakfast', 0.25, '08:30'],
+  ['lunch', 0.35, '13:00'],
+  ['snack', 0.1, '16:30'],
+  ['dinner', 0.3, '19:30'],
+] as const;
+
 const meal = (
   localDate: string,
   kcal: number,
-  [p, f, c]: readonly number[] = RATIOS,
+  [p, f, c]: readonly number[],
+  [mealType, time]: readonly [ReportMeal['mealType'], string],
 ): ReportMeal => ({
   localDate,
-  eatenAt: `${localDate}T12:00:00.000Z`,
+  eatenAt: `${localDate}T${time}:00.000Z`,
   tzOffsetMin: 0,
-  mealType: 'lunch',
+  mealType,
   kcal,
   proteinG: kcal * p!,
   fatG: kcal * f!,
@@ -31,7 +40,10 @@ const meal = (
   items: [{ name: 'Oatmeal', grams: 300, kcal }],
 });
 
-/** A draft over `from..`: one meal a day of these kcal, null for a day with no entries. */
+/**
+ * A draft over `from..`: these kcal a day split into four meals, null for a day
+ * with no entries; the first day's snack is a late one at 01:30.
+ */
 export const draftOf = (
   from: string,
   kcals: readonly (number | null)[],
@@ -46,7 +58,14 @@ export const draftOf = (
     to: addDays(from, kcals.length - 1),
     today,
     meals: kcals.flatMap((k, i) =>
-      k === null ? [] : [meal(addDays(from, i), k, ratios)],
+      k === null
+        ? []
+        : DAY.map(([type, share, time]) =>
+            meal(addDays(from, i), Math.round(k * share), ratios, [
+              type,
+              i === 0 && type === 'snack' ? '01:30' : time,
+            ]),
+          ),
     ),
     weighings: [],
     norm,

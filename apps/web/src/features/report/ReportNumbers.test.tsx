@@ -32,6 +32,9 @@ describe('ReportNumbers', () => {
     const more = screen.getByRole('button', {
       name: `${above.length - 6} more days`,
     });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('Breakfast')).toBeTruthy();
+    expect(screen.getByText(/Late snacks \(00:00–03:59\): once/)).toBeTruthy();
     fireEvent.click(more);
     expect(screen.queryByRole('button', { name: /more day/ })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /\+\d/ })[0]!);
@@ -66,7 +69,9 @@ describe('ReportNumbers', () => {
         />
       </I18nProvider>,
     );
-    expect(screen.getByText('Set a target to compare against')).toBeTruthy();
+    expect(
+      screen.getByText('Set a daily goal to compare against'),
+    ).toBeTruthy();
     expect(screen.queryByText('Above target')).toBeNull();
     expect(screen.queryByText('Days above target')).toBeNull();
     expect(screen.queryByText(/target \d/)).toBeNull();
