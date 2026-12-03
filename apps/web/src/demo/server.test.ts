@@ -148,6 +148,20 @@ describe('demoApi', () => {
     expect(page.profile?.profile.weightKg).toBe(60);
   });
 
+  it('keeps the diet when a profile PUT has none', async () => {
+    const { profile } = await sync(0);
+    const diet = { type: 'vegan', avoid: ['halal'], custom: 'no nuts' };
+    await demoApi('/api/profile', any, {
+      method: 'PUT',
+      body: { profile: profile!.profile, manual: null, diet },
+    });
+    const saved = await demoApi('/api/profile', any, {
+      method: 'PUT',
+      body: { profile: profile!.profile, manual: null },
+    });
+    expect(saved).toMatchObject({ diet });
+  });
+
   it('refuses a bad body like the server', async () => {
     await expect(
       demoApi('/api/meals', meal, {

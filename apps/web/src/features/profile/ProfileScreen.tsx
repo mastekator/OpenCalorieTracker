@@ -117,6 +117,7 @@ export function ProfileScreen() {
         units={units}
         today={today}
         readOnly={!online}
+        aiEnabled={!ai.off && ai.status?.recognition === 'ready'}
         // Offline the status is unknown: the button shows, greyed out (8.15).
         onAgent={
           ai.off || (online && interview === 'not_configured')
