@@ -2,6 +2,7 @@ import {
   addDays,
   buildReport,
   type Macros,
+  type ReportListItem,
   type ReportMeal,
 } from '@oct/shared';
 
@@ -135,3 +136,25 @@ export const SKEWED = draftOf(
   [2050, 1890, 2600, 2200, 1720, 2900, 2400],
   { ratios: [0.03, 0.05, 0.1] },
 );
+
+const item = (
+  id: number,
+  from: string,
+  to: string,
+  more: Partial<ReportListItem> = {},
+): ReportListItem => ({
+  id,
+  from,
+  to,
+  createdAt: Date.parse('2026-11-09T09:00:00Z'),
+  averageKcal: 2251.4,
+  status: 'ready',
+  stale: false,
+  ...more,
+});
+/** «My reports» (OCT-153 3.1): writing, stale, plain; id 1 opened on this device. */
+export const REPORT_LIST: ReportListItem[] = [
+  item(3, '2026-11-01', '2026-11-15', { status: 'pending' }),
+  item(2, '2026-10-01', '2026-10-31', { stale: true }),
+  item(1, '2026-11-02', '2026-11-08'),
+];

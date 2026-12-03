@@ -1,8 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import type { ReportMeal, ReportResponse } from '@oct/shared';
+import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { WEEK } from './fixtures';
@@ -24,7 +33,12 @@ const meal = (localDate: string): ReportMeal => ({
 });
 
 vi.mock('../diary/useToday', () => ({ useToday: () => '2026-11-16' }));
+let db: Db;
+beforeAll(async () => {
+  db = await openUserDb(1);
+});
 vi.mock('../../data/DataContext', () => ({
+  useDb: () => db,
   usePeriod: () => [meal('2026-11-02'), meal('2026-11-03'), meal('2026-11-05')],
   useWeighings: () => [],
   useProfile: () => ({ profile: { goal: null } }),
@@ -133,12 +147,17 @@ describe('report generation (OCT-743)', () => {
   it('Cancel sends DELETE and goes back to the draft; leaving stops the polling', async () => {
     gets = ['pending', 'pending', 'pending'];
     const memory = await renderAt('/reports/7');
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // setImmediate stays real: fake-indexeddb runs on it.
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(
       await screen.findByRole('button', { name: 'Create report' }),
     ).toBeTruthy();
     expect(calls('DELETE', '/api/reports/7')).toHaveLength(1);
+    expect(await db.get('reports', 7)).toBeUndefined();
     expect(memory.history!.at(-1)).toBe(`/report?from=${FROM}&to=${TO}`);
     const polled = calls('GET', '/api/reports/7').length;
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
@@ -154,6 +173,18 @@ describe('report generation (OCT-743)', () => {
       throw new TypeError('Failed to fetch');
     });
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 2));
+    expect(await screen.findByText('What to try')).toBeTruthy();
+  });
+
+  it('opens from the copy kept on this device when the network is down (OCT-712)', async () => {
+    gets = ['ready'];
+    await renderAt('/reports/7');
+    expect(await screen.findByText('What to try')).toBeTruthy();
+    cleanup();
+    fetch.mockImplementationOnce(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await renderAt('/reports/7');
     expect(await screen.findByText('What to try')).toBeTruthy();
   });
 
