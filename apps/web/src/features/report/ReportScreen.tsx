@@ -14,8 +14,10 @@ import { Delayed } from '../../ui/Skeleton/Skeleton';
 import { DayPager } from '../diary/DayPager';
 import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
+import { NormInvite } from '../diary/NormInvite';
 import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
+import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
 import { dateFormat, utc } from './format';
 import {
@@ -36,6 +38,7 @@ type ViewProps = {
   data: ReportData | undefined;
   onPeriod: (from: string, to: string) => void;
   onOpenDay: (date: string) => void;
+  onSetNorm: () => void;
 };
 
 /** Report before it is sent (OCT-153 1.2): period choice, calendar and series from the local copy. */
@@ -46,6 +49,7 @@ export function ReportDraftView({
   data,
   onPeriod,
   onOpenDay,
+  onSetNorm,
 }: ViewProps) {
   const { t, locale } = useT();
   const [picking, setPicking] = useState(false);
@@ -103,15 +107,23 @@ export function ReportDraftView({
         )}
       </div>
       {data ? (
-        <section className="wcard" aria-label={t('report.calendar.label')}>
-          <PeriodCalendar
-            days={data.days}
-            end={mode === 'custom' ? to : periodOf(mode, from).to}
-            norm={data.norm && data.norm.kcal}
-            onOpenDay={onOpenDay}
-          />
-          <SeriesList {...data} />
-        </section>
+        <div className="report__cols">
+          <div className="report__col">
+            {!data.norm && (
+              <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
+            )}
+            <section className="wcard" aria-label={t('report.calendar.label')}>
+              <PeriodCalendar
+                days={data.days}
+                end={mode === 'custom' ? to : periodOf(mode, from).to}
+                norm={data.norm && data.norm.kcal}
+                onOpenDay={onOpenDay}
+              />
+              <SeriesList {...data} />
+            </section>
+          </div>
+          <ReportNumbers data={data} mode={mode} onOpenDay={onOpenDay} />
+        </div>
       ) : (
         <Delayed>
           <p role="status" className="report__loading">
@@ -197,6 +209,7 @@ function Draft({
       data={data}
       onPeriod={(f, t) => navigate(reportPath(f, t), { replace: true })}
       onOpenDay={(date) => navigate(`/diary/${date}`)}
+      onSetNorm={() => navigate('/profile')}
     />
   );
 }

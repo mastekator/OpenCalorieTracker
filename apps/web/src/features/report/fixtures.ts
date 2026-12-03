@@ -12,15 +12,22 @@ export const NORM: Macros = {
   carbsG: 240,
 };
 
-const meal = (localDate: string, kcal: number): ReportMeal => ({
+/** Grams per kcal of protein, fat and carbs. */
+const RATIOS = [0.045, 0.034, 0.11] as const;
+
+const meal = (
+  localDate: string,
+  kcal: number,
+  [p, f, c]: readonly number[] = RATIOS,
+): ReportMeal => ({
   localDate,
   eatenAt: `${localDate}T12:00:00.000Z`,
   tzOffsetMin: 0,
   mealType: 'lunch',
   kcal,
-  proteinG: kcal * 0.045,
-  fatG: kcal * 0.034,
-  carbsG: kcal * 0.11,
+  proteinG: kcal * p!,
+  fatG: kcal * f!,
+  carbsG: kcal * c!,
   items: [{ name: 'Oatmeal', grams: 300, kcal }],
 });
 
@@ -28,14 +35,18 @@ const meal = (localDate: string, kcal: number): ReportMeal => ({
 export const draftOf = (
   from: string,
   kcals: readonly (number | null)[],
-  { norm = NORM as Macros | null, today = '2026-11-16' } = {},
+  {
+    norm = NORM as Macros | null,
+    today = '2026-11-16',
+    ratios = RATIOS as readonly number[],
+  } = {},
 ) =>
   buildReport({
     from,
     to: addDays(from, kcals.length - 1),
     today,
     meals: kcals.flatMap((k, i) =>
-      k === null ? [] : [meal(addDays(from, i), k)],
+      k === null ? [] : [meal(addDays(from, i), k, ratios)],
     ),
     weighings: [],
     norm,
@@ -88,3 +99,20 @@ export const OCTOBER = draftOf('2026-10-01', [
 export const THIS_WEEK = draftOf('2026-11-16', [1850, 2380, null], {
   today: '2026-11-18',
 });
+
+/** E-2.1: last week without a norm. */
+export const NO_NORM = draftOf(
+  '2026-11-02',
+  [2050, 1890, 2600, 2200, 1720, 2900, 2400],
+  { norm: null },
+);
+
+/** A week with no entries at all. */
+export const EMPTY = draftOf('2026-11-02', Array(7).fill(null));
+
+/** Last week, protein below and fat above the target's share by more than 20 % (2.3). */
+export const SKEWED = draftOf(
+  '2026-11-02',
+  [2050, 1890, 2600, 2200, 1720, 2900, 2400],
+  { ratios: [0.03, 0.05, 0.1] },
+);

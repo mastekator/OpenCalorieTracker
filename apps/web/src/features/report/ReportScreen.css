@@ -64,3 +64,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.report__cols,
+.report__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Desktop (OCT-153 §5): calendar and series on the left, the numbers on the right. */
+@media (min-width: 1024px) {
+  .report__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
