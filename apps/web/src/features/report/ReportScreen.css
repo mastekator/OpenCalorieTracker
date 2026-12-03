@@ -72,8 +72,10 @@
   gap: var(--space-4);
 }
 
-/* Desktop (OCT-153 §5): calendar and series on the left, the numbers on the right. */
+/* Desktop (OCT-153 §5): calendar and series on the left, the numbers on the right;
+   the head's actions line up with the right column (OCT-765). */
 @media (min-width: 1024px) {
+  .report__top,
   .report__cols {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

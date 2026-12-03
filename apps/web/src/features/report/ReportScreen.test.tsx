@@ -281,3 +281,56 @@ describe('weight card on a saved report (OCT-749)', () => {
     expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
   });
 });
+
+describe('desktop layout (OCT-765)', () => {
+  const desktop = (matches: boolean) =>
+    vi.stubGlobal(
+      'matchMedia',
+      () =>
+        ({
+          matches,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  const top = (el: Element) => el.closest('.report__top');
+
+  it('draft: Create report and the offline reason sit in the head, the dishes under the AI card', async () => {
+    desktop(true);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    const button = await screen.findByRole('button', { name: 'Create report' });
+    expect(top(button)).toBeTruthy();
+    expect(top(screen.getByText('Can’t create a review offline'))).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Create report' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByText('Dishes in the period').closest('.report__col'),
+    ).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it('saved: the share buttons sit in the head', async () => {
+    desktop(true);
+    gets = ['ready'];
+    await renderAt('/reports/7');
+    const download = await screen.findByRole('button', {
+      name: 'Download image',
+    });
+    expect(top(download)).toBeTruthy();
+    expect(top(screen.getByRole('heading', { level: 2, name: /Nov/ }))).toBe(
+      top(download),
+    );
+  });
+
+  it('phone: the actions follow the cards, the dishes stay in the numbers', async () => {
+    desktop(false);
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    const button = await screen.findByRole('button', { name: 'Create report' });
+    expect(top(button)).toBeNull();
+    expect(
+      screen.getByText('Dishes in the period').closest('.report__col'),
+    ).toBeNull();
+  });
+});

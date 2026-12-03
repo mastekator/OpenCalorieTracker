@@ -16,6 +16,7 @@ import {
 import { AiReportCard, ReportBar } from './AiReportCard';
 import { Button } from '../../ui/Button/Button';
 import { ReportDraftView, ReportSavedView } from './ReportScreen';
+import { ShareBar } from './ShareBar';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 function InScreen({ children }: { children: ReactNode }) {
@@ -115,6 +116,22 @@ export const WithAi: Story = {
 };
 export const WithAiDark: Story = { ...WithAi, globals: dark };
 export const WithAiDesktop: Story = { ...WithAi, globals: desktop };
+export const WithAiDesktopDark: Story = {
+  ...WithAi,
+  globals: { ...desktop, ...dark },
+};
+/** Desktop: the panel and its reason in the head (OCT-765). */
+export const WithAiDesktopOffline: Story = {
+  ...WithAiDesktop,
+  args: {
+    ...WithAi.args,
+    bar: (
+      <ReportBar reason="Can’t create a review offline">
+        <Button disabled>Create report</Button>
+      </ReportBar>
+    ),
+  },
+};
 
 /** October, slower than the plan, with a jump (2.8). */
 const OCT_WEIGHT = weightMonth(-0.2, lose(0.4), true);
@@ -168,6 +185,16 @@ export const Saved: StoryObj<typeof ReportSavedView> = {
       by: 'Text: Ollama, llama3.1 · 1 Nov',
       onRegenerate: fn(),
     },
+    bar: (
+      <ReportBar>
+        <ShareBar
+          data={OCT_WEIGHT.data}
+          review={SAVED.text}
+          title="October 2026"
+          mode="month"
+        />
+      </ReportBar>
+    ),
     onRegenerate: fn(),
     onOpenDay: fn(),
     onSetNorm: fn(),
