@@ -133,11 +133,15 @@ const fingerprintSql = (user: string, from: string, to: string) =>
 const ROW_SQL = `SELECT *, ${fingerprintSql('reports.user_id', 'reports.from_date', 'reports.to_date')} AS current_fingerprint FROM reports`;
 type CheckedRow = ReportRow & { current_fingerprint: string };
 
+/** A failed regeneration keeps the last text it replaced (OCT-769). */
+const FAIL_SET =
+  "status = CASE WHEN text IS NULL THEN 'failed' ELSE 'ready' END";
+
 /** Reports still pending at startup lost their call with the old process (ADR-0030 §3). */
 export const failPendingReports = (db: Database) =>
   db
     .prepare(
-      "UPDATE reports SET status = 'failed', error = 'ai_unavailable', updated_at = ? WHERE status = 'pending'",
+      `UPDATE reports SET ${FAIL_SET}, error = 'ai_unavailable', updated_at = ? WHERE status = 'pending'`,
     )
     .run(Date.now());
 
@@ -203,18 +207,17 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     id: number,
     userId: number,
     resolved: Awaited<ReturnType<typeof userAi>>,
-    data: ReportData,
+    {
+      data,
+      hash,
+      fingerprint,
+    }: Pick<ReturnType<typeof check>, 'data' | 'hash' | 'fingerprint'>,
     options: ReviewOptions,
   ) => {
     running.add(userId);
     const ctrl = new AbortController();
     controllers.set(id, ctrl);
     const run = async () => {
-      db.prepare('UPDATE reports SET provider = ?, model = ? WHERE id = ?').run(
-        resolved.settings.provider,
-        resolved.settings.model,
-        id,
-      );
       // Counted when the provider is asked, so a refused request costs nothing (AC-4.4).
       db.prepare(
         'INSERT INTO report_usage (user_id, date, count) VALUES (?, ?, 1) ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1',
@@ -224,19 +227,29 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         signal: ctrl.signal,
       });
     };
-    // A deleted report matches no row, so a late answer is dropped.
+    // A deleted or startup-failed report matches no row, so a late answer is dropped.
+    // The snapshot lands with the text: until then the old text stays next to its own figures.
     void run()
       .then(
         (text) =>
           db
             .prepare(
-              "UPDATE reports SET status = 'ready', text = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
+              "UPDATE reports SET status = 'ready', text = ?, data = ?, input_hash = ?, fingerprint = ?, stale = 0, provider = ?, model = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
             )
-            .run(JSON.stringify(text), Date.now(), id),
+            .run(
+              JSON.stringify(text),
+              JSON.stringify(data),
+              hash,
+              fingerprint,
+              resolved.settings.provider,
+              resolved.settings.model,
+              Date.now(),
+              id,
+            ),
         (err: unknown) =>
           db
             .prepare(
-              "UPDATE reports SET status = 'failed', error = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
+              `UPDATE reports SET ${FAIL_SET}, error = ?, updated_at = ? WHERE id = ? AND status = 'pending'`,
             )
             .run(
               err instanceof ApiError ? err.code : 'ai_unavailable',
@@ -279,7 +292,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         const resolved = await userAi(c, db, ai);
         ensureFree(userId);
         db.prepare(
-          "DELETE FROM reports WHERE user_id = ? AND status = 'failed'",
+          "DELETE FROM reports WHERE user_id = ? AND status = 'failed' AND text IS NULL",
         ).run(userId);
         const now = Date.now();
         const id = Number(
@@ -300,7 +313,13 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
               now,
             ).lastInsertRowid,
         );
-        generate(id, userId, resolved, data, { locale, useProfile, profile });
+        generate(
+          id,
+          userId,
+          resolved,
+          { data, hash, fingerprint },
+          { locale, useProfile, profile },
+        );
         return c.json({ id } satisfies ReportCreated, 202);
       },
     )
@@ -358,13 +377,19 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         const resolved = await userAi(c, db, ai);
         ensureFree(userId);
         db.prepare(
-          "UPDATE reports SET status = 'pending', error = NULL, text = NULL, data = ?, input_hash = ?, fingerprint = ?, stale = 0, provider = NULL, model = NULL, updated_at = ? WHERE id = ?",
-        ).run(JSON.stringify(data), hash, fingerprint, Date.now(), r.id);
-        generate(r.id, userId, resolved, data, {
-          locale: r.locale,
-          useProfile: r.use_profile === 1,
-          profile,
-        });
+          "UPDATE reports SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?",
+        ).run(Date.now(), r.id);
+        generate(
+          r.id,
+          userId,
+          resolved,
+          { data, hash, fingerprint },
+          {
+            locale: r.locale,
+            useProfile: r.use_profile === 1,
+            profile,
+          },
+        );
         return c.json({ id: r.id } satisfies ReportCreated, 202);
       },
     )
