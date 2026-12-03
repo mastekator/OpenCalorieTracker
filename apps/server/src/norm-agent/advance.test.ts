@@ -3,6 +3,7 @@ import {
   addDays,
   calculateNorm,
   nextField,
+  NO_DIET,
   type InterviewDraft,
   type InterviewTurn,
   type Profile,
@@ -23,10 +24,15 @@ const emptyProfile: Profile = {
   targetWeightKg: null,
   deadline: null,
 };
-const draftOf = (profile: Partial<Profile> = {}): InterviewDraft => ({
+// The diet question is covered by its own tests; elsewhere it is already asked.
+const draftOf = (
+  profile: Partial<Profile> = {},
+  dietAsked = true,
+): InterviewDraft => ({
   profile: { ...emptyProfile, ...profile },
   unknown: [],
   paceWarned: null,
+  dietAsked,
 });
 const adult: Partial<Profile> = {
   sex: 'male',
@@ -225,7 +231,13 @@ describe('advanceInterview', () => {
     expect(r.state).toBe('summary');
     expect(r.messages).toEqual([
       { kind: 'text', text: 'Next?' },
-      { kind: 'summary', draft: profile, norm: calculateNorm(profile, today) },
+      {
+        kind: 'summary',
+        draft: profile,
+        norm: calculateNorm(profile, today),
+        diet: NO_DIET,
+        medical: false,
+      },
     ]);
   });
 
@@ -289,4 +301,98 @@ describe('advanceInterview', () => {
       expect(nextField(r.draft)).toBe('birthDate');
     },
   );
+
+  describe('diet question (ADR-0029 §4)', () => {
+    const maintain = { ...adult, goal: 'maintain' as const };
+    const diet = (d: object) => ({
+      type: null,
+      avoid: null,
+      custom: null,
+      medical: null,
+      none: null,
+      ...d,
+    });
+
+    it('asks once after the norm fields, then shows the summary', () => {
+      const asked = advanceInterview(
+        draftOf(adult, false),
+        turn({ goal: 'maintain' }),
+        metric,
+      );
+      expect(asked.state).toBe('active');
+      expect(asked.messages).toEqual([
+        { kind: 'text', text: 'Next?' },
+        { kind: 'diet_question' },
+      ]);
+      expect(asked.draft.dietAsked).toBe(true);
+      // An answer without restrictions: none, and no second question.
+      const r = advanceInterview(asked.draft, turn({}), metric);
+      expect(r.state).toBe('summary');
+      expect(r.messages[1]).toMatchObject({ diet: NO_DIET, medical: false });
+    });
+
+    it('is not asked when restrictions are already saved', () => {
+      const saved = { type: 'vegan' as const, avoid: [], custom: null };
+      const r = advanceInterview(
+        { ...draftOf(adult, true), diet: saved },
+        turn({ goal: 'maintain' }),
+        metric,
+      );
+      expect(r.state).toBe('summary');
+      expect(r.messages[1]).toMatchObject({ diet: saved });
+    });
+
+    it('takes "no" as none and keeps an answer with restrictions', () => {
+      const asked = { ...draftOf(maintain, true), diet: NO_DIET };
+      const no = advanceInterview(
+        { ...asked, diet: { type: 'vegan', avoid: [], custom: null } },
+        turn({ diet: diet({ none: true }) }),
+        metric,
+      );
+      expect(no.messages[1]).toMatchObject({ diet: NO_DIET, medical: false });
+
+      const yes = advanceInterview(
+        asked,
+        turn({
+          diet: diet({
+            type: 'vegetarian',
+            avoid: ['gluten_free', 'lactose_free', 'gluten_free'],
+            custom: ' peanut allergy ',
+            medical: true,
+          }),
+        }),
+        metric,
+      );
+      expect(yes.messages[1]).toMatchObject({
+        diet: {
+          type: 'vegetarian',
+          avoid: ['lactose_free', 'gluten_free'],
+          custom: 'peanut allergy',
+        },
+        medical: true,
+      });
+      // Later parts add to the earlier answer; medical stays.
+      const more = advanceInterview(
+        yes.draft,
+        turn({ diet: diet({ avoid: ['halal'] }) }),
+        metric,
+      );
+      expect(more.draft.diet).toEqual({
+        type: 'vegetarian',
+        avoid: ['halal'],
+        custom: 'peanut allergy',
+      });
+      expect(more.draft.dietMedical).toBe(true);
+    });
+
+    it('drops a restriction answer that fails dietSchema', () => {
+      const r = advanceInterview(
+        draftOf(maintain, false),
+        turn({ diet: diet({ custom: 'x'.repeat(101) }) }),
+        metric,
+      );
+      expect(r.draft.diet).toBeUndefined();
+      expect(r.messages[1]).toEqual({ kind: 'diet_question' });
+    });
+  });
 });

@@ -3,8 +3,11 @@ import { lengthIn, orNull } from '../recognition.js';
 import { REQUIRED_FIELDS, type NormResult } from './calculate.js';
 import {
   activitySchema,
+  DIET_AVOIDS,
+  DIET_TYPES,
   goalSchema,
   sexSchema,
+  type Diet,
   type Profile,
 } from './schemas.js';
 
@@ -34,6 +37,18 @@ export const interviewTurnSchema = z
         goal: opt(goalSchema),
         targetWeight: opt(z.union([weightSchema, z.literal('unknown')])),
         deadline: opt(z.union([z.iso.date(), z.literal('unknown')])),
+        // Dietary restrictions (ADR-0029 §4): null parts are "not mentioned"; dietSchema checks the result.
+        diet: opt(
+          z
+            .object({
+              type: opt(z.enum(DIET_TYPES)),
+              avoid: opt(z.array(z.enum(DIET_AVOIDS))),
+              custom: opt(z.string()),
+              medical: opt(z.boolean()),
+              none: opt(z.boolean()),
+            })
+            .strict(),
+        ),
       })
       .strict(),
     reply: z.string().refine(lengthIn(1, 500)),
@@ -52,6 +67,12 @@ export interface InterviewDraft {
   unknown: ('targetWeightKg' | 'deadline')[];
   /** `${targetWeightKg}|${deadline}` already warned about (once per pair). */
   paceWarned: string | null;
+  /** Restrictions to apply with the profile; absent in drafts that predate them. */
+  diet?: Diet;
+  /** The diet question was asked or not needed (ADR-0029 §4). */
+  dietAsked?: boolean;
+  /** An allergy or illness was mentioned: the summary shows a note. */
+  dietMedical?: boolean;
 }
 
 export type InterviewState = 'active' | 'summary' | 'minor';
@@ -62,7 +83,8 @@ export type InterviewState = 'active' | 'summary' | 'minor';
  */
 export type AssistantMessage =
   | { kind: 'text'; text: string; ask?: InterviewField }
-  | { kind: 'opening'; known: Profile }
+  | { kind: 'opening'; known: Profile; diet?: Diet }
+  | { kind: 'diet_question' }
   | {
       kind: 'invalid';
       field: InterviewField;
@@ -88,6 +110,8 @@ export type AssistantMessage =
       kind: 'summary';
       draft: Profile;
       norm: Extract<NormResult, { status: 'ok' }>;
+      diet?: Diet;
+      medical?: boolean;
     }
   | { kind: 'edit' };
 
@@ -110,16 +134,22 @@ export interface AgentResponse {
   userTurns: number;
 }
 
-/** First missing field in question order; target and deadline only for lose/gain, "unknown" counts as answered. */
+/**
+ * First missing field in question order; target and deadline only for lose/gain, "unknown" counts as answered.
+ * The diet question comes last, once.
+ */
 export function nextField({
   profile: p,
   unknown,
-}: Pick<InterviewDraft, 'profile' | 'unknown'>): InterviewField | null {
+  dietAsked,
+}: Pick<InterviewDraft, 'profile' | 'unknown' | 'dietAsked'>):
+  InterviewField | 'diet' | null {
   const required = REQUIRED_FIELDS.find((k) => p[k] === null);
   if (required) return required;
-  if (p.goal === 'maintain') return null;
+  const diet = dietAsked ? null : 'diet';
+  if (p.goal === 'maintain') return diet;
   if (p.targetWeightKg === null)
-    return unknown.includes('targetWeightKg') ? null : 'targetWeightKg';
+    return unknown.includes('targetWeightKg') ? diet : 'targetWeightKg';
   if (p.deadline === null && !unknown.includes('deadline')) return 'deadline';
-  return null;
+  return diet;
 }

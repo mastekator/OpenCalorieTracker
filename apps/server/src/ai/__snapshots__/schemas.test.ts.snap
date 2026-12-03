@@ -231,6 +231,79 @@ exports[`model response schemas (OCT-437) > interview: no optional fields or len
             },
           ],
         },
+        "diet": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "avoid": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "enum": [
+                          "lactose_free",
+                          "gluten_free",
+                          "halal",
+                          "kosher",
+                        ],
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    {
+                      "type": "null",
+                    },
+                  ],
+                },
+                "custom": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "medical": {
+                  "type": [
+                    "boolean",
+                    "null",
+                  ],
+                },
+                "none": {
+                  "type": [
+                    "boolean",
+                    "null",
+                  ],
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "none",
+                        "pescatarian",
+                        "vegetarian",
+                        "vegan",
+                      ],
+                      "type": "string",
+                    },
+                    {
+                      "type": "null",
+                    },
+                  ],
+                },
+              },
+              "required": [
+                "type",
+                "avoid",
+                "custom",
+                "medical",
+                "none",
+              ],
+              "type": "object",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
         "goal": {
           "anyOf": [
             {
@@ -365,6 +438,7 @@ exports[`model response schemas (OCT-437) > interview: no optional fields or len
         "goal",
         "targetWeight",
         "deadline",
+        "diet",
       ],
       "type": "object",
     },

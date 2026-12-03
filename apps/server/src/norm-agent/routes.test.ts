@@ -1,6 +1,11 @@
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, type AgentResponse, type Profile } from '@oct/shared';
+import {
+  addDays,
+  NO_DIET,
+  type AgentResponse,
+  type Profile,
+} from '@oct/shared';
 import { serverToday } from '../profile/routes.js';
 import { aiSetup, apiError, reply } from '../test/ai.js';
 
@@ -24,9 +29,11 @@ const ALL = {
     weight: { value: 70, unit: 'kg' },
     activity: 'light',
     goal: 'maintain',
+    diet: { none: true },
   },
   reply: 'Thanks!',
 };
+const VEGAN = { type: 'vegan', avoid: ['halal'], custom: 'no peanuts' };
 const MANUAL = { kcal: 2000, proteinPct: 20, fatPct: 30, carbsPct: 50 };
 
 /** A model answering from `turns` (an Error is thrown); the last turn repeats. */
@@ -60,6 +67,7 @@ async function setup(model: MockLanguageModelV4 | null) {
       profile: Profile;
       manual: unknown;
       rev: number;
+      diet: unknown;
     };
   const count = (table: string) =>
     t.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
@@ -84,13 +92,35 @@ describe('GET /api/norm-agent', () => {
 
     const first = await t.json(t.call('GET', '/norm-agent'));
     expect(first).toEqual({
-      messages: [{ role: 'assistant', kind: 'opening', known: saved }],
-      draft: { profile: saved, unknown: [], paceWarned: null },
+      messages: [
+        { role: 'assistant', kind: 'opening', known: saved, diet: NO_DIET },
+      ],
+      draft: {
+        profile: saved,
+        unknown: [],
+        paceWarned: null,
+        diet: NO_DIET,
+        dietAsked: false,
+      },
       state: 'active',
       userTurns: 0,
     });
     expect(await t.json(t.call('GET', '/norm-agent'))).toEqual(first);
     expect(doGenerate).not.toHaveBeenCalled();
+  });
+
+  it('shows saved restrictions and does not ask about them (ADR-0029 §4)', async () => {
+    const t = await setup(null);
+    await t.call('PUT', '/profile', {
+      profile: EMPTY,
+      manual: null,
+      diet: VEGAN,
+    });
+    const r = await t.json(t.call('GET', '/norm-agent'));
+    expect(r.messages).toEqual([
+      { role: 'assistant', kind: 'opening', known: EMPTY, diet: VEGAN },
+    ]);
+    expect(r.draft).toMatchObject({ diet: VEGAN, dietAsked: true });
   });
 
   it('needs a session', async () => {
@@ -259,7 +289,12 @@ describe('summary, edit, apply', () => {
   });
 
   it('changes nothing when apply fails (AC-5.12)', async () => {
-    const t = await setup(scriptedModel(ALL).model);
+    const t = await setup(
+      scriptedModel({
+        ...ALL,
+        extracted: { ...ALL.extracted, diet: { type: 'vegetarian' } },
+      }).model,
+    );
     await t.call('PUT', '/profile', { profile: EMPTY, manual: MANUAL });
     const before = await t.profile();
     await t.call('GET', '/norm-agent');
@@ -272,6 +307,55 @@ describe('summary, edit, apply', () => {
     expect(await t.profile()).toEqual(before);
     expect(t.count('weighings')).toBe(0);
     expect((await t.json(t.call('GET', '/norm-agent'))).state).toBe('summary');
+  });
+
+  it('asks about restrictions and applies them with the profile', async () => {
+    const t = await setup(
+      scriptedModel(
+        { ...ALL, extracted: { ...ALL.extracted, diet: null } },
+        {
+          extracted: {
+            diet: { ...VEGAN, avoid: ['halal'], medical: true },
+          },
+          reply: 'Got it.',
+        },
+      ).model,
+    );
+    await t.call('PUT', '/profile', { profile: EMPTY, manual: null });
+    await t.call('GET', '/norm-agent');
+    const asked = await t.json(t.say('everything'));
+    expect(asked.state).toBe('active');
+    expect(asked.messages.at(-1)).toEqual({
+      role: 'assistant',
+      kind: 'diet_question',
+    });
+    const summary = await t.json(t.say('vegan, halal, no peanuts'));
+    expect(summary.messages.at(-1)).toMatchObject({
+      kind: 'summary',
+      diet: VEGAN,
+      medical: true,
+    });
+    expect((await t.profile()).diet).toEqual(NO_DIET);
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    const saved = await t.profile();
+    expect(saved.diet).toEqual(VEGAN);
+    expect(saved.profile.goal).toBe('maintain');
+  });
+
+  it('keeps saved restrictions when the draft predates them', async () => {
+    const t = await setup(scriptedModel(ALL).model);
+    await t.call('PUT', '/profile', {
+      profile: EMPTY,
+      manual: null,
+      diet: VEGAN,
+    });
+    await t.call('GET', '/norm-agent');
+    await t.say('everything');
+    t.db
+      .prepare("UPDATE agent_drafts SET draft = json_remove(draft, '$.diet')")
+      .run();
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    expect((await t.profile()).diet).toEqual(VEGAN);
   });
 
   it('rechecks a stale summary deadline on apply, unless it is the saved one', async () => {
@@ -335,7 +419,7 @@ describe('DELETE /api/norm-agent, ownership', () => {
     const other = await t.signIn('b@example.com');
     const theirs = await t.json(t.call('GET', '/norm-agent', undefined, other));
     expect(theirs.messages).toEqual([
-      { role: 'assistant', kind: 'opening', known: EMPTY },
+      { role: 'assistant', kind: 'opening', known: EMPTY, diet: NO_DIET },
     ]);
     expect(
       (await t.call('DELETE', '/norm-agent', undefined, other)).status,

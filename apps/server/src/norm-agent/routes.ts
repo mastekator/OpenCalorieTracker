@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Hono } from 'hono';
 import {
   agentMessageRequestSchema,
   birthDateError,
   deadlineError,
+  NO_DIET,
   profileSchema,
   type AgentResponse,
   type ChatMessage,
@@ -82,11 +84,14 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
       const userId = c.var.user.id;
       db.transaction(() => {
         // The draft starts from the saved profile; no model call (AC-5.2).
-        const { profile } = readProfile(db, userId);
+        const { profile, diet } = readProfile(db, userId);
+        // Saved restrictions are shown in the greeting instead of asked (ADR-0029 §4).
         const draft: InterviewDraft = {
           profile,
           unknown: [],
           paceWarned: null,
+          diet,
+          dietAsked: !isDeepStrictEqual(diet, NO_DIET),
         };
         const { changes } = db
           .prepare(
@@ -95,7 +100,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           .run(userId, JSON.stringify(draft), Date.now());
         if (changes)
           addMessages(userId, [
-            { role: 'assistant', kind: 'opening', known: profile },
+            { role: 'assistant', kind: 'opening', known: profile, diet },
           ]);
       })();
       return c.json(respond(userId, readMessages(userId)));
@@ -193,9 +198,8 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
       idle(userId);
       const row = readRow(userId);
       if (row?.state !== 'summary') throw new ApiError(409, 'agent_not_ready');
-      const parsed = profileSchema.safeParse(
-        (JSON.parse(row.draft) as InterviewDraft).profile,
-      );
+      const draft = JSON.parse(row.draft) as InterviewDraft;
+      const parsed = profileSchema.safeParse(draft.profile);
       if (!parsed.success) throw new ApiError(409, 'agent_not_ready');
       // The summary may be days old: recheck date rules on changed fields, as PUT /profile does.
       const p = parsed.data;
@@ -210,9 +214,10 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           deadlineError(p.deadline, today))
       )
         throw new ApiError(409, 'agent_not_ready');
-      // One transaction: the profile, the cleared manual norm and the closed dialog (AC-5.12, E-3.1).
+      // One transaction: the profile with its diet, the cleared manual norm and the closed dialog (AC-5.12, E-3.1).
+      // A draft without a diet predates it and keeps the saved one.
       db.transaction(() => {
-        saveProfile(db, userId, p, null, old.weightKg, today);
+        saveProfile(db, userId, p, null, old.weightKg, today, draft.diet);
         clear(userId);
       })();
       return c.json(readProfile(db, userId));

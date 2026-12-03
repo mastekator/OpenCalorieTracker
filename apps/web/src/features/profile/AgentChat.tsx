@@ -462,6 +462,9 @@ export function AgentChat({
         // An earlier summary stays readable but can't be acted on.
         return { node: last ? card : <div inert>{card}</div> };
       }
+      case 'diet_question':
+        // shortcut: rendered in OCT-704.
+        return { node: null };
       case 'edit':
         return { node: <AgentMessage>{t('chat.edit')}</AgentMessage> };
       case 'limit':
