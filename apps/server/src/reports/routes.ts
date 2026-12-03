@@ -43,6 +43,8 @@ interface ReportRow {
   error: ErrorCode | null;
   data: string;
   text: string | null;
+  provider: string | null;
+  model: string | null;
   locale: Locale;
   input_hash: string;
   created_at: number;
@@ -290,6 +292,8 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         error: r.error,
         data: JSON.parse(r.data) as ReportData,
         text: r.text === null ? null : JSON.parse(r.text),
+        provider: r.provider,
+        model: r.model,
         stale: isStale(db, userId, r),
       } satisfies ReportResponse);
     })

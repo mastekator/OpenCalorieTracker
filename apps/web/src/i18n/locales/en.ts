@@ -3018,6 +3018,36 @@ export const en = {
       body: '{dates} — no entries. That’s not 0 kcal: these days aren’t averaged.',
     },
     set_norm: 'Set a daily goal to compare against',
+    create: 'Create report',
+    created: 'Report · created {date}',
+    stale: 'Diary changed after the report',
+    cancel: 'Cancel',
+    retry: 'Try again',
+    offline: 'Can’t create a review offline',
+    ai: {
+      title: 'What happened and what to try',
+      lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
+      sent_data:
+        'Daily totals, names of frequent dishes and your weight trend are sent to the provider — no photos, name or email.',
+      use_profile: 'Use my profile (age, sex, height, weight and goal)',
+      generating: 'Writing the review…',
+      hint: 'Usually under a minute. You can leave — the report will appear in My reports.',
+      happened: 'What happened',
+      to_try: 'What to try',
+      low_intake:
+        'First, don’t cut calories further: on average you ate less than the safe minimum. Talk to a doctor before eating less.',
+      by: 'Text: {provider}, {model} · {date}',
+      regenerate: 'Create again',
+    },
+    error: {
+      title: 'Couldn’t get the review',
+      body: 'The provider didn’t respond. The numbers below are ready.',
+      busy: 'The provider is busy, try again in a minute',
+    },
+    no_ai: {
+      title: 'AI review isn’t available',
+      body: 'Reports work with an AI provider; the admin hasn’t set one up.',
+    },
     disclaimer: 'Not medical advice. Targets are approximate.',
   },
   week: {

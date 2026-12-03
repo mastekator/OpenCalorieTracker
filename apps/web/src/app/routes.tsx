@@ -13,7 +13,11 @@ import { useT } from '../i18n';
 import { ScreenBoundary } from './ErrorBoundary';
 import { NavBar } from '../ui/NavBar/NavBar';
 import { PasskeysScreen } from '../features/settings/PasskeysScreen';
-import { ReportScreen } from '../features/report/ReportScreen';
+import {
+  ReportScreen,
+  REPORTS_PATH,
+  SavedReportScreen,
+} from '../features/report/ReportScreen';
 import { REPORT_PATH } from '../features/report/period';
 import { AiProviderScreen } from '../features/settings/AiProviderScreen';
 import { AI_SETTINGS_PATH, AiScreen } from '../features/settings/AiScreen';
@@ -298,6 +302,18 @@ export function AppScreens() {
         >
           <ReportScreen />
         </Screen>
+      </Route>
+      <Route path={`${REPORTS_PATH}/:id`}>
+        {({ id }) => (
+          // shortcut: back to the week until «My reports» exists (OCT-712).
+          <Screen
+            wide
+            title={t('report.title')}
+            back={{ href: '/week', label: t('nav.week') }}
+          >
+            <SavedReportScreen key={id} id={Number(id)} />
+          </Screen>
+        )}
       </Route>
       <Route path="/weight">
         {/* No tab: back to where it was opened, Today or the profile (OCT-189 §3). */}
