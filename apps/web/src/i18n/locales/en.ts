@@ -3035,6 +3035,62 @@ export const en = {
       count: '{n} d',
       more: { one: '{count} more day', other: '{count} more days' },
     },
+    weight: {
+      title: 'Weight',
+      verdict: {
+        on_plan: 'on plan',
+        slower: 'slower than plan',
+        faster: 'faster than plan',
+        against: 'against plan',
+        steady: 'weight holds',
+      },
+      chart: {
+        one: 'Weight chart: {count} weigh-in, trend line and plan',
+        other: 'Weight chart: {count} weigh-ins, trend line and plan',
+      },
+      legend: {
+        points: 'weigh-ins',
+        trend: 'trend',
+        plan: 'plan',
+        jump: 'jump',
+      },
+      by_trend: 'By trend',
+      pace: 'Pace',
+      per_week: '{unit}/wk',
+      plan: 'plan {n}',
+      plan_hold: 'hold ±0.1',
+      hint: {
+        on_plan: '“On plan” means a pace of 75 to 125% of the plan.',
+        steady: '“Holds” means the trend within ±0.5 kg a month.',
+      },
+      set_goal: 'Set a goal to compare with the plan',
+      fast: 'More than 1% of your weight a week means losing muscle along with fat. Check that every meal is in the diary.',
+      diary:
+        'By calories we expected {expected}, by trend it’s {trend}: weight follows calories.',
+      diary_below: 'By calories we expected {expected}, by trend it’s {trend}.',
+      diary_missed:
+        'By calories we expected {expected}, by trend it’s {trend}: about {kcal} kcal a day aren’t in the diary.',
+      jump: '{diff} on {date} is most likely water and salt.',
+      jump_trend: 'The trend moved {n}.',
+      count: { one: '{count} weigh-in', other: '{count} weigh-ins' },
+      target: 'target {weight}, {goal}',
+      aim: 'goal: {goal}',
+      goal: {
+        lose: 'lose weight',
+        maintain: 'keep weight',
+        gain: 'gain weight',
+      },
+      foot: 'Daily weight jumps with water and salt, so we compare the trend.',
+      open: 'Open weight',
+      add: 'Log weight',
+      few: {
+        one: '{count} weigh-in: {list}',
+        other: '{count} weigh-ins: {list}',
+      },
+      few_note:
+        'Trend and verdict need 3 weigh-ins at least 7 days apart, first to last.',
+      none: 'No weigh-ins in this period, so there’s no telling whether the plan works.',
+    },
     meals: {
       title: 'By meal',
       note: 'daily average',
