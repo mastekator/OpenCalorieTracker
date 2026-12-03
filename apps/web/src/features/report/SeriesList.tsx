@@ -1,0 +1,72 @@
+import type { ReportData } from '@oct/shared';
+import { useT } from '../../i18n';
+import { DayMark } from './PeriodCalendar';
+import { capital, dateFormat, utc } from './format';
+import './SeriesList.css';
+
+const MAX_STREAKS = 3;
+
+type Props = Pick<ReportData, 'days' | 'streaks' | 'weekdays'>;
+
+/**
+ * Series under the calendar (OCT-153 §2.3, AC-2.11): weekdays off the norm, runs of days in one
+ * state and the days with no data, each with a day marker of its state.
+ */
+export function SeriesList({ days, streaks, weekdays }: Props) {
+  const { t, locale } = useT();
+  const weekday = dateFormat(locale, { weekday: 'long' });
+  const dayMonth = dateFormat(locale, { day: 'numeric', month: 'short' });
+  const range = (from: string, to: string) =>
+    dayMonth.formatRange(utc(from), utc(to));
+  const gaps = days.filter((d) => d.state === 'none').map((d) => d.date);
+  // The longest runs only, in date order: a month has many two-day ones.
+  const runs = [...streaks]
+    .sort((a, b) => b.days - a.days)
+    .slice(0, MAX_STREAKS)
+    .sort((a, b) => a.from.localeCompare(b.from));
+  // 2026-11-16 is a Monday: ISO weekday w is 2026-11-(15 + w).
+  const weekdayName = (w: number) =>
+    capital(weekday.format(utc(`2026-11-${15 + w}`)));
+
+  const items = [
+    ...weekdays.map((w) => ({
+      key: `w${w.weekday}${w.state}`,
+      state: w.state,
+      text: t(`report.series.weekday.${w.state}`, {
+        day: weekdayName(w.weekday),
+        k: w.k,
+        n: w.n,
+      }),
+    })),
+    ...runs.map((s) => ({
+      key: `s${s.from}`,
+      state: s.state,
+      text: t(`report.series.streak.${s.state}`, {
+        count: s.days,
+        range: range(s.from, s.to),
+      }),
+    })),
+    ...(gaps.length && gaps.length < days.length
+      ? [
+          {
+            key: 'none',
+            state: 'none' as const,
+            text: t('report.series.none', {
+              dates: gaps.map((d) => dayMonth.format(utc(d))).join(', '),
+            }),
+          },
+        ]
+      : []),
+  ];
+  if (!items.length) return null;
+  return (
+    <ul className="series" aria-label={t('report.series.label')}>
+      {items.map((item) => (
+        <li key={item.key}>
+          <DayMark state={item.state} />
+          <span>{item.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
