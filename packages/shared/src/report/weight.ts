@@ -4,7 +4,7 @@ import type { Macros } from '../norm/calculate.js';
 import type { Goal } from '../norm/schemas.js';
 import { weightJumps } from '../weight/jump.js';
 import type { Weighing } from '../weight/schemas.js';
-import { trendChange, weightTrend } from '../weight/trend.js';
+import { weightTrend } from '../weight/trend.js';
 
 /** The goal and `NormPace.kgPerWeek` (always positive); `kgPerWeek` is 0 for "maintain". */
 export interface ReportPlan {
@@ -46,6 +46,8 @@ export interface ReportWeight {
   // Absent in snapshots made before OCT-749: the card then shows the verdict without tiles.
   /** Trend at the start and end of the span; null when `few`. */
   startKg?: number | null;
+  /** Date of the weighing the span starts at (OCT-773); absent in older snapshots, read as `from`. */
+  startDate?: string | null;
   endKg?: number | null;
   /** Weighings from `from` to the last day. */
   count?: number;
@@ -56,6 +58,8 @@ export interface ReportWeight {
 }
 
 const KCAL_PER_KG = 7700;
+/** A base weighing older than this many days before `from` is dropped: the span starts in the period. */
+const BASE_MAX_AGE_DAYS = 7;
 const signOf = (plan: ReportPlan | null) =>
   plan?.goal === 'lose' ? -1 : plan?.goal === 'gain' ? 1 : 0;
 
@@ -87,12 +91,16 @@ export function weightOf(
     .filter((w) => w.date <= last)
     .toSorted((a, b) => a.date.localeCompare(b.date));
   if (!points.length) return null;
-  const base = Math.max(
-    points.findLastIndex((p) => p.date <= from),
-    0,
-  );
-  const span = daysBetween(points[base]!.date, points.at(-1)!.date);
-  const few = points.length - base < 3 || span < 7;
+  const before = points.findLastIndex((p) => p.date <= from);
+  const base =
+    before >= 0 && daysBetween(points[before]!.date, from) <= BASE_MAX_AGE_DAYS
+      ? before
+      : points.findIndex((p) => p.date >= from);
+  // No weighing in the period after a dropped base: few.
+  const few =
+    base < 0 ||
+    points.length - base < 3 ||
+    daysBetween(points[base]!.date, points.at(-1)!.date) < 7;
   const trend = weightTrend(points);
   const trendAt = new Map(points.map((p, i) => [p.date, trend?.[i] ?? null]));
   const jumps = weightJumps(points.filter((p) => p.date >= from)).map((j) => {
@@ -110,6 +118,7 @@ export function weightOf(
     return {
       ...extra,
       startKg: null,
+      startDate: null,
       endKg: null,
       few,
       change: null,
@@ -119,7 +128,10 @@ export function weightOf(
       diary: null,
       jumps,
     };
-  const change = trendChange(points, from)!;
+  const span = daysBetween(points[base]!.date, points.at(-1)!.date);
+  const endKg = trend!.at(-1)!;
+  const startKg = trend![base]!;
+  const change = endKg - startKg;
   const perWeek = (change / span) * 7;
   const verdict = plan && weightVerdict(perWeek, plan);
   const logged = days.filter((d) => d.meals > 0);
@@ -135,10 +147,10 @@ export function weightOf(
         over > 0.5 ? (over * KCAL_PER_KG) / logged.length : null,
     };
   }
-  const endKg = trend!.at(-1)!;
   return {
     ...extra,
-    startKg: endKg - change,
+    startKg,
+    startDate: points[base]!.date,
     endKg,
     few,
     change,

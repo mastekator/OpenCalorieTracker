@@ -119,4 +119,20 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(screen.queryByText('By trend')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Set goal' })).toBeNull();
   });
+
+  it('draws the plan line from the span start, from `from` in old snapshots (OCT-773)', async () => {
+    const { data, weighings } = weightMonth(-0.4, lose(0.4));
+    const planY = async (weight: typeof data.weight) => {
+      await card({ ...data, weight }, weighings);
+      const y = document.querySelector('.wchart__plan')!.getAttribute('y1');
+      cleanup();
+      return y;
+    };
+    const { startDate, ...old } = data.weight!;
+    void startDate;
+    const atFrom = await planY({ ...old, startDate: data.from });
+    expect(await planY(old)).toBe(atFrom);
+    // A start 7 days earlier: the plan is 0.4 kg lower by `from`.
+    expect(await planY({ ...old, startDate: '2026-09-24' })).not.toBe(atFrom);
+  });
 });

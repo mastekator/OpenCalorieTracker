@@ -112,6 +112,47 @@ describe('weightOf: card fields (OCT-749)', () => {
   });
 });
 
+describe('weightOf: the span start (OCT-773)', () => {
+  const lateDaily = series(-0.5 / 7, '2026-11-03');
+
+  it('drops a base weighing long before the period: start, pace and verdict from the period', () => {
+    const all = [{ date: '2026-08-01', weightKg: 90 }, ...lateDaily];
+    const w = run(all, lose(0.5));
+    const trend = weightTrend(all)!.slice(1);
+    expect(w.startDate).toBe('2026-11-03');
+    expect(w.startKg).toBeCloseTo(trend[0]!, 6);
+    expect(w.change).toBeCloseTo(w.endKg! - w.startKg!, 9);
+    expect(w.perWeek).toBeCloseTo(((trend.at(-1)! - trend[0]!) / 25) * 7, 6);
+    expect(w.verdict).not.toBeNull();
+  });
+
+  it('keeps a base weighing up to 7 days before the period', () => {
+    const w = run(
+      [{ date: '2026-10-25', weightKg: 80 }, ...lateDaily],
+      lose(0.5),
+    );
+    expect(w.startDate).toBe('2026-10-25');
+  });
+
+  it('is few when the old base is dropped and the period has no weighings', () => {
+    const w = run([{ date: '2026-08-01', weightKg: 80 }], lose(0.5));
+    expect(w).toMatchObject({ few: true, startKg: null, startDate: null });
+  });
+
+  it('is few when the old base is dropped and the period has 2 weighings', () => {
+    const w = run(
+      [
+        { date: '2026-08-01', weightKg: 80 },
+        { date: '2026-09-01', weightKg: 80 },
+        { date: '2026-11-05', weightKg: 79 },
+        { date: '2026-11-20', weightKg: 79 },
+      ],
+      lose(0.5),
+    );
+    expect(w.few).toBe(true);
+  });
+});
+
 describe('weightOf: few weighings (E-2.2)', () => {
   it('is null without a weighing up to the last day', () => {
     expect(run([{ date: '2026-11-29', weightKg: 80 }], null)).toBeNull();
@@ -147,14 +188,14 @@ describe('weightOf: few weighings (E-2.2)', () => {
   it('counts the last weighing before the period', () => {
     const w = run(
       [
-        { date: '2026-10-20', weightKg: 81 },
+        { date: '2026-10-27', weightKg: 81 },
         { date: '2026-11-10', weightKg: 80 },
         { date: '2026-11-20', weightKg: 79 },
       ],
       null,
     );
     expect(w.few).toBe(false);
-    expect(w.perWeek).toBeCloseTo((w.change! / 31) * 7);
+    expect(w.perWeek).toBeCloseTo((w.change! / 24) * 7);
   });
 
   it('ignores weighings after the last day and sorts the rest', () => {
