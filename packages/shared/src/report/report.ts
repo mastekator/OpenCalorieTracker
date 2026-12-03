@@ -1,0 +1,330 @@
+import { z } from 'zod';
+import { addDays } from '../dates.js';
+import {
+  sumDay,
+  summarize,
+  type DayTotals,
+  type Summary,
+} from '../diary/summarize.js';
+import { nameKey, type Meal, type MealItem, type MealType } from '../meals.js';
+import type { Macros, NormPace } from '../norm/calculate.js';
+import type { Weighing } from '../weight/schemas.js';
+
+/** What `buildReport` reads of a meal; no photos, no ids (ADR-0030 §1). */
+export type ReportMeal = Pick<
+  Meal,
+  | 'localDate'
+  | 'eatenAt'
+  | 'tzOffsetMin'
+  | 'mealType'
+  | 'kcal'
+  | 'proteinG'
+  | 'fatG'
+  | 'carbsG'
+> & { items: readonly Pick<MealItem, 'name' | 'grams' | 'kcal'>[] };
+
+export interface ReportInput {
+  from: string;
+  to: string;
+  today: string;
+  meals: readonly ReportMeal[];
+  /** Read by the weight block (OCT-718). */
+  weighings: readonly Weighing[];
+  norm: Macros | null;
+  /** Read by the weight block (OCT-718). */
+  plan: NormPace | null;
+  /** `profiles.updated_at` (ISO date or timestamp); null when the profile was never saved. */
+  profileUpdatedAt: string | null;
+}
+
+/** ±10 % of the norm (AC-2.10); `has` / `none` without a norm (E-2.1). */
+export type DayState = 'in' | 'above' | 'below' | 'none' | 'has';
+
+export interface ReportDay extends DayTotals {
+  state: DayState;
+}
+
+/** ≥ 2 days in a row in one state against the norm (AC-2.11). */
+export interface ReportStreak {
+  state: 'in' | 'above' | 'below';
+  from: string;
+  to: string;
+  days: number;
+}
+
+/** "Above the norm on 3 of 4 Saturdays" (AC-2.11); `weekday` is ISO, 1 = Monday. */
+export interface ReportWeekday {
+  weekday: number;
+  state: 'above' | 'below';
+  k: number;
+  n: number;
+}
+
+type MacroKey = 'proteinG' | 'fatG' | 'carbsG';
+type Shares = Record<MacroKey, number>;
+
+/** AC-2.3: average grams are `summary.average`; shares are of the macros' kcal (4/9/4). */
+export interface ReportMacros {
+  shares: Shares | null;
+  normShares: Shares | null;
+  /** Macros whose share is off the norm's by more than 20 %. */
+  skewed: MacroKey[];
+}
+
+export interface ReportDish {
+  /** The most frequent spelling. */
+  name: string;
+  times: number;
+  kcalPerServing: number;
+  totalKcal: number;
+  /** kcal per 100 g over the servings with grams; null when none has grams. */
+  density: number | null;
+  /** Days the dish was eaten, in order. */
+  days: string[];
+}
+
+export interface ReportDishes {
+  /** Top 10 by times. */
+  frequent: ReportDish[];
+  /** Most frequent with ≥ 3 times, ties by total kcal. */
+  favorite: ReportDish | null;
+  /** Top 3 by total kcal among dishes eaten ≥ 2 times. */
+  topKcal: ReportDish[];
+}
+
+/** AC-2.6: aggregates only, never the time of a single meal. */
+export interface ReportMealTimes {
+  /** Average kcal of a meal type per day it was logged; null when never logged. */
+  byType: Record<MealType, number | null>;
+  /** Local hour with the most kcal; null without meals. */
+  peakHour: number | null;
+  /** Meals at 00:00–03:59 local time. */
+  late: { meals: number; kcal: number };
+}
+
+export interface ReportData {
+  v: 1;
+  from: string;
+  to: string;
+  /** `from..min(to, today)` in order; days after `today` are left out. */
+  days: ReportDay[];
+  summary: Summary;
+  /** The current norm (AC-2.9). */
+  norm: Macros | null;
+  /** The profile changed inside the period: "Compared with the current norm". */
+  normChanged: boolean;
+  streaks: ReportStreak[];
+  weekdays: ReportWeekday[];
+  macros: ReportMacros;
+  dishes: ReportDishes;
+  mealTimes: ReportMealTimes;
+  /** The weight block arrives in OCT-718 as a nullable object; null stays valid for `v: 1`. */
+  weight: null;
+}
+
+const MACRO_KCAL: Shares = { proteinG: 4, fatG: 9, carbsG: 4 };
+const MACROS = Object.keys(MACRO_KCAL) as MacroKey[];
+const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+// Multiplied out, not divided, so the 10 % and 20 % edges compare exactly.
+const stateOf = (kcal: number, meals: number, norm: Macros | null): DayState =>
+  !meals
+    ? 'none'
+    : !norm
+      ? 'has'
+      : 10 * Math.abs(kcal - norm.kcal) <= norm.kcal
+        ? 'in'
+        : kcal > norm.kcal
+          ? 'above'
+          : 'below';
+
+const macroKcal = (m: Macros) =>
+  MACROS.reduce((s, k) => s + m[k] * MACRO_KCAL[k], 0);
+
+const sharesOf = (m: Macros): Shares | null => {
+  const total = macroKcal(m);
+  return total
+    ? {
+        proteinG: (m.proteinG * 4) / total,
+        fatG: (m.fatG * 9) / total,
+        carbsG: (m.carbsG * 4) / total,
+      }
+    : null;
+};
+
+function streaksOf(days: readonly ReportDay[]): ReportStreak[] {
+  const out: ReportStreak[] = [];
+  let start = 0;
+  for (let i = 1; i <= days.length; i++) {
+    const s = days[start]!.state;
+    if (i < days.length && days[i]!.state === s) continue;
+    if (i - start >= 2 && (s === 'in' || s === 'above' || s === 'below'))
+      out.push({
+        state: s,
+        from: days[start]!.date,
+        to: days[i - 1]!.date,
+        days: i - start,
+      });
+    start = i;
+  }
+  return out;
+}
+
+function weekdaysOf(days: readonly ReportDay[]): ReportWeekday[] {
+  const out: ReportWeekday[] = [];
+  for (let weekday = 1; weekday <= 7; weekday++) {
+    const same = days.filter(
+      (d) => (new Date(`${d.date}T00:00:00Z`).getUTCDay() || 7) === weekday,
+    );
+    for (const state of ['above', 'below'] as const) {
+      const k = same.filter((d) => d.state === state).length;
+      const n = same.length;
+      if (k >= 3 || (k === n && n >= 2)) out.push({ weekday, state, k, n });
+    }
+  }
+  return out;
+}
+
+function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
+  const groups = new Map<
+    string,
+    {
+      spellings: Map<string, number>;
+      times: number;
+      kcal: number;
+      gKcal: number;
+      grams: number;
+      days: Set<string>;
+    }
+  >();
+  for (const meal of meals)
+    for (const item of meal.items) {
+      const key = nameKey(item.name);
+      if (!key) continue;
+      let g = groups.get(key);
+      if (!g)
+        groups.set(
+          key,
+          (g = {
+            spellings: new Map(),
+            times: 0,
+            kcal: 0,
+            gKcal: 0,
+            grams: 0,
+            days: new Set(),
+          }),
+        );
+      const name = item.name.trim();
+      g.spellings.set(name, (g.spellings.get(name) ?? 0) + 1);
+      g.times++;
+      g.kcal += item.kcal;
+      g.days.add(meal.localDate);
+      if (item.grams) {
+        g.gKcal += item.kcal;
+        g.grams += item.grams;
+      }
+    }
+  const all: ReportDish[] = [...groups.values()].map((g) => ({
+    name: [...g.spellings].reduce((a, b) => (b[1] > a[1] ? b : a))[0],
+    times: g.times,
+    kcalPerServing: g.kcal / g.times,
+    totalKcal: g.kcal,
+    density: g.grams ? (g.gKcal / g.grams) * 100 : null,
+    days: [...g.days].sort(),
+  }));
+  const byTimes = all.toSorted(
+    (a, b) => b.times - a.times || b.totalKcal - a.totalKcal,
+  );
+  const repeated = byTimes.filter((d) => d.times >= 2);
+  // E-2.4: fewer than 2 repeated dishes — only "Frequent".
+  const enough = repeated.length >= 2;
+  return {
+    frequent: byTimes.slice(0, 10),
+    favorite: enough && byTimes[0]!.times >= 3 ? byTimes[0]! : null,
+    topKcal: enough
+      ? repeated.toSorted((a, b) => b.totalKcal - a.totalKcal).slice(0, 3)
+      : [],
+  };
+}
+
+function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
+  const byType = {} as Record<MealType, number | null>;
+  for (const type of MEAL_TYPES) {
+    const of = meals.filter((m) => m.mealType === type);
+    const days = new Set(of.map((m) => m.localDate)).size;
+    byType[type] = days ? sumDay(of).kcal / days : null;
+  }
+  const hours = Array<number>(24).fill(0);
+  const late = { meals: 0, kcal: 0 };
+  for (const m of meals) {
+    const hour = new Date(
+      Date.parse(m.eatenAt) + m.tzOffsetMin * 60_000,
+    ).getUTCHours();
+    hours[hour]! += m.kcal;
+    if (hour < 4) {
+      late.meals++;
+      late.kcal += m.kcal;
+    }
+  }
+  const peak = hours.indexOf(Math.max(...hours));
+  return { byType, peakHour: meals.length ? peak : null, late };
+}
+
+/** Every number of the period report, unrounded (ADR-0030 §1); the client's draft and the server's snapshot. */
+export function buildReport(input: ReportInput): ReportData {
+  const { from, to, today, norm } = input;
+  const last = to < today ? to : today;
+  const meals = input.meals.filter(
+    (m) => m.localDate >= from && m.localDate <= last,
+  );
+  const days: ReportDay[] = [];
+  for (let date = from; date <= last; date = addDays(date, 1)) {
+    const of = meals.filter((m) => m.localDate === date);
+    const total = sumDay(of);
+    days.push({
+      date,
+      ...total,
+      meals: of.length,
+      state: stateOf(total.kcal, of.length, norm),
+    });
+  }
+  const summary = summarize(days, norm, today);
+  const shares = summary.average && sharesOf(summary.average);
+  const normShares = norm && sharesOf(norm);
+  return {
+    v: 1,
+    from,
+    to,
+    days,
+    summary,
+    norm,
+    normChanged:
+      !!input.profileUpdatedAt && input.profileUpdatedAt.slice(0, 10) >= from,
+    streaks: streaksOf(days),
+    weekdays: weekdaysOf(days),
+    macros: {
+      shares,
+      normShares,
+      // |a/A − n/N| > 0.2 · n/N, multiplied out by A·N.
+      skewed:
+        shares && normShares
+          ? MACROS.filter((k) => {
+              const a = summary.average![k] * MACRO_KCAL[k] * macroKcal(norm!);
+              const n = norm![k] * MACRO_KCAL[k] * macroKcal(summary.average!);
+              return 5 * Math.abs(a - n) > n;
+            })
+          : [],
+    },
+    dishes: dishesOf(meals),
+    mealTimes: mealTimesOf(meals),
+    weight: null,
+  };
+}
+
+/** The model's text for a report (ADR-0030 §4); `weight` is separate so sharing can drop it. */
+export const reviewTextSchema = z.object({
+  happened: z.array(z.string().trim().min(1)).min(3).max(6),
+  weight: z.string().trim().min(1).nullable(),
+  toTry: z.array(z.string().trim().min(1)).min(2).max(5),
+});
+export type ReviewText = z.infer<typeof reviewTextSchema>;
