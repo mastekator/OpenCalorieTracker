@@ -81,3 +81,26 @@
     gap: var(--space-6);
   }
 }
+
+.report__head--saved {
+  gap: var(--space-1);
+}
+
+.report__kicker {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.report__period {
+  margin: 0;
+  font-size: var(--text-large-title-size);
+  line-height: var(--text-large-title-lh);
+  font-weight: var(--text-large-title-weight);
+}
+
+.report__head--saved .report__meta {
+  text-align: start;
+}

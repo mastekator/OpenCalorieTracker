@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { Route, Router, Switch } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+import type { ReportMeal, ReportResponse } from '@oct/shared';
+import { I18nProvider } from '../../i18n';
+import { renderLoaded } from '../../test-utils';
+import { WEEK } from './fixtures';
+import { POLL_MS, ReportScreen, SavedReportScreen } from './ReportScreen';
+
+const FROM = '2026-11-02';
+const TO = '2026-11-08';
+
+const meal = (localDate: string): ReportMeal => ({
+  localDate,
+  eatenAt: `${localDate}T12:00:00.000Z`,
+  tzOffsetMin: 0,
+  mealType: 'lunch',
+  kcal: 2000,
+  proteinG: 100,
+  fatG: 70,
+  carbsG: 220,
+  items: [{ name: 'Soup', grams: 400, kcal: 2000 }],
+});
+
+vi.mock('../diary/useToday', () => ({ useToday: () => '2026-11-16' }));
+vi.mock('../../data/DataContext', () => ({
+  usePeriod: () => [meal('2026-11-02'), meal('2026-11-03'), meal('2026-11-05')],
+  useWeighings: () => [],
+  useProfile: () => ({ profile: { goal: null } }),
+  useNorm: () => ({ kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 }),
+  useAiStatus: () => ({ status: undefined, loading: false, off: false }),
+}));
+
+const report = (status: ReportResponse['status']): ReportResponse => ({
+  id: 7,
+  from: FROM,
+  to: TO,
+  createdAt: Date.parse('2026-11-16T09:00:00Z'),
+  useProfile: true,
+  status,
+  error: null,
+  data: WEEK,
+  text:
+    status === 'ready'
+      ? { happened: ['a', 'b', 'c'], weight: null, toTry: ['d', 'e'] }
+      : null,
+  provider: status === 'ready' ? 'ollama' : null,
+  model: status === 'ready' ? 'llama3.1' : null,
+  stale: false,
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+let gets: ReportResponse['status'][];
+const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+  const method = init?.method ?? 'GET';
+  if (url === '/api/reports' && method === 'POST') return json({ id: 7 }, 202);
+  if (url === '/api/reports/7' && method === 'GET')
+    return json(report(gets.shift() ?? 'ready'));
+  if (url === '/api/reports/7' && method === 'DELETE')
+    return new Response(null, { status: 204 });
+  throw new Error(`unexpected ${method} ${url}`);
+});
+const calls = (method: string, url: string) =>
+  fetch.mock.calls.filter(
+    ([u, i]) => u === url && (i?.method ?? 'GET') === method,
+  );
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetch);
+  fetch.mockClear();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const renderAt = async (path: string) => {
+  const memory = memoryLocation({ path, record: true });
+  await renderLoaded(
+    <I18nProvider>
+      <Router hook={memory.hook} searchHook={memory.searchHook}>
+        <Switch>
+          <Route path="/report" component={ReportScreen} />
+          <Route path="/reports/:id">
+            {({ id }) => <SavedReportScreen id={Number(id)} />}
+          </Route>
+        </Switch>
+      </Router>
+    </I18nProvider>,
+  );
+  return memory;
+};
+
+describe('report generation (OCT-743)', () => {
+  it('Create report: POST, opens /reports/:id, polls until ready, then stops', async () => {
+    gets = ['pending', 'ready'];
+    const memory = await renderAt(`/report?from=${FROM}&to=${TO}`);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(
+      await screen.findByRole('switch', { name: /Use my profile/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create report' }),
+    );
+    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(memory.history!.at(-1)).toBe('/reports/7');
+    expect(
+      JSON.parse(calls('POST', '/api/reports')[0]![1]!.body as string),
+    ).toEqual({
+      from: FROM,
+      to: TO,
+      today: '2026-11-16',
+      useProfile: false,
+      locale: 'en',
+    });
+    expect(localStorage.getItem('oct.reportUseProfile')).toBe('0');
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    expect(await screen.findByText('What to try')).toBeTruthy();
+    expect(screen.getByText(/Text: ollama, llama3.1/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(calls('GET', '/api/reports/7')).toHaveLength(2);
+  });
+
+  it('Cancel sends DELETE and goes back to the draft; leaving stops the polling', async () => {
+    gets = ['pending', 'pending', 'pending'];
+    const memory = await renderAt('/reports/7');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(
+      await screen.findByRole('button', { name: 'Create report' }),
+    ).toBeTruthy();
+    expect(calls('DELETE', '/api/reports/7')).toHaveLength(1);
+    expect(memory.history!.at(-1)).toBe(`/report?from=${FROM}&to=${TO}`);
+    const polled = calls('GET', '/api/reports/7').length;
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(calls('GET', '/api/reports/7')).toHaveLength(polled);
+  });
+
+  it('offline: Create report is off with the reason above it', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    gets = [];
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    const button = await screen.findByRole('button', {
+      name: 'Create report',
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Can’t create a review offline')).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it('a server refusal shows errors.<code> and the limit keeps the button off', async () => {
+    fetch.mockImplementationOnce(async () =>
+      json({ error: { code: 'report_limit_reached' } }, 429),
+    );
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    const button = await screen.findByRole('button', {
+      name: 'Create report',
+    });
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(
+        'You’ve made 10 reports today. Try again tomorrow',
+      ),
+    ).toBeTruthy();
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+});

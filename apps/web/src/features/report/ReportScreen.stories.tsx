@@ -4,7 +4,9 @@ import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { draftOf, EMPTY, NO_NORM, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
-import { ReportDraftView } from './ReportScreen';
+import { AiReportCard, ReportBar } from './AiReportCard';
+import { Button } from '../../ui/Button/Button';
+import { ReportDraftView, ReportSavedView } from './ReportScreen';
 
 function InScreen({ children }: { children: ReactNode }) {
   const { t } = useT();
@@ -85,3 +87,97 @@ export const NoNormDark: Story = { ...NoNorm, globals: dark };
 /** A period with no entries: only «No data» and the disclaimer. */
 export const Empty: Story = { args: { data: EMPTY } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+
+/** 1.2 with the AI card and the bottom panel. */
+export const WithAi: Story = {
+  args: {
+    ai: (
+      <AiReportCard
+        state={{ kind: 'idle', useProfile: true, onUseProfile: fn() }}
+      />
+    ),
+    bar: (
+      <ReportBar>
+        <Button>Create report</Button>
+      </ReportBar>
+    ),
+  },
+};
+export const WithAiDark: Story = { ...WithAi, globals: dark };
+export const WithAiDesktop: Story = { ...WithAi, globals: desktop };
+
+const SAVED = {
+  id: 7,
+  from: '2026-10-01',
+  to: '2026-10-31',
+  createdAt: Date.parse('2026-11-01T09:00:00Z'),
+  useProfile: true,
+  status: 'ready' as const,
+  error: null,
+  data: OCTOBER,
+  text: {
+    happened: [
+      'You ate 2 181 kcal a day on average.',
+      'Saturdays were above the target.',
+      'Oatmeal came up 18 times.',
+    ],
+    weight: null,
+    toTry: ['Plan Saturday dinner ahead.', 'Add vegetables to the pasta.'],
+  },
+  provider: 'Ollama',
+  model: 'llama3.1',
+  stale: false,
+};
+
+/** 2.1: a saved report; 2.6: the diary changed since. */
+export const Saved: StoryObj<typeof ReportSavedView> = {
+  render: (args) => <ReportSavedView {...args} />,
+  args: {
+    report: SAVED,
+    today: '2026-11-16',
+    card: {
+      kind: 'done',
+      text: SAVED.text,
+      lowIntake: false,
+      by: 'Text: Ollama, llama3.1 · 1 Nov',
+      onRegenerate: fn(),
+    },
+    onRegenerate: fn(),
+    onOpenDay: fn(),
+    onSetNorm: fn(),
+  },
+};
+export const SavedDark: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  globals: dark,
+};
+export const SavedDesktop: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  globals: desktop,
+};
+export const SavedStale: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  args: { ...Saved.args, report: { ...SAVED, stale: true } },
+};
+export const SavedStaleDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedStale,
+  globals: dark,
+};
+/** 1.4 after «Create report»: being written, «Cancel» at the bottom. */
+export const SavedPending: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  args: {
+    ...Saved.args,
+    report: { ...SAVED, status: 'pending', text: null },
+    card: { kind: 'busy' },
+    bar: (
+      <ReportBar>
+        <Button variant="plain">Cancel</Button>
+      </ReportBar>
+    ),
+  },
+};
+export const SavedPendingDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedPending,
+  globals: dark,
+};

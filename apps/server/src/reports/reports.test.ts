@@ -137,9 +137,8 @@ describe('reports (ADR-0030 §2–3)', () => {
       useProfile: false,
       profile: expect.objectContaining({ sex: null }),
     });
-    expect(
-      t.db.prepare('SELECT provider, model FROM reports').get(),
-    ).toMatchObject({
+    // The report names who wrote the text (OCT-153 2.2).
+    expect(report).toMatchObject({
       provider: expect.any(String),
       model: expect.any(String),
     });

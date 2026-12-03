@@ -1,25 +1,43 @@
-import { useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { buildReport, calculateNorm, type ReportData } from '@oct/shared';
-import { Redirect, useLocation, useSearch } from 'wouter';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import {
+  buildReport,
+  calculateNorm,
+  REPORT_MIN_DAYS,
+  type ReportData,
+  type ReportResponse,
+} from '@oct/shared';
+import { Redirect, useLocation, useSearch } from 'wouter';
+import { ApiError, type ClientErrorCode } from '../../api/client';
+import {
+  createReport,
+  deleteReport,
+  getReport,
+  regenerateReport,
+} from '../../api/reports';
+import {
+  useAiStatus,
   useNorm,
   usePeriod,
   useProfile,
   useWeighings,
 } from '../../data/DataContext';
 import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
+import { Button } from '../../ui/Button/Button';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Delayed } from '../../ui/Skeleton/Skeleton';
 import { DayPager } from '../diary/DayPager';
 import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
 import { NormInvite } from '../diary/NormInvite';
+import { AiReportCard, ReportBar, type AiCardState } from './AiReportCard';
 import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
 import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
-import { dateFormat, utc } from './format';
+import { capital, dateFormat, utc } from './format';
 import {
   isReportPeriod,
   reportMode,
@@ -39,7 +57,45 @@ type ViewProps = {
   onPeriod: (from: string, to: string) => void;
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
+  /** The AI card and the bottom panel (OCT-743). */
+  ai?: ReactNode;
+  bar?: ReactNode;
 };
+
+type BodyProps = {
+  data: ReportData;
+  mode: ReportMode;
+  /** The calendar's last cell: the end of the week or month, or `to` of a custom period. */
+  end: string;
+  ai?: ReactNode;
+  onOpenDay: (date: string) => void;
+  onSetNorm: () => void;
+};
+
+/** Calendar, series, the AI card and the numbers: the same in the draft and the saved report. */
+function ReportBody({ data, mode, end, ai, onOpenDay, onSetNorm }: BodyProps) {
+  const { t } = useT();
+  return (
+    <div className="report__cols">
+      <div className="report__col">
+        {!data.norm && (
+          <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
+        )}
+        <section className="wcard" aria-label={t('report.calendar.label')}>
+          <PeriodCalendar
+            days={data.days}
+            end={end}
+            norm={data.norm && data.norm.kcal}
+            onOpenDay={onOpenDay}
+          />
+          <SeriesList {...data} />
+        </section>
+        {ai}
+      </div>
+      <ReportNumbers data={data} mode={mode} onOpenDay={onOpenDay} />
+    </div>
+  );
+}
 
 /** Report before it is sent (OCT-153 1.2): period choice, calendar and series from the local copy. */
 export function ReportDraftView({
@@ -50,6 +106,8 @@ export function ReportDraftView({
   onPeriod,
   onOpenDay,
   onSetNorm,
+  ai,
+  bar,
 }: ViewProps) {
   const { t, locale } = useT();
   const [picking, setPicking] = useState(false);
@@ -107,23 +165,17 @@ export function ReportDraftView({
         )}
       </div>
       {data ? (
-        <div className="report__cols">
-          <div className="report__col">
-            {!data.norm && (
-              <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
-            )}
-            <section className="wcard" aria-label={t('report.calendar.label')}>
-              <PeriodCalendar
-                days={data.days}
-                end={mode === 'custom' ? to : periodOf(mode, from).to}
-                norm={data.norm && data.norm.kcal}
-                onOpenDay={onOpenDay}
-              />
-              <SeriesList {...data} />
-            </section>
-          </div>
-          <ReportNumbers data={data} mode={mode} onOpenDay={onOpenDay} />
-        </div>
+        <>
+          <ReportBody
+            data={data}
+            mode={mode}
+            end={mode === 'custom' ? to : periodOf(mode, from).to}
+            ai={ai}
+            onOpenDay={onOpenDay}
+            onSetNorm={onSetNorm}
+          />
+          {bar}
+        </>
       ) : (
         <Delayed>
           <p role="status" className="report__loading">
@@ -168,7 +220,15 @@ function Draft({
   to: string;
   today: string;
 }) {
+  const { t, locale } = useT();
   const [, navigate] = useLocation();
+  const online = useOnline();
+  const { status } = useAiStatus();
+  const [useProfileOn, setUseProfile] = useState(
+    () => localStorage.getItem(USE_PROFILE_KEY) !== '0',
+  );
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<ClientErrorCode | null>(null);
   const meals = usePeriod(from, to);
   const weighings = useWeighings();
   const profile = useProfile();
@@ -201,13 +261,301 @@ function Draft({
       profileUpdatedAt: null,
     });
   }, [from, to, today, meals, weighings, profile, norm]);
+
+  const create = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      const { id } = await createReport({
+        from,
+        to,
+        today,
+        useProfile: useProfileOn,
+        locale,
+      });
+      navigate(`${REPORTS_PATH}/${id}`);
+    } catch (err) {
+      setError(codeOf(err));
+      setSending(false);
+    }
+  };
+  const unavailable =
+    status?.recognition === 'not_configured' || error === 'ai_not_configured';
+  const tooFew = !!data && data.summary.daysWithMeals < REPORT_MIN_DAYS;
+  const ai: AiCardState = unavailable
+    ? { kind: 'unavailable' }
+    : error === 'too_many_attempts'
+      ? { kind: 'error', busy: true }
+      : {
+          kind: 'idle',
+          useProfile: useProfileOn,
+          onUseProfile: (on) => {
+            setUseProfile(on);
+            localStorage.setItem(USE_PROFILE_KEY, on ? '1' : '0');
+          },
+        };
+  const reason = tooFew
+    ? t('errors.report_too_few_days')
+    : !online
+      ? t('report.offline')
+      : error && error !== 'too_many_attempts'
+        ? t(`errors.${error}`)
+        : null;
   return (
     <ReportDraftView
+      ai={<AiReportCard state={ai} />}
+      bar={
+        // No AI: nothing to create; «Share» comes with OCT-713.
+        !unavailable && (
+          <ReportBar reason={reason}>
+            <Button
+              onClick={() => void create()}
+              loading={sending}
+              disabled={tooFew || !online || error === 'report_limit_reached'}
+            >
+              {t('report.create')}
+            </Button>
+          </ReportBar>
+        )
+      }
       from={from}
       to={to}
       today={today}
       data={data}
       onPeriod={(f, t) => navigate(reportPath(f, t), { replace: true })}
+      onOpenDay={(date) => navigate(`/diary/${date}`)}
+      onSetNorm={() => navigate('/profile')}
+    />
+  );
+}
+
+export const REPORTS_PATH = '/reports';
+const USE_PROFILE_KEY = 'oct.reportUseProfile';
+/** How often an open report being written asks the server (ADR-0030 §3). */
+export const POLL_MS = 2000;
+
+const codeOf = (err: unknown): ClientErrorCode =>
+  err instanceof ApiError ? err.code : 'internal';
+
+/** «October 2026», or «20 Oct – 9 Nov 2026» for a week or a custom period. */
+function periodTitle(
+  from: string,
+  to: string,
+  mode: ReportMode,
+  locale: string,
+) {
+  if (mode === 'month')
+    return `${capital(dateFormat(locale, { month: 'long' }).format(utc(from)))} ${from.slice(0, 4)}`;
+  return dateFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).formatRange(utc(from), utc(to));
+}
+
+type SavedProps = {
+  report: ReportResponse;
+  today: string;
+  card: AiCardState;
+  bar?: ReactNode;
+  onRegenerate: () => void;
+  regenerateDisabled?: boolean;
+  onOpenDay: (date: string) => void;
+  onSetNorm: () => void;
+};
+
+/** A saved report (OCT-153 2.1–2.6): the snapshot's numbers and the AI text. */
+export function ReportSavedView({
+  report,
+  today,
+  card,
+  bar,
+  onRegenerate,
+  regenerateDisabled,
+  onOpenDay,
+  onSetNorm,
+}: SavedProps) {
+  const { t, locale } = useT();
+  const { from, to, data } = report;
+  const mode = reportMode(from, to, today);
+  const created = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+  }).format(report.createdAt);
+  return (
+    <div className="report">
+      {report.stale && report.status !== 'pending' && (
+        <Banner
+          tone="notice"
+          icon={<RefreshCw aria-hidden="true" />}
+          title={t('report.stale')}
+          actions={
+            <Button
+              variant="tonal"
+              small
+              onClick={onRegenerate}
+              disabled={regenerateDisabled}
+            >
+              {t('report.ai.regenerate')}
+            </Button>
+          }
+        />
+      )}
+      <div className="report__head report__head--saved">
+        <p className="report__kicker">
+          {t('report.created', { date: created })}
+        </p>
+        <h2 className="report__period">
+          {periodTitle(from, to, mode, locale)}
+        </h2>
+        <p className="report__meta">
+          {t('report.meta', {
+            count: data.days.length,
+            n: data.summary.daysWithMeals,
+          })}
+        </p>
+      </div>
+      <ReportBody
+        data={data}
+        mode={mode}
+        end={mode === 'custom' ? to : periodOf(mode, from).to}
+        ai={<AiReportCard state={card} />}
+        onOpenDay={onOpenDay}
+        onSetNorm={onSetNorm}
+      />
+      {bar}
+    </div>
+  );
+}
+
+/** `/reports/:id`: polls while the text is being written, stops on leaving and once ready or failed. */
+export function SavedReportScreen({ id }: { id: number }) {
+  const { t, locale } = useT();
+  const today = useToday();
+  const online = useOnline();
+  const [, navigate] = useLocation();
+  const [report, setReport] = useState<ReportResponse>();
+  const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
+  const [error, setError] = useState<ClientErrorCode | null>(null);
+  const [sending, setSending] = useState(false);
+  // Bumped after «Create again» to start polling anew.
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      getReport(id, ctrl.signal).then(
+        (r) => {
+          setReport(r);
+          setLoadError(null);
+          if (r.status === 'pending') timer = setTimeout(load, POLL_MS);
+        },
+        (err: unknown) => {
+          if (!ctrl.signal.aborted) setLoadError(codeOf(err));
+        },
+      );
+    void load();
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [id, round]);
+
+  if (!report)
+    return loadError ? (
+      <Banner tone="danger" title={t(`errors.${loadError}`)} />
+    ) : (
+      <Delayed>
+        <p role="status" className="report__loading">
+          {t('common.loading')}
+        </p>
+      </Delayed>
+    );
+
+  const regenerate = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      await regenerateReport(id, today);
+      setReport({ ...report, status: 'pending', stale: false });
+      setRound((r) => r + 1);
+    } catch (err) {
+      setError(codeOf(err));
+    } finally {
+      setSending(false);
+    }
+  };
+  const cancel = async () => {
+    setSending(true);
+    try {
+      await deleteReport(id);
+      navigate(reportPath(report.from, report.to), { replace: true });
+    } catch (err) {
+      setError(codeOf(err));
+      setSending(false);
+    }
+  };
+
+  const off = !online || sending;
+  const card: AiCardState =
+    error === 'ai_not_configured'
+      ? { kind: 'unavailable' }
+      : report.status === 'pending'
+        ? { kind: 'busy' }
+        : report.status === 'failed' || !report.text
+          ? { kind: 'error', busy: error === 'too_many_attempts' }
+          : {
+              kind: 'done',
+              text: report.text,
+              lowIntake: !!report.data.lowIntake,
+              by:
+                report.provider && report.model
+                  ? t('report.ai.by', {
+                      provider: report.provider,
+                      model: report.model,
+                      date: new Intl.DateTimeFormat(locale, {
+                        day: 'numeric',
+                        month: 'short',
+                      }).format(report.createdAt),
+                    })
+                  : null,
+              onRegenerate: () => void regenerate(),
+              regenerateDisabled: off,
+            };
+  const code =
+    card.kind === 'unavailable' || (card.kind === 'error' && card.busy)
+      ? null
+      : (error ?? loadError);
+  const reason = !online ? t('report.offline') : code && t(`errors.${code}`);
+  const bar =
+    card.kind === 'busy' ? (
+      <ReportBar reason={reason}>
+        <Button variant="plain" onClick={() => void cancel()} disabled={off}>
+          {t('report.cancel')}
+        </Button>
+      </ReportBar>
+    ) : card.kind === 'error' ? (
+      <ReportBar reason={reason}>
+        <Button
+          onClick={() => void regenerate()}
+          loading={sending}
+          disabled={!online || error === 'report_limit_reached'}
+        >
+          {t('report.retry')}
+        </Button>
+      </ReportBar>
+    ) : (
+      card.kind === 'done' && reason && <ReportBar reason={reason} />
+    );
+  return (
+    <ReportSavedView
+      report={report}
+      today={today}
+      card={card}
+      bar={bar}
+      onRegenerate={() => void regenerate()}
+      regenerateDisabled={off}
       onOpenDay={(date) => navigate(`/diary/${date}`)}
       onSetNorm={() => navigate('/profile')}
     />
