@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Profile } from '@oct/shared';
+import { NO_DIET, type Profile } from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
 import { setCookie, testApp } from '../test/app.js';
@@ -79,7 +79,12 @@ describe('GET/PUT /api/profile', () => {
     const { call, cookie } = await setup();
     const res = await call('GET', cookie);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ profile: EMPTY, manual: null, rev: 0 });
+    expect(await res.json()).toEqual({
+      profile: EMPTY,
+      manual: null,
+      diet: NO_DIET,
+      rev: 0,
+    });
   });
 
   it('is 401 without a session', async () => {
@@ -98,6 +103,7 @@ describe('GET/PUT /api/profile', () => {
     const body = {
       profile: { ...EMPTY, sex: 'male', weightKg },
       manual: null,
+      diet: NO_DIET,
       rev: syncRev(),
     };
     expect(await res.json()).toEqual(body);
@@ -115,6 +121,7 @@ describe('GET/PUT /api/profile', () => {
     expect(await (await call('GET', cookie)).json()).toEqual({
       profile: { ...EMPTY, weightKg: 71 },
       manual: null,
+      diet: NO_DIET,
       rev: syncRev(),
     });
     expect(db.prepare('SELECT COUNT(*) FROM profiles').pluck().get()).toBe(1);
@@ -232,8 +239,84 @@ describe('GET/PUT /api/profile', () => {
     expect(await (await call('GET', bob)).json()).toEqual({
       profile: EMPTY,
       manual: null,
+      diet: NO_DIET,
       rev: 0,
     });
+  });
+});
+
+describe('diet in /api/profile (ADR-0029 §1)', () => {
+  const VEGAN = { type: 'vegan', avoid: ['gluten_free'], custom: 'No nuts' };
+
+  it('a client without diet keeps the stored one (old client)', async () => {
+    const { call, cookie, put } = await setup();
+    await call('PUT', cookie, { profile: FULL, manual: null, diet: VEGAN });
+    const res = await put(FULL);
+    expect((await res.json()).diet).toEqual(VEGAN);
+    expect((await (await call('GET', cookie)).json()).diet).toEqual(VEGAN);
+  });
+
+  it('defaults to no diet when the first save has none', async () => {
+    const { put } = await setup();
+    expect((await (await put(FULL)).json()).diet).toEqual(NO_DIET);
+  });
+
+  it('a diet-only change bumps rev and keeps the norm', async () => {
+    const { call, cookie, put, db } = await setup();
+    const before = await (await put(FULL, MANUAL)).json();
+    const after = await (
+      await call('PUT', cookie, { profile: FULL, manual: MANUAL, diet: VEGAN })
+    ).json();
+    expect(after.rev).toBeGreaterThan(before.rev);
+    expect(after.manual).toEqual(before.manual);
+    expect(after.profile).toEqual(before.profile);
+    expect(after.diet).toEqual(VEGAN);
+    expect(db.prepare('SELECT kcal_override FROM profiles').pluck().get()).toBe(
+      MANUAL.kcal,
+    );
+  });
+
+  it('normalizes avoid and custom', async () => {
+    const { call, cookie } = await setup();
+    const diet = await (
+      await call('PUT', cookie, {
+        profile: EMPTY,
+        manual: null,
+        diet: {
+          type: 'vegetarian',
+          avoid: ['kosher', 'lactose_free', 'kosher'],
+          custom: '   ',
+        },
+      })
+    ).json();
+    expect(diet.diet).toEqual({
+      type: 'vegetarian',
+      avoid: ['lactose_free', 'kosher'],
+      custom: null,
+    });
+  });
+
+  it.each([
+    { ...NO_DIET, type: 'keto' },
+    { ...NO_DIET, avoid: ['sugar_free'] },
+    { ...NO_DIET, custom: 'x'.repeat(101) },
+  ])('rejects an invalid diet %#', async (diet) => {
+    const { call, cookie, syncRev } = await setup();
+    const rev = syncRev();
+    const res = await call('PUT', cookie, {
+      profile: EMPTY,
+      manual: null,
+      diet,
+    });
+    expect(res.status).toBe(400);
+    expect(syncRev()).toBe(rev);
+  });
+
+  it('deleting the user deletes the diet with the profile', async () => {
+    const { call, cookie, db } = await setup();
+    await call('PUT', cookie, { profile: FULL, manual: null, diet: VEGAN });
+    db.prepare("DELETE FROM users WHERE email = 'admin@example.com'").run();
+    expect(db.prepare('SELECT count(*) FROM profiles').pluck().get()).toBe(0);
   });
 });
 

@@ -96,10 +96,44 @@ export const targetWeightError = (p: Profile) => {
   return null;
 };
 
-/** `PUT /api/profile` body: full replacement of the profile and the manual norm. */
+export const DIET_TYPES = [
+  'none',
+  'pescatarian',
+  'vegetarian',
+  'vegan',
+] as const;
+export const DIET_AVOIDS = [
+  'lactose_free',
+  'gluten_free',
+  'halal',
+  'kosher',
+] as const;
+export const DIET_CUSTOM_MAX = 100;
+
+/** Dietary restrictions (ADR-0029 §1); `avoid` comes back deduplicated in list order. */
+export const dietSchema = z.object({
+  type: z.enum(DIET_TYPES),
+  avoid: z
+    .array(z.enum(DIET_AVOIDS))
+    .transform((a) => DIET_AVOIDS.filter((x) => a.includes(x))),
+  custom: z
+    .string()
+    .trim()
+    .max(DIET_CUSTOM_MAX)
+    .nullable()
+    .transform((s) => s || null),
+});
+export type Diet = z.infer<typeof dietSchema>;
+export const NO_DIET: Diet = { type: 'none', avoid: [], custom: null };
+
+/**
+ * `PUT /api/profile` body: full replacement of the profile and the manual norm.
+ * `diet` is optional so a client that predates it does not clear it.
+ */
 export const profileRequestSchema = z.object({
   profile: profileSchema,
   manual: manualNormSchema.nullable(),
+  diet: dietSchema.optional(),
 });
 export type ProfileRequest = z.infer<typeof profileRequestSchema>;
 

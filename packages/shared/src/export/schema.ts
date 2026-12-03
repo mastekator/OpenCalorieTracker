@@ -13,7 +13,11 @@ import {
   drinkKeySchema,
   waterGoalSchema,
 } from '../drinks/drinks.js';
-import { manualNormSchema, profileSchema } from '../norm/schemas.js';
+import {
+  dietSchema,
+  manualNormSchema,
+  profileSchema,
+} from '../norm/schemas.js';
 import { localeSchema, themeSchema } from '../settings.js';
 import { unitSchema, unitsSchema } from '../units.js';
 import { weighingSchema } from '../weight/schemas.js';
@@ -102,6 +106,8 @@ export const octExportSchema = z.object({
   period: z.object({ from: z.iso.date(), to: z.iso.date() }).nullable(),
   /** No email, as in the API. */
   profile: profileSchema,
+  /** Dietary restrictions; absent in files from before them. Import does not restore them. */
+  diet: dietSchema.optional(),
   /** The manual norm; a calculated one follows from the profile. */
   norm: manualNormSchema.nullable(),
   settings: z.object({

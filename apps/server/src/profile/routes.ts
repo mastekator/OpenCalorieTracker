@@ -37,7 +37,7 @@ export function profileRoutes({ db }: AppDeps) {
       validate('json', profileRequestSchema),
       (c) => {
         const userId = c.var.user.id;
-        const { profile: p, manual: m } = c.req.valid('json');
+        const { profile: p, manual: m, diet } = c.req.valid('json');
         const old = readProfile(db, userId).profile;
         const today = serverToday();
 
@@ -69,7 +69,7 @@ export function profileRoutes({ db }: AppDeps) {
         if (errors.length) throw new ApiError(400, 'validation_failed', errors);
 
         db.transaction(() =>
-          saveProfile(db, userId, p, m, old.weightKg, today),
+          saveProfile(db, userId, p, m, old.weightKg, today, diet),
         )();
         return c.json(readProfile(db, userId));
       },

@@ -177,7 +177,7 @@ export async function planExport(
       'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ? ORDER BY from_date',
     )
     .all(userId) as NonNullable<OctExport['waterGoals']>;
-  const { profile, manual } = readProfile(db, userId);
+  const { profile, manual, diet } = readProfile(db, userId);
   const settings = readSettings(db, userId);
 
   // Counted even without photos=1, so the screen can warn before the switch is on.
@@ -208,6 +208,7 @@ export async function planExport(
       app: appVersion,
       period,
       profile,
+      diet,
       norm: manual,
       settings: {
         locale: settings.locale,
