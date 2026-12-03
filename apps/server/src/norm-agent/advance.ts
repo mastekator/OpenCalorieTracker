@@ -9,6 +9,8 @@ import {
   deadlineError,
   dietSchema,
   NO_DIET,
+  DIET_CUSTOM_MAX,
+  type Diet,
   profileSchema,
   round1,
   targetWeightError,
@@ -96,7 +98,11 @@ export interface AdvanceResult {
 export function advanceInterview(
   draft: InterviewDraft,
   turn: InterviewTurn,
-  { units, today }: { units: Units; today: string },
+  {
+    units,
+    today,
+    savedDiet = NO_DIET,
+  }: { units: Units; today: string; savedDiet?: Diet },
 ): AdvanceResult {
   const e = turn.extracted;
   const p: Profile = { ...draft.profile };
@@ -189,14 +195,15 @@ export function advanceInterview(
   const next: InterviewDraft = { ...draft, profile: p, unknown };
   if (e.diet) {
     const d = e.diet;
-    const cur = draft.diet ?? NO_DIET;
+    // The draft holds only restrictions changed in this chat; the rest come from the profile as it is now.
+    const cur = draft.diet ?? savedDiet;
     // Null parts keep what was said before; a bad value drops the whole answer.
     const parsed = d.none
       ? { success: true as const, data: NO_DIET }
       : dietSchema.safeParse({
           type: d.type ?? cur.type,
           avoid: d.avoid ?? cur.avoid,
-          custom: d.custom ?? cur.custom,
+          custom: d.custom?.slice(0, DIET_CUSTOM_MAX) ?? cur.custom,
         });
     if (parsed.success) {
       next.diet = parsed.data;
@@ -258,7 +265,7 @@ export function advanceInterview(
         kind: 'summary',
         draft: p,
         norm,
-        diet: next.diet ?? NO_DIET,
+        diet: next.diet ?? savedDiet,
         medical: !!next.dietMedical,
       },
     ],

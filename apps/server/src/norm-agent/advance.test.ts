@@ -334,12 +334,29 @@ describe('advanceInterview', () => {
     it('is not asked when restrictions are already saved', () => {
       const saved = { type: 'vegan' as const, avoid: [], custom: null };
       const r = advanceInterview(
-        { ...draftOf(adult, true), diet: saved },
+        draftOf(adult, true),
         turn({ goal: 'maintain' }),
-        metric,
+        { ...metric, savedDiet: saved },
       );
       expect(r.state).toBe('summary');
       expect(r.messages[1]).toMatchObject({ diet: saved });
+      // Unchanged in the chat: apply keeps whatever the profile holds then.
+      expect(r.draft.diet).toBeUndefined();
+    });
+
+    it('adds a partial answer to the saved restrictions', () => {
+      const saved = {
+        type: 'vegan' as const,
+        avoid: ['halal' as const],
+        custom: 'no kiwi',
+      };
+      const r = advanceInterview(
+        draftOf(maintain, true),
+        turn({ diet: diet({ avoid: ['gluten_free'] }) }),
+        { ...metric, savedDiet: saved },
+      );
+      expect(r.draft.diet).toEqual({ ...saved, avoid: ['gluten_free'] });
+      expect(r.messages[1]).toMatchObject({ diet: r.draft.diet });
     });
 
     it('takes "no" as none and keeps an answer with restrictions', () => {
@@ -385,12 +402,37 @@ describe('advanceInterview', () => {
       expect(more.draft.dietMedical).toBe(true);
     });
 
+    it('cuts an over-long custom answer instead of dropping it', () => {
+      const r = advanceInterview(
+        draftOf(maintain, true),
+        turn({
+          diet: diet({
+            type: 'vegan',
+            avoid: ['halal'],
+            custom: 'x'.repeat(150),
+            medical: true,
+          }),
+        }),
+        metric,
+      );
+      expect(r.draft.diet).toEqual({
+        type: 'vegan',
+        avoid: ['halal'],
+        custom: 'x'.repeat(100),
+      });
+      expect(r.messages[1]).toMatchObject({
+        diet: r.draft.diet,
+        medical: true,
+      });
+    });
+
     it('drops a restriction answer that fails dietSchema', () => {
       const r = advanceInterview(
         draftOf(maintain, false),
-        turn({ diet: diet({ custom: 'x'.repeat(101) }) }),
+        turn({ diet: diet({ type: 'carnivore', medical: true }) }),
         metric,
       );
+      // Nothing for apply to write; the medical flag alone changes no profile.
       expect(r.draft.diet).toBeUndefined();
       expect(r.messages[1]).toEqual({ kind: 'diet_question' });
     });
