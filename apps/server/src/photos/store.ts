@@ -67,16 +67,11 @@ export const removePhoto = (
     }),
   );
 
-/** Re-encodes an uploaded image without metadata, stores it with a preview and returns its id. */
-export async function savePhoto(
-  dataDir: string,
-  userId: number,
-  bytes: Uint8Array,
-): Promise<string> {
-  let full: Buffer, preview: Buffer;
+/** Re-encodes an uploaded image in memory: upright, ≤ 1280 px, JPEG 80, no metadata (ADR-0025 §5). */
+export async function normalizeJpeg(bytes: Uint8Array): Promise<Buffer> {
   try {
     // sharp writes no metadata unless asked to, so EXIF/GPS is dropped here (AC-1.4).
-    full = await sharp(bytes, {
+    return await sharp(bytes, {
       failOn: 'error',
       limitInputPixels: MAX_INPUT_PIXELS,
     })
@@ -84,6 +79,20 @@ export async function savePhoto(
       .resize(1280, 1280, { fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 80 })
       .toBuffer();
+  } catch {
+    throw new ApiError(400, 'photo_invalid');
+  }
+}
+
+/** Re-encodes an uploaded image without metadata, stores it with a preview and returns its id. */
+export async function savePhoto(
+  dataDir: string,
+  userId: number,
+  bytes: Uint8Array,
+): Promise<string> {
+  const full = await normalizeJpeg(bytes);
+  let preview: Buffer;
+  try {
     preview = await sharp(full)
       .resize(320, 320, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 70 })

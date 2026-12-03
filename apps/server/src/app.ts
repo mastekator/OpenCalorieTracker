@@ -95,7 +95,9 @@ export function createApp(appDeps: AppDeps) {
   // First, so oversized anonymous bodies are cut before any DB work. Photo and import uploads have their own limits.
   app.use('/api/*', (c, next) =>
     c.req.method === 'POST' &&
-    (c.req.path === '/api/photos' || c.req.path === '/api/imports')
+    ['/api/photos', '/api/imports', '/api/ai/supplements/label'].includes(
+      c.req.path,
+    )
       ? next()
       : jsonLimit(c, next),
   );
