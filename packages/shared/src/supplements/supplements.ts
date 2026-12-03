@@ -157,6 +157,18 @@ const SERVING_UNITS: Record<string, SupplementUnit> = {
   ml: 'ml',
 };
 
+/** A unit word ("softgel", "IU", "µg") → a dose unit; null if not one. */
+export const unitOf = (word: string): SupplementUnit | null =>
+  SERVING_UNITS[word.toLowerCase()] ?? null;
+
+/** `POST /api/ai/supplements/label` answer (ADR-0025 §5): `label` — dose read from the label, `guess` — known product, check it. */
+export interface SupplementLabel {
+  result: 'label' | 'guess' | 'not_found';
+  name: string | null;
+  doseAmount: number | null;
+  doseUnit: SupplementUnit | null;
+}
+
 /** Serving text from a barcode database ("1 softgel", "2000 IU") → a dose; null if not understood. */
 export const parseServing = (
   text: string,
@@ -164,7 +176,7 @@ export const parseServing = (
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*([^\s\d.,()]+)/u.exec(text);
   if (!m) return null;
   const amount = Number(m[1]!.replace(',', '.'));
-  const unit = SERVING_UNITS[m[2]!.toLowerCase()];
+  const unit = unitOf(m[2]!);
   if (!unit || !(amount > 0) || amount > SUPPLEMENT_DOSE_MAX) return null;
   return { amount, unit };
 };

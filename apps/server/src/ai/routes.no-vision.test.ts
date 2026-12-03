@@ -29,4 +29,16 @@ it('learns no_vision from the first call and then refuses up front (AC-6.1)', as
   expect(await ingredients.json()).toEqual({
     error: { code: 'ai_no_vision', details: { aiSource: 'server' } },
   });
+  const label = await t.app.request(
+    `/api/ai/supplements/label?requestId=${crypto.randomUUID()}`,
+    {
+      method: 'POST',
+      headers: { cookie: t.cookie, origin: 'http://localhost:3000' },
+      body: new Uint8Array([0xff, 0xd8, 0xff]),
+    },
+  );
+  expect(label.status).toBe(409);
+  expect(await label.json()).toEqual({
+    error: { code: 'ai_no_vision', details: { aiSource: 'server' } },
+  });
 });

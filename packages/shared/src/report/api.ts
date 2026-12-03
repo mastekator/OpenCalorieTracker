@@ -1,0 +1,59 @@
+import { z } from 'zod';
+import type { ErrorCode } from '../index.js';
+import { LOCALES } from '../locales.js';
+import type { ReportData, ReviewText } from './report.js';
+
+/** Report requests a user may send to the provider per server day (ADR-0030 §3, AC-4.4). */
+export const REPORT_DAILY_LIMIT = 10;
+export const REPORT_MIN_DAYS = 3;
+export const REPORT_MAX_DAYS = 92;
+
+export const reportRequestSchema = z.object({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  today: z.iso.date(),
+  useProfile: z.boolean(),
+  locale: z.enum(LOCALES),
+});
+export type ReportRequest = z.infer<typeof reportRequestSchema>;
+
+export const reportRegenerateSchema = z.object({ today: z.iso.date() });
+export type ReportRegenerateRequest = z.infer<typeof reportRegenerateSchema>;
+
+export type ReportStatus = 'pending' | 'ready' | 'failed';
+
+/** POST /api/reports and /api/reports/:id/regenerate. */
+export interface ReportCreated {
+  id: number;
+}
+
+/** A row of GET /api/reports; failed reports are not listed. */
+export interface ReportListItem {
+  id: number;
+  from: string;
+  to: string;
+  createdAt: number;
+  /** Average kcal over the days with meals. */
+  averageKcal: number | null;
+  status: ReportStatus;
+  /** The diary of the period changed since the snapshot (AC-4.3). */
+  stale: boolean;
+}
+
+export interface ReportsResponse {
+  reports: ReportListItem[];
+}
+
+/** GET /api/reports/:id. */
+export interface ReportResponse {
+  id: number;
+  from: string;
+  to: string;
+  createdAt: number;
+  useProfile: boolean;
+  status: ReportStatus;
+  error: ErrorCode | null;
+  data: ReportData;
+  text: ReviewText | null;
+  stale: boolean;
+}

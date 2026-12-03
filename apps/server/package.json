@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "check-model": "tsx --conditions=development scripts/check-model.ts",
     "check-refine": "tsx --conditions=development scripts/check-refine.ts",
+    "check-report": "tsx --conditions=development scripts/check-report.ts",
     "live-contract": "tsx --conditions=development scripts/live-contract.ts",
     "build-foods": "tsx --conditions=development scripts/build-foods.ts"
   },

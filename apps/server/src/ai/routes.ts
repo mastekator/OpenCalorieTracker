@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
 import {
   AI_PROVIDERS,
   normalizeGtin,
@@ -25,7 +27,13 @@ import { offClient } from '../barcodes/off.js';
 import { readBarcodes } from '../barcodes/read.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
-import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
+import { MAX_PHOTO_BYTES } from '../photos/routes.js';
+import {
+  normalizeJpeg,
+  photoPath,
+  photoTaken,
+  removePhoto,
+} from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
 import { lighterRecipe } from './lighter.js';
@@ -37,6 +45,7 @@ import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
 import type { AiModel } from './model.js';
 import { readLabel, recognizeMeal } from './recognize.js';
 import { refineMeal, type Refined } from './refine.js';
+import { readSupplementLabel } from './supplementLabel.js';
 import {
   baseUrlHost,
   refineLimit,
@@ -53,12 +62,17 @@ export const RESULT_TTL_MS = 10 * 60_000;
 const SESSION_TTL_MS = 24 * 3600_000;
 
 /** AI status, photo recognition and refining (ADR-0007 "HTTP", ADR-0020 §5). State is per app instance. */
-export function aiRoutes({ config, db, ai, photoBarcodes, fetch }: RouteDeps) {
+export function aiRoutes({
+  config,
+  db,
+  ai,
+  photoBarcodes,
+  fetch,
+  running,
+}: RouteDeps) {
   const askOff = offClient(fetch);
   // Successful and in-flight AI calls by "userId:photoId" or "userId:refine:requestId"; failures are dropped at once.
   const results = new Map<string, Promise<unknown>>();
-  // Users with an AI call running now: one call per user at a time, recognize and refine alike.
-  const running = new Set<number>();
   // Refinements by "userId:sessionId" (ADR-0020 §6); `charged` keeps a retried requestId from counting twice.
   // shortcut: in memory, a restart resets the counts; fine per ADR-0020 §6.
   const sessions = new Map<
@@ -177,6 +191,31 @@ export function aiRoutes({ config, db, ai, photoBarcodes, fetch }: RouteDeps) {
           !resolved && ai.current()?.settings.provider === 'chatgpt',
       } satisfies AiStatus);
     })
+    .post(
+      '/ai/supplements/label',
+      requireUser,
+      // Raw bytes like POST /api/photos; kept in memory only, never written to disk (ADR-0025 §5).
+      bodyLimit({
+        maxSize: MAX_PHOTO_BYTES,
+        onError: () => {
+          throw new ApiError(413, 'photo_too_large');
+        },
+      }),
+      async (c) => {
+        const requestId = z.uuid().safeParse(c.req.query('requestId'));
+        if (!requestId.success) throw new ApiError(400, 'validation_failed');
+        const { model } = await userAi(c, db, ai);
+        if (recognitionStatus(model) === 'no_vision')
+          throw new ApiError(409, 'ai_no_vision');
+        const user = c.var.user;
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        return c.json(
+          await once(`${user.id}:label:${requestId.data}`, user.id, async () =>
+            readSupplementLabel(model, await normalizeJpeg(bytes)),
+          ),
+        );
+      },
+    )
     .post('/photos/:id/recognize', requireUser, async (c) => {
       // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
       const { model } = await userAi(c, db, ai);

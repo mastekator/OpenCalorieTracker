@@ -3,6 +3,7 @@ import { sumDay } from '../diary/summarize.js';
 import type { MealType } from '../meals.js';
 import {
   buildReport,
+  isLowIntake,
   reviewTextSchema,
   type ReportInput,
   type ReportMeal,
@@ -331,4 +332,20 @@ describe('reviewTextSchema', () => {
     expect(ok(3, 6)).toBe(false);
     expect(ok(3, 2, '')).toBe(false);
   });
+});
+
+describe('isLowIntake (AC-3.5)', () => {
+  const avg = (kcal: number) => ({ ...NORM, kcal });
+  it.each([
+    ['female', 1199, true],
+    ['female', 1200, false],
+    ['male', 1499, true],
+    ['male', 1500, false],
+    [null, 1499, true],
+    [null, 1500, false],
+  ] as const)('%s, %d kcal: %s', (sex, kcal, low) =>
+    expect(isLowIntake(avg(kcal), sex)).toBe(low),
+  );
+  it('no days with meals is not low', () =>
+    expect(isLowIntake(null, 'female')).toBe(false));
 });

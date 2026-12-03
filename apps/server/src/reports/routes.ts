@@ -1,0 +1,330 @@
+import { createHash } from 'node:crypto';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  addDays,
+  buildReport,
+  calculateNorm,
+  daysBetween,
+  effectiveNorm,
+  isLowIntake,
+  REPORT_DAILY_LIMIT,
+  REPORT_MAX_DAYS,
+  REPORT_MIN_DAYS,
+  reportRegenerateSchema,
+  reportRequestSchema,
+  type ErrorCode,
+  type Locale,
+  type ReportCreated,
+  type ReportData,
+  type ReportInput,
+  type ReportListItem,
+  type ReportResponse,
+  type ReportStatus,
+  type Weighing,
+} from '@oct/shared';
+import type { Database } from 'better-sqlite3';
+import type { RouteDeps } from '../app.js';
+import { userAi } from '../ai/consents.js';
+import { periodReview, type ReviewOptions } from '../ai/report.js';
+import { requireUser, type AuthEnv } from '../auth/session.js';
+import { ApiError } from '../http/errors.js';
+import { validate } from '../http/validate.js';
+import { readMeals } from '../meals/read.js';
+import { readProfile } from '../profile/norm.js';
+import { serverToday } from '../profile/routes.js';
+
+interface ReportRow {
+  id: number;
+  from_date: string;
+  to_date: string;
+  use_profile: number;
+  status: ReportStatus;
+  error: ErrorCode | null;
+  data: string;
+  text: string | null;
+  locale: Locale;
+  input_hash: string;
+  created_at: number;
+}
+
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+/** What buildReport reads from the database, and the hash of the part that decides "the diary changed". */
+export function reportInput(
+  db: Database,
+  userId: number,
+  from: string,
+  to: string,
+  today: string,
+) {
+  // Only the fields buildReport reads, in a fixed key order, so the hash is canonical.
+  const meals = readMeals(db, userId, from, to).map((m) => ({
+    localDate: m.localDate,
+    eatenAt: m.eatenAt,
+    tzOffsetMin: m.tzOffsetMin,
+    mealType: m.mealType,
+    kcal: m.kcal,
+    proteinG: m.proteinG,
+    fatG: m.fatG,
+    carbsG: m.carbsG,
+    items: m.items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal })),
+  }));
+  const weighings = db
+    .prepare(
+      'SELECT date, weight_kg AS weightKg FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+    )
+    .all(userId) as Weighing[];
+  const { profile, manual } = readProfile(db, userId);
+  const n = effectiveNorm(profile, manual, today);
+  const norm = n && {
+    kcal: n.kcal,
+    proteinG: n.proteinG,
+    fatG: n.fatG,
+    carbsG: n.carbsG,
+  };
+  const calculated = calculateNorm(profile, today);
+  const plan = profile.goal && {
+    goal: profile.goal,
+    kgPerWeek:
+      calculated.status === 'ok' ? (calculated.pace?.kgPerWeek ?? 0) : 0,
+  };
+  const updatedAt = db
+    .prepare('SELECT updated_at FROM profiles WHERE user_id = ?')
+    .pluck()
+    .get(userId) as number | undefined;
+  const input: ReportInput = {
+    from,
+    to,
+    today,
+    meals,
+    weighings,
+    norm,
+    plan,
+    profileUpdatedAt:
+      updatedAt === undefined ? null : new Date(updatedAt).toISOString(),
+  };
+  // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
+  // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).
+  const hash = createHash('sha256')
+    .update(
+      JSON.stringify({
+        meals,
+        weighings: weighings.filter((w) => w.date <= to),
+      }),
+    )
+    .digest('hex');
+  return { input, hash, profile };
+}
+
+// shortcut: the hash is recomputed on every read (up to 92 days per report); store the period's max rev if "My reports" gets slow.
+const isStale = (db: Database, userId: number, row: ReportRow) =>
+  reportInput(db, userId, row.from_date, row.to_date, serverToday()).hash !==
+  row.input_hash;
+
+/** Reports still pending at startup lost their call with the old process (ADR-0030 §3). */
+export const failPendingReports = (db: Database) =>
+  db
+    .prepare(
+      "UPDATE reports SET status = 'failed', error = 'ai_unavailable', updated_at = ? WHERE status = 'pending'",
+    )
+    .run(Date.now());
+
+/** The user's period reports (ADR-0030 §2–3); never in sync, never shown to the admin. */
+export function reportRoutes({ db, ai, running }: RouteDeps) {
+  const usedToday = (userId: number) =>
+    (db
+      .prepare('SELECT count FROM report_usage WHERE user_id = ? AND date = ?')
+      .pluck()
+      .get(userId, serverToday()) as number | undefined) ?? 0;
+
+  /** The checks of ADR-0030 §3 in their order; the snapshot to store on success. */
+  const check = (userId: number, from: string, to: string, today: string) => {
+    const length = daysBetween(from, to) + 1;
+    const server = serverToday();
+    if (
+      length < REPORT_MIN_DAYS ||
+      length > REPORT_MAX_DAYS ||
+      to > today ||
+      // The device day may differ from the server's by the time zone, not more.
+      today < addDays(server, -1) ||
+      today > addDays(server, 1)
+    )
+      throw new ApiError(422, 'invalid_period');
+    const { input, hash, profile } = reportInput(db, userId, from, to, today);
+    const data = buildReport(input);
+    if (data.summary.daysWithMeals < REPORT_MIN_DAYS)
+      throw new ApiError(422, 'report_too_few_days');
+    // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
+    data.lowIntake = isLowIntake(data.summary.average, profile.sex);
+    return { data, hash, profile };
+  };
+
+  const ensureFree = (userId: number) => {
+    if (running.has(userId))
+      throw new ApiError(429, 'too_many_attempts', { retryAfterSec: 5 });
+    if (usedToday(userId) >= REPORT_DAILY_LIMIT)
+      throw new ApiError(429, 'report_limit_reached');
+  };
+
+  /** Not bound to the request (ADR-0007): the client polls GET /:id. Takes `running`, which the caller checked. */
+  const generate = (
+    id: number,
+    userId: number,
+    resolved: Awaited<ReturnType<typeof userAi>>,
+    data: ReportData,
+    options: ReviewOptions,
+  ) => {
+    running.add(userId);
+    const run = async () => {
+      db.prepare('UPDATE reports SET provider = ?, model = ? WHERE id = ?').run(
+        resolved.settings.provider,
+        resolved.settings.model,
+        id,
+      );
+      // Counted when the provider is asked, so a refused request costs nothing (AC-4.4).
+      db.prepare(
+        'INSERT INTO report_usage (user_id, date, count) VALUES (?, ?, 1) ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1',
+      ).run(userId, serverToday());
+      return periodReview(resolved.model, data, options);
+    };
+    // A deleted report matches no row, so a late answer is dropped.
+    void run()
+      .then(
+        (text) =>
+          db
+            .prepare(
+              "UPDATE reports SET status = 'ready', text = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
+            )
+            .run(JSON.stringify(text), Date.now(), id),
+        (err: unknown) =>
+          db
+            .prepare(
+              "UPDATE reports SET status = 'failed', error = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
+            )
+            .run(
+              err instanceof ApiError ? err.code : 'ai_unavailable',
+              Date.now(),
+              id,
+            ),
+      )
+      .catch((err: unknown) =>
+        console.error(`[reports] ${(err as Error).message}`),
+      )
+      .finally(() => running.delete(userId));
+  };
+
+  const ownRow = (id: number, userId: number) => {
+    const row = db
+      .prepare('SELECT * FROM reports WHERE id = ? AND user_id = ?')
+      .get(id, userId) as ReportRow | undefined;
+    if (!row) throw new ApiError(404, 'not_found');
+    return row;
+  };
+
+  return new Hono<AuthEnv>()
+    .post(
+      '/reports',
+      requireUser,
+      validate('json', reportRequestSchema),
+      async (c) => {
+        const userId = c.var.user.id;
+        const { from, to, today, useProfile, locale } = c.req.valid('json');
+        const { data, hash, profile } = check(userId, from, to, today);
+        const resolved = await userAi(c, db, ai);
+        ensureFree(userId);
+        db.prepare(
+          "DELETE FROM reports WHERE user_id = ? AND status = 'failed'",
+        ).run(userId);
+        const now = Date.now();
+        const id = Number(
+          db
+            .prepare(
+              "INSERT INTO reports (user_id, from_date, to_date, use_profile, status, data, locale, input_hash, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
+            )
+            .run(
+              userId,
+              from,
+              to,
+              useProfile ? 1 : 0,
+              JSON.stringify(data),
+              locale,
+              hash,
+              now,
+              now,
+            ).lastInsertRowid,
+        );
+        generate(id, userId, resolved, data, { locale, useProfile, profile });
+        return c.json({ id } satisfies ReportCreated, 202);
+      },
+    )
+    .get('/reports', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const rows = db
+        .prepare(
+          "SELECT * FROM reports WHERE user_id = ? AND status != 'failed' ORDER BY created_at DESC, id DESC",
+        )
+        .all(userId) as ReportRow[];
+      const reports = rows.map((r): ReportListItem => ({
+        id: r.id,
+        from: r.from_date,
+        to: r.to_date,
+        createdAt: r.created_at,
+        averageKcal:
+          (JSON.parse(r.data) as ReportData).summary.average?.kcal ?? null,
+        status: r.status,
+        stale: isStale(db, userId, r),
+      }));
+      return c.json({ reports });
+    })
+    .get('/reports/:id', requireUser, validate('param', idParam), (c) => {
+      const userId = c.var.user.id;
+      const r = ownRow(c.req.valid('param').id, userId);
+      return c.json({
+        id: r.id,
+        from: r.from_date,
+        to: r.to_date,
+        createdAt: r.created_at,
+        useProfile: r.use_profile === 1,
+        status: r.status,
+        error: r.error,
+        data: JSON.parse(r.data) as ReportData,
+        text: r.text === null ? null : JSON.parse(r.text),
+        stale: isStale(db, userId, r),
+      } satisfies ReportResponse);
+    })
+    .post(
+      '/reports/:id/regenerate',
+      requireUser,
+      validate('param', idParam),
+      validate('json', reportRegenerateSchema),
+      async (c) => {
+        const userId = c.var.user.id;
+        const r = ownRow(c.req.valid('param').id, userId);
+        const { data, hash, profile } = check(
+          userId,
+          r.from_date,
+          r.to_date,
+          c.req.valid('json').today,
+        );
+        const resolved = await userAi(c, db, ai);
+        ensureFree(userId);
+        db.prepare(
+          "UPDATE reports SET status = 'pending', error = NULL, text = NULL, data = ?, input_hash = ?, provider = NULL, model = NULL, updated_at = ? WHERE id = ?",
+        ).run(JSON.stringify(data), hash, Date.now(), r.id);
+        generate(r.id, userId, resolved, data, {
+          locale: r.locale,
+          useProfile: r.use_profile === 1,
+          profile,
+        });
+        return c.json({ id: r.id } satisfies ReportCreated, 202);
+      },
+    )
+    .delete('/reports/:id', requireUser, validate('param', idParam), (c) => {
+      db.prepare('DELETE FROM reports WHERE id = ? AND user_id = ?').run(
+        c.req.valid('param').id,
+        c.var.user.id,
+      );
+      return c.body(null, 204);
+    });
+}
