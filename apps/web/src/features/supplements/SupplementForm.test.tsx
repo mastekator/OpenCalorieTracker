@@ -12,7 +12,11 @@ import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { SupplementForm } from './SupplementForm';
+import {
+  fillEmpty,
+  SupplementForm,
+  type SupplementDraft,
+} from './SupplementForm';
 
 const USER = { id: 7 } as MeResponse;
 
@@ -67,7 +71,11 @@ function Count() {
   return list ? <p>{`count ${list.length}`}</p> : null;
 }
 
-async function renderForm(supplement?: Supplement, seed: Supplement[] = []) {
+async function renderForm(
+  supplement?: Supplement,
+  seed: Supplement[] = [],
+  draft?: SupplementDraft,
+) {
   const db = await openUserDb(USER.id);
   for (const s of seed) await db.put('supplements', s);
   db.close();
@@ -77,7 +85,11 @@ async function renderForm(supplement?: Supplement, seed: Supplement[] = []) {
       <ToastProvider>
         <DataProvider user={USER}>
           <Count />
-          <SupplementForm supplement={supplement} onClose={onClose} />
+          <SupplementForm
+            supplement={supplement}
+            draft={draft}
+            onClose={onClose}
+          />
         </DataProvider>
       </ToastProvider>
     </I18nProvider>,
@@ -217,5 +229,93 @@ describe('SupplementForm (OCT-144 2.3–2.7)', () => {
       'disabled',
       true,
     );
+  });
+});
+
+describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
+  it('fills only empty fields, the dose as a pair', () => {
+    const d: SupplementDraft = {
+      mode: 'label',
+      name: 'Vitamin D3',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    };
+    expect(fillEmpty({ name: '', amount: null, unit: null }, d)).toEqual({
+      name: 'Vitamin D3',
+      amount: 2000,
+      unit: 'iu',
+    });
+    expect(fillEmpty({ name: 'Mine', amount: 1, unit: null }, d)).toEqual({
+      name: 'Mine',
+      amount: 1,
+      unit: null,
+    });
+    expect(fillEmpty({ name: ' ', amount: null, unit: 'mg' }, d)).toEqual({
+      name: 'Vitamin D3',
+      amount: null,
+      unit: 'mg',
+    });
+  });
+
+  it('label: the form is filled under «From the label» and saves it', async () => {
+    const fetch = serve();
+    await renderForm(undefined, [], {
+      mode: 'label',
+      name: 'Vitamin D3',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    });
+    await screen.findByText('From the label — please check');
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
+      'Vitamin D3',
+    );
+    await save();
+    await waitFor(() => expect(calls(fetch)).toHaveLength(1));
+    expect(calls(fetch)[0]!.body).toMatchObject({
+      name: 'Vitamin D3',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    });
+  });
+
+  it('guess to fix: warning frames and note until the field is edited', async () => {
+    serve();
+    await renderForm(undefined, [], {
+      mode: 'guess',
+      name: 'Vitamin D3',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    });
+    const name = await screen.findByLabelText('Name');
+    const amount = screen.getByLabelText(/Per dose/);
+    expect(name.closest('.supp-form__guess')).not.toBeNull();
+    expect(amount.closest('.supp-form__guess')).not.toBeNull();
+    screen.getByText('Dose isn’t from the label — check the package');
+    screen.getByText('Not from the label — please check');
+    fireEvent.change(amount, { target: { value: '1000' } });
+    expect(amount.closest('.supp-form__guess')).toBeNull();
+    expect(
+      screen.queryByText('Dose isn’t from the label — check the package'),
+    ).toBeNull();
+    expect(name.closest('.supp-form__guess')).not.toBeNull();
+  });
+
+  it('no dose on the bottle: the dose field says so (4.6)', async () => {
+    serve();
+    await renderForm(undefined, [], {
+      mode: 'checked',
+      name: 'Magnesium',
+      doseAmount: null,
+      doseUnit: null,
+    });
+    await screen.findByText('No dose on the bottle — enter it yourself');
+    expect(screen.queryByText('From the label — please check')).toBeNull();
+  });
+
+  it('AI error: the reason above an empty form (4.8)', async () => {
+    serve();
+    await renderForm(undefined, [], { mode: 'error', error: 'ai_unavailable' });
+    await screen.findByText('The AI provider is unavailable. Try later');
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('');
   });
 });

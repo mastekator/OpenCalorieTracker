@@ -1,0 +1,112 @@
+/* OCT-144 4.1 and 4.4: the hint before the shot and the «Check» card of a guess. */
+.supp-photo {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.supp-photo__example {
+  width: 100%;
+  /* ~150px in the mockup */
+  height: calc(var(--photo-preview-height) * 0.54);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+.supp-photo__paper {
+  fill: var(--color-surface);
+}
+
+.supp-photo__ink {
+  fill: var(--color-text-secondary);
+  font-family: var(--font-sans);
+}
+
+.supp-photo--check {
+  justify-items: stretch;
+  text-align: start;
+  color: var(--color-text);
+}
+
+.supp-photo__shot {
+  width: 100%;
+  height: calc(var(--photo-preview-height) * 0.6);
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+.supp-photo__card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+.supp-photo__looks,
+.supp-photo__dose {
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+.supp-photo__name {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.supp-photo__footer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* OCT-144 D.2: the desktop photo zone in «Add»; drop, ⌘V or click to choose. */
+.add-supp__drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  margin-block-start: var(--space-4);
+  padding: var(--space-6);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  text-align: center;
+  cursor: pointer;
+}
+
+.add-supp__drop:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.add-supp__drop:disabled {
+  cursor: default;
+  color: var(--color-text-disabled);
+}
+
+.add-supp__drop:disabled svg,
+.add-supp__drop:disabled strong {
+  color: inherit;
+}
+
+.add-supp__drop svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-accent);
+}
+
+.add-supp__drop strong {
+  color: var(--color-text);
+  font-weight: var(--text-headline-weight);
+}
