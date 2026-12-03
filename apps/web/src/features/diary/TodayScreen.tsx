@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { Droplet, ImagePlus, Pencil, Utensils, Zap } from 'lucide-react';
+import { Droplet, ImagePlus, Pencil, Pill, Utensils, Zap } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   addDays,
@@ -48,12 +48,15 @@ import {
   useProfile,
   useReadyDishes,
   useSettings,
+  useSupplements,
   useWaterGoals,
   useWeighings,
 } from '../../data/DataContext';
 import {
   createDrinkEntry,
+  createDose,
   createMeal,
+  deleteDose,
   deleteDrinkEntry,
   deleteMeal,
   deleteWeighing,
@@ -84,6 +87,8 @@ import { useDeleteDrink } from '../water/useDeleteDrink';
 import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
+import { nowOn } from '../supplements/format';
+import { SupplementsCard } from '../supplements/SupplementsCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
@@ -125,6 +130,8 @@ type ViewProps = {
   offer?: ReactNode;
   /** The water card, module on: under the day total on the phone, atop the side column on desktop (OCT-147). */
   water?: ReactNode;
+  /** The supplements card, module on: right under the water card (OCT-144 §1, D.1). */
+  supplements?: ReactNode;
   /** «Cooked at home» between the tiles and the meals (ADR-0047 §5). */
   ready?: ReactNode;
   /** Water module on: kcal drinks get a row among the meals (OCT-147 4.3). */
@@ -168,6 +175,7 @@ export function TodayView({
   weight,
   offer,
   water,
+  supplements,
   ready,
   waterOn = false,
   aiOff = false,
@@ -217,6 +225,7 @@ export function TodayView({
         />
         {offer}
         {!desktop && water}
+        {!desktop && supplements}
       </>
     );
   }
@@ -299,6 +308,7 @@ export function TodayView({
       </div>
       <div className="today__side">
         {desktop && water}
+        {desktop && supplements}
         {weight}
         <div className="today__drop">
           <DropZone />
@@ -339,6 +349,7 @@ export function TodayScreen() {
   const [copyDay, setCopyDay] = useState(false);
   const [quick, setQuick] = useState(false);
   const water = useWater(today, units);
+  const supplements = useSupplementsCard(today);
   const burnDays = useBurnDays(today);
   // Read once: a reload or coming back later doesn't flash again.
   const [highlight, setHighlight] = useState(
@@ -403,6 +414,7 @@ export function TodayScreen() {
         onOpen={(meal) => navigate(mealPath(meal.clientId))}
         onSetNorm={() => navigate('/profile')}
         water={water}
+        supplements={supplements}
         ready={
           readyDishes && (
             <ReadyBlock
@@ -492,6 +504,42 @@ const sameName = (a: string | undefined, b: string) =>
   a?.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The Water card from the local copy; null with the module off or while it loads (ADR-0028 §5). */
+/** OCT-144 1.1–1.6: the card while the module is on; a tap logs a dose, «Undo» removes that very one. */
+function useSupplementsCard(today: string) {
+  const db = useDb();
+  const { t } = useT();
+  const toast = useToast();
+  const online = useOnline();
+  const settings = useSettings();
+  const data = useSupplements(today);
+  if (!settings?.supplementsEnabled || !data) return null;
+  return (
+    <SupplementsCard
+      {...data}
+      online={online}
+      onMark={(s) =>
+        createDose(db, {
+          supplementId: s.id,
+          date: today,
+          takenAt: nowOn(today),
+        }).then(
+          (clientId) =>
+            toast({
+              text: t('supplements.logged', { name: s.name }),
+              icon: <Pill aria-hidden="true" />,
+              ms: 5000,
+              action: {
+                label: t('supplements.undo'),
+                onClick: () => void deleteDose(db, clientId),
+              },
+            }),
+          () => toast({ text: t('supplements.log_failed') }),
+        )
+      }
+    />
+  );
+}
+
 function useWater(today: string, units: Units) {
   const db = useDb();
   const { t, num } = useT();

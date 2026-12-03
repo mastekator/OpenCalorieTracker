@@ -20,3 +20,6 @@ export const Taken: Story = { args: { done: 1, planned: 1 } };
 export const TakenDark: Story = { ...Taken, globals: dark };
 export const AsNeeded: Story = { args: { done: 0, planned: null } };
 export const AsNeededDark: Story = { ...AsNeeded, globals: dark };
+export const OverPlan: Story = { args: { done: 3, planned: 2 } };
+/** The pop after a tap; off with prefers-reduced-motion. */
+export const Pulse: Story = { args: { done: 1, planned: 2, pulse: true } };

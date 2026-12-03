@@ -2830,6 +2830,26 @@ const ru: DeepPartial<typeof en> = {
     },
   },
   supplements: {
+    title: 'Витамины и добавки',
+    list: 'Список',
+    taken: 'Принято',
+    taken_n: 'Принято: {n}',
+    st_done: 'принято, {done} из {planned}',
+    st_taken_n: {
+      one: 'принято {count} раз',
+      few: 'принято {count} раза',
+      many: 'принято {count} раз',
+      other: 'принято {count} раза',
+    },
+    st_none: 'не принимали',
+    row_a11y: '{name}, {dose}. Сегодня: {status}. Отметить приём',
+    row_a11y_nodose: '{name}. Сегодня: {status}. Отметить приём',
+    logged: 'Отмечено: {name}',
+    undo: 'Отменить',
+    log_failed: 'Не удалось отметить приём. Попробуйте ещё раз',
+    empty_text:
+      'Внесите свои витамины один раз — дальше отмечайте приём одним касанием.',
+    empty_add: 'Добавить витамины или добавки',
     diary_line: 'Добавки: {done} из {planned}',
     day_on: 'Добавки · {date}',
     doses: {
