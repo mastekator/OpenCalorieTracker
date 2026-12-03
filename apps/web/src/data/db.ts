@@ -21,6 +21,8 @@ import type {
   PhotoRetention,
   Product,
   ProfileResponse,
+  ReportListItem,
+  ReportResponse,
   ReadyDish,
   Recipe,
   StoredAward,
@@ -30,7 +32,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 /** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
 export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
@@ -102,6 +104,14 @@ export interface OctDb extends DBSchema {
     key: string;
     value: Dose;
     indexes: { date: string };
+  };
+  /**
+   * Period reports, not synced (ADR-0030 §5): `list` is the last GET /api/reports,
+   * a report id the last GET /api/reports/:id opened here.
+   */
+  reports: {
+    key: 'list' | number;
+    value: ReportListItem[] | ReportResponse;
   };
 }
 
@@ -196,6 +206,7 @@ export function openUserDb(userId: number) {
         }).createIndex('date', 'date');
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
+      if (oldVersion < 9) db.createObjectStore('reports');
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

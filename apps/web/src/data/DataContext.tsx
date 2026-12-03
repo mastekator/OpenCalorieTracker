@@ -37,9 +37,11 @@ import {
   type ReadyDishPatch,
   type Recipe,
   type RecipeInput,
+  type ReportListItem,
 } from '@oct/shared';
 import { z } from 'zod';
 import { api, ApiError } from '../api/client';
+import { listReports } from '../api/reports';
 import { applyTheme, savedTheme } from '../app/theme';
 import { updateApplied } from '../app/updater';
 import { useT } from '../i18n';
@@ -64,6 +66,7 @@ import {
   type MealStatus,
 } from './outbox';
 import { refreshMyProducts } from './products';
+import { cacheReports, cachedReports } from './reports';
 import { streaks } from './streaks';
 import { pull } from './sync';
 import { photoIds, prefetchThumbs } from './thumbs';
@@ -477,6 +480,44 @@ export function useIntegrations(refresh = true) {
     };
   }, [db, online, refresh]);
   return stored ?? fresh;
+}
+
+/**
+ * «My reports» (ADR-0030 §5): the list kept on this device, refreshed from GET /api/reports
+ * online; undefined until either answers. `refresh` false: only the kept copy (the Week count).
+ */
+export function useReports(refresh = true) {
+  const db = useDb();
+  const online = useOnline();
+  const stored = useLocal('reports', async (d) => ({
+    list: await cachedReports(d),
+    // Reports opened here: they open offline.
+    cached: new Set(
+      (await d.getAllKeys('reports')).filter((k) => typeof k === 'number'),
+    ),
+  }));
+  const [fresh, setFresh] = useState<ReportListItem[] | null>();
+  useEffect(() => {
+    if (!online || !refresh) return;
+    let live = true;
+    listReports().then(
+      (list) => {
+        if (!live) return;
+        setFresh(list);
+        void cacheReports(db, list);
+      },
+      () => live && setFresh(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, online, refresh]);
+  return {
+    reports: stored?.list ?? fresh ?? undefined,
+    cached: stored?.cached ?? new Set<number>(),
+    // GET failed with nothing kept: nothing to show until the connection is back.
+    failed: fresh === null && !stored?.list,
+  };
 }
 
 /**

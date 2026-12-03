@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChefHat, Pill, TrendingUp } from 'lucide-react';
+import { ChefHat, FileChartColumn, Pill, TrendingUp } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
@@ -29,6 +29,7 @@ import { storeProfile } from '../../data/sync';
 import { localToday } from '../diary/day';
 import { useBurnDays } from '../weight/NormOffer';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
+import { REPORTS_PATH } from '../report/ReportScreen';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -182,6 +183,17 @@ export function ProfileScreen() {
                 }
               >
                 {t('kitchen.title')}
+              </ListRow>
+              {/* Opens offline too: the list and the opened reports are kept here (ADR-0030 §5). */}
+              <ListRow
+                href={`${REPORTS_PATH}?from=profile`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`${REPORTS_PATH}?from=profile`);
+                }}
+                icon={<FileChartColumn aria-hidden="true" />}
+              >
+                {t('report.mine')}
               </ListRow>
             </List>
             {/* 5.3: a link like the kitchen; the list reads the local copy offline. */}

@@ -19,6 +19,7 @@ import {
   SavedReportScreen,
 } from '../features/report/ReportScreen';
 import { REPORT_PATH } from '../features/report/period';
+import { ReportListScreen } from '../features/report/ReportList';
 import { AiProviderScreen } from '../features/settings/AiProviderScreen';
 import { AI_SETTINGS_PATH, AiScreen } from '../features/settings/AiScreen';
 import { PasswordScreen } from '../features/settings/PasswordScreen';
@@ -303,13 +304,33 @@ export function AppScreens() {
           <ReportScreen />
         </Screen>
       </Route>
+      <Route path={REPORTS_PATH}>
+        {/* Opened from the week or the profile (OCT-153 1.1), back to it. */}
+        <Screen
+          wide
+          large
+          title={t('report.mine')}
+          back={
+            search.get('from') === 'profile'
+              ? { href: '/profile', label: t('nav.profile') }
+              : { href: '/week', label: t('nav.week') }
+          }
+        >
+          <ReportListScreen />
+        </Screen>
+      </Route>
       <Route path={`${REPORTS_PATH}/:id`}>
         {({ id }) => (
-          // shortcut: back to the week until «My reports» exists (OCT-712).
           <Screen
             wide
             title={t('report.title')}
-            back={{ href: '/week', label: t('nav.week') }}
+            back={{
+              href:
+                search.get('from') === 'profile'
+                  ? `${REPORTS_PATH}?from=profile`
+                  : REPORTS_PATH,
+              label: t('report.mine'),
+            }}
           >
             <SavedReportScreen key={id} id={Number(id)} />
           </Screen>
