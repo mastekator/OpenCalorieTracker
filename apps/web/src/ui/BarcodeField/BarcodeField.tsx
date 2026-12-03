@@ -44,6 +44,8 @@ type Props = {
   onResult: (result: BarcodeResult) => void;
   /** Look the code up once on mount, e.g. digits typed in the name search (OCT-587 3.4). */
   autoFind?: boolean;
+  /** The caller shows the answer itself: no found banner, no miss note (supplements). */
+  quiet?: boolean;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -56,6 +58,7 @@ export function BarcodeField({
   lookup,
   onResult,
   autoFind,
+  quiet,
   ref,
 }: Props) {
   const { t } = useT();
@@ -65,7 +68,8 @@ export function BarcodeField({
   const [answer, setAnswer] = useState<{ code: string; r: BarcodeResult }>();
   const asked = useRef('');
   const code = normalizeGtin(value);
-  const result = answer && answer.code === code ? answer.r : undefined;
+  const result =
+    !quiet && answer && answer.code === code ? answer.r : undefined;
   const own = barcodeError(value);
 
   const find = async () => {

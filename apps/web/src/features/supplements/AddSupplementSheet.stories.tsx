@@ -45,3 +45,20 @@ export const PhotoDesktopRu: Story = {
   globals: { ...desktop, ...ru },
 };
 export const PhotoDesktopOffline: Story = { ...PhotoOffline, globals: desktop };
+/** 2.2 with barcode lookups on: «By barcode» first. */
+export const Barcode: Story = { args: { photo: true, barcode: 'on' } };
+export const BarcodeDark: Story = { ...Barcode, globals: dark };
+export const BarcodeRu: Story = { ...Barcode, globals: ru };
+/** Offline: «By barcode» is off with «Needs a network» (AC-3.4). */
+export const BarcodeOffline: Story = { ...Barcode, beforeEach: offline };
+export const BarcodeOfflineDark: Story = { ...BarcodeOffline, globals: dark };
+/** D.2: on desktop the digits field sits in the dialog itself. */
+export const BarcodeDesktop: Story = { ...Barcode, globals: desktop };
+export const BarcodeDesktopDark: Story = {
+  ...Barcode,
+  globals: { ...desktop, ...dark },
+};
+export const BarcodeDesktopRu: Story = {
+  ...Barcode,
+  globals: { ...desktop, ...ru },
+};

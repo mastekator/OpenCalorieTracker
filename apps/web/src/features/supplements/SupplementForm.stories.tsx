@@ -162,3 +162,18 @@ export const AiError: Story = {
 };
 export const AiErrorDark: Story = { ...AiError, globals: dark };
 export const AiErrorRu: Story = { ...AiError, globals: ru };
+
+/** 3.3: found by barcode, no dose in the database — «Dose from a label photo» with AI. */
+export const FromBarcode: Story = {
+  args: {
+    photo: true,
+    draft: {
+      mode: 'barcode',
+      name: 'Solgar Vitamin D3 2000 IU',
+      doseAmount: null,
+      doseUnit: null,
+    },
+  },
+};
+export const FromBarcodeDark: Story = { ...FromBarcode, globals: dark };
+export const FromBarcodeRu: Story = { ...FromBarcode, globals: ru };
