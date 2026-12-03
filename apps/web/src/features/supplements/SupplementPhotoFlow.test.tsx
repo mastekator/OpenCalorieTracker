@@ -150,6 +150,16 @@ describe('SupplementPhotoFlow (OCT-144 4.1–4.8)', () => {
     );
   });
 
+  it('no crypto.randomUUID (plain http): the form with an error, no request (OCT-753)', async () => {
+    const fetch = serve(Response.json(D3));
+    vi.stubGlobal('crypto', {});
+    const { onDone } = renderFlow(photo);
+    await waitFor(() =>
+      expect(onDone).toHaveBeenCalledWith({ mode: 'error', error: 'internal' }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('leaving cancels the request', async () => {
     let signal: AbortSignal | undefined;
     vi.stubGlobal(
