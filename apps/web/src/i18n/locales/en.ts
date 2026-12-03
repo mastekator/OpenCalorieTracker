@@ -1232,6 +1232,36 @@ export const en = {
     inches: 'inches must be 0 to 11',
   },
   profile: {
+    diet: {
+      title: 'Dietary restrictions',
+      type: 'Diet',
+      types: {
+        none: 'No restrictions',
+        pescatarian: 'Pescatarian',
+        vegetarian: 'Vegetarian',
+        vegan: 'Vegan',
+      },
+      hints: {
+        pescatarian: 'No meat. Fish and seafood are fine.',
+        vegetarian: 'No meat or fish. Dairy and eggs are fine.',
+        vegan: 'Nothing from animals: no meat, fish, dairy or eggs.',
+      },
+      extra: 'Also',
+      extra_note: 'choose any',
+      avoids: {
+        lactose_free: 'Lactose-free',
+        gluten_free: 'Gluten-free',
+        halal: 'Halal',
+        kosher: 'Kosher',
+      },
+      custom: 'Other',
+      placeholder: 'e.g. no nuts',
+      custom_a11y: 'Your own restriction',
+      counter: '{n} / 100',
+      hint: "Helps recognize dishes in photos more accurately. We don't check ingredients — if you have allergies, check them yourself.",
+      hint_ai: 'Sent to the AI provider along with your photos.',
+    },
+    saved: 'Profile saved',
     calc: 'For the calculation',
     weight_hint:
       'Weight comes from your latest weigh-in. Log a new one and your target updates itself.',
@@ -1260,6 +1290,7 @@ export const en = {
     },
   },
   save: {
+    same: 'Your goal stays the same',
     action: 'Save',
     preview: 'New goal',
     none: 'No goal yet',

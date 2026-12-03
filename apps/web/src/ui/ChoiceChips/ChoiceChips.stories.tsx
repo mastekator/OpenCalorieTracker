@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { DIET_AVOIDS, DIET_TYPES } from '@oct/shared';
+import { useT } from '../../i18n';
+import { ChoiceChips } from './ChoiceChips';
+
+// The two groups of the diet block (OCT-150 P.2); `disabled` stands for the offline fieldset (P.7).
+function Demo({ disabled = false }: { disabled?: boolean }) {
+  const { t } = useT();
+  const [type, setType] = useState<(typeof DIET_TYPES)[number]>('vegetarian');
+  const [avoid, setAvoid] = useState<(typeof DIET_AVOIDS)[number][]>([
+    'gluten_free',
+  ]);
+  return (
+    <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: 0 }}>
+      <p id="type">{t('profile.diet.type')}</p>
+      <ChoiceChips
+        labelledBy="type"
+        options={DIET_TYPES.map((v) => ({
+          value: v,
+          label: t(`profile.diet.types.${v}`),
+        }))}
+        value={type}
+        onChange={setType}
+      />
+      <p id="extra">{t('profile.diet.extra')}</p>
+      <ChoiceChips
+        multiple
+        labelledBy="extra"
+        options={DIET_AVOIDS.map((v) => ({
+          value: v,
+          label: t(`profile.diet.avoids.${v}`),
+        }))}
+        value={avoid}
+        onChange={setAvoid}
+      />
+    </fieldset>
+  );
+}
+
+const meta = { title: 'UI/ChoiceChips', component: Demo } satisfies Meta<
+  typeof Demo
+>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
+export const Dark: Story = { globals: { theme: 'dark' } };
+export const Russian: Story = { globals: { locale: 'ru' } };
+export const Offline: Story = { args: { disabled: true } };
+export const OfflineDark: Story = {
+  args: { disabled: true },
+  globals: { theme: 'dark' },
+};
+export const Hover: Story = { parameters: { pseudo: { hover: true } } };
+export const FocusVisible: Story = {
+  parameters: { pseudo: { focusVisible: true } },
+};
+export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
