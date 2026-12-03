@@ -26,6 +26,7 @@ import {
   type Drink,
   type DrinkEntry,
   type Meal,
+  type Supplement,
   type Units,
   waterGoalOn,
   uuid,
@@ -88,6 +89,8 @@ import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
 import { nowOn } from '../supplements/format';
+import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
+import { SupplementForm } from '../supplements/SupplementForm';
 import { SupplementsCard } from '../supplements/SupplementsCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
@@ -511,31 +514,56 @@ function useSupplementsCard(today: string) {
   const online = useOnline();
   const settings = useSettings();
   const data = useSupplements(today);
+  // 1.4: the supplement whose doses are open; kept while the sheet closes.
+  const [day, setDay] = useState<{ id: number; open: boolean } | null>(null);
+  const [editing, setEditing] = useState<Supplement | null>(null);
   if (!settings?.supplementsEnabled || !data) return null;
+  const mark = (s: Supplement) =>
+    createDose(db, {
+      supplementId: s.id,
+      date: today,
+      takenAt: nowOn(today),
+    }).then(
+      (clientId) =>
+        toast({
+          text: t('supplements.logged', { name: s.name }),
+          icon: <Pill aria-hidden="true" />,
+          ms: 5000,
+          action: {
+            label: t('supplements.undo'),
+            onClick: () => void deleteDose(db, clientId),
+          },
+        }),
+      () => toast({ text: t('supplements.log_failed') }),
+    );
+  const open = day && data.supplements.find((s) => s.id === day.id);
   return (
-    <SupplementsCard
-      {...data}
-      online={online}
-      onMark={(s) =>
-        createDose(db, {
-          supplementId: s.id,
-          date: today,
-          takenAt: nowOn(today),
-        }).then(
-          (clientId) =>
-            toast({
-              text: t('supplements.logged', { name: s.name }),
-              icon: <Pill aria-hidden="true" />,
-              ms: 5000,
-              action: {
-                label: t('supplements.undo'),
-                onClick: () => void deleteDose(db, clientId),
-              },
-            }),
-          () => toast({ text: t('supplements.log_failed') }),
-        )
-      }
-    />
+    <>
+      <SupplementsCard
+        {...data}
+        online={online}
+        onMark={mark}
+        onOpenDay={(s) => setDay({ id: s.id, open: true })}
+      />
+      {open && (
+        <SupplementDaySheet
+          open={day.open}
+          onClose={() => setDay({ ...day, open: false })}
+          supplement={open}
+          doses={data.doses.filter((d) => d.supplementId === open.id)}
+          online={online}
+          onDelete={(d) => void deleteDose(db, d.clientId)}
+          onMark={() => void mark(open)}
+          onEdit={() => {
+            setDay({ ...day, open: false });
+            setEditing(open);
+          }}
+        />
+      )}
+      {editing && (
+        <SupplementForm supplement={editing} onClose={() => setEditing(null)} />
+      )}
+    </>
   );
 }
 

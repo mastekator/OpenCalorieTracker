@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import {
   dayProgress,
@@ -22,6 +23,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { TodayScreen } from '../diary/TodayScreen';
 import { UndoDeleteProvider } from '../diary/undoDelete';
+import { HOLD_MS } from '../../ui/useHoldMenu';
 import { D3, dose, MELATONIN, OMEGA, SUPPS } from './fixtures';
 import { SupplementsCard } from './SupplementsCard';
 
@@ -169,6 +171,92 @@ describe('Supplements card on Today (OCT-144 §1)', () => {
     expect(
       screen.queryByRole('region', { name: 'Vitamins and supplements' }),
     ).toBeNull();
+  });
+});
+
+describe("The day's doses sheet (OCT-144 1.4, 1.6)", () => {
+  const omega = (re = /^Omega-3 Solgar,/) =>
+    screen.findByRole('button', { name: re });
+
+  it('a hold opens it without logging; «Log another dose» logs one; closing returns focus', async () => {
+    await seed(true);
+    renderToday();
+    const row = await omega();
+    await block();
+    fireEvent.pointerDown(row, { button: 0, clientX: 5, clientY: 5 });
+    await new Promise((r) => setTimeout(r, HOLD_MS + 100));
+    const sheet = await screen.findByRole('dialog', { name: 'Omega-3 Solgar' });
+    fireEvent.pointerUp(row);
+    fireEvent.click(row, { detail: 1 });
+    expect((await local()).doses).toEqual([]);
+    expect(sheet.querySelector('.supp-doses__sub')!.textContent).toBe(
+      '1\u00a0capsule · 2 times a day',
+    );
+    expect(sheet.querySelector('.supp-doses__sum')!.textContent).toBe(
+      '0 of 2 today',
+    );
+
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Log another dose' }),
+    );
+    await within(sheet).findByRole('button', { name: /^Delete the dose at / });
+    await waitFor(async () => expect((await local()).doses).toHaveLength(1));
+    expect(sheet.querySelector('.supp-doses__sum')!.textContent).toBe(
+      '1 of 2 today',
+    );
+
+    // «Edit supplement» swaps the sheet for the form (2.4).
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Edit supplement' }),
+    );
+    const form = await screen.findByRole('dialog', { name: 'Omega-3 Solgar' });
+    expect(within(form).getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('Shift+F10 opens it; focus goes back to the row on close', async () => {
+    await seed(true);
+    renderToday();
+    const row = await omega();
+    row.focus();
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    const sheet = await screen.findByRole('dialog', { name: 'Omega-3 Solgar' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect((await local()).doses).toEqual([]);
+  });
+
+  it('offline: an unsent dose deletes, a sent one has no trash; focus moves on', async () => {
+    await seed(true);
+    const db = await openUserDb(USER.id);
+    await db.put('supplementDoses', dose(9, OMEGA, TODAY, '08:15'));
+    db.close();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderToday();
+    const row = await omega(/Today: 1 of 2\./);
+    await block();
+    fireEvent.click(row);
+    await omega(/Today: taken, 2 of 2\./);
+
+    fireEvent.contextMenu(await omega());
+    const sheet = await screen.findByRole('dialog', { name: 'Omega-3 Solgar' });
+    expect(await within(sheet).findByText('waiting to sync')).toBeTruthy();
+    expect(
+      within(sheet).getByText(/^Offline entries can be deleted now\./),
+    ).toBeTruthy();
+    const trash = within(sheet).getAllByRole('button', {
+      name: /^Delete the dose at /,
+    });
+    // Newest first: the unsent dose of 12:00 only.
+    expect(trash).toHaveLength(1);
+    fireEvent.click(trash[0]!);
+    await waitFor(async () => expect((await local()).doses).toHaveLength(1));
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toContain('1\u00a0capsule'),
+    );
+    expect(
+      within(sheet).queryByRole('button', { name: /^Delete the dose at / }),
+    ).toBeNull();
+    expect((await local()).outbox.map((o) => o.kind)).toEqual(['deleteDose']);
   });
 });
 
