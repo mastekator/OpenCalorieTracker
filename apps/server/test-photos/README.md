@@ -10,6 +10,7 @@ The model test set: **Settings → AI provider → Test model** and `pnpm --filt
 - `level`: `exact` for countable single items (every dish must come back `exact`), `notExact` for mixed dishes (none may).
 - `"empty": true`: not food; the dish list must be empty.
 - `"question": true`: the answer must ask at least one question, of any kind.
+- `diet`: the user's dietary restrictions (`{ "type", "avoid", "custom" }`, as in the profile) passed to the recognition, for cases where the photo is ambiguous without them (ADR-0029 §5).
 - `"mode": "ingredients"`: raw products for a recipe, run through the ingredient recognition (`?mode=ingredients`, ADR-0040 §7) with barcodes read and the edible part applied, but no product lookup. Instead of `dishes` and `ref`, `items` lists each product: `words` as above, `grams` its edible grams (±20% for `exact` — scales or a package, ±30% for `notExact` — an estimate), and an optional `barcode`, a GTIN the answer must carry for it, decoded or printed.
 
 Dishes with an inedible part (peel, stones, shells, bones) are scored on the edible part: the run passes the answer through the edible-share reference as the app does, so `ref` is the kcal of the edible grams, and the gross weight on a scale or receipt falls out of range (ADR-0039 §6).

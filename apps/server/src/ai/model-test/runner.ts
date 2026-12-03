@@ -107,7 +107,16 @@ export async function testPhotos(
       } else {
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(
-          await recognizeMeal(model, jpeg, 'en', opts.signal, opts.onUsage),
+          await recognizeMeal(
+            model,
+            jpeg,
+            'en',
+            opts.signal,
+            opts.onUsage,
+            [],
+            [],
+            'diet' in exp ? exp.diet : undefined,
+          ),
           () => new Map(),
           'en',
         );

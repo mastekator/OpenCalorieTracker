@@ -213,6 +213,40 @@
       "mode": "ingredients",
       "level": "notExact",
       "items": [{ "words": ["carrot"], "grams": 270 }]
+    },
+    {
+      "file": "plant-cutlet-vegan.jpg",
+      "diet": { "type": "vegan", "avoid": [], "custom": null },
+      "level": "notExact",
+      "ref": 220,
+      "dishes": [{ "words": ["cutlet", "patty", "burger"] }]
+    },
+    {
+      "file": "coffee-milk.jpg",
+      "level": "notExact",
+      "ref": 70,
+      "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
+    },
+    {
+      "file": "coffee-milk-vegan.jpg",
+      "diet": { "type": "vegan", "avoid": [], "custom": null },
+      "level": "notExact",
+      "ref": 50,
+      "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
+    },
+    {
+      "file": "spaghetti-vegan.jpg",
+      "diet": { "type": "vegan", "avoid": [], "custom": null },
+      "level": "notExact",
+      "ref": 400,
+      "dishes": [{ "words": ["spaghetti", "pasta"] }]
+    },
+    {
+      "file": "sausages-vegetarian.jpg",
+      "diet": { "type": "vegetarian", "avoid": [], "custom": null },
+      "level": "exact",
+      "per100": [191, 287],
+      "dishes": [{ "words": ["sausage", "hot dog", "frankfurter", "wiener"] }]
     }
   ]
 }
