@@ -7,7 +7,9 @@ import {
 import {
   NO_DIET,
   normalizeGtin,
+  packageModelDietSchema,
   packageModelSchema,
+  sanitizeMayContain,
   round1,
   type AiQuestion,
   type Diet,
@@ -37,7 +39,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 12;
+export const RECOGNIZE_PROMPT_VERSION = 13;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -132,6 +134,10 @@ export function recognizeMeal(
       op: 'recognize',
       system: recognizePrompt(locale, recipes.length > 0, withDiet),
       text: text || undefined,
+      // Without restrictions the schema stays as before (ADR-0049 §1); the output type is the wider one.
+      schema: (withDiet
+        ? packageModelDietSchema
+        : packageModelSchema) as typeof packageModelDietSchema,
       recipes: recipes.length,
       diet: withDiet,
       signal,
@@ -139,10 +145,14 @@ export function recognizeMeal(
     },
     (output) => {
       // The hints stay on the dishes until the route applies the user's shares (ADR-0039 §3).
-      const dishes = output.dishes.map((d) => ({
-        ...sanitizePackageDish(d, barcodes),
-        ...edibleHints(d),
-      }));
+      const dishes = output.dishes.map(({ mayContain: raw, ...d }) => {
+        const mayContain = sanitizeMayContain(raw, diet);
+        return {
+          ...sanitizePackageDish(d, barcodes),
+          ...edibleHints(d),
+          ...(mayContain && { mayContain }),
+        };
+      });
       return {
         dishes,
         questions: sanitizeQuestions(
