@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
+import { mayContainSchema } from './norm/may-contain.js';
 
 /** Gross weight → edible share the server applied, and where the share came from (ADR-0039 §3). */
 export const edibleSchema = z.object({
@@ -36,6 +37,8 @@ export const recognizedDishSchema = z.object({
   ediblePct: z.number().nullable().optional(),
   /** From the server: the gross weight and the edible share `grams` was computed from. */
   edible: edibleSchema.optional(),
+  /** From the server, only for a user with restrictions (ADR-0049 §2): what of them the dish may contain. */
+  mayContain: mayContainSchema.optional(),
 });
 export type RecognizedDish = z.infer<typeof recognizedDishSchema>;
 
@@ -182,6 +185,33 @@ export const packageModelSchema = z.object({
   questions: modelQuestions,
 });
 export type PackageModelRecognition = z.infer<typeof packageModelSchema>;
+
+/**
+ * The model's `mayContain`, only in the schemas sent for a user with restrictions (ADR-0049 §1).
+ * Anything but an array becomes null and non-strings are dropped; `sanitizeMayContain` checks the rest.
+ */
+const mayContainField = {
+  mayContain: z.preprocess(
+    (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : null),
+    z.array(z.string()).nullable(),
+  ),
+};
+
+/** `packageModelSchema` with `mayContain` on each dish; the schema without it stays byte for byte (AC-1). */
+export const packageModelDietSchema = packageModelSchema.extend({
+  dishes: z
+    .array(packageModelDishSchema.extend(mayContainField))
+    .refine(lengthIn(0, 20)),
+});
+
+/** `refineModelSchema` with `mayContain` on each dish. */
+export const refineModelDietSchema = refineModelSchema.extend({
+  dishes: z
+    .array(
+      z.object({ ...modelDish, ref: orNull(z.string()), ...mayContainField }),
+    )
+    .refine(lengthIn(0, 20)),
+});
 
 /** A recognized dish in the response, with the package hints (ADR-0034 §2). */
 export const packageDishSchema = recognizedDishSchema.extend({

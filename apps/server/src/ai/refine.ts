@@ -1,7 +1,9 @@
 import { generateText, Output, type UserContent } from 'ai';
 import {
   NO_DIET,
+  refineModelDietSchema,
   refineModelSchema,
+  sanitizeMayContain,
   type AiQuestion,
   type Diet,
   type RecognizedDish,
@@ -27,7 +29,7 @@ import {
 import { DRINK_RULE, modelUnit, sanitizeDish, UNIT_RULE } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 8;
+export const REFINE_PROMPT_VERSION = 9;
 export const REFINE_TIMEOUT_MS = 60_000;
 
 export interface RefineInput {
@@ -142,14 +144,24 @@ export async function refineMeal(
           withDiet,
         ),
         messages: [{ role: 'user', content: userContent(input) }],
-        output: Output.object({ schema: refineModelSchema }),
+        // Without restrictions the schema stays as before (ADR-0049 §1).
+        output: Output.object({
+          schema: (withDiet
+            ? refineModelDietSchema
+            : refineModelSchema) as typeof refineModelDietSchema,
+        }),
         maxRetries: 0,
         reasoning: quickReasoning(model),
         abortSignal,
       });
       const used = new Set<string>();
-      const dishes = output.dishes.map((d) => {
-        const dish = { ...sanitizeDish(d), ...edibleHints(d) };
+      const dishes = output.dishes.map(({ mayContain: raw, ...d }) => {
+        const mayContain = sanitizeMayContain(raw, diet);
+        const dish = {
+          ...sanitizeDish(d),
+          ...edibleHints(d),
+          ...(mayContain && { mayContain }),
+        };
         if (mode === 'again') return dish;
         const ref = d.ref && byId.has(d.ref) && !used.has(d.ref) ? d.ref : null;
         if (ref) used.add(ref);
