@@ -7,6 +7,7 @@ import type { ReadyDish } from './recipes/ready.js';
 import type { Recipe } from './recipes/recipes.js';
 import type { AccountSettings } from './settings.js';
 import type { ChallengeMonth, StoredAward } from './streaks/awards.js';
+import type { Dose, Supplement } from './supplements/supplements.js';
 
 /** At most this many changes per `GET /api/sync` page. */
 export const SYNC_PAGE_SIZE = 500;
@@ -50,4 +51,10 @@ export interface SyncResponse {
   /** Earned awards, by rev; never deleted (ADR-0032 §4). */
   awards?: StoredAward[];
   challengeMonths?: ChallengeMonth[];
+  /** Created or edited supplements, by rev (ADR-0025 §4). */
+  supplements?: Supplement[];
+  /** Deleted supplements: drop them and their doses. */
+  deletedSupplementIds?: number[];
+  /** "Taken" marks, `deleted: true` included. */
+  supplementDoses?: Dose[];
 }
