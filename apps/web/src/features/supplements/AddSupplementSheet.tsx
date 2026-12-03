@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, ScanText } from 'lucide-react';
+import { Pencil, ScanBarcode, ScanText } from 'lucide-react';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
+import { BarcodeConsentSheet } from '../../ui/BarcodeConsentSheet/BarcodeConsentSheet';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
 import type { SupplementDraft } from './SupplementForm';
+import { SupplementBarcode } from './SupplementBarcode';
 import { SupplementPhotoFlow } from './SupplementPhotoFlow';
 import './SupplementPhotoFlow.css';
 
@@ -16,17 +18,23 @@ type Props = {
   onManual: (draft?: SupplementDraft) => void;
   /** AI recognition is ready: the «By photo» row, on desktop the photo zone (AC-3.1). */
   photo?: boolean;
+  /** The barcode row (3.6): `on` — lookups on, `ask` — consent first; none — no row. */
+  barcode?: 'on' | 'ask';
+  /** The consent sheet's answer (4.4). */
+  onBarcodeConsent?: (enable: boolean) => void;
 };
 
 const hasFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes('Files') === true;
 
-/** OCT-144 2.2 and D.2: how to add a supplement; the barcode row comes with 8/8. */
+/** OCT-144 2.2 and D.2: how to add a supplement. */
 export function AddSupplementSheet({
   open,
   onClose,
   onManual,
   photo = false,
+  barcode: way,
+  onBarcodeConsent,
 }: Props) {
   const { t } = useT();
   const online = useOnline();
@@ -35,6 +43,20 @@ export function AddSupplementSheet({
   const input = useRef<HTMLInputElement>(null);
   const desktop = window.matchMedia?.(DESKTOP_MEDIA).matches === true;
   const zone = photo && desktop && online;
+  // Barcode: the consent sheet (4.4) or the digits sheet (3.6).
+  const [barcode, setBarcode] = useState<'consent' | 'digits' | null>(null);
+  // D.2: on desktop the digits field sits in the dialog itself.
+  const inline = way === 'on' && desktop && online;
+  const found = (draft?: SupplementDraft) => {
+    setBarcode(null);
+    onManual(draft);
+  };
+  const toPhoto = photo
+    ? () => {
+        setBarcode(null);
+        setFlow(true);
+      }
+    : undefined;
 
   // D.2: while «Add» is open, a dropped or pasted image is a label photo, not a meal photo
   // (the capture phase runs before the window-wide meal handlers).
@@ -72,7 +94,12 @@ export function AddSupplementSheet({
 
   return (
     <>
-      <Sheet open={open && !flow} onClose={onClose} title={t('supp.add_title')}>
+      <Sheet
+        open={open && !flow && !barcode}
+        onClose={onClose}
+        title={t('supp.add_title')}
+      >
+        {inline && <SupplementBarcode onDone={found} onPhoto={toPhoto} />}
         {photo && desktop && (
           <button
             type="button"
@@ -86,6 +113,21 @@ export function AddSupplementSheet({
           </button>
         )}
         <List>
+          {way && !inline && (
+            <ListRow
+              icon={<ScanBarcode aria-hidden="true" />}
+              description={
+                online ? t('supp.way_barcode_sub') : t('supp.need_net')
+              }
+              disabled={!online}
+              chevron
+              onClick={() => {
+                if (online) setBarcode(way === 'on' ? 'digits' : 'consent');
+              }}
+            >
+              {t('supp.way_barcode')}
+            </ListRow>
+          )}
           {photo && !desktop && (
             <ListRow
               icon={<ScanText aria-hidden="true" />}
@@ -122,6 +164,29 @@ export function AddSupplementSheet({
           }}
         />
       </Sheet>
+      <BarcodeConsentSheet
+        open={open && barcode === 'consent'}
+        onEnable={() => {
+          onBarcodeConsent?.(true);
+          setBarcode(desktop ? null : 'digits');
+        }}
+        onClose={() => {
+          onBarcodeConsent?.(false);
+          setBarcode(null);
+        }}
+      />
+      {open && barcode === 'digits' && (
+        <Sheet
+          open
+          onClose={() => {
+            setBarcode(null);
+            onClose();
+          }}
+          title={t('supp.bc_title')}
+        >
+          <SupplementBarcode onDone={found} onPhoto={toPhoto} />
+        </Sheet>
+      )}
       {open && flow && (
         <SupplementPhotoFlow
           file={flow === true ? undefined : flow}

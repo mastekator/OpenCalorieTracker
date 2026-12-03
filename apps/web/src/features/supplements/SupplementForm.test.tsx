@@ -75,6 +75,7 @@ async function renderForm(
   supplement?: Supplement,
   seed: Supplement[] = [],
   draft?: SupplementDraft,
+  photo = false,
 ) {
   const db = await openUserDb(USER.id);
   for (const s of seed) await db.put('supplements', s);
@@ -88,6 +89,7 @@ async function renderForm(
           <SupplementForm
             supplement={supplement}
             draft={draft}
+            photo={photo}
             onClose={onClose}
           />
         </DataProvider>
@@ -255,6 +257,26 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
       amount: null,
       unit: 'mg',
     });
+  });
+
+  it('barcode: «Found by barcode», no dose hint, «Dose from a label photo» with AI', async () => {
+    serve();
+    const draft: SupplementDraft = {
+      mode: 'barcode',
+      name: 'Solgar Omega-3',
+      doseAmount: null,
+      doseUnit: null,
+    };
+    await renderForm(undefined, [], draft, true);
+    await screen.findByText('Found by barcode — please check');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Solgar Omega-3',
+    );
+    expect(screen.queryByText(/No dose on the bottle/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dose from a label photo' }),
+    );
+    await screen.findByRole('button', { name: 'Take photo' });
   });
 
   it('label: the form is filled under «From the label» and saves it', async () => {
