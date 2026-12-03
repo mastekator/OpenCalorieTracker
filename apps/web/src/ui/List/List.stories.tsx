@@ -203,6 +203,20 @@ export const Current: Story = {
   ),
 };
 export const CurrentDark: Story = { ...Current, globals: { theme: 'dark' } };
+/** expanded: a row that unfolds more rows, chevron down and aria-expanded (OCT-153 2.6). */
+export const Expand: Story = {
+  render: () => (
+    <List title="Days above target">
+      <ListRow value="2,600 kcal" onClick={noop}>
+        Tue, 3 Nov
+      </ListRow>
+      <ListRow accent expanded={false} onClick={noop}>
+        2 more days
+      </ListRow>
+    </List>
+  ),
+};
+export const ExpandDark: Story = { ...Expand, globals: { theme: 'dark' } };
 /** action: a small plain button at the title's end, e.g. «Copy day» over the meals (OCT-592 5.1). */
 export const TitleAction: Story = {
   render: () => (

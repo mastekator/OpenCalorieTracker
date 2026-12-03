@@ -1,0 +1,66 @@
+.report-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.report-numbers__macro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.report-numbers__share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Off the target's share by > 20 %: arrow and words, not only colour (2.3). */
+.report-numbers__skew {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.report-numbers__skew .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.report-numbers__over,
+.report-numbers__meal {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-numbers__over b {
+  color: var(--color-warning);
+}
+
+.report-numbers__meal b {
+  color: var(--color-text);
+}
+
+.report-numbers__gaps {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+/* Rows inside a card (OCT-153 2.6–2.7): the card is the surface, row text lines up with the title. */
+.report-numbers__rows {
+  margin-inline: calc(-1 * var(--space-4));
+  background: transparent;
+}
+
+.report-numbers__foot {
+  margin: 0;
+}
