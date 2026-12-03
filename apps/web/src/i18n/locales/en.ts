@@ -2691,6 +2691,16 @@ export const en = {
     past_note:
       'Only the supplements you were taking that day. New doses get the current time.',
     past_offline: 'You can edit past days once you are back online.',
+    times_day: { one: '{count} time a day', other: '{count} times a day' },
+    today: 'today',
+    mark_more: 'Log another dose',
+    edit: 'Edit supplement',
+    day_note: 'Logged by mistake? Delete the entry.',
+    day_offline:
+      'Offline entries can be deleted now. Synced ones — once you’re back online.',
+    delete_dose: 'Delete the dose at {time}',
+    more: '{name}: today’s doses',
+    hold_hint: 'Press and hold for today’s doses',
     units: {
       tablet: { one: '{n}\u00a0tablet', other: '{n}\u00a0tablets' },
       capsule: { one: '{n}\u00a0capsule', other: '{n}\u00a0capsules' },

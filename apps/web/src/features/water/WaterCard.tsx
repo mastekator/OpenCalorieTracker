@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -20,6 +12,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Button } from '../../ui/Button/Button';
+import { useHoldMenu } from '../../ui/useHoldMenu';
 import { DrinkArt, DrinkMenu } from './DrinkMenu';
 import { useVolume } from './format';
 import './WaterCard.css';
@@ -28,10 +21,7 @@ import './WaterCard.css';
 export const TAP_ML = 250;
 /** `YYYY-MM-DD` the goal sparks last played: once a day (OCT-147 1.4). */
 export const SPARKS_KEY = 'oct.water.sparks';
-/** Holding a tile this long opens its amount menu (OCT-147 1.2). */
-export const HOLD_MS = 500;
-/** A hold that moves further is a scroll of the row. */
-const HOLD_SLOP_PX = 10;
+export { HOLD_MS } from '../../ui/useHoldMenu';
 
 export type DrinkTileInfo = {
   /** `water`, a built-in key, `custom:<id>` or `recipe:<id>`. */
@@ -185,67 +175,9 @@ export function WaterCard({
     drink: DrinkTileInfo;
     anchor: HTMLElement;
   } | null>(null);
-  const hold = useRef<{
-    x: number;
-    y: number;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
-  // A hold that opened the menu: the click that ends it logs nothing.
-  const held = useRef(false);
-  const stop = () => {
-    if (hold.current) clearTimeout(hold.current.timer);
-    hold.current = null;
-  };
-  useEffect(() => stop, []);
-  const openMenu = (drink: DrinkTileInfo, anchor: HTMLElement) => {
-    stop();
-    held.current = true;
-    setMenu({ drink, anchor });
-  };
-  const tileEvents = (d: DrinkTileInfo) => ({
-    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-      held.current = false;
-      if (event.button !== 0) return;
-      const li = event.currentTarget.parentElement!;
-      stop();
-      hold.current = {
-        x: event.clientX,
-        y: event.clientY,
-        timer: setTimeout(() => openMenu(d, li), HOLD_MS),
-      };
-    },
-    onPointerMove: (event: PointerEvent) => {
-      const h = hold.current;
-      if (
-        h &&
-        Math.hypot(event.clientX - h.x, event.clientY - h.y) > HOLD_SLOP_PX
-      )
-        stop();
-    },
-    onPointerUp: stop,
-    onPointerCancel: stop,
-    onPointerLeave: stop,
-    onContextMenu: (event: MouseEvent<HTMLButtonElement>) => {
-      event.preventDefault();
-      openMenu(d, event.currentTarget.parentElement!);
-    },
-    // Shift+F10 and the menu key, as a native context menu.
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (
-        event.key !== 'ContextMenu' &&
-        !(event.shiftKey && event.key === 'F10')
-      )
-        return;
-      event.preventDefault();
-      openMenu(d, event.currentTarget.parentElement!);
-    },
-    onClick: (event: { detail: number }) => {
-      // detail 0: Enter or Space, never the end of a hold.
-      if (held.current && event.detail !== 0)
-        return void (held.current = false);
-      onLog(d.key, d.tapMl ?? TAP_ML);
-    },
-  });
+  const { bind, open: openMenu } = useHoldMenu((drink: DrinkTileInfo, anchor) =>
+    setMenu({ drink, anchor }),
+  );
 
   return (
     <>
@@ -393,9 +325,8 @@ export function WaterCard({
                     amount: volume(d.tapMl ?? TAP_ML),
                   });
                 })()}
-                aria-keyshortcuts="Shift+F10"
                 aria-description={t('water.hold_hint')}
-                {...tileEvents(d)}
+                {...bind(d, () => onLog(d.key, d.tapMl ?? TAP_ML))}
               >
                 <DrinkArt drink={d} />
                 {d.favorite && (
