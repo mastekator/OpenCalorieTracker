@@ -947,6 +947,9 @@ const ru: DeepPartial<typeof en> = {
       body: 'Рост и вес',
       goal_to: '{goal} до {weight}',
       deadline: 'к {date} · ≈ {x} в нед.',
+      diet: 'Ограничения',
+      diet_none: 'нет',
+      allergy: 'Состав не проверяем\u00a0— при аллергии смотрите его сами.',
     },
     apply: 'Применить норму',
     fix: 'Исправить',
@@ -979,6 +982,10 @@ const ru: DeepPartial<typeof en> = {
     known_ok: 'Всё верно',
     known_weight: 'Изменился вес',
     known_goal_change: 'Другая цель',
+    diet_question:
+      'Есть ли ограничения в питании\u00a0— например, вы вегетарианец или не едите глютен? Если нет\u00a0— так и скажите.',
+    known_diet: 'питание\u00a0— {name}',
+    known_diet_change: 'Другие ограничения',
     invalid: {
       birthDate: 'Возраст не похож на настоящий. Сколько вам лет?',
       range: '{field}: от {min} до {max} {unit}.',

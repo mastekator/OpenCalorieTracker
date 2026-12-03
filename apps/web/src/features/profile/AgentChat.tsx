@@ -25,6 +25,7 @@ import {
   type ProfileResponse,
   type Units,
   type AiSource,
+  DIET_TYPES,
 } from '@oct/shared';
 import { aiSourceOf, api, ApiError, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
@@ -33,6 +34,7 @@ import {
   ChatFeed,
   ChatNote,
   Composer,
+  dietText,
   NormSummary,
   QuickReplies,
   TypingIndicator,
@@ -289,7 +291,7 @@ export function AgentChat({
 
   /** 9.6: what the saved profile already says. */
   const lower = (s: string) => s.toLocaleLowerCase(locale);
-  const known = (p: Profile) =>
+  const known = (p: Profile, diet: string | null) =>
     [
       p.sex && t(`chat.known_sex.${p.sex}`),
       p.birthDate && t('field.age', { count: ageYears(p.birthDate, today) }),
@@ -309,6 +311,7 @@ export function AgentChat({
                   weight: weight(p.targetWeightKg),
                 }),
         }),
+      diet && t('chat.known_diet', { name: diet }),
     ]
       .filter((s): s is string => !!s)
       .join(', ');
@@ -369,12 +372,13 @@ export function AgentChat({
             ),
             replies: capsules(ask),
           };
+        const diet = m.diet ? dietText(m.diet, t, locale) : null;
         return {
           node: (
             <>
               {note}
               <AgentMessage>
-                {t('chat.known', { list: known(m.known) })}
+                {t('chat.known', { list: known(m.known, diet) })}
               </AgentMessage>
             </>
           ),
@@ -382,6 +386,7 @@ export function AgentChat({
             { text: t('chat.known_ok') },
             { text: t('chat.known_weight') },
             { text: t('chat.known_goal_change') },
+            ...(diet ? [{ text: t('chat.known_diet_change') }] : []),
           ],
         };
       }
@@ -454,6 +459,8 @@ export function AgentChat({
             disclaimer={!disclaimerHidden}
             applying={last && applying}
             failed={last && applyFailed}
+            diet={m.diet}
+            medical={m.medical}
             onApply={() => (manualKcal === null ? apply() : setConfirm(true))}
             onFix={edit}
             onHow={() => setHow(true)}
@@ -463,8 +470,13 @@ export function AgentChat({
         return { node: last ? card : <div inert>{card}</div> };
       }
       case 'diet_question':
-        // shortcut: rendered in OCT-704.
-        return { node: null };
+        // Answers go as text; the server's model reads them (ADR-0029 §4).
+        return {
+          node: <AgentMessage>{t('chat.diet_question')}</AgentMessage>,
+          replies: DIET_TYPES.map((v) => ({
+            text: t(`profile.diet.types.${v}`),
+          })),
+        };
       case 'edit':
         return { node: <AgentMessage>{t('chat.edit')}</AgentMessage> };
       case 'limit':

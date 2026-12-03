@@ -3,6 +3,7 @@ import { ArrowUp, Info, Sparkles, Target, type LucideIcon } from 'lucide-react';
 import {
   cmToFtIn,
   weightFromKg,
+  type Diet,
   type NormResult,
   type Profile,
   type Units,
@@ -167,6 +168,23 @@ export function Composer({
   );
 }
 
+/** «vegetarian, gluten-free; peanuts»: dictionary words in lower case, the user's own text as typed (OCT-150 §2); null without restrictions. */
+export function dietText(
+  diet: Diet,
+  t: ReturnType<typeof useT>['t'],
+  locale: string,
+): string | null {
+  const words = [
+    ...(diet.type === 'none' ? [] : [t(`profile.diet.types.${diet.type}`)]),
+    ...diet.avoid.map((a) => t(`profile.diet.avoids.${a}`)),
+  ]
+    .map((s) => s.toLocaleLowerCase(locale))
+    .join(', ');
+  const custom = diet.custom?.trim();
+  if (!custom) return words || null;
+  return words ? `${words}; ${custom}` : custom;
+}
+
 type SummaryProps = {
   draft: Profile;
   norm: Extract<NormResult, { status: 'ok' }>;
@@ -180,6 +198,10 @@ type SummaryProps = {
   applying?: boolean;
   /** 9.14: the apply request failed; the button becomes «Try again». */
   failed?: boolean;
+  /** «Restrictions» row, last of the data (OCT-150 A.4); no row without it. */
+  diet?: Diet;
+  /** A medical reason was mentioned: the allergy note under the rows (OCT-150 A.3). */
+  medical?: boolean;
 };
 
 /** Summary card in the chat (9.4, 9.14): collected fields in the user's units, the goal, Apply / Edit. */
@@ -193,6 +215,8 @@ export function NormSummary({
   disclaimer = false,
   applying = false,
   failed = false,
+  diet,
+  medical = false,
 }: SummaryProps) {
   const { t, locale } = useT();
   const titleId = useId();
@@ -256,6 +280,11 @@ export function NormSummary({
           : t('goal.rate', params),
     ]);
   }
+  if (diet)
+    rows.push([
+      t('chat.summary.diet'),
+      dietText(diet, t, locale) ?? t('chat.summary.diet_none'),
+    ]);
 
   return (
     <section className="chat-summary" aria-labelledby={titleId}>
@@ -270,6 +299,7 @@ export function NormSummary({
           </div>
         ))}
       </dl>
+      {medical && <Banner>{t('chat.summary.allergy')}</Banner>}
       <p className="chat-summary__label">
         <Target aria-hidden="true" />
         {t('norm.title')}
