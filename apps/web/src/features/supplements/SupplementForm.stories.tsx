@@ -1,0 +1,120 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, within } from 'storybook/test';
+import type { MeResponse, Supplement } from '@oct/shared';
+import { DataProvider } from '../../data/DataContext';
+import { openUserDb } from '../../data/db';
+import { ToastProvider } from '../../ui/Toast/Toast';
+import { SupplementForm } from './SupplementForm';
+
+const user = { id: 33, role: 'user', locale: 'en' } as MeResponse;
+const omega: Supplement = {
+  id: 1,
+  name: 'Omega-3 Solgar',
+  doseAmount: 1,
+  doseUnit: 'capsule',
+  timesPerDay: 2,
+  note: 'after meals',
+  position: 0,
+  activeFrom: '2026-11-01',
+  stoppedOn: null,
+  rev: 1,
+};
+
+/** Puts `list` into the local copy; `online = false` fakes no network. */
+const seed =
+  (list: Supplement[], online = true) =>
+  async () => {
+    const db = await openUserDb(user.id);
+    await db.clear('supplements');
+    for (const s of list) await db.put('supplements', s);
+    db.close();
+    if (online) return;
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      get: () => false,
+    });
+    return () => void delete (navigator as { onLine?: boolean }).onLine;
+  };
+
+const meta = {
+  title: 'Screens/Supplements/SupplementForm',
+  component: SupplementForm,
+  decorators: [
+    (Story) => (
+      <ToastProvider>
+        <DataProvider user={user}>
+          <Story />
+        </DataProvider>
+      </ToastProvider>
+    ),
+  ],
+  args: { onClose: () => {} },
+  beforeEach: seed([]),
+} satisfies Meta<typeof SupplementForm>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const dark = { theme: 'dark' };
+const desktop = { viewport: { value: 'desktop' } };
+const ru = { locale: 'ru' };
+const body = () => within(document.body);
+const save = async () =>
+  fireEvent.click(
+    await body().findByRole('button', { name: /^(Save|Сохранить)$/ }),
+  );
+
+/** 2.3: a new supplement, name in focus, once a day. */
+export const New: Story = {};
+export const NewDark: Story = { globals: dark };
+export const NewDesktop: Story = { globals: desktop };
+export const NewRu: Story = { globals: ru };
+/** 2.5: «Save» without a name — the field is marked, the amount stays. */
+export const NameError: Story = {
+  play: async () => {
+    fireEvent.change(await body().findByPlaceholderText(/Amount|Сколько/), {
+      target: { value: '1' },
+    });
+    await save();
+  },
+};
+export const NameErrorDark: Story = { ...NameError, globals: dark };
+/** 2.4: edit, with «Stopped taking» and «Delete». */
+export const Edit: Story = {
+  args: { supplement: omega },
+  beforeEach: seed([omega]),
+};
+export const EditDark: Story = { ...Edit, globals: dark };
+export const EditDesktop: Story = { ...Edit, globals: desktop };
+export const EditRu: Story = { ...Edit, globals: ru };
+/** 2.5: «Delete» asks first. */
+export const DeleteConfirm: Story = {
+  ...Edit,
+  play: async () => {
+    fireEvent.click(await body().findByText(/^(Delete|Удалить)$/));
+  },
+};
+export const DeleteConfirmDark: Story = { ...DeleteConfirm, globals: dark };
+/** 2.7: the 31st supplement — the limit alert, no request. */
+export const Limit: Story = {
+  beforeEach: seed(
+    Array.from({ length: 30 }, (_, i) => ({
+      ...omega,
+      id: i + 1,
+      position: i,
+    })),
+  ),
+  play: async () => {
+    fireEvent.change(await body().findByPlaceholderText(/Vitamin D3/), {
+      target: { value: 'Zinc' },
+    });
+    await new Promise((r) => setTimeout(r, 100)); // the local list loads
+    await save();
+  },
+};
+export const LimitDark: Story = { ...Limit, globals: dark };
+/** 2.6: offline — «Save» and the actions off, the bar says why. */
+export const Offline: Story = {
+  args: { supplement: omega },
+  beforeEach: seed([omega], false),
+};
+export const OfflineDark: Story = { ...Offline, globals: dark };
