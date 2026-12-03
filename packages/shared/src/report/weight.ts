@@ -1,0 +1,126 @@
+import { daysBetween } from '../dates.js';
+import type { DayTotals } from '../diary/summarize.js';
+import type { Macros } from '../norm/calculate.js';
+import type { Goal } from '../norm/schemas.js';
+import { weightJumps } from '../weight/jump.js';
+import type { Weighing } from '../weight/schemas.js';
+import { trendChange, weightTrend } from '../weight/trend.js';
+
+/** The goal and `NormPace.kgPerWeek` (always positive); `kgPerWeek` is 0 for "maintain". */
+export interface ReportPlan {
+  goal: Goal;
+  kgPerWeek: number;
+}
+
+export type WeightVerdict =
+  'on_plan' | 'slower' | 'faster' | 'against' | 'steady';
+
+export interface ReportJump {
+  from: string;
+  to: string;
+  diffKg: number;
+  /** How far the trend moved between the two dates; null below 3 weighings. */
+  trendKg: number | null;
+}
+
+/** ADR-0030 §1, design 2W. */
+export interface ReportWeight {
+  /** < 3 weighings (with the last one on or before `from`) or a span under 7 days (E-2.2). */
+  few: boolean;
+  /** Trend change over the span; null when `few`. */
+  change: number | null;
+  /** kg a week over the span; null when `few`. */
+  perWeek: number | null;
+  /** Null without a plan or when `few`. */
+  verdict: WeightVerdict | null;
+  /** `faster` and |pace| above 1 % of the trend weight a week. */
+  fastWarn: boolean;
+  /**
+   * Weight against the diary: expected = ±kgPerWeek × weeks + Σ(kcal − norm)/7700 over logged
+   * days. Null without a norm, when `few`, or with fewer logged days than half the period (E-2.3).
+   */
+  diary: { expectedKg: number; missedKcalPerDay: number | null } | null;
+  jumps: ReportJump[];
+}
+
+const KCAL_PER_KG = 7700;
+const signOf = (plan: ReportPlan | null) =>
+  plan?.goal === 'lose' ? -1 : plan?.goal === 'gain' ? 1 : 0;
+
+export function weightVerdict(
+  perWeek: number,
+  plan: ReportPlan,
+): WeightVerdict {
+  // ±0.5 kg a month; drifting further while maintaining is against the plan.
+  if (plan.goal === 'maintain')
+    return Math.abs(perWeek) * 30 <= 0.5 * 7 ? 'steady' : 'against';
+  const toward = perWeek * signOf(plan);
+  if (toward < -0.1) return 'against';
+  // 75–125 % of the plan, both edges inclusive; multiplied out to avoid dividing by the plan.
+  if (4 * toward < 3 * plan.kgPerWeek) return 'slower';
+  if (4 * toward > 5 * plan.kgPerWeek) return 'faster';
+  return 'on_plan';
+}
+
+/** The weight block of `buildReport`; null without any weighing on or before `last`. */
+export function weightOf(
+  weighings: readonly Weighing[],
+  from: string,
+  last: string,
+  days: readonly DayTotals[],
+  norm: Macros | null,
+  plan: ReportPlan | null,
+): ReportWeight | null {
+  const points = weighings
+    .filter((w) => w.date <= last)
+    .toSorted((a, b) => a.date.localeCompare(b.date));
+  if (!points.length) return null;
+  const base = Math.max(
+    points.findLastIndex((p) => p.date <= from),
+    0,
+  );
+  const span = daysBetween(points[base]!.date, points.at(-1)!.date);
+  const few = points.length - base < 3 || span < 7;
+  const trend = weightTrend(points);
+  const trendAt = new Map(points.map((p, i) => [p.date, trend?.[i] ?? null]));
+  const jumps = weightJumps(points.filter((p) => p.date >= from)).map((j) => {
+    const a = trendAt.get(j.from)!;
+    const b = trendAt.get(j.to)!;
+    return { ...j, trendKg: a === null || b === null ? null : b - a };
+  });
+  if (few)
+    return {
+      few,
+      change: null,
+      perWeek: null,
+      verdict: null,
+      fastWarn: false,
+      diary: null,
+      jumps,
+    };
+  const change = trendChange(points, from)!;
+  const perWeek = (change / span) * 7;
+  const verdict = plan && weightVerdict(perWeek, plan);
+  const logged = days.filter((d) => d.meals > 0);
+  let diary: ReportWeight['diary'] = null;
+  if (norm && logged.length * 2 >= days.length) {
+    const expectedKg =
+      (signOf(plan) * (plan?.kgPerWeek ?? 0) * span) / 7 +
+      logged.reduce((s, d) => s + d.kcal - norm.kcal, 0) / KCAL_PER_KG;
+    const over = change - expectedKg;
+    diary = {
+      expectedKg,
+      missedKcalPerDay:
+        over > 0.5 ? (over * KCAL_PER_KG) / logged.length : null,
+    };
+  }
+  return {
+    few,
+    change,
+    perWeek,
+    verdict,
+    fastWarn: verdict === 'faster' && Math.abs(perWeek) > 0.01 * trend!.at(-1)!,
+    diary,
+    jumps,
+  };
+}

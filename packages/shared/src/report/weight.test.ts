@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates.js';
+import type { DayTotals } from '../diary/summarize.js';
+import type { Macros } from '../norm/calculate.js';
+import { weightJumps } from '../weight/jump.js';
+import { weightTrend } from '../weight/trend.js';
+import { buildReport } from './report.js';
+import { weightOf, weightVerdict, type ReportPlan } from './weight.js';
+
+const FROM = '2026-11-01';
+const LAST = '2026-11-28';
+const NORM: Macros = { kcal: 2000, proteinG: 100, fatG: 70, carbsG: 240 };
+
+/** Daily weighings from 2026-10-01 to LAST, `kgPerDay` slope from 80 kg. */
+const series = (kgPerDay: number, start = '2026-10-01') => {
+  const out = [];
+  for (let d = start, i = 0; d <= LAST; d = addDays(d, 1), i++)
+    out.push({ date: d, weightKg: 80 + kgPerDay * i });
+  return out;
+};
+
+/** The 28 days of the period; the first `logged` of them with meals at `kcal`. */
+const days = (kcal: number, logged = 28): DayTotals[] =>
+  Array.from({ length: 28 }, (_, i) => ({
+    date: addDays(FROM, i),
+    kcal: i < logged ? kcal : 0,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+    meals: i < logged ? 1 : 0,
+  }));
+
+const lose = (kgPerWeek: number): ReportPlan => ({ goal: 'lose', kgPerWeek });
+const run = (
+  weighings: ReturnType<typeof series>,
+  plan: ReportPlan | null,
+  d = days(2000),
+  norm: Macros | null = NORM,
+) => weightOf(weighings, FROM, LAST, d, norm, plan)!;
+
+describe('weightOf: verdict against the plan (AC-2.12)', () => {
+  it.each([
+    [-0.5, lose(0.5), 'on_plan'],
+    [-0.2, lose(0.5), 'slower'],
+    [-1, lose(0.5), 'faster'],
+    [0.3, lose(0.5), 'against'],
+    [0.25, { goal: 'gain', kgPerWeek: 0.25 }, 'on_plan'],
+    [0, { goal: 'maintain', kgPerWeek: 0 }, 'steady'],
+    [0.3, { goal: 'maintain', kgPerWeek: 0 }, 'against'],
+  ] as const)('%s kg a week with %o → %s', (perWeek, plan, verdict) => {
+    const w = run(series(perWeek / 7), plan);
+    expect(w.few).toBe(false);
+    expect(w.perWeek).toBeCloseTo(perWeek, 1);
+    expect(w.verdict).toBe(verdict);
+  });
+
+  it('flags faster above 1 % of the weight a week', () => {
+    expect(run(series(-1 / 7), lose(0.5)).fastWarn).toBe(true);
+    expect(run(series(-0.7 / 7), lose(0.5)).fastWarn).toBe(false);
+    expect(run(series(-0.5 / 7), lose(0.1)).fastWarn).toBe(false);
+  });
+
+  it('keeps the 75 % / 125 % edges on plan', () => {
+    expect(weightVerdict(-0.375, lose(0.5))).toBe('on_plan');
+    expect(weightVerdict(-0.625, lose(0.5))).toBe('on_plan');
+    expect(weightVerdict(-0.37, lose(0.5))).toBe('slower');
+    expect(weightVerdict(-0.63, lose(0.5))).toBe('faster');
+  });
+
+  it('calls a reverse drift over 0.1 kg a week against', () => {
+    expect(weightVerdict(0.1, lose(0.4))).toBe('slower');
+    expect(weightVerdict(0.11, lose(0.4))).toBe('against');
+    expect(weightVerdict(-0.11, { goal: 'gain', kgPerWeek: 0.2 })).toBe(
+      'against',
+    );
+  });
+
+  it('maintains within ±0.5 kg a month', () => {
+    const keep: ReportPlan = { goal: 'maintain', kgPerWeek: 0 };
+    expect(weightVerdict(-0.11, keep)).toBe('steady');
+    expect(weightVerdict(0.12, keep)).toBe('against');
+  });
+
+  it('has no verdict without a goal (E-2.2)', () => {
+    const w = run(series(-0.5 / 7), null);
+    expect(w.verdict).toBeNull();
+    expect(w.change).toBeCloseTo(-0.5 * (27 / 7), 1);
+  });
+});
+
+describe('weightOf: few weighings (E-2.2)', () => {
+  it('is null without a weighing up to the last day', () => {
+    expect(run([{ date: '2026-11-29', weightKg: 80 }], null)).toBeNull();
+  });
+
+  it('is few with 2 weighings', () => {
+    const w = run(
+      [
+        { date: '2026-11-02', weightKg: 80 },
+        { date: '2026-11-20', weightKg: 79 },
+      ],
+      lose(0.5),
+    );
+    expect(w).toMatchObject({
+      few: true,
+      change: null,
+      perWeek: null,
+      verdict: null,
+      diary: null,
+    });
+  });
+
+  it('is few over a span under 7 days', () => {
+    expect(run(series(0, '2026-11-20').slice(0, 7), null).few).toBe(true);
+    expect(run(series(0, '2026-11-20').slice(0, 8), null).few).toBe(false);
+  });
+
+  it('counts the last weighing before the period', () => {
+    const w = run(
+      [
+        { date: '2026-10-20', weightKg: 81 },
+        { date: '2026-11-10', weightKg: 80 },
+        { date: '2026-11-20', weightKg: 79 },
+      ],
+      null,
+    );
+    expect(w.few).toBe(false);
+    expect(w.perWeek).toBeCloseTo((w.change! / 31) * 7);
+  });
+
+  it('ignores weighings after the last day and sorts the rest', () => {
+    const w = run(
+      [
+        { date: '2026-11-20', weightKg: 79 },
+        { date: '2026-11-01', weightKg: 80 },
+        { date: '2026-11-10', weightKg: 80 },
+        { date: '2026-11-30', weightKg: 70 },
+      ],
+      null,
+    );
+    expect(w.perWeek).toBeCloseTo((w.change! / 19) * 7);
+    expect(w.change).toBeGreaterThan(-1);
+  });
+});
+
+describe('weightOf: weight against the diary (AC-2.12, E-2.3)', () => {
+  const flat = series(0);
+
+  it('expects the plan pace when eating the norm; losing: kgPerWeek down', () => {
+    const w = run(flat, lose(0.5));
+    expect(w.change).toBe(0);
+    expect(w.diary!.expectedKg).toBeCloseTo((-0.5 * 27) / 7);
+    expect(w.diary!.missedKcalPerDay).toBeCloseTo(
+      (((0.5 * 27) / 7) * 7700) / 28,
+    );
+  });
+
+  it('gaining: kgPerWeek up, weight below expected is not a miss', () => {
+    const w = run(flat, { goal: 'gain', kgPerWeek: 0.5 });
+    expect(w.diary).toEqual({
+      expectedKg: (0.5 * 27) / 7,
+      missedKcalPerDay: null,
+    });
+  });
+
+  it('adds the logged kcal over the norm; no plan means kgPerWeek 0', () => {
+    const w = run(flat, null, days(1500));
+    expect(w.diary!.expectedKg).toBeCloseTo((-500 * 28) / 7700);
+    expect(w.diary!.missedKcalPerDay).toBeCloseTo(500);
+    expect(run(flat, null, days(2500)).diary!.missedKcalPerDay).toBeNull();
+  });
+
+  it('needs a 0.5 kg gap', () => {
+    // −0.45 kg expected, weight flat.
+    const kcal = 2000 - (0.45 * 7700) / 28;
+    expect(run(flat, null, days(kcal)).diary!.missedKcalPerDay).toBeNull();
+  });
+
+  it('divides the missed kcal by the logged days', () => {
+    const w = run(flat, null, days(1500, 14));
+    expect(w.diary!.missedKcalPerDay).toBeCloseTo(500);
+  });
+
+  it('needs logs on at least half of the days (E-2.3)', () => {
+    expect(run(flat, null, days(1500, 13)).diary).toBeNull();
+  });
+
+  it('needs a norm', () => {
+    expect(run(flat, lose(0.5), days(1500), null).diary).toBeNull();
+  });
+});
+
+describe('weightJumps', () => {
+  it('finds > 1 kg between weighings 1–3 days apart', () => {
+    expect(
+      weightJumps([
+        { date: '2026-11-01', weightKg: 80 },
+        { date: '2026-11-02', weightKg: 81 },
+        { date: '2026-11-05', weightKg: 79.9 },
+        { date: '2026-11-09', weightKg: 82 },
+      ]),
+    ).toEqual([{ from: '2026-11-02', to: '2026-11-05', diffKg: 79.9 - 81 }]);
+  });
+
+  it('reports jumps inside the period with the trend move', () => {
+    const points = [
+      { date: '2026-10-30', weightKg: 78 },
+      { date: '2026-10-31', weightKg: 80 },
+      { date: '2026-11-03', weightKg: 80 },
+      { date: '2026-11-04', weightKg: 81.5 },
+    ];
+    const trend = weightTrend(points)!;
+    expect(run(points, null).jumps).toEqual([
+      {
+        from: '2026-11-03',
+        to: '2026-11-04',
+        diffKg: 1.5,
+        trendKg: trend[3]! - trend[2]!,
+      },
+    ]);
+  });
+});
+
+describe('buildReport: weight', () => {
+  it('fills the weight block', () => {
+    const r = buildReport({
+      from: FROM,
+      to: '2026-11-30',
+      today: LAST,
+      meals: [],
+      weighings: series(-0.5 / 7),
+      norm: NORM,
+      plan: lose(0.5),
+      profileUpdatedAt: null,
+    });
+    expect(r.weight).toMatchObject({ few: false, verdict: 'on_plan' });
+    expect(r.weight!.diary).toBeNull();
+  });
+});
