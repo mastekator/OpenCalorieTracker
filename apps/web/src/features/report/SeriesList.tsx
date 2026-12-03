@@ -19,11 +19,15 @@ export function SeriesList({ days, streaks, weekdays }: Props) {
   const range = (from: string, to: string) =>
     dayMonth.formatRange(utc(from), utc(to));
   const gaps = days.filter((d) => d.state === 'none').map((d) => d.date);
-  // The longest runs only, in date order: a month has many two-day ones.
-  const runs = [...streaks]
-    .sort((a, b) => b.days - a.days)
-    .slice(0, MAX_STREAKS)
-    .sort((a, b) => a.from.localeCompare(b.from));
+  // Runs off the norm first (the longest three, in date order), then the longest one in it.
+  const longest = (state: (s: string) => boolean) =>
+    streaks.filter((s) => state(s.state)).sort((a, b) => b.days - a.days);
+  const runs = [
+    ...longest((s) => s !== 'in')
+      .slice(0, MAX_STREAKS)
+      .sort((a, b) => a.from.localeCompare(b.from)),
+    ...longest((s) => s === 'in').slice(0, 1),
+  ];
   // 2026-11-16 is a Monday: ISO weekday w is 2026-11-(15 + w).
   const weekdayName = (w: number) =>
     capital(weekday.format(utc(`2026-11-${15 + w}`)));

@@ -136,6 +136,10 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
                     onPointerEnter={(e) => {
                       if (e.pointerType === 'mouse') setTip(date);
                     }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse')
+                        setTip((t) => (t === date ? null : t));
+                    }}
                   >
                     {n}
                     <DayGlyph state={state} />

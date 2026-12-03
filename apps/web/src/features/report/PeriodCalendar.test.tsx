@@ -52,6 +52,15 @@ describe('PeriodCalendar', () => {
     expect(onOpenDay).toHaveBeenCalledWith('2026-11-03');
   });
 
+  it('closes a hover tip when the mouse leaves the day', async () => {
+    await show();
+    const day = screen.getByRole('button', { name: /^Tue, November 3/ });
+    fireEvent.pointerEnter(day, { pointerType: 'mouse' });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    fireEvent.pointerLeave(day, { pointerType: 'mouse' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('has two states without a norm (E-2.1)', async () => {
     await show(
       null,
