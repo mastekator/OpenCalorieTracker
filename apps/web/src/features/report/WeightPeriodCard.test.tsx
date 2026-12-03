@@ -86,9 +86,7 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
       },
     );
     expect(
-      screen.getByText(
-        /^2 weigh-ins: 81\.2\skg Oct\s3 and 80\.6\skg Oct\s24$/,
-      ),
+      screen.getByText(/^2 weigh-ins: 81\.2\skg Oct\s3 and 80\.6\skg Oct\s24$/),
     ).toBeTruthy();
     expect(screen.queryByText('By trend')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
