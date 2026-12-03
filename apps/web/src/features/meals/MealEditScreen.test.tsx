@@ -455,6 +455,65 @@ describe('MealEditScreen', () => {
   });
 });
 
+describe('«May contain» (ADR-0049 §4, OCT-705)', () => {
+  const marked = [
+    { ...buckwheat, mayContain: { items: ['dairy'], allergy: false } },
+    {
+      ...rice,
+      mayContain: { items: ['dairy', 'peanuts', 'gluten'], allergy: true },
+    },
+  ];
+  const notes = () =>
+    screen.queryAllByRole('note').map((n) => n.getAttribute('aria-label'));
+  const disclaimer = () =>
+    screen.queryByText(
+      'This is a guess from the photo, not an ingredient check.',
+    );
+  const rename = (dish: string, to: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${dish}` }));
+    const sheet = screen.getByRole('dialog');
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), {
+      target: { value: to },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+  };
+
+  it('without marks the screen has no line and no disclaimer', async () => {
+    await setup();
+    expect(notes()).toEqual([]);
+    expect(disclaimer()).toBeNull();
+  });
+
+  it('shows a line under each marked dish and one disclaimer; a rename drops that dish’s line', async () => {
+    const { onSave, input, save } = await setup(undefined, marked);
+    expect(notes()).toEqual([
+      'May contain: dairy, check the ingredients',
+      'May contain: peanuts, gluten, dairy, if you’re allergic, check the ingredients',
+    ]);
+    expect(disclaimer()).toBeTruthy();
+    // Grams are not the dish: the mark stays.
+    fireEvent.change(input, { target: { value: '200' } });
+    expect(notes()).toHaveLength(2);
+    rename('Buckwheat', 'Oat porridge');
+    expect(notes()).toHaveLength(1);
+    expect(disclaimer()).toBeTruthy();
+    rename('Rice', 'Rice noodles');
+    expect(notes()).toEqual([]);
+    expect(disclaimer()).toBeNull();
+    await act(async () => fireEvent.click(save()));
+    for (const item of onSave.mock.calls[0]![0].items)
+      expect(item).not.toHaveProperty('mayContain');
+  });
+
+  it('saves the mark of an untouched AI dish', async () => {
+    const { onSave, save } = await setup(undefined, marked);
+    await act(async () => fireEvent.click(save()));
+    expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({
+      mayContain: { items: ['dairy'], allergy: false },
+    });
+  });
+});
+
 describe('leaving the edit screen (4.7)', () => {
   const dialog = () => screen.queryByRole('alertdialog');
   const button = (name: string) => screen.getByRole('button', { name });

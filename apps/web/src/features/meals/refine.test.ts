@@ -217,6 +217,37 @@ describe('aiGrams (ADR-0032 §2)', () => {
   });
 });
 
+describe('mayContain (ADR-0049 §4)', () => {
+  const dairy = { items: ['dairy'], allergy: false };
+  const gluten = { items: ['gluten'], allergy: true };
+  it('travels with an AI dish only; «Refine» and «Recognize again» take it from the new answer', () => {
+    const [row] = toRows([{ ...dish('Latte', 250, 120), mayContain: dairy }]);
+    expect(dishOf(row!).mayContain).toEqual(dairy);
+    expect(dishOf({ ...row!, source: 'manual' }).mayContain).toBeUndefined();
+    expect(
+      toRows([
+        { ...dish('Yogurt', 125, 80), source: 'barcode', mayContain: dairy },
+      ])[0]!.original.mayContain,
+    ).toBeUndefined();
+    // Changed dish: the new mark; unchanged one without a mark in the answer loses it.
+    const changed = applyRefine(
+      [row!],
+      [{ ...ai('Latte', 300, 150, 'd1'), mayContain: gluten }],
+    );
+    expect(changed.rows[0]!.original.mayContain).toEqual(gluten);
+    const same = applyRefine([row!], [ai('Latte', 250, 120, 'd1')]);
+    expect(same.rows[0]!.original.mayContain).toBeUndefined();
+    expect(dishOf(same.rows[0]!).mayContain).toBeUndefined();
+    const again = applyAgain([row!], [ai('Latte', 250, 120)]);
+    expect(again.rows[0]!.original.mayContain).toBeUndefined();
+    const againMarked = applyAgain(
+      [row!],
+      [{ ...ai('Latte', 250, 120), mayContain: gluten }],
+    );
+    expect(dishOf(againMarked.rows[0]!).mayContain).toEqual(gluten);
+  });
+});
+
 describe('applyAgain', () => {
   it('replaces every AI dish, edited ones too, and keeps the user’s dishes', () => {
     const edited: Row = {

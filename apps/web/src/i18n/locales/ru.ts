@@ -2372,7 +2372,26 @@ const ru: DeepPartial<typeof en> = {
     copy_to: 'Копировать в…',
     copy_sub: 'В другой день или приём пищи',
   },
+  diet: {
+    contains: {
+      meat: 'мясо',
+      fish: 'рыба',
+      seafood: 'морепродукты',
+      dairy: 'молочное',
+      eggs: 'яйца',
+      gluten: 'глютен',
+      lactose: 'лактоза',
+      pork: 'свинина',
+      alcohol: 'алкоголь',
+    },
+  },
   edit: {
+    diet: {
+      may_contain: 'Может содержать: {list} · проверьте состав',
+      may_contain_allergy:
+        'Может содержать: {list}\u00a0— при аллергии проверьте состав',
+      disclaimer: 'Это предположение по фото, а не проверка состава.',
+    },
     meal_label: 'Приём пищи',
     macros: 'Б\u00a0{p} · Ж\u00a0{f} · У\u00a0{c}',
     conf: {

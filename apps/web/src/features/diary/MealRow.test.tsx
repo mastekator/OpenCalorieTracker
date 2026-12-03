@@ -37,6 +37,24 @@ const show = (m: Meal, onDelete?: () => void) =>
   );
 
 describe('MealRow', () => {
+  it('shows no «May contain» mark: it lives on the edit screen only (ADR-0049 §4)', async () => {
+    show(
+      meal({
+        items: [
+          {
+            name: 'Buckwheat',
+            illustration: 'grains',
+            kcal: 300,
+            mayContain: { items: ['dairy'], allergy: false },
+          },
+        ] as Meal['items'],
+      }),
+    );
+    const row = await screen.findByRole('button');
+    expect(row.textContent).not.toMatch(/may contain|dairy/i);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
   it('shows the preview photo, local time, dishes and rounded kcal', async () => {
     show(meal());
     const row = await screen.findByRole('button');

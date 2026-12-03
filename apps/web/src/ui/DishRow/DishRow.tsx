@@ -16,6 +16,7 @@ import {
   type Edible,
   grossKind,
   type IllustrationId,
+  type MayContain,
   type Nutrients,
   type Product,
   type Units,
@@ -24,6 +25,7 @@ import { useAmountText } from '../AmountPicker/AmountPicker';
 import { STEP, isLast, stepAmount } from '../AmountPicker/amount';
 import { Badge } from '../Badge/Badge';
 import { useT } from '../../i18n';
+import { MayContainLine } from '../MayContainLine/MayContainLine';
 import { ConfidenceBadge } from '../ConfidenceBadge/ConfidenceBadge';
 import { SourceBadge } from '../SourceBadge/SourceBadge';
 import {
@@ -78,6 +80,8 @@ type Props = {
   onRelink?: () => void;
   /** The «Drink ↔ Food» chip (OCT-147 4.5): `drink` saves it as a drink entry; none: no chip. */
   kind?: { drink: boolean; onToggle: () => void };
+  /** Under the name: what of the user's restrictions the dish may contain (ADR-0049 §4). */
+  mayContain?: MayContain;
 };
 
 /** One dish on the edit screen: name and kcal, source badge and macros, weight stepper, delete. */
@@ -94,6 +98,7 @@ export function DishRow({
   edible,
   onRelink,
   kind,
+  mayContain,
 }: Props) {
   const { t, num, locale } = useT();
   const unit = share?.product.per ?? dish.unit ?? 'g';
@@ -136,7 +141,7 @@ export function DishRow({
         {...bind}
       >
         <div
-          className={`dish-row${dish.illustration ? ' dish-row--illo' : ''}${mark ? ' dish-row--marked' : ''}${quick ? ' dish-row--quick' : ''}`}
+          className={`dish-row${dish.illustration ? ' dish-row--illo' : ''}${mayContain ? ' dish-row--may' : ''}${mark ? ' dish-row--marked' : ''}${quick ? ' dish-row--quick' : ''}`}
           // Quick: the whole row opens the form; its own buttons keep their action, the pencil is the keyboard path.
           onClick={
             quick
@@ -179,6 +184,7 @@ export function DishRow({
               {t('meal.kcal', { n: num(dish.kcal) })}
             </span>
           </div>
+          {mayContain && <MayContainLine mark={mayContain} />}
           <div className="dish-row__meta">
             {kind && (
               <button
