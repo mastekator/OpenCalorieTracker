@@ -448,8 +448,11 @@ export async function refreshIntegrations(db: Db) {
   return s;
 }
 
-/** GET /api/integrations, kept in kv so offline shows the last known; undefined until either answers. */
-export function useIntegrations() {
+/**
+ * GET /api/integrations, kept in kv so offline shows the last known; undefined until either answers.
+ * `refresh` false: only the kept copy, no request (e.g. until a sheet opens).
+ */
+export function useIntegrations(refresh = true) {
   const db = useDb();
   const online = useOnline();
   const stored = useLocal(
@@ -463,7 +466,7 @@ export function useIntegrations() {
   // Only for when kv can't be written; otherwise `stored` follows every refresh.
   const [fresh, setFresh] = useState<Integrations>();
   useEffect(() => {
-    if (!online) return;
+    if (!online || !refresh) return;
     let live = true;
     refreshIntegrations(db).then(
       (s) => live && setFresh(s),
@@ -472,7 +475,7 @@ export function useIntegrations() {
     return () => {
       live = false;
     };
-  }, [db, online]);
+  }, [db, online, refresh]);
   return stored ?? fresh;
 }
 

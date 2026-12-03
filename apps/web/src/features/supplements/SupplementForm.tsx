@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { CirclePause, Trash2, WifiOff } from 'lucide-react';
+import { Barcode, Camera, CirclePause, Trash2, WifiOff } from 'lucide-react';
 import {
   SUPPLEMENT_DOSE_MAX,
   SUPPLEMENT_UNITS,
@@ -28,6 +28,7 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { localToday } from '../diary/useToday';
 import { isLimitError, LimitBanner } from './LimitBanner';
+import { SupplementPhotoFlow } from './SupplementPhotoFlow';
 import './SupplementForm.css';
 
 type Unit = (typeof SUPPLEMENT_UNITS)[number];
@@ -35,13 +36,14 @@ type Times = '1' | '2' | '3' | '4' | 'need';
 
 /**
  * A new form filled from a label photo (OCT-144 4.3–4.8): `label` — read from the label,
- * `checked` — a guess the user confirmed, `guess` — a guess to fix, `error` — the AI failed.
+ * `checked` — a guess the user confirmed, `guess` — a guess to fix, `error` — the AI failed;
+ * `barcode` — found by barcode (3.3).
  */
 export type SupplementDraft = Partial<
   Pick<SupplementLabel, 'name' | 'doseAmount' | 'doseUnit'>
 > &
   (
-    | { mode: 'label' | 'checked' | 'guess' }
+    | { mode: 'label' | 'checked' | 'guess' | 'barcode' }
     | { mode: 'error'; error: ClientErrorCode }
   );
 
@@ -62,12 +64,19 @@ type Props = {
   supplement?: Supplement;
   /** What a label photo found; only empty fields take it. */
   draft?: SupplementDraft;
+  /** AI recognition is ready: «Dose from a label photo» after a barcode (3.3). */
+  photo?: boolean;
   /** After a save, «Stopped taking» or a delete too. */
   onClose: () => void;
 };
 
 /** OCT-144 2.3–2.7: the supplement form; online only (ADR-0025 §3). */
-export function SupplementForm({ supplement: s, draft, onClose }: Props) {
+export function SupplementForm({
+  supplement: s,
+  draft,
+  photo = false,
+  onClose,
+}: Props) {
   const { t, locale } = useT();
   const db = useDb();
   const online = useOnline();
@@ -103,6 +112,7 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reading, setReading] = useState(false);
   const refs = useRef<Record<string, HTMLElement | null>>({});
 
   const dose = amount.trim() ? parseDecimal(amount.trim()) : null;
@@ -154,9 +164,26 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
     void run(() => saveSupplement(db, { ...input, date }));
   };
 
-  // 4.6: the photo gave no dose.
+  // 4.6: the photo gave no dose; after a barcode the label photo offers it (3.3).
   const noDose =
-    draft && draft.mode !== 'error' && draft.doseAmount == null && !amount;
+    draft &&
+    draft.mode !== 'error' &&
+    draft.mode !== 'barcode' &&
+    draft.doseAmount == null &&
+    !amount;
+  const byPhoto = photo && draft?.mode === 'barcode' && !amount.trim() && !unit;
+
+  /** A label photo fills only what is still empty (E-3.4). */
+  const fromPhoto = (d?: SupplementDraft) => {
+    setReading(false);
+    if (!d || d.mode === 'error') return;
+    const f = fillEmpty({ name, amount: null, unit: null }, d);
+    setName(f.name);
+    if (f.amount !== null)
+      setAmount(f.amount.toLocaleString(locale, { useGrouping: false }));
+    setUnit(f.unit ?? '');
+    setGuess({ name: false, dose: d.mode === 'guess' && f.amount !== null });
+  };
   const doseHint = guess.dose
     ? t('supp.dose_guess')
     : noDose
@@ -169,7 +196,7 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
   return (
     <>
       <Sheet
-        open={!deleting}
+        open={!deleting && !reading}
         onClose={onClose}
         title={s ? s.name : t('supp.new')}
         footer={
@@ -190,6 +217,11 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
           {failed && <Banner tone="danger">{t('supp.error')}</Banner>}
           {draft?.mode === 'label' && (
             <Banner tone="accent">{t('supp.from_label')}</Banner>
+          )}
+          {draft?.mode === 'barcode' && (
+            <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
+              {t('supp.from_barcode')}
+            </Banner>
           )}
           {draft?.mode === 'guess' && (
             <Banner tone="warning">{t('supp.not_from_label')}</Banner>
@@ -255,6 +287,12 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
                 </select>
               }
             />
+            {byPhoto && (
+              <Button variant="plain" small onClick={() => setReading(true)}>
+                <Camera aria-hidden="true" />
+                {t('supp.dose_by_photo')}
+              </Button>
+            )}
           </div>
           <div className="supp-form__times">
             <span className="supp-form__label" aria-hidden="true">
@@ -318,6 +356,12 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
           )}
         </div>
       </Sheet>
+      {reading && (
+        <SupplementPhotoFlow
+          onDone={fromPhoto}
+          onClose={() => setReading(false)}
+        />
+      )}
       {s && (
         <ConfirmDialog
           open={deleting}

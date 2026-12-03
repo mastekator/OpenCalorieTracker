@@ -20,6 +20,7 @@ import { localToday } from '../diary/useToday';
 import { AddSupplementSheet } from './AddSupplementSheet';
 import { useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
+import { useBarcodeWay } from './SupplementBarcode';
 import { SupplementForm, type SupplementDraft } from './SupplementForm';
 import './SupplementsList.css';
 
@@ -36,6 +37,7 @@ export function SupplementsList() {
   const [form, setForm] = useState<Supplement | 'new' | null>(null);
   const [draft, setDraft] = useState<SupplementDraft>();
   const ai = useAiStatus(adding);
+  const barcodeWay = useBarcodeWay(adding);
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -199,6 +201,7 @@ export function SupplementsList() {
       </Sheet>
       <AddSupplementSheet
         open={adding}
+        {...barcodeWay}
         onClose={() => setAdding(false)}
         photo={ai.status?.recognition === 'ready'}
         onManual={(d) => {
@@ -211,6 +214,7 @@ export function SupplementsList() {
         <SupplementForm
           supplement={form === 'new' ? undefined : form}
           draft={form === 'new' ? draft : undefined}
+          photo={ai.status?.recognition === 'ready'}
           onClose={() => setForm(null)}
         />
       )}

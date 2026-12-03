@@ -97,6 +97,7 @@ import {
 } from '../supplements/SupplementForm';
 import { SupplementsCard } from '../supplements/SupplementsCard';
 import { AddSupplementSheet } from '../supplements/AddSupplementSheet';
+import { useBarcodeWay } from '../supplements/SupplementBarcode';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
@@ -526,6 +527,7 @@ function useSupplementsCard(today: string) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<SupplementDraft>();
   const ai = useAiStatus(adding);
+  const barcodeWay = useBarcodeWay(adding);
   const [, navigate] = useLocation();
   if (!settings?.supplementsEnabled || !data) return null;
   const mark = (s: Supplement) =>
@@ -559,6 +561,7 @@ function useSupplementsCard(today: string) {
       />
       <AddSupplementSheet
         open={adding}
+        {...barcodeWay}
         onClose={() => setAdding(false)}
         photo={ai.status?.recognition === 'ready'}
         onManual={(d) => {
@@ -586,6 +589,7 @@ function useSupplementsCard(today: string) {
         <SupplementForm
           supplement={editing === 'new' ? undefined : editing}
           draft={editing === 'new' ? draft : undefined}
+          photo={ai.status?.recognition === 'ready'}
           onClose={() => setEditing(null)}
         />
       )}
