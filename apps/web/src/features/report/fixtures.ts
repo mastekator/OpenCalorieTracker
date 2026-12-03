@@ -75,7 +75,7 @@ export const draftOf = (
     weighings,
     norm,
     plan,
-    profileUpdatedAt: null,
+    profileUpdatedOn: null,
   });
 
 /** OCT-153: last week, 2–8 November. */
@@ -151,6 +151,7 @@ const item = (
   from,
   to,
   createdAt: Date.parse('2026-11-09T09:00:00Z'),
+  updatedAt: Date.parse('2026-11-09T09:00:00Z'),
   averageKcal: 2251.4,
   status: 'ready',
   stale: false,
@@ -236,7 +237,7 @@ export const dishesOf = (meals: readonly ReportMeal[]) =>
     weighings: [],
     norm: NORM,
     plan: null,
-    profileUpdatedAt: null,
+    profileUpdatedOn: null,
   }).dishes;
 
 /** 2.9: a month with a favorite, ten frequent dishes and three with the most kcal. */

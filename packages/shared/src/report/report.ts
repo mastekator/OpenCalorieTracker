@@ -35,8 +35,8 @@ export interface ReportInput {
   norm: Macros | null;
   /** Goal and planned pace; null without a goal. */
   plan: ReportPlan | null;
-  /** `profiles.updated_at` (ISO date or timestamp); null when the profile was never saved. */
-  profileUpdatedAt: string | null;
+  /** Local date (YYYY-MM-DD, user zone) of `profiles.updated_at`; null when the profile was never saved. */
+  profileUpdatedOn: string | null;
 }
 
 /** ±10 % of the norm (AC-2.10); `has` / `none` without a norm (E-2.1). */
@@ -306,8 +306,7 @@ export function buildReport(input: ReportInput): ReportData {
     days,
     summary,
     norm,
-    normChanged:
-      !!input.profileUpdatedAt && input.profileUpdatedAt.slice(0, 10) >= from,
+    normChanged: !!input.profileUpdatedOn && input.profileUpdatedOn >= from,
     streaks: streaksOf(days),
     weekdays: weekdaysOf(days),
     macros: {

@@ -10,7 +10,7 @@ import {
 import { createApp } from '../app.js';
 import { serverToday } from '../profile/routes.js';
 import { aiSetup, mockModel } from '../test/ai.js';
-import { failPendingReports } from './routes.js';
+import { failPendingReports, reportInput } from './routes.js';
 
 const review = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock('../ai/report.js', () => ({
@@ -388,6 +388,38 @@ describe('reports (ADR-0030 §2–3)', () => {
     });
     expect(put.status).toBe(200);
     expect((await t.read(id)).stale).toBe(false);
+  });
+
+  it("dates the profile change in the user's zone (AC-2.9)", async () => {
+    const t = await setup();
+    // 2026-11-30 22:30 UTC is 1 December in Moscow and still 30 November in New York.
+    t.db
+      .prepare('INSERT INTO profiles (user_id, updated_at) VALUES (1, ?)')
+      .run(Date.parse('2026-11-30T22:30:00Z'));
+    const changed = (zone: string, from: string) => {
+      t.db.prepare('UPDATE users SET time_zone = ? WHERE id = 1').run(zone);
+      return reportInput(t.db, 1, from, '2026-12-07', '2026-12-07').input
+        .profileUpdatedOn;
+    };
+    expect(changed('Europe/Moscow', '2026-12-01')).toBe('2026-12-01');
+    expect(changed('America/New_York', '2026-12-01')).toBe('2026-11-30');
+  });
+
+  it('dates the text by its last generation', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const first = await t.read(id);
+    expect(first.updatedAt).toBeGreaterThanOrEqual(first.createdAt);
+    t.db
+      .prepare('UPDATE reports SET created_at = 0, updated_at = 0 WHERE id = ?')
+      .run(id);
+    await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    await t.flush();
+    const again = await t.read(id);
+    expect(again.createdAt).toBe(0);
+    expect(again.updatedAt).toBeGreaterThan(0);
+    expect((await t.list())[0]!.updatedAt).toBe(again.updatedAt);
   });
 
   it('regenerates a failed report, 429 on a pending one', async () => {

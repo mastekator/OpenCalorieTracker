@@ -32,7 +32,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readMeals } from '../meals/read.js';
 import { readProfile } from '../profile/norm.js';
-import { serverToday } from '../profile/routes.js';
+import { serverToday, userTimeZone } from '../profile/routes.js';
 
 interface ReportRow {
   id: number;
@@ -50,6 +50,7 @@ interface ReportRow {
   fingerprint: string | null;
   stale: number;
   created_at: number;
+  updated_at: number;
 }
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -106,8 +107,12 @@ export function reportInput(
     weighings,
     norm,
     plan,
-    profileUpdatedAt:
-      updatedAt === undefined ? null : new Date(updatedAt).toISOString(),
+    profileUpdatedOn:
+      updatedAt === undefined
+        ? null
+        : new Date(updatedAt).toLocaleDateString('sv', {
+            timeZone: userTimeZone(db, userId),
+          }),
   };
   // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
   // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).
@@ -335,6 +340,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         from: r.from_date,
         to: r.to_date,
         createdAt: r.created_at,
+        updatedAt: r.updated_at,
         averageKcal:
           (JSON.parse(r.data) as ReportData).summary.average?.kcal ?? null,
         status: r.status,
@@ -350,6 +356,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         from: r.from_date,
         to: r.to_date,
         createdAt: r.created_at,
+        updatedAt: r.updated_at,
         useProfile: r.use_profile === 1,
         status: r.status,
         error: r.error,

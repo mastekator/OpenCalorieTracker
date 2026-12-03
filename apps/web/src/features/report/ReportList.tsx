@@ -122,7 +122,7 @@ function ReportRow({
   const date = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
-  }).format(report.createdAt);
+  }).format(report.updatedAt);
   const sub =
     report.status === 'pending'
       ? t('report.ai.generating')

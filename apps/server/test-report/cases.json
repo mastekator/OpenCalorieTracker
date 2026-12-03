@@ -506,7 +506,7 @@
         "goal": "lose",
         "kgPerWeek": 0.5
       },
-      "profileUpdatedAt": "2026-10-01"
+      "profileUpdatedOn": "2026-10-01"
     }
   },
   {
@@ -2521,7 +2521,7 @@
         "goal": "lose",
         "kgPerWeek": 0.5
       },
-      "profileUpdatedAt": "2026-09-01"
+      "profileUpdatedOn": "2026-09-01"
     }
   },
   {
@@ -3516,7 +3516,7 @@
         "goal": "maintain",
         "kgPerWeek": 0
       },
-      "profileUpdatedAt": "2026-11-15"
+      "profileUpdatedOn": "2026-11-15"
     }
   },
   {
@@ -3788,7 +3788,7 @@
         "goal": "lose",
         "kgPerWeek": 0.4
       },
-      "profileUpdatedAt": "2026-10-01"
+      "profileUpdatedOn": "2026-10-01"
     }
   },
   {
@@ -4414,7 +4414,7 @@
         "carbsG": 245
       },
       "plan": null,
-      "profileUpdatedAt": null
+      "profileUpdatedOn": null
     }
   },
   {
@@ -5417,7 +5417,7 @@
         "goal": "gain",
         "kgPerWeek": 0.25
       },
-      "profileUpdatedAt": "2026-09-01"
+      "profileUpdatedOn": "2026-09-01"
     }
   }
 ]
