@@ -54,3 +54,19 @@
 .dose-mark__plus {
   color: var(--color-accent);
 }
+
+.dose-mark--pulse {
+  animation: dose-mark-pulse var(--duration-base) var(--ease-out);
+}
+
+@keyframes dose-mark-pulse {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dose-mark--pulse {
+    animation: none;
+  }
+}
