@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { MealType, ReportData } from '@oct/shared';
+import type { MealType, ReportData, ReportMeal } from '@oct/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Disclaimer } from '../../ui/Disclaimer/Disclaimer';
@@ -7,6 +7,7 @@ import { ListRow } from '../../ui/List/List';
 import { MacroStat } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
+import { DishesCard } from './DishesCard';
 import { capital, dateFormat, utc } from './format';
 import type { ReportMode } from './period';
 import '../week/WeekCards.css';
@@ -26,12 +27,14 @@ type Props = {
   onOpenDay: (date: string) => void;
   /** The weight card under calories (2.8); absent without the profile. */
   weight?: ReactNode;
+  /** Local entries of the period: the dish sheet's days (OCT-750). */
+  meals?: readonly ReportMeal[];
 };
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 /** The report's numbers (OCT-153 2.3–2.4, 2.6–2.7): calories, macros, days above, meals, gaps, disclaimer. */
-export function ReportNumbers({ data, mode, onOpenDay, weight }: Props) {
+export function ReportNumbers({ data, mode, onOpenDay, weight, meals }: Props) {
   const { t, num, locale } = useT();
   const [allAbove, setAllAbove] = useState(false);
   const { summary, norm, macros, mealTimes } = data;
@@ -193,6 +196,13 @@ export function ReportNumbers({ data, mode, onOpenDay, weight }: Props) {
           </ul>
         </section>
       )}
+
+      <DishesCard
+        dishes={data.dishes}
+        mode={mode}
+        meals={meals}
+        onOpenDay={onOpenDay}
+      />
 
       {average && (
         <section className="wcard" aria-label={t('report.meals.title')}>
