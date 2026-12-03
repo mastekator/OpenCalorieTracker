@@ -282,6 +282,53 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
   });
 
+  it('turns stale when a meal of the period or a weighing is deleted', async () => {
+    const t = await setup();
+    expect(
+      (await t.call('PUT', `/weighings/${FROM}`, { weightKg: 70 })).status,
+    ).toBe(200);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    expect((await t.list())[0]!.stale).toBe(false);
+    expect((await t.call('DELETE', `/weighings/${FROM}`)).status).toBe(200);
+    expect((await t.read(id)).stale).toBe(true);
+
+    await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    await t.flush();
+    expect((await t.read(id)).stale).toBe(false);
+    expect((await t.call('DELETE', `/meals/${t.meals[1]!.id}`)).status).toBe(
+      204,
+    );
+    expect((await t.list())[0]!.stale).toBe(true);
+  });
+
+  it('stays fresh after a write that leaves the hashed diary as it was', async () => {
+    const t = await setup();
+    await t.create();
+    await t.flush();
+    // Same dishes: the rev moves, the hash does not.
+    const patched = await t.call('PATCH', `/meals/${t.meals[0]!.id}`, {
+      items: [t.item(500)],
+    });
+    expect(patched.status).toBe(200);
+    expect((await t.list())[0]!.stale).toBe(false);
+  });
+
+  it('answers from the stored check while the fingerprint holds (OCT-774)', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    // A stored answer the hash would contradict shows the hash is not recomputed.
+    t.db.prepare('UPDATE reports SET stale = 1 WHERE id = ?').run(id);
+    expect((await t.list())[0]!.stale).toBe(true);
+    expect((await t.read(id)).stale).toBe(true);
+    // A write outside the period leaves it; one inside moves it and the hash is checked again.
+    await t.addMeal(addDays(TODAY, -10));
+    expect((await t.read(id)).stale).toBe(true);
+    await t.call('PATCH', `/meals/${t.meals[0]!.id}`, { items: [t.item(500)] });
+    expect((await t.read(id)).stale).toBe(false);
+  });
+
   it('stays fresh when only the norm changes, not the diary', async () => {
     const t = await setup();
     const { id } = (await (await t.create()).json()) as { id: number };
