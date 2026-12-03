@@ -3,6 +3,8 @@ import {
   buildReport,
   type Macros,
   type ReportMeal,
+  type ReportPlan,
+  type Weighing,
 } from '@oct/shared';
 
 export const NORM: Macros = {
@@ -51,6 +53,8 @@ export const draftOf = (
     norm = NORM as Macros | null,
     today = '2026-11-16',
     ratios = RATIOS as readonly number[],
+    weighings = [] as readonly Weighing[],
+    plan = null as ReportPlan | null,
   } = {},
 ) =>
   buildReport({
@@ -67,9 +71,9 @@ export const draftOf = (
             ]),
           ),
     ),
-    weighings: [],
+    weighings,
     norm,
-    plan: null,
+    plan,
     profileUpdatedAt: null,
   });
 
@@ -135,3 +139,39 @@ export const SKEWED = draftOf(
   [2050, 1890, 2600, 2200, 1720, 2900, 2400],
   { ratios: [0.03, 0.05, 0.1] },
 );
+
+/**
+ * Weighings every 3 days from 20 Sep to 31 Oct at `perWeek` kg a week from 81.3, ±0.15 kg wobble;
+ * `jump` puts +1.2 kg on 5 Oct and skips 8 Oct so only one jump is found.
+ */
+export const weighingsOf = (perWeek: number, jump = false): Weighing[] =>
+  Array.from({ length: 15 }, (_, i) => ({
+    date: addDays('2026-09-20', i * 3),
+    weightKg:
+      Math.round(
+        (81.3 +
+          (perWeek / 7) * i * 3 +
+          (((i * 7) % 3) - 1) * 0.15 +
+          (jump && i === 5 ? 1.2 : 0)) *
+          10,
+      ) / 10,
+  })).filter((_, i) => !(jump && i === 6));
+
+const KCALS = OCTOBER.days.map((d) => (d.meals ? d.kcal : null));
+export const lose = (kgPerWeek: number): ReportPlan => ({
+  goal: 'lose',
+  kgPerWeek,
+  targetKg: 73,
+});
+/** October with weighings at `perWeek` and this plan: the weight card's data and its weighings. */
+export const weightMonth = (
+  perWeek: number,
+  plan: ReportPlan | null,
+  jump = false,
+) => {
+  const weighings = weighingsOf(perWeek, jump);
+  return {
+    data: draftOf('2026-10-01', KCALS, { weighings, plan }),
+    weighings,
+  };
+};

@@ -90,6 +90,7 @@ export function reportInput(
     goal: profile.goal,
     kgPerWeek:
       calculated.status === 'ok' ? (calculated.pace?.kgPerWeek ?? 0) : 0,
+    targetKg: profile.targetWeightKg,
   };
   const updatedAt = db
     .prepare('SELECT updated_at FROM profiles WHERE user_id = ?')

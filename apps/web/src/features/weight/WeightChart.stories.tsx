@@ -127,3 +127,16 @@ export const ManyOnlyTrend: Story = {
   },
 };
 export const ManyOnlyTrendDark: Story = { ...ManyOnlyTrend, globals: dark };
+
+/** The report's chart (OCT-153 2.8): the plan dashed, a jump ringed, no goal line. */
+export const PlanAndJump: Story = {
+  args: {
+    points: WEEKS,
+    trend: weightTrend(WEEKS),
+    start: WEEKS[0]!.date,
+    target: null,
+    plan: { fromKg: 81.6, toKg: 80.4 },
+    marked: [WEEKS[4]!.date],
+  },
+};
+export const PlanAndJumpDark: Story = { ...PlanAndJump, globals: dark };

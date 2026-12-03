@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import type { ReportData, Weighing } from '@oct/shared';
+import { I18nProvider } from '../../i18n';
+import { renderLoaded } from '../../test-utils';
+import { lose, OCTOBER, weightMonth } from './fixtures';
+import { WeightPeriodCard } from './WeightPeriodCard';
+
+afterEach(cleanup);
+
+const card = async (
+  data: ReportData,
+  weighings: readonly Weighing[],
+  props: { onOpenWeight?: () => void; onSetGoal?: () => void } = {},
+) => {
+  await renderLoaded(
+    <I18nProvider>
+      <WeightPeriodCard
+        data={data}
+        weighings={weighings}
+        units="metric"
+        onOpenWeight={props.onOpenWeight ?? vi.fn()}
+        onSetGoal={props.onSetGoal ?? vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  return screen.getByRole('region', { name: 'Weight' });
+};
+
+describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
+  it('on plan: verdict, chart, tiles against the plan, the hint and the target', async () => {
+    const { data, weighings } = weightMonth(-0.4, lose(0.4));
+    const el = await card(data, weighings);
+    expect(screen.getByText('on plan')).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: /Weight chart: 10 weigh-ins/ }),
+    ).toBeTruthy();
+    expect(screen.getByText('By trend')).toBeTruthy();
+    expect(screen.getByText('plan −0.4')).toBeTruthy();
+    expect(el.textContent).toContain('“On plan” means');
+    expect(el.textContent).toMatch(/10 weigh-ins · target 73\skg, lose weight/);
+  });
+
+  it('slower: the diary check names the missed kcal, a jump reads as water and salt', async () => {
+    const { data, weighings } = weightMonth(-0.2, lose(0.4), true);
+    const el = await card(data, weighings);
+    expect(screen.getByText('slower than plan')).toBeTruthy();
+    expect(el.textContent).toMatch(
+      /By calories we expected −1\.3\skg, by trend it’s −0\.\d\skg: about 160 kcal a day aren’t in the diary\./,
+    );
+    expect(el.textContent).toMatch(
+      /\+1\.\d\skg on Oct\s5 is most likely water and salt\./,
+    );
+    expect(el.querySelectorAll('.wchart__mark')).toHaveLength(1);
+  });
+
+  it('faster: warns past 1 % of the weight a week', async () => {
+    const { data, weighings } = weightMonth(-0.9, lose(0.4));
+    await card(data, weighings);
+    expect(screen.getByText('faster than plan')).toBeTruthy();
+    expect(screen.getByText(/More than 1% of your weight a week/)).toBeTruthy();
+  });
+
+  it('no goal: no verdict, no plan, an invite to set the goal', async () => {
+    const onSetGoal = vi.fn();
+    const { data, weighings } = weightMonth(-0.2, null);
+    await card(data, weighings, { onSetGoal });
+    expect(screen.queryByText(/than plan|on plan/)).toBeNull();
+    expect(screen.queryByText(/^plan /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Set goal' }));
+    expect(onSetGoal).toHaveBeenCalled();
+  });
+
+  it('few: lists the weigh-ins and offers to log one', async () => {
+    const onOpenWeight = vi.fn();
+    const weighings = [
+      { date: '2026-10-03', weightKg: 81.2 },
+      { date: '2026-10-24', weightKg: 80.6 },
+    ];
+    const data = { ...OCTOBER, weight: weightMonth(0, null).data.weight! };
+    await card(
+      { ...data, weight: { ...data.weight!, few: true, count: 2 } },
+      weighings,
+      {
+        onOpenWeight,
+      },
+    );
+    expect(
+      screen.getByText(
+        /^2 weigh-ins: 81\.2\skg Oct\s3 and 80\.6\skg Oct\s24$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('By trend')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
+    expect(onOpenWeight).toHaveBeenCalled();
+  });
+
+  it('no weigh-ins: says so and offers to log one', async () => {
+    await card(OCTOBER, []);
+    expect(OCTOBER.weight).toBeNull();
+    expect(screen.getByText(/No weigh-ins in this period/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Log weight' })).toBeTruthy();
+  });
+
+  it('an old snapshot without the new fields: verdict, no tiles', async () => {
+    const { data, weighings } = weightMonth(-0.4, lose(0.4));
+    const { startKg, endKg, count, planKgPerWeek, goal, targetKg, ...old } =
+      data.weight!;
+    void [startKg, endKg, count, planKgPerWeek, goal, targetKg];
+    await card({ ...data, weight: old }, weighings);
+    expect(screen.getByText('on plan')).toBeTruthy();
+    expect(screen.queryByText('By trend')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set goal' })).toBeNull();
+  });
+});
