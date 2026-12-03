@@ -77,6 +77,7 @@ const good = {
     goal: null,
     targetWeight: null,
     deadline: null,
+    diet: null,
   },
   reply: 'How tall are you?',
 };
@@ -96,7 +97,7 @@ describe('normInterview', () => {
     );
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.interview provider=mock model=text-1 prompt=3 ms=\d+ fields=sex,ageYears,weight result=ok$/,
+        /^ai\.interview provider=mock model=text-1 prompt=4 ms=\d+ fields=sex,ageYears,weight result=ok$/,
       ),
     ]);
     expect(logs()[0]).not.toContain('tall');

@@ -8,7 +8,7 @@ import type {
 import { languageName } from '../ai/common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const INTERVIEW_PROMPT_VERSION = 3;
+export const INTERVIEW_PROMPT_VERSION = 4;
 /** Dialog messages sent to the model; the draft carries everything older (ADR-0015 §7). */
 export const HISTORY_LIMIT = 30;
 
@@ -22,7 +22,18 @@ export function interviewSystemPrompt(
   today: string,
   units: Units,
 ) {
-  const known = { ...draft.profile, unknown: draft.unknown };
+  // The user's own restriction text stays out of the system prompt: only whether there is one.
+  const diet = draft.diet && {
+    type: draft.diet.type,
+    avoid: draft.diet.avoid,
+    custom: draft.diet.custom !== null,
+  };
+  const known = {
+    ...draft.profile,
+    unknown: draft.unknown,
+    diet: diet ?? null,
+    dietAsked: !!draft.dietAsked,
+  };
   return `You help the user fill in exactly these profile fields for a calorie norm: sex, birth date or age, height, weight, activity level, goal (lose, maintain, gain), and for lose or gain a target weight and a deadline.
 Extract every field the user's latest message gives, even several at once. Set every other field of "extracted" to null.
 - Height and weight: copy the number and the unit the user said; unit "unspecified" when they gave none. Feet and inches become inches (5'11" = 71 in). Never convert units yourself.
@@ -31,7 +42,8 @@ Extract every field the user's latest message gives, even several at once. Set e
 - Deadline: turn phrases like "by summer" or "in 3 months" into a date (YYYY-MM-DD) from today.
 - "I don't know" for target weight or deadline: "unknown".
 - If the user corrects an earlier answer, extract the latest value.
-Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field that is still empty; heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}.
+- Dietary restrictions ("diet"), only when the user mentions them: "type" is one of pescatarian, vegetarian, vegan; "avoid" lists any of lactose_free, gluten_free, halal, kosher; anything else (allergies, foods they do not eat) goes to "custom" in the user's words, at most 100 characters. Unmentioned parts are null. "No", "nothing", "skip": diet with "none": true. "medical": true when they name an allergy or an illness. Otherwise "diet" is null.
+Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field that is still empty; heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}. When all those fields are collected and dietAsked is false, only acknowledge the answer: the app asks about dietary restrictions itself.
 Rules:
 - Asking for the target weight: name the goal (lose or gain weight). Asking for the deadline: name the target weight in the user's units, e.g. "By what date do you want to reach 72 kg?".
 - Never state calories, protein, fat, carbs or any norm numbers; the app shows them in the summary.
@@ -73,6 +85,8 @@ function describe(m: AssistantMessage): string {
       return '[stopped: the user is under 18]';
     case 'limit':
       return '[offered to switch to the form]';
+    case 'diet_question':
+      return '[asked about dietary restrictions]';
     case 'summary':
       return '[showed the summary with the calculated norm]';
     case 'edit':

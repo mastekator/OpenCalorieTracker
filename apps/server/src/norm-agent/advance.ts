@@ -7,6 +7,8 @@ import {
   calculateNorm,
   CM_PER_INCH,
   deadlineError,
+  dietSchema,
+  NO_DIET,
   profileSchema,
   round1,
   targetWeightError,
@@ -185,6 +187,23 @@ export function advanceInterview(
   }
 
   const next: InterviewDraft = { ...draft, profile: p, unknown };
+  if (e.diet) {
+    const d = e.diet;
+    const cur = draft.diet ?? NO_DIET;
+    // Null parts keep what was said before; a bad value drops the whole answer.
+    const parsed = d.none
+      ? { success: true as const, data: NO_DIET }
+      : dietSchema.safeParse({
+          type: d.type ?? cur.type,
+          avoid: d.avoid ?? cur.avoid,
+          custom: d.custom ?? cur.custom,
+        });
+    if (parsed.success) {
+      next.diet = parsed.data;
+      next.dietAsked = true;
+    }
+    if (d.medical) next.dietMedical = true;
+  }
   const reply = (ask?: InterviewField): AssistantMessage =>
     ask
       ? { kind: 'text', text: turn.reply, ask }
@@ -204,6 +223,11 @@ export function advanceInterview(
   if (notes.length) return active(reply(), ...notes);
 
   const ask = nextField(next);
+  if (ask === 'diet') {
+    // Asked once; an answer without restrictions leaves the diet as it was.
+    next.dietAsked = true;
+    return active(reply(), { kind: 'diet_question' });
+  }
   if (ask) return active(reply(ask));
 
   const norm = calculateNorm(p, today);
@@ -228,6 +252,15 @@ export function advanceInterview(
   return {
     draft: next,
     state: 'summary',
-    messages: [reply(), { kind: 'summary', draft: p, norm }],
+    messages: [
+      reply(),
+      {
+        kind: 'summary',
+        draft: p,
+        norm,
+        diet: next.diet ?? NO_DIET,
+        medical: !!next.dietMedical,
+      },
+    ],
   };
 }

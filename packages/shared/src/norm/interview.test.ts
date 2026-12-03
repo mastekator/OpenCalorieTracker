@@ -22,6 +22,7 @@ describe('interviewTurnSchema', () => {
         birthDate: null,
         activity: null,
         goal: null,
+        diet: null,
       },
     });
   });
