@@ -99,7 +99,6 @@ describe('GET /api/norm-agent', () => {
         profile: saved,
         unknown: [],
         paceWarned: null,
-        diet: NO_DIET,
         dietAsked: false,
       },
       state: 'active',
@@ -120,7 +119,9 @@ describe('GET /api/norm-agent', () => {
     expect(r.messages).toEqual([
       { role: 'assistant', kind: 'opening', known: EMPTY, diet: VEGAN },
     ]);
-    expect(r.draft).toMatchObject({ diet: VEGAN, dietAsked: true });
+    expect(r.draft.dietAsked).toBe(true);
+    // Only the greeting shows them: a copy in the draft would outlive later profile edits.
+    expect(r.draft.diet).toBeUndefined();
   });
 
   it('needs a session', async () => {
@@ -342,20 +343,61 @@ describe('summary, edit, apply', () => {
     expect(saved.profile.goal).toBe('maintain');
   });
 
-  it('keeps saved restrictions when the draft predates them', async () => {
-    const t = await setup(scriptedModel(ALL).model);
+  it('keeps restrictions changed in the profile after the dialog started', async () => {
+    const t = await setup(
+      scriptedModel({ ...ALL, extracted: { ...ALL.extracted, diet: null } })
+        .model,
+    );
     await t.call('PUT', '/profile', {
       profile: EMPTY,
       manual: null,
       diet: VEGAN,
     });
     await t.call('GET', '/norm-agent');
-    await t.say('everything');
-    t.db
-      .prepare("UPDATE agent_drafts SET draft = json_remove(draft, '$.diet')")
-      .run();
+    const changed = { type: 'none', avoid: ['gluten_free'], custom: 'kiwi' };
+    await t.call('PUT', '/profile', {
+      profile: EMPTY,
+      manual: null,
+      diet: changed,
+    });
+    const summary = await t.json(t.say('everything'));
+    expect(summary.messages.at(-1)).toMatchObject({
+      kind: 'summary',
+      diet: changed,
+    });
     expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
-    expect((await t.profile()).diet).toEqual(VEGAN);
+    expect((await t.profile()).diet).toEqual(changed);
+  });
+
+  it('cuts an over-long restriction answer and applies it', async () => {
+    const t = await setup(
+      scriptedModel(
+        { ...ALL, extracted: { ...ALL.extracted, diet: null } },
+        {
+          extracted: {
+            diet: {
+              type: 'vegan',
+              avoid: ['halal'],
+              custom: 'x'.repeat(150),
+              medical: true,
+            },
+          },
+          reply: 'Got it.',
+        },
+      ).model,
+    );
+    await t.call('PUT', '/profile', { profile: EMPTY, manual: null });
+    await t.call('GET', '/norm-agent');
+    await t.say('everything');
+    const long = { type: 'vegan', avoid: ['halal'], custom: 'x'.repeat(100) };
+    const summary = await t.json(t.say('vegan, halal, many allergies'));
+    expect(summary.messages.at(-1)).toMatchObject({
+      kind: 'summary',
+      diet: long,
+      medical: true,
+    });
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    expect((await t.profile()).diet).toEqual(long);
   });
 
   it('rechecks a stale summary deadline on apply, unless it is the saved one', async () => {

@@ -86,11 +86,11 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
         // The draft starts from the saved profile; no model call (AC-5.2).
         const { profile, diet } = readProfile(db, userId);
         // Saved restrictions are shown in the greeting instead of asked (ADR-0029 §4).
+        // They stay out of the draft: apply must not bring back a copy older than the profile.
         const draft: InterviewDraft = {
           profile,
           unknown: [],
           paceWarned: null,
-          diet,
           dietAsked: !isDeepStrictEqual(diet, NO_DIET),
         };
         const { changes } = db
@@ -138,6 +138,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           throw new ApiError(409, 'agent_not_ready');
 
         const draft = JSON.parse(row.draft) as InterviewDraft;
+        const savedDiet = readProfile(db, user.id).diet;
         const userTurns = row.user_turns + added.length;
         const today = serverToday();
         running.add(user.id);
@@ -145,12 +146,18 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           // No request signal: the turn is saved even if the client goes away.
           const turn = await normInterview(
             model,
-            { history, draft, today, units: user.units },
+            {
+              history,
+              draft: { ...draft, diet: draft.diet ?? savedDiet },
+              today,
+              units: user.units,
+            },
             user.locale,
           );
           const next = advanceInterview(draft, turn, {
             units: user.units,
             today,
+            savedDiet,
           });
           const replies: ChatMessage[] = next.messages.map((m) => ({
             role: 'assistant',
@@ -215,7 +222,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
       )
         throw new ApiError(409, 'agent_not_ready');
       // One transaction: the profile with its diet, the cleared manual norm and the closed dialog (AC-5.12, E-3.1).
-      // A draft without a diet predates it and keeps the saved one.
+      // A draft without a diet keeps the saved one: restrictions were not changed in the chat.
       db.transaction(() => {
         saveProfile(db, userId, p, null, old.weightKg, today, draft.diet);
         clear(userId);
