@@ -444,15 +444,21 @@ export function SavedReportScreen({ id }: { id: number }) {
   useEffect(() => {
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending = false;
     const load = () =>
       getReport(id, ctrl.signal).then(
         (r) => {
           setReport(r);
           setLoadError(null);
-          if (r.status === 'pending') timer = setTimeout(load, POLL_MS);
+          pending = r.status === 'pending';
+          if (pending) timer = setTimeout(load, POLL_MS);
         },
         (err: unknown) => {
-          if (!ctrl.signal.aborted) setLoadError(codeOf(err));
+          if (ctrl.signal.aborted) return;
+          const code = codeOf(err);
+          setLoadError(code);
+          // A dropped connection mid-writing must not freeze the card on «Writing…».
+          if (pending && code === 'network') timer = setTimeout(load, POLL_MS);
         },
       );
     void load();

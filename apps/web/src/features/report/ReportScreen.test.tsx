@@ -145,6 +145,18 @@ describe('report generation (OCT-743)', () => {
     expect(calls('GET', '/api/reports/7')).toHaveLength(polled);
   });
 
+  it('a dropped connection while writing keeps polling until ready', async () => {
+    gets = ['pending', 'ready'];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderAt('/reports/7');
+    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    fetch.mockImplementationOnce(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 2));
+    expect(await screen.findByText('What to try')).toBeTruthy();
+  });
+
   it('offline: Create report is off with the reason above it', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     gets = [];
