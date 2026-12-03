@@ -193,6 +193,7 @@ describe('report generation (OCT-743)', () => {
     );
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 2));
     expect(await screen.findByText('What to try')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Try again')).toBeNull();
   });
 
   it('a 404 while writing stops the polling (OCT-771)', async () => {
