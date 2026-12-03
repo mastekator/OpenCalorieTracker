@@ -42,6 +42,7 @@ import type { Deliver } from './webhooks/send.js';
 import { webhookRoutes } from './webhooks/routes.js';
 import { streakRoutes } from './streaks/routes.js';
 import { weightRoutes } from './weight/routes.js';
+import { reportRoutes } from './reports/routes.js';
 import { setupErrors, setupMode, type Config } from './config.js';
 import { apiVersion } from './http/apiVersion.js';
 import { appVersion as version } from './version.js';
@@ -78,6 +79,8 @@ export type RouteDeps = AppDeps & {
   photoBarcodes: PhotoBarcodes;
   /** The admin's ChatGPT sign-in; one per process, so refreshes are shared (ADR-0031 §4). */
   chatgpt: ChatgptAuth;
+  /** Users with an AI call running now: one call per user at a time, recognize, refine and reports alike (ADR-0020 §5). */
+  running: Set<number>;
 };
 
 export function createApp(appDeps: AppDeps) {
@@ -85,6 +88,7 @@ export function createApp(appDeps: AppDeps) {
     ...appDeps,
     photoBarcodes: photoBarcodes(),
     chatgpt: appDeps.ai.chatgpt,
+    running: new Set(),
   };
   const { config, db } = deps;
   const app = new Hono();
@@ -143,6 +147,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', drinkRoutes(deps));
   app.route('/api', supplementRoutes(deps));
   app.route('/api', streakRoutes(deps));
+  app.route('/api', reportRoutes(deps));
   app.route('/api', exportRoutes(deps));
   app.route('/api', importRoutes(deps));
 

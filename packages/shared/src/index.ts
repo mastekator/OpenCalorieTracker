@@ -24,6 +24,9 @@ export type ErrorCode =
   | 'registration_failed'
   | 'too_many_attempts'
   | 'refine_limit_reached'
+  | 'report_limit_reached'
+  | 'report_too_few_days'
+  | 'invalid_period'
   | 'device_blocked'
   | 'ip_blocked'
   | 'not_configured'
@@ -127,6 +130,7 @@ export * from './dates.js';
 export * from './diary/summarize.js';
 export * from './report/report.js';
 export * from './report/weight.js';
+export * from './report/api.js';
 export * from './locales.js';
 export * from './settings.js';
 export * from './integrations.js';

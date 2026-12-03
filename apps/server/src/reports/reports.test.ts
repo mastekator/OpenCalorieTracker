@@ -1,0 +1,380 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addDays,
+  type Meal,
+  type ReportListItem,
+  type ReportResponse,
+  type ReviewText,
+} from '@oct/shared';
+import { createApp } from '../app.js';
+import { serverToday } from '../profile/routes.js';
+import { aiSetup, mockModel } from '../test/ai.js';
+import { failPendingReports } from './routes.js';
+
+const review = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock('../ai/report.js', () => ({
+  periodReview: (...args: unknown[]) => review.fn(...args),
+}));
+
+const TODAY = serverToday();
+const FROM = addDays(TODAY, -6);
+const TEXT: ReviewText = {
+  happened: ['a', 'b', 'c'],
+  weight: null,
+  toTry: ['d', 'e'],
+};
+
+/** A promise the test settles by hand, for a call still at the provider. */
+const deferred = () => {
+  let resolve!: (v: ReviewText) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<ReviewText>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+let cleanup: (() => Promise<void>) | undefined;
+beforeEach(() => {
+  review.fn.mockReset().mockResolvedValue(TEXT);
+});
+afterEach(async () => {
+  await cleanup?.();
+  cleanup = undefined;
+});
+
+async function setup(model = mockModel()) {
+  const t = await aiSetup(model);
+  cleanup = t.cleanup;
+  const call = (method: string, path: string, body?: unknown, as = t.cookie) =>
+    t.app.request(`/api${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', cookie: as },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const item = (kcal: number) => ({
+    name: 'Soup',
+    grams: 300,
+    kcal,
+    proteinG: 20,
+    fatG: 10,
+    carbsG: 50,
+    source: 'ai',
+    confidence: 0.8,
+  });
+  const addMeal = async (localDate: string, as = t.cookie) =>
+    (await (
+      await call(
+        'POST',
+        '/meals',
+        {
+          clientId: randomUUID(),
+          eatenAt: `${localDate}T08:00:00.000Z`,
+          tzOffsetMin: 0,
+          localDate,
+          mealType: 'lunch',
+          items: [item(500)],
+        },
+        as,
+      )
+    ).json()) as Meal;
+  const create = (body: Record<string, unknown> = {}, as = t.cookie) =>
+    call(
+      'POST',
+      '/reports',
+      {
+        from: FROM,
+        to: TODAY,
+        today: TODAY,
+        useProfile: false,
+        locale: 'en',
+        ...body,
+      },
+      as,
+    );
+  const read = async (id: number, as = t.cookie) =>
+    (await (
+      await call('GET', `/reports/${id}`, undefined, as)
+    ).json()) as ReportResponse;
+  const list = async (as = t.cookie) =>
+    (
+      (await (await call('GET', '/reports', undefined, as)).json()) as {
+        reports: ReportListItem[];
+      }
+    ).reports;
+  // Lets the background call settle.
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const meals = [];
+  for (const d of [-6, -4, -2]) meals.push(await addMeal(addDays(TODAY, d)));
+  return { ...t, call, item, addMeal, create, read, list, flush, meals };
+}
+
+describe('reports (ADR-0030 §2–3)', () => {
+  it('stores a pending snapshot, answers 202 and fills the text in the background', async () => {
+    const t = await setup();
+    const res = await t.create();
+    expect(res.status).toBe(202);
+    const { id } = (await res.json()) as { id: number };
+    await t.flush();
+    const report = await t.read(id);
+    expect(report).toMatchObject({
+      from: FROM,
+      to: TODAY,
+      status: 'ready',
+      error: null,
+      text: TEXT,
+      stale: false,
+      useProfile: false,
+    });
+    expect(report.data.v).toBe(1);
+    expect(report.data.summary.daysWithMeals).toBe(3);
+    expect(review.fn).toHaveBeenCalledWith(expect.anything(), report.data, {
+      locale: 'en',
+      useProfile: false,
+    });
+    expect(
+      t.db.prepare('SELECT provider, model FROM reports').get(),
+    ).toMatchObject({
+      provider: expect.any(String),
+      model: expect.any(String),
+    });
+    expect(await t.list()).toEqual([
+      expect.objectContaining({
+        id,
+        averageKcal: 500,
+        status: 'ready',
+        stale: false,
+      }),
+    ]);
+  });
+
+  it('checks the period, days, AI, running call and limit in that order', async () => {
+    const t = await setup();
+    const code = async (res: Response) => [
+      res.status,
+      ((await res.json()) as { error: { code: string } }).error.code,
+    ];
+    expect(await code(await t.create({ from: addDays(TODAY, -1) }))).toEqual([
+      422,
+      'invalid_period',
+    ]);
+    expect(await code(await t.create({ from: addDays(TODAY, -92) }))).toEqual([
+      422,
+      'invalid_period',
+    ]);
+    expect(
+      await code(await t.create({ to: addDays(TODAY, 1), today: TODAY })),
+    ).toEqual([422, 'invalid_period']);
+    expect(
+      await code(
+        await t.create({ today: addDays(TODAY, 3), to: addDays(TODAY, 3) }),
+      ),
+    ).toEqual([422, 'invalid_period']);
+    expect(await code(await t.create({ from: addDays(TODAY, -3) }))).toEqual([
+      422,
+      'report_too_few_days',
+    ]);
+
+    const pending = deferred();
+    review.fn.mockReturnValueOnce(pending.promise);
+    expect((await t.create()).status).toBe(202);
+    expect(await code(await t.create())).toEqual([429, 'too_many_attempts']);
+    pending.resolve(TEXT);
+    await t.flush();
+
+    t.db
+      .prepare(
+        "INSERT OR REPLACE INTO report_usage SELECT id, ?, 10 FROM users WHERE email = 'admin@example.com'",
+      )
+      .run(TODAY);
+    expect(await code(await t.create())).toEqual([429, 'report_limit_reached']);
+    // The counter lives in the database, so a restarted app keeps it.
+    const restarted = createApp({
+      config: t.config,
+      db: t.db,
+      ai: t.ai,
+      secrets: t.secrets,
+    });
+    const again = await restarted.request('/api/reports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: t.cookie },
+      body: JSON.stringify({
+        from: FROM,
+        to: TODAY,
+        today: TODAY,
+        useProfile: false,
+        locale: 'en',
+      }),
+    });
+    expect(await code(again)).toEqual([429, 'report_limit_reached']);
+  });
+
+  it('answers 409 without AI', async () => {
+    const t = await setup(null as never);
+    const res = await t.create();
+    expect(res.status).toBe(409);
+    expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(0);
+  });
+
+  it('lets only one of two concurrent requests through', async () => {
+    const t = await setup();
+    review.fn.mockReturnValue(new Promise(() => {}));
+    const statuses = (await Promise.all([t.create(), t.create()])).map(
+      (r) => r.status,
+    );
+    expect(statuses.sort()).toEqual([202, 429]);
+  });
+
+  it('counts a call when the provider is asked, not when refused', async () => {
+    const t = await setup();
+    const count = () =>
+      t.db.prepare('SELECT SUM(count) FROM report_usage').pluck().get();
+    await t.create({ from: addDays(TODAY, -1) });
+    expect(count()).toBe(null);
+    review.fn.mockRejectedValueOnce(new Error('boom'));
+    await t.create();
+    await t.flush();
+    await t.create();
+    await t.flush();
+    expect(count()).toBe(2);
+  });
+
+  it('marks a failed call, hides it from the list and drops it on the next POST', async () => {
+    const t = await setup();
+    review.fn.mockRejectedValueOnce(new Error('network down'));
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    expect(await t.read(id)).toMatchObject({
+      status: 'failed',
+      error: 'ai_unavailable',
+      text: null,
+    });
+    expect(await t.list()).toEqual([]);
+    expect((await t.create()).status).toBe(202);
+    expect((await t.call('GET', `/reports/${id}`)).status).toBe(404);
+  });
+
+  it('turns stale when a meal of the period changes, not one outside it', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    await t.addMeal(addDays(TODAY, -10));
+    expect((await t.read(id)).stale).toBe(false);
+    const patched = await t.call('PATCH', `/meals/${t.meals[0]!.id}`, {
+      items: [t.item(900)],
+    });
+    expect(patched.status).toBe(200);
+    expect((await t.read(id)).stale).toBe(true);
+    expect((await t.list())[0]!.stale).toBe(true);
+
+    // Regenerating takes a new snapshot in the same row.
+    const res = await t.call('POST', `/reports/${id}/regenerate`, {
+      today: TODAY,
+    });
+    expect(res.status).toBe(202);
+    await t.flush();
+    expect(await t.read(id)).toMatchObject({ status: 'ready', stale: false });
+    expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
+  });
+
+  it('stays fresh when only the norm changes, not the diary', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const put = await t.call('PUT', '/profile', {
+      profile: {
+        // No weight: saving one would log a weighing inside the period, a real diary change.
+        sex: 'female',
+        birthDate: '1991-01-01',
+        heightCm: 165,
+        weightKg: null,
+        activity: 'light',
+        goal: 'lose',
+        targetWeightKg: 60,
+        deadline: addDays(TODAY, 90),
+      },
+      manual: { kcal: 1800, proteinPct: 20, fatPct: 30, carbsPct: 50 },
+    });
+    expect(put.status).toBe(200);
+    expect((await t.read(id)).stale).toBe(false);
+  });
+
+  it('regenerates a failed report, 429 on a pending one', async () => {
+    const t = await setup();
+    review.fn.mockRejectedValueOnce(new Error('down'));
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const pending = deferred();
+    review.fn.mockReturnValueOnce(pending.promise);
+    const retry = () =>
+      t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    expect((await retry()).status).toBe(202);
+    expect((await t.read(id)).status).toBe('pending');
+    expect((await retry()).status).toBe(429);
+    pending.resolve(TEXT);
+    await t.flush();
+    expect(await t.read(id)).toMatchObject({ status: 'ready', text: TEXT });
+  });
+
+  it('deletes and cancels: a late answer is dropped; idempotent', async () => {
+    const t = await setup();
+    const pending = deferred();
+    review.fn.mockReturnValueOnce(pending.promise);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    expect((await t.call('DELETE', `/reports/${id}`)).status).toBe(204);
+    pending.resolve(TEXT);
+    await t.flush();
+    expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(0);
+    expect((await t.call('DELETE', `/reports/${id}`)).status).toBe(204);
+    // The lock is released, so the next report starts.
+    expect((await t.create()).status).toBe(202);
+  });
+
+  it("hides another user's reports", async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const other = await t.signIn('b@example.com');
+    expect(
+      (await t.call('GET', `/reports/${id}`, undefined, other)).status,
+    ).toBe(404);
+    expect(
+      (
+        await t.call(
+          'POST',
+          `/reports/${id}/regenerate`,
+          { today: TODAY },
+          other,
+        )
+      ).status,
+    ).toBe(404);
+    expect(await t.list(other)).toEqual([]);
+    await t.call('DELETE', `/reports/${id}`, undefined, other);
+    expect((await t.read(id)).status).toBe('ready');
+  });
+
+  it('fails pending reports at startup', async () => {
+    const t = await setup();
+    review.fn.mockReturnValueOnce(new Promise(() => {}));
+    const { id } = (await (await t.create()).json()) as { id: number };
+    failPendingReports(t.db);
+    expect(await t.read(id)).toMatchObject({
+      status: 'failed',
+      error: 'ai_unavailable',
+    });
+  });
+
+  it('goes with the account', async () => {
+    const t = await setup();
+    await t.create();
+    await t.flush();
+    expect(t.db.pragma('foreign_keys', { simple: true })).toBe(1);
+    t.db.prepare("DELETE FROM users WHERE email = 'admin@example.com'").run();
+    expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(0);
+    expect(
+      t.db.prepare('SELECT COUNT(*) FROM report_usage').pluck().get(),
+    ).toBe(0);
+  });
+});
