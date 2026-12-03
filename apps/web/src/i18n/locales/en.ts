@@ -2877,6 +2877,67 @@ export const en = {
       other: '{count} meals copied to {date}',
     },
   },
+  report: {
+    title: 'Period report',
+    mode: { label: 'Period', week: 'Week', month: 'Month', custom: 'Custom' },
+    meta: {
+      one: '{count} day · {n} with entries',
+      other: '{count} days · {n} with entries',
+    },
+    days: { one: '{count} day', other: '{count} days' },
+    custom: {
+      title: 'Custom period',
+      from: 'From',
+      to: 'To',
+      hint: '3 to 92 days · no future dates',
+      pick: 'Choose the first and the last day',
+    },
+    done: 'Done',
+    calendar: {
+      label: 'Period calendar',
+      in: 'on target',
+      above: 'above target',
+      below: 'below target',
+      none: 'no data',
+      plain: 'has entries',
+      future: 'not yet',
+    },
+    legend: {
+      in: 'on target ±10%',
+      above: 'above target',
+      below: 'below target',
+      none: 'no data',
+      plain: 'has entries',
+    },
+    day: {
+      kcal: '{n}\u00a0kcal',
+      above: '{n}\u00a0kcal above target',
+      below: '{n}\u00a0kcal below target',
+      open: 'Open day',
+    },
+    series: {
+      label: 'Series',
+      weekday: {
+        above: '{day}: above target on {k} of {n}',
+        below: '{day}: below target on {k} of {n}',
+      },
+      streak: {
+        in: {
+          one: '{count} day in a row on target: {range}',
+          other: '{count} days in a row on target: {range}',
+        },
+        above: {
+          one: '{count} day in a row above target: {range}',
+          other: '{count} days in a row above target: {range}',
+        },
+        below: {
+          one: '{count} day in a row below target: {range}',
+          other: '{count} days in a row below target: {range}',
+        },
+      },
+      none: 'No data: {dates}',
+    },
+  },
   week: {
     mode: { label: 'Period', week: 'Week', month: 'Month' },
     this: 'This week',

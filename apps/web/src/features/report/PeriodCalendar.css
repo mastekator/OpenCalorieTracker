@@ -1,0 +1,176 @@
+.pcal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pcal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.pcal__weekday {
+  padding-bottom: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  text-align: center;
+}
+
+.pcal__month {
+  grid-column: 1 / -1;
+  padding-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+}
+
+.pcal__cell {
+  position: relative;
+  display: grid;
+}
+
+/* AC-2.10: fill, glyph and legend, never colour alone (OCT-153 §2.2). */
+.pcal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: var(--tap-min);
+  aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pcal__glyph,
+.pcal__mark .lucide {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: 2.5;
+}
+
+.pcal--in {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.pcal--above {
+  background-color: var(--color-warning-soft);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-warning) 14%, transparent) 0
+      calc(var(--hatch-size) / 2),
+    transparent 0 var(--hatch-size)
+  );
+  color: var(--color-warning);
+}
+
+.pcal--below,
+.pcal--plain {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.pcal--none {
+  outline: 1px dashed var(--color-border-strong);
+  outline-offset: -1px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.pcal--future {
+  background: transparent;
+  color: var(--color-text-disabled);
+  font-weight: 400;
+  cursor: default;
+}
+
+.pcal__day:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 2.5: the day's tip above it, kept inside the grid at the week's edges. */
+.pcal__tip {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + var(--space-2));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  box-shadow: var(--shadow-toast);
+  color: var(--color-bg);
+  font-size: var(--text-footnote-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.pcal__tip--start {
+  left: 0;
+  translate: none;
+}
+
+.pcal__tip--end {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+.pcal__tip b {
+  font-weight: 600;
+}
+
+.pcal__tip-open {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.pcal__tip-open .lucide {
+  width: 14px;
+  height: 14px;
+}
+
+.pcal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+}
+
+.pcal__legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* A small day square: the legend and the series markers. */
+.pcal__mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--space-1);
+}
+
+.pcal__mark .lucide {
+  width: 10px;
+  height: 10px;
+}

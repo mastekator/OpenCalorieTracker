@@ -1,0 +1,21 @@
+.series {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.series li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.series .pcal__mark {
+  margin-top: 1px;
+}
