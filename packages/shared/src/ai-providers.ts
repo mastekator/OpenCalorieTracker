@@ -226,6 +226,18 @@ export const aiTestMissSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('grams'), dish: z.string(), got: z.number() }),
   /** A raw product without the expected barcode. */
   z.object({ code: z.literal('barcode'), dish: z.string() }),
+  /** Expected «May contain» items the dish's mark lacks (ADR-0049 §5). */
+  z.object({
+    code: z.literal('may_contain'),
+    dish: z.string(),
+    items: z.array(z.string()),
+  }),
+  /** A mark on a dish expected to have none. */
+  z.object({
+    code: z.literal('false_may_contain'),
+    dish: z.string(),
+    items: z.array(z.string()),
+  }),
   z.object({
     code: z.enum([
       'kcal',

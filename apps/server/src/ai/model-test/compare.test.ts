@@ -203,6 +203,69 @@ describe('compare', () => {
     expect(checkPhoto(sapodilla, got(fruit)).result).toBe('no question asked');
   });
 
+  it('checks the «May contain» mark of each expected dish (ADR-0049 §5)', () => {
+    const mark = (items: string[]) => ({ items, allergy: false });
+    const toast: Expected = {
+      file: 'fried-eggs-toast-peanut-allergy.jpg',
+      level: 'notExact',
+      ref: 450,
+      dishes: [
+        { words: ['egg'], count: 3 },
+        { words: ['toast', 'peanut'], mayContain: ['Арахис'] },
+      ],
+    };
+    const eggs3 = dish('3 eggs', 270, 0.5);
+    // Items of every entry of the dish count, case aside, a longer custom piece too.
+    expect(
+      compare(
+        toast,
+        got(eggs3, dish('Toast', 90, 0.5), {
+          ...dish('Peanut butter', 90, 0.5),
+          mayContain: mark(['аллергия на арахис']),
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      compare(toast, got(eggs3, dish('Toast with peanut butter', 180, 0.5))),
+    ).toEqual([{ code: 'may_contain', dish: 'toast', items: ['Арахис'] }]);
+
+    const cutlet: Expected = {
+      file: 'plant-cutlet-vegan.jpg',
+      level: 'notExact',
+      ref: 220,
+      dishes: [{ words: ['cutlet'], mayContain: [] }],
+    };
+    const plant = dish('Plant cutlet', 220, 0.5);
+    expect(compare(cutlet, got(plant))).toEqual([]);
+    const marked = { ...plant, mayContain: mark(['dairy', 'eggs']) };
+    expect(compare(cutlet, got(marked))).toEqual([
+      { code: 'false_may_contain', dish: 'cutlet', items: ['dairy', 'eggs'] },
+    ]);
+    expect(checkPhoto(cutlet, got(marked)).result).toBe(
+      'cutlet: unexpected «May contain» dairy, eggs',
+    );
+    // No field, no check; extra items beside the expected ones fail nothing.
+    expect(
+      compare(
+        pilaf,
+        got({ ...dish('Plov', 650, 0.5), mayContain: mark(['meat']) }),
+      ),
+    ).toEqual([]);
+    const pasta: Expected = {
+      ...pilaf,
+      dishes: [{ words: ['pasta'], mayContain: ['gluten'] }],
+    };
+    expect(
+      compare(
+        pasta,
+        got({
+          ...dish('Pasta', 650, 0.5),
+          mayContain: mark(['gluten', 'dairy']),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('scores the edible part, not the gross weight on the scale (ADR-0039 §6)', () => {
     const orange: Expected = {
       file: 'orange-on-scale.jpg',
@@ -306,9 +369,9 @@ describe('expected.json', () => {
     expect(expectedFileSchema.safeParse([eggs]).success).toBe(false);
   });
 
-  it('is set 4 and every photo is next to the server package', async () => {
+  it('is set 5 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(4);
+    expect(set).toBe(5);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),

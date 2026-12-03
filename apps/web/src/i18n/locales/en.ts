@@ -2074,6 +2074,8 @@ export const en = {
         no_question: 'Expected a question',
         grams: '{dish}: {grams}\u00a0g, out of range',
         barcode: '{dish}: barcode not read',
+        may_contain: '{dish}: “May contain” lacks {items}',
+        false_may_contain: '{dish}: unexpected “May contain”: {items}',
         error: 'Provider error',
       },
       copy_row: 'Copy row for MODELS.md',

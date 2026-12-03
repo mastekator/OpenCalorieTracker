@@ -2202,6 +2202,8 @@ const ru: DeepPartial<typeof en> = {
         no_question: 'Ждали вопрос',
         grams: '{dish}: {grams}\u00a0г, вне диапазона',
         barcode: '{dish}: штрихкод не прочитан',
+        may_contain: '{dish}: в «Может содержать» нет {items}',
+        false_may_contain: '{dish}: лишняя пометка «Может содержать»: {items}',
         error: 'Ошибка провайдера',
       },
       copy_row: 'Скопировать строку для MODELS.md',
