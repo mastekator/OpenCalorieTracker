@@ -61,6 +61,8 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
       'drinkEntries',
       'waterGoals',
       'readyDishes',
+      'supplements',
+      'supplementDoses',
     ],
     'readwrite',
   );
@@ -131,6 +133,18 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
     else await (e.deleted ? entries.delete(e.clientId) : entries.put(e));
   const goals = tx.objectStore('waterGoals');
   for (const g of page.waterGoals ?? []) await goals.put(g);
+  const supplements = tx.objectStore('supplements');
+  const doses = tx.objectStore('supplementDoses');
+  for (const sp of page.supplements ?? []) await supplements.put(sp);
+  for (const d of page.supplementDoses ?? [])
+    if (await pending.count(`dose:${d.clientId}`)) continue;
+    else await (d.deleted ? doses.delete(d.clientId) : doses.put(d));
+  // A deleted supplement takes its doses along (ADR-0025 §4), queued ones included: the server drops them.
+  for (const id of page.deletedSupplementIds ?? []) {
+    await supplements.delete(id);
+    for (const d of await doses.getAll())
+      if (d.supplementId === id) await doses.delete(d.clientId);
+  }
   await kv.put(page.rev, 'rev');
   await kv.put(Date.now(), 'pulledAt');
   if (fullDone) await kv.put(Date.now(), 'fullSyncAt');

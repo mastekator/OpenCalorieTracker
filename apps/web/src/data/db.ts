@@ -8,6 +8,8 @@ import type {
   Drink,
   DrinkEntry,
   DrinkEntryInput,
+  Dose,
+  DoseInput,
   Integrations,
   AccountSettingsPatch,
   IllustrationChoiceInput,
@@ -22,12 +24,13 @@ import type {
   ReadyDish,
   Recipe,
   StoredAward,
+  Supplement,
   WaterGoal,
   Weighing,
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 
 /** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
 export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
@@ -92,13 +95,21 @@ export interface OctDb extends DBSchema {
     indexes: { date: string };
   };
   waterGoals: { key: string; value: WaterGoal };
+  /** Supplements, stopped ones included; deleted ones dropped with their doses (ADR-0025 §4). */
+  supplements: { key: number; value: Supplement };
+  /** "Taken" marks by their uuid `clientId`, deleted ones dropped. */
+  supplementDoses: {
+    key: string;
+    value: Dose;
+    indexes: { date: string };
+  };
 }
 
 /**
  * One queued change (ADR-0011 §4). `clientId` groups the ops of one meal;
  * settings use `settings`, the photo period `photoRetention`, an illustration choice `choice:<nameKey>`,
  * a weighing `weighing:<date>`, awards `awards`, a challenge month `challenge:<YYYY-MM>`,
- * a drink entry `drink:<uuid>`.
+ * a drink entry `drink:<uuid>`, a supplement dose `dose:<uuid>`.
  * `id` is the meal's server id, 0 until its createMeal is answered.
  * `error` is the code of a refused op: it stays for the badge and is not resent.
  * `sent` marks a createMeal that went out at least once: the server may already have it.
@@ -124,6 +135,8 @@ export type Op = {
   | { kind: 'putChallengeMonth'; month: string; body: ChallengeMonthPut }
   | { kind: 'createDrinkEntry'; body: DrinkEntryInput }
   | { kind: 'deleteDrinkEntry' }
+  | { kind: 'createDose'; body: DoseInput }
+  | { kind: 'deleteDose' }
 );
 
 /** `edit`: the server has a newer edit, `theirs`; `deleted`: the meal was deleted there. */
@@ -174,6 +187,13 @@ export function openUserDb(userId: number) {
       }
       if (oldVersion < 7) {
         db.createObjectStore('readyDishes', { keyPath: 'id' });
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
+      if (oldVersion < 8) {
+        db.createObjectStore('supplements', { keyPath: 'id' });
+        db.createObjectStore('supplementDoses', {
+          keyPath: 'clientId',
+        }).createIndex('date', 'date');
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
     },

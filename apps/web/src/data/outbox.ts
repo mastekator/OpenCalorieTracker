@@ -14,6 +14,8 @@ import {
   type CopyAction,
   type DrinkEntry,
   type DrinkEntryInput,
+  type Dose,
+  type DoseInput,
   type IllustrationChoice,
   type IllustrationId,
   type Meal,
@@ -76,6 +78,8 @@ type Tx = IDBPTransaction<
     | 'drinks'
     | 'drinkEntries'
     | 'recipes'
+    | 'supplements'
+    | 'supplementDoses'
   )[],
   'readwrite'
 >;
@@ -95,6 +99,8 @@ async function local<T>(db: Db, change: (tx: Tx) => Promise<T>) {
       'drinks',
       'drinkEntries',
       'recipes',
+      'supplements',
+      'supplementDoses',
     ],
     'readwrite',
   );
@@ -644,6 +650,41 @@ export const deleteDrinkEntry = (db: Db, clientId: string) =>
       await outbox.add({ kind: 'deleteDrinkEntry', clientId: opId });
   });
 
+/**
+ * Logs one dose of a supplement (ADR-0025 §4): in the local copy at once, with the dose
+ * the supplement has now. Resolves to the dose's uuid `clientId`.
+ */
+export const createDose = (db: Db, input: Omit<DoseInput, 'clientId'>) =>
+  local(db, async (tx) => {
+    const s = await tx.objectStore('supplements').get(input.supplementId);
+    if (!s) throw new Error(`unknown supplement ${input.supplementId}`);
+    const body = { ...input, clientId: crypto.randomUUID() };
+    await tx.objectStore('supplementDoses').put({
+      ...body,
+      doseAmount: s.doseAmount,
+      doseUnit: s.doseUnit,
+      deleted: false,
+    });
+    await tx
+      .objectStore('outbox')
+      .add({ kind: 'createDose', clientId: `dose:${body.clientId}`, body });
+    return body.clientId;
+  });
+
+/** Removes a dose by its uuid; an unsent one just leaves the queue, nothing is sent. */
+export const deleteDose = (db: Db, clientId: string) =>
+  local(db, async (tx) => {
+    await tx.objectStore('supplementDoses').delete(clientId);
+    const opId = `dose:${clientId}`;
+    const outbox = tx.objectStore('outbox');
+    // As deleteDrinkEntry: a create being sent or already sent still needs the delete.
+    const ops = await queued(db, tx, opId);
+    for (const o of ops) await outbox.delete(o.seq!);
+    const create = ops.find((o) => o.kind === 'createDose');
+    if (!create || create.sent)
+      await outbox.add({ kind: 'deleteDose', clientId: opId });
+  });
+
 const DAY_MS = 86_400_000;
 
 /** Full photos a shorter period deletes now, by the local copy (OCT-25 §4); as the server's expiry. */
@@ -687,7 +728,9 @@ async function send(db: Db, s: State): Promise<boolean> {
     if (!op) break;
     s.sending = op.seq;
     if (
-      (op.kind === 'createMeal' || op.kind === 'createDrinkEntry') &&
+      (op.kind === 'createMeal' ||
+        op.kind === 'createDrinkEntry' ||
+        op.kind === 'createDose') &&
       !op.sent
     )
       await db.put('outbox', (op = { ...op, sent: true }));
@@ -732,6 +775,7 @@ const photoSchema = z.object({ photoId: z.string() });
 const awardsSchema = z.custom<{ awards: StoredAward[] }>();
 const monthSchema = z.custom<ChallengeMonth>();
 const drinkEntrySchema = z.custom<DrinkEntry>();
+const doseSchema = z.custom<Dose>();
 
 async function deliver(db: Db, op: Op) {
   switch (op.kind) {
@@ -817,9 +861,10 @@ async function deliver(db: Db, op: Op) {
         }),
       ]);
     case 'createDrinkEntry':
-      return drunk(
+      return logged(
         db,
         op,
+        'drinkEntries',
         await api('/api/drink-entries', drinkEntrySchema, {
           method: 'POST',
           body: op.body,
@@ -828,6 +873,23 @@ async function deliver(db: Db, op: Op) {
     case 'deleteDrinkEntry':
       await api(
         `/api/drink-entries/${op.clientId.slice('drink:'.length)}`,
+        z.unknown(),
+        { method: 'DELETE' },
+      );
+      break;
+    case 'createDose':
+      return logged(
+        db,
+        op,
+        'supplementDoses',
+        await api('/api/supplement-doses', doseSchema, {
+          method: 'POST',
+          body: op.body,
+        }),
+      );
+    case 'deleteDose':
+      await api(
+        `/api/supplement-doses/${op.clientId.slice('dose:'.length)}`,
         z.unknown(),
         { method: 'DELETE' },
       );
@@ -898,13 +960,18 @@ async function saved(db: Db, op: Op, meal: Meal) {
   await tx.done;
 }
 
-/** The server's entry replaces the local one, unless a later delete of it waits. */
-async function drunk(db: Db, op: Op, entry: DrinkEntry) {
-  const tx = db.transaction(['outbox', 'drinkEntries'], 'readwrite');
+/** The server's entry or dose replaces the local one, unless a later delete of it waits. */
+async function logged<S extends 'drinkEntries' | 'supplementDoses'>(
+  db: Db,
+  op: Op,
+  store: S,
+  value: OctDb[S]['value'],
+) {
+  const tx = db.transaction(['outbox', store], 'readwrite');
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);
   if (!(await outbox.index('clientId').count(op.clientId)))
-    await tx.objectStore('drinkEntries').put(entry);
+    await tx.objectStore(store).put(value);
   await tx.done;
 }
 
@@ -930,8 +997,22 @@ const notMeal = (op: Op) =>
 export const DRINK_GONE = 'oct:drink-gone';
 
 async function refuse(db: Db, op: Op, err: ApiError) {
-  const tx = db.transaction(['outbox', 'meals', 'drinkEntries'], 'readwrite');
+  const tx = db.transaction(
+    ['outbox', 'meals', 'drinkEntries', 'supplementDoses'],
+    'readwrite',
+  );
   const outbox = tx.objectStore('outbox');
+  if (op.kind === 'createDose' || op.kind === 'deleteDose') {
+    // 404: the dose is gone there already, or its supplement was deleted before it went out.
+    if (err.status !== 404) await outbox.put({ ...op, error: err.code });
+    else {
+      await outbox.delete(op.seq!);
+      if (op.kind === 'createDose')
+        await tx.objectStore('supplementDoses').delete(op.body.clientId);
+    }
+    await tx.done;
+    return;
+  }
   if (op.kind === 'createDrinkEntry' || op.kind === 'deleteDrinkEntry') {
     // 404: the entry is gone there already, or its own drink was deleted before it went out.
     if (err.status !== 404) await outbox.put({ ...op, error: err.code });

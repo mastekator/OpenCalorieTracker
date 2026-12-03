@@ -387,6 +387,43 @@ describe('Water and drinks switch (ADR-0028 §5)', () => {
   });
 });
 
+describe('Vitamins and supplements switch (ADR-0025 §3)', () => {
+  it('is off by default, unavailable offline', async () => {
+    offlineNow();
+    await seed(synced);
+    await wrap(screenOf(), true);
+    const sw = await screen.findByRole('switch', {
+      name: 'Vitamins and supplements',
+    });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect((sw as HTMLButtonElement).disabled).toBe(true);
+    expect(descriptionOf(sw)).toMatch(/^Your vitamins list/);
+  });
+
+  it('online, turning it on sends the setting and keeps it locally', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    serve({});
+    await seed(synced);
+    await wrap(screenOf(), true);
+    const sw = await screen.findByRole('switch', {
+      name: 'Vitamins and supplements',
+    });
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.find(
+            ([url, init]) =>
+              url === '/api/account/settings' && init?.method === 'PATCH',
+          )?.[1]?.body,
+      ).toMatch(/^\{"supplementsEnabled":true,/),
+    );
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    expect(descriptionOf(sw)).toMatch(/^Find the list in Profile/);
+  });
+});
+
 describe('Streaks and awards switch (ADR-0032 §5)', () => {
   it('on by default, turning it off works offline and goes to the queue', async () => {
     offlineNow();
