@@ -1003,13 +1003,11 @@ async function refuse(db: Db, op: Op, err: ApiError) {
   );
   const outbox = tx.objectStore('outbox');
   if (op.kind === 'createDose' || op.kind === 'deleteDose') {
-    // 404: the dose is gone there already, or its supplement was deleted before it went out.
-    if (err.status !== 404) await outbox.put({ ...op, error: err.code });
-    else {
-      await outbox.delete(op.seq!);
-      if (op.kind === 'createDose')
-        await tx.objectStore('supplementDoses').delete(op.body.clientId);
-    }
+    // 404 and any other 4xx alike (gone there, supplement deleted, date_in_future): drop it, never retried.
+    // shortcut: a refused delete keeps the dose hidden here until the next full pull; the server never refuses one today.
+    await outbox.delete(op.seq!);
+    if (op.kind === 'createDose')
+      await tx.objectStore('supplementDoses').delete(op.body.clientId);
     await tx.done;
     return;
   }

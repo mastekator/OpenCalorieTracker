@@ -166,6 +166,107 @@ describe('supplement doses (ADR-0025 §4)', () => {
     expect(await db.get('supplementDoses', id)).toBeUndefined();
   });
 
+  it('a 400 on create (date in the future) drops the op and the dose', async () => {
+    await db.put('supplements', supp(1));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/sync')
+          ? Response.json(page({}))
+          : Response.json(
+              { error: { code: 'date_in_future' } },
+              { status: 400 },
+            ),
+      ),
+    );
+    const id = await createDose(db, mark(1));
+    await flush(db);
+    expect(await db.getAll('outbox')).toEqual([]);
+    expect(await db.get('supplementDoses', id)).toBeUndefined();
+  });
+
+  it('a 400 on delete drops the op; the queue is not stuck', async () => {
+    await db.put('supplements', supp(1));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.startsWith('/api/sync')) return Response.json(page({}));
+        if (init.method === 'POST')
+          return Response.json({
+            ...JSON.parse(String(init.body)),
+            doseAmount: 1,
+            doseUnit: 'capsule',
+            deleted: false,
+          });
+        return Response.json({ error: { code: 'invalid' } }, { status: 400 });
+      }),
+    );
+    const id = await createDose(db, mark(1));
+    await flush(db);
+    await deleteDose(db, id);
+    await flush(db);
+    expect(await db.getAll('outbox')).toEqual([]);
+  });
+
+  it('undo while the POST is on its way sends a DELETE and keeps no dose', async () => {
+    await db.put('supplements', supp(1));
+    const calls: string[] = [];
+    let answer!: () => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push(`${init.method} ${url}`);
+        if (url.startsWith('/api/sync')) return Response.json(page({}));
+        if (init.method === 'POST') {
+          const body = JSON.parse(String(init.body));
+          await new Promise<void>((r) => (answer = r));
+          return Response.json({
+            ...body,
+            doseAmount: 1,
+            doseUnit: 'capsule',
+            deleted: false,
+          });
+        }
+        return new Response(null, { status: 204 });
+      }),
+    );
+    const id = await createDose(db, mark(1));
+    const sending = flush(db);
+    await vi.waitFor(() =>
+      expect(calls).toContain('POST /api/supplement-doses'),
+    );
+    await deleteDose(db, id);
+    answer();
+    await sending;
+    await flush(db);
+    expect(calls).toContain(`DELETE /api/supplement-doses/${id}`);
+    expect(await db.get('supplementDoses', id)).toBeUndefined();
+    expect(await db.getAll('outbox')).toEqual([]);
+  });
+
+  it('undo after a POST lost to the network sends a DELETE and keeps no dose', async () => {
+    await db.put('supplements', supp(1));
+    offline();
+    const id = await createDose(db, mark(1));
+    await flush(db).catch(() => {});
+    // The POST may have reached the server.
+    expect((await db.getAll('outbox'))[0]?.sent).toBe(true);
+    await deleteDose(db, id);
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push(`${init.method} ${url}`);
+        if (url.startsWith('/api/sync')) return Response.json(page({}));
+        return new Response(null, { status: 204 });
+      }),
+    );
+    await flush(db);
+    expect(calls).toContain(`DELETE /api/supplement-doses/${id}`);
+    expect(await db.get('supplementDoses', id)).toBeUndefined();
+    expect(await db.getAll('outbox')).toEqual([]);
+  });
+
   it('a pull stores supplements and doses, keeps a queued dose, and a tombstone drops the supplement with its doses', async () => {
     await db.put('supplements', supp(1));
     offline();

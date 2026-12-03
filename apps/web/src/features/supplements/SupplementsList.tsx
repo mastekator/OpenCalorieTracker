@@ -8,6 +8,7 @@ import {
   useDb,
   useSupplementList,
 } from '../../data/DataContext';
+import { pull } from '../../data/sync';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -62,6 +63,7 @@ export function SupplementsList() {
       await orderSupplements(db, next);
     } catch {
       // Back to the server's order, not a local snapshot (it may have changed meanwhile).
+      await pull(db).catch(() => {});
       setOrder(null);
       setFailed(true);
     }
