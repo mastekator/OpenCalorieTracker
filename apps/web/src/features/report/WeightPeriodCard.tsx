@@ -130,10 +130,13 @@ export function WeightPeriodCard({
     );
 
   const { startKg, endKg, planKgPerWeek, goal, targetKg } = w;
-  const span = daysBetween(data.from, last);
+  // The plan line runs from the trend at the span start, as the pace and the verdict do.
+  const planAt = (date: string) =>
+    startKg! +
+    (planKgPerWeek! * daysBetween(w.startDate ?? data.from, date)) / 7;
   const plan =
     startKg != null && planKgPerWeek != null
-      ? { fromKg: startKg, toKg: startKg + (planKgPerWeek * span) / 7 }
+      ? { fromKg: planAt(data.from), toKg: planAt(last) }
       : null;
   const marked = w.jumps.map((j) => j.to);
   const foot = [
