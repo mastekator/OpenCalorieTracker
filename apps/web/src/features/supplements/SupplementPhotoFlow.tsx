@@ -140,9 +140,7 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
     title = t('supp.check_title');
     body = (
       <div className="supp-photo supp-photo--check">
-        {step.url && (
-          <img className="supp-photo__shot" src={step.url} alt="" />
-        )}
+        {step.url && <img className="supp-photo__shot" src={step.url} alt="" />}
         <div className="supp-photo__card">
           <p className="supp-photo__looks">{t('supp.looks_like')}</p>
           <p className="supp-photo__name">{label.name}</p>
