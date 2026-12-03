@@ -503,7 +503,6 @@ export const tipKey = (name: string) =>
 const sameName = (a: string | undefined, b: string) =>
   a?.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** The Water card from the local copy; null with the module off or while it loads (ADR-0028 §5). */
 /** OCT-144 1.1–1.6: the card while the module is on; a tap logs a dose, «Undo» removes that very one. */
 function useSupplementsCard(today: string) {
   const db = useDb();
@@ -540,6 +539,7 @@ function useSupplementsCard(today: string) {
   );
 }
 
+/** The Water card from the local copy; null with the module off or while it loads (ADR-0028 §5). */
 function useWater(today: string, units: Units) {
   const db = useDb();
   const { t, num } = useT();
