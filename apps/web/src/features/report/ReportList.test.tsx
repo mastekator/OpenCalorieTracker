@@ -71,6 +71,12 @@ describe('My reports (OCT-712)', () => {
     expect(
       screen.queryByRole('button', { name: /Delete the report/ }),
     ).toBeNull();
+    expect(screen.queryByText(/Swipe left/)).toBeNull();
+  });
+
+  it('offline with nothing kept: «No connection»', async () => {
+    await view({ reports: undefined, online: false });
+    expect(await screen.findByText('No connection')).toBeTruthy();
   });
 
   it('empty: «Open week»', async () => {
@@ -133,5 +139,22 @@ describe('My reports (OCT-712)', () => {
     );
     fireEvent.click(screen.getByRole('link', { name: /My reports\s*3/ }));
     expect(memory.history!.at(-1)).toBe('/reports');
+  });
+
+  it('from the profile: a report opens with «from» kept for the way back', async () => {
+    reports = LIST;
+    const memory = memoryLocation({
+      path: '/reports?from=profile',
+      record: true,
+    });
+    await renderLoaded(
+      <I18nProvider>
+        <Router hook={memory.hook} searchHook={memory.searchHook}>
+          <ReportListScreen />
+        </Router>
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByText('October 2026'));
+    expect(memory.history!.at(-1)).toBe('/reports/2?from=profile');
   });
 });

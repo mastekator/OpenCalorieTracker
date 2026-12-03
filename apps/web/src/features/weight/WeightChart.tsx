@@ -33,6 +33,10 @@ type Props = {
   onSelect: (date: string | null) => void;
   /** Opens the weighing in the edit sheet. */
   onEdit: (date: string) => void;
+  /** The planned weight at `start` and `today`, kg: a dashed line (report, OCT-153 2.8). */
+  plan?: { fromKg: number; toKg: number } | null;
+  /** Dates of weighings ringed in warning, e.g. jumps. */
+  marked?: readonly string[];
 };
 
 /**
@@ -53,6 +57,8 @@ export function WeightChart({
   selected,
   onSelect,
   onEdit,
+  plan = null,
+  marked = [],
 }: Props) {
   const { t, locale } = useT();
   const f = useWeightFormat(units);
@@ -80,9 +86,11 @@ export function WeightChart({
   const values = points.map((p) => f.shown(p.weightKg));
   const trendValues = trend?.map(f.shown) ?? [];
   const goal = target === null ? null : f.shown(target);
+  const planValues = plan ? [f.shown(plan.fromKg), f.shown(plan.toKg)] : [];
   const axis = weightAxis([
     ...values,
     ...trendValues,
+    ...planValues,
     ...(goal === null ? [] : [goal]),
   ]);
   const yOf = (v: number) => (axis.hi - v) / (axis.hi - axis.lo);
@@ -204,6 +212,15 @@ export function WeightChart({
                   y2={yOf(goal) * S}
                 />
               )}
+              {plan && (
+                <line
+                  className="wchart__plan"
+                  x1={0}
+                  x2={S}
+                  y1={yOf(planValues[0]!) * S}
+                  y2={yOf(planValues[1]!) * S}
+                />
+              )}
               {points.length > 1 && points.length <= MAX_DOTS && (
                 <path
                   className="wchart__dots"
@@ -251,6 +268,20 @@ export function WeightChart({
                 top: pct(yOf(values[last]!)),
               }}
             />
+            {points.map(
+              (p, i) =>
+                marked.includes(p.date) && (
+                  <span
+                    key={p.date}
+                    className="wchart__mark"
+                    aria-hidden="true"
+                    style={{
+                      left: pct(xOf(days[i]!)),
+                      top: pct(yOf(values[i]!)),
+                    }}
+                  />
+                ),
+            )}
             {sel >= 0 && (
               <span
                 className="wchart__ring"

@@ -17,8 +17,10 @@ import {
   useNorm,
   usePeriod,
   useProfile,
+  useSettings,
   useWeighings,
 } from '../../data/DataContext';
+import { useSession } from '../../app/SessionContext';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -34,6 +36,7 @@ import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
 import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
+import { WeightPeriodCard } from './WeightPeriodCard';
 import { capital, dateFormat, utc } from './format';
 import {
   isReportPeriod,
@@ -57,6 +60,8 @@ type ViewProps = {
   /** The AI card and the bottom panel (OCT-743). */
   ai?: ReactNode;
   bar?: ReactNode;
+  /** The weight card (OCT-749); absent without the profile. */
+  weight?: ReactNode;
 };
 
 type BodyProps = {
@@ -65,12 +70,21 @@ type BodyProps = {
   /** The calendar's last cell: the end of the week or month, or `to` of a custom period. */
   end: string;
   ai?: ReactNode;
+  weight?: ReactNode;
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
 };
 
 /** Calendar, series, the AI card and the numbers: the same in the draft and the saved report. */
-function ReportBody({ data, mode, end, ai, onOpenDay, onSetNorm }: BodyProps) {
+function ReportBody({
+  data,
+  mode,
+  end,
+  ai,
+  weight,
+  onOpenDay,
+  onSetNorm,
+}: BodyProps) {
   const { t } = useT();
   return (
     <div className="report__cols">
@@ -89,7 +103,12 @@ function ReportBody({ data, mode, end, ai, onOpenDay, onSetNorm }: BodyProps) {
         </section>
         {ai}
       </div>
-      <ReportNumbers data={data} mode={mode} onOpenDay={onOpenDay} />
+      <ReportNumbers
+        data={data}
+        mode={mode}
+        onOpenDay={onOpenDay}
+        weight={weight}
+      />
     </div>
   );
 }
@@ -105,6 +124,7 @@ export function ReportDraftView({
   onSetNorm,
   ai,
   bar,
+  weight,
 }: ViewProps) {
   const { t, locale } = useT();
   const [picking, setPicking] = useState(false);
@@ -168,6 +188,7 @@ export function ReportDraftView({
             mode={mode}
             end={mode === 'custom' ? to : periodOf(mode, from).to}
             ai={ai}
+            weight={weight}
             onOpenDay={onOpenDay}
             onSetNorm={onSetNorm}
           />
@@ -229,6 +250,7 @@ function Draft({
   const meals = usePeriod(from, to);
   const weighings = useWeighings();
   const profile = useProfile();
+  const units = useUnits();
   const norm = useNorm(today);
   const data = useMemo(() => {
     if (!meals || !weighings || !profile || norm === undefined)
@@ -252,6 +274,7 @@ function Draft({
         ? {
             goal: p.goal,
             kgPerWeek: calc.status === 'ok' ? (calc.pace?.kgPerWeek ?? 0) : 0,
+            targetKg: p.targetWeightKg,
           }
         : null,
       // shortcut: the local profile has no updated_at, so the draft never marks «norm changed»; the saved report does (OCT-743).
@@ -301,6 +324,18 @@ function Draft({
   return (
     <ReportDraftView
       ai={<AiReportCard state={ai} />}
+      weight={
+        data &&
+        useProfileOn && (
+          <WeightPeriodCard
+            data={data}
+            weighings={weighings}
+            units={units}
+            onOpenWeight={() => navigate('/weight')}
+            onSetGoal={() => navigate('/profile')}
+          />
+        )
+      }
       bar={
         // No AI: nothing to create; «Share» comes with OCT-713.
         !unavailable && (
@@ -327,6 +362,12 @@ function Draft({
 }
 
 export const REPORTS_PATH = '/reports';
+
+function useUnits() {
+  const settings = useSettings();
+  const { user } = useSession();
+  return settings?.units ?? user?.units ?? 'metric';
+}
 const USE_PROFILE_KEY = 'oct.reportUseProfile';
 /** How often an open report being written asks the server (ADR-0030 §3). */
 export const POLL_MS = 2000;
@@ -352,6 +393,7 @@ export function periodTitle(
 
 type SavedProps = {
   report: ReportResponse;
+  weight?: ReactNode;
   today: string;
   card: AiCardState;
   bar?: ReactNode;
@@ -366,6 +408,7 @@ export function ReportSavedView({
   report,
   today,
   card,
+  weight,
   bar,
   onRegenerate,
   regenerateDisabled,
@@ -417,6 +460,7 @@ export function ReportSavedView({
         mode={mode}
         end={mode === 'custom' ? to : periodOf(mode, from).to}
         ai={<AiReportCard state={card} />}
+        weight={weight}
         onOpenDay={onOpenDay}
         onSetNorm={onSetNorm}
       />
@@ -435,6 +479,8 @@ export function SavedReportScreen({ id }: { id: number }) {
   const today = useToday();
   const online = useOnline();
   const [, navigate] = useLocation();
+  const weighings = useWeighings();
+  const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
   const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
   const [error, setError] = useState<ClientErrorCode | null>(null);
@@ -563,6 +609,18 @@ export function SavedReportScreen({ id }: { id: number }) {
   return (
     <ReportSavedView
       report={report}
+      weight={
+        report.useProfile && (
+          <WeightPeriodCard
+            data={report.data}
+            weighings={weighings}
+            units={units}
+            text={report.text?.weight}
+            onOpenWeight={() => navigate('/weight')}
+            onSetGoal={() => navigate('/profile')}
+          />
+        )
+      }
       today={today}
       card={card}
       bar={bar}

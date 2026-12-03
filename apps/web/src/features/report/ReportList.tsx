@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReportListItem } from '@oct/shared';
 import { ChevronRight, FileChartColumn, Trash2 } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { ApiError } from '../../api/client';
 import { useDb, useReports } from '../../data/DataContext';
 import { removeReport } from '../../data/reports';
@@ -51,7 +51,7 @@ export function ReportListView({
         </p>
       </Delayed>
     ) : (
-      <ScreenState icon={<FileChartColumn />} title={t('report.mine')}>
+      <ScreenState icon={<FileChartColumn />} title={t('offline.no_network')}>
         {t('report.list.offline')}
       </ScreenState>
     );
@@ -74,7 +74,12 @@ export function ReportListView({
       footer={
         <>
           {t('report.list.note')}
-          <span className="reports__swipe"> {t('report.list.note_swipe')}</span>
+          {online && (
+            <span className="reports__swipe">
+              {' '}
+              {t('report.list.note_swipe')}
+            </span>
+          )}
         </>
       }
     >
@@ -131,7 +136,7 @@ function ReportRow({
             });
   return (
     <li
-      className={`list__item report-row${dragging ? ' report-row--dragging' : ''}${offset ? ' report-row--shifted' : ''}`}
+      className={`list__item list__item--action report-row${dragging ? ' report-row--dragging' : ''}${offset ? ' report-row--shifted' : ''}`}
       {...bind}
     >
       <button
@@ -185,6 +190,8 @@ export function ReportListScreen() {
   const today = useToday();
   const toast = useToast();
   const [, navigate] = useLocation();
+  // Keeps «from» on the way to a report and back, so the list's back still leads to the profile.
+  const from = new URLSearchParams(useSearch()).get('from');
   const { reports, cached, failed } = useReports();
   const [asking, setAsking] = useState<ReportListItem>();
   const askedPeriod =
@@ -202,7 +209,9 @@ export function ReportListScreen() {
         cached={cached}
         online={online && !failed}
         today={today}
-        onOpen={(id) => navigate(`${REPORTS_PATH}/${id}`)}
+        onOpen={(id) =>
+          navigate(`${REPORTS_PATH}/${id}${from ? `?from=${from}` : ''}`)
+        }
         onDelete={setAsking}
         onOpenWeek={() => navigate('/week')}
       />

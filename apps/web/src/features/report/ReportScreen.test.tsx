@@ -44,6 +44,10 @@ vi.mock('../../data/DataContext', () => ({
   useProfile: () => ({ profile: { goal: null } }),
   useNorm: () => ({ kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 }),
   useAiStatus: () => ({ status: undefined, loading: false, off: false }),
+  useSettings: () => undefined,
+}));
+vi.mock('../../app/SessionContext', () => ({
+  useSession: () => ({ user: null }),
 }));
 
 const report = (status: ReportResponse['status']): ReportResponse => ({
@@ -62,7 +66,9 @@ const report = (status: ReportResponse['status']): ReportResponse => ({
   provider: status === 'ready' ? 'ollama' : null,
   model: status === 'ready' ? 'llama3.1' : null,
   stale: false,
+  ...patch,
 });
+let patch: Partial<ReportResponse> = {};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -89,6 +95,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetch);
   fetch.mockClear();
   localStorage.clear();
+  patch = {};
 });
 afterEach(() => {
   cleanup();
@@ -215,5 +222,33 @@ describe('report generation (OCT-743)', () => {
       ),
     ).toBeTruthy();
     expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('weight card on a saved report (OCT-749)', () => {
+  const ready = {
+    happened: ['a', 'b', 'c'],
+    weight: 'Down 0.8 kg by trend',
+    toTry: ['d', 'e'],
+  };
+
+  it('shows text.weight once, in the weight card, not in «What happened»', async () => {
+    gets = ['ready'];
+    patch = { text: ready };
+    await renderAt('/reports/7');
+    const card = await screen.findByRole('region', { name: 'Weight' });
+    expect(screen.getAllByText('Down 0.8 kg by trend')).toHaveLength(1);
+    expect(card.textContent).toContain('Down 0.8 kg by trend');
+    expect(
+      screen.getAllByRole('listitem').map((li) => li.textContent),
+    ).not.toContain('Down 0.8 kg by trend');
+  });
+
+  it('has no weight card without the profile', async () => {
+    gets = ['ready'];
+    patch = { useProfile: false, text: { ...ready, weight: null } };
+    await renderAt('/reports/7');
+    expect(await screen.findByText('What to try')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
   });
 });

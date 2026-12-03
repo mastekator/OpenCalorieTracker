@@ -3,10 +3,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
-import { draftOf, EMPTY, NO_NORM, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
+import {
+  draftOf,
+  EMPTY,
+  lose,
+  NO_NORM,
+  OCTOBER,
+  THIS_WEEK,
+  WEEK,
+  weightMonth,
+} from './fixtures';
 import { AiReportCard, ReportBar } from './AiReportCard';
 import { Button } from '../../ui/Button/Button';
 import { ReportDraftView, ReportSavedView } from './ReportScreen';
+import { WeightPeriodCard } from './WeightPeriodCard';
 
 function InScreen({ children }: { children: ReactNode }) {
   const { t } = useT();
@@ -106,6 +116,11 @@ export const WithAi: Story = {
 export const WithAiDark: Story = { ...WithAi, globals: dark };
 export const WithAiDesktop: Story = { ...WithAi, globals: desktop };
 
+/** October, slower than the plan, with a jump (2.8). */
+const OCT_WEIGHT = weightMonth(-0.2, lose(0.4), true);
+const WEIGHT_TEXT =
+  'By trend you lost 0.7 kg, half the plan: the diary misses about 160 kcal a day.';
+
 const SAVED = {
   id: 7,
   from: '2026-10-01',
@@ -114,14 +129,14 @@ const SAVED = {
   useProfile: true,
   status: 'ready' as const,
   error: null,
-  data: OCTOBER,
+  data: OCT_WEIGHT.data,
   text: {
     happened: [
       'You ate 2 181 kcal a day on average.',
       'Saturdays were above the target.',
       'Oatmeal came up 18 times.',
     ],
-    weight: null,
+    weight: WEIGHT_TEXT,
     toTry: ['Plan Saturday dinner ahead.', 'Add vegetables to the pasta.'],
   },
   provider: 'Ollama',
@@ -129,11 +144,21 @@ const SAVED = {
   stale: false,
 };
 
-/** 2.1: a saved report; 2.6: the diary changed since. */
+/** 2.1: a saved report with the weight card under calories (2.8); 2.6: the diary changed since. */
 export const Saved: StoryObj<typeof ReportSavedView> = {
   render: (args) => <ReportSavedView {...args} />,
   args: {
     report: SAVED,
+    weight: (
+      <WeightPeriodCard
+        data={OCT_WEIGHT.data}
+        weighings={OCT_WEIGHT.weighings}
+        units="metric"
+        text={WEIGHT_TEXT}
+        onOpenWeight={fn()}
+        onSetGoal={fn()}
+      />
+    ),
     today: '2026-11-16',
     card: {
       kind: 'done',
@@ -154,6 +179,23 @@ export const SavedDark: StoryObj<typeof ReportSavedView> = {
 export const SavedDesktop: StoryObj<typeof ReportSavedView> = {
   ...Saved,
   globals: desktop,
+};
+export const SavedRussian: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  globals: { locale: 'ru' },
+};
+export const SavedDesktopDark: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  globals: { ...desktop, ...dark },
+};
+/** Without the profile: no weight card. */
+export const SavedNoProfile: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  args: {
+    ...Saved.args,
+    report: { ...SAVED, useProfile: false },
+    weight: undefined,
+  },
 };
 export const SavedStale: StoryObj<typeof ReportSavedView> = {
   ...Saved,

@@ -92,11 +92,10 @@ export function AiReportCard({ state }: { state: AiCardState }) {
         <>
           <h3 className="ai-report__sub">{t('report.ai.happened')}</h3>
           <ul className="ai-report__list">
-            {[...text.happened, ...(text.weight ? [text.weight] : [])].map(
-              (s, i) => (
-                <li key={i}>{s}</li>
-              ),
-            )}
+            {/* `text.weight` lives in the weight card (OCT-749). */}
+            {text.happened.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
           </ul>
           <h3 className="ai-report__sub">{t('report.ai.to_try')}</h3>
           <ol className="ai-report__steps">

@@ -324,7 +324,13 @@ export function AppScreens() {
           <Screen
             wide
             title={t('report.title')}
-            back={{ href: REPORTS_PATH, label: t('report.mine') }}
+            back={{
+              href:
+                search.get('from') === 'profile'
+                  ? `${REPORTS_PATH}?from=profile`
+                  : REPORTS_PATH,
+              label: t('report.mine'),
+            }}
           >
             <SavedReportScreen key={id} id={Number(id)} />
           </Screen>

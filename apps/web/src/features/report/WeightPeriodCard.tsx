@@ -1,0 +1,267 @@
+import { useMemo, useState } from 'react';
+import {
+  daysBetween,
+  weightTrend,
+  type ReportData,
+  type Units,
+  type Weighing,
+  type WeightVerdict,
+} from '@oct/shared';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CircleAlert,
+  FileText,
+  Plus,
+} from 'lucide-react';
+import { useT } from '../../i18n';
+import { Badge } from '../../ui/Badge/Badge';
+import { Button } from '../../ui/Button/Button';
+import { ListRow } from '../../ui/List/List';
+import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
+import { NormInvite } from '../diary/NormInvite';
+import { NB, useWeightFormat } from '../weight/format';
+import { WeightChart } from '../weight/WeightChart';
+import '../week/WeekCards.css';
+import './ReportNumbers.css';
+import './WeightPeriodCard.css';
+
+type Props = {
+  data: ReportData;
+  /** All local weighings: the chart and the few-weighings list come from them; undefined while loading. */
+  weighings: readonly Weighing[] | undefined;
+  units: Units;
+  /** The AI's text about weight (`text.weight`), shown only here. */
+  text?: string | null;
+  onOpenWeight: () => void;
+  onSetGoal: () => void;
+};
+
+const TONE = {
+  on_plan: 'ok',
+  steady: 'ok',
+  slower: 'neutral',
+  faster: 'warn',
+  against: 'warn',
+} as const satisfies Record<WeightVerdict, string>;
+
+/** «Weight» on the report (OCT-153 2.8, 2W): verdict, chart, tiles, the diary check, jumps. */
+export function WeightPeriodCard({
+  data,
+  weighings,
+  units,
+  text,
+  onOpenWeight,
+  onSetGoal,
+}: Props) {
+  const { t, num, locale } = useT();
+  const f = useWeightFormat(units);
+  const [selected, setSelected] = useState<string | null>(null);
+  const w = data.weight;
+  const last = data.days.at(-1)?.date ?? data.to;
+  const all = useMemo(
+    () =>
+      (weighings ?? [])
+        .filter((p) => p.date <= last)
+        .toSorted((a, b) => a.date.localeCompare(b.date)),
+    [weighings, last],
+  );
+  const trend = useMemo(() => weightTrend(all), [all]);
+  const first = all.findIndex((p) => p.date >= data.from);
+  const points = first < 0 ? [] : all.slice(first);
+  const kg = (v: number) => `${f.signed(f.shown(v))}${NB}${f.unit}`;
+
+  const head = (verdict: WeightVerdict | null) => (
+    <div className="wcard__head">
+      <h2 className="wcard__title">{t('report.weight.title')}</h2>
+      {verdict && (
+        <Badge tone={TONE[verdict]}>
+          {verdict === 'on_plan' || verdict === 'steady' ? (
+            <Check aria-hidden="true" />
+          ) : verdict === 'faster' ? (
+            <CircleAlert aria-hidden="true" />
+          ) : (w?.perWeek ?? 0) > 0 ? (
+            <ArrowUp aria-hidden="true" />
+          ) : (
+            <ArrowDown aria-hidden="true" />
+          )}
+          {t(`report.weight.verdict.${verdict}`)}
+        </Badge>
+      )}
+    </div>
+  );
+  const aiText = text && <p className="report-weight__text">{text}</p>;
+  const add = (
+    <Button variant="tonal" small onClick={onOpenWeight}>
+      <Plus aria-hidden="true" />
+      {t('report.weight.add')}
+    </Button>
+  );
+
+  if (!w || (w.count ?? points.length) === 0)
+    return (
+      <section className="wcard" aria-label={t('report.weight.title')}>
+        {head(null)}
+        <p className="report-weight__muted">{t('report.weight.none')}</p>
+        {aiText}
+        {add}
+      </section>
+    );
+
+  if (w.few)
+    return (
+      <section className="wcard" aria-label={t('report.weight.title')}>
+        {head(null)}
+        {points.length > 0 && (
+          <p>
+            {t('report.weight.few', {
+              count: points.length,
+              list: new Intl.ListFormat(locale).format(
+                points.map((p) => `${f.weight(p.weightKg)} ${f.short(p.date)}`),
+              ),
+            })}
+          </p>
+        )}
+        <p className="wcard__note">{t('report.weight.few_note')}</p>
+        {aiText}
+        {add}
+      </section>
+    );
+
+  const { startKg, endKg, planKgPerWeek, goal, targetKg } = w;
+  const span = daysBetween(data.from, last);
+  const plan =
+    startKg != null && planKgPerWeek != null
+      ? { fromKg: startKg, toKg: startKg + (planKgPerWeek * span) / 7 }
+      : null;
+  const marked = w.jumps.map((j) => j.to);
+  const foot = [
+    w.count !== undefined && t('report.weight.count', { count: w.count }),
+    goal &&
+      (targetKg != null
+        ? t('report.weight.target', {
+            weight: `${f.n01(f.shown(targetKg))}${NB}${f.unit}`,
+            goal: t(`report.weight.goal.${goal}`),
+          })
+        : t('report.weight.aim', { goal: t(`report.weight.goal.${goal}`) })),
+  ].filter(Boolean);
+
+  return (
+    <section className="wcard" aria-label={t('report.weight.title')}>
+      {head(w.verdict)}
+      {points.length > 0 && trend && (
+        <>
+          <WeightChart
+            points={points}
+            trend={trend.slice(first)}
+            start={data.from}
+            today={last}
+            units={units}
+            target={null}
+            label={t('report.weight.chart', { count: points.length })}
+            selected={selected}
+            onSelect={setSelected}
+            onEdit={onOpenWeight}
+            plan={plan}
+            marked={marked}
+          />
+          <div className="report-weight__legend" aria-hidden="true">
+            <span>
+              <i className="report-weight__dot" />
+              {t('report.weight.legend.points')}
+            </span>
+            <span>
+              <i />
+              {t('report.weight.legend.trend')}
+            </span>
+            {plan && (
+              <span>
+                <i className="report-weight__plan" />
+                {t('report.weight.legend.plan')}
+              </span>
+            )}
+            {marked.length > 0 && (
+              <span>
+                <i className="report-weight__jump" />
+                {t('report.weight.legend.jump')}
+              </span>
+            )}
+          </div>
+        </>
+      )}
+      {startKg != null &&
+        endKg != null &&
+        w.change !== null &&
+        w.perWeek !== null && (
+          <StatGrid>
+            <StatTile
+              label={t('report.weight.by_trend')}
+              value={f.signed(f.shown(w.change))}
+              unit={f.unit}
+              sub={`${f.n1(f.shown(startKg))} → ${f.n1(f.shown(endKg))}`}
+            />
+            <StatTile
+              label={t('report.weight.pace')}
+              value={f.signed(f.shown(w.perWeek))}
+              unit={t('report.weight.per_week', { unit: f.unit })}
+              sub={
+                goal === 'maintain'
+                  ? t('report.weight.plan_hold')
+                  : planKgPerWeek != null
+                    ? t('report.weight.plan', {
+                        n: f.signed(f.shown(planKgPerWeek)),
+                      })
+                    : undefined
+              }
+            />
+          </StatGrid>
+        )}
+      {(w.verdict === 'on_plan' || w.verdict === 'steady') && (
+        <p className="wcard__note">{t(`report.weight.hint.${w.verdict}`)}</p>
+      )}
+      {goal === null && (
+        <NormInvite onSet={onSetGoal} text={t('report.weight.set_goal')} />
+      )}
+      {w.fastWarn && (
+        <p className="report-weight__note report-weight__note--warn">
+          <CircleAlert aria-hidden="true" />
+          {t('report.weight.fast')}
+        </p>
+      )}
+      {w.diary && w.change !== null && (
+        <p className="report-weight__note">
+          <FileText aria-hidden="true" />
+          {w.diary.missedKcalPerDay === null
+            ? t(
+                // Trend well below the calories: no verdict, the numbers only.
+                w.change - w.diary.expectedKg < -0.5
+                  ? 'report.weight.diary_below'
+                  : 'report.weight.diary',
+                { expected: kg(w.diary.expectedKg), trend: kg(w.change) },
+              )
+            : t('report.weight.diary_missed', {
+                expected: kg(w.diary.expectedKg),
+                trend: kg(w.change),
+                kcal: num(Math.round(w.diary.missedKcalPerDay / 10) * 10),
+              })}
+        </p>
+      )}
+      {w.jumps.map((j) => (
+        <p key={j.to} className="report-weight__note report-weight__note--warn">
+          <CircleAlert aria-hidden="true" />
+          {t('report.weight.jump', { diff: kg(j.diffKg), date: f.short(j.to) })}
+          {j.trendKg !== null &&
+            ` ${t('report.weight.jump_trend', { n: `${f.n1(Math.abs(f.shown(j.trendKg)))}${NB}${f.unit}` })}`}
+        </p>
+      ))}
+      {aiText}
+      <p className="wcard__note">
+        {[...foot, t('report.weight.foot')].join(' · ')}
+      </p>
+      <ul className="list__rows report-numbers__rows">
+        <ListRow onClick={onOpenWeight}>{t('report.weight.open')}</ListRow>
+      </ul>
+    </section>
+  );
+}

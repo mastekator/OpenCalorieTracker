@@ -88,6 +88,30 @@ describe('weightOf: verdict against the plan (AC-2.12)', () => {
   });
 });
 
+describe('weightOf: card fields (OCT-749)', () => {
+  it('fills the trend ends, the count and the signed plan', () => {
+    const w = run(series(-0.5 / 7), { ...lose(0.5), targetKg: 73 });
+    expect(w.count).toBe(28);
+    expect(w.endKg! - w.startKg!).toBeCloseTo(w.change!, 6);
+    expect(w.endKg).toBeLessThan(80);
+    expect(w).toMatchObject({
+      planKgPerWeek: -0.5,
+      goal: 'lose',
+      targetKg: 73,
+    });
+  });
+
+  it('has no plan fields without a goal and counts nothing before the period', () => {
+    const w = run([{ date: '2026-10-20', weightKg: 80 }], null);
+    expect(w).toMatchObject({
+      count: 0,
+      planKgPerWeek: null,
+      goal: null,
+      targetKg: null,
+    });
+  });
+});
+
 describe('weightOf: few weighings (E-2.2)', () => {
   it('is null without a weighing up to the last day', () => {
     expect(run([{ date: '2026-11-29', weightKg: 80 }], null)).toBeNull();
@@ -107,6 +131,11 @@ describe('weightOf: few weighings (E-2.2)', () => {
       perWeek: null,
       verdict: null,
       diary: null,
+      startKg: null,
+      endKg: null,
+      count: 2,
+      planKgPerWeek: -0.5,
+      goal: 'lose',
     });
   });
 

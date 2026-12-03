@@ -47,7 +47,8 @@
   stroke: var(--color-separator);
   stroke-width: 1;
 }
-.wchart__goal {
+.wchart__goal,
+.wchart__plan {
   stroke: var(--color-text-secondary);
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
@@ -77,7 +78,8 @@
 }
 
 .wchart__last,
-.wchart__ring {
+.wchart__ring,
+.wchart__mark {
   position: absolute;
   translate: -50% -50%;
   border-radius: var(--radius-full);
@@ -95,6 +97,11 @@
   height: calc(var(--weight-point-r) * 2 + 6px);
   border: 2.5px solid var(--color-weight);
   background: var(--color-surface);
+}
+.wchart__mark {
+  width: calc(var(--weight-point-r) * 2 + 8px);
+  height: calc(var(--weight-point-r) * 2 + 8px);
+  border: 1.5px solid var(--color-warning);
 }
 .wchart__cross {
   position: absolute;

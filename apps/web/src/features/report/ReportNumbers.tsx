@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MealType, ReportData } from '@oct/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -24,12 +24,14 @@ type Props = {
   data: ReportData;
   mode: ReportMode;
   onOpenDay: (date: string) => void;
+  /** The weight card under calories (2.8); absent without the profile. */
+  weight?: ReactNode;
 };
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 /** The report's numbers (OCT-153 2.3–2.4, 2.6–2.7): calories, macros, days above, meals, gaps, disclaimer. */
-export function ReportNumbers({ data, mode, onOpenDay }: Props) {
+export function ReportNumbers({ data, mode, onOpenDay, weight }: Props) {
   const { t, num, locale } = useT();
   const [allAbove, setAllAbove] = useState(false);
   const { summary, norm, macros, mealTimes } = data;
@@ -107,6 +109,8 @@ export function ReportNumbers({ data, mode, onOpenDay }: Props) {
           )}
         </section>
       )}
+
+      {weight}
 
       {average && (
         <section className="wcard" aria-label={t('report.macro.title')}>

@@ -55,7 +55,7 @@ describe('AiReportCard (OCT-743)', () => {
     );
   });
 
-  it('done: what happened with the weight line, numbered steps, who wrote it, create again', async () => {
+  it('done: what happened without the weight line (OCT-749), numbered steps, who wrote it, create again', async () => {
     const onRegenerate = vi.fn();
     await show({
       kind: 'done',
@@ -65,7 +65,8 @@ describe('AiReportCard (OCT-743)', () => {
       onRegenerate,
     });
     const [happened, steps] = screen.getAllByRole('list');
-    expect(happened!.children).toHaveLength(4);
+    expect(happened!.children).toHaveLength(3);
+    expect(screen.queryByText(TEXT.weight!)).toBeNull();
     expect(steps!.firstElementChild!.textContent).toBe('Plan Saturday dinner');
     expect(screen.getByText('Text: Ollama, llama3.1 · 1 Nov')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create again' }));

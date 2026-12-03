@@ -10,6 +10,8 @@ import { trendChange, weightTrend } from '../weight/trend.js';
 export interface ReportPlan {
   goal: Goal;
   kgPerWeek: number;
+  /** `profiles.target_weight_kg`. */
+  targetKg?: number | null;
 }
 
 export type WeightVerdict =
@@ -41,6 +43,16 @@ export interface ReportWeight {
    */
   diary: { expectedKg: number; missedKcalPerDay: number | null } | null;
   jumps: ReportJump[];
+  // Absent in snapshots made before OCT-749: the card then shows the verdict without tiles.
+  /** Trend at the start and end of the span; null when `few`. */
+  startKg?: number | null;
+  endKg?: number | null;
+  /** Weighings from `from` to the last day. */
+  count?: number;
+  /** Planned kg a week with its sign (−0.4 to lose); null without a plan. */
+  planKgPerWeek?: number | null;
+  goal?: Goal | null;
+  targetKg?: number | null;
 }
 
 const KCAL_PER_KG = 7700;
@@ -88,8 +100,17 @@ export function weightOf(
     const b = trendAt.get(j.to)!;
     return { ...j, trendKg: a === null || b === null ? null : b - a };
   });
+  const extra = {
+    count: points.filter((p) => p.date >= from).length,
+    planKgPerWeek: plan && signOf(plan) * plan.kgPerWeek,
+    goal: plan?.goal ?? null,
+    targetKg: plan?.targetKg ?? null,
+  };
   if (few)
     return {
+      ...extra,
+      startKg: null,
+      endKg: null,
       few,
       change: null,
       perWeek: null,
@@ -114,12 +135,16 @@ export function weightOf(
         over > 0.5 ? (over * KCAL_PER_KG) / logged.length : null,
     };
   }
+  const endKg = trend!.at(-1)!;
   return {
+    ...extra,
+    startKg: endKg - change,
+    endKg,
     few,
     change,
     perWeek,
     verdict,
-    fastWarn: verdict === 'faster' && Math.abs(perWeek) > 0.01 * trend!.at(-1)!,
+    fastWarn: verdict === 'faster' && Math.abs(perWeek) > 0.01 * endKg,
     diary,
     jumps,
   };
