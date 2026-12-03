@@ -18,8 +18,11 @@ import { SupplementsList } from './SupplementsList';
 const USER = { id: 7 } as MeResponse;
 const ZINC = supp(99, 'Zinc', { stoppedOn: '2026-11-20' });
 
-/** Sync brings nothing; a PATCH answers `reply` or takes the supplement again. */
-function serve(reply?: Response) {
+/** Sync brings nothing; a PATCH answers `reply` or takes the supplement again; PUT order answers `ordered`. */
+function serve(
+  reply?: Response,
+  ordered = new Response(null, { status: 204 }),
+) {
   const fetch = vi.fn(async (path: string, init?: RequestInit) => {
     if (path.startsWith('/api/sync'))
       return Response.json({
@@ -30,6 +33,8 @@ function serve(reply?: Response) {
       });
     if (path === `/api/supplements/${ZINC.id}` && init?.method === 'PATCH')
       return reply ?? Response.json({ ...ZINC, stoppedOn: null, rev: 2 });
+    if (path === '/api/supplements/order' && init?.method === 'PUT')
+      return ordered;
     throw new Error(`unexpected ${path}`);
   });
   vi.stubGlobal('fetch', fetch);
@@ -132,5 +137,74 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     await renderList(active(1));
     fireEvent.click(screen.getByRole('button', { name: /^S1/ }));
     await waitFor(() => expect(screen.getByLabelText('Name')).toBeTruthy());
+  });
+
+  const names = () =>
+    screen
+      .getAllByRole('button', { name: /^Move / })
+      .map((b) => b.getAttribute('aria-label'));
+  const orderSent = (fetch: ReturnType<typeof serve>) =>
+    fetch.mock.calls
+      .filter(([p]) => p === '/api/supplements/order')
+      .map(([, init]) => JSON.parse(init!.body as string));
+
+  it('dragging ⠿ reorders the rows and sends PUT order once', async () => {
+    const fetch = serve();
+    await renderList(active(3));
+    // Rows 50px tall from the top: S1 0–50, S2 50–100, S3 100–150.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const n = Number(/S(\d)/.exec(this.textContent ?? '')?.[1] ?? 9);
+        return { top: (n - 1) * 50, height: 50 } as DOMRect;
+      },
+    );
+    const grip = screen.getByRole('button', { name: 'Move S1' });
+    fireEvent.pointerDown(grip, { button: 0, clientY: 25 });
+    fireEvent.pointerMove(window, { clientY: 140 });
+    expect(names()).toEqual(['Move S2', 'Move S3', 'Move S1']);
+    fireEvent.pointerUp(window);
+    fireEvent.click(grip);
+    await waitFor(() => expect(orderSent(fetch)).toEqual([{ ids: [2, 3, 1] }]));
+    // The click that ends the drag opens no menu.
+    expect(screen.queryByRole('button', { name: 'Move down' })).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('a tap on ⠿ opens «Move up / Move down»; «Move down» sends PUT order', async () => {
+    const fetch = serve();
+    await renderList(active(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Move S1' }));
+    const up = await screen.findByRole('button', { name: 'Move up' });
+    expect((up as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+    await waitFor(() => expect(orderSent(fetch)).toEqual([{ ids: [2, 1, 3] }]));
+    await waitFor(() =>
+      expect(names()).toEqual(['Move S2', 'Move S1', 'Move S3']),
+    );
+  });
+
+  it('a failed PUT order puts the server order back and says so', async () => {
+    serve(undefined, new Response(null, { status: 500 }));
+    await renderList(active(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Move S1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Move down' }));
+    await screen.findByText('Couldn’t save. Try again.');
+    expect(names()).toEqual(['Move S1', 'Move S2']);
+  });
+
+  it('offline the handle is off; one supplement has none', async () => {
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      get: () => false,
+    });
+    serve();
+    await renderList(active(2));
+    const grip = screen.getByRole('button', { name: 'Move S1' });
+    expect((grip as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    delete (navigator as { onLine?: boolean }).onLine;
+    await clearLocal(USER.id);
+    await renderList(active(1));
+    expect(screen.queryByRole('button', { name: /^Move / })).toBeNull();
   });
 });
