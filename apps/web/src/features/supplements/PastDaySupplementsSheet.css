@@ -1,0 +1,87 @@
+/* OCT-144 5.5: supplements of a diary day. */
+.supp-day {
+  display: grid;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.supp-day__sum {
+  margin: 0;
+  font-size: var(--text-title-size);
+  font-weight: 600;
+  line-height: var(--text-title-lh);
+}
+
+.supp-day__list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  list-style: none;
+}
+
+.supp-day__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-4);
+}
+
+.supp-day__row + .supp-day__row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto calc(var(--space-4) + var(--dose-mark-size) + var(--space-3));
+  border-top: 1px solid var(--color-separator);
+}
+
+.supp-day__main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.supp-day__name {
+  overflow-wrap: anywhere;
+}
+
+.supp-day__sub {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.supp-day__step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.supp-day__step[aria-disabled='true'] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.supp-day__step svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.supp-day__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}

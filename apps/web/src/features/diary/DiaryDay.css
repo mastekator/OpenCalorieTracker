@@ -90,7 +90,7 @@
 }
 
 /* OCT-147 4.4: «Water: X of Y» under the total, opens the day's entries. */
-.day-total__water {
+.day-total__line {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -109,34 +109,44 @@
   cursor: pointer;
 }
 
-.day-total__water > span {
+.day-total__line > span {
   flex: 1;
 }
 
-.day-total__water > .lucide {
+.day-total__line > .lucide {
   flex: none;
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
 
-.day-total__water > .lucide:first-child {
+.day-total__line > .lucide:first-child {
   color: var(--color-water);
 }
 
-.day-total__water > .lucide:last-child {
+.day-total__line > .lucide:last-child {
   color: var(--color-text-secondary);
 }
 
+.day-total__line--supp > .lucide:first-child {
+  color: var(--color-accent);
+}
+
+/* Water above supplements: only the last line reaches the card's bottom edge. */
+.day-total__line:not(:last-child) {
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
 @media (hover: hover) {
-  .day-total__water:hover {
+  .day-total__line:hover {
     background: var(--color-hover);
   }
 }
 
-.day-total__water:focus-visible {
+.day-total__line:focus-visible {
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
-.day-total__water:active {
+.day-total__line:active {
   background: var(--color-surface-2);
 }

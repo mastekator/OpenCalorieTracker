@@ -150,6 +150,23 @@ export const WaterDesktopDark: Story = {
   ...Water,
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
+// OCT-144 5.4: «Supplements: N of M» under water, or alone under the total.
+const SUPPLEMENTS = { done: 3, planned: 4, onOpen: noop };
+export const Supplements: Story = {
+  args: { drinks: DRINKS, water: WATER, supplements: SUPPLEMENTS },
+};
+export const SupplementsDark: Story = {
+  ...Supplements,
+  globals: { theme: 'dark' },
+};
+export const SupplementsRussian: Story = {
+  ...Supplements,
+  globals: { locale: 'ru' },
+};
+export const SupplementsWithoutWater: Story = {
+  args: { supplements: SUPPLEMENTS },
+};
+
 /** Only drinks that day: the list instead of the empty state. */
 export const OnlyDrinks: Story = {
   args: { meals: [], drinks: DRINKS, water: WATER },
