@@ -7,8 +7,9 @@ import {
   type Summary,
 } from '../diary/summarize.js';
 import { nameKey, type Meal, type MealItem, type MealType } from '../meals.js';
-import type { Macros, NormPace } from '../norm/calculate.js';
+import type { Macros } from '../norm/calculate.js';
 import type { Weighing } from '../weight/schemas.js';
+import { weightOf, type ReportPlan, type ReportWeight } from './weight.js';
 
 /** What `buildReport` reads of a meal; no photos, no ids (ADR-0030 §1). */
 export type ReportMeal = Pick<
@@ -28,11 +29,11 @@ export interface ReportInput {
   to: string;
   today: string;
   meals: readonly ReportMeal[];
-  /** Read by the weight block (OCT-718). */
+  /** The whole history: the trend at the start of the period needs earlier weighings. */
   weighings: readonly Weighing[];
   norm: Macros | null;
-  /** Read by the weight block (OCT-718). */
-  plan: NormPace | null;
+  /** Goal and planned pace; null without a goal. */
+  plan: ReportPlan | null;
   /** `profiles.updated_at` (ISO date or timestamp); null when the profile was never saved. */
   profileUpdatedAt: string | null;
 }
@@ -118,8 +119,8 @@ export interface ReportData {
   macros: ReportMacros;
   dishes: ReportDishes;
   mealTimes: ReportMealTimes;
-  /** The weight block arrives in OCT-718 as a nullable object; null stays valid for `v: 1`. */
-  weight: null;
+  /** Null without any weighing on or before the last day. */
+  weight: ReportWeight | null;
 }
 
 const MACRO_KCAL: Shares = { proteinG: 4, fatG: 9, carbsG: 4 };
@@ -317,7 +318,7 @@ export function buildReport(input: ReportInput): ReportData {
     },
     dishes: dishesOf(meals),
     mealTimes: mealTimesOf(meals),
-    weight: null,
+    weight: weightOf(input.weighings, from, last, days, norm, input.plan),
   };
 }
 

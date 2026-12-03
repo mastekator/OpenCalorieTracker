@@ -1,3 +1,4 @@
+import { daysBetween } from '../dates.js';
 import type { Weighing } from './schemas.js';
 
 /**
@@ -27,3 +28,17 @@ export const commaFix = (
   const fixes = [digits, digits / 10].filter(inRange);
   return fixes.length === 1 ? fixes[0]! : null;
 };
+
+/**
+ * Report jumps (ADR-0030 §1): neighbouring weighings 1–3 days apart that differ by more than
+ * 1 kg (exactly 1 kg is not a jump). Points sorted by date ascending.
+ */
+export const weightJumps = (points: readonly Weighing[]) =>
+  points.slice(1).flatMap((p, i) => {
+    const prev = points[i]!;
+    const gap = daysBetween(prev.date, p.date);
+    const diffKg = p.weightKg - prev.weightKg;
+    return gap >= 1 && gap <= 3 && Math.abs(diffKg) > 1
+      ? [{ from: prev.date, to: p.date, diffKg }]
+      : [];
+  });
