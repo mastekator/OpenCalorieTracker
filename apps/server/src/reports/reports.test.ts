@@ -279,6 +279,28 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
   });
 
+  it('stays fresh when only the norm changes, not the diary', async () => {
+    const t = await setup();
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    const put = await t.call('PUT', '/profile', {
+      profile: {
+        // No weight: saving one would log a weighing inside the period, a real diary change.
+        sex: 'female',
+        birthDate: '1991-01-01',
+        heightCm: 165,
+        weightKg: null,
+        activity: 'light',
+        goal: 'lose',
+        targetWeightKg: 60,
+        deadline: addDays(TODAY, 90),
+      },
+      manual: { kcal: 1800, proteinPct: 20, fatPct: 30, carbsPct: 50 },
+    });
+    expect(put.status).toBe(200);
+    expect((await t.read(id)).stale).toBe(false);
+  });
+
   it('regenerates a failed report, 429 on a pending one', async () => {
     const t = await setup();
     review.fn.mockRejectedValueOnce(new Error('down'));

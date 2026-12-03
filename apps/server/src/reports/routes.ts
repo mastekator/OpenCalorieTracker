@@ -103,14 +103,13 @@ export function reportInput(
     profileUpdatedAt:
       updatedAt === undefined ? null : new Date(updatedAt).toISOString(),
   };
-  // `today` and the profile date are left out, or every report would turn stale the next day.
+  // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
+  // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).
   const hash = createHash('sha256')
     .update(
       JSON.stringify({
         meals,
         weighings: weighings.filter((w) => w.date <= to),
-        norm,
-        plan,
       }),
     )
     .digest('hex');
