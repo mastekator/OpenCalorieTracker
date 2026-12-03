@@ -13,6 +13,8 @@ import { useT } from '../i18n';
 import { ScreenBoundary } from './ErrorBoundary';
 import { NavBar } from '../ui/NavBar/NavBar';
 import { PasskeysScreen } from '../features/settings/PasskeysScreen';
+import { ReportScreen } from '../features/report/ReportScreen';
+import { REPORT_PATH } from '../features/report/period';
 import { AiProviderScreen } from '../features/settings/AiProviderScreen';
 import { AI_SETTINGS_PATH, AiScreen } from '../features/settings/AiScreen';
 import { PasswordScreen } from '../features/settings/PasswordScreen';
@@ -287,6 +289,15 @@ export function AppScreens() {
             <WeekScreen mode="month" id={id} />
           </Screen>
         )}
+      </Route>
+      <Route path={REPORT_PATH}>
+        {/* One column until the numbers come (OCT-742: two columns from 1024px). */}
+        <Screen
+          title={t('report.title')}
+          back={{ href: '/week', label: t('nav.week') }}
+        >
+          <ReportScreen />
+        </Screen>
       </Route>
       <Route path="/weight">
         {/* No tab: back to where it was opened, Today or the profile (OCT-189 §3). */}
