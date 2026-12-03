@@ -23,6 +23,7 @@ import { clearLocal } from '../../data/user';
 import { localToday } from '../diary/day';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { supp } from '../supplements/fixtures';
 import { ProfileScreen } from './ProfileScreen';
 
 const USER = { id: 7, units: 'metric' } as MeResponse;
@@ -547,5 +548,65 @@ describe('Water goal in the profile (OCT-147 4.1–4.2)', () => {
     expect(
       screen.getByText('You can change the goal once you are back online.'),
     ).toBeTruthy();
+  });
+});
+
+describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
+  async function open(supplementsEnabled: boolean) {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('offline'))),
+    );
+    const db = await openUserDb(USER.id);
+    await db.put('kv', PROFILE, 'profile');
+    await db.put('kv', 3, 'rev');
+    await db.put(
+      'kv',
+      { locale: 'en', supplementsEnabled } as never,
+      'settings',
+    );
+    for (const s of [
+      supp(1, 'Vitamin D3'),
+      supp(2, 'Omega-3'),
+      supp(3, 'Zinc', { stoppedOn: '2026-11-20' }),
+      supp(4, 'Magnesium'),
+      supp(5, 'Iron'),
+    ])
+      await db.put('supplements', s);
+    db.close();
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <DataProvider user={USER}>
+              <ProfileScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('Kitchen');
+  }
+
+  it('shows the active count and the first names', async () => {
+    await open(true);
+    const row = (await screen.findByText('My list')).closest('a')!;
+    expect(row.getAttribute('href')).toBe('/supplements?from=profile');
+    expect(row.textContent).toContain('Vitamin D3, Omega-3, Magnesium');
+    expect(row.textContent).not.toContain('Zinc');
+    expect(row.querySelector('.list-row__value')?.textContent).toBe('4');
+  });
+
+  it('is hidden with the module off', async () => {
+    await open(false);
+    expect(screen.queryByText('My list')).toBeNull();
   });
 });
