@@ -55,5 +55,8 @@ export interface ReportResponse {
   error: ErrorCode | null;
   data: ReportData;
   text: ReviewText | null;
+  /** Who wrote the text; null before the provider is asked. */
+  provider: string | null;
+  model: string | null;
   stale: boolean;
 }
