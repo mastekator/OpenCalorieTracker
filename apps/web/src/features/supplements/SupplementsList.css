@@ -1,0 +1,38 @@
+.supp-list {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Until 5c the handle is a plain mark, not an accent tile. */
+.supp-list .list-row__icon:has(.lucide-grip-vertical) {
+  background: none;
+  color: var(--color-text-secondary);
+}
+
+/* 2.1: «Not taking» is greyed; the «Taking again» button keeps its colour. */
+.supp-list__stopped .list-row {
+  color: var(--color-text-secondary);
+}
+
+.supp-list__resume {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-4);
+}
+
+.supp-list__disclaimer {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: var(--text-footnote-weight);
+}
+
+.supp-list__disclaimer svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}

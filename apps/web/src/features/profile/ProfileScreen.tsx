@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChefHat, TrendingUp } from 'lucide-react';
+import { ChefHat, Pill, TrendingUp } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
@@ -18,6 +18,7 @@ import {
   putWaterGoal,
   useProfile,
   useRecipes,
+  useSupplementList,
   useSettings,
   useWaterGoals,
   useWeighings,
@@ -27,6 +28,7 @@ import type { Db } from '../../data/db';
 import { storeProfile } from '../../data/sync';
 import { localToday } from '../diary/day';
 import { useBurnDays } from '../weight/NormOffer';
+import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -73,6 +75,7 @@ export function ProfileScreen() {
   const [agentDown, setAgentDown] = useState(false);
   const weighings = useWeighings();
   const recipes = useRecipes();
+  const supplements = useSupplementList()?.filter((s) => s.stoppedOn === null);
   const [, navigate] = useLocation();
   const [weighIn, setWeighIn] = useState(false);
   const toast = useToast();
@@ -181,6 +184,27 @@ export function ProfileScreen() {
                 {t('kitchen.title')}
               </ListRow>
             </List>
+            {/* 5.3: a link like the kitchen; the list reads the local copy offline. */}
+            {settings?.supplementsEnabled && supplements && (
+              <List title={t('supplements.title')}>
+                <ListRow
+                  href={SUPPLEMENTS_PATH}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(SUPPLEMENTS_PATH);
+                  }}
+                  icon={<Pill aria-hidden="true" />}
+                  value={supplements.length}
+                  description={supplements
+                    .slice(0, 3)
+                    .map((s) => s.name)
+                    .join(', ')}
+                  descriptionNowrap
+                >
+                  {t('profile.supp_list')}
+                </ListRow>
+              </List>
+            )}
             {settings?.waterEnabled && goals && (
               <WaterGoalSection
                 goalMl={goalMl}

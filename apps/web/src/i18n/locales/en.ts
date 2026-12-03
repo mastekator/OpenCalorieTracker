@@ -1240,6 +1240,7 @@ export const en = {
     inches: 'inches must be 0 to 11',
   },
   profile: {
+    supp_list: 'My list',
     diet: {
       title: 'Dietary restrictions',
       type: 'Diet',
@@ -2837,6 +2838,13 @@ export const en = {
     limit: 'Up to {max} supplements',
     limit_text: 'Move some to “Not taking” or delete them to add a new one.',
     offline_list: 'Offline · the list can be changed only online',
+    section_active: 'Taking · {n}',
+    section_stopped: 'Not taking',
+    stopped_until: 'until {date}',
+    reorder_hint: 'This is the order on Today. Drag ⠿ to change it.',
+    resume: 'Taking again',
+    disclaimer:
+      'The app only keeps a log. Discuss doses and combinations with a doctor. Not medical advice.',
     unit: {
       tablet: { one: 'tablet', other: 'tablets' },
       capsule: { one: 'capsule', other: 'capsules' },

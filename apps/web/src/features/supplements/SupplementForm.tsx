@@ -8,7 +8,6 @@ import {
   type Supplement,
   type SupplementInput,
 } from '@oct/shared';
-import { ApiError } from '../../api/client';
 import {
   deleteSupplement,
   saveSupplement,
@@ -26,6 +25,7 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { localToday } from '../diary/useToday';
+import { isLimitError, LimitBanner } from './LimitBanner';
 import './SupplementForm.css';
 
 type Unit = (typeof SUPPLEMENT_UNITS)[number];
@@ -80,8 +80,7 @@ export function SupplementForm({ supplement: s, onClose }: Props) {
       await request();
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'limit_reached')
-        setLimit(true);
+      if (isLimitError(err)) setLimit(true);
       else setFailed(true);
       setBusy(false);
     }
@@ -133,14 +132,7 @@ export function SupplementForm({ supplement: s, onClose }: Props) {
               {t('supp.offline_list')}
             </Banner>
           )}
-          {limit && (
-            <Banner
-              tone="danger"
-              title={t('supp.limit', { max: SUPPLEMENTS_LIMIT })}
-            >
-              {t('supp.limit_text')}
-            </Banner>
-          )}
+          {limit && <LimitBanner />}
           {failed && <Banner tone="danger">{t('supp.error')}</Banner>}
           <Field
             ref={(el) => {
