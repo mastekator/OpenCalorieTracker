@@ -58,9 +58,10 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
     URL.revokeObjectURL(url.current);
     url.current = URL.createObjectURL(f);
     setStep({ at: 'wait', url: url.current });
-    // One id per photo: a retry after the consent dialog gets the same answer (ADR-0025 §5).
-    const requestId = crypto.randomUUID();
     try {
+      // One id per photo: a retry after the consent dialog gets the same answer (ADR-0025 §5).
+      // Inside try: without HTTPS crypto.randomUUID is missing and must not hang the screen.
+      const requestId = crypto.randomUUID();
       const body = await prepareImage(f);
       const label = await withConsent('photo', () =>
         api(`/api/ai/supplements/label?requestId=${requestId}`, labelSchema, {
@@ -79,8 +80,10 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
       if (isDemoOff(err)) return onClose();
       if (err instanceof ImageDecodeError)
         return onDone({ mode: 'error', error: 'photo_invalid' });
-      if (!(err instanceof ApiError)) throw err;
-      onDone({ mode: 'error', error: err.code });
+      onDone({
+        mode: 'error',
+        error: err instanceof ApiError ? err.code : 'internal',
+      });
     }
   };
 
