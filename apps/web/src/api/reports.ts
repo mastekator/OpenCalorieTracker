@@ -3,6 +3,7 @@ import {
   reviewTextSchema,
   type ErrorCode,
   type ReportData,
+  type ReportListItem,
   type ReportRequest,
   type ReportResponse,
 } from '@oct/shared';
@@ -28,9 +29,27 @@ const reportSchema: z.ZodType<ReportResponse> = z.object({
   stale: z.boolean(),
 });
 
+const listSchema = z.object({
+  reports: z.array(
+    z.object({
+      id: z.number().int(),
+      from: z.string(),
+      to: z.string(),
+      createdAt: z.number(),
+      averageKcal: z.number().nullable(),
+      status: z.enum(['pending', 'ready', 'failed']),
+      stale: z.boolean(),
+    }),
+  ) satisfies z.ZodType<ReportListItem[]>,
+});
+
 /** Period reports (ADR-0030 §3): the call to the provider runs in the background, the client polls. */
 export const createReport = (body: ReportRequest) =>
   api('/api/reports', createdSchema, { method: 'POST', body });
+
+/** «My reports», newest first. */
+export const listReports = () =>
+  api('/api/reports', listSchema).then((r) => r.reports);
 
 export const getReport = (id: number, signal?: AbortSignal) =>
   api(`/api/reports/${id}`, reportSchema, { signal });

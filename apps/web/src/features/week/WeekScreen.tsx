@@ -6,13 +6,16 @@ import {
 } from '@oct/shared';
 import type { ReactNode } from 'react';
 import { Redirect, useLocation } from 'wouter';
+import { FileChartColumn, History } from 'lucide-react';
 import {
   useDrinkEntries,
   useNorm,
   usePeriod,
+  useReports,
   useStreaks,
 } from '../../data/DataContext';
 import { useT } from '../../i18n';
+import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
 import { DayPager } from '../diary/DayPager';
@@ -21,6 +24,8 @@ import { awardItems, unseenOf } from '../streaks/awards';
 import { NormInvite } from '../diary/NormInvite';
 import { usePager } from '../diary/usePager';
 import { useToday } from '../diary/useToday';
+import { REPORTS_PATH } from '../report/ReportScreen';
+import { reportPath } from '../report/period';
 import { KcalChart } from './KcalChart';
 import { MacroAveragesCard } from './MacroAveragesCard';
 import { WeekBudgetCard } from './WeekBudgetCard';
@@ -51,6 +56,8 @@ type ViewProps = {
   onSetNorm: () => void;
   /** The streak row above the head (OCT-184 1.1); absent while off. */
   streak?: ReactNode;
+  /** «My reports · N» from the list kept on this device; undefined: never loaded here. */
+  reportCount?: number;
 };
 
 /** Bar heights of the 7.8 skeleton, repeated over the period. */
@@ -95,9 +102,18 @@ export function WeekView({
   onOpenDay,
   onSetNorm,
   streak,
+  reportCount,
 }: ViewProps) {
   const { t } = useT();
+  const [, navigate] = useLocation();
   const period = periodOf(mode, date);
+  const link = (href: string) => ({
+    href,
+    onClick: (e: { preventDefault: () => void }) => {
+      e.preventDefault();
+      navigate(href);
+    },
+  });
   const swipe = usePager((step) => {
     const next = stepPeriod(mode, date, step);
     if (next <= today) onPeriod(next);
@@ -164,6 +180,22 @@ export function WeekView({
             onOpenDay={onOpenDay}
           />
         </div>
+        {/* The report of the period on the chart, and the saved ones (OCT-153 1.1). */}
+        <List>
+          <ListRow
+            {...link(reportPath(period.from, period.to))}
+            icon={<FileChartColumn aria-hidden="true" />}
+          >
+            {t('report.title')}
+          </ListRow>
+          <ListRow
+            {...link(REPORTS_PATH)}
+            icon={<History aria-hidden="true" />}
+            value={reportCount}
+          >
+            {t('report.mine')}
+          </ListRow>
+        </List>
         <div className="week__cards">
           <WeekBudgetCard
             mode={mode}
@@ -249,8 +281,10 @@ function Week({
   const norm = useNorm(today);
   const nav = usePeriodNav(mode, to, today);
   const streaks = useStreaks(today);
+  const { reports } = useReports(false);
   return (
     <WeekView
+      reportCount={reports?.length}
       mode={mode}
       date={from}
       today={today}

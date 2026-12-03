@@ -10,14 +10,11 @@ import {
 } from '@oct/shared';
 import { Redirect, useLocation, useSearch } from 'wouter';
 import { ApiError, type ClientErrorCode } from '../../api/client';
-import {
-  createReport,
-  deleteReport,
-  getReport,
-  regenerateReport,
-} from '../../api/reports';
+import { createReport, getReport, regenerateReport } from '../../api/reports';
+import { cacheReport, cachedReport, removeReport } from '../../data/reports';
 import {
   useAiStatus,
+  useDb,
   useNorm,
   usePeriod,
   useProfile,
@@ -388,7 +385,7 @@ const codeOf = (err: unknown): ClientErrorCode =>
   err instanceof ApiError ? err.code : 'internal';
 
 /** «October 2026», or «20 Oct – 9 Nov 2026» for a week or a custom period. */
-function periodTitle(
+export function periodTitle(
   from: string,
   to: string,
   mode: ReportMode,
@@ -484,9 +481,13 @@ export function ReportSavedView({
   );
 }
 
-/** `/reports/:id`: polls while the text is being written, stops on leaving and once ready or failed. */
+/**
+ * `/reports/:id`: polls while the text is being written, stops on leaving and once ready or failed.
+ * Every answer is kept on this device; without a connection the kept copy opens (ADR-0030 §5).
+ */
 export function SavedReportScreen({ id }: { id: number }) {
   const { t, locale } = useT();
+  const db = useDb();
   const today = useToday();
   const online = useOnline();
   const [, navigate] = useLocation();
@@ -509,6 +510,7 @@ export function SavedReportScreen({ id }: { id: number }) {
         (r) => {
           setReport(r);
           setLoadError(null);
+          void cacheReport(db, r);
           pending = r.status === 'pending';
           if (pending) timer = setTimeout(load, POLL_MS);
         },
@@ -516,6 +518,10 @@ export function SavedReportScreen({ id }: { id: number }) {
           if (ctrl.signal.aborted) return;
           const code = codeOf(err);
           setLoadError(code);
+          if (code === 'network' && !pending)
+            void cachedReport(db, id).then(
+              (kept) => kept && !ctrl.signal.aborted && setReport(kept),
+            );
           // A dropped connection mid-writing must not freeze the card on «Writing…».
           if (pending && code === 'network') timer = setTimeout(load, POLL_MS);
         },
@@ -525,7 +531,7 @@ export function SavedReportScreen({ id }: { id: number }) {
       ctrl.abort();
       clearTimeout(timer);
     };
-  }, [id, round]);
+  }, [db, id, round]);
 
   if (!report)
     return loadError ? (
@@ -554,7 +560,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const cancel = async () => {
     setSending(true);
     try {
-      await deleteReport(id);
+      await removeReport(db, id);
       navigate(reportPath(report.from, report.to), { replace: true });
     } catch (err) {
       setError(codeOf(err));
