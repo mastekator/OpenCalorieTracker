@@ -92,6 +92,8 @@ import { nowOn } from '../supplements/format';
 import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
 import { SupplementForm } from '../supplements/SupplementForm';
 import { SupplementsCard } from '../supplements/SupplementsCard';
+import { AddSupplementSheet } from '../supplements/AddSupplementSheet';
+import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
@@ -516,7 +518,9 @@ function useSupplementsCard(today: string) {
   const data = useSupplements(today);
   // 1.4: the supplement whose doses are open; kept while the sheet closes.
   const [day, setDay] = useState<{ id: number; open: boolean } | null>(null);
-  const [editing, setEditing] = useState<Supplement | null>(null);
+  const [editing, setEditing] = useState<Supplement | 'new' | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [, navigate] = useLocation();
   if (!settings?.supplementsEnabled || !data) return null;
   const mark = (s: Supplement) =>
     createDose(db, {
@@ -544,6 +548,16 @@ function useSupplementsCard(today: string) {
         online={online}
         onMark={mark}
         onOpenDay={(s) => setDay({ id: s.id, open: true })}
+        onList={() => navigate(SUPPLEMENTS_PATH)}
+        onAdd={() => setAdding(true)}
+      />
+      <AddSupplementSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        onManual={() => {
+          setAdding(false);
+          setEditing('new');
+        }}
       />
       {open && (
         <SupplementDaySheet
@@ -561,7 +575,10 @@ function useSupplementsCard(today: string) {
         />
       )}
       {editing && (
-        <SupplementForm supplement={editing} onClose={() => setEditing(null)} />
+        <SupplementForm
+          supplement={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
       )}
     </>
   );

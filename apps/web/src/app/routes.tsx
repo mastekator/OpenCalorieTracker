@@ -64,6 +64,10 @@ import { ConflictProvider } from '../features/diary/conflicts';
 import { UndoDeleteProvider } from '../features/diary/undoDelete';
 import { CookScreen } from '../features/kitchen/CookMode';
 import {
+  SUPPLEMENTS_PATH,
+  SupplementsList,
+} from '../features/supplements/SupplementsList';
+import {
   KitchenScreen,
   NEW_RECIPE_PATH,
   PASTE_PATH,
@@ -330,6 +334,19 @@ export function AppScreens() {
               })}
         >
           <ProfileScreen />
+        </Screen>
+      </Route>
+      <Route path={SUPPLEMENTS_PATH}>
+        {/* 2.1: back to where it was opened, Today or the profile, like /weight. */}
+        <Screen
+          title={t('supplements.title')}
+          back={
+            search.get('from') === 'profile'
+              ? { href: '/profile', label: t('nav.profile') }
+              : { href: '/', label: t('nav.today') }
+          }
+        >
+          <SupplementsList />
         </Screen>
       </Route>
       <Route path="/kitchen">
