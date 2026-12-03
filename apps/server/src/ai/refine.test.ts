@@ -94,7 +94,7 @@ describe('refineMeal', () => {
       expect(logs()).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^ai\\.refine provider=mock model=vision-1 prompt=7 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 result=ok$`,
+            `^ai\\.refine provider=mock model=vision-1 prompt=8 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 diet=0 result=ok$`,
           ),
         ),
       ]);
@@ -297,7 +297,7 @@ describe('refineMeal', () => {
       const { system, parts } = prompt(model);
       expect(parts.map((p) => p.type)).toEqual(['text']);
       expect(system).toContain('<recipes> tag');
-      expect(logs()[0]).toMatch(/ recipes=1 result=ok$/);
+      expect(logs()[0]).toMatch(/ recipes=1 diet=0 result=ok$/);
       expect(logs()[0]).not.toContain('Плов');
     });
 

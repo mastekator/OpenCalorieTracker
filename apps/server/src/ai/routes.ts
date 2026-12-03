@@ -26,6 +26,7 @@ import { readBarcodes } from '../barcodes/read.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
+import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
 import { lighterRecipe } from './lighter.js';
 import { parseRecipe } from './parse.js';
@@ -214,6 +215,7 @@ export function aiRoutes({ config, db, ai, photoBarcodes, fetch }: RouteDeps) {
               undefined,
               codes,
               recipeNames(db, user.id),
+              readProfile(db, user.id).diet,
             );
             // Printed digits left after sanitizing differ from the decoder's codes (ADR-0036 §3).
             const dishes = await Promise.all(
@@ -320,6 +322,7 @@ export function aiRoutes({ config, db, ai, photoBarcodes, fetch }: RouteDeps) {
             text,
             locale: user.locale,
             recipes: recipeNames(db, user.id),
+            diet: readProfile(db, user.id).diet,
           });
           // Thrown inside the call so an empty answer is never cached (ADR-0020 §5).
           if (!refined.dishes.length)

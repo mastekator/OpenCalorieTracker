@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import {
   confidenceLevel,
+  dietSchema,
   type AiTestMiss,
   type Recognition,
 } from '@oct/shared';
@@ -33,6 +34,8 @@ const foodSchema = z
     per100: kcalPair.optional(),
     /** The answer must ask at least one question, of any kind (ADR-0039 §6). */
     question: z.literal(true).optional(),
+    /** The user's restrictions passed to the recognition (ADR-0029 §5). */
+    diet: dietSchema.optional(),
   })
   .refine((p) => (p.ref === undefined) !== (p.per100 === undefined), {
     message: 'exactly one of ref and per100',

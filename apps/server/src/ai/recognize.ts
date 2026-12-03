@@ -5,10 +5,12 @@ import {
   type LanguageModelUsage,
 } from 'ai';
 import {
+  NO_DIET,
   normalizeGtin,
   packageModelSchema,
   round1,
   type AiQuestion,
+  type Diet,
   type DishUnit,
   type PackageDish,
   type PackageModelDish,
@@ -22,6 +24,7 @@ import {
   noVisionError,
   quickReasoning,
 } from './common.js';
+import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
 import { EDIBLE_PROMPT, edibleHints } from './edible.js';
 import type { AiModel } from './model.js';
 import {
@@ -34,7 +37,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 11;
+export const RECOGNIZE_PROMPT_VERSION = 12;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -62,7 +65,11 @@ export interface TokenUsage {
   outputTokens: number;
 }
 
-export function recognizePrompt(locale: string, hasRecipes = false) {
+export function recognizePrompt(
+  locale: string,
+  hasRecipes = false,
+  withDiet = false,
+) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
@@ -80,7 +87,7 @@ The message may have a <barcodes> tag with retail barcodes read from packages on
 For a dish that is one of these packages set barcode to its number exactly as listed, otherwise null.
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
-${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}`;
+${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
 }
 
 /** `?mode=label` (ADR-0034 §2): only the nutrition table of one package. */
@@ -98,7 +105,7 @@ Do not ask questions: return an empty questions list.`;
  * 60 s for the whole operation. Provider failures become ApiError; aborting `signal`
  * rethrows the abort error as is. `onUsage` gets the tokens of all attempts, failed ones included.
  * `barcodes` read from the photo go to the model in a `<barcodes>` tag (ADR-0034 §2),
- * the user's recipe names in a `<recipes>` tag (ADR-0035 §4).
+ * the user's recipe names in a `<recipes>` tag (ADR-0035 §4), restrictions in `<user_diet>` (ADR-0029 §3).
  */
 export function recognizeMeal(
   model: AiModel,
@@ -108,10 +115,13 @@ export function recognizeMeal(
   onUsage?: (usage: TokenUsage) => void,
   barcodes: string[] = [],
   recipes: RecipeName[] = [],
+  diet: Diet = NO_DIET,
 ): Promise<ModelRecognition> {
+  const withDiet = hasDiet(diet);
   const text = [
     barcodes.length ? `<barcodes>${barcodes.join(' ')}</barcodes>` : '',
     recipes.length ? recipesTag(recipes) : '',
+    withDiet ? dietTag(diet) : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -120,9 +130,10 @@ export function recognizeMeal(
     jpeg,
     {
       op: 'recognize',
-      system: recognizePrompt(locale, recipes.length > 0),
+      system: recognizePrompt(locale, recipes.length > 0, withDiet),
       text: text || undefined,
       recipes: recipes.length,
+      diet: withDiet,
       signal,
       onUsage,
     },
@@ -185,6 +196,8 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
     text?: string;
     /** Only the count is logged, never the names (ADR-0035 §4). */
     recipes?: number;
+    /** Only whether there are restrictions, never them (ADR-0029 §3). */
+    diet?: boolean;
     signal?: AbortSignal;
     onUsage?: (usage: TokenUsage) => void;
   },
@@ -208,7 +221,7 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
           opts.logExtra ??
           ((r) => {
             const m = r as ModelRecognition | undefined;
-            return `dishes=${m?.dishes.length ?? 0} questions=${m?.questions.length ?? 0} recipes=${opts.recipes ?? 0}`;
+            return `dishes=${m?.dishes.length ?? 0} questions=${m?.questions.length ?? 0} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
           }),
       },
       async (abortSignal) => {

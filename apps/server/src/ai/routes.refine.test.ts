@@ -319,6 +319,30 @@ describe('refine limit per session', () => {
   });
 });
 
+it('reads the diet at the moment of each call (ADR-0029 §3)', async () => {
+  const model = mockModel(
+    { dishes: [{ ...egg, ref: 'd1' }] },
+    { dishes: [egg] },
+    { dishes: [{ ...egg, ref: 'd1' }] },
+  );
+  const t = await setup(model);
+  const sent = (i: number) => JSON.stringify(model.doGenerateCalls[i]!.prompt);
+  expect((await t.refine()).status).toBe(200);
+  expect(sent(0)).not.toContain('user_diet');
+  t.db
+    .prepare(
+      `INSERT INTO profiles (user_id, diet_type, diet_avoid, diet_custom, updated_at)
+       SELECT id, 'vegetarian', '["halal"]', 'no mushrooms', 0 FROM users`,
+    )
+    .run();
+  expect((await t.recognize(await t.upload())).status).toBe(200);
+  expect((await t.refine()).status).toBe(200);
+  for (const i of [1, 2]) {
+    expect(sent(i)).toContain('<user_diet>');
+    expect(sent(i)).toContain('no mushrooms');
+  }
+});
+
 it("sends the user's recipe names last logged first, never another user's (ADR-0035 §4)", async () => {
   const model = mockModel({ dishes: [{ ...egg, ref: 'd1' }] });
   const t = await setup(model);
