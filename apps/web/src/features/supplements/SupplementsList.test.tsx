@@ -190,13 +190,19 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     );
   });
 
-  it('a failed PUT order puts the server order back and says so', async () => {
-    serve(undefined, new Response(null, { status: 500 }));
+  it('a refused PUT order pulls, puts the server order back and says so', async () => {
+    const fetch = serve(undefined, new Response(null, { status: 400 }));
     await renderList(active(2));
     fireEvent.click(screen.getByRole('button', { name: 'Move S1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Move down' }));
     await screen.findByText('Couldn’t save. Try again.');
     expect(names()).toEqual(['Move S1', 'Move S2']);
+    const paths = fetch.mock.calls.map(([p]) => p);
+    expect(
+      paths
+        .slice(paths.indexOf('/api/supplements/order'))
+        .some((p) => p.startsWith('/api/sync')),
+    ).toBe(true);
   });
 
   it('offline the handle is off; one supplement has none', async () => {

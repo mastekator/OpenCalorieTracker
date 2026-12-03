@@ -142,18 +142,22 @@ describe('Supplements card on Today (OCT-144 §1)', () => {
     ).toBeTruthy();
     await waitFor(async () => expect((await local()).doses).toHaveLength(1));
     const first = (await local()).doses[0]!.clientId;
+    const again = await screen.findByRole('button', {
+      name: /^Omega-3 Solgar, 1\scapsule\. Today: 1 of 2\./,
+    });
+    // A double tap is one dose (OCT-760).
+    fireEvent.click(again);
+    await act(async () => {});
+    expect((await local()).doses).toHaveLength(1);
 
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: /^Omega-3 Solgar, 1\scapsule\. Today: 1 of 2\./,
-      }),
-    );
+    vi.setSystemTime(Date.now() + 650);
+    fireEvent.click(again);
     await waitFor(async () => expect((await local()).doses).toHaveLength(2));
     await screen.findByRole('button', { name: /Today: taken, 2 of 2\./ });
     await act(async () => {});
     expect(document.activeElement).toBe(row);
 
-    // Two quick taps, two undos: the toast's «Undo» is the second dose only.
+    // Two taps, two toasts: the toast's «Undo» is the second dose only.
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await local()).doses).toHaveLength(1));
     const { doses, outbox } = await local();
