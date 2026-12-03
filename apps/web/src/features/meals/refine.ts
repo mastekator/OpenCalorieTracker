@@ -17,6 +17,7 @@ import {
   type Edible,
   type FixedField,
   type IllustrationId,
+  type MayContain,
   type DishItemInput,
   type MealItemInput,
   type QuickItemInput,
@@ -45,6 +46,8 @@ export type Dish = ManualDish & {
   /** Another code the AI read on the package: the «Dish» sheet offers it (ADR-0036 §5). */
   alt?: MergedDish['alt'];
   illustration?: IllustrationId;
+  /** AI only: what of the user's restrictions the dish may contain (ADR-0049 §4). */
+  mayContain?: MayContain;
 };
 
 export const previousSchema = z.array(
@@ -190,6 +193,8 @@ export const itemOf = (row: Row): MealItemInput => {
     ...(row.source === 'ai' && !row.fixed.length && { confidence }),
     ...(row.source === 'ai' &&
       row.original.aiGrams !== undefined && { aiGrams: row.original.aiGrams }),
+    ...(row.source === 'ai' &&
+      row.original.mayContain && { mayContain: row.original.mayContain }),
     ...(row.original.barcode && { barcode: row.original.barcode }),
     // Remembered for the code by the server, and on this device by the outbox (ADR-0037 §2).
     ...(row.original.barcode &&
@@ -391,19 +396,22 @@ export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
 /** Initial rows of a recognition with its questions. */
 export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
   withQuestions(
-    dishes.map(({ source, barcode, unit, edible, drink, ...d }) => ({
-      ...toRow(
-        {
-          ...d,
-          ...unitOf(unit),
-          ...(barcode && { barcode }),
-          ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
-        },
-        source,
-      ),
-      ...(edible && { edible }),
-      ...(drink && { drink: true }),
-    })),
+    dishes.map(
+      ({ source, barcode, unit, edible, drink, mayContain, ...d }) => ({
+        ...toRow(
+          {
+            ...d,
+            ...unitOf(unit),
+            ...(barcode && { barcode }),
+            ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
+            ...((source ?? 'ai') === 'ai' && mayContain && { mayContain }),
+          },
+          source,
+        ),
+        ...(edible && { edible }),
+        ...(drink && { drink: true }),
+      }),
+    ),
     questions,
   );
 
@@ -544,6 +552,7 @@ const aiRow = ({
   unit,
   edible,
   drink,
+  mayContain,
 }: RecognizedDish): Row => ({
   ...toRow({
     name,
@@ -555,6 +564,7 @@ const aiRow = ({
     confidence,
     ...aiGramsOf(grams),
     ...unitOf(unit),
+    ...(mayContain && { mayContain }),
   }),
   ...(edible && { edible }),
   ...(drink && { drink: true }),
@@ -583,8 +593,15 @@ export function applyRefine(
     }
     used.add(at);
     const changes = changesOf(old, dish);
-    if (!changes.name && !changes.grams && !changes.nutrients)
-      return unasked(old);
+    if (!changes.name && !changes.grams && !changes.nutrients) {
+      // The mark comes from the new answer even on an unchanged dish; none there, none here.
+      const row = unasked(old);
+      return row.source === 'ai' &&
+        JSON.stringify(row.original.mayContain) !==
+          JSON.stringify(dish.mayContain)
+        ? { ...row, original: { ...row.original, mayContain: dish.mayContain } }
+        : row;
+    }
     // Changed: an AI dish now; what the user set and the AI left alone stays theirs.
     const row = aiRow(dish);
     row.fixed = fixedOf(old).filter((f) => !changes[f]);

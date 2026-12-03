@@ -112,6 +112,7 @@ import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import type { Pack } from '../../ui/AmountPicker/AmountPicker';
 import { DishRow } from '../../ui/DishRow/DishRow';
+import { MayContainDisclaimer } from '../../ui/MayContainLine/MayContainLine';
 import { DishSheet, type Replaced } from '../../ui/DishSheet/DishSheet';
 import { HistoryHint } from '../../ui/HistoryHint/HistoryHint';
 import { List, ListRow } from '../../ui/List/List';
@@ -231,6 +232,10 @@ const localInput = (at: Date) =>
     .toISOString()
     .slice(0, 16);
 
+/** Only an AI dish is saved with its mark; on any other it would vanish after saving. */
+const markOf = (row: Row) =>
+  row.source === 'ai' ? row.original.mayContain : undefined;
+
 /** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
 const savedRow = (item: Meal['items'][number]): Row =>
   item.source === 'quick'
@@ -247,6 +252,7 @@ const savedRow = (item: Meal['items'][number]): Row =>
             carbsG: item.carbsG,
             confidence: item.confidence ?? undefined,
             ...(item.aiGrams != null && { aiGrams: item.aiGrams }),
+            ...(item.mayContain && { mayContain: item.mayContain }),
             ...(item.illustrationManual &&
               item.illustration !== 'quick' && {
                 illustration: item.illustration,
@@ -725,8 +731,14 @@ export function MealEditScreen({
                     name,
                     barcode: replaced.barcode,
                     alt: undefined,
+                    // The mark was about the recognized dish, not the one typed (ADR-0049 §4).
+                    ...(renamed && { mayContain: undefined }),
                   }
-                : { ...r.original, name },
+                : {
+                    ...r.original,
+                    name,
+                    ...(renamed && { mayContain: undefined }),
+                  },
               ...(replaced?.dish && {
                 source: 'barcode' as const,
                 edible: undefined,
@@ -1635,6 +1647,7 @@ export function MealEditScreen({
                 onShoot={() => packages.shootLabel(orphanCode)}
               />
             )}
+            {rows.some(markOf) && <MayContainDisclaimer />}
             {rows.length > 0 ? (
               // Locked while the AI works: its answer would overwrite an edit (AC-5.2).
               <ul
@@ -1658,6 +1671,7 @@ export function MealEditScreen({
                           check: !!row.original.alt,
                           illustration: illustrationOf(row),
                         }}
+                        mayContain={markOf(row)}
                         units={units}
                         onGramsChange={(g) => setGrams(i, g)}
                         edible={row.edible}

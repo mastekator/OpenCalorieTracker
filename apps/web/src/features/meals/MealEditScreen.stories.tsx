@@ -106,6 +106,27 @@ const failing = { onSave: fn(() => Promise.reject(new Error('quota'))) };
 export const Recognized: Story = {};
 export const RecognizedDark: Story = { globals: dark };
 
+/** OCT-705 1.1–1.2: «May contain» under the marked dishes, one disclaimer above the list. */
+const mayContain = {
+  dishes: dishes.map((d, i) =>
+    i === 0
+      ? { ...d, mayContain: { items: ['dairy'], allergy: false } }
+      : i === 1
+        ? { ...d, mayContain: { items: ['eggs', 'gluten'], allergy: true } }
+        : d,
+  ),
+};
+export const MayContain: Story = { args: mayContain };
+export const MayContainDark: Story = { args: mayContain, globals: dark };
+export const MayContainRussian: Story = {
+  args: mayContain,
+  globals: { locale: 'ru' },
+};
+export const MayContainDesktopDark: Story = {
+  args: mayContain,
+  globals: { viewport: { value: 'desktop' }, ...dark },
+};
+
 const drink = { unit: 'ml' as const, confidence: 0.8, drink: true };
 /** Two photo drinks, each with «Save to my drinks» named after it for screen readers (OCT-687). */
 const saveDrinks: Story = {

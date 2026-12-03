@@ -50,6 +50,11 @@
   stroke-width: 2.25;
 }
 
+/* The «May contain» line is a third row beside the illustration (OCT-705). */
+.dish-row--illo.dish-row--may .dish-row__illo {
+  grid-row: 1 / span 3;
+}
+
 .dish-row--illo .dish-row__weight {
   grid-column: 1 / -1;
 }

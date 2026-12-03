@@ -2240,7 +2240,26 @@ export const en = {
     copy_to: 'Copy to…',
     copy_sub: 'To another day or meal',
   },
+  diet: {
+    contains: {
+      meat: 'meat',
+      fish: 'fish',
+      seafood: 'seafood',
+      dairy: 'dairy',
+      eggs: 'eggs',
+      gluten: 'gluten',
+      lactose: 'lactose',
+      pork: 'pork',
+      alcohol: 'alcohol',
+    },
+  },
   edit: {
+    diet: {
+      may_contain: 'May contain: {list} · check the ingredients',
+      may_contain_allergy:
+        'May contain: {list} — if you’re allergic, check the ingredients',
+      disclaimer: 'This is a guess from the photo, not an ingredient check.',
+    },
     meal_label: 'Meal',
     macros: 'P\u00a0{p} · F\u00a0{f} · C\u00a0{c}',
     conf: {

@@ -32,6 +32,7 @@ function Demo({
   share,
   edible: initialEdible,
   drink: initialDrink,
+  mayContain,
 }: {
   dish: DishRowDish;
   units: Units;
@@ -45,6 +46,7 @@ function Demo({
   edible?: ComponentProps<typeof DishRow>['edible'];
   /** The «Drink ↔ Food» chip (OCT-147 4.5); a tap switches it. None: no chip. */
   drink?: boolean;
+  mayContain?: ComponentProps<typeof DishRow>['mayContain'];
 }) {
   const [drink, setDrink] = useState(initialDrink);
   const [row, setRow] = useState(dish);
@@ -76,6 +78,7 @@ function Demo({
       onDelete={onDelete}
       onIllustration={onIllustration}
       mark={mark}
+      mayContain={mayContain}
       kind={
         drink === undefined
           ? undefined
@@ -537,4 +540,26 @@ export const FromCookedDesktop: Story = {
 export const FromCookedDesktopDark: Story = {
   ...FromCooked,
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};
+/** OCT-705: «May contain» right under the name, also beside the illustration. */
+export const MayContain: Story = {
+  args: {
+    dish: { ...rice, source: 'ai', confidence: 0.6, illustration: 'grains' },
+    mayContain: { items: ['dairy'], allergy: false },
+  },
+};
+export const MayContainDark: Story = {
+  ...MayContain,
+  globals: { theme: 'dark' },
+};
+export const MayContainAllergyRussian: Story = {
+  args: {
+    dish: { ...rice, name: 'Рис с овощами', source: 'ai', confidence: 0.6 },
+    mayContain: { items: ['eggs', 'gluten', 'арахис'], allergy: true },
+  },
+  globals: { locale: 'ru' },
+};
+export const MayContainAllergyRussianDark: Story = {
+  ...MayContainAllergyRussian,
+  globals: { locale: 'ru', theme: 'dark' },
 };
