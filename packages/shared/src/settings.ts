@@ -74,6 +74,8 @@ export const accountSettingsSchema = z.object({
   timeZone: z.string().nullable().optional(),
   /** The water module is on (ADR-0028 §3); off by default. Absent in settings stored by older clients. */
   waterEnabled: z.boolean().optional(),
+  /** The supplements module is on (ADR-0025 §3); off by default. Absent in settings stored by older clients. */
+  supplementsEnabled: z.boolean().optional(),
   /** Built-in drinks hidden from the row; water cannot be hidden. Absent in settings stored by older clients. */
   hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
   /** Drink row favourites in order (ADR-0046 §3). Absent in settings stored by older clients. */
@@ -98,6 +100,7 @@ export const accountSettingsPatchSchema = z.object({
   offHintAt: z.iso.datetime().nullable().optional(),
   mcpEnabled: z.boolean().optional(),
   waterEnabled: z.boolean().optional(),
+  supplementsEnabled: z.boolean().optional(),
   hiddenDrinks: z
     .array(builtinDrinkKeySchema.exclude(['water']))
     .max(BUILTIN_DRINKS.length)

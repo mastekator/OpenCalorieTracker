@@ -15,6 +15,12 @@ import {
   type DrinkRow,
   type EntryRow,
 } from '../drinks/routes.js';
+import {
+  toDose,
+  toSupplement,
+  type DoseRow,
+  type SupplementRow,
+} from '../supplements/routes.js';
 import { readMealsByRev } from '../meals/read.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
@@ -47,6 +53,9 @@ type Change =
       fromDate: string;
       goalMl: number | null;
     }
+  | ({ kind: 'supplement' } & SupplementRow)
+  | { rev: number; kind: 'supplement_deleted'; supplementId: number }
+  | ({ kind: 'dose' } & DoseRow & { rev: number })
   | { rev: number; kind: 'award' }
   | { rev: number; kind: 'challengeMonth' };
 
@@ -93,6 +102,16 @@ export function syncRoutes({ db }: AppDeps) {
     `SELECT rev, 'water_goal' AS kind, from_date AS fromDate, goal_ml AS goalMl FROM water_goals
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
+  const supplements = db.prepare(
+    `SELECT *, 'supplement' AS kind FROM supplements WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
+  const supplementTombstones = db.prepare(
+    `SELECT rev, 'supplement_deleted' AS kind, supplement_id AS supplementId FROM supplement_tombstones
+     WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
+  const doses = db.prepare(
+    `SELECT *, 'dose' AS kind FROM supplement_doses WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
   const awards = db.prepare(
     `SELECT rev, 'award' AS kind FROM awards WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
@@ -130,6 +149,9 @@ export function syncRoutes({ db }: AppDeps) {
           ...(drinks.all(userId, since) as Change[]),
           ...(drinkEntries.all(userId, since) as Change[]),
           ...(waterGoals.all(userId, since) as Change[]),
+          ...(supplements.all(userId, since) as Change[]),
+          ...(supplementTombstones.all(userId, since) as Change[]),
+          ...(doses.all(userId, since) as Change[]),
           ...(awards.all(userId, since) as Change[]),
           ...(challengeMonths.all(userId, since) as Change[]),
           ...(profile.all(userId, since) as Change[]),
@@ -184,6 +206,12 @@ export function syncRoutes({ db }: AppDeps) {
               fromDate: x.fromDate,
               goalMl: x.goalMl,
             });
+          else if (x.kind === 'supplement')
+            (out.supplements ??= []).push(toSupplement(x));
+          else if (x.kind === 'supplement_deleted')
+            (out.deletedSupplementIds ??= []).push(x.supplementId);
+          else if (x.kind === 'dose')
+            (out.supplementDoses ??= []).push(toDose(x));
         return out;
       })();
       return c.json(res);
