@@ -7,7 +7,9 @@ import {
   SUPPLEMENTS_LIMIT,
   type Supplement,
   type SupplementInput,
+  type SupplementLabel,
 } from '@oct/shared';
+import type { ClientErrorCode } from '../../api/client';
 import {
   deleteSupplement,
   saveSupplement,
@@ -31,24 +33,67 @@ import './SupplementForm.css';
 type Unit = (typeof SUPPLEMENT_UNITS)[number];
 type Times = '1' | '2' | '3' | '4' | 'need';
 
+/**
+ * A new form filled from a label photo (OCT-144 4.3–4.8): `label` — read from the label,
+ * `checked` — a guess the user confirmed, `guess` — a guess to fix, `error` — the AI failed.
+ */
+export type SupplementDraft = Partial<
+  Pick<SupplementLabel, 'name' | 'doseAmount' | 'doseUnit'>
+> &
+  (
+    | { mode: 'label' | 'checked' | 'guess' }
+    | { mode: 'error'; error: ClientErrorCode }
+  );
+
+type Fields = { name: string; amount: number | null; unit: Unit | null };
+
+/** A draft fills only the fields still empty: what is there stays (E-3.3); the dose goes as a pair. */
+export function fillEmpty(f: Fields, d?: SupplementDraft): Fields {
+  const noDose = f.amount === null && f.unit === null;
+  return {
+    name: f.name.trim() ? f.name : (d?.name ?? f.name),
+    amount: noDose ? (d?.doseAmount ?? null) : f.amount,
+    unit: noDose ? (d?.doseUnit ?? null) : f.unit,
+  };
+}
+
 type Props = {
   /** Edit mode (2.4); without it a new supplement (2.3). */
   supplement?: Supplement;
+  /** What a label photo found; only empty fields take it. */
+  draft?: SupplementDraft;
   /** After a save, «Stopped taking» or a delete too. */
   onClose: () => void;
 };
 
 /** OCT-144 2.3–2.7: the supplement form; online only (ADR-0025 §3). */
-export function SupplementForm({ supplement: s, onClose }: Props) {
+export function SupplementForm({ supplement: s, draft, onClose }: Props) {
   const { t, locale } = useT();
   const db = useDb();
   const online = useOnline();
   const list = useSupplementList();
-  const [name, setName] = useState(s?.name ?? '');
-  const [amount, setAmount] = useState(
-    s?.doseAmount == null ? '' : s.doseAmount.toLocaleString(locale),
+  const [init] = useState(() =>
+    fillEmpty(
+      {
+        name: s?.name ?? '',
+        amount: s?.doseAmount ?? null,
+        unit: s?.doseUnit ?? null,
+      },
+      draft,
+    ),
   );
-  const [unit, setUnit] = useState<Unit | ''>(s?.doseUnit ?? '');
+  const [name, setName] = useState(init.name);
+  const [amount, setAmount] = useState(
+    init.amount === null
+      ? ''
+      : init.amount.toLocaleString(locale, { useGrouping: false }), // «2,000» would read back as 2,
+  );
+  const [unit, setUnit] = useState<Unit | ''>(init.unit ?? '');
+  // 4.5: fields from a guess keep a warning frame until edited.
+  const [guess, setGuess] = useState(() => ({
+    name: draft?.mode === 'guess' && !!init.name,
+    dose: draft?.mode === 'guess' && init.amount !== null,
+  }));
   const [times, setTimes] = useState<Times>(
     s ? ((s.timesPerDay?.toString() ?? 'need') as Times) : '1',
   );
@@ -109,6 +154,15 @@ export function SupplementForm({ supplement: s, onClose }: Props) {
     void run(() => saveSupplement(db, { ...input, date }));
   };
 
+  // 4.6: the photo gave no dose.
+  const noDose =
+    draft && draft.mode !== 'error' && draft.doseAmount == null && !amount;
+  const doseHint = guess.dose
+    ? t('supp.dose_guess')
+    : noDose
+      ? t('supp.dose_unknown')
+      : undefined;
+
   const unitLabel = (u: Unit) =>
     t(`supp.unit.${u}`, { count: dose ?? 1 }) as string;
 
@@ -134,51 +188,71 @@ export function SupplementForm({ supplement: s, onClose }: Props) {
           )}
           {limit && <LimitBanner />}
           {failed && <Banner tone="danger">{t('supp.error')}</Banner>}
-          <Field
-            ref={(el) => {
-              refs.current.name = el;
-            }}
-            label={t('supp.name')}
-            placeholder={t('supp.name_ph')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            error={error('name')}
-            maxLength={80}
-            autoComplete="off"
-            data-autofocus={!s || undefined}
-          />
-          <Field
-            ref={(el) => {
-              refs.current.amount = el;
-            }}
-            label={t('supp.per_dose')}
-            tag={t('supp.optional')}
-            placeholder={t('supp.amount_ph')}
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            error={error('amount') ?? error('unit')}
-            autoComplete="off"
-            action={
-              <select
-                ref={(el) => {
-                  refs.current.unit = el;
-                }}
-                className="supp-form__unit"
-                aria-label={t('supp.unit_ph')}
-                aria-invalid={!!error('unit') || undefined}
-                value={unit}
-                onChange={(e) => setUnit(e.target.value as Unit | '')}
-              >
-                <option value="">{t('supp.unit_ph')}</option>
-                {SUPPLEMENT_UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {unitLabel(u)}
-                  </option>
-                ))}
-              </select>
-            }
-          />
+          {draft?.mode === 'label' && (
+            <Banner tone="accent">{t('supp.from_label')}</Banner>
+          )}
+          {draft?.mode === 'error' && (
+            <Banner tone="danger">{t(`errors.${draft.error}`)}</Banner>
+          )}
+          <div className={guess.name ? 'supp-form__guess' : undefined}>
+            <Field
+              ref={(el) => {
+                refs.current.name = el;
+              }}
+              label={t('supp.name')}
+              placeholder={t('supp.name_ph')}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setGuess((g) => ({ ...g, name: false }));
+              }}
+              error={error('name')}
+              maxLength={80}
+              autoComplete="off"
+              data-autofocus={!s || undefined}
+            />
+          </div>
+          <div className={guess.dose ? 'supp-form__guess' : undefined}>
+            <Field
+              ref={(el) => {
+                refs.current.amount = el;
+              }}
+              label={t('supp.per_dose')}
+              tag={t('supp.optional')}
+              placeholder={t('supp.amount_ph')}
+              inputMode="decimal"
+              hint={doseHint}
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setGuess((g) => ({ ...g, dose: false }));
+              }}
+              error={error('amount') ?? error('unit')}
+              autoComplete="off"
+              action={
+                <select
+                  ref={(el) => {
+                    refs.current.unit = el;
+                  }}
+                  className="supp-form__unit"
+                  aria-label={t('supp.unit_ph')}
+                  aria-invalid={!!error('unit') || undefined}
+                  value={unit}
+                  onChange={(e) => {
+                    setUnit(e.target.value as Unit | '');
+                    setGuess((g) => ({ ...g, dose: false }));
+                  }}
+                >
+                  <option value="">{t('supp.unit_ph')}</option>
+                  {SUPPLEMENT_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {unitLabel(u)}
+                    </option>
+                  ))}
+                </select>
+              }
+            />
+          </div>
           <div className="supp-form__times">
             <span className="supp-form__label" aria-hidden="true">
               {t('supp.times')}

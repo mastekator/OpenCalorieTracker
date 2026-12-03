@@ -3,6 +3,7 @@ import { GripVertical, Info, Plus, WifiOff } from 'lucide-react';
 import { SUPPLEMENTS_LIMIT, type Supplement } from '@oct/shared';
 import {
   orderSupplements,
+  useAiStatus,
   saveSupplement,
   useDb,
   useSupplementList,
@@ -19,7 +20,7 @@ import { localToday } from '../diary/useToday';
 import { AddSupplementSheet } from './AddSupplementSheet';
 import { useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
-import { SupplementForm } from './SupplementForm';
+import { SupplementForm, type SupplementDraft } from './SupplementForm';
 import './SupplementsList.css';
 
 export const SUPPLEMENTS_PATH = '/supplements';
@@ -33,6 +34,8 @@ export function SupplementsList() {
   const doseText = useDoseText();
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Supplement | 'new' | null>(null);
+  const [draft, setDraft] = useState<SupplementDraft>();
+  const ai = useAiStatus(adding);
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -197,14 +200,17 @@ export function SupplementsList() {
       <AddSupplementSheet
         open={adding}
         onClose={() => setAdding(false)}
-        onManual={() => {
+        photo={ai.status?.recognition === 'ready'}
+        onManual={(d) => {
           setAdding(false);
+          setDraft(d);
           setForm('new');
         }}
       />
       {form && (
         <SupplementForm
           supplement={form === 'new' ? undefined : form}
+          draft={form === 'new' ? draft : undefined}
           onClose={() => setForm(null)}
         />
       )}
