@@ -1,0 +1,268 @@
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { CirclePause, Trash2, WifiOff } from 'lucide-react';
+import {
+  SUPPLEMENT_DOSE_MAX,
+  SUPPLEMENT_UNITS,
+  SUPPLEMENTS_LIMIT,
+  type Supplement,
+  type SupplementInput,
+} from '@oct/shared';
+import { ApiError } from '../../api/client';
+import {
+  deleteSupplement,
+  saveSupplement,
+  useDb,
+  useSupplementList,
+} from '../../data/DataContext';
+import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
+import { Button } from '../../ui/Button/Button';
+import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
+import { Field } from '../../ui/Field/Field';
+import { parseDecimal } from '../../ui/FormList/FormList';
+import { List, ListRow } from '../../ui/List/List';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
+import { Segment } from '../../ui/Segment/Segment';
+import { Sheet } from '../../ui/Sheet/Sheet';
+import { localToday } from '../diary/useToday';
+import './SupplementForm.css';
+
+type Unit = (typeof SUPPLEMENT_UNITS)[number];
+type Times = '1' | '2' | '3' | '4' | 'need';
+
+type Props = {
+  /** Edit mode (2.4); without it a new supplement (2.3). */
+  supplement?: Supplement;
+  /** After a save, «Stopped taking» or a delete too. */
+  onClose: () => void;
+};
+
+/** OCT-144 2.3–2.7: the supplement form; online only (ADR-0025 §3). */
+export function SupplementForm({ supplement: s, onClose }: Props) {
+  const { t, locale } = useT();
+  const db = useDb();
+  const online = useOnline();
+  const list = useSupplementList();
+  const [name, setName] = useState(s?.name ?? '');
+  const [amount, setAmount] = useState(
+    s?.doseAmount == null ? '' : s.doseAmount.toLocaleString(locale),
+  );
+  const [unit, setUnit] = useState<Unit | ''>(s?.doseUnit ?? '');
+  const [times, setTimes] = useState<Times>(
+    s ? ((s.timesPerDay?.toString() ?? 'need') as Times) : '1',
+  );
+  const [note, setNote] = useState(s?.note ?? '');
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [limit, setLimit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const refs = useRef<Record<string, HTMLElement | null>>({});
+
+  const dose = amount.trim() ? parseDecimal(amount.trim()) : null;
+  const errors: Partial<Record<'name' | 'amount' | 'unit', string>> = {};
+  if (!name.trim()) errors.name = t('supp.name_required');
+  if (
+    amount.trim() &&
+    !(dose !== null && dose > 0 && dose <= SUPPLEMENT_DOSE_MAX)
+  )
+    errors.amount = t('supp.amount_err');
+  else if (unit && !amount.trim()) errors.amount = t('supp.amount_err');
+  else if (amount.trim() && !unit) errors.unit = t('supp.unit_err');
+  const error = (k: keyof typeof errors) => (shown ? errors[k] : undefined);
+
+  /** Runs a request; the limit and other failures stay in the form. */
+  const run = async (request: () => Promise<unknown>) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await request();
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'limit_reached')
+        setLimit(true);
+      else setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  const save = () => {
+    const first = (['name', 'amount', 'unit'] as const).find((k) => errors[k]);
+    if (first) {
+      // Errors render first, so focus reads them via aria-describedby (WCAG 3.3.1).
+      flushSync(() => setShown(true));
+      refs.current[first]?.focus();
+      return;
+    }
+    const input: SupplementInput = {
+      name: name.trim(),
+      doseAmount: dose,
+      doseUnit: unit || null,
+      timesPerDay: times === 'need' ? null : Number(times),
+      note: note.trim() || null,
+    };
+    const date = localToday();
+    if (s) return void run(() => saveSupplement(db, { ...input, date }, s.id));
+    // The server stays the judge (409); this only spares a request (AC-2.4).
+    const active = list?.filter((x) => x.stoppedOn === null).length ?? 0;
+    if (active >= SUPPLEMENTS_LIMIT) return setLimit(true);
+    void run(() => saveSupplement(db, { ...input, date }));
+  };
+
+  const unitLabel = (u: Unit) =>
+    t(`supp.unit.${u}`, { count: dose ?? 1 }) as string;
+
+  return (
+    <>
+      <Sheet
+        open={!deleting}
+        onClose={onClose}
+        title={s ? s.name : t('supp.new')}
+        footer={
+          <div className="supp-form__footer">
+            <Button disabled={!online} loading={busy} onClick={save}>
+              {busy ? t('supp.saving') : t('supp.save')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="supp-form">
+          {!online && (
+            <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
+              {t('supp.offline_list')}
+            </Banner>
+          )}
+          {limit && (
+            <Banner
+              tone="danger"
+              title={t('supp.limit', { max: SUPPLEMENTS_LIMIT })}
+            >
+              {t('supp.limit_text')}
+            </Banner>
+          )}
+          {failed && <Banner tone="danger">{t('supp.error')}</Banner>}
+          <Field
+            ref={(el) => {
+              refs.current.name = el;
+            }}
+            label={t('supp.name')}
+            placeholder={t('supp.name_ph')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={error('name')}
+            maxLength={80}
+            autoComplete="off"
+            data-autofocus={!s || undefined}
+          />
+          <Field
+            ref={(el) => {
+              refs.current.amount = el;
+            }}
+            label={t('supp.per_dose')}
+            tag={t('supp.optional')}
+            placeholder={t('supp.amount_ph')}
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            error={error('amount') ?? error('unit')}
+            autoComplete="off"
+            action={
+              <select
+                ref={(el) => {
+                  refs.current.unit = el;
+                }}
+                className="supp-form__unit"
+                aria-label={t('supp.unit_ph')}
+                aria-invalid={!!error('unit') || undefined}
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as Unit | '')}
+              >
+                <option value="">{t('supp.unit_ph')}</option>
+                {SUPPLEMENT_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {unitLabel(u)}
+                  </option>
+                ))}
+              </select>
+            }
+          />
+          <div className="supp-form__times">
+            <span className="supp-form__label" aria-hidden="true">
+              {t('supp.times')}
+            </span>
+            <Segment
+              label={t('supp.times')}
+              options={[
+                ...(['1', '2', '3', '4'] as const).map((v) => ({
+                  value: v,
+                  label: v,
+                })),
+                { value: 'need' as const, label: t('supp.as_needed') },
+              ]}
+              value={times}
+              onChange={setTimes}
+            />
+          </div>
+          <Field
+            label={t('supp.note')}
+            placeholder={t('supp.note_ph')}
+            hint={s ? undefined : t('supp.note_hint')}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={200}
+            autoComplete="off"
+          />
+          {s && (
+            <List footer={t('supp.stop_delete_hint')}>
+              {s.stoppedOn === null && (
+                <ListRow
+                  accent
+                  disabled={!online || busy}
+                  icon={<CirclePause aria-hidden="true" />}
+                  onClick={() => {
+                    if (online && !busy)
+                      void run(() =>
+                        saveSupplement(
+                          db,
+                          { stopped: true, date: localToday() },
+                          s.id,
+                        ),
+                      );
+                  }}
+                >
+                  {t('supp.stop')}
+                </ListRow>
+              )}
+              <ListRow
+                danger
+                chevron={false}
+                disabled={!online || busy}
+                icon={<Trash2 aria-hidden="true" />}
+                onClick={() => {
+                  if (online && !busy) setDeleting(true);
+                }}
+              >
+                {t('supp.delete')}
+              </ListRow>
+            </List>
+          )}
+        </div>
+      </Sheet>
+      {s && (
+        <ConfirmDialog
+          open={deleting}
+          tone="danger"
+          title={t('supp.delete_title', { name: s.name })}
+          body={t('supp.delete_hint')}
+          confirmLabel={t('supp.delete')}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            setDeleting(false);
+            void run(() => deleteSupplement(db, s.id));
+          }}
+        />
+      )}
+    </>
+  );
+}
