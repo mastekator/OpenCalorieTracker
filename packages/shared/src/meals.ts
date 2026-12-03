@@ -5,6 +5,7 @@ import {
 } from './illustrations/dictionary.js';
 import { normalizeGtin } from './barcodes/barcodes.js';
 import { unitSchema, type DishUnit } from './units.js';
+import { mayContainSchema, type MayContain } from './norm/may-contain.js';
 
 /** Key for matching dishes by name (ADR-0009): history lookups and remembered illustrations. */
 export const nameKey = (name: string) =>
@@ -101,6 +102,8 @@ export const dishItemInputSchema = z
     confidence: z.number().min(0).max(1).optional(),
     /** Grams as recognition returned them (ADR-0032 §2); AI dishes only. */
     aiGrams: grams.optional(),
+    /** The model's "may contain" mark, a snapshot not rechecked against the diet (ADR-0049 §3); AI dishes only. */
+    mayContain: mayContainSchema.optional(),
     /** The recipe this portion was logged from (ADR-0023 §5); the dish stays a snapshot. */
     recipeId: z.number().int().positive().optional(),
     /** The ready dish this portion was logged from (ADR-0047 §4); recipe portions only. */
@@ -121,6 +124,9 @@ export const dishItemInputSchema = z
   })
   .refine((i) => i.aiGrams === undefined || i.source === 'ai', {
     path: ['aiGrams'],
+  })
+  .refine((i) => i.mayContain === undefined || i.source === 'ai', {
+    path: ['mayContain'],
   })
   .refine((i) => i.recipeId === undefined || i.source === 'recipe', {
     path: ['recipeId'],
@@ -218,6 +224,8 @@ export interface MealItem {
   confidence: number | null;
   /** Grams as recognition returned them; null for other dishes. Absent on meals cached before v0.5. */
   aiGrams?: number | null;
+  /** The model's "may contain" mark on an AI dish; null otherwise. Absent on meals cached before v0.7. */
+  mayContain?: MayContain | null;
   /** Recipe the portion was logged from; null once that recipe is deleted (the dish stays). */
   recipeId: number | null;
   /** Ready dish the portion was logged from; null otherwise. Absent on meals cached before v0.7. */

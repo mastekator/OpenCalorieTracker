@@ -31,6 +31,7 @@ export const inputItem = (i: MealItem): MealItemInput =>
         ...(i.source === 'ai' &&
           i.confidence !== null && { confidence: i.confidence }),
         ...(i.source === 'ai' && i.aiGrams != null && { aiGrams: i.aiGrams }),
+        ...(i.source === 'ai' && i.mayContain && { mayContain: i.mayContain }),
         ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
         ...(i.source === 'recipe' &&
           i.readyDishId && { readyDishId: i.readyDishId }),
@@ -52,7 +53,7 @@ export function copyItem(i: MealItem): MealItemInput {
   const { readyDishId, ...item } = input;
   if (item.source !== 'ai') return item;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { confidence, aiGrams, ...rest } = item;
+  const { confidence, aiGrams, mayContain, ...rest } = item;
   return { ...rest, source: 'history' };
 }
 

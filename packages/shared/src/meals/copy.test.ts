@@ -56,6 +56,16 @@ describe('inputItem', () => {
       'readyDishId',
     );
   });
+
+  it('keeps the "may contain" mark of an AI dish, so an edit does not drop it', () => {
+    const mayContain = { items: ['ham'], allergy: false };
+    expect(inputItem(dish('Soup', { source: 'ai', mayContain }))).toMatchObject(
+      { mayContain },
+    );
+    expect(inputItem(dish('Soup', { mayContain }))).not.toHaveProperty(
+      'mayContain',
+    );
+  });
 });
 
 describe('copyItem', () => {
@@ -66,6 +76,7 @@ describe('copyItem', () => {
           source: 'ai',
           confidence: 0.4,
           aiGrams: 120,
+          mayContain: { items: ['ham'], allergy: false },
           aiModel: 'm',
           aiProvider: 'p',
         }),

@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(45);
+    expect(db.pragma('user_version', { simple: true })).toBe(46);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -104,7 +104,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(45);
+    expect(db.pragma('user_version', { simple: true })).toBe(46);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -241,7 +241,11 @@ describe('migrate', () => {
     migrate(db);
     // 0041 adds ready_dish_id and its index on top.
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
-      rows.map((r) => ({ ...(r as object), ready_dish_id: null })),
+      rows.map((r) => ({
+        ...(r as object),
+        ready_dish_id: null,
+        may_contain: null,
+      })),
     );
     expect(
       indexes().filter(
@@ -344,7 +348,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(45);
+    expect(db.pragma('user_version', { simple: true })).toBe(46);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -355,6 +359,7 @@ describe('migrate', () => {
         ai_grams: null,
         food_id: null,
         ready_dish_id: null,
+        may_contain: null,
       })),
     );
     db.prepare("UPDATE meal_items SET unit = 'ml' WHERE name = 'Чай'").run();
