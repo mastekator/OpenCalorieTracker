@@ -9,8 +9,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 2.2: how to add — for now only «Enter manually». */
+/** No navigator.onLine: «By photo» and the photo zone need a network. */
+const offline = () => {
+  Object.defineProperty(navigator, 'onLine', {
+    configurable: true,
+    get: () => false,
+  });
+  return () => void delete (navigator as { onLine?: boolean }).onLine;
+};
+
+const dark = { theme: 'dark' };
+const desktop = { viewport: { value: 'desktop' } };
+const ru = { locale: 'ru' };
+
+/** 2.2 without AI: no «By photo» row (AC-3.1). */
 export const Default: Story = {};
-export const Dark: Story = { globals: { theme: 'dark' } };
-export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
-export const Ru: Story = { globals: { locale: 'ru' } };
+export const Dark: Story = { globals: dark };
+export const Desktop: Story = { globals: desktop };
+export const Ru: Story = { globals: ru };
+/** 2.2 with AI: «By photo» above «Enter manually». */
+export const Photo: Story = { args: { photo: true } };
+export const PhotoDark: Story = { ...Photo, globals: dark };
+export const PhotoRu: Story = { ...Photo, globals: ru };
+/** Offline: «By photo» is off with «Needs a network». */
+export const PhotoOffline: Story = { ...Photo, beforeEach: offline };
+export const PhotoOfflineDark: Story = { ...PhotoOffline, globals: dark };
+/** D.2: the desktop photo zone — drop, ⌘V or choose. */
+export const PhotoDesktop: Story = { ...Photo, globals: desktop };
+export const PhotoDesktopDark: Story = {
+  ...Photo,
+  globals: { ...desktop, ...dark },
+};
+export const PhotoDesktopRu: Story = {
+  ...Photo,
+  globals: { ...desktop, ...ru },
+};
+export const PhotoDesktopOffline: Story = { ...PhotoOffline, globals: desktop };

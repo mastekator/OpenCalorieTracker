@@ -41,3 +41,8 @@
 .supp-form__footer {
   display: grid;
 }
+
+/* OCT-144 4.5: a field filled from a guess, not the label; the frame goes after an edit. */
+.supp-form__guess .field__box {
+  border-color: var(--color-warning);
+}

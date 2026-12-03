@@ -42,6 +42,7 @@ import {
   useCustomDrinks,
   useRecipes,
   useDb,
+  useAiStatus,
   useDrinkEntries,
   useHasDrinkEntries,
   useNorm,
@@ -90,7 +91,10 @@ import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
 import { nowOn } from '../supplements/format';
 import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
-import { SupplementForm } from '../supplements/SupplementForm';
+import {
+  SupplementForm,
+  type SupplementDraft,
+} from '../supplements/SupplementForm';
 import { SupplementsCard } from '../supplements/SupplementsCard';
 import { AddSupplementSheet } from '../supplements/AddSupplementSheet';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
@@ -520,6 +524,8 @@ function useSupplementsCard(today: string) {
   const [day, setDay] = useState<{ id: number; open: boolean } | null>(null);
   const [editing, setEditing] = useState<Supplement | 'new' | null>(null);
   const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<SupplementDraft>();
+  const ai = useAiStatus(adding);
   const [, navigate] = useLocation();
   if (!settings?.supplementsEnabled || !data) return null;
   const mark = (s: Supplement) =>
@@ -554,8 +560,10 @@ function useSupplementsCard(today: string) {
       <AddSupplementSheet
         open={adding}
         onClose={() => setAdding(false)}
-        onManual={() => {
+        photo={ai.status?.recognition === 'ready'}
+        onManual={(d) => {
           setAdding(false);
+          setDraft(d);
           setEditing('new');
         }}
       />
@@ -577,6 +585,7 @@ function useSupplementsCard(today: string) {
       {editing && (
         <SupplementForm
           supplement={editing === 'new' ? undefined : editing}
+          draft={editing === 'new' ? draft : undefined}
           onClose={() => setEditing(null)}
         />
       )}

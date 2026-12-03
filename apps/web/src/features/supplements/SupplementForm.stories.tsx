@@ -118,3 +118,47 @@ export const Offline: Story = {
   beforeEach: seed([omega], false),
 };
 export const OfflineDark: Story = { ...Offline, globals: dark };
+/** 4.3: filled from the label — «From the label — please check». */
+export const FromLabel: Story = {
+  args: {
+    draft: {
+      mode: 'label',
+      name: 'Vitamin D3',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    },
+  },
+};
+export const FromLabelDark: Story = { ...FromLabel, globals: dark };
+export const FromLabelRu: Story = { ...FromLabel, globals: ru };
+/** 4.5: «Fix» a guess — warning frames until each field is edited. */
+export const FixGuess: Story = {
+  args: {
+    draft: {
+      mode: 'guess',
+      name: 'Vitamin D3 2000 IU',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    },
+  },
+};
+export const FixGuessDark: Story = { ...FixGuess, globals: dark };
+export const FixGuessDesktop: Story = { ...FixGuess, globals: desktop };
+/** 4.6: no dose on the bottle — the dose field says so. */
+export const NoDose: Story = {
+  args: {
+    draft: {
+      mode: 'label',
+      name: 'Magnesium B6',
+      doseAmount: null,
+      doseUnit: null,
+    },
+  },
+};
+export const NoDoseDark: Story = { ...NoDose, globals: dark };
+/** 4.8: the AI failed — the reason over an empty form. */
+export const AiError: Story = {
+  args: { draft: { mode: 'error', error: 'ai_unavailable' } },
+};
+export const AiErrorDark: Story = { ...AiError, globals: dark };
+export const AiErrorRu: Story = { ...AiError, globals: ru };
