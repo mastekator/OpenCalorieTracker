@@ -185,7 +185,7 @@ export function ReportListScreen() {
   const today = useToday();
   const toast = useToast();
   const [, navigate] = useLocation();
-  const { reports, cached } = useReports();
+  const { reports, cached, failed } = useReports();
   const [asking, setAsking] = useState<ReportListItem>();
   const askedPeriod =
     asking &&
@@ -200,7 +200,7 @@ export function ReportListScreen() {
       <ReportListView
         reports={reports}
         cached={cached}
-        online={online}
+        online={online && !failed}
         today={today}
         onOpen={(id) => navigate(`${REPORTS_PATH}/${id}`)}
         onDelete={setAsking}

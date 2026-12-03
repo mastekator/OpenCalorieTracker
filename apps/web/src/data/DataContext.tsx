@@ -515,6 +515,8 @@ export function useReports(refresh = true) {
   return {
     reports: stored?.list ?? fresh ?? undefined,
     cached: stored?.cached ?? new Set<number>(),
+    // GET failed with nothing kept: nothing to show until the connection is back.
+    failed: fresh === null && !stored?.list,
   };
 }
 
