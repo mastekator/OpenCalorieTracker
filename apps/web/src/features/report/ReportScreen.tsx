@@ -5,6 +5,7 @@ import {
   calculateNorm,
   REPORT_MIN_DAYS,
   type ReportData,
+  type ReportMeal,
   type ReportResponse,
 } from '@oct/shared';
 import { Redirect, useLocation, useSearch } from 'wouter';
@@ -65,6 +66,8 @@ type ViewProps = {
   bar?: ReactNode;
   /** The weight card (OCT-749); absent without the profile. */
   weight?: ReactNode;
+  /** Local entries of the period: the dish sheet's days (OCT-750). */
+  meals?: readonly ReportMeal[];
 };
 
 type BodyProps = {
@@ -74,6 +77,7 @@ type BodyProps = {
   end: string;
   ai?: ReactNode;
   weight?: ReactNode;
+  meals?: readonly ReportMeal[];
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
 };
@@ -85,6 +89,7 @@ function ReportBody({
   end,
   ai,
   weight,
+  meals,
   onOpenDay,
   onSetNorm,
 }: BodyProps) {
@@ -111,6 +116,7 @@ function ReportBody({
         mode={mode}
         onOpenDay={onOpenDay}
         weight={weight}
+        meals={meals}
       />
     </div>
   );
@@ -128,6 +134,7 @@ export function ReportDraftView({
   ai,
   bar,
   weight,
+  meals,
 }: ViewProps) {
   const { t, locale } = useT();
   const [picking, setPicking] = useState(false);
@@ -192,6 +199,7 @@ export function ReportDraftView({
             end={mode === 'custom' ? to : periodOf(mode, from).to}
             ai={ai}
             weight={weight}
+            meals={meals}
             onOpenDay={onOpenDay}
             onSetNorm={onSetNorm}
           />
@@ -327,6 +335,7 @@ function Draft({
   return (
     <ReportDraftView
       ai={<AiReportCard state={ai} />}
+      meals={meals}
       weight={
         data &&
         useProfileOn && (
@@ -397,6 +406,7 @@ function periodTitle(
 type SavedProps = {
   report: ReportResponse;
   weight?: ReactNode;
+  meals?: readonly ReportMeal[];
   today: string;
   card: AiCardState;
   bar?: ReactNode;
@@ -412,6 +422,7 @@ export function ReportSavedView({
   today,
   card,
   weight,
+  meals,
   bar,
   onRegenerate,
   regenerateDisabled,
@@ -464,6 +475,7 @@ export function ReportSavedView({
         end={mode === 'custom' ? to : periodOf(mode, from).to}
         ai={<AiReportCard state={card} />}
         weight={weight}
+        meals={meals}
         onOpenDay={onOpenDay}
         onSetNorm={onSetNorm}
       />
@@ -481,6 +493,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const weighings = useWeighings();
   const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
+  const meals = usePeriod(report?.from ?? today, report?.to ?? today);
   const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const [sending, setSending] = useState(false);
@@ -603,6 +616,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   return (
     <ReportSavedView
       report={report}
+      meals={meals}
       weight={
         report.useProfile && (
           <WeightPeriodCard

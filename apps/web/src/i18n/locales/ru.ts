@@ -3274,6 +3274,26 @@ const ru: DeepPartial<typeof en> = {
         other: 'Ещё {count} дня',
       },
     },
+    dishes: {
+      title: 'Блюда за период',
+      period: { week: 'за неделю', month: 'за месяц', custom: 'за период' },
+      favorite: 'Любимое',
+      frequent: 'Частые',
+      top: 'Больше всего ккал',
+      all: 'Показать все · {n}',
+      times: {
+        one: '{count} раз',
+        few: '{count} раза',
+        many: '{count} раз',
+        other: '{count} раза',
+      },
+      serving: '{n}\u00a0ккал за порцию',
+      density: '{n}\u00a0ккал/100\u00a0г',
+      top_foot:
+        'Из блюд, что были 2 раза и больше: если менять, то начать с них. ккал/100\u00a0г\u00a0— калорийная плотность: чем она ниже, тем больше еды за те же ккал.',
+      portion: 'Порция',
+      hint: 'Касание дня\u00a0— открыть его в дневнике.',
+    },
     weight: {
       title: 'Вес',
       verdict: {

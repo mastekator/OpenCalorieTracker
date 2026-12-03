@@ -175,3 +175,58 @@ export const weightMonth = (
     weighings,
   };
 };
+
+/** A dish eaten `times` times in October: name, times, kcal a serving, grams (null without), meal type. */
+export type DishSpec = readonly [
+  string,
+  number,
+  number,
+  number | null,
+  ReportMeal['mealType'],
+];
+
+/** One entry per serving, spread over October 2026 (OCT-153 2.9). */
+export const dishMealsOf = (specs: readonly DishSpec[]): ReportMeal[] =>
+  specs.flatMap(([name, times, kcal, grams, mealType], s) =>
+    Array.from({ length: times }, (_, i) => {
+      const localDate = addDays('2026-10-01', (s + i * 3) % 31);
+      return {
+        localDate,
+        eatenAt: `${localDate}T${String(8 + s).padStart(2, '0')}:00:00.000Z`,
+        tzOffsetMin: 0,
+        mealType,
+        kcal,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+        items: [{ name, grams, kcal }],
+      };
+    }),
+  );
+
+export const dishesOf = (meals: readonly ReportMeal[]) =>
+  buildReport({
+    from: '2026-10-01',
+    to: '2026-10-31',
+    today: '2026-11-16',
+    meals,
+    weighings: [],
+    norm: NORM,
+    plan: null,
+    profileUpdatedAt: null,
+  }).dishes;
+
+/** 2.9: a month with a favorite, ten frequent dishes and three with the most kcal. */
+export const MONTH_DISH_MEALS = dishMealsOf([
+  ['Oatmeal with milk', 18, 290, 250, 'breakfast'],
+  ['Latte', 16, 60, 250, 'snack'],
+  ['Buckwheat with mushrooms', 9, 230, 220, 'lunch'],
+  ['Margherita pizza', 4, 820, 330, 'dinner'],
+  ['Pasta carbonara', 4, 780, 370, 'dinner'],
+  ['Borscht', 3, 240, 500, 'lunch'],
+  ['Greek salad', 3, 210, 200, 'lunch'],
+  ['Cottage cheese pancakes', 2, 380, 165, 'breakfast'],
+  ['Apple', 2, 80, 160, 'snack'],
+  ['Canteen lunch', 2, 650, null, 'lunch'],
+  ['Caesar salad', 1, 420, 230, 'dinner'],
+]);
