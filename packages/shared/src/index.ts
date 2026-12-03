@@ -148,5 +148,6 @@ export * from './streaks/challenges.js';
 export * from './streaks/activity.js';
 export * from './streaks/facts.js';
 export * from './drinks/drinks.js';
+export * from './supplements/supplements.js';
 export * from './edible/refuse.js';
 export * from './imports/schema.js';

@@ -1,0 +1,139 @@
+import { z } from 'zod';
+
+/** Dose units of a supplement (ADR-0025 §2); names live in the i18n dictionaries. */
+export const SUPPLEMENT_UNITS = [
+  'tablet',
+  'capsule',
+  'drop',
+  'scoop',
+  'g',
+  'mg',
+  'mcg',
+  'iu',
+  'ml',
+] as const;
+export type SupplementUnit = (typeof SUPPLEMENT_UNITS)[number];
+export const supplementUnitSchema = z.enum(SUPPLEMENT_UNITS);
+
+/** Active (not stopped) supplements per user; the server enforces it. */
+export const SUPPLEMENTS_LIMIT = 30;
+export const SUPPLEMENT_DOSE_MAX = 999_999;
+
+/** `POST /api/supplements`, `PATCH /api/supplements/:id` body. */
+export const supplementInputSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(80),
+    doseAmount: z.number().gt(0).max(SUPPLEMENT_DOSE_MAX).nullable(),
+    doseUnit: supplementUnitSchema.nullable(),
+    /** null — "as needed": not counted in the day total. */
+    timesPerDay: z.number().int().min(1).max(4).nullable(),
+    note: z.string().max(200).nullable(),
+  })
+  .refine((s) => (s.doseAmount === null) === (s.doseUnit === null), {
+    path: ['doseUnit'],
+    message: 'doseAmount and doseUnit go together',
+  });
+export type SupplementInput = z.infer<typeof supplementInputSchema>;
+
+/** `POST /api/supplement-doses` body: one "taken" mark. */
+export const doseInputSchema = z.strictObject({
+  clientId: z.uuid(),
+  supplementId: z.number().int().positive(),
+  date: z.iso.date(),
+  takenAt: z.iso.datetime({ offset: true }),
+});
+export type DoseInput = z.infer<typeof doseInputSchema>;
+
+/** A supplement as the server returns it. */
+export interface Supplement extends SupplementInput {
+  id: number;
+  position: number;
+  /** YYYY-MM-DD: first day the supplement shows in the diary. */
+  activeFrom: string;
+  /** YYYY-MM-DD: first day it no longer shows; null — taken now. */
+  stoppedOn: string | null;
+  rev: number;
+}
+
+/** A "taken" mark as the server returns it, with the dose at the moment it was taken. */
+export interface Dose extends DoseInput {
+  doseAmount: number | null;
+  doseUnit: SupplementUnit | null;
+  deleted: boolean;
+}
+
+const takenOf = (id: number, doses: readonly Dose[], date: string) =>
+  doses.filter((d) => d.supplementId === id && d.date === date && !d.deleted)
+    .length;
+
+/** ADR-0025 §1: active in its period, or on any day it has a mark. Dates are YYYY-MM-DD, so strings compare. */
+export const activeOn = (
+  s: Pick<Supplement, 'id' | 'activeFrom' | 'stoppedOn'>,
+  date: string,
+  doses: readonly Dose[],
+): boolean =>
+  (s.activeFrom <= date && (s.stoppedOn === null || date < s.stoppedOn)) ||
+  takenOf(s.id, doses, date) > 0;
+
+export interface DayProgress {
+  /** Per supplement active on the day; planned null — "as needed". */
+  items: Map<number, { done: number; planned: number | null }>;
+  /** Over supplements with a plan only; done above plan counts as is ("3 of 2"). */
+  done: number;
+  planned: number;
+}
+
+export const dayProgress = (
+  supplements: readonly Supplement[],
+  doses: readonly Dose[],
+  date: string,
+): DayProgress => {
+  const res: DayProgress = { items: new Map(), done: 0, planned: 0 };
+  for (const s of supplements) {
+    if (!activeOn(s, date, doses)) continue;
+    const done = takenOf(s.id, doses, date);
+    res.items.set(s.id, { done, planned: s.timesPerDay });
+    if (s.timesPerDay === null) continue;
+    res.done += done;
+    res.planned += s.timesPerDay;
+  }
+  return res;
+};
+
+const SERVING_UNITS: Record<string, SupplementUnit> = {
+  tablet: 'tablet',
+  tablets: 'tablet',
+  tab: 'tablet',
+  tabs: 'tablet',
+  capsule: 'capsule',
+  capsules: 'capsule',
+  caps: 'capsule',
+  cap: 'capsule',
+  softgel: 'capsule',
+  softgels: 'capsule',
+  drop: 'drop',
+  drops: 'drop',
+  scoop: 'scoop',
+  scoops: 'scoop',
+  g: 'g',
+  mg: 'mg',
+  mcg: 'mcg',
+  µg: 'mcg',
+  μg: 'mcg',
+  ug: 'mcg',
+  iu: 'iu',
+  ме: 'iu',
+  ml: 'ml',
+};
+
+/** Serving text from a barcode database ("1 softgel", "2000 IU") → a dose; null if not understood. */
+export const parseServing = (
+  text: string,
+): { amount: number; unit: SupplementUnit } | null => {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([^\s\d.,()]+)/u.exec(text);
+  if (!m) return null;
+  const amount = Number(m[1]!.replace(',', '.'));
+  const unit = SERVING_UNITS[m[2]!.toLowerCase()];
+  if (!unit || !(amount > 0) || amount > SUPPLEMENT_DOSE_MAX) return null;
+  return { amount, unit };
+};
