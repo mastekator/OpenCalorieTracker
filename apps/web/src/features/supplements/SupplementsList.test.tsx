@@ -18,12 +18,18 @@ import { SupplementsList } from './SupplementsList';
 const USER = { id: 7 } as MeResponse;
 const ZINC = supp(99, 'Zinc', { stoppedOn: '2026-11-20' });
 
-/** Sync brings nothing; a PATCH answers `reply` or takes the supplement again; PUT order answers `ordered`. */
+/**
+ * Sync brings nothing (or never settles with `hangSync`); a PATCH answers `reply` or takes
+ * the supplement again; PUT order answers `ordered`.
+ */
 function serve(
   reply?: Response,
   ordered = new Response(null, { status: 204 }),
+  hangSync = false,
 ) {
   const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.startsWith('/api/sync') && hangSync)
+      return new Promise<never>(() => {});
     if (path.startsWith('/api/sync'))
       return Response.json({
         rev: 1,
@@ -149,7 +155,8 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
       .map(([, init]) => JSON.parse(init!.body as string));
 
   it('dragging ⠿ reorders the rows and sends PUT order once', async () => {
-    const fetch = serve();
+    // A pull landing mid-drag re-reads the list and drops the dragged order (OCT-768).
+    const fetch = serve(undefined, undefined, true);
     await renderList(active(3));
     // Rows 50px tall from the top: S1 0–50, S2 50–100, S3 100–150.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
