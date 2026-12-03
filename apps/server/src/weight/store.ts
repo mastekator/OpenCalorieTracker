@@ -1,5 +1,5 @@
 import type { Database } from 'better-sqlite3';
-import type { ManualNorm, Profile } from '@oct/shared';
+import type { Diet, ManualNorm, Profile } from '@oct/shared';
 import { writeProfile } from '../profile/norm.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -66,9 +66,10 @@ export function saveProfile(
   m: ManualNorm | null,
   oldWeightKg: number | null,
   today: string,
+  diet?: Diet,
 ) {
   if (p.weightKg !== null && p.weightKg !== oldWeightKg)
     putWeighing(db, userId, today, p.weightKg);
-  writeProfile(db, userId, p, m);
+  writeProfile(db, userId, p, m, diet);
   syncProfileWeight(db, userId);
 }
