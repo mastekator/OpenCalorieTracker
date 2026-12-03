@@ -189,6 +189,13 @@ export const en = {
       hint_on:
         'Your water goal is in the profile. Turn it off and the card goes away; entries and your drinks stay.',
     },
+    supplements: {
+      switch: 'Vitamins and supplements',
+      hint_off:
+        'Your vitamins list and one-tap logging on Today. Only you can see it.',
+      hint_on:
+        'Find the list in Profile and on Today. Turn this off to hide the card — the list and history are kept.',
+    },
     streaks: {
       switch: 'Streaks and awards',
       hint_on:

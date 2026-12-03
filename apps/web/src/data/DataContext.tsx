@@ -8,6 +8,11 @@ import {
 } from 'react';
 import {
   accountSettingsSchema,
+  activeOn,
+  dayProgress,
+  type Supplement,
+  type SupplementCreate,
+  type SupplementPatch,
   COOKED_G_MAX,
   aiStatusSchema,
   effectiveNorm,
@@ -294,6 +299,82 @@ export const useDrinkPhoto = (key: string | null) =>
   useLocal('customDrinks', async (db) => db.getAll('drinks'), true)?.find(
     (d) => `custom:${d.id}` === key,
   )?.photoId ?? null;
+
+/**
+ * Supplements of one day (ADR-0025 §1): those active on it, stopped ones with a mark that day
+ * included, by list order; the day's doses and the progress over them.
+ */
+export const useSupplements = (date: string) =>
+  useLocal(`supplements:${date}`, async (db) => {
+    const doses = await db.getAllFromIndex('supplementDoses', 'date', date);
+    const all = await db.getAll('supplements');
+    return {
+      supplements: all
+        .filter((s) => activeOn(s, date, doses))
+        .sort((a, b) => a.position - b.position),
+      doses,
+      progress: dayProgress(all, doses, date),
+    };
+  });
+
+/** Every supplement in the local copy, stopped ones too, by list order (the list screen). */
+export const useSupplementList = () =>
+  useLocal('supplementList', async (db) =>
+    (await db.getAll('supplements')).sort((a, b) => a.position - b.position),
+  );
+
+const supplementSchema = z.custom<Supplement>(
+  (v) => typeof (v as Supplement | null)?.id === 'number',
+);
+
+/**
+ * POST (new) or PATCH (`id`) /api/supplements, then the server's supplement into the local copy.
+ * Online only (ADR-0025 §3): a failure throws and leaves the copy as it is.
+ */
+export async function saveSupplement(
+  db: Db,
+  ...[input, id]: [SupplementCreate] | [SupplementPatch, number]
+) {
+  const s = await api(
+    id === undefined ? '/api/supplements' : `/api/supplements/${id}`,
+    supplementSchema,
+    { method: id === undefined ? 'POST' : 'PATCH', body: input },
+  );
+  await db.put('supplements', s);
+  emitChange();
+  return s;
+}
+
+/** PUT /api/supplements/order with every active supplement's id, then the new positions locally. */
+export async function orderSupplements(db: Db, ids: number[]) {
+  await api('/api/supplements/order', z.unknown(), {
+    method: 'PUT',
+    body: { ids },
+  });
+  const tx = db.transaction('supplements', 'readwrite');
+  for (const [position, id] of ids.entries()) {
+    const s = await tx.store.get(id);
+    if (s) await tx.store.put({ ...s, position });
+  }
+  await tx.done;
+  emitChange();
+}
+
+/** DELETE /api/supplements/:id, then it and its doses out of the local copy; a 404 means it is already gone. */
+export async function deleteSupplement(db: Db, id: number) {
+  try {
+    await api(`/api/supplements/${id}`, z.unknown(), { method: 'DELETE' });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  const tx = db.transaction(['supplements', 'supplementDoses'], 'readwrite');
+  await tx.objectStore('supplements').delete(id);
+  const doses = tx.objectStore('supplementDoses');
+  for (const d of await doses.getAll())
+    if (d.supplementId === id) await doses.delete(d.clientId);
+  await tx.done;
+  emitChange();
+}
 
 /** Water goal history, by `fromDate`. */
 export const useWaterGoals = () =>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Download,
   Droplet,
+  Pill,
   Flame,
   Globe,
   GlobeLock,
@@ -154,6 +155,7 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
   const units = settings?.units ?? user.units;
   const online = useOnline();
   const water = settings?.waterEnabled ?? false;
+  const supplements = settings?.supplementsEnabled ?? false;
   const custom = useCustomDrinks();
   // Tiles in the Today row: built-ins not hidden and own drinks (drinkRowOrder).
   const rowCount =
@@ -373,6 +375,27 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
               {t('drink_list.title')}
             </ListRow>
           )}
+          <ListRow
+            icon={<Pill />}
+            description={t(
+              supplements
+                ? 'settings.supplements.hint_on'
+                : 'settings.supplements.hint_off',
+            )}
+            value={
+              <Switch
+                checked={supplements}
+                // Needs the network, as the design says (OCT-144 5.1, AC-1.5).
+                disabled={!online}
+                onChange={(on) =>
+                  void patchSettings(db, { supplementsEnabled: on })
+                }
+                label={t('settings.supplements.switch')}
+              />
+            }
+          >
+            {t('settings.supplements.switch')}
+          </ListRow>
         </List>
 
         {!DEMO && (
