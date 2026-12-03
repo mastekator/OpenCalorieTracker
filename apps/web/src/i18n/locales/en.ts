@@ -881,6 +881,10 @@ export const en = {
       body: 'Height and weight',
       goal_to: '{goal} to {weight}',
       deadline: 'by {date} · ≈ {x}/wk',
+      diet: 'Restrictions',
+      diet_none: 'none',
+      allergy:
+        'We don’t check ingredients — if you have allergies, check them yourself.',
     },
     apply: 'Apply goal',
     fix: 'Edit',
@@ -913,6 +917,10 @@ export const en = {
     known_ok: 'All correct',
     known_weight: 'My weight changed',
     known_goal_change: 'Different goal',
+    diet_question:
+      'Do you have any dietary restrictions — for example, are you vegetarian or gluten-free? If not, just say so.',
+    known_diet: 'diet — {name}',
+    known_diet_change: 'Different restrictions',
     invalid: {
       birthDate: 'That age doesn’t look right. How old are you?',
       range: '{field} should be {min} to {max} {unit}.',
