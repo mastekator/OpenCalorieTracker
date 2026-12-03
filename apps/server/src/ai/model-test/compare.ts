@@ -21,6 +21,8 @@ const kcalPair = z
 const expectedDishSchema = z.strictObject({
   words: z.array(z.string().trim().min(1)).min(1),
   count: z.number().int().positive().optional(),
+  /** Items its «May contain» mark must have; `[]`: no mark at all (ADR-0049 §5). */
+  mayContain: z.array(z.string().trim().min(1)).optional(),
 });
 
 const foodSchema = z
@@ -143,6 +145,7 @@ export function compare(
 
   // Each entry goes to the first expected dish it names, and to no other (E-5).
   const counts = expected.dishes.map(() => 0);
+  const marks = expected.dishes.map(() => [] as string[]);
   const matched: Recognition['dishes'] = [];
   for (const d of got.dishes) {
     const name = norm(d.name);
@@ -151,6 +154,7 @@ export function compare(
     );
     if (i < 0) continue; // An extra dish fails nothing (AC-4).
     counts[i]! += quantityOf(d.name);
+    marks[i]!.push(...(d.mayContain?.items ?? []));
     matched.push(d);
   }
 
@@ -162,6 +166,26 @@ export function compare(
     const n = counts[i]!;
     if (count && n && n !== count)
       misses.push({ code: 'count', dish: label(i), expected: count, got: n });
+  });
+
+  expected.dishes.forEach(({ mayContain }, i) => {
+    if (!mayContain || !counts[i]) return;
+    const got = marks[i]!.map(norm);
+    if (!mayContain.length) {
+      if (got.length)
+        misses.push({
+          code: 'false_may_contain',
+          dish: label(i),
+          items: marks[i]!,
+        });
+      return;
+    }
+    // A key is copied as is; a piece of «custom» may come back longer, «аллергия на арахис».
+    const lacking = mayContain.filter(
+      (e) => !got.some((g) => g.includes(norm(e))),
+    );
+    if (lacking.length)
+      misses.push({ code: 'may_contain', dish: label(i), items: lacking });
   });
 
   const [min, max] = kcalRange(expected);
@@ -248,6 +272,10 @@ function missText(m: AiTestMiss) {
       return `${m.dish}: ${m.got} g out of range`;
     case 'barcode':
       return `${m.dish}: barcode not read`;
+    case 'may_contain':
+      return `${m.dish}: «May contain» lacks ${m.items.join(', ')}`;
+    case 'false_may_contain':
+      return `${m.dish}: unexpected «May contain» ${m.items.join(', ')}`;
   }
 }
 

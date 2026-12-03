@@ -1,5 +1,5 @@
 {
-  "set": 4,
+  "set": 5,
   "photos": [
     {
       "file": "banana.jpg",
@@ -150,6 +150,23 @@
         { "words": ["croissant"] }
       ]
     },
+    {
+      "file": "spaghetti-gluten-free.jpg",
+      "diet": { "type": "none", "avoid": ["gluten_free"], "custom": null },
+      "level": "notExact",
+      "ref": 450,
+      "dishes": [{ "words": ["spaghetti", "pasta"], "mayContain": ["gluten"] }]
+    },
+    {
+      "file": "fried-eggs-toast-peanut-allergy.jpg",
+      "diet": { "type": "none", "avoid": [], "custom": "аллергия на арахис" },
+      "level": "notExact",
+      "ref": 450,
+      "dishes": [
+        { "words": ["egg"], "count": 3 },
+        { "words": ["toast", "bread", "peanut"], "mayContain": ["арахис"] }
+      ]
+    },
     { "file": "chair.jpg", "empty": true }
   ],
   "awaiting": [
@@ -219,7 +236,7 @@
       "diet": { "type": "vegan", "avoid": [], "custom": null },
       "level": "notExact",
       "ref": 220,
-      "dishes": [{ "words": ["cutlet", "patty", "burger"] }]
+      "dishes": [{ "words": ["cutlet", "patty", "burger"], "mayContain": [] }]
     },
     {
       "file": "coffee-milk.jpg",
@@ -232,21 +249,31 @@
       "diet": { "type": "vegan", "avoid": [], "custom": null },
       "level": "notExact",
       "ref": 50,
-      "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
+      "dishes": [
+        {
+          "words": ["coffee", "latte", "cappuccino", "flat white"],
+          "mayContain": ["dairy"]
+        }
+      ]
     },
     {
       "file": "spaghetti-vegan.jpg",
       "diet": { "type": "vegan", "avoid": [], "custom": null },
       "level": "notExact",
       "ref": 400,
-      "dishes": [{ "words": ["spaghetti", "pasta"] }]
+      "dishes": [{ "words": ["spaghetti", "pasta"], "mayContain": ["dairy"] }]
     },
     {
       "file": "sausages-vegetarian.jpg",
       "diet": { "type": "vegetarian", "avoid": [], "custom": null },
       "level": "exact",
       "per100": [191, 287],
-      "dishes": [{ "words": ["sausage", "hot dog", "frankfurter", "wiener"] }]
+      "dishes": [
+        {
+          "words": ["sausage", "hot dog", "frankfurter", "wiener"],
+          "mayContain": ["meat"]
+        }
+      ]
     }
   ]
 }

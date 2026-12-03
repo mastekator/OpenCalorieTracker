@@ -89,7 +89,12 @@ export function TestPhotoList({ photos, running = false }: Props) {
           ? t('ai.test.why.grams', { dish: m.dish, grams: num(m.got) })
           : m.code === 'barcode'
             ? t('ai.test.why.barcode', { dish: m.dish })
-            : t(`ai.test.why.${m.code}`);
+            : m.code === 'may_contain' || m.code === 'false_may_contain'
+              ? t(`ai.test.why.${m.code}`, {
+                  dish: m.dish,
+                  items: m.items.join(', '),
+                })
+              : t(`ai.test.why.${m.code}`);
   const reasons = (p: AiTestPhoto) =>
     p.misses?.length
       ? p.misses.map(reason).join(' · ')
