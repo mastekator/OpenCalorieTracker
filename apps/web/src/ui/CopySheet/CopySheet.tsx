@@ -10,7 +10,25 @@ export async function copyText(text: string) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
+    return legacyCopy(text);
+  }
+}
+
+/** Plain http has no `navigator.clipboard`; the old command still copies a selection there. */
+function legacyCopy(text: string) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.readOnly = true;
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.append(area);
+  area.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
     return false;
+  } finally {
+    area.remove();
   }
 }
 
