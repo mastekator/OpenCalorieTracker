@@ -183,6 +183,33 @@ describe('report generation (OCT-743)', () => {
     expect(await screen.findByText('What to try')).toBeTruthy();
   });
 
+  it('a 5xx while writing keeps polling until ready (OCT-771)', async () => {
+    gets = ['pending', 'pending', 'ready'];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderAt('/reports/7');
+    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    fetch.mockImplementationOnce(async () =>
+      json({ error: { code: 'internal' } }, 502),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 2));
+    expect(await screen.findByText('What to try')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong. Try again')).toBeNull();
+  });
+
+  it('a 404 while writing stops the polling (OCT-771)', async () => {
+    gets = ['pending', 'pending', 'pending'];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderAt('/reports/7');
+    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    fetch.mockImplementationOnce(async () =>
+      json({ error: { code: 'not_found' } }, 404),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    const polled = calls('GET', '/api/reports/7').length;
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(calls('GET', '/api/reports/7')).toHaveLength(polled);
+  });
+
   it('opens from the copy kept on this device when the network is down (OCT-712)', async () => {
     gets = ['ready'];
     await renderAt('/reports/7');

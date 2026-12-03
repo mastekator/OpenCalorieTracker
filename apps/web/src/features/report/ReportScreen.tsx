@@ -539,8 +539,11 @@ export function SavedReportScreen({ id }: { id: number }) {
             void cachedReport(db, id).then(
               (kept) => kept && !ctrl.signal.aborted && setReport(kept),
             );
-          // A dropped connection mid-writing must not freeze the card on «Writing…».
-          if (pending && code === 'network') timer = setTimeout(load, POLL_MS);
+          // A dropped connection or a restart (5xx) mid-writing must not freeze the card on «Writing…».
+          const gone =
+            err instanceof ApiError &&
+            (err.status === 401 || err.status === 404);
+          if (pending && !gone) timer = setTimeout(load, POLL_MS);
         },
       );
     void load();
