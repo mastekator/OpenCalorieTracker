@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -513,6 +514,9 @@ export const tipKey = (name: string) =>
 const sameName = (a: string | undefined, b: string) =>
   a?.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** A second tap on the same supplement within this window is the same tap. */
+const DOUBLE_TAP_MS = 600;
+
 /** OCT-144 1.1–1.6: the card while the module is on; a tap logs a dose, «Undo» removes that very one. */
 function useSupplementsCard(today: string) {
   const db = useDb();
@@ -521,6 +525,8 @@ function useSupplementsCard(today: string) {
   const online = useOnline();
   const settings = useSettings();
   const data = useSupplements(today);
+  // The last tap, so a quick double tap logs one dose (OCT-760).
+  const lastTap = useRef({ id: 0, at: 0 });
   // 1.4: the supplement whose doses are open; kept while the sheet closes.
   const [day, setDay] = useState<{ id: number; open: boolean } | null>(null);
   const [editing, setEditing] = useState<Supplement | 'new' | null>(null);
@@ -530,8 +536,12 @@ function useSupplementsCard(today: string) {
   const barcodeWay = useBarcodeWay(adding);
   const [, navigate] = useLocation();
   if (!settings?.supplementsEnabled || !data) return null;
-  const mark = (s: Supplement) =>
-    createDose(db, {
+  const mark = async (s: Supplement) => {
+    const now = Date.now();
+    if (lastTap.current.id === s.id && now - lastTap.current.at < DOUBLE_TAP_MS)
+      return;
+    lastTap.current = { id: s.id, at: now };
+    return createDose(db, {
       supplementId: s.id,
       date: today,
       takenAt: nowOn(today),
@@ -548,6 +558,7 @@ function useSupplementsCard(today: string) {
         }),
       () => toast({ text: t('supplements.log_failed') }),
     );
+  };
   const open = day && data.supplements.find((s) => s.id === day.id);
   return (
     <>
