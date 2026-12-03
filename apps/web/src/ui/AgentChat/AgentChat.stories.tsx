@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Pencil } from 'lucide-react';
-import { calculateNorm, type Profile } from '@oct/shared';
+import {
+  calculateNorm,
+  DIET_TYPES,
+  NO_DIET,
+  type Diet,
+  type Profile,
+} from '@oct/shared';
 import { useT } from '../../i18n';
 import { Sheet } from '../Sheet/Sheet';
 import {
@@ -24,7 +30,9 @@ type State =
   | 'filled'
   | 'units'
   | 'minor'
-  | 'apply_failed';
+  | 'apply_failed'
+  | 'diet_question'
+  | 'diet_summary';
 
 type Props = { state: State; units?: 'metric' | 'us'; applying?: boolean };
 
@@ -50,6 +58,12 @@ const gainDraft: Profile = {
   deadline: '2026-12-13',
 };
 const gainNorm = calculateNorm(gainDraft, TODAY);
+// A medical reason was mentioned with these (OCT-150 A.3).
+const DIET: Diet = {
+  type: 'vegetarian',
+  avoid: ['gluten_free'],
+  custom: 'peanuts',
+};
 
 // Model replies are free text from the AI; samples in both languages (OCT-22 prototype).
 const SAMPLE = {
@@ -121,6 +135,8 @@ function Chat({ state, units = 'metric', applying = false }: Props) {
       disclaimer
       applying={applying}
       failed={state === 'apply_failed'}
+      diet={state === 'diet_summary' ? DIET : NO_DIET}
+      medical={state === 'diet_summary'}
       onApply={noop}
       onFix={noop}
       onHow={noop}
@@ -162,6 +178,19 @@ function Chat({ state, units = 'metric', applying = false }: Props) {
     summary: (
       <>
         <UserMessage>{s.pace_replies[0]!}</UserMessage>
+        <AgentMessage>{s.done}</AgentMessage>
+        {summary}
+      </>
+    ),
+    diet_question: (
+      <>
+        <AgentMessage>{s.done}</AgentMessage>
+        <AgentMessage>{t('chat.diet_question')}</AgentMessage>
+        {replies(DIET_TYPES.map((v) => t(`profile.diet.types.${v}`)))}
+      </>
+    ),
+    diet_summary: (
+      <>
         <AgentMessage>{s.done}</AgentMessage>
         {summary}
       </>
@@ -211,7 +240,10 @@ function Chat({ state, units = 'metric', applying = false }: Props) {
 
   // The composer hides while the summary is shown (OCT-22 §3).
   const withSummary =
-    state === 'summary' || state === 'gain_fast' || state === 'apply_failed';
+    state === 'summary' ||
+    state === 'gain_fast' ||
+    state === 'apply_failed' ||
+    state === 'diet_summary';
   return (
     <Sheet
       open
@@ -253,6 +285,8 @@ const meta = {
         'units',
         'minor',
         'apply_failed',
+        'diet_question',
+        'diet_summary',
       ],
     },
     units: { control: 'inline-radio', options: ['metric', 'us'] },
@@ -305,6 +339,26 @@ export const ApplyFailed: Story = { args: { state: 'apply_failed' } };
 export const ApplyFailedDark: Story = {
   args: { state: 'apply_failed' },
   globals: dark,
+};
+/** OCT-150 A.1: the diet question, last, with quick answers. */
+export const DietQuestion: Story = { args: { state: 'diet_question' } };
+export const DietQuestionDark: Story = {
+  args: { state: 'diet_question' },
+  globals: dark,
+};
+/** OCT-150 A.3: «Restrictions» row and the allergy note after a medical reason. */
+export const DietSummary: Story = { args: { state: 'diet_summary' } };
+export const DietSummaryDark: Story = {
+  args: { state: 'diet_summary' },
+  globals: dark,
+};
+export const DietSummaryRussian: Story = {
+  args: { state: 'diet_summary' },
+  globals: { locale: 'ru' },
+};
+export const DietSummaryDesktopDark: Story = {
+  args: { state: 'diet_summary' },
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 export const Russian: Story = {
   args: { state: 'pace' },

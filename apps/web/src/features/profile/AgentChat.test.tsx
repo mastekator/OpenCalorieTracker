@@ -215,6 +215,42 @@ describe('AgentChat (container)', () => {
     expect(screen.getByRole('button', { name: 'All correct' })).toBeTruthy();
   });
 
+  it('greets with saved restrictions and offers to change them (OCT-704)', async () => {
+    serve([
+      {
+        role: 'assistant',
+        kind: 'opening',
+        known: full,
+        diet: { type: 'vegetarian', avoid: ['gluten_free'], custom: null },
+      },
+    ]);
+    await setup({ disclaimerHidden: true });
+
+    expect(
+      await screen.findByText(/, diet — vegetarian, gluten-free\./),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Different restrictions' }),
+    ).toBeTruthy();
+  });
+
+  it('asks the diet question with quick answers sent as text (OCT-704)', async () => {
+    const sent: string[] = [];
+    serve([{ role: 'assistant', kind: 'diet_question' }], {
+      '/api/norm-agent/messages': (body) => {
+        sent.push(body.text!);
+        return reply([], 'active');
+      },
+    });
+    await setup();
+
+    expect(
+      await screen.findByText(/^Do you have any dietary restrictions/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
+    await waitFor(() => expect(sent).toEqual(['Vegetarian']));
+  });
+
   it('a filled profile without a deadline is confirmed first, the deadline comes next (OCT-302)', async () => {
     const lose = { ...full, goal: 'lose' as const, targetWeightKg: 72 };
     serve([{ role: 'assistant', kind: 'opening', known: lose }], {

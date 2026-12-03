@@ -103,6 +103,39 @@ describe('AgentChat', () => {
     );
   });
 
+  it('shows restrictions and the allergy note only when medical (OCT-704)', async () => {
+    const props = {
+      draft: profile,
+      norm,
+      units: 'metric' as const,
+      onApply: () => {},
+      onFix: () => {},
+    };
+    const { rerender } = render(
+      <NormSummary
+        {...props}
+        diet={{ type: 'vegetarian', avoid: ['gluten_free'], custom: 'Peanuts' }}
+        medical
+      />,
+      { wrapper: I18nProvider },
+    );
+    expect(await screen.findByText('Restrictions')).toBeTruthy();
+    expect(screen.getByText('vegetarian, gluten-free; Peanuts')).toBeTruthy();
+    expect(screen.getByText(/We don’t check ingredients/)).toBeTruthy();
+
+    rerender(
+      <NormSummary
+        {...props}
+        diet={{ type: 'none', avoid: [], custom: null }}
+      />,
+    );
+    expect(screen.getByText('none')).toBeTruthy();
+    expect(screen.queryByText(/We don’t check ingredients/)).toBeNull();
+
+    rerender(<NormSummary {...props} />);
+    expect(screen.queryByText('Restrictions')).toBeNull();
+  });
+
   it('shows the summary in pounds and feet for US units', async () => {
     render(
       <NormSummary
