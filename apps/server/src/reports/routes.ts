@@ -170,6 +170,9 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       throw new ApiError(429, 'report_limit_reached');
   };
 
+  /** The call of a pending report, so deleting it stops the call and frees the user. */
+  const controllers = new Map<number, AbortController>();
+
   /** Not bound to the request (ADR-0007): the client polls GET /:id. Takes `running`, which the caller checked. */
   const generate = (
     id: number,
@@ -179,6 +182,8 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     options: ReviewOptions,
   ) => {
     running.add(userId);
+    const ctrl = new AbortController();
+    controllers.set(id, ctrl);
     const run = async () => {
       db.prepare('UPDATE reports SET provider = ?, model = ? WHERE id = ?').run(
         resolved.settings.provider,
@@ -189,7 +194,10 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       db.prepare(
         'INSERT INTO report_usage (user_id, date, count) VALUES (?, ?, 1) ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1',
       ).run(userId, serverToday());
-      return periodReview(resolved.model, data, options);
+      return periodReview(resolved.model, data, {
+        ...options,
+        signal: ctrl.signal,
+      });
     };
     // A deleted report matches no row, so a late answer is dropped.
     void run()
@@ -214,7 +222,11 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       .catch((err: unknown) =>
         console.error(`[reports] ${(err as Error).message}`),
       )
-      .finally(() => running.delete(userId));
+      .finally(() => {
+        if (controllers.get(id) === ctrl) controllers.delete(id);
+        // DELETE already freed the user; a new run may hold the lock by now.
+        if (!ctrl.signal.aborted) running.delete(userId);
+      });
   };
 
   const ownRow = (id: number, userId: number) => {
@@ -326,10 +338,17 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       },
     )
     .delete('/reports/:id', requireUser, validate('param', idParam), (c) => {
-      db.prepare('DELETE FROM reports WHERE id = ? AND user_id = ?').run(
-        c.req.valid('param').id,
-        c.var.user.id,
-      );
+      const { id } = c.req.valid('param');
+      const userId = c.var.user.id;
+      const { changes } = db
+        .prepare('DELETE FROM reports WHERE id = ? AND user_id = ?')
+        .run(id, userId);
+      const ctrl = changes ? controllers.get(id) : undefined;
+      if (ctrl) {
+        controllers.delete(id);
+        ctrl.abort();
+        running.delete(userId);
+      }
       return c.body(null, 204);
     });
 }

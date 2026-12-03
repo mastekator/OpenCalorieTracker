@@ -22,6 +22,8 @@ export interface ReviewOptions {
   useProfile: boolean;
   /** The profile on the server; only the goal leaves it without `useProfile`. */
   profile: Profile;
+  /** Aborted when the report is deleted while the call runs. */
+  signal?: AbortSignal;
 }
 
 /** The model's text for a report snapshot (ADR-0030 §4). */
@@ -163,7 +165,7 @@ Write in ${languageName(locale)}.`;
 export const periodReview: PeriodReview = (
   model,
   data,
-  { locale, useProfile, profile },
+  { locale, useProfile, profile, signal },
 ) => {
   const input = reviewInput(
     data,
@@ -177,6 +179,7 @@ export const periodReview: PeriodReview = (
       op: 'period_review',
       promptVersion: REPORT_PROMPT_VERSION,
       timeoutMs: REPORT_TIMEOUT_MS,
+      signal,
       logExtra: (out) =>
         `days=${data.days.length} profile=${useProfile ? 1 : 0} low=${input.lowIntake ? 1 : 0} happened=${out?.happened.length ?? 0} to_try=${out?.toTry.length ?? 0}`,
     },
