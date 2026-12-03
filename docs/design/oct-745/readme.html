@@ -55,6 +55,7 @@ body{margin:0;padding:40px 32px;background:var(--gh-canvas);color:var(--gh-fg);
 .new{position:relative}
 .new::before{content:"new";position:absolute;left:-46px;top:2px;font:600 10px/16px -apple-system,sans-serif;text-transform:uppercase;
   padding:0 5px;border-radius:8px;background:var(--gh-note-bg);color:var(--gh-fg);border:1px solid var(--gh-note-border)}
+.desk .md td.new::before{position:static;display:inline-block;margin-right:6px}
 .phone .new::before{display:none}
 .cta{font-size:17px}
 
@@ -153,9 +154,9 @@ body{margin:0;padding:40px 32px;background:var(--gh-canvas);color:var(--gh-fg);
   <tr><td>Diary, weight history</td><td>Yes</td><td>Never</td></tr>
   <tr><td>Goal assistant chat</td><td>Yes</td><td>Your answers (age, height, weight, goal), only if you set your goal by chatting.</td></tr>
   <tr><td>Food photo</td><td>A small preview; originals as long as you choose</td><td>A resized copy, only to the AI provider you set up.</td></tr>
-  <tr class="new"><td>Diet restrictions</td><td>Yes</td><td>The list goes with a food photo, so the model can mark what may contain it.</td></tr>
-  <tr class="new"><td>Supplement label photo</td><td>Not kept</td><td>A resized copy, only to your AI provider.</td></tr>
-  <tr class="new"><td>Period report</td><td>Yes</td><td>Summary numbers for the period (no photos, no names), only if you ask for the AI summary.</td></tr>
+  <tr><td class="new">Diet restrictions</td><td>Yes</td><td>The list goes with a food photo, so the model can mark what may contain it.</td></tr>
+  <tr><td class="new">Supplement label photo</td><td>Not kept</td><td>A resized copy, only to your AI provider.</td></tr>
+  <tr><td class="new">Period report</td><td>Yes</td><td>Summary numbers for the period (no photos, no names), only if you ask for the AI summary.</td></tr>
   <tr><td>Location, EXIF</td><td>Stripped on the phone</td><td>Never</td></tr>
   <tr><td>Usage data</td><td>Not collected</td><td>No telemetry, no analytics</td></tr>
 </table>
