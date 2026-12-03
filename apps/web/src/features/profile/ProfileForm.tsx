@@ -3,6 +3,7 @@ import { Check, Flag, Plus, Sparkles, Undo2 } from 'lucide-react';
 import { useLocation, useSearch } from 'wouter';
 import {
   DEFAULT_MANUAL_PCT,
+  NO_DIET,
   KCAL_FLOOR,
   REQUIRED_FIELDS,
   ageYears,
@@ -30,6 +31,7 @@ import {
   type Sex,
   type Units,
 } from '@oct/shared';
+import type { Diet } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { useDirty } from '../../app/dirty';
 import { useT } from '../../i18n';
@@ -58,6 +60,7 @@ import { useToast } from '../../ui/Toast/Toast';
 import { MACROS, fillMacros, type Macro, type Pct } from './fillMacros';
 import { offerMaintain, useReachedLater } from './goalReached';
 import { MacroFillDialog } from './MacroFillDialog';
+import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
 
 type Field = keyof Profile;
@@ -137,6 +140,8 @@ type Props = {
   sections?: ReactNode;
   /** Actual expenditure (ADR-0045): recalculates a target from expenditure for a new goal. */
   expenditure?: Expenditure;
+  /** Photo recognition is on: the diet note mentions the AI provider (OCT-150 P.6). */
+  aiEnabled?: boolean;
 };
 
 /** Profile screen body (OCT-22 §2, D.1): the form in rows, live norm, Save. */
@@ -156,6 +161,7 @@ export function ProfileForm({
   onWeighIn,
   sections,
   expenditure,
+  aiEnabled = false,
 }: Props) {
   const { t, num, locale } = useT();
   const toast = useToast();
@@ -175,6 +181,7 @@ export function ProfileForm({
   const [laterRev, later] = useReachedLater();
   const [disclaimerClosed, setDisclaimerClosed] = useState(false);
   const [manual, setManual] = useState(() => toDraft(initial.manual));
+  const [diet, setDiet] = useState<Diet>(initial.diet ?? NO_DIET);
   // «Recalculate for the new goal?» (ADR-0045 §3): the draft it filled in, or «Keep».
   const [recalced, setRecalced] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
@@ -226,7 +233,14 @@ export function ProfileForm({
   const changed = (f: Field) => profile[f] !== saved.profile[f];
   const manualChanged =
     JSON.stringify(manual) !== JSON.stringify(toDraft(saved.manual));
-  const dirty = FIELDS.some(changed) || manualChanged;
+  // The diet doesn't touch the goal (OCT-150 AC-1.5): its edits alone keep the card «calc».
+  const normDirty = FIELDS.some(changed) || manualChanged;
+  const dietChanged = !sameDiet(diet, saved.diet ?? NO_DIET);
+  const dirty = normDirty || dietChanged;
+  // Without `diet` the server keeps the saved one.
+  const dietRequest = dietChanged
+    ? { diet: { ...diet, custom: diet.custom?.trim() || null } }
+    : {};
 
   // Errors in form order; range errors in the user's units (AC-1.4).
   const ranges = unitRanges(units);
@@ -344,7 +358,7 @@ export function ProfileForm({
   useDirty(dirty, () =>
     blocked
       ? Promise.resolve(false)
-      : save({ profile, manual: manualRequest(true) }),
+      : save({ profile, manual: manualRequest(true), ...dietRequest }),
   );
   useEffect(() => {
     if (fillOpen || !focusAfterFill.current) return;
@@ -575,7 +589,7 @@ export function ProfileForm({
               : saved.manual?.adaptiveAt
                 ? 'adaptive'
                 : 'manual'
-            : dirty
+            : normDirty
               ? 'draft'
               : 'calc'
         }
@@ -762,9 +776,13 @@ export function ProfileForm({
 
   /** PUT the draft, or `request`; `undo` adds «Undo» to the toast (8.10, 8.13). */
   async function save(
-    request: ProfileRequest = { profile, manual: manualRequest(false) },
+    request: ProfileRequest = {
+      profile,
+      manual: manualRequest(false),
+      ...dietRequest,
+    },
     undo?: () => void,
-    text = t('save.done'),
+    text = t(normDirty || !dietChanged ? 'save.done' : 'profile.saved'),
   ) {
     setSaving(true);
     setFailed(false);
@@ -773,6 +791,7 @@ export function ProfileForm({
       setSaved(res);
       setDraft(res.profile);
       setManual(toDraft(res.manual));
+      setDiet(res.diet ?? NO_DIET);
       setRecalced(null);
       setKept(false);
       setFtIn(null);
@@ -878,6 +897,7 @@ export function ProfileForm({
                     : null
                 }
                 onSave={onSaveClick}
+                same={!normDirty && dietChanged}
                 disabled={!dirty || blocked}
                 loading={saving}
               />
@@ -1190,6 +1210,8 @@ export function ProfileForm({
               </>
             )}
           </List>
+
+          <DietSection value={diet} onChange={setDiet} aiEnabled={aiEnabled} />
         </fieldset>
 
         {manual && filled && (
@@ -1200,7 +1222,11 @@ export function ProfileForm({
             target={filled.target}
             onApply={() => {
               setFillOpen(false);
-              void save({ profile, manual: manualRequest(true) });
+              void save({
+                profile,
+                manual: manualRequest(true),
+                ...dietRequest,
+              });
             }}
             onSelf={() => {
               focusAfterFill.current = filled.target;

@@ -518,10 +518,10 @@ async function route(
     case 'GET /profile':
       return get(db, 'profile');
     case 'PUT /profile': {
-      const saved = {
-        ...valid(profileRequestSchema, body),
-        rev: await bump(db),
-      };
+      const request = valid(profileRequestSchema, body);
+      // No `diet` keeps the saved one, as on the server (ADR-0029 §2).
+      const { diet } = await get(db, 'profile');
+      const saved = { diet, ...request, rev: await bump(db) };
       await put(db, 'profile', saved);
       return saved;
     }

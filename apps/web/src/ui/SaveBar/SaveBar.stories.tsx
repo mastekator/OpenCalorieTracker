@@ -32,3 +32,19 @@ export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const DesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
+/** OCT-150 P.2: only the dietary restrictions changed. */
+export const Same: Story = { args: { preview: '2 760 kcal', same: true } };
+export const SameDark: Story = { ...Same, globals: { theme: 'dark' } };
+export const SameRussian: Story = {
+  args: { preview: '2 760 ккал', same: true },
+  globals: { locale: 'ru' },
+};
+/** D.1: the note under the button. */
+export const SameDesktop: Story = {
+  ...Same,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const SameDesktopDark: Story = {
+  ...Same,
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};

@@ -98,6 +98,116 @@ afterEach(() => {
   echo.mockClear();
 });
 
+describe('ProfileForm: dietary restrictions (OCT-150)', () => {
+  const chip = (name: string) => screen.getByRole('radio', { name });
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+
+  it('choosing and un-choosing a chip leaves the form clean', async () => {
+    setup(base);
+    await screen.findByText('Dietary restrictions');
+    expect(chip('No restrictions').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(box('Halal'));
+    expect(box('Halal').getAttribute('aria-checked')).toBe('true');
+    expect((save() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(box('Halal'));
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('diet-only edits keep the goal, save diet, toast «Profile saved», survive a remount', async () => {
+    setup(base);
+    await screen.findByText(kcal(2760));
+    fireEvent.click(chip('Vegetarian'));
+    fireEvent.click(box('Gluten-free'));
+    fireEvent.click(box('Lactose-free'));
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Your own restriction' }),
+      { target: { value: '  no mushrooms ' } },
+    );
+    screen.getByText('No meat or fish. Dairy and eggs are fine.');
+    screen.getByText('Your goal stays the same');
+    expect(screen.getByText('calculated')).toBeTruthy();
+    fireEvent.click(save());
+    await screen.findByText('Profile saved');
+    const diet = {
+      type: 'vegetarian',
+      avoid: ['lactose_free', 'gluten_free'],
+      custom: 'no mushrooms',
+    };
+    expect(echo).toHaveBeenCalledWith({ profile: base, manual: null, diet });
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+
+    // A reload: the form starts from the stored answer.
+    const stored = await echo.mock.results[0]!.value;
+    cleanup();
+    render(
+      <ProfileForm
+        initial={stored}
+        today={today}
+        units="metric"
+        onSave={echo}
+      />,
+      { wrapper },
+    );
+    await screen.findByText('Dietary restrictions');
+    expect(chip('Vegetarian').getAttribute('aria-checked')).toBe('true');
+    expect(box('Gluten-free').getAttribute('aria-checked')).toBe('true');
+    expect(box('Halal').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('starts from the saved diet; a norm edit says «Goal saved» and omits an unchanged diet', async () => {
+    const diet = {
+      type: 'vegan' as const,
+      avoid: ['kosher' as const],
+      custom: 'no nuts',
+    };
+    render(
+      <ProfileForm
+        initial={{ ...response(base), diet }}
+        today={today}
+        units="metric"
+        onSave={echo}
+      />,
+      { wrapper },
+    );
+    await screen.findByText('Dietary restrictions');
+    expect(chip('Vegan').getAttribute('aria-checked')).toBe('true');
+    expect(box('Kosher').getAttribute('aria-checked')).toBe('true');
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Your own restriction',
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe('no nuts');
+    await type('Height', '190');
+    expect(screen.queryByText('Your goal stays the same')).toBeNull();
+    fireEvent.click(save());
+    await screen.findByText('Goal saved');
+    expect(echo.mock.calls[0]![0]).not.toHaveProperty('diet');
+  });
+
+  it('offline: chips and the field are disabled (P.7)', async () => {
+    setup(base, { readOnly: true });
+    await screen.findByText('Dietary restrictions');
+    // The form's fieldset disables them (8.15).
+    for (const el of [
+      chip('Vegan'),
+      box('Halal'),
+      screen.getByRole('textbox', { name: 'Your own restriction' }),
+    ])
+      expect(el.matches(':disabled')).toBe(true);
+  });
+
+  it('the note names the AI provider only with recognition on', async () => {
+    setup(base, { aiEnabled: true });
+    await screen.findByText(/Sent to the AI provider/);
+    cleanup();
+    setup(base);
+    await screen.findByText(/Helps recognize dishes/);
+    expect(screen.queryByText(/Sent to the AI provider/)).toBeNull();
+  });
+});
+
 describe('ProfileForm', () => {
   it('previews the norm on every edit, matching reference example 1', async () => {
     setup(base);

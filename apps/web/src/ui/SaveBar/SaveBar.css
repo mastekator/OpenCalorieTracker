@@ -57,4 +57,20 @@
   .save-bar .button {
     width: 100%;
   }
+
+  /* D.1: «Your goal stays the same» as a note under the button. */
+  .save-bar--same {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .save-bar--same .save-bar__preview {
+    display: flex;
+    order: 1;
+    align-items: center;
+  }
+
+  .save-bar--same .save-bar__preview b {
+    display: none;
+  }
 }
