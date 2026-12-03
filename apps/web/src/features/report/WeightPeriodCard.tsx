@@ -233,10 +233,13 @@ export function WeightPeriodCard({
         <p className="report-weight__note">
           <FileText aria-hidden="true" />
           {w.diary.missedKcalPerDay === null
-            ? t('report.weight.diary', {
-                expected: kg(w.diary.expectedKg),
-                trend: kg(w.change),
-              })
+            ? t(
+                // Trend well below the calories: no verdict, the numbers only.
+                w.change - w.diary.expectedKg < -0.5
+                  ? 'report.weight.diary_below'
+                  : 'report.weight.diary',
+                { expected: kg(w.diary.expectedKg), trend: kg(w.change) },
+              )
             : t('report.weight.diary_missed', {
                 expected: kg(w.diary.expectedKg),
                 trend: kg(w.change),

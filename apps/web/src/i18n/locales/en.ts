@@ -3067,6 +3067,7 @@ export const en = {
       fast: 'More than 1% of your weight a week means losing muscle along with fat. Check that every meal is in the diary.',
       diary:
         'By calories we expected {expected}, by trend it’s {trend}: weight follows calories.',
+      diary_below: 'By calories we expected {expected}, by trend it’s {trend}.',
       diary_missed:
         'By calories we expected {expected}, by trend it’s {trend}: about {kcal} kcal a day aren’t in the diary.',
       jump: '{diff} on {date} is most likely water and salt.',

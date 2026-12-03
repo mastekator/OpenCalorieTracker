@@ -61,6 +61,15 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(screen.getByText(/More than 1% of your weight a week/)).toBeTruthy();
   });
 
+  it('trend well below the calories: the diary check gives numbers, no verdict', async () => {
+    const { data, weighings } = weightMonth(-0.9, lose(0.4));
+    const el = await card(data, weighings);
+    expect(el.textContent).toMatch(
+      /By calories we expected −1\.3\skg, by trend it’s −3\.\d\skg\./,
+    );
+    expect(el.textContent).not.toContain('weight follows calories');
+  });
+
   it('no goal: no verdict, no plan, an invite to set the goal', async () => {
     const onSetGoal = vi.fn();
     const { data, weighings } = weightMonth(-0.2, null);
