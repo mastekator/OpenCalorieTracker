@@ -12,13 +12,19 @@ const GAP = 4.5;
 export function DoseMark({
   done,
   planned,
+  pulse = false,
 }: {
   done: number;
   planned: number | null;
+  /** OCT-144 1.1: a short pop right after a tap logs a dose. */
+  pulse?: boolean;
 }) {
   const seg = planned ? C / planned - GAP : 0;
   return (
-    <span className="dose-mark" aria-hidden="true">
+    <span
+      className={`dose-mark${pulse ? ' dose-mark--pulse' : ''}`}
+      aria-hidden="true"
+    >
       <svg viewBox="0 0 28 28">
         {planned === null ? (
           <circle className="dose-mark__dash" cx="14" cy="14" r={R} />

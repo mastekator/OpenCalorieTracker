@@ -1,43 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { dayProgress, type Dose, type Supplement } from '@oct/shared';
+import {
+  dose as fixtureDose,
+  D3,
+  MELATONIN,
+  MG,
+  OMEGA,
+  SUPPS,
+} from './fixtures';
 import { PastDaySupplementsSheet } from './PastDaySupplementsSheet';
 
 const DAY = '2026-11-12';
-const supp = (
-  id: number,
-  name: string,
-  p: Partial<Supplement>,
-): Supplement => ({
-  id,
-  name,
-  doseAmount: 1,
-  doseUnit: 'capsule',
-  timesPerDay: 1,
-  note: null,
-  position: id,
-  activeFrom: '2026-11-01',
-  stoppedOn: null,
-  rev: 1,
-  ...p,
-});
-const dose = (n: number, s: Supplement, hhmm: string): Dose => ({
-  clientId: `d${n}`,
-  supplementId: s.id,
-  date: DAY,
-  takenAt: `${DAY}T${hhmm}:00`,
-  doseAmount: s.doseAmount,
-  doseUnit: s.doseUnit,
-  deleted: false,
-});
-const D3 = supp(1, 'Vitamin D3', { doseAmount: 2000, doseUnit: 'iu' });
-const OMEGA = supp(2, 'Omega-3 Solgar', { timesPerDay: 2 });
-const MG = supp(3, 'Magnesium B6', { doseAmount: 2, doseUnit: 'tablet' });
-const MELATONIN = supp(4, 'Melatonin', {
-  doseAmount: 3,
-  doseUnit: 'mg',
-  timesPerDay: null,
-});
-const SUPPS = [D3, OMEGA, MG, MELATONIN];
+const dose = (n: number, s: Supplement, hhmm: string) =>
+  fixtureDose(n, s, DAY, hhmm);
 const PARTIAL = [
   dose(1, D3, '08:40'),
   dose(2, OMEGA, '08:40'),
