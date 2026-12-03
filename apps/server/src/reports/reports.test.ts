@@ -136,6 +136,7 @@ describe('reports (ADR-0030 §2–3)', () => {
       locale: 'en',
       useProfile: false,
       profile: expect.objectContaining({ sex: null }),
+      signal: expect.any(AbortSignal),
     });
     // The report names who wrote the text (OCT-153 2.2).
     expect(report).toMatchObject({
@@ -320,18 +321,45 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(await t.read(id)).toMatchObject({ status: 'ready', text: TEXT });
   });
 
-  it('deletes and cancels: a late answer is dropped; idempotent', async () => {
+  it('deletes and cancels: the call is aborted, the lock is freed at once; idempotent', async () => {
     const t = await setup();
     const pending = deferred();
     review.fn.mockReturnValueOnce(pending.promise);
     const { id } = (await (await t.create()).json()) as { id: number };
+    const { signal } = review.fn.mock.calls[0]![2] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
     expect((await t.call('DELETE', `/reports/${id}`)).status).toBe(204);
-    pending.resolve(TEXT);
-    await t.flush();
+    expect(signal.aborted).toBe(true);
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(0);
     expect((await t.call('DELETE', `/reports/${id}`)).status).toBe(204);
-    // The lock is released, so the next report starts.
+    // The call has not ended, yet the next report starts.
+    const next = deferred();
+    review.fn.mockReturnValueOnce(next.promise);
     expect((await t.create()).status).toBe(202);
+    // The abandoned call ends late: it writes nothing and keeps the new run's lock.
+    pending.reject(new Error('aborted'));
+    await t.flush();
+    expect((await t.create()).status).toBe(429);
+    next.resolve(TEXT);
+    await t.flush();
+    expect(t.db.prepare('SELECT status FROM reports').pluck().all()).toEqual([
+      'ready',
+    ]);
+  });
+
+  it("deleting another user's report does not stop the call", async () => {
+    const t = await setup();
+    const pending = deferred();
+    review.fn.mockReturnValueOnce(pending.promise);
+    const { id } = (await (await t.create()).json()) as { id: number };
+    const other = await t.signIn('b@example.com');
+    await t.call('DELETE', `/reports/${id}`, undefined, other);
+    const { signal } = review.fn.mock.calls[0]![2] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
+    expect((await t.create()).status).toBe(429);
+    pending.resolve(TEXT);
+    await t.flush();
+    expect((await t.read(id)).status).toBe('ready');
   });
 
   it("hides another user's reports", async () => {
