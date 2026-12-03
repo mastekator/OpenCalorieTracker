@@ -47,7 +47,7 @@ const report = (input: Partial<ReportInput>) =>
     weighings: [],
     norm: NORM,
     plan: null,
-    profileUpdatedAt: null,
+    profileUpdatedOn: null,
     ...input,
   });
 
@@ -303,14 +303,10 @@ describe('buildReport: meal times (AC-2.6)', () => {
 
 describe('buildReport: normChanged (AC-2.9)', () => {
   it('is set when the profile changed on or after the period start', () => {
-    expect(
-      report({ profileUpdatedAt: '2026-11-01T23:59:59.000Z' }).normChanged,
-    ).toBe(false);
-    expect(
-      report({ profileUpdatedAt: '2026-11-02T00:00:00.000Z' }).normChanged,
-    ).toBe(true);
-    expect(report({ profileUpdatedAt: '2026-11-05' }).normChanged).toBe(true);
-    expect(report({ profileUpdatedAt: null }).normChanged).toBe(false);
+    expect(report({ profileUpdatedOn: '2026-11-01' }).normChanged).toBe(false);
+    expect(report({ profileUpdatedOn: '2026-11-02' }).normChanged).toBe(true);
+    expect(report({ profileUpdatedOn: '2026-11-05' }).normChanged).toBe(true);
+    expect(report({ profileUpdatedOn: null }).normChanged).toBe(false);
   });
 });
 

@@ -287,7 +287,7 @@ function Draft({
           }
         : null,
       // shortcut: the local profile has no updated_at, so the draft never marks «norm changed»; the saved report does (OCT-743).
-      profileUpdatedAt: null,
+      profileUpdatedOn: null,
     });
   }, [from, to, today, meals, weighings, profile, norm]);
 
@@ -609,7 +609,7 @@ export function SavedReportScreen({ id }: { id: number }) {
                       date: new Intl.DateTimeFormat(locale, {
                         day: 'numeric',
                         month: 'short',
-                      }).format(report.createdAt),
+                      }).format(report.updatedAt),
                     })
                   : null,
               onRegenerate: () => void regenerate(),

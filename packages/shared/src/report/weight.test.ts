@@ -260,7 +260,7 @@ describe('buildReport: weight', () => {
       weighings: series(-0.5 / 7),
       norm: NORM,
       plan: lose(0.5),
-      profileUpdatedAt: null,
+      profileUpdatedOn: null,
     });
     expect(r.weight).toMatchObject({ few: false, verdict: 'on_plan' });
     expect(r.weight!.diary).toBeNull();

@@ -126,6 +126,7 @@ const SAVED = {
   from: '2026-10-01',
   to: '2026-10-31',
   createdAt: Date.parse('2026-11-01T09:00:00Z'),
+  updatedAt: Date.parse('2026-11-01T09:00:00Z'),
   useProfile: true,
   status: 'ready' as const,
   error: null,

@@ -55,6 +55,7 @@ const report = (status: ReportResponse['status']): ReportResponse => ({
   from: FROM,
   to: TO,
   createdAt: Date.parse('2026-11-16T09:00:00Z'),
+  updatedAt: Date.parse('2026-11-18T09:00:00Z'),
   useProfile: true,
   status,
   error: null,
@@ -146,7 +147,8 @@ describe('report generation (OCT-743)', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
     expect(await screen.findByText('What to try')).toBeTruthy();
-    expect(screen.getByText(/Text: ollama, llama3.1/)).toBeTruthy();
+    // The date of the last generation, not of the first one (Nov 16).
+    expect(screen.getByText(/Text: ollama, llama3.1 · Nov 18/)).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
     expect(calls('GET', '/api/reports/7')).toHaveLength(2);
   });

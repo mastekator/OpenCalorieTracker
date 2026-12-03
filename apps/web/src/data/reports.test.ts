@@ -14,6 +14,7 @@ const item = (id: number): ReportListItem => ({
   from: '2026-11-02',
   to: '2026-11-08',
   createdAt: 0,
+  updatedAt: 0,
   averageKcal: 2000,
   status: 'ready',
   stale: false,

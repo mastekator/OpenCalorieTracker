@@ -33,6 +33,8 @@ export interface ReportListItem {
   from: string;
   to: string;
   createdAt: number;
+  /** Last write: the text was generated or the report regenerated. */
+  updatedAt: number;
   /** Average kcal over the days with meals. */
   averageKcal: number | null;
   status: ReportStatus;
@@ -50,6 +52,8 @@ export interface ReportResponse {
   from: string;
   to: string;
   createdAt: number;
+  /** Last write: the text was generated or the report regenerated. */
+  updatedAt: number;
   useProfile: boolean;
   status: ReportStatus;
   error: ErrorCode | null;
