@@ -14,6 +14,7 @@ import {
 } from './config.js';
 import { migrate } from './db/migrate.js';
 import { openDb } from './db/open.js';
+import { failPendingReports } from './reports/routes.js';
 import { sweepImports } from './imports/sweep.js';
 import { SWEEP_INTERVAL_MS, sweepPhotos } from './photos/sweep.js';
 import { loadSecrets } from './secrets.js';
@@ -26,6 +27,7 @@ const db = openDb(
   config.dataDirWritable ? join(config.dataDir, 'oct.sqlite') : ':memory:',
 );
 migrate(db);
+failPendingReports(db);
 applyUserKeysEnv(db, config);
 if (config.dataDirWritable) await ensureAdmin(config, db);
 

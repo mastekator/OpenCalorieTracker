@@ -62,12 +62,17 @@ export const RESULT_TTL_MS = 10 * 60_000;
 const SESSION_TTL_MS = 24 * 3600_000;
 
 /** AI status, photo recognition and refining (ADR-0007 "HTTP", ADR-0020 §5). State is per app instance. */
-export function aiRoutes({ config, db, ai, photoBarcodes, fetch }: RouteDeps) {
+export function aiRoutes({
+  config,
+  db,
+  ai,
+  photoBarcodes,
+  fetch,
+  running,
+}: RouteDeps) {
   const askOff = offClient(fetch);
   // Successful and in-flight AI calls by "userId:photoId" or "userId:refine:requestId"; failures are dropped at once.
   const results = new Map<string, Promise<unknown>>();
-  // Users with an AI call running now: one call per user at a time, recognize and refine alike.
-  const running = new Set<number>();
   // Refinements by "userId:sessionId" (ADR-0020 §6); `charged` keeps a retried requestId from counting twice.
   // shortcut: in memory, a restart resets the counts; fine per ADR-0020 §6.
   const sessions = new Map<
