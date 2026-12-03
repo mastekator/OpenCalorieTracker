@@ -191,6 +191,9 @@ export function SupplementForm({ supplement: s, draft, onClose }: Props) {
           {draft?.mode === 'label' && (
             <Banner tone="accent">{t('supp.from_label')}</Banner>
           )}
+          {draft?.mode === 'guess' && (
+            <Banner tone="warning">{t('supp.not_from_label')}</Banner>
+          )}
           {draft?.mode === 'error' && (
             <Banner tone="danger">{t(`errors.${draft.error}`)}</Banner>
           )}

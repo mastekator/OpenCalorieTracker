@@ -2820,6 +2820,7 @@ export const en = {
     photo_gallery: 'Choose from library',
     photo_hint:
       'Best: the Supplement Facts panel with the dose. A photo of the bottle works too — we’ll ask you to check what we found.',
+    photo_example: 'Example: a Supplement Facts panel',
     reading: 'Reading the label…',
     reading_time: 'Usually 5–15 seconds',
     from_label: 'From the label — please check',
@@ -2829,7 +2830,9 @@ export const en = {
     guess_yes: 'Yes, correct',
     guess_fix: 'Fix',
     photo_label: 'Photograph the label',
-    dose_unknown: 'No dose on the bottle — enter it or photograph the label',
+    dose_unknown: 'No dose on the bottle — enter it yourself',
+    dose_unknown_photo:
+      'No dose on the bottle — enter it or photograph the label',
     dose_guess: 'Dose isn’t from the label — check the package',
     not_found: 'Couldn’t recognize the package',
     not_found_body: 'Take a closer photo of the label or enter it manually.',

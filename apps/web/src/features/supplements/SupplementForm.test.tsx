@@ -291,6 +291,7 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
     expect(name.closest('.supp-form__guess')).not.toBeNull();
     expect(amount.closest('.supp-form__guess')).not.toBeNull();
     screen.getByText('Dose isn’t from the label — check the package');
+    screen.getByText('Not from the label — please check');
     fireEvent.change(amount, { target: { value: '1000' } });
     expect(amount.closest('.supp-form__guess')).toBeNull();
     expect(
@@ -307,9 +308,7 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
       doseAmount: null,
       doseUnit: null,
     });
-    await screen.findByText(
-      'No dose on the bottle — enter it or photograph the label',
-    );
+    await screen.findByText('No dose on the bottle — enter it yourself');
     expect(screen.queryByText('From the label — please check')).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScanText, SearchX } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 import { z } from 'zod';
 import { SUPPLEMENT_UNITS, type SupplementLabel } from '@oct/shared';
 import { api, ApiError, isDemoOff } from '../../api/client';
@@ -109,7 +109,7 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
   if (step.at === 'hint') {
     body = (
       <div className="supp-photo">
-        <ScanText className="supp-photo__icon" aria-hidden="true" />
+        <FactsExample label={t('supp.photo_example')} />
         <p>{t('supp.photo_hint')}</p>
       </div>
     );
@@ -145,7 +145,7 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
           <p className="supp-photo__looks">{t('supp.looks_like')}</p>
           <p className="supp-photo__name">{label.name}</p>
           <p className="supp-photo__dose">
-            {doseText(label) ?? t('supp.dose_unknown')}
+            {doseText(label) ?? t('supp.dose_unknown_photo')}
           </p>
         </div>
         <Banner tone="warning">{t('supp.not_from_label')}</Banner>
@@ -205,5 +205,62 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
         onChange={picked}
       />
     </Sheet>
+  );
+}
+
+/** OCT-144 4.1: a muted sketch of a Supplement Facts panel, shows what to shoot. */
+function FactsExample({ label }: { label: string }) {
+  return (
+    <svg
+      className="supp-photo__example"
+      viewBox="0 0 400 300"
+      preserveAspectRatio="xMidYMid slice"
+      role="img"
+      aria-label={label}
+    >
+      <rect
+        className="supp-photo__paper"
+        x="60"
+        y="20"
+        width="280"
+        height="270"
+      />
+      <g className="supp-photo__ink">
+        <text x="74" y="52" fontSize="24" fontWeight="800">
+          Supplement Facts
+        </text>
+        <rect x="74" y="60" width="252" height="2" />
+        <text x="74" y="82" fontSize="13">
+          Serving Size: 1 Softgel
+        </text>
+        <text x="74" y="100" fontSize="13">
+          Servings Per Container: 120
+        </text>
+        <rect x="74" y="108" width="252" height="7" />
+        <text x="74" y="132" fontSize="12" fontWeight="700">
+          Amount Per Serving
+        </text>
+        <text x="326" y="132" fontSize="12" fontWeight="700" textAnchor="end">
+          % DV
+        </text>
+        <rect x="74" y="138" width="252" height="1" />
+        <text x="74" y="158" fontSize="13">
+          Vitamin D3 (as cholecalciferol)
+        </text>
+        <text x="74" y="176" fontSize="13" fontWeight="700">
+          50 mcg (2000 IU)
+        </text>
+        <text x="326" y="176" fontSize="13" textAnchor="end">
+          250%
+        </text>
+        <rect x="74" y="186" width="252" height="4" />
+        <text x="74" y="210" fontSize="11">
+          Other ingredients: extra virgin olive oil,
+        </text>
+        <text x="74" y="226" fontSize="11">
+          softgel (gelatin, glycerin).
+        </text>
+      </g>
+    </svg>
   );
 }

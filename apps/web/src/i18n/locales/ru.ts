@@ -3017,6 +3017,7 @@ const ru: DeepPartial<typeof en> = {
     photo_gallery: 'Выбрать из галереи',
     photo_hint:
       'Лучше всего\u00a0— блок Supplement Facts или «Состав» с дозировкой. Можно и саму банку\u00a0— тогда попросим проверить, что нашли.',
+    photo_example: 'Пример: блок Supplement Facts',
     reading: 'Читаем этикетку…',
     reading_time: 'Обычно 5–15 секунд',
     from_label: 'С этикетки\u00a0— проверьте',
@@ -3026,7 +3027,8 @@ const ru: DeepPartial<typeof en> = {
     guess_yes: 'Да, верно',
     guess_fix: 'Исправить',
     photo_label: 'Сфотографировать состав',
-    dose_unknown:
+    dose_unknown: 'Дозу на банке не видно\u00a0— впишите сами',
+    dose_unknown_photo:
       'Дозу на банке не видно\u00a0— впишите сами или сфотографируйте состав',
     dose_guess: 'Доза не с этикетки\u00a0— сверьте с упаковкой',
     not_found: 'Не удалось распознать упаковку',

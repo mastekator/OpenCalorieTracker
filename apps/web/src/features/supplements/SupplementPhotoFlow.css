@@ -7,10 +7,21 @@
   color: var(--color-text-secondary);
 }
 
-.supp-photo__icon {
-  width: calc(var(--icon-size) * 2);
-  height: calc(var(--icon-size) * 2);
-  color: var(--color-accent);
+.supp-photo__example {
+  width: 100%;
+  /* ~150px in the mockup */
+  height: calc(var(--photo-preview-height) * 0.54);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+.supp-photo__paper {
+  fill: var(--color-surface);
+}
+
+.supp-photo__ink {
+  fill: var(--color-text-secondary);
+  font-family: var(--font-sans);
 }
 
 .supp-photo--check {
