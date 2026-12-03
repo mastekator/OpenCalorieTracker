@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { setOutdatedHandler, setWriteOkHandler } from '../api/client';
+import { DEMO } from '../demo/flag';
 import { clearStale, markStale } from './connection';
 import { createUpdater } from './updater';
 
@@ -17,12 +18,16 @@ export function startUpdates() {
       registration = r;
     },
   });
-  const updater = createUpdater({
-    apply: () => void updateSW(true),
-    check: () => registration?.update() ?? Promise.resolve(),
-    installing: () => Boolean(registration?.installing),
-    reload: () => location.reload(),
-  });
+  const updater = createUpdater(
+    {
+      apply: () => void updateSW(true),
+      check: () => registration?.update() ?? Promise.resolve(),
+      installing: () => Boolean(registration?.installing),
+      reload: () => location.reload(),
+    },
+    Date.now,
+    DEMO,
+  );
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') updater.visible();

@@ -4,7 +4,7 @@ import { createUpdater, UPDATE_CHECK_INTERVAL } from './updater';
 
 let time = 0;
 let release = () => {};
-const setup = (installing = false) => {
+const setup = (installing = false, immediate = false) => {
   time = 0;
   const sw = {
     apply: vi.fn(),
@@ -12,7 +12,7 @@ const setup = (installing = false) => {
     installing: () => installing,
     reload: vi.fn(),
   };
-  return { sw, updater: createUpdater(sw, () => time) };
+  return { sw, updater: createUpdater(sw, () => time, immediate) };
 };
 
 afterEach(() => release());
@@ -31,6 +31,22 @@ describe('createUpdater', () => {
     updater.needRefresh();
     release = markDirty();
     updater.visible();
+    expect(sw.apply).not.toHaveBeenCalled();
+    release();
+    updater.visible();
+    expect(sw.apply).toHaveBeenCalledOnce();
+  });
+
+  it('immediate: applies a waiting version at once', () => {
+    const { sw, updater } = setup(false, true);
+    updater.needRefresh();
+    expect(sw.apply).toHaveBeenCalledOnce();
+  });
+
+  it('immediate: waits for unsaved edits to be saved', () => {
+    const { sw, updater } = setup(false, true);
+    release = markDirty();
+    updater.needRefresh();
     expect(sw.apply).not.toHaveBeenCalled();
     release();
     updater.visible();

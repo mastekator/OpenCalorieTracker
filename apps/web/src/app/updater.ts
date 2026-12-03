@@ -19,8 +19,16 @@ let applied = false;
  */
 export const updateApplied = () => applied;
 
-/** Silent update policy (design OCT-25 §6, ADR-0012); kept DOM-free for tests. */
-export function createUpdater(sw: ServiceWorkerControls, now = Date.now) {
+/**
+ * Silent update policy (design OCT-25 §6, ADR-0012); kept DOM-free for tests.
+ * `immediate`: apply a waiting version at once unless a screen has unsaved edits (demo,
+ * which lives in a landing-page frame that rarely goes hidden and visible again).
+ */
+export function createUpdater(
+  sw: ServiceWorkerControls,
+  now = Date.now,
+  immediate = false,
+) {
   let ready = false;
   let forced = false;
   let lastCheck = now();
@@ -33,7 +41,7 @@ export function createUpdater(sw: ServiceWorkerControls, now = Date.now) {
     /** onNeedRefresh: a new version is waiting. */
     needRefresh() {
       ready = true;
-      if (forced) apply();
+      if (forced || (immediate && !isDirty())) apply();
     },
     /** visibilitychange → visible. */
     visible() {
