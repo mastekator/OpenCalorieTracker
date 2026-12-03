@@ -3035,6 +3035,25 @@ export const en = {
       count: '{n} d',
       more: { one: '{count} more day', other: '{count} more days' },
     },
+    dishes: {
+      title: 'Dishes in the period',
+      period: {
+        week: 'this week',
+        month: 'this month',
+        custom: 'in the period',
+      },
+      favorite: 'Favorite',
+      frequent: 'Frequent',
+      top: 'Most kcal',
+      all: 'Show all · {n}',
+      times: { one: '{count} time', other: '{count} times' },
+      serving: '{n} kcal per serving',
+      density: '{n}\u00a0kcal/100\u00a0g',
+      top_foot:
+        'Out of dishes eaten twice or more: if you change something, start with these. kcal/100 g is energy density: the lower it is, the more food for the same kcal.',
+      portion: 'Serving',
+      hint: 'Tap a day to open it in the diary.',
+    },
     weight: {
       title: 'Weight',
       verdict: {

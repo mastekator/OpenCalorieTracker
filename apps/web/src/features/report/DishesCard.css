@@ -1,0 +1,74 @@
+/* OCT-153 2.9: «Favorite» on accent-soft, then «Frequent» and «Most kcal» lists. */
+.dishes-card__fav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dishes-card__fav-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.dishes-card__fav-label .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.dishes-card__fav-name {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: 600;
+}
+
+.dishes-card__meta,
+.dishes-card__sub {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.dishes-card__sub {
+  margin: 0;
+  font-weight: 600;
+}
+
+.dishes-card__kcal {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.dishes-card__foot {
+  display: block;
+  margin: var(--space-2) 0 0;
+}
+
+.dishes-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dishes-sheet__rows {
+  margin: 0 calc(-1 * var(--space-4));
+  background: transparent;
+}
+
+.dishes-sheet__meal {
+  color: var(--color-text-secondary);
+}
