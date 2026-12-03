@@ -3,13 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
-import { draftOf, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
+import { draftOf, EMPTY, NO_NORM, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
 import { ReportDraftView } from './ReportScreen';
 
 function InScreen({ children }: { children: ReactNode }) {
   const { t } = useT();
   return (
-    <div className="screen">
+    <div className="screen screen--wide">
       <NavBar
         title={t('report.title')}
         back={{ href: '#', label: t('nav.week') }}
@@ -31,6 +31,7 @@ const meta = {
     data: WEEK,
     onPeriod: fn(),
     onOpenDay: fn(),
+    onSetNorm: fn(),
   },
 } satisfies Meta<typeof ReportDraftView>;
 export default meta;
@@ -78,3 +79,9 @@ export const ThisWeekDark: Story = { ...ThisWeek, globals: dark };
 /** The local copy is loading. */
 export const Loading: Story = { args: { data: undefined } };
 export const LoadingDark: Story = { ...Loading, globals: dark };
+/** 2.7: no norm: the invite, a calendar in two states, no comparisons. */
+export const NoNorm: Story = { args: { data: NO_NORM } };
+export const NoNormDark: Story = { ...NoNorm, globals: dark };
+/** A period with no entries: only «No data» and the disclaimer. */
+export const Empty: Story = { args: { data: EMPTY } };
+export const EmptyDark: Story = { ...Empty, globals: dark };

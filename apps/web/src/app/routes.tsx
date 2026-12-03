@@ -291,8 +291,8 @@ export function AppScreens() {
         )}
       </Route>
       <Route path={REPORT_PATH}>
-        {/* One column until the numbers come (OCT-742: two columns from 1024px). */}
         <Screen
+          wide
           title={t('report.title')}
           back={{ href: '/week', label: t('nav.week') }}
         >

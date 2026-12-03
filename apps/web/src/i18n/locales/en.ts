@@ -2946,6 +2946,56 @@ export const en = {
       },
       none: 'No data: {dates}',
     },
+    kcal: {
+      title: 'Calories',
+      days: {
+        one: 'over {count} day with entries',
+        other: 'over {count} days with entries',
+      },
+      avg: 'Daily average',
+      norm: 'target {n}',
+      total: { week: 'This week', month: 'This month', custom: 'This period' },
+      of: 'of {n}',
+      above: 'Above target',
+      below: 'Below target',
+      by10: 'by more than 10%',
+      days_unit: 'd',
+      bar: '{x} of {y} kcal eaten',
+      foot: {
+        one: 'Target {norm} × {count} day. Days with no data aren’t averaged.',
+        other:
+          'Target {norm} × {count} days. Days with no data aren’t averaged.',
+      },
+    },
+    norm_changed: 'Compared with your current target',
+    macro: {
+      title: 'Daily average macros',
+      share: '{p}% of kcal · target {n}%',
+      share_plain: '{p}% of kcal',
+      less: 'below target',
+      more: 'above target',
+    },
+    above: {
+      title: 'Days above target',
+      count: '{n} d',
+      more: { one: '{count} more day', other: '{count} more days' },
+    },
+    meals: {
+      title: 'By meal',
+      note: 'daily average',
+      share: 'kcal · {p}%',
+      peak: 'Most kcal at {from}–{to}.',
+      late: {
+        one: 'Late snacks (00:00–03:59): once, {k} kcal on average.',
+        other: 'Late snacks (00:00–03:59): {count} times, {k} kcal on average.',
+      },
+    },
+    gaps: {
+      title: 'No data: {n} d',
+      body: '{dates} — no entries. That’s not 0 kcal: these days aren’t averaged.',
+    },
+    set_norm: 'Set a daily goal to compare against',
+    disclaimer: 'Not medical advice. Targets are approximate.',
   },
   week: {
     mode: { label: 'Period', week: 'Week', month: 'Month' },
