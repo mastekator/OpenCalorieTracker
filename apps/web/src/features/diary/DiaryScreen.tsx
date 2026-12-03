@@ -9,12 +9,15 @@ import {
   useNorm,
   useProfile,
   useSettings,
+  useSupplements,
   useWaterGoals,
 } from '../../data/DataContext';
-import { deleteDrinkEntry } from '../../data/outbox';
+import { createDose, deleteDose, deleteDrinkEntry } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { WaterDaySheet } from '../water/WaterDaySheet';
+import { PastDaySupplementsSheet } from '../supplements/PastDaySupplementsSheet';
+import { nowOn } from '../supplements/format';
 import { useCapture } from '../meals/CaptureContext';
 import { diaryDay, localToday } from './day';
 import { CopyDay } from '../meals/CopyDay';
@@ -49,6 +52,11 @@ function Diary({ date, today }: { date: string; today: string }) {
   const profile = useProfile();
   const goals = useWaterGoals();
   const [sheet, setSheet] = useState(false);
+  const [suppSheet, setSuppSheet] = useState(false);
+  const supp = useSupplements(date);
+  // Module off — no line and no sheet even with doses (AC-1.3); otherwise only with some active that day.
+  const suppDay =
+    settings?.supplementsEnabled && supp?.progress.items.size ? supp : null;
   const [copyDay, setCopyDay] = useState(false);
   const shown = meals?.filter((m) => !hidden.has(m.clientId));
   // As on Today: read once, so a reload doesn't flash again.
@@ -85,6 +93,15 @@ function Diary({ date, today }: { date: string; today: string }) {
         water={
           goalMl === null ? undefined : { goalMl, onOpen: () => setSheet(true) }
         }
+        supplements={
+          suppDay
+            ? {
+                done: suppDay.progress.done,
+                planned: suppDay.progress.planned,
+                onOpen: () => setSuppSheet(true),
+              }
+            : undefined
+        }
       />
       {goalMl !== null && (
         <WaterDaySheet
@@ -101,6 +118,25 @@ function Diary({ date, today }: { date: string; today: string }) {
               deleteDrinkEntry(db, e.clientId),
             )
           }
+        />
+      )}
+      {suppDay && (
+        <PastDaySupplementsSheet
+          day={date}
+          open={suppSheet}
+          onClose={() => setSuppSheet(false)}
+          supplements={suppDay.supplements}
+          doses={suppDay.doses}
+          progress={suppDay.progress}
+          online={online}
+          onAdd={(s) =>
+            void createDose(db, {
+              supplementId: s.id,
+              date,
+              takenAt: nowOn(date),
+            })
+          }
+          onRemove={(d) => void deleteDose(db, d.clientId)}
         />
       )}
       {shown && (

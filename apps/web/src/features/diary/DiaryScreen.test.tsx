@@ -12,9 +12,11 @@ import { memoryLocation } from 'wouter/memory-location';
 import {
   addDays,
   type AccountSettings,
+  type Dose,
   type DrinkEntry,
   type Meal,
   type MeResponse,
+  type Supplement,
 } from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
 import { openUserDb } from '../../data/db';
@@ -351,5 +353,134 @@ describe('DiaryScreen water (OCT-147 4.3–4.4)', () => {
     await screen.findByText('490 kcal');
     expect(screen.queryByRole('button', { name: /^Drinks/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Water:/ })).toBeNull();
+  });
+});
+
+const supplement = (id: number, p: Partial<Supplement> = {}): Supplement => ({
+  id,
+  name: `S${id}`,
+  doseAmount: 1,
+  doseUnit: 'capsule',
+  timesPerDay: 1,
+  note: null,
+  position: id,
+  activeFrom: addDays(today, -30),
+  stoppedOn: null,
+  rev: 1,
+  ...p,
+});
+const DOSE: Dose = {
+  clientId: '00000000-0000-4000-8000-0000000000d1',
+  supplementId: 2,
+  date: yesterday,
+  takenAt: `${yesterday}T08:00:00.000Z`,
+  // The dose as taken that day, not the supplement's current one.
+  doseAmount: 2,
+  doseUnit: 'tablet',
+  deleted: false,
+};
+
+/** S1 active, S2 stopped before yesterday with a dose yesterday, S3 starts today. */
+async function seedSupplements(supplementsEnabled: boolean) {
+  const db = await openUserDb(USER.id);
+  await db.put(
+    'kv',
+    { units: 'metric', locale: 'en', supplementsEnabled } as AccountSettings,
+    'settings',
+  );
+  await db.put('supplements', supplement(1));
+  await db.put('supplements', supplement(2, { stoppedOn: addDays(today, -5) }));
+  await db.put('supplements', supplement(3, { activeFrom: today }));
+  await db.put('supplementDoses', DOSE);
+  db.close();
+}
+
+/** Records POST bodies to /api/supplement-doses and DELETE urls; everything else an empty sync page. */
+function serveDoses() {
+  const posts: Dose[] = [];
+  deletes = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        deletes.push(url);
+        return new Response(null, { status: 204 });
+      }
+      if (init?.method === 'POST' && url === '/api/supplement-doses') {
+        const body = JSON.parse(init.body as string) as Dose;
+        posts.push(body);
+        return Response.json({
+          ...body,
+          doseAmount: 1,
+          doseUnit: 'capsule',
+          deleted: false,
+        });
+      }
+      if (url === '/api/products/mine') return Response.json({ products: [] });
+      return Response.json({
+        rev: 1,
+        more: false,
+        meals: [],
+        deletedMealClientIds: [],
+      });
+    }),
+  );
+  return posts;
+}
+
+describe('DiaryScreen supplements (OCT-144 5.4–5.5)', () => {
+  it("the line counts the day's supplements, the sheet lists only those active then", async () => {
+    await seedSupplements(true);
+    setup(`/diary/${yesterday}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Supplements: 1 of 2' }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: /^Supplements · /,
+    });
+    expect(sheet.textContent).toContain('1 of 2 doses');
+    expect(sheet.textContent).toContain('S1');
+    expect(sheet.textContent).toContain('2\u00a0tablets');
+    expect(sheet.textContent).not.toContain('S3');
+  });
+
+  it('«+» logs a dose on that day, «−» removes the last one', async () => {
+    await seedSupplements(true);
+    setup(`/diary/${yesterday}`);
+    const posts = serveDoses();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Supplements: 1 of 2' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add a dose: S1' }),
+    );
+    await screen.findByRole('button', { name: 'Supplements: 2 of 2' });
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]!.date).toBe(yesterday);
+    // That day locally, at the current time.
+    expect(new Date(posts[0]!.takenAt).getDate()).toBe(
+      Number(yesterday.slice(8)),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a dose: S2' }));
+    // S2 is stopped: without its dose it is no longer that day's.
+    await screen.findByRole('button', { name: 'Supplements: 1 of 1' });
+    await waitFor(() =>
+      expect(deletes).toEqual([`/api/supplement-doses/${DOSE.clientId}`]),
+    );
+  });
+
+  it('with the module off there is no line, even with doses (AC-1.3)', async () => {
+    await seedSupplements(false);
+    setup(`/diary/${yesterday}`);
+    await settle();
+    expect(screen.queryByRole('button', { name: /^Supplements:/ })).toBeNull();
+  });
+
+  it('a day with no supplements active has no line', async () => {
+    await seedSupplements(true);
+    setup(`/diary/${addDays(today, -40)}`);
+    await settle();
+    expect(screen.queryByRole('button', { name: /^Supplements:/ })).toBeNull();
   });
 });

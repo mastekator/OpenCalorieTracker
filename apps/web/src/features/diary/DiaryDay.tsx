@@ -9,7 +9,13 @@ import {
   type Meal,
   type Units,
 } from '@oct/shared';
-import { BookOpen, ChevronRight, CircleAlert, Droplet } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronRight,
+  CircleAlert,
+  Droplet,
+  Pill,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { List } from '../../ui/List/List';
@@ -41,6 +47,8 @@ type Props = {
   onAdd: () => void;
   /** Water module on: «Water: X of Y» under the total and a «Drinks» row (OCT-147 4.3–4.4). */
   water?: { goalMl: number; onOpen: () => void };
+  /** Supplements module on and some active that day: «Supplements: N of M» under water (OCT-144 5.4). */
+  supplements?: { done: number; planned: number; onOpen: () => void };
   units?: Units;
   /** clientId of a meal just copied here: its row flashes once. */
   highlight?: string;
@@ -66,6 +74,7 @@ export function DiaryDay({
   onDelete,
   onAdd,
   water,
+  supplements,
   units = 'metric',
   highlight,
   onCopyDay,
@@ -104,6 +113,22 @@ export function DiaryDay({
                   units={units}
                   onOpen={water.onOpen}
                 />
+              )}
+              {supplements && (
+                <button
+                  type="button"
+                  className="day-total__line day-total__line--supp"
+                  onClick={supplements.onOpen}
+                >
+                  <Pill aria-hidden="true" />
+                  <span>
+                    {t('supplements.diary_line', {
+                      done: supplements.done,
+                      planned: supplements.planned,
+                    })}
+                  </span>
+                  <ChevronRight aria-hidden="true" />
+                </button>
               )}
             </DayTotal>
           </div>
@@ -194,7 +219,7 @@ function WaterLine({
   // «750 of 2 500 ml»: the unit once, after the goal; the last NBSP, as ru groups digits with one too.
   const shown = volume(ml);
   return (
-    <button type="button" className="day-total__water" onClick={onOpen}>
+    <button type="button" className="day-total__line" onClick={onOpen}>
       <Droplet aria-hidden="true" />
       <span>
         {t('water.diary_line', {

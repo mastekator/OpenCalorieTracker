@@ -59,6 +59,7 @@
   --period-label-width: 144px;  /* desktop week head: pager date, so arrows stay put while paging (OCT-19 D.3) */
   --trail-week-height: 36px;    /* OCT-184: one week pill in the streak trail */
   --streak-day-size: 28px;      /* OCT-184: day circle of this week on the streak card, rule marks */
+  --dose-mark-size: 28px;       /* OCT-144: dose ring of a supplement row */
   --streak-line-width: 1.5px;   /* OCT-184: outline of a frozen / short week and a day still ahead */
   --heat-cell-size: 12px;       /* OCT-184: day cell of the year activity map (phone; tap area = selected-day row below) */
   --heat-cell-size-wide: 14px;  /* OCT-184: same, desktop */
