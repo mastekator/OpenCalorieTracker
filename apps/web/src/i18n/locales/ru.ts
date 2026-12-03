@@ -3004,6 +3004,7 @@ const ru: DeepPartial<typeof en> = {
   },
   day: { today: 'Сегодня', yesterday: 'Вчера' },
   supp: {
+    move: 'Переместить {name}',
     add_title: 'Добавить',
     way_manual: 'Ввести вручную',
     way_manual_sub: 'Название, доза, сколько раз в день',

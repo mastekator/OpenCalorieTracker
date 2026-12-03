@@ -2807,6 +2807,7 @@ export const en = {
   },
   day: { today: 'Today', yesterday: 'Yesterday' },
   supp: {
+    move: 'Move {name}',
     add_title: 'Add',
     way_manual: 'Enter manually',
     way_manual_sub: 'Name, dose, times a day',

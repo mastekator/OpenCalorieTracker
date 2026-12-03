@@ -65,6 +65,8 @@ type RowProps = {
   current?: 'step' | 'page';
   /** A separate button at the row's end, its own tap zone, e.g. «+» on the profile's weight row. */
   action?: ReactNode;
+  /** A separate button at the row's start, its own tap zone, e.g. a drag handle (OCT-144 2.1). */
+  lead?: ReactNode;
 };
 
 export function ListRow({
@@ -80,6 +82,7 @@ export function ListRow({
   href,
   onClick,
   action,
+  lead,
   current,
 }: RowProps) {
   const descriptionId = useId();
@@ -158,7 +161,8 @@ export function ListRow({
   else if (toggle) row = <label {...common}>{content}</label>;
   else row = <div {...common}>{content}</div>;
   return (
-    <li className={`list__item${action ? ' list__item--action' : ''}`}>
+    <li className={`list__item${action || lead ? ' list__item--action' : ''}`}>
+      {lead}
       {row}
       {action}
     </li>
