@@ -19,6 +19,7 @@ import {
   profileSchema,
 } from '../norm/schemas.js';
 import { localeSchema, themeSchema } from '../settings.js';
+import { supplementUnitSchema } from '../supplements/supplements.js';
 import { unitSchema, unitsSchema } from '../units.js';
 import { weighingSchema } from '../weight/schemas.js';
 
@@ -96,6 +97,28 @@ export const octExportDrinkEntrySchema = z.object({
 });
 export type OctExportDrinkEntry = z.infer<typeof octExportDrinkEntrySchema>;
 
+/** A supplement as stored (ADR-0025 §1), stopped ones too; `id` is what `supplementDoses[].supplementId` holds. */
+export const octExportSupplementSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().min(1),
+  doseAmount: z.number().nullable(),
+  doseUnit: supplementUnitSchema.nullable(),
+  timesPerDay: z.number().int().nullable(),
+  note: z.string().nullable(),
+  position: z.number().int(),
+  activeFrom: z.iso.date(),
+  stoppedOn: z.iso.date().nullable(),
+});
+
+/** A "taken" mark with the dose at the moment it was taken. */
+export const octExportSupplementDoseSchema = z.object({
+  supplementId: z.number().int().positive(),
+  date: z.iso.date(),
+  takenAt: z.iso.datetime({ offset: true }),
+  doseAmount: z.number().nullable(),
+  doseUnit: supplementUnitSchema.nullable(),
+});
+
 export const octExportSchema = z.object({
   format: z.literal('oct-export'),
   version: z.number().int().min(1).max(OCT_EXPORT_VERSION),
@@ -136,6 +159,10 @@ export const octExportSchema = z.object({
   waterGoals: z
     .array(z.object({ fromDate: z.iso.date(), goalMl: waterGoalSchema }))
     .optional(),
+  /** The whole list, stopped ones too. Import does not restore supplements. */
+  supplements: z.array(octExportSupplementSchema).optional(),
+  /** Marks of the period. */
+  supplementDoses: z.array(octExportSupplementDoseSchema).optional(),
 });
 export type OctExport = z.infer<typeof octExportSchema>;
 
@@ -167,6 +194,26 @@ export const DRINKS_CSV_HEADER = [
   'protein_g',
   'fat_g',
   'carbs_g',
+] as const;
+
+/** `supplements.csv`: the whole list; `dose` is the amount per intake. */
+export const SUPPLEMENTS_CSV_HEADER = [
+  'name',
+  'dose',
+  'unit',
+  'times_per_day',
+  'active_from',
+  'stopped_on',
+  'note',
+] as const;
+
+/** `supplement_doses.csv`: one row per "taken" mark; `supplement` is the name. */
+export const SUPPLEMENT_DOSES_CSV_HEADER = [
+  'date',
+  'time',
+  'supplement',
+  'dose_amount',
+  'unit',
 ] as const;
 
 export const exportFormatSchema = z.enum(['json', 'csv']);

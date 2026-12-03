@@ -336,6 +336,138 @@ describe('GET /api/export', () => {
     );
   });
 
+  it('exports supplements with stopped ones and the marks of the period, only own (OCT-757)', async () => {
+    const t = await setup();
+    t.db
+      .prepare(
+        "UPDATE users SET time_zone = 'UTC' WHERE email = 'admin@example.com'",
+      )
+      .run();
+    const other = await t.signIn('b@example.com');
+    const call = (
+      method: string,
+      path: string,
+      body: unknown,
+      cookie = t.cookie,
+    ) =>
+      t.app.request(`/api${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify(body),
+      });
+    const add = async (fields: Record<string, unknown>, cookie = t.cookie) => {
+      const res = await call(
+        'POST',
+        '/supplements',
+        {
+          doseAmount: null,
+          doseUnit: null,
+          timesPerDay: 1,
+          note: null,
+          date: '2026-11-01',
+          ...fields,
+        },
+        cookie,
+      );
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { id: number }).id;
+    };
+    const mark = async (
+      supplementId: number,
+      date: string,
+      cookie = t.cookie,
+    ) => {
+      const clientId = randomUUID();
+      const res = await call(
+        'POST',
+        '/supplement-doses',
+        { clientId, supplementId, date, takenAt: `${date}T08:05:00.000Z` },
+        cookie,
+      );
+      expect(res.status).toBe(201);
+      return clientId;
+    };
+    const d3 = await add({
+      name: 'Vitamin D3, "drops"',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+      note: 'with food',
+    });
+    const iron = await add({ name: 'Iron', timesPerDay: null });
+    expect(
+      (
+        await call('PATCH', `/supplements/${iron}`, {
+          stopped: true,
+          date: '2026-11-25',
+        })
+      ).status,
+    ).toBe(200);
+    await mark(d3, '2026-11-20');
+    await mark(iron, '2026-11-21');
+    await mark(d3, '2026-10-01');
+    const gone = await mark(d3, '2026-11-22');
+    expect(
+      (await call('DELETE', `/supplement-doses/${gone}`, undefined)).status,
+    ).toBe(204);
+    await mark(await add({ name: 'Theirs' }, other), '2026-11-20', other);
+
+    // Round trip: import reads the file by this schema.
+    const file = octExportSchema.parse(
+      JSON.parse(
+        (
+          await t.download('/export?from=2026-11-01&to=2026-11-30')
+        ).body.toString(),
+      ),
+    );
+    expect(file.supplements).toEqual([
+      {
+        id: d3,
+        name: 'Vitamin D3, "drops"',
+        doseAmount: 2000,
+        doseUnit: 'iu',
+        timesPerDay: 1,
+        note: 'with food',
+        position: 0,
+        activeFrom: '2026-11-01',
+        stoppedOn: null,
+      },
+      expect.objectContaining({
+        id: iron,
+        timesPerDay: null,
+        stoppedOn: '2026-11-25',
+      }),
+    ]);
+    expect(file.supplementDoses).toEqual([
+      {
+        supplementId: d3,
+        date: '2026-11-20',
+        takenAt: '2026-11-20T08:05:00.000Z',
+        doseAmount: 2000,
+        doseUnit: 'iu',
+      },
+      {
+        supplementId: iron,
+        date: '2026-11-21',
+        takenAt: '2026-11-21T08:05:00.000Z',
+        doseAmount: null,
+        doseUnit: null,
+      },
+    ]);
+
+    const zip = (await t.download('/export?format=csv')).body;
+    expect(await entry(zip, 'supplements.csv')).toBe(
+      '﻿name,dose,unit,times_per_day,active_from,stopped_on,note\r\n' +
+        '"Vitamin D3, ""drops""",2000,iu,1,2026-11-01,,with food\r\n' +
+        'Iron,,,,2026-11-01,2026-11-25,\r\n',
+    );
+    expect(await entry(zip, 'supplement_doses.csv')).toBe(
+      '﻿date,time,supplement,dose_amount,unit\r\n' +
+        '2026-10-01,08:05,"Vitamin D3, ""drops""",2000,iu\r\n' +
+        '2026-11-20,08:05,"Vitamin D3, ""drops""",2000,iu\r\n' +
+        '2026-11-21,08:05,Iron,,\r\n',
+    );
+  });
+
   it("exports an own drink's default volume and photo, and recipe keys of entries (ADR-0046 §6)", async () => {
     const t = await setup();
     const call = (path: string, body: unknown) =>

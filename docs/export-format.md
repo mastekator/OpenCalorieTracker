@@ -4,11 +4,11 @@ OpenCalorieTracker exports the diary as JSON (`oct-export`) or as CSV files. Imp
 
 ## Files
 
-| Export           | You get                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| JSON, no photos  | `oct-export-YYYY-MM-DD.json`                                                                        |
-| JSON with photos | `oct-export-YYYY-MM-DD.zip`: `oct-export.json` and `photos/`                                        |
-| CSV              | `oct-export-YYYY-MM-DD.zip`: `meals.csv`, `weighings.csv`, `drinks.csv` and, with photos, `photos/` |
+| Export           | You get                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON, no photos  | `oct-export-YYYY-MM-DD.json`                                                                                                                   |
+| JSON with photos | `oct-export-YYYY-MM-DD.zip`: `oct-export.json` and `photos/`                                                                                   |
+| CSV              | `oct-export-YYYY-MM-DD.zip`: `meals.csv`, `weighings.csv`, `drinks.csv`, `supplements.csv`, `supplement_doses.csv` and, with photos, `photos/` |
 
 The ZIP is stored without compression: photos are JPEG or WebP already.
 
@@ -98,21 +98,23 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
 
 ### Root
 
-| Key            | Type                     | Notes                                                                                                                                                                                                                                                 |
-| -------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`       | `"oct-export"`           | Always this value.                                                                                                                                                                                                                                    |
-| `version`      | integer                  | Format version, see [Versions](#versions).                                                                                                                                                                                                            |
-| `exportedAt`   | ISO 8601 date-time       | When the file was written.                                                                                                                                                                                                                            |
-| `app`          | string                   | App version that wrote the file.                                                                                                                                                                                                                      |
-| `period`       | `{ from, to }` or `null` | Dates `YYYY-MM-DD`, inclusive. `null`: the whole diary.                                                                                                                                                                                               |
-| `profile`      | object                   | Sex, birth date, height (cm), weight (kg), activity, goal, target weight, deadline. Any field may be `null`. No email.                                                                                                                                |
-| `norm`         | object or `null`         | The manual daily goal: kcal and protein, fat, carbs as percent of kcal. `null` when the goal is calculated from the profile.                                                                                                                          |
-| `settings`     | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row).                                               |
-| `meals`        | array                    | See below.                                                                                                                                                                                                                                            |
-| `weighings`    | array                    | `{ date, weightKg }`, one per day.                                                                                                                                                                                                                    |
-| `drinkEntries` | array, optional          | Drinks logged in the period, see below. Their kcal and macros count in the day's totals.                                                                                                                                                              |
-| `drinks`       | array, optional          | The user's own drinks, whatever the period: `key` (`custom:<id>`), `name`, `illustration`, `countsWater`, kcal, protein, fat, carbs per 100 ml, `defaultMl` (ml logged by a tap, absent or `null` = 250) and, with photos, `photo` (path in the ZIP). |
-| `waterGoals`   | array, optional          | The whole water goal history: `{ fromDate, goalMl }`. The goal of a day is the row with the latest `fromDate` on or before it; `goalMl: null` is the reference by sex.                                                                                |
+| Key               | Type                     | Notes                                                                                                                                                                                                                                                 |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`          | `"oct-export"`           | Always this value.                                                                                                                                                                                                                                    |
+| `version`         | integer                  | Format version, see [Versions](#versions).                                                                                                                                                                                                            |
+| `exportedAt`      | ISO 8601 date-time       | When the file was written.                                                                                                                                                                                                                            |
+| `app`             | string                   | App version that wrote the file.                                                                                                                                                                                                                      |
+| `period`          | `{ from, to }` or `null` | Dates `YYYY-MM-DD`, inclusive. `null`: the whole diary.                                                                                                                                                                                               |
+| `profile`         | object                   | Sex, birth date, height (cm), weight (kg), activity, goal, target weight, deadline. Any field may be `null`. No email.                                                                                                                                |
+| `norm`            | object or `null`         | The manual daily goal: kcal and protein, fat, carbs as percent of kcal. `null` when the goal is calculated from the profile.                                                                                                                          |
+| `settings`        | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row).                                               |
+| `meals`           | array                    | See below.                                                                                                                                                                                                                                            |
+| `weighings`       | array                    | `{ date, weightKg }`, one per day.                                                                                                                                                                                                                    |
+| `drinkEntries`    | array, optional          | Drinks logged in the period, see below. Their kcal and macros count in the day's totals.                                                                                                                                                              |
+| `drinks`          | array, optional          | The user's own drinks, whatever the period: `key` (`custom:<id>`), `name`, `illustration`, `countsWater`, kcal, protein, fat, carbs per 100 ml, `defaultMl` (ml logged by a tap, absent or `null` = 250) and, with photos, `photo` (path in the ZIP). |
+| `waterGoals`      | array, optional          | The whole water goal history: `{ fromDate, goalMl }`. The goal of a day is the row with the latest `fromDate` on or before it; `goalMl: null` is the reference by sex.                                                                                |
+| `supplements`     | array, optional          | The whole supplement list, stopped ones too, see below.                                                                                                                                                                                               |
+| `supplementDoses` | array, optional          | "Taken" marks of the period, see below.                                                                                                                                                                                                               |
 
 ### Drink entry
 
@@ -129,6 +131,30 @@ A snapshot taken when the drink was logged: later edits of the drink do not chan
 | `ml`                                 | Volume, 10–2000.                                                                                                                                                                                                                   |
 | `countsWater`                        | Whether the volume counts towards the water goal.                                                                                                                                                                                  |
 | `kcal`, `proteinG`, `fatG`, `carbsG` | For the whole entry, not per 100 ml.                                                                                                                                                                                               |
+
+### Supplement
+
+| Key                      | Notes                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | What `supplementDoses[].supplementId` holds.                                                                                          |
+| `name`                   | Up to 80 characters.                                                                                                                  |
+| `doseAmount`, `doseUnit` | Amount per intake and its unit (`tablet`, `capsule`, `drop`, `scoop`, `g`, `mg`, `mcg`, `iu`, `ml`); both `null` when no dose is set. |
+| `timesPerDay`            | 1–4, or `null` for "as needed".                                                                                                       |
+| `note`                   | Up to 200 characters, or `null`.                                                                                                      |
+| `position`               | Order in the list.                                                                                                                    |
+| `activeFrom`             | `YYYY-MM-DD`, the first day it shows in the diary.                                                                                    |
+| `stoppedOn`              | `YYYY-MM-DD`, the first day it no longer shows; `null` while it is taken.                                                             |
+
+### Supplement dose
+
+A "taken" mark with the dose at the moment it was taken: later edits of the supplement do not change it.
+
+| Key                      | Notes                                         |
+| ------------------------ | --------------------------------------------- |
+| `supplementId`           | `id` of an entry in `supplements`.            |
+| `date`                   | `YYYY-MM-DD`, the device's day.               |
+| `takenAt`                | ISO 8601 date-time, UTC.                      |
+| `doseAmount`, `doseUnit` | The dose then; both `null` when none was set. |
 
 ### Meal
 
@@ -186,6 +212,23 @@ date,time,drink,ml,kcal,protein_g,fat_g,carbs_g
 ```
 
 `drink` is the name, or the key of a built-in drink. `time` is local in the account's time zone (entries keep no offset), `kcal` and macros are for the whole entry. Import does not read drinks yet.
+
+`supplements.csv`, the whole list:
+
+```csv
+name,dose,unit,times_per_day,active_from,stopped_on,note
+Vitamin D3,2000,iu,1,2026-11-01,,with food
+Iron,,,,2026-11-01,2026-11-25,
+```
+
+`supplement_doses.csv`, one row per "taken" mark of the period:
+
+```csv
+date,time,supplement,dose_amount,unit
+2026-11-20,08:05,Vitamin D3,2000,iu
+```
+
+Empty `times_per_day` means "as needed", empty `stopped_on` — still taken. `supplement` is the name; `time` is local in the account's time zone. Import does not read supplements.
 
 ## Versions
 

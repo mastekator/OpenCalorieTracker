@@ -5,6 +5,8 @@ import {
   DRINKS_CSV_HEADER,
   MEALS_CSV_HEADER,
   OCT_EXPORT_VERSION,
+  SUPPLEMENT_DOSES_CSV_HEADER,
+  SUPPLEMENTS_CSV_HEADER,
   WEIGHINGS_CSV_HEADER,
   type ExportQuery,
   type OctExport,
@@ -19,6 +21,12 @@ import {
 } from '../drinks/routes.js';
 import { photoPath, type PhotoSize } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
+import {
+  toDose,
+  toSupplement,
+  type DoseRow,
+  type SupplementRow,
+} from '../supplements/routes.js';
 import { appVersion } from '../version.js';
 import { zipSize, type ZipEntry } from './zip.js';
 
@@ -177,6 +185,22 @@ export async function planExport(
       'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ? ORDER BY from_date',
     )
     .all(userId) as NonNullable<OctExport['waterGoals']>;
+  // The list is settings, exported whole with stopped ones; deleted supplements are gone from the table.
+  const supplements = (
+    db
+      .prepare(
+        'SELECT * FROM supplements WHERE user_id = ? ORDER BY position, id',
+      )
+      .all(userId) as SupplementRow[]
+  ).map((r) => ({ ...toSupplement(r), rev: undefined }));
+  const supplementDoses = (
+    db
+      .prepare(
+        `SELECT * FROM supplement_doses
+         WHERE user_id = @userId AND deleted = 0 AND ${inPeriod('date')} ORDER BY date, taken_at, id`,
+      )
+      .all(params) as DoseRow[]
+  ).map((r) => ({ ...toDose(r), clientId: undefined, deleted: undefined }));
   const { profile, manual, diet } = readProfile(db, userId);
   const settings = readSettings(db, userId);
 
@@ -223,6 +247,8 @@ export async function planExport(
       drinkEntries,
       drinks,
       waterGoals,
+      supplements,
+      supplementDoses,
     };
     text.push({
       name: 'oct-export.json',
@@ -286,6 +312,47 @@ export async function planExport(
             .join(''),
       ),
     });
+    const supplementName = new Map(supplements.map((s) => [s.id, s.name]));
+    text.push(
+      {
+        name: 'supplements.csv',
+        data: Buffer.from(
+          BOM +
+            csvLine([...SUPPLEMENTS_CSV_HEADER]) +
+            supplements
+              .map((s) =>
+                csvLine([
+                  s.name,
+                  s.doseAmount,
+                  s.doseUnit,
+                  s.timesPerDay,
+                  s.activeFrom,
+                  s.stoppedOn,
+                  s.note,
+                ]),
+              )
+              .join(''),
+        ),
+      },
+      {
+        name: 'supplement_doses.csv',
+        data: Buffer.from(
+          BOM +
+            csvLine([...SUPPLEMENT_DOSES_CSV_HEADER]) +
+            supplementDoses
+              .map((d) =>
+                csvLine([
+                  d.date,
+                  hhmm(d.takenAt),
+                  supplementName.get(d.supplementId) ?? '',
+                  d.doseAmount,
+                  d.doseUnit,
+                ]),
+              )
+              .join(''),
+        ),
+      },
+    );
   }
 
   const counts = {
