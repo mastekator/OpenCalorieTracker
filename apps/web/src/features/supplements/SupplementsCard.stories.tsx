@@ -33,6 +33,7 @@ const meta = {
     ...args(PARTIAL),
     online: true,
     onMark: () => {},
+    onOpenDay: () => {},
     onList: () => {},
     onAdd: () => {},
   },

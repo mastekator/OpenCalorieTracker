@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pill, Plus } from 'lucide-react';
+import { Ellipsis, Pill, Plus } from 'lucide-react';
 import type { DayProgress, Dose, Supplement } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { DoseMark } from '../../ui/DoseMark/DoseMark';
+import { useHoldMenu } from '../../ui/useHoldMenu';
 import { useDoseText } from './format';
 import './SupplementsCard.css';
 
@@ -15,6 +16,8 @@ type Props = {
   progress: DayProgress;
   /** A tap on a row logs one dose (AC-4.2). */
   onMark: (supplement: Supplement) => void;
+  /** 1.4: hold, «⋯», right click or Shift+F10 on a row — the day's doses. */
+  onOpenDay?: (supplement: Supplement) => void;
   /** «List» → my list (2.1); hidden without it. */
   onList?: () => void;
   /** 1.5 «Add vitamins or supplements» → how to add (2.2); hidden without it. */
@@ -29,12 +32,14 @@ export function SupplementsCard({
   doses,
   progress,
   onMark,
+  onOpenDay,
   onList,
   onAdd,
   online,
 }: Props) {
   const { t } = useT();
   const [pulse, setPulse] = useState<number | null>(null);
+  const { bind, open } = useHoldMenu((s: Supplement) => onOpenDay?.(s));
   const empty = supplements.length === 0;
   return (
     <section className="supp-card" aria-label={t('supplements.title')}>
@@ -78,10 +83,18 @@ export function SupplementsCard({
                 .sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt))}
               pulse={pulse === s.id}
               onPulseEnd={() => setPulse(null)}
+              hold={
+                onOpenDay &&
+                bind(s, () => {
+                  setPulse(s.id);
+                  onMark(s);
+                })
+              }
               onMark={() => {
                 setPulse(s.id);
                 onMark(s);
               }}
+              onMore={onOpenDay && (() => open(s, document.body))}
             />
           ))}
         </ul>
@@ -96,6 +109,8 @@ function SupplementRow({
   pulse,
   onPulseEnd,
   onMark,
+  hold,
+  onMore,
 }: {
   supplement: Supplement;
   /** Its live doses today, oldest first. */
@@ -103,6 +118,10 @@ function SupplementRow({
   pulse: boolean;
   onPulseEnd: () => void;
   onMark: () => void;
+  /** useHoldMenu handlers: a tap marks, a hold opens the day's doses. */
+  hold?: ReturnType<ReturnType<typeof useHoldMenu<Supplement>>['bind']>;
+  /** The hover «⋯» (D.1). */
+  onMore?: () => void;
 }) {
   const { t, locale } = useT();
   const doseText = useDoseText()(s);
@@ -141,7 +160,9 @@ function SupplementRow({
           doseText ? 'supplements.row_a11y' : 'supplements.row_a11y_nodose',
           { name: s.name, dose: doseText ?? '', status },
         )}
+        aria-description={hold && t('supplements.hold_hint')}
         onClick={onMark}
+        {...hold}
         onAnimationEnd={onPulseEnd}
       >
         <DoseMark done={done} planned={planned} pulse={pulse} />
@@ -163,6 +184,19 @@ function SupplementRow({
           </span>
         )}
       </button>
+      {/* Desktop hover (D.1), visually hidden otherwise so screen readers still reach it; the keyboard has Shift+F10, so no extra Tab stop. */}
+      {onMore && (
+        <button
+          type="button"
+          className="supp-card__more"
+          tabIndex={-1}
+          aria-haspopup="dialog"
+          aria-label={t('supplements.more', { name: s.name })}
+          onClick={onMore}
+        >
+          <Ellipsis aria-hidden="true" />
+        </button>
+      )}
     </li>
   );
 }
