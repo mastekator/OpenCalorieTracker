@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dietSchema,
   birthDateError,
   deadlineError,
   manualNormSchema,
@@ -102,6 +103,42 @@ describe('manualNormSchema', () => {
     );
     expect(
       manualNormSchema.safeParse({ ...ok, fatPct: 29.5, carbsPct: 50.5 })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('dietSchema', () => {
+  it('dedupes avoid in list order and empties a blank custom', () => {
+    expect(
+      dietSchema.parse({
+        type: 'vegan',
+        avoid: ['kosher', 'halal', 'kosher'],
+        custom: '  no nuts ',
+      }),
+    ).toEqual({ type: 'vegan', avoid: ['halal', 'kosher'], custom: 'no nuts' });
+    expect(
+      dietSchema.parse({ type: 'none', avoid: [], custom: ' ' }).custom,
+    ).toBeNull();
+  });
+
+  it('rejects unknown values and a custom over 100 chars after trim', () => {
+    expect(
+      dietSchema.safeParse({ type: 'keto', avoid: [], custom: null }).success,
+    ).toBe(false);
+    expect(
+      dietSchema.safeParse({ type: 'none', avoid: ['x'], custom: null })
+        .success,
+    ).toBe(false);
+    expect(
+      dietSchema.safeParse({
+        type: 'none',
+        avoid: [],
+        custom: ` ${'x'.repeat(100)} `,
+      }).success,
+    ).toBe(true);
+    expect(
+      dietSchema.safeParse({ type: 'none', avoid: [], custom: 'x'.repeat(101) })
         .success,
     ).toBe(false);
   });
