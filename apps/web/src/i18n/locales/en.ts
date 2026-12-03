@@ -2829,8 +2829,7 @@ export const en = {
     guess_yes: 'Yes, correct',
     guess_fix: 'Fix',
     photo_label: 'Photograph the label',
-    dose_unknown:
-      'No dose on the bottle — enter it or photograph the label',
+    dose_unknown: 'No dose on the bottle — enter it or photograph the label',
     dose_guess: 'Dose isn’t from the label — check the package',
     not_found: 'Couldn’t recognize the package',
     not_found_body: 'Take a closer photo of the label or enter it manually.',
