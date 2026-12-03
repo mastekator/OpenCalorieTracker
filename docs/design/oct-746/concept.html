@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-746 Promo video — concept</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+body{margin:0;padding:var(--space-10) var(--space-8);background:var(--color-bg);color:var(--color-text);
+  font:var(--text-body-weight) var(--text-body-size)/var(--text-body-lh) var(--font-sans)}
+main{max-width:1120px;margin:0 auto}
+h1{font:var(--text-large-title-weight) var(--text-large-title-size)/var(--text-large-title-lh) var(--font-sans);margin:0 0 var(--space-2)}
+h2{font:var(--text-title-weight) var(--text-title-size)/var(--text-title-lh) var(--font-sans);margin:var(--space-12) 0 var(--space-4)}
+h3{font:var(--text-headline-weight) var(--text-headline-size)/var(--text-headline-lh) var(--font-sans);margin:0 0 var(--space-1)}
+p,li{max-width:72ch}
+.lead{font-size:var(--text-headline-size);color:var(--color-text-secondary);margin:0}
+.muted{color:var(--color-text-secondary)}
+.card{background:var(--color-surface);border-radius:var(--radius-xl);padding:var(--space-6)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-4);margin-top:var(--space-6)}
+.facts b{display:block;font:var(--text-headline-weight) var(--text-headline-size)/var(--text-headline-lh) var(--font-sans)}
+.facts span{color:var(--color-text-secondary);font-size:var(--text-subhead-size)}
+
+/* Storyboard */
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--space-6)}
+.shot figure{margin:0}
+.frame{position:relative;container-type:inline-size;aspect-ratio:16/9;border-radius:var(--radius-lg);overflow:hidden;
+  background:linear-gradient(160deg,var(--color-accent-soft),var(--color-bg) 70%);
+  border:1px solid var(--color-separator)}
+.tc{position:absolute;top:var(--space-2);left:var(--space-2);padding:2px var(--space-2);border-radius:var(--radius-sm);
+  background:var(--color-scrim);color:var(--color-on-accent);font:600 var(--text-caption-size)/var(--text-caption-lh) var(--font-numeric)}
+.cap{position:absolute;left:8%;top:30%;max-width:40%;font:700 6cqw/1.1 var(--font-sans);letter-spacing:-.01em}
+.cap small{display:block;margin-top:var(--space-1);font:500 2.8cqw/1.3 var(--font-sans);color:var(--color-text-secondary)}
+.cap.center{left:0;right:0;max-width:none;text-align:center;top:36%}
+/* simplified phone */
+.phone{position:absolute;right:12%;top:10%;width:24%;aspect-ratio:9/19;border-radius:var(--radius-lg);
+  background:var(--color-surface);border:3px solid var(--color-text);box-shadow:0 12px 30px var(--color-scrim);
+  padding:10% 8%;display:flex;flex-direction:column;gap:6%;box-sizing:border-box}
+.phone.left{right:auto;left:14%}
+.phone.zoom{width:34%;top:4%}
+.ln{height:6%;border-radius:var(--radius-full);background:var(--color-surface-2)}
+.ln.w6{width:60%}.ln.w4{width:40%}
+.ln.acc{background:var(--color-accent)}
+.big{font:700 3.4cqw/1.1 var(--font-numeric);color:var(--color-text)}
+.dish{display:flex;gap:6%;align-items:center}
+.dot{flex:none;width:18%;aspect-ratio:1;border-radius:var(--radius-full);background:var(--color-accent-soft)}
+.btn{margin-top:auto;height:9%;border-radius:var(--radius-full);background:var(--color-accent)}
+.plate{position:absolute;left:30%;top:14%;width:40%;aspect-ratio:1;border-radius:var(--radius-full);
+  background:radial-gradient(circle,var(--color-surface) 0 52%,var(--color-surface-2) 53% 70%,var(--color-border-strong) 71% 72%,transparent 73%)}
+.food{position:absolute;border-radius:var(--radius-full)}
+.flash{position:absolute;inset:0;background:var(--color-surface);opacity:.55}
+.pill{position:absolute;padding:var(--space-1) var(--space-3);border-radius:var(--radius-full);background:var(--color-surface);
+  box-shadow:0 4px 14px var(--color-scrim);font:600 2.6cqw/1.4 var(--font-sans);white-space:nowrap}
+.pill b{color:var(--color-accent)}
+.bars{display:flex;align-items:flex-end;gap:6%;height:40%}
+.bars i{flex:1;background:var(--color-accent);border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.bars i:nth-child(odd){background:var(--color-carbs)}
+.laptop{position:absolute;left:8%;top:18%;width:52%;aspect-ratio:16/10;border-radius:var(--radius-md);
+  background:var(--color-surface);border:3px solid var(--color-text);box-sizing:border-box;padding:3%;display:grid;grid-template-columns:30% 1fr;gap:4%}
+.laptop .col{display:flex;flex-direction:column;gap:10%}
+.term{position:absolute;left:8%;top:62%;padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);
+  background:var(--color-text);color:var(--color-bg);font:500 2.6cqw/1.3 ui-monospace,Menlo,monospace}
+.logo{width:56px;height:56px;margin:0 auto var(--space-3);border-radius:var(--radius-lg);background:var(--color-accent);
+  display:grid;place-items:center;color:var(--color-on-accent);font:700 var(--text-title-size)/1 var(--font-sans)}
+figcaption{padding-top:var(--space-3)}
+figcaption p{margin:var(--space-1) 0 0;font-size:var(--text-subhead-size);color:var(--color-text-secondary)}
+figcaption .rec{color:var(--color-text);font-weight:600}
+
+table{width:100%;border-collapse:collapse;font-size:var(--text-subhead-size)}
+th,td{text-align:left;vertical-align:top;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-separator)}
+th{color:var(--color-text-secondary);font-weight:600}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.swatches{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3)}
+.swatches span{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-footnote-size)}
+.swatches i{width:20px;height:20px;border-radius:var(--radius-full);border:1px solid var(--color-separator)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--space-6)}
+ol.q li{margin-bottom:var(--space-2)}
+@media (max-width:600px){body{padding:var(--space-10) var(--space-4)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Promo video — concept</h1>
+<p class="lead">Snap it. Fix it. Done. The whole photo-to-diary loop in under ten seconds, then why it is yours: open source, one container, your server.</p>
+
+<div class="facts">
+  <div class="card"><b>45 s, 16:9</b><span>Main cut for the README and the site, 1920×1080, 30 fps</span></div>
+  <div class="card"><b>30 s, 9:16</b><span>Social cut from the same shots: scenes 1–5 and the end card</span></div>
+  <div class="card"><b>Silent-first</b><span>No voice-over: captions tell the story, so it works muted. EN and RU caption sets</span></div>
+  <div class="card"><b>$0 production</b><span>Real screen recordings of the demo + motion graphics. No paid AI video</span></div>
+</div>
+
+<h2>Idea</h2>
+<p>One lunch, start to finish. The viewer sees a real plate, a real phone and real numbers — no actors, no stock smiles. The rhythm sells the speed: each step lands on a beat, and the captions are three words or fewer. The second half answers “why trust it”: you can fix any number, it works without AI, and it runs on your own server.</p>
+<p class="muted">Feeling: light and airy, like the app — soft green-tinted backdrop, floating devices, lots of air around them. Not a gym ad, not a tech demo.</p>
+
+<h2>Storyboard · 45 s</h2>
+<div class="board">
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:00–0:03</span>
+    <div class="plate"></div>
+    <div class="food" style="left:42%;top:24%;width:10%;aspect-ratio:1;background:var(--color-fat)"></div>
+    <div class="food" style="left:51%;top:32%;width:9%;aspect-ratio:1;background:var(--color-accent)"></div>
+    <div class="food" style="left:44%;top:40%;width:11%;aspect-ratio:1;background:var(--color-carbs)"></div>
+    <div class="flash"></div>
+    <div class="cap center" style="top:78%">What’s on the plate?</div>
+  </div>
+  <figcaption><h3>1 · Hook</h3><p>Top-down plate, slow push-in. Shutter sound + white flash on the beat.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:03–0:09</span>
+    <div class="cap">Snap.<small>AI finds every dish</small></div>
+    <div class="phone"><div class="big">495 kcal</div>
+      <div class="dish"><i class="dot"></i><div class="ln w6"></div></div>
+      <div class="dish"><i class="dot"></i><div class="ln w6"></div></div>
+      <div class="dish"><i class="dot"></i><div class="ln w4"></div></div><div class="btn"></div></div>
+    <span class="pill" style="right:39%;top:56%">Buckwheat · <b>165 kcal</b></span>
+    <span class="pill" style="right:39%;top:72%">Chicken cutlet · <b>260 kcal</b></span>
+  </div>
+  <figcaption><h3>2 · Snap</h3><p class="rec">Recording: camera → photo → recognition → dish list.</p><p>Dish names pop out of the screen as pills, kcal counter rolls up.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:09–0:15</span>
+    <div class="cap">Fix.<small>One tap per change</small></div>
+    <div class="phone zoom"><div class="dish"><i class="dot"></i><div class="ln w6"></div></div>
+      <div class="big" style="text-align:center">150 → 180 g</div><div class="ln acc w4" style="margin:0 auto"></div>
+      <div class="dish"><i class="dot"></i><div class="ln w6"></div></div></div>
+  </div>
+  <figcaption><h3>3 · Fix</h3><p class="rec">Recording: “+” on grams, kcal updates; rename a dish.</p><p>Close-up (2× crop of the recording). Soft tick on every tap.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:15–0:19</span>
+    <div class="cap">Done.<small>Saved to your diary</small></div>
+    <div class="phone"><div class="ln w4"></div><div class="big">1&#8239;240<br>kcal</div>
+      <div class="ln acc"></div><div class="dish"><i class="dot"></i><div class="ln w6"></div></div>
+      <div class="dish"><i class="dot"></i><div class="ln w6"></div></div></div>
+  </div>
+  <figcaption><h3>4 · Done</h3><p class="rec">Recording: Save → Today, the new meal slides in, the day total grows.</p><p>Soft “pop” on Save. This closes the main loop at 0:19.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:19–0:25</span>
+    <div class="cap">See the week.<small>Eaten and burned</small></div>
+    <div class="phone"><div class="ln w4"></div><div class="bars"><i style="height:60%"></i><i style="height:80%"></i><i style="height:50%"></i><i style="height:90%"></i><i style="height:70%"></i></div><div class="ln w6"></div></div>
+  </div>
+  <figcaption><h3>5 · Stats</h3><p class="rec">Recording: Stats, Week → Month swipe.</p><p>Bars grow in sync with the music.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:25–0:31</span>
+    <div class="cap">Any AI.<small>Or none at all</small></div>
+    <div class="phone"><div class="ln"></div><div class="dish"><i class="dot"></i><div class="ln w6"></div></div><div class="dish"><i class="dot"></i><div class="ln w4"></div></div><div class="dish"><i class="dot"></i><div class="ln w6"></div></div></div>
+    <span class="pill" style="right:40%;top:22%">Your provider</span>
+    <span class="pill" style="right:40%;top:38%">Local model</span>
+    <span class="pill" style="right:40%;top:54%">Manual mode</span>
+  </div>
+  <figcaption><h3>6 · Your choice</h3><p class="rec">Recording: manual search, add a dish without a photo.</p><p>Provider names shown as plain words, no third-party logos.</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:31–0:39</span>
+    <div class="laptop"><div class="col"><div class="ln acc"></div><div class="big">495</div><div class="ln"></div></div>
+      <div class="col"><div class="ln"></div><div class="ln w6"></div><div class="ln"></div><div class="ln w4"></div></div></div>
+    <div class="phone" style="right:8%;width:14%;top:34%"><div class="big">495</div><div class="ln"></div><div class="ln w6"></div></div>
+    <div class="term">$ docker compose up -d</div>
+    <div class="cap" style="left:auto;right:4%;top:6%;max-width:34%;font-size:4.4cqw">Your server.<small>Your data.</small></div>
+  </div>
+  <figcaption><h3>7 · Self-hosted</h3><p class="rec">Recording: one-line start in a terminal, then the web app on a laptop next to the phone.</p><p>Caption: “One container. Your server. Your data.”</p></figcaption>
+</figure></section>
+
+<section class="shot"><figure>
+  <div class="frame" aria-hidden="true"><span class="tc">0:39–0:45</span>
+    <div class="cap center" style="top:24%"><div class="logo">O</div>OpenCalorieTracker<small>Open source · AGPL-3.0 · github.com/mastekator/OpenCalorieTracker</small></div>
+  </div>
+  <figcaption><h3>8 · End card</h3><p>Logo, name, licence, link. Music resolves; hold 3 s for the loop on the site.</p></figcaption>
+</figure></section>
+
+</div>
+
+<h2>Demo scenes to record</h2>
+<p class="muted">Recorded at the very end of 0.8, on the demo instance with seeded data, iPhone viewport 390×844 at 3×, 60 fps, light theme (dark-theme variant only if time allows). Each clip 1–2 s longer than its slot.</p>
+<table>
+<thead><tr><th>#</th><th>Clip</th><th>Data and state</th><th>Slot</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>Camera → photo → recognition → dish list</td><td>Lunch photo: buckwheat, chicken cutlet, tomato salad; demo AI reply</td><td>Scene 2</td></tr>
+<tr><td>B</td><td>“+” on grams 150 → 180, rename a dish</td><td>Same meal, edit screen</td><td>Scene 3</td></tr>
+<tr><td>C</td><td>Save → Today, the meal slides in</td><td>Day with breakfast already logged, goal 2 000 kcal</td><td>Scene 4</td></tr>
+<tr><td>D</td><td>Stats: Week, then Month</td><td>Four weeks of seeded meals and activity</td><td>Scene 5</td></tr>
+<tr><td>E</td><td>Manual search → add a dish</td><td>Manual mode, “oatmeal”</td><td>Scene 6</td></tr>
+<tr><td>F</td><td>Terminal start + web app on a laptop</td><td>Desktop 1440×900, same diary as on the phone</td><td>Scene 7</td></tr>
+</tbody>
+</table>
+
+<h2>Style</h2>
+<div class="two">
+  <div class="card">
+    <h3>Look</h3>
+    <ul>
+      <li>Backdrop: app background with a soft accent-tinted gradient; devices float with a long soft shadow.</li>
+      <li>Type: the app’s sans font, captions 2–3 words, bold title + one quiet subline.</li>
+      <li>Motion graphics: dish pills, rolling kcal counter, notification-style plates — all styled from the app’s tokens.</li>
+      <li>Camera: slow push-ins and 2× crops on the recordings; no fast spins.</li>
+      <li>Finish: light film grain (2–3 %), no heavy colour grade.</li>
+    </ul>
+    <div class="swatches">
+      <span><i style="background:var(--color-accent)"></i>Accent</span>
+      <span><i style="background:var(--color-accent-soft)"></i>Backdrop</span>
+      <span><i style="background:var(--color-protein)"></i>Protein</span>
+      <span><i style="background:var(--color-fat)"></i>Fat</span>
+      <span><i style="background:var(--color-carbs)"></i>Carbs</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Music and sound</h3>
+    <ul>
+      <li>Bright minimal electronic / light house, ~110 BPM; cuts land on beats.</li>
+      <li>Royalty-free track with a licence that allows use in an open-source repo and on social media; the licence file goes next to the video.</li>
+      <li>Sound effects: shutter (1), soft tick on gram taps (3), pop on Save (4), whoosh into the end card (8).</li>
+      <li>Mix for muted autoplay: the story must read without sound.</li>
+    </ul>
+    <h3 style="margin-top:var(--space-4)">Process</h3>
+    <ol>
+      <li>Concept — this page.</li>
+      <li>Blockout: animatic from these frames with timing and music, edits per scene.</li>
+      <li>Final: real recordings (end of 0.8) dropped into the approved blockout.</li>
+      <li>Post: captions EN/RU, sound, grain; exports 16:9 and 9:16.</li>
+    </ol>
+  </div>
+</div>
+</main>
+</body>
+</html>
