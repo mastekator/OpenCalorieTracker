@@ -36,6 +36,7 @@ import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
 import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
+import { ShareBar } from './ShareBar';
 import { WeightPeriodCard } from './WeightPeriodCard';
 import { capital, dateFormat, utc } from './format';
 import {
@@ -337,8 +338,24 @@ function Draft({
         )
       }
       bar={
-        // No AI: nothing to create; «Share» comes with OCT-713.
-        !unavailable && (
+        // No AI: nothing to create, the numbers can still be shared (1.6).
+        unavailable ? (
+          data && (
+            <ReportBar>
+              <ShareBar
+                data={data}
+                review={null}
+                title={periodTitle(
+                  from,
+                  to,
+                  reportMode(from, to, today),
+                  locale,
+                )}
+                mode={reportMode(from, to, today)}
+              />
+            </ReportBar>
+          )
+        ) : (
           <ReportBar reason={reason}>
             <Button
               onClick={() => void create()}
@@ -556,6 +573,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   };
 
   const off = !online || sending;
+  const mode = reportMode(report.from, report.to, today);
   const card: AiCardState =
     error === 'ai_not_configured'
       ? { kind: 'unavailable' }
@@ -604,7 +622,16 @@ export function SavedReportScreen({ id }: { id: number }) {
         </Button>
       </ReportBar>
     ) : (
-      card.kind === 'done' && reason && <ReportBar reason={reason} />
+      card.kind === 'done' && (
+        <ReportBar reason={reason}>
+          <ShareBar
+            data={report.data}
+            review={card.text}
+            title={periodTitle(report.from, report.to, mode, locale)}
+            mode={mode}
+          />
+        </ReportBar>
+      )
     );
   return (
     <ReportSavedView
