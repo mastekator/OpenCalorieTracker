@@ -326,9 +326,14 @@ export function AppScreens() {
         </Screen>
       </Route>
       <Route path={SUPPLEMENTS_PATH}>
+        {/* 2.1: back to where it was opened, Today or the profile, like /weight. */}
         <Screen
-          title={t('profile.supp_list')}
-          back={{ href: '/profile', label: t('nav.profile') }}
+          title={t('supplements.title')}
+          back={
+            search.get('from') === 'profile'
+              ? { href: '/profile', label: t('nav.profile') }
+              : { href: '/', label: t('nav.today') }
+          }
         >
           <SupplementsList />
         </Screen>

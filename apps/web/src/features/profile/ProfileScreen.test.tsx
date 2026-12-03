@@ -599,7 +599,7 @@ describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
   it('shows the active count and the first names', async () => {
     await open(true);
     const row = (await screen.findByText('My list')).closest('a')!;
-    expect(row.getAttribute('href')).toBe('/supplements');
+    expect(row.getAttribute('href')).toBe('/supplements?from=profile');
     expect(row.textContent).toContain('Vitamin D3, Omega-3, Magnesium');
     expect(row.textContent).not.toContain('Zinc');
     expect(row.querySelector('.list-row__value')?.textContent).toBe('4');

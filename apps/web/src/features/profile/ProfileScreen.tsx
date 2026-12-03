@@ -188,10 +188,10 @@ export function ProfileScreen() {
             {settings?.supplementsEnabled && supplements && (
               <List title={t('supplements.title')}>
                 <ListRow
-                  href={SUPPLEMENTS_PATH}
+                  href={`${SUPPLEMENTS_PATH}?from=profile`}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate(SUPPLEMENTS_PATH);
+                    navigate(`${SUPPLEMENTS_PATH}?from=profile`);
                   }}
                   icon={<Pill aria-hidden="true" />}
                   value={supplements.length}
