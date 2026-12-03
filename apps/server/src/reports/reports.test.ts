@@ -130,9 +130,12 @@ describe('reports (ADR-0030 §2–3)', () => {
     });
     expect(report.data.v).toBe(1);
     expect(report.data.summary.daysWithMeals).toBe(3);
+    // 500 kcal a day, no sex in the profile: the 1500 floor (AC-3.5).
+    expect(report.data.lowIntake).toBe(true);
     expect(review.fn).toHaveBeenCalledWith(expect.anything(), report.data, {
       locale: 'en',
       useProfile: false,
+      profile: expect.objectContaining({ sex: null }),
     });
     expect(
       t.db.prepare('SELECT provider, model FROM reports').get(),

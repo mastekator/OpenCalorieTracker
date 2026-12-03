@@ -8,6 +8,7 @@ import {
 } from '../diary/summarize.js';
 import { nameKey, type Meal, type MealItem, type MealType } from '../meals.js';
 import type { Macros } from '../norm/calculate.js';
+import { KCAL_FLOOR, type Sex } from '../norm/schemas.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weightOf, type ReportPlan, type ReportWeight } from './weight.js';
 
@@ -121,7 +122,13 @@ export interface ReportData {
   mealTimes: ReportMealTimes;
   /** Null without any weighing on or before the last day. */
   weight: ReportWeight | null;
+  /** Set by the server: the average is below the sex floor (AC-3.5); absent in drafts and old snapshots. */
+  lowIntake?: boolean;
 }
+
+/** AC-3.5: the average over the days with meals is below 1200 (female) / 1500 kcal (male or unknown). */
+export const isLowIntake = (average: Macros | null, sex: Sex | null) =>
+  !!average && average.kcal < KCAL_FLOOR[sex ?? 'male'];
 
 const MACRO_KCAL: Shares = { proteinG: 4, fatG: 9, carbsG: 4 };
 const MACROS = Object.keys(MACRO_KCAL) as MacroKey[];

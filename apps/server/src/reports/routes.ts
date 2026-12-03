@@ -7,6 +7,7 @@ import {
   calculateNorm,
   daysBetween,
   effectiveNorm,
+  isLowIntake,
   REPORT_DAILY_LIMIT,
   REPORT_MAX_DAYS,
   REPORT_MIN_DAYS,
@@ -25,7 +26,7 @@ import {
 import type { Database } from 'better-sqlite3';
 import type { RouteDeps } from '../app.js';
 import { userAi } from '../ai/consents.js';
-import { periodReview } from '../ai/report.js';
+import { periodReview, type ReviewOptions } from '../ai/report.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -113,7 +114,7 @@ export function reportInput(
       }),
     )
     .digest('hex');
-  return { input, hash };
+  return { input, hash, profile };
 }
 
 // shortcut: the hash is recomputed on every read (up to 92 days per report); store the period's max rev if "My reports" gets slow.
@@ -150,11 +151,13 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       today > addDays(server, 1)
     )
       throw new ApiError(422, 'invalid_period');
-    const { input, hash } = reportInput(db, userId, from, to, today);
+    const { input, hash, profile } = reportInput(db, userId, from, to, today);
     const data = buildReport(input);
     if (data.summary.daysWithMeals < REPORT_MIN_DAYS)
       throw new ApiError(422, 'report_too_few_days');
-    return { data, hash };
+    // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
+    data.lowIntake = isLowIntake(data.summary.average, profile.sex);
+    return { data, hash, profile };
   };
 
   const ensureFree = (userId: number) => {
@@ -170,7 +173,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     userId: number,
     resolved: Awaited<ReturnType<typeof userAi>>,
     data: ReportData,
-    options: { locale: Locale; useProfile: boolean },
+    options: ReviewOptions,
   ) => {
     running.add(userId);
     const run = async () => {
@@ -227,7 +230,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       async (c) => {
         const userId = c.var.user.id;
         const { from, to, today, useProfile, locale } = c.req.valid('json');
-        const { data, hash } = check(userId, from, to, today);
+        const { data, hash, profile } = check(userId, from, to, today);
         const resolved = await userAi(c, db, ai);
         ensureFree(userId);
         db.prepare(
@@ -251,7 +254,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
               now,
             ).lastInsertRowid,
         );
-        generate(id, userId, resolved, data, { locale, useProfile });
+        generate(id, userId, resolved, data, { locale, useProfile, profile });
         return c.json({ id } satisfies ReportCreated, 202);
       },
     )
@@ -298,7 +301,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       async (c) => {
         const userId = c.var.user.id;
         const r = ownRow(c.req.valid('param').id, userId);
-        const { data, hash } = check(
+        const { data, hash, profile } = check(
           userId,
           r.from_date,
           r.to_date,
@@ -312,6 +315,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         generate(r.id, userId, resolved, data, {
           locale: r.locale,
           useProfile: r.use_profile === 1,
+          profile,
         });
         return c.json({ id: r.id } satisfies ReportCreated, 202);
       },
