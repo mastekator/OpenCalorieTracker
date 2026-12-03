@@ -212,6 +212,14 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
       await t.v1(read, '/meals?from=2026-11-12&to=2026-11-12')
     ).json();
     expect(ready.meals[0].dishes[0]).not.toHaveProperty('readyDishId');
+    // The "may contain" mark stays internal (ADR-0049 §3).
+    t.db.exec(
+      `UPDATE meal_items SET source = 'ai', may_contain = '{"items":["ham"],"allergy":false}'`,
+    );
+    const marked = await (
+      await t.v1(read, '/meals?from=2026-11-12&to=2026-11-12')
+    ).json();
+    expect(JSON.stringify(marked)).not.toContain('ham');
     // A food database dish tells its product (ADR-0042 §5).
     t.db.exec("UPDATE meal_items SET source = 'food', food_id = 'usda:171688'");
     const food = await (

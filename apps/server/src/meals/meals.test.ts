@@ -145,7 +145,8 @@ describe('meals', () => {
   it('keeps record marks: sticky recognized, clamped loggedAt, aiGrams for AI dishes (ADR-0032 §2)', async () => {
     const t = await setup();
     const base = input();
-    const ai = { ...base.items[0]!, aiGrams: 250 };
+    const mayContain = { items: ['ham'], allergy: true };
+    const ai = { ...base.items[0]!, aiGrams: 250, mayContain };
     const before = Date.now();
     const meal = (await (
       await t.call(t.cookie, 'POST', '/meals', {
@@ -156,6 +157,15 @@ describe('meals', () => {
     ).json()) as Meal;
     expect(meal.recognized).toBe(true);
     expect(meal.items.map((i) => i.aiGrams)).toEqual([250, null]);
+    expect(meal.items.map((i) => i.mayContain)).toEqual([mayContain, null]);
+    // A stored mark that no longer parses reads as none, not as a failed day.
+    t.db.exec(
+      `UPDATE meal_items SET may_contain = '{"items":1}' WHERE may_contain IS NOT NULL`,
+    );
+    const day = (await (
+      await t.call(t.cookie, 'GET', `/meals/${meal.id}`)
+    ).json()) as Meal;
+    expect(day.items.map((i) => i.mayContain)).toEqual([null, null]);
     const logged = Date.parse(meal.loggedAt!);
     expect(logged).toBeGreaterThanOrEqual(before);
     expect(logged).toBeLessThanOrEqual(Date.now());
@@ -195,6 +205,13 @@ describe('meals', () => {
       input({ items: [{ ...manual, aiGrams: 100 }] }),
     );
     expect(bad.status).toBe(400);
+    const badMark = await t.call(
+      t.cookie,
+      'POST',
+      '/meals',
+      input({ items: [{ ...manual, mayContain }] }),
+    );
+    expect(badMark.status).toBe(400);
   });
 
   it('stores the values as sent and sums them on the server (AC-4.2)', async () => {
@@ -783,6 +800,7 @@ describe('meals', () => {
       aiModel: null,
       confidence: null,
       aiGrams: null,
+      mayContain: null,
       recipeId: null,
       readyDishId: null,
       barcode: null,

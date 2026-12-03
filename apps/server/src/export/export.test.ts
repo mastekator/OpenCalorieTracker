@@ -162,9 +162,15 @@ describe('GET /api/export', () => {
       }),
     });
 
+    // The "may contain" mark stays internal (ADR-0049 §3).
+    t.db.exec(
+      `UPDATE meal_items SET may_contain = '{"items":["ham"],"allergy":false}'`,
+    );
+
     const { res, body } = await t.download(
       '/export?from=2026-11-01&to=2026-11-30',
     );
+    expect(body.toString()).not.toContain('ham');
     expect(res.headers.get('content-type')).toBe('application/json');
     expect(res.headers.get('content-disposition')).toMatch(
       /^attachment; filename="oct-export-\d{4}-\d{2}-\d{2}\.json"$/,
