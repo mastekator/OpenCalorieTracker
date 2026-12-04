@@ -55,7 +55,7 @@ export const ALLERGY_RE =
 
 /**
  * The model's `mayContain` narrowed to the user's restrictions (ADR-0049 §2): allowed keys and
- * verbatim pieces of `custom`, no repeats, at most 5. Anything else, or nothing left, gives undefined.
+ * verbatim pieces of `custom` (3+ chars, from a word start), no repeats, at most 5. Anything else, or nothing left, gives undefined.
  */
 export function sanitizeMayContain(
   raw: unknown,
@@ -76,8 +76,13 @@ export function sanitizeMayContain(
       if (low === 'gluten' || low === 'lactose') allergy = true;
     } else if (
       custom &&
+      s.length >= 3 &&
       s.length <= MAY_CONTAIN_ITEM_MAX &&
-      custom.includes(low)
+      // from a word start, so fragments like "на" fail but "гриб" in "грибы" passes
+      new RegExp(
+        `(^|\\P{L})${low.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+        'u',
+      ).test(custom)
     ) {
       if (ALLERGY_RE.test(custom)) allergy = true;
     } else continue;
