@@ -2879,7 +2879,7 @@ export const en = {
     times: 'Times a day',
     as_needed: 'As needed',
     note: 'Note',
-    note_ph: 'e.g. after meals, or until March',
+    note_ph: 'e.g. after meals',
     note_hint: 'Only you can see it. The app doesn’t read it.',
     save: 'Save',
     saving: 'Saving…',

@@ -21,3 +21,16 @@ export function nowOn(date: string, now = new Date()) {
   at.setFullYear(y!, m! - 1, d!);
   return at.toISOString();
 }
+
+/** «Nov 20», with the year only when it is not the current one (UTC, like the date itself). */
+export function stopDate(date: string, locale: string, now = new Date()) {
+  const at = new Date(date);
+  const parts = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: at.getUTCFullYear() === now.getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).formatToParts(at);
+  while (parts.at(-1)?.type === 'literal') parts.pop();
+  return parts.map((p) => p.value).join('');
+}

@@ -50,6 +50,10 @@ export const OfflineRussian: Story = {
   ...Offline,
   globals: { locale: 'ru' },
 };
+export const OfflineRussianDark: Story = {
+  ...Offline,
+  globals: { locale: 'ru', ...dark },
+};
 /** Nothing logged yet: just «Log another dose». */
 export const Empty: Story = { args: { doses: [] } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
