@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translate, type Key, type Params } from '../../i18n/translate';
+import { en } from '../../i18n/locales/en';
 import ru from '../../i18n/locales/ru';
 import { draftOf, lose, NORM, weightMonth } from './fixtures';
 import { reportText, shareView } from './share';
@@ -64,6 +65,22 @@ describe('reportText (OCT-153 4.3)', () => {
     expect(text).not.toContain('Что было');
     expect(text).not.toContain('Что попробовать');
     expect(text).toContain('Частые блюда');
+  });
+
+  it('the kcal unit follows the total, RU and EN (OCT-767)', () => {
+    const plain = draftOf('2026-11-02', [2000, 2500, 1800], { norm: null });
+    const enFmt = {
+      ...fmt,
+      t: (key: Key, params?: Params) => translate('en', en, key, params),
+    };
+    const ruOf = reportText(shareView(week, null), 'w', 'week', fmt);
+    const enOf = reportText(shareView(week, null), 'w', 'week', enFmt);
+    expect(ruOf).toMatch(/за неделю \d+ из \d+\u00a0ккал/);
+    expect(enOf).toMatch(/this week \d+ of \d+\u00a0kcal/);
+    const ruPlain = reportText(shareView(plain, null), 'm', 'month', fmt);
+    const enPlain = reportText(shareView(plain, null), 'm', 'month', enFmt);
+    expect(ruPlain).toMatch(/за месяц \d+\u00a0ккал/);
+    expect(enPlain).toMatch(/this month \d+\u00a0kcal/);
   });
 
   it('without a norm: no target and no day states', () => {
