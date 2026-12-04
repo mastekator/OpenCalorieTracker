@@ -9,6 +9,7 @@ import {
   normalizeGtin,
   packageModelDietSchema,
   packageModelSchema,
+  packPrefsSchema,
   sanitizeMayContain,
   round1,
   type AiQuestion,
@@ -39,7 +40,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 13;
+export const RECOGNIZE_PROMPT_VERSION = 14;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -80,8 +81,9 @@ ${DRINK_RULE}
 ${EDIBLE_PROMPT}
 Write dish names in ${languageName(locale)}.
 Confidence is 0..1:
-- 0.95 or higher only for countable, unambiguous single items (eggs, a banana, a packaged yogurt, a slice of bread);
+- 0.95 or higher only for countable, unambiguous single items (eggs, a banana, a slice of bread);
 - mixed dishes, sauces and oil: at most 0.9;
+- a package whose kcal you did not read from its nutrition table: at most 0.9;
 - blurry, dark or partial photos: below 0.5.
 ${PET_FOOD_RULE}
 If there is no food on the photo, return an empty list.
@@ -89,6 +91,7 @@ The message may have a <barcodes> tag with retail barcodes read from packages on
 For a dish that is one of these packages set barcode to its number exactly as listed, otherwise null.
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
+For a package set packG to the net weight of the whole package printed on it, in grams or ml as in unit, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed on the package.
 ${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
 }
 
@@ -280,8 +283,20 @@ export function sanitizePackageDish(
 ): SanitizedPackageDish {
   const code = d.barcode ? normalizeGtin(d.barcode) : null;
   const printed = d.printedBarcode ? normalizeGtin(d.printedBarcode) : null;
+  const packG = packPrefsSchema.shape.packG.safeParse(
+    d.packG ?? undefined,
+  ).data;
+  const pieces = packPrefsSchema.shape.pieces.safeParse(
+    d.pieces ?? undefined,
+  ).data;
+  const dish = sanitizeDish(d);
+  // A package without its nutrition table read is never "exact" (ADR-0050 §4).
+  if ((packG || d.barcode || d.printedBarcode) && d.label !== true)
+    dish.confidence = Math.min(dish.confidence, 0.9);
   return {
-    ...sanitizeDish(d),
+    ...dish,
+    ...(packG && { packG }),
+    ...(pieces && { pieces }),
     ...(code && barcodes.includes(code) && { barcode: code }),
     ...(d.label === true && { label: true }),
     ...(printed && !barcodes.includes(printed) && { printedBarcode: printed }),

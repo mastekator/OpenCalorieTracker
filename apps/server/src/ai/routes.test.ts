@@ -15,6 +15,8 @@ const egg = {
   confidence: 0.96,
   unit: 'g',
 };
+/** A package without its label read is capped at 0.9 (ADR-0050 §4). */
+const pack = { ...egg, confidence: 0.9 };
 
 let cleanup: (() => Promise<void>) | undefined;
 const setup = async (model: Parameters<typeof aiSetup>[0]) => {
@@ -286,7 +288,9 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
 
   it('does not wait for Open Food Facts (AC-4.13)', async () => {
     const off = vi.fn(() => new Promise<Response>(() => {}));
-    const model = mockModel({ dishes: [{ ...egg, barcode: CODE }] });
+    const model = mockModel({
+      dishes: [{ ...egg, barcode: CODE, packG: 480, pieces: 3 }],
+    });
     const t = await aiSetup(model, {}, off as unknown as typeof fetch);
     cleanup = t.cleanup;
     t.db.prepare('UPDATE users SET off_enabled = 1').run();
@@ -303,7 +307,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
 
     const res = await t.recognize(id);
     expect(await res.json()).toEqual({
-      dishes: [{ ...egg, barcode: CODE }],
+      dishes: [{ ...pack, barcode: CODE, packG: 480, pieces: 3 }],
       questions: [],
     });
     expect(barcodesDone).toBe(false);
@@ -346,7 +350,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
       const expected = {
         dishes: [
           {
-            ...egg,
+            ...pack,
             barcode: CODE,
             printed: {
               code: PRINTED,
@@ -379,7 +383,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
       t.db.prepare('UPDATE users SET off_enabled = 1').run();
       const id = await uploadPackage(t);
       expect(await (await t.recognize(id)).json()).toEqual({
-        dishes: [{ ...egg, barcode: CODE }, egg, egg],
+        dishes: [{ ...pack, barcode: CODE }, pack, pack],
         questions: [],
       });
       expect(off).not.toHaveBeenCalled();

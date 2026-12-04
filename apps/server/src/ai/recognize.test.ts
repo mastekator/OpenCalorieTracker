@@ -14,6 +14,7 @@ import {
   RECOGNIZE_PROMPT_VERSION,
   DRINK_RULE,
   sanitizeDish,
+  sanitizePackageDish,
   UNIT_RULE,
 } from './recognize.js';
 import { refinePrompt, REFINE_PROMPT_VERSION } from './refine.js';
@@ -95,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=13 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=14 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -229,7 +230,7 @@ describe('recognizeMeal', () => {
     );
     expect(got.dishes).toEqual([
       { ...egg, name: 'Yogurt', barcode: '4006381333931', label: true },
-      { ...egg, name: 'Juice' },
+      { ...egg, name: 'Juice', confidence: 0.9 },
       egg,
     ]);
   });
@@ -291,7 +292,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel(model, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=13 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=14 /);
   });
 
   it('maps a no-image error to ai_no_vision and remembers it', async () => {
@@ -306,6 +307,63 @@ describe('recognizeMeal', () => {
       code: 'ai_no_vision',
     });
     expect(recognitionStatus(model)).toBe('no_vision');
+  });
+});
+
+describe('sanitizePackageDish (ADR-0050 §1, §4)', () => {
+  const raw = {
+    ...egg,
+    barcode: null,
+    label: null,
+    printedBarcode: null,
+    packG: null,
+    pieces: null,
+  };
+
+  it('keeps the printed package weight and pieces', () => {
+    expect(
+      sanitizePackageDish({ ...raw, packG: 480, pieces: 3, label: true }, []),
+    ).toEqual({ ...egg, label: true, packG: 480, pieces: 3 });
+  });
+
+  it.each([
+    [0, 0],
+    [6000, 1.5],
+    [-1, 2000],
+  ])('drops packG %s and pieces %s outside the limits', (packG, pieces) => {
+    const got = sanitizePackageDish({ ...raw, packG, pieces }, []);
+    expect(got).not.toHaveProperty('packG');
+    expect(got).not.toHaveProperty('pieces');
+  });
+
+  it('keeps pieces without packG', () => {
+    expect(sanitizePackageDish({ ...raw, pieces: 4 }, [])).toEqual({
+      ...egg,
+      pieces: 4,
+    });
+  });
+
+  it.each([
+    { packG: 500 },
+    { barcode: '4006381333931' },
+    { barcode: '5901234123457' },
+    { printedBarcode: '4006381333931' },
+  ])('caps a package without its label read at 0.9: %o', (hint) => {
+    const d = { ...raw, ...hint, confidence: 0.98 };
+    expect(sanitizePackageDish(d, []).confidence).toBe(0.9);
+    expect(sanitizePackageDish({ ...d, label: true }, []).confidence).toBe(
+      0.98,
+    );
+  });
+
+  it('leaves a plain dish and impossible numbers as they were', () => {
+    expect(sanitizePackageDish({ ...raw, confidence: 0.98 }, [])).toEqual({
+      ...egg,
+      confidence: 0.98,
+    });
+    expect(
+      sanitizePackageDish({ ...raw, kcal: -5, packG: 500 }, []).confidence,
+    ).toBe(0);
   });
 });
 
@@ -355,8 +413,17 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(13);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(14);
     expect(REFINE_PROMPT_VERSION).toBe(9);
+  });
+
+  it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {
+    const p = recognizePrompt('en');
+    expect(p).toContain('"3 x 160 g" gives packG 480 and pieces 3');
+    expect(p).toContain(
+      'a package whose kcal you did not read from its nutrition table: at most 0.9',
+    );
+    expect(p).not.toContain('packaged yogurt');
   });
 
   it('OCT-593: drinks of any cuisine are drinks, soup and smoothie stay food', () => {
