@@ -11,6 +11,8 @@ type Props = {
   leave?: boolean;
   switchUser?: boolean;
   stack?: boolean;
+  /** «Refine first?»: neutral third action, the field's text quoted (OCT-776). */
+  refine?: boolean;
 };
 
 function Demo({
@@ -20,9 +22,26 @@ function Demo({
   leave = false,
   switchUser = false,
   stack = false,
+  refine = false,
 }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
+  if (refine)
+    return (
+      <ConfirmDialog
+        open={open}
+        tone="primary"
+        title={t('edit.refine.unsent.title')}
+        quote="there is chicken in it, about 150 g, and the sauce is sour cream rather than mayonnaise, no bread"
+        body={t('edit.refine.unsent.body')}
+        confirmLabel={t('edit.refine.refine')}
+        secondaryLabel={t('edit.refine.unsent.save')}
+        secondaryVariant="tonal"
+        onConfirm={() => setOpen(false)}
+        onSecondary={() => setOpen(false)}
+        onCancel={() => setOpen(false)}
+      />
+    );
   if (switchUser)
     return (
       <ConfirmDialog
@@ -113,5 +132,14 @@ export const SwitchUserDark: Story = {
 };
 export const SwitchUserRussian: Story = {
   args: { switchUser: true },
+  globals: { locale: 'ru' },
+};
+export const RefineFirst: Story = { args: { refine: true } };
+export const RefineFirstDark: Story = {
+  args: { refine: true },
+  globals: { theme: 'dark' },
+};
+export const RefineFirstRussian: Story = {
+  args: { refine: true },
   globals: { locale: 'ru' },
 };

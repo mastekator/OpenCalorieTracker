@@ -7,6 +7,8 @@ import './ConfirmDialog.css';
 type Props = {
   open: boolean;
   title: string;
+  /** The person's own text, under the title in two lines at most (OCT-776 1.3). */
+  quote?: string;
   body?: ReactNode;
   confirmLabel: string;
   /** Defaults to «Cancel»; e.g. «Close» (3.8) or «Stay» (leave with edits). */
@@ -16,11 +18,16 @@ type Props = {
   /** Cancel button and Esc; a tap on the scrim does nothing. */
   onCancel: () => void;
   /**
-   * Optional third action (danger-plain), e.g. «Don't save». With it the
-   * buttons stack and focus starts on Cancel, the safe action (OCT-22 8.16).
+   * Optional third action, e.g. «Don't save». With it the buttons stack and
+   * focus starts on Cancel, the safe action (OCT-22 8.16).
    */
   secondaryLabel?: string;
   onSecondary?: () => void;
+  /**
+   * `tonal` for a third action that loses nothing (OCT-776): focus then starts
+   * on confirm, which must be safe too.
+   */
+  secondaryVariant?: 'danger-plain' | 'tonal';
   /**
    * Two buttons stacked full width, confirm on top and Cancel plain below,
    * for long labels (OCT-22 8.8a). Focus stays on the title, so Enter never
@@ -32,6 +39,7 @@ type Props = {
 export function ConfirmDialog({
   open,
   title,
+  quote,
   body,
   confirmLabel,
   cancelLabel,
@@ -40,6 +48,7 @@ export function ConfirmDialog({
   onCancel,
   secondaryLabel,
   onSecondary,
+  secondaryVariant = 'danger-plain',
   stack,
 }: Props) {
   const { t } = useT();
@@ -47,11 +56,13 @@ export function ConfirmDialog({
   const dialog = useModalDialog(open, onCancel);
   const three = secondaryLabel !== undefined;
   const stacked = three || stack;
+  const focusCancel = three && secondaryVariant === 'danger-plain';
+  const focusConfirm = three && !focusCancel;
   const cancel = (
     <Button
       variant={stacked ? 'plain' : 'tonal'}
       onClick={onCancel}
-      data-autofocus={three || undefined}
+      data-autofocus={focusCancel || undefined}
     >
       {cancelLabel ?? t('common.cancel')}
     </Button>
@@ -77,6 +88,7 @@ export function ConfirmDialog({
           >
             {title}
           </h2>
+          {quote && <p className="confirm__quote">{quote}</p>}
           {body && (
             <p id={`${id}-body`} className="confirm__body">
               {body}
@@ -84,11 +96,15 @@ export function ConfirmDialog({
           )}
           {stacked ? (
             <div className="confirm__actions confirm__actions--stack">
-              <Button variant={tone} onClick={onConfirm}>
+              <Button
+                variant={tone}
+                onClick={onConfirm}
+                data-autofocus={focusConfirm || undefined}
+              >
                 {confirmLabel}
               </Button>
               {three && (
-                <Button variant="danger-plain" onClick={onSecondary}>
+                <Button variant={secondaryVariant} onClick={onSecondary}>
                   {secondaryLabel}
                 </Button>
               )}

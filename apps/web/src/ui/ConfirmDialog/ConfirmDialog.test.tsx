@@ -148,4 +148,28 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(2);
     expect(onSecondary).toHaveBeenCalledOnce();
   });
+
+  it('a tonal third action: focus on confirm, the quote is shown', async () => {
+    render(
+      <ConfirmDialog
+        open
+        tone="primary"
+        title="Refine first?"
+        quote="there is chicken"
+        confirmLabel="Refine"
+        secondaryLabel="Save without it"
+        secondaryVariant="tonal"
+        onConfirm={vi.fn()}
+        onSecondary={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: I18nProvider },
+    );
+    const refine = await screen.findByRole('button', { name: 'Refine' });
+    await waitFor(() => expect(document.activeElement).toBe(refine));
+    expect(screen.getByText('there is chicken')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Save without it' }).className,
+    ).toContain('button--tonal');
+  });
 });

@@ -534,3 +534,87 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
     expect(screen.getByText('Today page')).toBeTruthy();
   });
 });
+
+describe('Save with unsent text in «Refine» (OCT-776)', () => {
+  const dialog = () => screen.queryByRole('alertdialog');
+
+  it('an empty field: Save saves at once, no question', async () => {
+    const { onSave } = await setup();
+    type('   ');
+    await act(async () => fireEvent.click(button('Save')!));
+    expect(dialog()).toBeNull();
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it('text: Save turns tonal and asks; «Save without it» saves without the text', async () => {
+    const { onSave } = await setup();
+    type('there is chicken');
+    expect(button('Save')!.className).toContain('tonal');
+    fireEvent.click(button('Save')!);
+    expect(within(dialog()!).getByText('Refine first?')).toBeTruthy();
+    expect(within(dialog()!).getByText('there is chicken')).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(
+        within(dialog()!).getByRole('button', { name: 'Save without it' }),
+      ),
+    );
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(calls).toHaveLength(0);
+    expect(JSON.stringify(onSave.mock.calls[0]![0])).not.toContain('chicken');
+  });
+
+  it('«Refine» in the question only sends the text, nothing is saved', async () => {
+    const { onSave } = await setup();
+    type('there is chicken');
+    fireEvent.click(button('Save')!);
+    fireEvent.click(within(dialog()!).getByRole('button', { name: 'Refine' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body.text).toBe('there is chicken');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('Cancel keeps the text and saves nothing; ⌘Enter asks the same', async () => {
+    const { onSave } = await setup();
+    type('there is chicken');
+    fireEvent.keyDown(document, { key: 'Enter', metaKey: true });
+    expect(within(dialog()!).getByText('Refine first?')).toBeTruthy();
+    fireEvent.click(within(dialog()!).getByRole('button', { name: 'Cancel' }));
+    expect(field()).toHaveProperty('value', 'there is chicken');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('while refining Save is locked, so no question', async () => {
+    await setup();
+    type('there is chicken');
+    fireEvent.click(button('Refine')!);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    fireEvent.keyDown(document, { key: 'Enter', metaKey: true });
+    expect(dialog()).toBeNull();
+  });
+
+  it('offline: Save stays primary, «Refinement not sent» says why, «Save as is» saves', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { onSave } = await setup();
+    type('there is chicken');
+    expect(button('Save')!.className).not.toContain('tonal');
+    fireEvent.click(button('Save')!);
+    const d = dialog()!;
+    expect(within(d).getByText('Refinement not sent')).toBeTruthy();
+    expect(within(d).getByText(/You’re offline/)).toBeTruthy();
+    await act(async () =>
+      fireEvent.click(within(d).getByRole('button', { name: 'Save as is' })),
+    );
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it('at the limit: the same sheet with the limit reason', async () => {
+    await setup();
+    await refine('there is chicken', failure(429, 'refine_limit_reached'));
+    type('one more');
+    fireEvent.click(button('Save')!);
+    expect(
+      within(dialog()!).getByText(/The refinement limit is reached/),
+    ).toBeTruthy();
+  });
+});
