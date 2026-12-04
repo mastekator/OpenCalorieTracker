@@ -5,6 +5,26 @@ import { capital, dateFormat, utc } from './format';
 import './SeriesList.css';
 
 const MAX_STREAKS = 3;
+const DAY_MS = 86_400_000;
+
+/**
+ * Runs to list: an above-the-norm run whose every day falls on a weekday already listed as
+ * above the norm says nothing new (OCT-766), so it is dropped; other runs stay.
+ */
+export function visibleStreaks(
+  streaks: ReportData['streaks'],
+  weekdays: ReportData['weekdays'],
+): ReportData['streaks'] {
+  const above = new Set(
+    weekdays.filter((w) => w.state === 'above').map((w) => w.weekday),
+  );
+  const covered = (from: string, to: string) => {
+    for (let t = utc(from).getTime(); t <= utc(to).getTime(); t += DAY_MS)
+      if (!above.has(new Date(t).getUTCDay() || 7)) return false;
+    return true;
+  };
+  return streaks.filter((s) => s.state !== 'above' || !covered(s.from, s.to));
+}
 
 type Props = Pick<ReportData, 'days' | 'streaks' | 'weekdays'>;
 
@@ -21,7 +41,9 @@ export function SeriesList({ days, streaks, weekdays }: Props) {
   const gaps = days.filter((d) => d.state === 'none').map((d) => d.date);
   // Runs off the norm first (the longest three, in date order), then the longest one in it.
   const longest = (state: (s: string) => boolean) =>
-    streaks.filter((s) => state(s.state)).sort((a, b) => b.days - a.days);
+    visibleStreaks(streaks, weekdays)
+      .filter((s) => state(s.state))
+      .sort((a, b) => b.days - a.days);
   const runs = [
     ...longest((s) => s !== 'in')
       .slice(0, MAX_STREAKS)
