@@ -2,7 +2,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ComponentProps,
   type ReactNode,
 } from 'react';
@@ -68,6 +67,7 @@ import {
 } from '../../data/outbox';
 import { useDeviceAi } from '../../data/deviceAi';
 import { useT } from '../../i18n';
+import { useDesktop } from '../../styles/breakpoints';
 import { DeviceAiOffNote } from '../../ui/DeviceAiOffNote/DeviceAiOffNote';
 import { List } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -155,21 +155,6 @@ type ViewProps = {
   /** Opens «Just kcal» (OCT-592 §1). */
   onQuick?: () => void;
 };
-
-const DESKTOP = '(min-width: 1024px)';
-const desktopQuery = () =>
-  typeof matchMedia === 'function' ? matchMedia(DESKTOP) : null;
-/** The desktop layout is on: the same breakpoint as TodayScreen.css. */
-function useDesktop() {
-  return useSyncExternalStore(
-    (change) => {
-      const q = desktopQuery();
-      q?.addEventListener('change', change);
-      return () => q?.removeEventListener('change', change);
-    },
-    () => desktopQuery()?.matches ?? false,
-  );
-}
 
 const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
 

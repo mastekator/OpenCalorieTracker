@@ -28,6 +28,7 @@ import { Button } from '../../ui/Button/Button';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Delayed } from '../../ui/Skeleton/Skeleton';
+import { useDesktop } from '../../styles/breakpoints';
 import { DayPager } from '../diary/DayPager';
 import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
@@ -92,6 +93,17 @@ function ReportBody({
   onSetNorm,
 }: BodyProps) {
   const { t } = useT();
+  const desktop = useDesktop();
+  const numbers = (part: 'all' | 'main' | 'side') => (
+    <ReportNumbers
+      data={data}
+      mode={mode}
+      onOpenDay={onOpenDay}
+      weight={weight}
+      meals={meals}
+      part={part}
+    />
+  );
   return (
     <div className="report__cols">
       <div className="report__col">
@@ -108,14 +120,9 @@ function ReportBody({
           <SeriesList {...data} />
         </section>
         {ai}
+        {desktop && numbers('side')}
       </div>
-      <ReportNumbers
-        data={data}
-        mode={mode}
-        onOpenDay={onOpenDay}
-        weight={weight}
-        meals={meals}
-      />
+      {numbers(desktop ? 'main' : 'all')}
     </div>
   );
 }
@@ -135,6 +142,7 @@ export function ReportDraftView({
   meals,
 }: ViewProps) {
   const { t, locale } = useT();
+  const desktop = useDesktop();
   const [picking, setPicking] = useState(false);
   const mode = reportMode(from, to, today);
   const go = (m: ReportMode, date: string) => {
@@ -147,48 +155,60 @@ export function ReportDraftView({
     month: 'short',
   }).formatRange(utc(from), utc(to));
 
+  // Desktop: the actions sit in the head, on the phone they are pinned at the bottom (OCT-765).
+  const top = desktop && !!data && bar;
+  const head = (
+    <div className="report__head">
+      <Segment
+        label={t('report.mode.label')}
+        options={[
+          { value: 'week', label: t('report.mode.week') },
+          { value: 'month', label: t('report.mode.month') },
+          { value: 'custom', label: t('report.mode.custom') },
+        ]}
+        value={mode}
+        onChange={(m) => go(m, to)}
+      />
+      {mode === 'custom' ? (
+        <button
+          type="button"
+          className="report__range"
+          onClick={() => setPicking(true)}
+        >
+          <span className="report__range-title">
+            {t('report.custom.title')}
+            <ChevronDown aria-hidden="true" />
+          </span>
+          <span className="report__range-sub">{range}</span>
+        </button>
+      ) : (
+        <DayPager
+          mode={mode}
+          date={from}
+          today={today}
+          onChange={(d) => go(mode, d)}
+        />
+      )}
+      {data && (
+        <p className="report__meta">
+          {t('report.meta', {
+            count: data.days.length,
+            n: data.summary.daysWithMeals,
+          })}
+        </p>
+      )}
+    </div>
+  );
   return (
     <div className="report">
-      <div className="report__head">
-        <Segment
-          label={t('report.mode.label')}
-          options={[
-            { value: 'week', label: t('report.mode.week') },
-            { value: 'month', label: t('report.mode.month') },
-            { value: 'custom', label: t('report.mode.custom') },
-          ]}
-          value={mode}
-          onChange={(m) => go(m, to)}
-        />
-        {mode === 'custom' ? (
-          <button
-            type="button"
-            className="report__range"
-            onClick={() => setPicking(true)}
-          >
-            <span className="report__range-title">
-              {t('report.custom.title')}
-              <ChevronDown aria-hidden="true" />
-            </span>
-            <span className="report__range-sub">{range}</span>
-          </button>
-        ) : (
-          <DayPager
-            mode={mode}
-            date={from}
-            today={today}
-            onChange={(d) => go(mode, d)}
-          />
-        )}
-        {data && (
-          <p className="report__meta">
-            {t('report.meta', {
-              count: data.days.length,
-              n: data.summary.daysWithMeals,
-            })}
-          </p>
-        )}
-      </div>
+      {top ? (
+        <div className="report__top">
+          {head}
+          {bar}
+        </div>
+      ) : (
+        head
+      )}
       {data ? (
         <>
           <ReportBody
@@ -201,7 +221,7 @@ export function ReportDraftView({
             onOpenDay={onOpenDay}
             onSetNorm={onSetNorm}
           />
-          {bar}
+          {!top && bar}
         </>
       ) : (
         <Delayed>
@@ -444,6 +464,7 @@ export function ReportSavedView({
   onSetNorm,
 }: SavedProps) {
   const { t, locale } = useT();
+  const desktop = useDesktop();
   const { from, to, data } = report;
   const mode = reportMode(from, to, today);
   const created = new Intl.DateTimeFormat(locale, {
@@ -469,19 +490,22 @@ export function ReportSavedView({
           }
         />
       )}
-      <div className="report__head report__head--saved">
-        <p className="report__kicker">
-          {t('report.created', { date: created })}
-        </p>
-        <h2 className="report__period">
-          {periodTitle(from, to, mode, locale)}
-        </h2>
-        <p className="report__meta">
-          {t('report.meta', {
-            count: data.days.length,
-            n: data.summary.daysWithMeals,
-          })}
-        </p>
+      <div className={desktop && bar ? 'report__top' : undefined}>
+        <div className="report__head report__head--saved">
+          <p className="report__kicker">
+            {t('report.created', { date: created })}
+          </p>
+          <h2 className="report__period">
+            {periodTitle(from, to, mode, locale)}
+          </h2>
+          <p className="report__meta">
+            {t('report.meta', {
+              count: data.days.length,
+              n: data.summary.daysWithMeals,
+            })}
+          </p>
+        </div>
+        {desktop && bar}
       </div>
       <ReportBody
         data={data}
@@ -493,7 +517,7 @@ export function ReportSavedView({
         onOpenDay={onOpenDay}
         onSetNorm={onSetNorm}
       />
-      {bar}
+      {!desktop && bar}
     </div>
   );
 }
