@@ -42,7 +42,6 @@ import {
   useCustomDrinks,
   useRecipes,
   useDb,
-  useAiStatus,
   useDrinkEntries,
   useHasDrinkEntries,
   useNorm,
@@ -92,13 +91,8 @@ import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
 import { nowOn } from '../supplements/format';
 import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
-import {
-  SupplementForm,
-  type SupplementDraft,
-} from '../supplements/SupplementForm';
 import { SupplementsCard } from '../supplements/SupplementsCard';
-import { AddSupplementSheet } from '../supplements/AddSupplementSheet';
-import { useBarcodeWay } from '../supplements/SupplementBarcode';
+import { useAddSupplement } from '../supplements/useAddSupplement';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
@@ -514,11 +508,7 @@ function useSupplementsCard(today: string) {
   const lastTap = useRef({ id: 0, at: 0 });
   // 1.4: the supplement whose doses are open; kept while the sheet closes.
   const [day, setDay] = useState<{ id: number; open: boolean } | null>(null);
-  const [editing, setEditing] = useState<Supplement | 'new' | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<SupplementDraft>();
-  const ai = useAiStatus(adding);
-  const barcodeWay = useBarcodeWay(adding);
+  const { add, edit, sheets } = useAddSupplement();
   const [, navigate] = useLocation();
   if (!settings?.supplementsEnabled || !data) return null;
   const mark = async (s: Supplement) => {
@@ -553,18 +543,7 @@ function useSupplementsCard(today: string) {
         onMark={mark}
         onOpenDay={(s) => setDay({ id: s.id, open: true })}
         onList={() => navigate(SUPPLEMENTS_PATH)}
-        onAdd={() => setAdding(true)}
-      />
-      <AddSupplementSheet
-        open={adding}
-        {...barcodeWay}
-        onClose={() => setAdding(false)}
-        photo={ai.status?.recognition === 'ready'}
-        onManual={(d) => {
-          setAdding(false);
-          setDraft(d);
-          setEditing('new');
-        }}
+        onAdd={add}
       />
       {open && (
         <SupplementDaySheet
@@ -577,18 +556,11 @@ function useSupplementsCard(today: string) {
           onMark={() => void mark(open)}
           onEdit={() => {
             setDay({ ...day, open: false });
-            setEditing(open);
+            edit(open);
           }}
         />
       )}
-      {editing && (
-        <SupplementForm
-          supplement={editing === 'new' ? undefined : editing}
-          draft={editing === 'new' ? draft : undefined}
-          photo={ai.status?.recognition === 'ready'}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {sheets}
     </>
   );
 }
