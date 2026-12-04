@@ -267,7 +267,12 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Look up barcode 4006381333931' }),
     );
-    await waitFor(() => expect(lookup).toHaveBeenCalledWith('4006381333931'));
+    await waitFor(() =>
+      expect(lookup).toHaveBeenCalledWith(
+        '4006381333931',
+        expect.any(AbortSignal),
+      ),
+    );
     expect((screen.getByLabelText('Barcode') as HTMLInputElement).value).toBe(
       '4006381333931',
     );

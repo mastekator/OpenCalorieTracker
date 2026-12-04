@@ -61,7 +61,7 @@ export function AddSupplementSheet({
   // D.2: while «Add» is open, a dropped or pasted image is a label photo, not a meal photo
   // (the capture phase runs before the window-wide meal handlers).
   useEffect(() => {
-    if (!open || flow || !zone) return;
+    if (!open || flow || barcode || !zone) return;
     const stop = (event: DragEvent) => {
       if (!hasFiles(event)) return;
       event.preventDefault();
@@ -90,7 +90,7 @@ export function AddSupplementSheet({
       window.removeEventListener('drop', drop, true);
       window.removeEventListener('paste', paste, true);
     };
-  }, [open, flow, zone]);
+  }, [open, flow, barcode, zone]);
 
   return (
     <>

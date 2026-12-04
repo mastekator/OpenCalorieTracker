@@ -177,6 +177,32 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     vi.restoreAllMocks();
   });
 
+  it('released off ⠿ (no click): the next Enter on ⠿ opens the menu', async () => {
+    const fetch = serve(undefined, undefined, true);
+    await renderList(active(3));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const n = Number(/S(\d)/.exec(this.textContent ?? '')?.[1] ?? 9);
+        return { top: (n - 1) * 50, height: 50 } as DOMRect;
+      },
+    );
+    const grip = screen.getByRole('button', { name: 'Move S1' });
+    fireEvent.pointerDown(grip, { button: 0, clientY: 25 });
+    fireEvent.pointerMove(window, { clientY: 140 });
+    fireEvent.pointerUp(window);
+    await waitFor(() => expect(orderSent(fetch)).toEqual([{ ids: [2, 3, 1] }]));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Move S1' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    vi.restoreAllMocks();
+    // Enter / Space on a button arrive as a click.
+    fireEvent.click(screen.getByRole('button', { name: 'Move S1' }));
+    await screen.findByRole('button', { name: 'Move up' });
+  });
+
   it('a tap on ⠿ opens «Move up / Move down»; «Move down» sends PUT order', async () => {
     const fetch = serve();
     await renderList(active(3));

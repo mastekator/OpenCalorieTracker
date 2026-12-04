@@ -126,6 +126,57 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
   });
 });
 
+describe('SupplementBarcode late answers (OCT-761)', () => {
+  /** A lookup that answers when the test says so. */
+  const later = () => {
+    let reply!: (r: BarcodeLookup) => void;
+    const lookup = vi.fn<
+      (code: string, signal?: AbortSignal) => Promise<BarcodeLookup>
+    >(() => new Promise((resolve) => (reply = resolve)));
+    return { lookup, reply: (r: BarcodeLookup) => reply(r) };
+  };
+  const found = { product: product(), from: 'off', off: 'found' } as const;
+
+  it('left before the answer: the lookup is aborted, the form stays shut', async () => {
+    const { lookup, reply } = later();
+    const onDone = vi.fn();
+    const { unmount } = render(
+      <I18nProvider>
+        <SupplementBarcode onDone={onDone} lookup={lookup} />
+      </I18nProvider>,
+    );
+    await find();
+    await waitFor(() => expect(lookup).toHaveBeenCalled());
+    unmount();
+    expect(lookup.mock.calls[0]![1]?.aborted).toBe(true);
+    reply(found);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('«Try again», then other digits: the old answer is dropped', async () => {
+    const first = later();
+    const lookup = vi
+      .fn<(code: string) => Promise<BarcodeLookup>>()
+      .mockResolvedValueOnce({ product: null, from: null, off: 'down' });
+    const onDone = vi.fn();
+    render(
+      <I18nProvider>
+        <SupplementBarcode onDone={onDone} lookup={lookup} />
+      </I18nProvider>,
+    );
+    await find();
+    lookup.mockImplementationOnce(first.lookup);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    fireEvent.change(screen.getByLabelText('Barcode'), {
+      target: { value: '4006381333932' },
+    });
+    first.reply(found);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
 describe('AddSupplementSheet barcode row (OCT-144 2.2, 3.6)', () => {
   const renderSheet = (barcode?: 'on' | 'ask') => {
     const onBarcodeConsent = vi.fn();
