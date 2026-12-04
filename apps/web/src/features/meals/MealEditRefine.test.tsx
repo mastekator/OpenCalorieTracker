@@ -552,6 +552,7 @@ describe('Save with unsent text in «Refine» (OCT-776)', () => {
     expect(button('Save')!.className).toContain('tonal');
     fireEvent.click(button('Save')!);
     expect(within(dialog()!).getByText('Refine first?')).toBeTruthy();
+    expect(within(dialog()!).getByText('there is chicken')).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
     await act(async () =>
       fireEvent.click(

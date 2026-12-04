@@ -1947,6 +1947,7 @@ export function MealEditScreen({
         open={unsent}
         tone="primary"
         stack
+        quote={refineText.trim()}
         {...(refineWaits
           ? {
               title: t('edit.refine.unsent.blocked_title'),
@@ -1971,6 +1972,7 @@ export function MealEditScreen({
                 sendText();
               },
               secondaryLabel: t('edit.refine.unsent.save'),
+              secondaryVariant: 'tonal' as const,
               onSecondary: () => {
                 setUnsent(false);
                 void save();

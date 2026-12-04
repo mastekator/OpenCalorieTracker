@@ -819,6 +819,7 @@ export const EdibleQuestionRussianDark: Story = {
 
 /** Save with text still in «Refine»: Save turns tonal and asks first (OCT-776). */
 const unsentRefine: Story = {
+  args: refineReady,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     fireEvent.change(
