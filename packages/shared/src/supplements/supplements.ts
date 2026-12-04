@@ -155,6 +155,19 @@ const SERVING_UNITS: Record<string, SupplementUnit> = {
   iu: 'iu',
   ме: 'iu',
   ml: 'ml',
+  г: 'g',
+  мг: 'mg',
+  мкг: 'mcg',
+  мл: 'ml',
+  // no bare «кап»: capsule or drop is unclear
+  капсула: 'capsule',
+  капсулы: 'capsule',
+  капсул: 'capsule',
+  капс: 'capsule',
+  таблетка: 'tablet',
+  таблетки: 'tablet',
+  таблеток: 'tablet',
+  таб: 'tablet',
 };
 
 /** A unit word ("softgel", "IU", "µg") → a dose unit; null if not one. */
@@ -173,10 +186,16 @@ export interface SupplementLabel {
 export const parseServing = (
   text: string,
 ): { amount: number; unit: SupplementUnit } | null => {
-  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([^\s\d.,()]+)/u.exec(text);
+  // "1,000" — a comma before exactly 3 digits groups thousands; otherwise it is decimal ("1,5")
+  const m =
+    /^\s*(?:(\d{1,3}(?:,\d{3})+)(?![\d.,])|(\d+(?:[.,]\d+)?))\s*([^\s\d.,()]+)/u.exec(
+      text,
+    );
   if (!m) return null;
-  const amount = Number(m[1]!.replace(',', '.'));
-  const unit = unitOf(m[2]!);
+  const amount = Number(
+    m[1] ? m[1].replaceAll(',', '') : m[2]!.replace(',', '.'),
+  );
+  const unit = unitOf(m[3]!);
   if (!unit || !(amount > 0) || amount > SUPPLEMENT_DOSE_MAX) return null;
   return { amount, unit };
 };

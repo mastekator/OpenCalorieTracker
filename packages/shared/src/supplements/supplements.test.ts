@@ -116,6 +116,13 @@ describe('parseServing', () => {
     ['1 scoop', { amount: 1, unit: 'scoop' }],
     ['5 ml', { amount: 5, unit: 'ml' }],
     ['1000 МЕ', { amount: 1000, unit: 'iu' }],
+    ['1,000 IU', { amount: 1000, unit: 'iu' }],
+    ['1,5 g', { amount: 1.5, unit: 'g' }],
+    ['1.5 g', { amount: 1.5, unit: 'g' }],
+    ['500 мг', { amount: 500, unit: 'mg' }],
+    ['1 капсула', { amount: 1, unit: 'capsule' }],
+    ['2 таб.', { amount: 2, unit: 'tablet' }],
+    ['2 таблетки', { amount: 2, unit: 'tablet' }],
   ])('%s', (text, expected) => {
     expect(parseServing(text)).toEqual(expected);
   });
