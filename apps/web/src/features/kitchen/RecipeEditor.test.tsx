@@ -367,7 +367,12 @@ describe('RecipeEditor', () => {
       const field = await screen.findByLabelText('Barcode');
       fireEvent.change(field, { target: { value: COOKIES.code } });
       fireEvent.keyDown(field, { key: 'Enter' });
-      await waitFor(() => expect(lookup).toHaveBeenCalledWith(COOKIES.code));
+      await waitFor(() =>
+        expect(lookup).toHaveBeenCalledWith(
+          COOKIES.code,
+          expect.any(AbortSignal),
+        ),
+      );
       return out;
     };
     const share = () =>

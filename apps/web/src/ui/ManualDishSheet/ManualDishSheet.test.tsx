@@ -235,7 +235,10 @@ describe('ManualDishSheet: barcode (OCT-313 §3)', () => {
     type(/^Calories ·/, '500');
     find('4006381-333931');
     await screen.findByText('Found in Open Food Facts — check the amount.');
-    expect(lookup).toHaveBeenCalledWith('4006381333931');
+    expect(lookup).toHaveBeenCalledWith(
+      '4006381333931',
+      expect.any(AbortSignal),
+    );
     expect(screen.getByRole('radiogroup', { name: 'Count by' })).toBeTruthy();
     expect(screen.queryByLabelText(/^Calories ·/)).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Per serving' })).toBeNull();

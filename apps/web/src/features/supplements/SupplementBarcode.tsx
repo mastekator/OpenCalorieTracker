@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CloudOff, SearchX } from 'lucide-react';
 import {
   barcodeLookupSchema,
@@ -20,9 +20,12 @@ import type { SupplementDraft } from './SupplementForm';
  * GET /api/barcodes/:code, only the number leaves (AC-3.8). Not `lookupProduct`: that keeps
  * the product on the device, and a supplement would turn up in the food search.
  */
-export async function lookupSupplement(code: string): Promise<BarcodeResult> {
+export async function lookupSupplement(
+  code: string,
+  signal?: AbortSignal,
+): Promise<BarcodeResult> {
   try {
-    return await api(`/api/barcodes/${code}`, barcodeLookupSchema);
+    return await api(`/api/barcodes/${code}`, barcodeLookupSchema, { signal });
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     return {
@@ -85,7 +88,7 @@ type Props = {
   onDone: (draft?: SupplementDraft) => void;
   /** «By photo» after a miss; only with AI. */
   onPhoto?: () => void;
-  lookup?: (code: string) => Promise<BarcodeResult>;
+  lookup?: (code: string, signal?: AbortSignal) => Promise<BarcodeResult>;
 };
 
 /** OCT-144 3.4–3.6 and D.2: barcode digits → the form; a miss offers the other ways. */
@@ -98,6 +101,10 @@ export function SupplementBarcode({
   const [value, setValue] = useState('');
   const [miss, setMiss] = useState<BarcodeResult>();
   const [retrying, setRetrying] = useState(false);
+  // The code in the field now; '' once this screen is gone.
+  const current = useRef('');
+  current.current = normalizeGtin(value) ?? '';
+  useEffect(() => () => void (current.current = ''), []);
 
   const answer = (r: BarcodeResult) => {
     if (r.product) onDone(productDraft(r.product));
@@ -107,8 +114,10 @@ export function SupplementBarcode({
     const code = normalizeGtin(value);
     if (!code) return;
     setRetrying(true);
-    answer(await lookup(code).catch(() => miss!));
+    const r = await lookup(code).catch(() => miss!);
     setRetrying(false);
+    // Digits changed or the screen closed meanwhile: the answer is stale.
+    if (current.current === code) answer(r);
   };
 
   const down = miss?.off === 'down' || miss?.off === 'offline';

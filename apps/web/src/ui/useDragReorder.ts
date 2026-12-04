@@ -49,6 +49,8 @@ export function useDragReorder({ index, onMove, onTap, onEnd }: Options) {
     };
     const end = () => {
       dragged.current = moved;
+      // Only the click that ends this drag is swallowed; a release off the handle sends none.
+      if (moved) setTimeout(() => (dragged.current = false), 0);
       setDragging(false);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
