@@ -134,6 +134,7 @@ import { PortionSheet } from '../../ui/PortionSheet/PortionSheet';
 import { QuickKcalSheet } from '../../ui/QuickKcalSheet/QuickKcalSheet';
 import { RecipeHint } from '../../ui/RecipeHint/RecipeHint';
 import { RefineBar } from '../../ui/RefineBar/RefineBar';
+import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
@@ -492,6 +493,8 @@ export function MealEditScreen({
   // «Refine» / «Recognize again» (ADR-0020 §9); «Undo» brings back the list and `recalced`.
   const refine = useRefine<{ rows: Row[]; recalced: boolean }>();
   const [refineText, setRefineText] = useState('');
+  /** Save was pressed with text still in Refine (OCT-776). */
+  const [unsent, setUnsent] = useState(false);
   // The last step's marks, «Removed» and kcal shift; gone with the next edit (OCT-234 C.2).
   // `answered`: the step was an answer chip, not a request (OCT-234 H.2).
   const [applied, setApplied] = useState<
@@ -1140,8 +1143,14 @@ export function MealEditScreen({
     el.focus();
   }, [rows]);
 
-  const keys = useRef({ save, onClose });
-  keys.current = { save, onClose };
+  // Save from the button or ⌘/Ctrl+Enter must not drop unsent Refine text (OCT-776);
+  // the leave guard's Save keeps calling save() directly.
+  function trySave() {
+    if (canRefine && !working && refineText.trim()) setUnsent(true);
+    else void save();
+  }
+  const keys = useRef({ save: trySave, onClose });
+  keys.current = { save: trySave, onClose };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -1260,6 +1269,20 @@ export function MealEditScreen({
           refineError === 'too_many_attempts'
         ? t('edit.refine.err.quota.title')
         : undefined;
+  const sendText = () =>
+    void sendRefine({
+      mode: 'refine',
+      ...(vision && serverPhoto && { photoId: serverPhoto }),
+      text: refineText.trim(),
+      dishes: toRequest(rows),
+    });
+  // Refine can't run now: Save stays primary and the dialog says why (OCT-776 1.4).
+  const refineWaits = !online || refine.limitReached;
+  const unsentText = canRefine && !working && !!refineText.trim();
+  const closeUnsent = () => {
+    setUnsent(false);
+    setFocusOn({ selector: '.refine__input' });
+  };
   const again = () =>
     void sendRefine({
       mode: 'again',
@@ -1832,14 +1855,7 @@ export function MealEditScreen({
                 if (refineError) refine.cancel();
               }}
               textOnly={!serverPhoto}
-              onRefine={() =>
-                void sendRefine({
-                  mode: 'refine',
-                  ...(vision && serverPhoto && { photoId: serverPhoto }),
-                  text: refineText.trim(),
-                  dishes: toRequest(rows),
-                })
-              }
+              onRefine={sendText}
               onAgain={canAgain ? again : undefined}
               busy={
                 working ? (refine.state.status as 'busy' | 'slow') : undefined
@@ -1903,7 +1919,8 @@ export function MealEditScreen({
               </Button>
             ) : (
               <Button
-                onClick={() => void save()}
+                variant={unsentText && !refineWaits ? 'tonal' : undefined}
+                onClick={trySave}
                 disabled={!valid || locked}
                 loading={busy || (!!meal && uploading)}
               >
@@ -1926,6 +1943,41 @@ export function MealEditScreen({
           </div>
         </footer>
       </div>
+      <ConfirmDialog
+        open={unsent}
+        tone="primary"
+        stack
+        {...(refineWaits
+          ? {
+              title: t('edit.refine.unsent.blocked_title'),
+              body: t(
+                online
+                  ? 'edit.refine.unsent.limit'
+                  : 'edit.refine.unsent.offline',
+              ),
+              confirmLabel: t('edit.refine.unsent.save_as_is'),
+              onConfirm: () => {
+                setUnsent(false);
+                void save();
+              },
+            }
+          : {
+              title: t('edit.refine.unsent.title'),
+              body: t('edit.refine.unsent.body'),
+              // Only sends: the person sees the result before saving.
+              confirmLabel: t('edit.refine.refine'),
+              onConfirm: () => {
+                setUnsent(false);
+                sendText();
+              },
+              secondaryLabel: t('edit.refine.unsent.save'),
+              onSecondary: () => {
+                setUnsent(false);
+                void save();
+              },
+            })}
+        onCancel={closeUnsent}
+      />
       <input
         ref={photoInput}
         type="file"

@@ -816,3 +816,17 @@ export const EdibleQuestionRussianDark: Story = {
   args: edibleRu,
   globals: { locale: 'ru', ...dark },
 };
+
+/** Save with text still in «Refine»: Save turns tonal and asks first (OCT-776). */
+const unsentRefine: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    fireEvent.change(
+      await c.findByRole('textbox', { name: 'What should I fix?' }),
+      { target: { value: 'there is chicken' } },
+    );
+    fireEvent.click(c.getByRole('button', { name: 'Save' }));
+  },
+};
+export const UnsentRefine: Story = unsentRefine;
+export const UnsentRefineDark: Story = { ...unsentRefine, globals: dark };

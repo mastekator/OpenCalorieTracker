@@ -2551,6 +2551,17 @@ export const en = {
         'What did you eat or what should I fix? E.g. “60 g oatmeal with a banana”',
       left: '{n} left',
       refine: 'Refine',
+      unsent: {
+        title: 'Refine first?',
+        body: 'If you save now, the list stays as it is and the text is dropped.',
+        save: 'Save without it',
+        blocked_title: 'Refinement not sent',
+        offline:
+          'You’re offline, so the AI can’t get it. The entry is saved as it is and the text is dropped.',
+        limit:
+          'The refinement limit is reached. The entry is saved as it is and the text is dropped.',
+        save_as_is: 'Save as is',
+      },
       again: 'Recognize again',
       busy: 'Refining…',
       busy_again: 'Recognizing again…',
