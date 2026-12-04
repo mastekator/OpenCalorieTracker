@@ -97,6 +97,19 @@ describe('sanitizeMayContain (ADR-0049 §2)', () => {
     ).toBe(true);
   });
 
+  it('takes custom pieces only from a word start and 3+ chars long', () => {
+    const diet: Diet = { ...NO_DIET, custom: 'Аллергия на арахис' };
+    expect(sanitizeMayContain(['на', 'а', 'ри', 'хис'], diet)).toBeUndefined();
+    expect(sanitizeMayContain(['Арахис'], diet)).toEqual({
+      items: ['Арахис'],
+      allergy: true,
+    });
+    expect(
+      sanitizeMayContain(['гриб'], { ...NO_DIET, custom: 'грибы' }),
+    ).toEqual({ items: ['гриб'], allergy: false });
+    expect(sanitizeMayContain(['meat'], vegan)?.items).toEqual(['meat']);
+  });
+
   it('gives undefined for a wrong type or nothing left', () => {
     expect(sanitizeMayContain(null, vegan)).toBeUndefined();
     expect(sanitizeMayContain('dairy', vegan)).toBeUndefined();
