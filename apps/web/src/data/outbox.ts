@@ -658,13 +658,14 @@ export const createDose = (db: Db, input: Omit<DoseInput, 'clientId'>) =>
   local(db, async (tx) => {
     const s = await tx.objectStore('supplements').get(input.supplementId);
     if (!s) throw new Error(`unknown supplement ${input.supplementId}`);
-    const body = { ...input, clientId: crypto.randomUUID() };
-    await tx.objectStore('supplementDoses').put({
-      ...body,
+    // The server keeps this dose, even if the supplement changes before the send.
+    const body = {
+      ...input,
+      clientId: crypto.randomUUID(),
       doseAmount: s.doseAmount,
       doseUnit: s.doseUnit,
-      deleted: false,
-    });
+    };
+    await tx.objectStore('supplementDoses').put({ ...body, deleted: false });
     await tx
       .objectStore('outbox')
       .add({ kind: 'createDose', clientId: `dose:${body.clientId}`, body });

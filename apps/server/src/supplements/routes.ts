@@ -187,9 +187,13 @@ export function supplementRoutes({ db }: AppDeps) {
             let { position, active_from, stopped_on } = row;
             if (stopped === true && stopped_on === null) stopped_on = date;
             // Taken again: from today, at the end of the active list (ADR-0025 §1).
+            // Stopped today by mistake: just undo the stop, the history and place stay.
             if (stopped === false && stopped_on !== null) {
-              position = nextPosition(userId);
-              active_from = date;
+              const end = nextPosition(userId); // checks the limit either way
+              if (stopped_on !== date) {
+                position = end;
+                active_from = date;
+              }
               stopped_on = null;
             }
             db.prepare(
@@ -253,8 +257,9 @@ export function supplementRoutes({ db }: AppDeps) {
                 input.clientId,
                 input.date,
                 Date.parse(input.takenAt),
-                s.dose_amount,
-                s.dose_unit,
+                // The dose at the mark time; old queued marks without it get the current one.
+                'doseAmount' in input ? input.doseAmount : s.dose_amount,
+                'doseUnit' in input ? input.doseUnit : s.dose_unit,
                 bumpRev(db, userId),
               ),
           )();

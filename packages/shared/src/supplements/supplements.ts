@@ -66,13 +66,26 @@ export const supplementOrderSchema = z.strictObject({
   ids: z.array(z.number().int().positive()).max(SUPPLEMENTS_LIMIT),
 });
 
-/** `POST /api/supplement-doses` body: one "taken" mark. */
-export const doseInputSchema = z.strictObject({
-  clientId: z.uuid(),
-  supplementId: z.number().int().positive(),
-  date: z.iso.date(),
-  takenAt: z.iso.datetime({ offset: true }),
-});
+/**
+ * `POST /api/supplement-doses` body: one "taken" mark. The dose is the supplement's at the
+ * mark time; without it (older clients) the server takes the current one.
+ */
+export const doseInputSchema = z
+  .strictObject({
+    clientId: z.uuid(),
+    supplementId: z.number().int().positive(),
+    date: z.iso.date(),
+    takenAt: z.iso.datetime({ offset: true }),
+    doseAmount: supplementFields.doseAmount.optional(),
+    doseUnit: supplementFields.doseUnit.optional(),
+  })
+  .refine(
+    (d) =>
+      'doseAmount' in d === 'doseUnit' in d &&
+      (!('doseAmount' in d) ||
+        dosePaired({ doseAmount: d.doseAmount!, doseUnit: d.doseUnit! })),
+    pairedError,
+  );
 export type DoseInput = z.infer<typeof doseInputSchema>;
 
 /** A supplement as the server returns it. */

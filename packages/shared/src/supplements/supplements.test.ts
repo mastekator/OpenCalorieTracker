@@ -167,6 +167,24 @@ describe('schemas', () => {
     expect(ok({ extra: 1 })).toBe(false);
   });
 
+  it('takes a dose with a mark: both or neither, paired', () => {
+    const d = dose(1, '2026-12-03');
+    const ok = (fields: object) =>
+      doseInputSchema.safeParse({
+        clientId: d.clientId,
+        supplementId: 1,
+        date: d.date,
+        takenAt: d.takenAt,
+        ...fields,
+      }).success;
+    expect(ok({})).toBe(true);
+    expect(ok({ doseAmount: 2, doseUnit: 'mg' })).toBe(true);
+    expect(ok({ doseAmount: null, doseUnit: null })).toBe(true);
+    expect(ok({ doseAmount: 2 })).toBe(false);
+    expect(ok({ doseUnit: null })).toBe(false);
+    expect(ok({ doseAmount: 2, doseUnit: null })).toBe(false);
+  });
+
   it('checks a dose mark', () => {
     const d = dose(1, '2026-12-03');
     expect(

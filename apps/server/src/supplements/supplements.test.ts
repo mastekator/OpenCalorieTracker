@@ -178,6 +178,28 @@ describe('supplements (ADR-0025 §3)', () => {
     });
   });
 
+  it('undoing a stop the same day keeps the start and the place', async () => {
+    const t = await setup();
+    const a = await t.add({ date: addDays(TODAY, -30) });
+    await t.add({ name: 'Other' });
+    await t.call('PATCH', `/supplements/${a.id}`, {
+      stopped: true,
+      date: TODAY,
+    });
+    expect(
+      (
+        await t.call('PATCH', `/supplements/${a.id}`, {
+          stopped: false,
+          date: TODAY,
+        })
+      ).body,
+    ).toMatchObject({
+      stoppedOn: null,
+      activeFrom: addDays(TODAY, -30),
+      position: a.position,
+    });
+  });
+
   it('orders the active ones only, all of them', async () => {
     const t = await setup();
     const [a, b, c] = [await t.add(), await t.add(), await t.add()];
@@ -263,6 +285,36 @@ describe('supplement doses (ADR-0025 §3)', () => {
     const replay = await t.take(a.id, clientId);
     expect(replay).toEqual({ status: 200, body: first.body });
     expect((await t.sync()).supplementDoses).toEqual([first.body]);
+  });
+
+  it('keeps the dose the client sent, falls back to the current one without it', async () => {
+    const t = await setup();
+    const a = await t.add();
+    await t.call('PATCH', `/supplements/${a.id}`, {
+      doseAmount: 1000,
+      date: TODAY,
+    });
+    const mark = (dose: object) =>
+      t.call('POST', '/supplement-doses', {
+        clientId: randomUUID(),
+        supplementId: a.id,
+        date: TODAY,
+        takenAt: '2026-12-03T08:00:00.000Z',
+        ...dose,
+      });
+    // Marked offline at 2000 IU, sent after the change to 1000.
+    expect(
+      (await mark({ doseAmount: 2000, doseUnit: 'iu' })).body,
+    ).toMatchObject({ doseAmount: 2000, doseUnit: 'iu' });
+    expect(
+      (await mark({ doseAmount: null, doseUnit: null })).body,
+    ).toMatchObject({ doseAmount: null, doseUnit: null });
+    expect((await mark({})).body).toMatchObject({
+      doseAmount: 1000,
+      doseUnit: 'iu',
+    });
+    expect((await mark({ doseAmount: 5 })).status).toBe(400);
+    expect((await mark({ doseAmount: 5, doseUnit: null })).status).toBe(400);
   });
 
   it('takes marks for a stopped supplement, refuses a missing one and a future day', async () => {
