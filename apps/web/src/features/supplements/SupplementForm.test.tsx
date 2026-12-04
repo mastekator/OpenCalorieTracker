@@ -18,6 +18,23 @@ import {
   type SupplementDraft,
 } from './SupplementForm';
 
+// Set by a test: the label photo flow answers this draft at once.
+const photoFlow = vi.hoisted(() => ({ answer: undefined as unknown }));
+vi.mock('./SupplementPhotoFlow', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./SupplementPhotoFlow')>();
+  return {
+    ...real,
+    SupplementPhotoFlow: (p: Parameters<typeof real.SupplementPhotoFlow>[0]) =>
+      photoFlow.answer ? (
+        <button onClick={() => p.onDone(photoFlow.answer as SupplementDraft)}>
+          photo done
+        </button>
+      ) : (
+        <real.SupplementPhotoFlow {...p} />
+      ),
+  };
+});
+
 const USER = { id: 7 } as MeResponse;
 
 const supp = (id: number, p: Partial<Supplement> = {}): Supplement => ({
@@ -105,6 +122,7 @@ const save = async () =>
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(async () => {
+  photoFlow.answer = undefined;
   cleanup();
   vi.unstubAllGlobals();
   delete (navigator as { onLine?: boolean }).onLine;
@@ -339,5 +357,29 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
     await renderForm(undefined, [], { mode: 'error', error: 'ai_unavailable' });
     await screen.findByText('The AI provider is unavailable. Try later');
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('');
+  });
+
+  it('a label photo from the form fails: the reason shows, the fields stay', async () => {
+    serve();
+    photoFlow.answer = { mode: 'error', error: 'ai_unavailable' };
+    await renderForm(
+      undefined,
+      [],
+      {
+        mode: 'barcode',
+        name: 'Solgar Omega-3',
+        doseAmount: null,
+        doseUnit: null,
+      },
+      true,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dose from a label photo' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'photo done' }));
+    await screen.findByText('The AI provider is unavailable. Try later');
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
+      'Solgar Omega-3',
+    );
   });
 });

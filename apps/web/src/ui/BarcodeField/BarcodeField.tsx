@@ -39,7 +39,7 @@ type Props = {
   /** Error from the form (on «Add»); a «Find» with a wrong code shows it too. */
   error?: string;
   /** Own products → cache → Open Food Facts; offline, this device only. */
-  lookup: (code: string) => Promise<BarcodeResult>;
+  lookup: (code: string, signal?: AbortSignal) => Promise<BarcodeResult>;
   /** A lookup answered; `product` null: not found. */
   onResult: (result: BarcodeResult) => void;
   /** Look the code up once on mount, e.g. digits typed in the name search (OCT-587 3.4). */
@@ -67,6 +67,7 @@ export function BarcodeField({
   // Shown while the field still holds the code it answers.
   const [answer, setAnswer] = useState<{ code: string; r: BarcodeResult }>();
   const asked = useRef('');
+  const pending = useRef<AbortController>(undefined);
   const code = normalizeGtin(value);
   const result =
     !quiet && answer && answer.code === code ? answer.r : undefined;
@@ -76,9 +77,11 @@ export function BarcodeField({
     if (!code) return setWrong(true);
     asked.current = code;
     setSearching(true);
+    pending.current?.abort();
+    pending.current = new AbortController();
     let r: BarcodeResult;
     try {
-      r = await lookup(code);
+      r = await lookup(code, pending.current.signal);
     } catch {
       r = { product: null, from: null, off: 'down' };
     }
@@ -91,6 +94,11 @@ export function BarcodeField({
 
   useEffect(() => {
     if (autoFind) void find();
+    // Left the screen: a late answer must not open anything.
+    return () => {
+      asked.current = '';
+      pending.current?.abort();
+    };
     // Once: a later code is looked up by «Find».
   }, []);
 

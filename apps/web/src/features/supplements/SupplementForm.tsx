@@ -113,6 +113,8 @@ export function SupplementForm({
   const [limit, setLimit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reading, setReading] = useState(false);
+  // Why the last label photo from this form failed (4.8).
+  const [photoError, setPhotoError] = useState<ClientErrorCode>();
   const refs = useRef<Record<string, HTMLElement | null>>({});
 
   const dose = amount.trim() ? parseDecimal(amount.trim()) : null;
@@ -176,6 +178,7 @@ export function SupplementForm({
   /** A label photo fills only what is still empty (E-3.4). */
   const fromPhoto = (d?: SupplementDraft) => {
     setReading(false);
+    setPhotoError(d?.mode === 'error' ? d.error : undefined);
     if (!d || d.mode === 'error') return;
     const f = fillEmpty({ name, amount: null, unit: null }, d);
     setName(f.name);
@@ -184,6 +187,8 @@ export function SupplementForm({
     setUnit(f.unit ?? '');
     setGuess({ name: false, dose: d.mode === 'guess' && f.amount !== null });
   };
+  const errorCode =
+    photoError ?? (draft?.mode === 'error' ? draft.error : undefined);
   const doseHint = guess.dose
     ? t('supp.dose_guess')
     : noDose
@@ -226,8 +231,8 @@ export function SupplementForm({
           {draft?.mode === 'guess' && (
             <Banner tone="warning">{t('supp.not_from_label')}</Banner>
           )}
-          {draft?.mode === 'error' && (
-            <Banner tone="danger">{t(`errors.${draft.error}`)}</Banner>
+          {errorCode && (
+            <Banner tone="danger">{t(`errors.${errorCode}`)}</Banner>
           )}
           <div className={guess.name ? 'supp-form__guess' : undefined}>
             <Field

@@ -44,6 +44,8 @@ export function SupplementsList() {
   // The order being dragged or saved; fresh data from the server replaces it.
   const [order, setOrder] = useState<number[] | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
+  // One order save at a time: a later one must not land before an earlier failure.
+  const [saving, setSaving] = useState(false);
   useEffect(() => setOrder(null), [list]);
   if (!list) return null;
   const listed = list.filter((s) => s.stoppedOn === null);
@@ -58,6 +60,7 @@ export function SupplementsList() {
   };
   const save = async (next: number[]) => {
     setFailed(false);
+    setSaving(true);
     try {
       await orderSupplements(db, next);
     } catch {
@@ -65,6 +68,8 @@ export function SupplementsList() {
       await pull(db).catch(() => {});
       setOrder(null);
       setFailed(true);
+    } finally {
+      setSaving(false);
     }
   };
   const menuAt = active.findIndex((s) => s.id === menu);
@@ -110,7 +115,7 @@ export function SupplementsList() {
               .filter(Boolean)
               .join(' · ')}
             // One supplement has nowhere to go; offline the list is read-only (2.6).
-            handle={active.length > 1 ? online : undefined}
+            handle={active.length > 1 ? online && !saving : undefined}
             onMove={(to) => move(i, to)}
             onEnd={() => void save(active.map((a) => a.id))}
             onMenu={() => setMenu(s.id)}
@@ -185,7 +190,10 @@ export function SupplementsList() {
               <Button
                 key={label}
                 variant="plain"
-                disabled={dir < 0 ? menuAt <= 0 : menuAt >= active.length - 1}
+                disabled={
+                  saving ||
+                  (dir < 0 ? menuAt <= 0 : menuAt >= active.length - 1)
+                }
                 onClick={() => {
                   setMenu(null);
                   void save(move(menuAt, menuAt + dir));
