@@ -3,7 +3,6 @@ import { GripVertical, Info, Plus, WifiOff } from 'lucide-react';
 import { SUPPLEMENTS_LIMIT, type Supplement } from '@oct/shared';
 import {
   orderSupplements,
-  useAiStatus,
   saveSupplement,
   useDb,
   useSupplementList,
@@ -17,11 +16,9 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDragReorder } from '../../ui/useDragReorder';
 import { localToday } from '../diary/useToday';
-import { AddSupplementSheet } from './AddSupplementSheet';
 import { stopDate, useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
-import { useBarcodeWay } from './SupplementBarcode';
-import { SupplementForm, type SupplementDraft } from './SupplementForm';
+import { useAddSupplement } from './useAddSupplement';
 import './SupplementsList.css';
 
 export const SUPPLEMENTS_PATH = '/supplements';
@@ -33,11 +30,7 @@ export function SupplementsList() {
   const online = useOnline();
   const list = useSupplementList();
   const doseText = useDoseText();
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState<Supplement | 'new' | null>(null);
-  const [draft, setDraft] = useState<SupplementDraft>();
-  const ai = useAiStatus(adding);
-  const barcodeWay = useBarcodeWay(adding);
+  const { add, edit, sheets } = useAddSupplement();
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -119,7 +112,7 @@ export function SupplementsList() {
             onMove={(to) => move(i, to)}
             onEnd={() => void save(active.map((a) => a.id))}
             onMenu={() => setMenu(s.id)}
-            onOpen={() => setForm(s)}
+            onOpen={() => edit(s)}
           />
         ))}
         <ListRow
@@ -127,7 +120,7 @@ export function SupplementsList() {
           disabled={!online}
           icon={<Plus aria-hidden="true" />}
           // No handler offline: the row is inert, not just greyed (2.6).
-          onClick={online ? () => setAdding(true) : undefined}
+          onClick={online ? add : undefined}
         >
           {t('supp.add_title')}
         </ListRow>
@@ -210,25 +203,7 @@ export function SupplementsList() {
       >
         {null}
       </Sheet>
-      <AddSupplementSheet
-        open={adding}
-        {...barcodeWay}
-        onClose={() => setAdding(false)}
-        photo={ai.status?.recognition === 'ready'}
-        onManual={(d) => {
-          setAdding(false);
-          setDraft(d);
-          setForm('new');
-        }}
-      />
-      {form && (
-        <SupplementForm
-          supplement={form === 'new' ? undefined : form}
-          draft={form === 'new' ? draft : undefined}
-          photo={ai.status?.recognition === 'ready'}
-          onClose={() => setForm(null)}
-        />
-      )}
+      {sheets}
     </div>
   );
 }
