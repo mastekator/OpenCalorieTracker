@@ -12,14 +12,13 @@ import { pull } from '../../data/sync';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
-import { formatDate } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDragReorder } from '../../ui/useDragReorder';
 import { localToday } from '../diary/useToday';
 import { AddSupplementSheet } from './AddSupplementSheet';
-import { useDoseText } from './format';
+import { stopDate, useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
 import { useBarcodeWay } from './SupplementBarcode';
 import { SupplementForm, type SupplementDraft } from './SupplementForm';
@@ -137,14 +136,16 @@ export function SupplementsList() {
             {stopped.map((s) => (
               <ListRow
                 key={s.id}
-                description={[
-                  doseText(s),
-                  t('supp.stopped_until', {
-                    date: formatDate(s.stoppedOn!, locale),
-                  }),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                description={
+                  <>
+                    {doseText(s) && `${doseText(s)} · `}
+                    <span className="supp-list__until">
+                      {t('supp.stopped_until', {
+                        date: stopDate(s.stoppedOn!, locale),
+                      })}
+                    </span>
+                  </>
+                }
                 action={
                   <span className="supp-list__resume">
                     <Button

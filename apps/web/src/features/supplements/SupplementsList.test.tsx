@@ -81,7 +81,7 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     await renderList([...active(2), ZINC]);
     expect(screen.getByText('Taking · 2')).toBeTruthy();
     expect(screen.getByText('Not taking')).toBeTruthy();
-    expect(screen.getByText(/until /).textContent).toMatch(/Nov 20, 2026/);
+    expect(screen.getByText(/until /).textContent).toMatch(/until Nov 20/);
     expect(screen.getByText(/Not medical advice/)).toBeTruthy();
     expect(screen.getByText(/Drag ⠿/)).toBeTruthy();
   });
