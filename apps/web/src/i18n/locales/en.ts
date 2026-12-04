@@ -3182,10 +3182,16 @@ export const en = {
       kicker: 'Period report',
       title_line: 'Period report: {period}',
       norm: 'target {n}\u00a0kcal',
-      avg: 'Daily average',
+      avg: 'Daily avg, kcal',
+      total: {
+        week: 'This week, kcal',
+        month: 'This month, kcal',
+        custom: 'This period, kcal',
+      },
       macros: 'P / F / C, g',
       of: '{x} of {y}',
-      kcal_line: '{avg}\u00a0kcal a day on average · {period} {total}',
+      kcal_line:
+        '{avg}\u00a0kcal a day on average · {period} {total}\u00a0kcal',
       per: { week: 'this week', month: 'this month', custom: 'this period' },
       macros_line: 'P {p}\u00a0g · F {f}\u00a0g · C {c}\u00a0g a day',
       days_line:

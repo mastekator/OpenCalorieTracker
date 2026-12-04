@@ -283,7 +283,7 @@ export async function renderReportPng({
     const avg = view.average;
     const stats = [
       [t('report.share.avg'), num(avg.kcal)],
-      [t(`report.kcal.total.${mode}`), num(view.eaten)],
+      [t(`report.share.total.${mode}`), num(view.eaten)],
       [
         t('report.share.macros'),
         [avg.proteinG, avg.fatG, avg.carbsG].map(num).join('/'),

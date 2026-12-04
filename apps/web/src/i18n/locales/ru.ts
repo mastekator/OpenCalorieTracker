@@ -3430,10 +3430,16 @@ const ru: DeepPartial<typeof en> = {
       kicker: 'Отчёт за период',
       title_line: 'Отчёт за период: {period}',
       norm: 'норма {n}\u00a0ккал',
-      avg: 'В среднем',
+      avg: 'В среднем, ккал',
+      total: {
+        week: 'За неделю, ккал',
+        month: 'За месяц, ккал',
+        custom: 'За период, ккал',
+      },
       macros: 'Б / Ж / У, г',
       of: '{x} из {y}',
-      kcal_line: 'В среднем {avg}\u00a0ккал в день · {period} {total}',
+      kcal_line:
+        'В среднем {avg}\u00a0ккал в день · {period} {total}\u00a0ккал',
       per: { week: 'за неделю', month: 'за месяц', custom: 'за период' },
       macros_line: 'Б {p}\u00a0г · Ж {f}\u00a0г · У {c}\u00a0г в день',
       days_line:
