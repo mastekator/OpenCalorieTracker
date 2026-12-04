@@ -26,6 +26,10 @@
   color: var(--color-text-secondary);
 }
 
+.supp-list__until {
+  white-space: nowrap;
+}
+
 .supp-list__resume {
   display: flex;
   align-items: center;

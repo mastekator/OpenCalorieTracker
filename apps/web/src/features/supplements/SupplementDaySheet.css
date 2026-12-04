@@ -68,10 +68,18 @@
   font-weight: 600;
 }
 
+.supp-doses__dose {
+  min-width: 0;
+}
+
+/* 1.6: the badge stays on the dose's line; a long dose wraps inside its span. */
+.supp-doses__main > .badge {
+  flex-shrink: 0;
+}
+
 .supp-doses__main {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   min-width: 0;

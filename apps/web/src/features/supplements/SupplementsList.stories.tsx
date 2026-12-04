@@ -15,7 +15,7 @@ const STOPPED = [
     doseUnit: 'mg',
     stoppedOn: '2026-11-20',
   }),
-  supp(102, 'Iron', { stoppedOn: '2026-10-02' }),
+  supp(102, 'Iron', { stoppedOn: '2027-01-15' }),
 ];
 const LIST = [SUPPS[0]!, OMEGA_NOTE, SUPPS[2]!, SUPPS[3]!, ...STOPPED];
 

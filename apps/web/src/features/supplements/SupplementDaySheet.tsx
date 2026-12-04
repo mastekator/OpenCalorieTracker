@@ -143,7 +143,7 @@ function DoseRow({
     <li className="supp-doses__row" tabIndex={-1}>
       <span className="supp-doses__time">{time}</span>
       <span className="supp-doses__main">
-        {doseText}
+        <span className="supp-doses__dose">{doseText}</span>
         {pending && (
           <Badge>
             <CloudOff aria-hidden="true" />
