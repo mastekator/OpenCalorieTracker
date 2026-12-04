@@ -92,7 +92,12 @@ describe('supplement doses (ADR-0025 §4)', () => {
       {
         kind: 'createDose',
         clientId: `dose:${id}`,
-        body: { ...mark(2), clientId: id },
+        body: {
+          ...mark(2),
+          clientId: id,
+          doseAmount: 1,
+          doseUnit: 'capsule',
+        },
       },
     ]);
     // A mark on a stopped supplement shows it that day.
