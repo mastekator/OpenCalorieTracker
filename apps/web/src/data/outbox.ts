@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { IDBPTransaction } from 'idb';
 import {
   BUILTIN_DRINKS,
+  editEntry,
   entryFrom,
   inputItem,
   per100,
@@ -14,6 +15,7 @@ import {
   type CopyAction,
   type DrinkEntry,
   type DrinkEntryInput,
+  type DrinkEntryPatch,
   type Dose,
   type DoseInput,
   type IllustrationChoice,
@@ -649,6 +651,106 @@ export const deleteDrinkEntry = (db: Db, clientId: string) =>
     if (!create || create.sent)
       await outbox.add({ kind: 'deleteDrinkEntry', clientId: opId });
   });
+
+type CreateDrinkOp = Extract<Op, { kind: 'createDrinkEntry' }>;
+/** A create still editable in the queue: never sent, or refused there (it goes again). */
+const unsentCreate = (ops: Op[]) =>
+  ops.find(
+    (o): o is CreateDrinkOp =>
+      o.kind === 'createDrinkEntry' && (!o.sent || !!o.error),
+  );
+
+/** Whether the edit sheet can save now (ADR-0051 §4): an unsent entry, or a network. */
+export const drinkEntryEditable = async (db: Db, clientId: string) =>
+  navigator.onLine ||
+  !!unsentCreate(
+    (
+      await db.getAllFromIndex('outbox', 'clientId', `drink:${clientId}`)
+    ).filter((o) => o.seq !== stateOf(db).sending),
+  );
+
+export type DrinkEditResult = 'done' | 'offline' | 'gone' | 'drink_gone';
+
+/**
+ * Edits a drink entry (ADR-0051 §4), no new op: an unsent one has its queued create
+ * rewritten, a sent one is PATCHed online after the queue, the answer goes to the copy.
+ */
+export async function editDrinkEntry(
+  db: Db,
+  clientId: string,
+  patch: Omit<DrinkEntryPatch, 'snapshot'>,
+): Promise<DrinkEditResult> {
+  const opId = `drink:${clientId}`;
+  const queuedEdit = await local(db, async (tx) => {
+    const entry = await tx.objectStore('drinkEntries').get(clientId);
+    if (!entry) return 'gone' as const;
+    let snap;
+    if (patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey) {
+      const source = await drinkSource(tx, patch.drinkKey);
+      if (!source) return 'drink_gone' as const;
+      snap = entryFrom(source, patch.ml ?? entry.ml);
+    }
+    const create = unsentCreate(await queued(db, tx, opId));
+    if (!create) {
+      if (snap?.name === undefined) return {};
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { ml: _ml, ...snapshot } = snap;
+      // An own drink or recipe goes with its snapshot, as on create.
+      return { snapshot: { ...snapshot, name: snap.name } };
+    }
+    const next = editEntry(entry, patch, snap);
+    const { date, takenAt, ml, countsWater, drinkKey } = next;
+    const base = { clientId, date, takenAt, ml, countsWater };
+    const totals = {
+      name: next.name!,
+      illustration: next.illustration,
+      kcal: next.kcal,
+      proteinG: next.proteinG,
+      fatG: next.fatG,
+      carbsG: next.carbsG,
+      countsWater,
+    };
+    const body: DrinkEntryInput =
+      drinkKey === null
+        ? { ...base, photo: totals }
+        : next.name === undefined
+          ? { ...base, drinkKey }
+          : { ...base, drinkKey, snapshot: totals };
+    // A refused create goes again with the edit.
+    await tx.objectStore('outbox').put({ ...create, body, error: undefined });
+    await tx.objectStore('drinkEntries').put(next);
+    return 'done' as const;
+  });
+  if (typeof queuedEdit === 'string') return queuedEdit;
+  // The PATCH must not overtake its create: a create still queued after the send is offline.
+  await flush(db).catch(() => {});
+  const ops = await db.getAllFromIndex('outbox', 'clientId', opId);
+  if (ops.some((o) => o.kind === 'createDrinkEntry')) return 'offline';
+  try {
+    const saved = await api(
+      `/api/drink-entries/${clientId}`,
+      drinkEntrySchema,
+      {
+        method: 'PATCH',
+        body: { ...patch, ...queuedEdit },
+      },
+    );
+    await db.put('drinkEntries', saved);
+    emitChange();
+    return 'done';
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    if (err.status === 0) return 'offline';
+    if (err.status !== 404) throw err;
+    if (
+      (err.details as { reason?: string } | undefined)?.reason === 'drink_gone'
+    )
+      return 'drink_gone';
+    await db.delete('drinkEntries', clientId);
+    emitChange();
+    return 'gone';
+  }
+}
 
 /**
  * Logs one dose of a supplement (ADR-0025 §4): in the local copy at once, with the dose
