@@ -58,6 +58,7 @@ export type ErrorCode =
   | 'ai_settings_changed'
   | 'ai_key_required'
   | 'ai_check_failed'
+  | 'ai_fallback_same'
   | 'ai_models_failed'
   | 'ai_test_running'
   | 'photo_too_large'

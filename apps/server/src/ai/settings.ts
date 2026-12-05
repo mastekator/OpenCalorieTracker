@@ -23,11 +23,41 @@ export interface AiSettings {
 /** Encryption purpose of ai_settings.api_key_enc (ADR-0018 §1). */
 export const API_KEY_PURPOSE = 'ai_settings.api_key';
 
+/** Where one of the server's two models is kept: its table, key purpose and env (ADR-0052 §1). */
+export interface AiSlot {
+  table: 'ai_settings' | 'ai_fallback';
+  purpose: string;
+  env: (config: Config) => Config['aiFallback'];
+  /** Env name prefix and the name in log lines. */
+  prefix: string;
+  name: string;
+}
+
+export const PRIMARY: AiSlot = {
+  table: 'ai_settings',
+  purpose: API_KEY_PURPOSE,
+  env: (config) => config.ai,
+  prefix: 'AI_',
+  name: 'AI',
+};
+
+export const FALLBACK: AiSlot = {
+  table: 'ai_fallback',
+  purpose: 'ai_fallback.api_key',
+  env: (config) => config.aiFallback,
+  prefix: 'AI_FALLBACK_',
+  name: 'fallback AI',
+};
+
 /** The admin's saved row (ADR-0018 §2); keyUnreadable when its key does not decrypt (E-2). */
-export function savedAiRow(db: Database, secrets: Secrets) {
+export function savedAiRow(
+  db: Database,
+  secrets: Secrets,
+  slot: AiSlot = PRIMARY,
+) {
   const row = db
     .prepare(
-      'SELECT provider, model, base_url, api_key_enc, api_key_last4, rev FROM ai_settings',
+      `SELECT provider, model, base_url, api_key_enc, api_key_last4, rev FROM ${slot.table}`,
     )
     .get() as
     | {
@@ -43,7 +73,7 @@ export function savedAiRow(db: Database, secrets: Secrets) {
   const apiKey =
     row.api_key_enc === null
       ? undefined
-      : (secrets.open(row.api_key_enc, API_KEY_PURPOSE) ?? null);
+      : (secrets.open(row.api_key_enc, slot.purpose) ?? null);
   return {
     provider: row.provider,
     model: row.model,
@@ -58,19 +88,22 @@ export function savedAiRow(db: Database, secrets: Secrets) {
 /**
  * The single place that knows where AI settings come from (ADR-0005, ADR-0018 §2): AI_* in env
  * win whole; otherwise the admin's saved row; null means manual mode. Without db only env is read.
+ * `slot` picks the primary model or the fallback (AI_FALLBACK_*, ai_fallback; ADR-0052 §1).
  */
 export function getAiSettings(
   config: Config,
   db?: Database,
   secrets?: Secrets,
+  slot: AiSlot = PRIMARY,
 ): AiSettings | null {
-  const { provider, model, apiKey, baseUrl } = config.ai;
+  const { provider, model, apiKey, baseUrl } = slot.env(config);
+  const { prefix, name } = slot;
   if (!provider) {
-    const saved = db && secrets ? savedAiRow(db, secrets) : null;
+    const saved = db && secrets ? savedAiRow(db, secrets, slot) : null;
     if (!saved) return null;
     if (saved.keyUnreadable) {
       console.error(
-        '[setup] The saved AI provider key cannot be decrypted (secret.key changed?); AI is off until the admin enters it again.',
+        `[setup] The saved ${name} provider key cannot be decrypted (secret.key changed?); ${name} is off until the admin enters it again.`,
       );
       return null;
     }
@@ -84,12 +117,14 @@ export function getAiSettings(
   }
   // A half-configured provider keeps the app running in manual mode.
   if (!model) {
-    console.error('[setup] AI_PROVIDER is set but AI_MODEL is not; AI is off.');
+    console.error(
+      `[setup] ${prefix}PROVIDER is set but ${prefix}MODEL is not; ${name} is off.`,
+    );
     return null;
   }
   if (provider === 'openai-compatible' && !baseUrl) {
     console.error(
-      '[setup] AI_PROVIDER=openai-compatible needs AI_BASE_URL; AI is off.',
+      `[setup] ${prefix}PROVIDER=openai-compatible needs ${prefix}BASE_URL; ${name} is off.`,
     );
     return null;
   }
