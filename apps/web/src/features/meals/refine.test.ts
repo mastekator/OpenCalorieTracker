@@ -7,6 +7,8 @@ import {
 import { PILAF } from '../kitchen/fixtures';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
 import {
+  aiPackAmount,
+  aiPackProduct,
   answer,
   applyAgain,
   applyRefine,
@@ -721,5 +723,63 @@ describe('a quick dish (ADR-0044 §1)', () => {
     expect(refined.rows.map((r) => r.original.name)).toEqual(['Rice', 'Cafe']);
     expect(refined.removed).toEqual([]);
     expect(applyAgain([q, rice], []).rows).toEqual([q]);
+  });
+});
+
+describe('aiPackProduct (ADR-0050 §2–§3)', () => {
+  const cutlets = {
+    name: 'Cutlets',
+    grams: 480,
+    kcal: 960,
+    proteinG: 72,
+    fatG: 48,
+    carbsG: 24,
+    packG: 480,
+    pieces: 3,
+  };
+
+  it('an AI dish with a package weight becomes a product without a code, per 100 from the dish', () => {
+    const p = aiPackProduct(toRow(cutlets))!;
+    expect(p).toMatchObject({
+      code: '',
+      name: 'Cutlets',
+      kcal100: 200,
+      protein100: 15,
+      fat100: 10,
+      carbs100: 5,
+      per: 'g',
+      servingG: null,
+      packG: 480,
+      pieces: 3,
+    });
+    expect(p.last).toBeUndefined();
+    expect(aiPackProduct(toRow({ ...cutlets, unit: 'ml' }))!.per).toBe('ml');
+  });
+
+  it('none without a package weight, with a code or for another source', () => {
+    expect(
+      aiPackProduct(toRow({ ...cutlets, packG: undefined })),
+    ).toBeUndefined();
+    expect(aiPackProduct(toRow({ ...cutlets, barcode: '1' }))).toBeUndefined();
+    expect(aiPackProduct(toRow(cutlets, 'manual'))).toBeUndefined();
+  });
+
+  it('the default is «1 package» or «1 piece» when its grams are the AI ones, else the weight', () => {
+    const p = aiPackProduct(toRow(cutlets))!;
+    expect(aiPackAmount(p, 480)).toEqual({ mode: 'pack', value: 1 });
+    expect(aiPackAmount(p, 160)).toEqual({ mode: 'piece', value: 1 });
+    expect(aiPackAmount(p, 320)).toEqual({ mode: 'weight', value: 320 });
+    expect(aiPackAmount({ ...p, pieces: null }, 160)).toEqual({
+      mode: 'weight',
+      value: 160,
+    });
+  });
+
+  it('a recognized dish keeps the package numbers, the meal item sends no `pack`', () => {
+    const [row] = toRows([{ ...cutlets, confidence: 0.8 }]);
+    expect(row!.original).toMatchObject({ packG: 480, pieces: 3 });
+    expect(
+      itemOf({ ...row!, amount: { mode: 'piece', value: 1 }, shown: 160 }),
+    ).not.toHaveProperty('pack');
   });
 });

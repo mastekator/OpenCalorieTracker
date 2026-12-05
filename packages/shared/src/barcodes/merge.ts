@@ -15,6 +15,10 @@ export type PackageHintDish = RecognizedDish & {
   label?: boolean;
   /** The printed digits that differ from `barcode`, looked up by the server (ADR-0036 §3). */
   printed?: { code: string; result: BarcodeLookup };
+  /** Net weight of the whole package printed on it (ADR-0050 §1). */
+  packG?: number;
+  /** Pieces in the package, when printed (ADR-0050 §1). */
+  pieces?: number;
 };
 
 /** A dish for the edit screen after `mergePackages`. */
@@ -28,6 +32,9 @@ export type MergedDish = Omit<RecognizedDish, 'confidence' | 'ref' | 'unit'> & {
   from?: NonNullable<BarcodeLookup['from']>;
   /** Found without kcal and no label: the AI's estimate, ask to check it (E-12). */
   check?: true;
+  /** A plain AI dish only: the printed package weight and pieces, counted in shares (ADR-0050 §2). */
+  packG?: number;
+  pieces?: number;
   /** Another code the AI read on the package, offered as «Replace» (ADR-0036 §4). */
   alt?: {
     code: string;
@@ -168,6 +175,8 @@ export function mergePackages(
         ...(alt && { alt }),
         // Gross → edible the server applied (ADR-0039 §5); a package has no inedible parts.
         ...(dish.edible && { edible: dish.edible }),
+        ...(dish.packG && { packG: dish.packG }),
+        ...(dish.packG && dish.pieces && { pieces: dish.pieces }),
       });
     }
   }

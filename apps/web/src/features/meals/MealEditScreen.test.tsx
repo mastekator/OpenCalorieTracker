@@ -26,6 +26,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { PILAF, PILAF_READY } from '../kitchen/fixtures';
 import type { HistoryDish } from '../../data/DataContext';
 import { MealEditScreen } from './MealEditScreen';
+import type { Recognized } from './refine';
 import { MEAL_EDIT_PATH, type MealEditState } from './RecognitionScreen';
 
 // jsdom has no canvas: the photo slot takes the file as is.
@@ -81,7 +82,7 @@ const rice: RecognizedDish = {
 
 async function setup(
   onSave = vi.fn(async (input: MealInput) => void input),
-  dishes = [buckwheat],
+  dishes: Recognized[] = [buckwheat],
   mealId?: number,
 ) {
   await renderLoaded(
@@ -2126,5 +2127,72 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
       source: 'recipe',
       recipeId: PILAF.id,
     });
+  });
+});
+
+describe('an AI package without a product (ADR-0050 §2–§3)', () => {
+  const cutlets: Recognized = {
+    name: 'Cutlets',
+    grams: 480,
+    kcal: 960,
+    proteinG: 72,
+    fatG: 48,
+    carbsG: 24,
+    confidence: 0.8,
+    packG: 480,
+    pieces: 3,
+  };
+  const value = () =>
+    screen
+      .getByRole('dialog')
+      .querySelector('.amount__value')!
+      .textContent!.replace(/\s/g, ' ');
+
+  it('counts the dish in packages and pieces, saves only grams', async () => {
+    const fetch = historyApi();
+    vi.stubGlobal('fetch', fetch);
+    const { onSave, save } = await setup(undefined, [buckwheat, cutlets]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Cutlets' }));
+    const sheet = screen.getByRole('dialog');
+    expect(
+      within(sheet)
+        .getByRole('radio', { name: 'Package' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    within(sheet).getByRole('radio', { name: 'Pieces' });
+    fireEvent.click(within(sheet).getByRole('button', { name: '½' }));
+    expect(value()).toBe('½pack · 240 g');
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Pieces' }));
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Less by 1 piece' }),
+    );
+    expect(value()).toBe('1of 3 · 160 g');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await act(async () => {});
+    const row = screen
+      .getByRole('button', { name: 'Edit Cutlets' })
+      .closest('.dish-row')!;
+    expect(row.textContent).toContain('320');
+    fireEvent.click(save());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const item = onSave.mock.calls[0]![0].items.find(
+      (i) => i.name === 'Cutlets',
+    )!;
+    expect(item).toMatchObject({ grams: 160, kcal: 320 });
+    expect(item).not.toHaveProperty('pack');
+    expect(fetch.mock.calls.every(([p]) => !p.includes('product'))).toBe(true);
+  });
+
+  it('a dish without a package weight stays in grams', async () => {
+    await setup(undefined, [
+      buckwheat,
+      { ...cutlets, packG: undefined, pieces: undefined },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Cutlets' }));
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('radio', {
+        name: 'Package',
+      }),
+    ).toBeNull();
   });
 });

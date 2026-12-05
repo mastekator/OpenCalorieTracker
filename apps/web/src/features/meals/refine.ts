@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  amountGrams,
+  amountModes,
   DISH_GRAMS,
   DRINK_ML,
   edibleGrams,
@@ -22,6 +24,7 @@ import {
   type MealItemInput,
   type QuickItemInput,
   type MergedDish,
+  type Product,
   type Recipe,
   type RecognizedDish,
   type RefineDishIn,
@@ -48,6 +51,10 @@ export type Dish = ManualDish & {
   illustration?: IllustrationId;
   /** AI only: what of the user's restrictions the dish may contain (ADR-0049 §4). */
   mayContain?: MayContain;
+  /** AI only: the package weight printed on it, in `unit` (ADR-0050 §1). */
+  packG?: number;
+  /** AI only: pieces in the package, when printed (ADR-0050 §1). */
+  pieces?: number;
 };
 
 export const previousSchema = z.array(
@@ -162,6 +169,46 @@ export const quickRow = ({
   carbsG,
 }: Omit<QuickItemInput, 'source'>): Row =>
   toRow({ name, grams: 0, kcal, proteinG, fatG, carbsG }, 'quick');
+
+/**
+ * An AI dish without a product but with a printed package weight, as a product made on the fly:
+ * counted in shares like a found one, never stored — no code, so no prefs and no `pack` (ADR-0050 §2–§3).
+ */
+export function aiPackProduct(row: Row): Product | undefined {
+  const d = row.original;
+  if (row.source !== 'ai' || d.barcode || !d.packG || !(d.grams > 0))
+    return undefined;
+  const per100 = (v: number) => (v * 100) / d.grams;
+  return {
+    code: '',
+    name: d.name,
+    brand: null,
+    kcal100: per100(d.kcal),
+    protein100: per100(d.proteinG),
+    fat100: per100(d.fatG),
+    carbs100: per100(d.carbsG),
+    per: d.unit === 'ml' ? 'ml' : 'g',
+    servingG: null,
+    servingText: null,
+    packG: d.packG,
+    pieces: d.pieces ?? null,
+    ...row.pack,
+  };
+}
+
+/** «1 package» or «1 piece» when its grams are the AI's, else the weight (ADR-0050 §2). */
+export function aiPackAmount(p: Product, grams: number): Amount {
+  const ones: Amount[] = [
+    { mode: 'pack', value: 1 },
+    { mode: 'piece', value: 1 },
+  ];
+  return (
+    ones.find(
+      (a) =>
+        amountModes(p).includes(a.mode) && amountGrams(p, a) === round1(grams),
+    ) ?? { mode: 'weight', value: grams }
+  );
+}
 
 /** Neither sent to the AI nor looked up in the history: a quick dish has nothing to check by. */
 export const forAi = (row: Row) => row.source !== 'quick';
