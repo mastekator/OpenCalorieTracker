@@ -546,9 +546,9 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
       })
     ).json();
     expect(meal.aiSource).toBe('server_for_own');
-    expect(
-      t.db.prepare('SELECT ai_model FROM meal_items').pluck().get(),
-    ).toBe('vision-1');
+    expect(t.db.prepare('SELECT ai_model FROM meal_items').pluck().get()).toBe(
+      'vision-1',
+    );
   });
 
   it('one attempt on the server; its error says server_for_own', async () => {

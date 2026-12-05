@@ -81,8 +81,7 @@ export function mealStore({
          WHERE m.id = ?`,
       )
       .get(mealId) as
-      | { provider: string; model: string; source: string }
-      | undefined;
+      { provider: string; model: string; source: string } | undefined;
 
   const insertItems = (
     userId: number,

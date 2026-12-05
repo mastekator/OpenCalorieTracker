@@ -137,9 +137,9 @@ describe('the model that recognized the photo (ADR-0052 §5)', () => {
     });
     // The primary is paused now, so this goes to the spare, which has nothing left.
     expect((await refine()).ok).toBe(false);
-    expect(
-      t.db.prepare('SELECT model, source FROM photo_ai').all(),
-    ).toEqual([{ model: 'v2', source: 'server_fallback' }]);
+    expect(t.db.prepare('SELECT model, source FROM photo_ai').all()).toEqual([
+      { model: 'v2', source: 'server_fallback' },
+    ]);
   });
 
   it('a meal without a photo or a row is the current model, as before', async () => {

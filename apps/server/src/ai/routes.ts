@@ -244,9 +244,9 @@ export function aiRoutes({
       const photoKey = `${user.id}:${photoId}`;
       const result = code
         ? once(`${photoKey}:label:${code}`, user.id, () =>
-            readJpeg(jpg, preview).then((bytes) =>
-              readLabel(call, bytes, user.locale, code),
-            ).then((r) => ({ ...r, answeredBy: answeredBy() })),
+            readJpeg(jpg, preview)
+              .then((bytes) => readLabel(call, bytes, user.locale, code))
+              .then((r) => ({ ...r, answeredBy: answeredBy() })),
           )
         : once(photoKey, user.id, async () => {
             const bytes = await readJpeg(jpg, preview);
@@ -386,18 +386,21 @@ export function aiRoutes({
           if (photoId) rememberPhotoAi(user.id, photoId, by);
           return { ...refined, answeredBy: by };
         };
-        const result = once<Refined & { answeredBy: AnsweredBy }>(key, user.id, () =>
-          refine().then(
-            (refined) => {
-              charge();
-              return refined;
-            },
-            (err: unknown) => {
-              // A timeout may still have cost the provider; other failures do not count.
-              if (err instanceof ApiError && err.timedOut) charge();
-              throw err;
-            },
-          ),
+        const result = once<Refined & { answeredBy: AnsweredBy }>(
+          key,
+          user.id,
+          () =>
+            refine().then(
+              (refined) => {
+                charge();
+                return refined;
+              },
+              (err: unknown) => {
+                // A timeout may still have cost the provider; other failures do not count.
+                if (err instanceof ApiError && err.timedOut) charge();
+                throw err;
+              },
+            ),
         );
         const byId = new Map(dishes.map((d) => [d.id, d]));
         const answer = await result;
