@@ -3,6 +3,8 @@ import { sumDay } from '../diary/summarize.js';
 import {
   BUILTIN_DRINKS,
   drinkEntryInputSchema,
+  drinkEntryPatchSchema,
+  editEntry,
   drinkInputSchema,
   drinkFromRecognized,
   drinkKeySchema,
@@ -15,6 +17,7 @@ import {
   waterGoalOn,
   waterGoalSchema,
   waterOfDay,
+  type DrinkEntry,
   type DrinkEntryLike,
 } from './drinks.js';
 
@@ -470,5 +473,138 @@ describe('ADR-0046 helpers', () => {
         photoDrinkHint(three, [{ name: 'Kvass', deleted: true }], today),
       ).toBe('kvass');
     });
+  });
+});
+
+describe('drinkEntryPatchSchema', () => {
+  it('needs at least one edited field', () => {
+    expect(drinkEntryPatchSchema.safeParse({}).success).toBe(false);
+    expect(drinkEntryPatchSchema.safeParse({ ml: 300 }).success).toBe(true);
+    expect(
+      drinkEntryPatchSchema.safeParse({ countsWater: false }).success,
+    ).toBe(true);
+  });
+
+  it('takes a snapshot only with a drink key, and no date', () => {
+    const snapshot = {
+      name: 'Kvass',
+      illustration: 'drinks',
+      kcal: 27,
+      proteinG: 0.2,
+      fatG: 0,
+      carbsG: 5.2,
+      countsWater: true,
+    };
+    expect(drinkEntryPatchSchema.safeParse({ snapshot }).success).toBe(false);
+    expect(
+      drinkEntryPatchSchema.safeParse({ drinkKey: 'custom:3', snapshot })
+        .success,
+    ).toBe(true);
+    expect(
+      drinkEntryPatchSchema.safeParse({ ml: 300, date: '2026-12-05' }).success,
+    ).toBe(false);
+    expect(drinkEntryPatchSchema.safeParse({ ml: 5 }).success).toBe(false);
+  });
+
+  it('lets POST override the snapshot flag', () => {
+    const r = drinkEntryInputSchema.parse({
+      clientId: '7c1f8d8e-2b1a-4c1e-9a55-0f2b4c8e1d01',
+      date: '2026-12-05',
+      takenAt: '2026-12-05T08:00:00.000Z',
+      ml: 250,
+      drinkKey: 'juice',
+      countsWater: false,
+    });
+    expect(r.countsWater).toBe(false);
+  });
+});
+
+describe('editEntry', () => {
+  const juice: DrinkEntry = {
+    clientId: '7c1f8d8e-2b1a-4c1e-9a55-0f2b4c8e1d01',
+    date: '2026-12-05',
+    takenAt: '2026-12-05T08:00:00.000Z',
+    drinkKey: 'juice',
+    deleted: false,
+    ...entryFrom(BUILTIN_DRINKS[4], 250),
+  };
+
+  it('scales kcal and macros from the entry snapshot, to 0.1', () => {
+    const e = editEntry(juice, { ml: 333 });
+    expect(e).toMatchObject({
+      ml: 333,
+      kcal: 149.9, // 112.5 × 333 / 250 = 149.85
+      proteinG: 1.7,
+      fatG: 0.4,
+      carbsG: 34.6,
+      drinkKey: 'juice',
+      illustration: 'drinks',
+      date: juice.date,
+    });
+  });
+
+  it('changes the drink keeping ml and takenAt', () => {
+    const e = editEntry(
+      juice,
+      { drinkKey: 'milk' },
+      entryFrom(BUILTIN_DRINKS[5], 250),
+    );
+    expect(e).toMatchObject({
+      drinkKey: 'milk',
+      ml: 250,
+      takenAt: juice.takenAt,
+      illustration: 'dairy',
+      kcal: 130,
+    });
+  });
+
+  it('drops the old name when the new drink is built-in', () => {
+    const own = { ...juice, drinkKey: 'custom:3', name: 'Kvass' };
+    const e = editEntry(
+      own,
+      { drinkKey: 'water' },
+      entryFrom(BUILTIN_DRINKS[0], 250),
+    );
+    expect('name' in e).toBe(false);
+  });
+
+  it('takes the flag from the patch over the drink', () => {
+    const e = editEntry(
+      juice,
+      { drinkKey: 'milk', countsWater: false },
+      entryFrom(BUILTIN_DRINKS[5], 250),
+    );
+    expect(e.countsWater).toBe(false);
+    expect(editEntry(juice, { takenAt: '2026-12-05T09:30:00.000Z' })).toEqual({
+      ...juice,
+      takenAt: '2026-12-05T09:30:00.000Z',
+    });
+  });
+
+  it('edits a photo entry by its own snapshot', () => {
+    const beer: DrinkEntry = {
+      ...juice,
+      drinkKey: null,
+      name: 'Beer',
+      kcal: 215,
+      proteinG: 2.5,
+      fatG: 0,
+      carbsG: 18,
+      ml: 500,
+    };
+    expect(editEntry(beer, { ml: 330, countsWater: false })).toEqual({
+      ...beer,
+      ml: 330,
+      kcal: 141.9,
+      proteinG: 1.7,
+      fatG: 0,
+      carbsG: 11.9,
+      countsWater: false,
+    });
+  });
+
+  it('keeps the snapshot when the same drink key comes back', () => {
+    const e = editEntry(juice, { drinkKey: 'juice', ml: 500 });
+    expect(e.kcal).toBe(225);
   });
 });

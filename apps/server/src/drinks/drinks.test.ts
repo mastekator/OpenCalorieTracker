@@ -401,6 +401,115 @@ describe('/api/drink-entries', () => {
   });
 });
 
+describe('PATCH /api/drink-entries/:clientId', () => {
+  it('edits in place with a new rev, seen by /api/sync; the date stays', async () => {
+    const t = await setup();
+    const entry = (await (
+      await t.log({ drinkKey: 'juice', ml: 250 })
+    ).json()) as DrinkEntry;
+    const rev = t.syncRev() as number;
+    const takenAt = new Date(
+      Date.parse(entry.takenAt) - 3600_000,
+    ).toISOString();
+    const res = await t.call('PATCH', `/drink-entries/${entry.clientId}`, {
+      ml: 500,
+      takenAt,
+      countsWater: false,
+    });
+    expect(res.status).toBe(200);
+    const edited = {
+      ...entry,
+      ml: 500,
+      takenAt,
+      countsWater: false,
+      kcal: 225,
+      proteinG: 2.6,
+      fatG: 0.6,
+      carbsG: 52,
+    };
+    expect(await res.json()).toEqual(edited);
+    expect(t.syncRev()).toBe(rev + 1);
+    const sync = (await (await t.call('GET', `/sync?since=${rev}`)).json()) as {
+      drinkEntries: DrinkEntry[];
+    };
+    expect(sync.drinkEntries).toEqual([edited]);
+  });
+
+  it('changes the drink to an own one, keeping ml', async () => {
+    const t = await setup();
+    const { id } = (await (
+      await t.call('POST', '/drinks', LATTE)
+    ).json()) as Drink;
+    const entry = (await (
+      await t.log({ drinkKey: 'water', ml: 300 })
+    ).json()) as DrinkEntry;
+    const res = await t.call('PATCH', `/drink-entries/${entry.clientId}`, {
+      drinkKey: `custom:${id}`,
+    });
+    expect(await res.json()).toMatchObject({
+      drinkKey: `custom:${id}`,
+      name: 'Latte',
+      ml: 300,
+      kcal: 150,
+      countsWater: false,
+    });
+  });
+
+  it("is 404 for another user's, a deleted or a missing entry", async () => {
+    const t = await setup();
+    const other = await t.addUser('other@example.com');
+    const { clientId } = (await (
+      await t.log({ drinkKey: 'water' })
+    ).json()) as DrinkEntry;
+    const patch = (as?: string, id = clientId) =>
+      t.call('PATCH', `/drink-entries/${id}`, { ml: 300 }, as);
+    expect((await patch(other.cookie)).status).toBe(404);
+    expect((await patch(undefined, randomUUID())).status).toBe(404);
+    await t.call('DELETE', `/drink-entries/${clientId}`);
+    const res = await patch();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: 'not_found' } });
+  });
+
+  it('is drink_gone for a deleted own drink, snapshot or not', async () => {
+    const t = await setup();
+    const { id } = (await (
+      await t.call('POST', '/drinks', LATTE)
+    ).json()) as Drink;
+    await t.call('DELETE', `/drinks/${id}`);
+    const { clientId } = (await (
+      await t.log({ drinkKey: 'water' })
+    ).json()) as DrinkEntry;
+    for (const body of [
+      { drinkKey: `custom:${id}` },
+      { drinkKey: `custom:${id}`, snapshot: SNAP },
+      { drinkKey: 'custom:999' },
+    ]) {
+      const res = await t.call('PATCH', `/drink-entries/${clientId}`, body);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({
+        error: { code: 'not_found', details: { reason: 'drink_gone' } },
+      });
+    }
+  });
+
+  it('refuses an empty patch', async () => {
+    const t = await setup();
+    const { clientId } = (await (
+      await t.log({ drinkKey: 'water' })
+    ).json()) as DrinkEntry;
+    expect(
+      (await t.call('PATCH', `/drink-entries/${clientId}`, {})).status,
+    ).toBe(400);
+  });
+
+  it('POST keeps countsWater from the body over the drink', async () => {
+    const t = await setup();
+    const res = await t.log({ drinkKey: 'water', countsWater: false });
+    expect(await res.json()).toMatchObject({ countsWater: false });
+  });
+});
+
 describe('PUT /api/water/goal', () => {
   it('replaces the row of the day; null resets to the reference', async () => {
     const t = await setup();
