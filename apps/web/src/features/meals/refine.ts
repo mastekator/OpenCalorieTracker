@@ -112,6 +112,8 @@ export type Row = {
   edible?: RowEdible;
   /** Saved as a drink entry, not a dish (ADR-0028 §6); false: a drink the user made food; none: never a drink. */
   drink?: boolean;
+  /** A drink with alcohol (ADR-0051 §6): saved as not counting toward water. */
+  alcohol?: true;
   /** The row before «Find in database» replaced it: «Undo» puts it back until the meal is saved. */
   before?: Row;
 };
@@ -404,6 +406,7 @@ const clamp = (n: number, max: number, min = 0) =>
 export function drinkOf(
   item: DishItemInput,
   illustration: IllustrationId,
+  alcohol?: boolean,
 ): PhotoDrink {
   const ml = clamp(Math.round(item.grams), DRINK_ML.max, DRINK_ML.min);
   const k = ml === Math.round(item.grams) ? 1 : ml / item.grams;
@@ -417,7 +420,7 @@ export function drinkOf(
       proteinG: part(item.proteinG, 2000),
       fatG: part(item.fatG, 2000),
       carbsG: part(item.carbsG, 2000),
-      countsWater: true,
+      countsWater: !alcohol,
     },
   };
 }
@@ -438,13 +441,23 @@ export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
   /** Loose as the AI's answer; anything but 'ml' is grams. */
   unit?: string | null;
   drink?: boolean | null;
+  alcohol?: boolean | null;
 };
 
 /** Initial rows of a recognition with its questions. */
 export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
   withQuestions(
     dishes.map(
-      ({ source, barcode, unit, edible, drink, mayContain, ...d }) => ({
+      ({
+        source,
+        barcode,
+        unit,
+        edible,
+        drink,
+        alcohol,
+        mayContain,
+        ...d
+      }) => ({
         ...toRow(
           {
             ...d,
@@ -457,6 +470,7 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
         ),
         ...(edible && { edible }),
         ...(drink && { drink: true }),
+        ...(drink && alcohol && { alcohol: true as const }),
       }),
     ),
     questions,
@@ -599,6 +613,7 @@ const aiRow = ({
   unit,
   edible,
   drink,
+  alcohol,
   mayContain,
 }: RecognizedDish): Row => ({
   ...toRow({
@@ -615,6 +630,7 @@ const aiRow = ({
   }),
   ...(edible && { edible }),
   ...(drink && { drink: true }),
+  ...(drink && alcohol && { alcohol: true as const }),
 });
 
 /**
@@ -656,6 +672,7 @@ export function applyRefine(
       row.original.illustration = old.original.illustration;
     // Refine does not send the flag: the dish stays what it was, the user's switch included.
     if (old.drink !== undefined) row.drink = old.drink;
+    if (!dish.drink && old.alcohol) row.alcohol = true;
     marks[row.id] = changedMark(old);
     return row;
   });

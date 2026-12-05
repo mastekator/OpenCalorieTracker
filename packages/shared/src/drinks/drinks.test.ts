@@ -340,6 +340,18 @@ describe('ADR-0046 helpers', () => {
     expect(drinkFromRecognized({ ...item, ml: null })).toBeNull();
   });
 
+  it('ADR-0051 §6: an alcoholic drink is not water', () => {
+    const beer = {
+      name: 'Beer',
+      kcal: 215,
+      proteinG: 2.5,
+      fatG: 0,
+      carbsG: 18,
+    };
+    const d = drinkFromRecognized({ ...beer, ml: 500, countsWater: false });
+    expect(d?.countsWater).toBe(false);
+  });
+
   describe('recipeDrinkEntry', () => {
     const ing = (grams: number, kcal: number) => ({
       grams,
