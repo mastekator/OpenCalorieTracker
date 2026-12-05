@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { DrinkEntry } from '@oct/shared';
+import type { DrinkEditResult } from '../../data/outbox';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { ToastProvider } from '../../ui/Toast/Toast';
+import { DrinkEntrySheet } from './DrinkEntrySheet';
+import { entry } from './fixtures';
+
+beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
+afterEach(cleanup);
+
+// Device-clock times: the sheet edits hours and minutes on the device clock.
+const at = (h: number, m: number) => new Date(2026, 10, 14, h, m).toISOString();
+const BEER = entry({
+  clientId: 'b1',
+  date: '2026-11-14',
+  takenAt: at(22, 5),
+  drinkKey: null,
+  name: 'Beer',
+  illustration: 'drinks',
+  ml: 500,
+  countsWater: false,
+  kcal: 215,
+  proteinG: 3,
+  fatG: 0,
+  carbsG: 18,
+});
+
+function open(
+  over: {
+    entry?: DrinkEntry;
+    today?: string;
+    locked?: boolean;
+    result?: DrinkEditResult;
+  } = {},
+) {
+  const onSave = vi.fn(async () => over.result ?? 'done');
+  const onClose = vi.fn();
+  render(
+    <I18nProvider>
+      <ToastProvider>
+        <DrinkEntrySheet
+          entry={over.entry ?? BEER}
+          tiles={[]}
+          units="metric"
+          today={over.today ?? '2026-11-15'}
+          locked={over.locked ?? false}
+          onSave={onSave}
+          onDelete={() => {}}
+          onClose={onClose}
+          now={() => new Date(2026, 10, 14, 22, 30)}
+        />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  return { onSave, onClose };
+}
+
+const save = () =>
+  screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+const amount = () => screen.findByRole('textbox', { name: 'Amount' });
+
+describe('DrinkEntrySheet', () => {
+  it('beer 500 ml at 22:05 → 330 ml: only the amount goes, kcal recalculated', async () => {
+    const { onSave, onClose } = open();
+    fireEvent.change(await amount(), { target: { value: '330' } });
+    expect(screen.getByText('142 kcal')).toBeTruthy();
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith({ ml: 330 });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('Save is off until something changes', async () => {
+    open();
+    await amount();
+    expect(save().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '330 ml' }));
+    expect(save().disabled).toBe(false);
+  });
+
+  it('an amount out of range is an error on the field', async () => {
+    open();
+    const field = await amount();
+    for (const value of ['0', '2001', '']) {
+      fireEvent.change(field, { target: { value } });
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(save().disabled).toBe(true);
+    }
+  });
+
+  it('a today entry can’t move past now; a past day’s can', async () => {
+    open({ today: '2026-11-14' });
+    const time = await screen.findByLabelText('Time');
+    fireEvent.change(time, { target: { value: '23:00' } });
+    expect(time.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/^No later than/)).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    cleanup();
+    const { onSave } = open();
+    fireEvent.change(await screen.findByLabelText('Time'), {
+      target: { value: '23:00' },
+    });
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith({ takenAt: at(23, 0) });
+  });
+
+  it('a sent entry offline: fields off, the note says why', async () => {
+    open({ locked: true });
+    // Disabled by the fieldset around it.
+    expect((await amount()).matches(':disabled')).toBe(true);
+    expect(
+      screen.getByText('Sent entries can be edited once you’re back online'),
+    ).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    // Like the row's trash button: a sent entry is deleted once back online.
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Delete entry',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('a failed save keeps the sheet with an alert', async () => {
+    const { onClose } = open({ result: 'offline' });
+    fireEvent.change(await amount(), { target: { value: '330' } });
+    fireEvent.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Couldn’t save',
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

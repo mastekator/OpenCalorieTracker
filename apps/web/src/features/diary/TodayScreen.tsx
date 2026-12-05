@@ -10,11 +10,8 @@ import { Droplet, ImagePlus, Pencil, Pill, Utensils, Zap } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   addDays,
-  BUILTIN_DRINKS,
-  per100,
   recipeDrinkEntry,
   drinkFromRecognized,
-  drinkRowOrder,
   photoDrinkHint,
   entryDay,
   remainingOf,
@@ -86,6 +83,8 @@ import { useVolume } from '../water/format';
 import { AmountSheet } from '../water/AmountSheet';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { useDeleteDrink } from '../water/useDeleteDrink';
+import { drinkTiles } from '../water/drinkTiles';
+import { useDrinkEdit } from '../water/useDrinkEdit';
 import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
 import { periodDays } from '../week/period';
@@ -141,6 +140,8 @@ type ViewProps = {
   ready?: ReactNode;
   /** Water module on: kcal drinks get a row among the meals (OCT-147 4.3). */
   waterOn?: boolean;
+  /** A tap on a drink in that row: the edit sheet (OCT-793 AC-1.1). */
+  onEditDrink?: (entry: DrinkEntry) => void;
   /** «AI on this device» is off: a line under the date says why photos aren't recognized (OCT-178 4.5). */
   aiOff?: boolean;
   units?: Units;
@@ -168,6 +169,7 @@ export function TodayView({
   supplements,
   ready,
   waterOn = false,
+  onEditDrink,
   aiOff = false,
   units = 'metric',
   onCopyDay,
@@ -185,7 +187,12 @@ export function TodayView({
   const loading = meals === undefined || norm === undefined;
   const drinkRow = waterOn ? kcalDrinks(drinks) : [];
   const drinksRow = drinkRow.length > 0 && (
-    <DrinksMealRow key="drinks" entries={drinkRow} units={units} />
+    <DrinksMealRow
+      key="drinks"
+      entries={drinkRow}
+      units={units}
+      onEdit={onEditDrink}
+    />
   );
 
   // 2.6: the card above the capture buttons, rows below them, so the buttons don't move.
@@ -338,7 +345,8 @@ export function TodayScreen() {
   const [weighIn, setWeighIn] = useState(false);
   const [copyDay, setCopyDay] = useState(false);
   const [quick, setQuick] = useState(false);
-  const water = useWater(today, units);
+  const editDrink = useDrinkEdit(units);
+  const water = useWater(today, units, editDrink.open);
   const supplements = useSupplementsCard(today);
   const burnDays = useBurnDays(today);
   // Read once: a reload or coming back later doesn't flash again.
@@ -424,6 +432,7 @@ export function TodayScreen() {
         }
         offer={<NormOffer today={today} days={burnDays} />}
         waterOn={settings?.waterEnabled ?? false}
+        onEditDrink={editDrink.open}
         aiOff={!deviceAi}
         units={units}
         weight={
@@ -481,6 +490,7 @@ export function TodayScreen() {
       {quick && (
         <QuickKcalSheet onSave={saveQuick} onClose={() => setQuick(false)} />
       )}
+      {editDrink.sheet}
     </>
   );
 }
@@ -566,7 +576,11 @@ function useSupplementsCard(today: string) {
 }
 
 /** The Water card from the local copy; null with the module off or while it loads (ADR-0028 §5). */
-function useWater(today: string, units: Units) {
+function useWater(
+  today: string,
+  units: Units,
+  onEdit: (entry: DrinkEntry) => void,
+) {
   const db = useDb();
   const { t, num } = useT();
   const toast = useToast();
@@ -606,55 +620,7 @@ function useWater(today: string, units: Units) {
   if (!settings?.waterEnabled || !entries || !custom || !recipes || !goals)
     return null;
 
-  const favorites = settings.favoriteDrinks ?? [];
-  const tiles = drinkRowOrder({
-    entries,
-    customDrinks: custom,
-    recipeDrinks: recipes,
-    hidden: settings.hiddenDrinks ?? [],
-    favorites,
-    today,
-  }).map((key): DrinkTileInfo => {
-    const favorite = favorites.includes(key);
-    const own = custom.find((d) => `custom:${d.id}` === key);
-    // A tap logs the drink's default amount, else TAP_ML (ADR-0046 §4).
-    if (own)
-      return {
-        key,
-        ...own,
-        per100: own,
-        favorite,
-        tapMl: own.defaultMl ?? undefined,
-      };
-    const recipe = recipes.find((r) => `recipe:${r.id}` === key);
-    if (recipe) {
-      // A tap logs one serving: the serving in ml, else the last amount, else 250 (AC-2.4).
-      const last = entries
-        .filter((e) => e.drinkKey === key && !e.deleted)
-        .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
-        .at(-1);
-      const entry = recipeDrinkEntry(recipe, last?.ml ?? null);
-      return {
-        key,
-        name: recipe.name,
-        illustration: 'drinks',
-        countsWater: true,
-        per100: per100(recipe),
-        favorite,
-        recipe,
-        tapMl: entry!.ml,
-      };
-    }
-    const builtin = BUILTIN_DRINKS.find((d) => d.key === key)!;
-    return {
-      key,
-      name: t(`drinks.${builtin.key}`),
-      illustration: builtin.illustration,
-      countsWater: true,
-      per100: builtin.per100,
-      favorite,
-    };
-  });
+  const tiles = drinkTiles({ entries, custom, recipes, settings, today }, t);
 
   // Live favourites in order: a deleted own drink or a hidden built-in frees its slot.
   const starred = tiles.filter((d) => d.favorite).map((d) => d.key);
@@ -805,6 +771,7 @@ function useWater(today: string, units: Units) {
         goalMl={goalMl}
         units={units}
         online={online}
+        onEdit={onEdit}
         onSaveDrink={(e) => {
           // Not the shot: an entry keeps no photo of its own (ADR-0046, question 2).
           setRecognised(e);

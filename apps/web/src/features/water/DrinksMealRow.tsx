@@ -17,10 +17,12 @@ type Props = {
   /** `kcalDrinks` of the day, newest first; not empty. */
   entries: readonly DrinkEntry[];
   units: Units;
+  /** A tap on an entry: the edit sheet; absent with the water module off (OCT-793 E-1.3). */
+  onEdit?: (entry: DrinkEntry) => void;
 };
 
 /** «Drinks · until HH:MM · N kcal» among the meals; opens in place (AC-3.5). */
-export function DrinksMealRow({ entries, units }: Props) {
+export function DrinksMealRow({ entries, units, onEdit }: Props) {
   const { t, num, locale } = useT();
   const volume = useVolume(units);
   const [open, setOpen] = useState(false);
@@ -64,20 +66,42 @@ export function DrinksMealRow({ entries, units }: Props) {
       </button>
       {open && (
         <ul className="drinks-row__entries">
-          {entries.map((e) => (
-            <li key={e.clientId} className="drinks-row__entry">
-              <span className="drinks-row__time">{time(e)}</span>
-              {/* A long name shortens, the amount stays whole. */}
-              <span className="drinks-row__what">
-                <span className="drinks-row__name">{name(e)}</span>
-                <span className="drinks-row__amount">
-                  {'·\u00a0'}
-                  {volume(e.ml)}
+          {entries.map((e) => {
+            const line = (
+              <>
+                <span className="drinks-row__time">{time(e)}</span>
+                {/* A long name shortens, the amount stays whole. */}
+                <span className="drinks-row__what">
+                  <span className="drinks-row__name">{name(e)}</span>
+                  <span className="drinks-row__amount">
+                    {'·\u00a0'}
+                    {volume(e.ml)}
+                  </span>
                 </span>
-              </span>
-              <span>{t('meal.kcal', { n: num(e.kcal) })}</span>
-            </li>
-          ))}
+                <span>{t('meal.kcal', { n: num(e.kcal) })}</span>
+              </>
+            );
+            return onEdit ? (
+              <li key={e.clientId}>
+                <button
+                  type="button"
+                  className="drinks-row__entry drinks-row__edit"
+                  aria-label={t('water.edit_row', {
+                    name: name(e),
+                    time: time(e),
+                    amount: volume(e.ml),
+                  })}
+                  onClick={() => onEdit(e)}
+                >
+                  {line}
+                </button>
+              </li>
+            ) : (
+              <li key={e.clientId} className="drinks-row__entry">
+                {line}
+              </li>
+            );
+          })}
         </ul>
       )}
     </li>

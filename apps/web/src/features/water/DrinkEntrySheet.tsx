@@ -1,0 +1,354 @@
+import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  DRINK_ML,
+  editEntry,
+  entryFrom,
+  mlToFlOz,
+  type DrinkEntry,
+  type DrinkEntryPatch,
+  type Units,
+} from '@oct/shared';
+import type { DrinkEditResult } from '../../data/outbox';
+import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
+import { Button } from '../../ui/Button/Button';
+import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
+import { Field } from '../../ui/Field/Field';
+import { Sheet } from '../../ui/Sheet/Sheet';
+import { Switch } from '../../ui/Switch/Switch';
+import { useToast } from '../../ui/Toast/Toast';
+import { amountMl } from './AmountSheet';
+import { DrinkArt } from './DrinkMenu';
+import { useVolume } from './format';
+import type { DrinkTileInfo } from './WaterCard';
+import './WaterCard.css';
+import './DrinkEntrySheet.css';
+
+/** Glass, can, bottle (OCT-797): ml, or fl oz in US units. */
+const CHIPS = { metric: [250, 330, 500], us: [8, 12, 16] } as const;
+
+/** `HH:mm` of `at` on the device clock, as `<input type="time">` takes it. */
+const hhmm = (at: Date) =>
+  `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+
+export type DrinkPatch = Omit<DrinkEntryPatch, 'snapshot'>;
+
+type Props = {
+  /** The entry to edit; null keeps the sheet closed. */
+  entry: DrinkEntry | null;
+  /** The Water card's row, in its order (AC-1.6). */
+  tiles: readonly DrinkTileInfo[];
+  units: Units;
+  /** Local today: a today's entry can't move past now (AC-1.4). */
+  today: string;
+  /** A sent entry without a network: nothing can change (AC-1.9). */
+  locked: boolean;
+  onSave: (patch: DrinkPatch) => Promise<DrinkEditResult>;
+  onDelete: () => void;
+  onClose: () => void;
+  /** Stories: the clock. */
+  now?: () => Date;
+};
+
+/** OCT-797: edit a drink entry's drink, amount, time and «Count as water» (ADR-0051 §5). */
+export function DrinkEntrySheet({ entry, onClose, ...rest }: Props) {
+  const { t } = useT();
+  return (
+    <Sheet
+      open={entry !== null}
+      onClose={onClose}
+      title={t('water.edit_title')}
+    >
+      {entry && (
+        <Form key={entry.clientId} entry={entry} onClose={onClose} {...rest} />
+      )}
+    </Sheet>
+  );
+}
+
+function Form({
+  entry,
+  tiles,
+  units,
+  today,
+  locked,
+  onSave,
+  onDelete,
+  onClose,
+  now = () => new Date(),
+}: Props & { entry: DrinkEntry }) {
+  const { t, num, locale } = useT();
+  const toast = useToast();
+  const volume = useVolume(units);
+  const id = useId();
+  const startTime = hhmm(new Date(entry.takenAt));
+  // null: untouched, so a US amount shown rounded is not a change.
+  const [text, setText] = useState<string | null>(null);
+  const [time, setTime] = useState(startTime);
+  const [key, setKey] = useState<string | null>(null);
+  const [counts, setCounts] = useState(entry.countsWater);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<'save' | 'drink_gone' | null>(null);
+
+  const ml = text === null ? entry.ml : amountMl(text, units);
+  const pick = key === null ? undefined : tiles.find((d) => d.key === key);
+  const [h, m] = time.split(':').map(Number);
+  const at = new Date(entry.takenAt);
+  at.setHours(h!, m!, 0, 0);
+  const clock = now();
+  // An untouched time stays as it is, even ahead of this device's clock.
+  const late = time !== startTime && entry.date === today && at > clock;
+  const timeOf = (d: Date) =>
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(d);
+
+  // Only what changed goes (ADR-0051 §4): an untouched time keeps its seconds.
+  const patch: DrinkPatch = {};
+  if (ml && ml !== entry.ml) patch.ml = ml;
+  if (time !== startTime) patch.takenAt = at.toISOString();
+  if (pick) patch.drinkKey = pick.key as DrinkPatch['drinkKey'];
+  if (pick || counts !== entry.countsWater) patch.countsWater = counts;
+  const preview = editEntry(
+    entry,
+    patch,
+    pick && entryFrom(pick, ml || entry.ml),
+  );
+  const changed = Object.keys(patch).length > 0;
+  const bad = !ml || late;
+
+  const save = async () => {
+    if (!changed || bad || locked || saving) return;
+    setSaving(true);
+    setFailed(null);
+    let result: DrinkEditResult;
+    try {
+      result = await onSave(patch);
+    } catch {
+      result = 'offline';
+    }
+    setSaving(false);
+    if (result === 'offline') return setFailed('save');
+    if (result === 'drink_gone') return setFailed('drink_gone');
+    // The toast must not land in the closing sheet.
+    flushSync(onClose);
+    toast({ text: t(result === 'done' ? 'water.edited' : 'water.edit_gone') });
+  };
+
+  const name = (d: DrinkEntry) =>
+    d.name ?? t(`drinks.${d.drinkKey}` as 'drinks.water');
+  const row = [null, ...tiles.filter((d) => d.key !== entry.drinkKey)] as const;
+  const onArrow = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+      event.key
+    ];
+    if (!step) return;
+    event.preventDefault();
+    const radios = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role=radio]',
+      ),
+    ];
+    const at = radios.indexOf(event.target as HTMLButtonElement);
+    const next = radios[(at + step + radios.length) % radios.length]!;
+    next.focus();
+    next.click();
+  };
+  const choose = (d: DrinkTileInfo | null) => {
+    setKey(d?.key ?? null);
+    setCounts(d ? d.countsWater : entry.countsWater);
+    setFailed(null);
+  };
+  const date = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${entry.date}T00:00:00Z`));
+  const chips = CHIPS[units === 'us' ? 'us' : 'metric'];
+  const shownAmount =
+    text ??
+    String(
+      units === 'us' ? Math.round(mlToFlOz(entry.ml) * 10) / 10 : entry.ml,
+    );
+  const unit = t(units === 'us' ? 'unit.fl_oz' : 'unit.ml');
+  const macros = (e: DrinkEntry) =>
+    t('water.macros', {
+      p: num(Math.round(e.proteinG)),
+      f: num(Math.round(e.fatG)),
+      c: num(Math.round(e.carbsG)),
+    });
+  const kcal = (e: DrinkEntry) =>
+    t('meal.kcal', { n: num(Math.round(e.kcal)) });
+
+  return (
+    <form
+      className="drink-entry"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      {locked && <Banner tone="warning">{t('water.edit_offline')}</Banner>}
+      {failed === 'save' && (
+        <Banner tone="danger">{t('water.edit_save_err')}</Banner>
+      )}
+      <div className="drink-entry__hero">
+        {pick ? (
+          <DrinkArt drink={pick} />
+        ) : (
+          <DrinkThumb
+            drinkKey={entry.drinkKey}
+            illustration={entry.illustration}
+            size="var(--drink-tile-size)"
+          />
+        )}
+        <div className="drink-entry__what">
+          <p className="drink-entry__name">{pick?.name ?? name(entry)}</p>
+          <p className="drink-entry__kcal" aria-live="polite">
+            {Math.round(preview.kcal) !== Math.round(entry.kcal) && (
+              <>
+                <s>{num(Math.round(entry.kcal))}</s>{' '}
+              </>
+            )}
+            <b>{kcal(preview)}</b> · {macros(preview)}
+          </p>
+        </div>
+      </div>
+      <fieldset className="drink-entry__fields" disabled={locked}>
+        <Field
+          label={t('water.edit_amount')}
+          inputMode="decimal"
+          autoComplete="off"
+          enterKeyHint="done"
+          suffix={unit}
+          value={shownAmount}
+          onChange={(event) => setText(event.target.value)}
+          error={
+            ml
+              ? undefined
+              : t('water.range', {
+                  min: volume(DRINK_ML.min),
+                  max: volume(DRINK_ML.max),
+                })
+          }
+        />
+        <Field
+          label={t('water.edit_time')}
+          type="time"
+          required
+          value={time}
+          onClick={(event: MouseEvent<HTMLInputElement>) => {
+            try {
+              event.currentTarget.showPicker(); // desktop Chrome: a click alone only focuses
+            } catch {
+              // No showPicker, or no user activation: the native behaviour stays.
+            }
+          }}
+          // A cleared field keeps the value.
+          onChange={(event) =>
+            event.target.value && setTime(event.target.value)
+          }
+          error={
+            late ? t('water.edit_time_err', { time: timeOf(clock) }) : undefined
+          }
+        />
+      </fieldset>
+      <fieldset className="drink-entry__chips" disabled={locked}>
+        {chips.map((v) => (
+          <button
+            key={v}
+            type="button"
+            className="drink-entry__chip"
+            aria-pressed={shownAmount === String(v)}
+            onClick={() => setText(String(v))}
+          >
+            {`${num(v)}\u00a0${unit}`}
+          </button>
+        ))}
+      </fieldset>
+      <fieldset className="drink-entry__drinks-set" disabled={locked}>
+        <span className="drink-entry__label" id={`${id}-drink`}>
+          {t('water.edit_drink_label')}
+        </span>
+        <div
+          className="drink-entry__drinks"
+          role="radiogroup"
+          aria-labelledby={`${id}-drink`}
+          aria-describedby={failed === 'drink_gone' ? `${id}-gone` : undefined}
+          onKeyDown={onArrow}
+        >
+          {row.map((d) => {
+            const on = d === null ? key === null : key === d.key;
+            return (
+              <button
+                key={d?.key ?? ''}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                tabIndex={on ? 0 : -1}
+                className="drink-tile drink-entry__tile"
+                onClick={() => choose(d)}
+              >
+                {d ? (
+                  <DrinkArt drink={d} />
+                ) : (
+                  <DrinkThumb
+                    drinkKey={entry.drinkKey}
+                    illustration={entry.illustration}
+                    size="var(--drink-tile-size)"
+                  />
+                )}
+                <span className="drink-entry__tile-name">
+                  {d ? d.name : name(entry)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {failed === 'drink_gone' && (
+          <p className="drink-entry__err" id={`${id}-gone`} role="alert">
+            {t('water.drink_gone')}
+          </p>
+        )}
+      </fieldset>
+      <div className="drink-entry__counts">
+        <span className="drink-entry__counts-text">
+          <span id={`${id}-counts`}>{t('water.edit_counts')}</span>
+          <span className="drink-entry__label" id={`${id}-counts-note`}>
+            {counts
+              ? t(
+                  entry.date === today
+                    ? 'water.edit_counts_on'
+                    : 'water.edit_counts_on_past',
+                  { amount: volume(ml || entry.ml), date },
+                )
+              : t('water.edit_counts_off')}
+          </span>
+        </span>
+        <Switch
+          checked={counts}
+          onChange={setCounts}
+          label={t('water.edit_counts')}
+          aria-describedby={`${id}-counts-note`}
+          disabled={locked}
+        />
+      </div>
+      <div className="drink-entry__actions">
+        <Button
+          type="submit"
+          disabled={!changed || bad || locked}
+          loading={saving}
+        >
+          {t('water.edit_save')}
+        </Button>
+        <Button
+          type="button"
+          variant="danger-plain"
+          disabled={locked}
+          onClick={onDelete}
+        >
+          {t('water.edit_delete')}
+        </Button>
+      </div>
+    </form>
+  );
+}
