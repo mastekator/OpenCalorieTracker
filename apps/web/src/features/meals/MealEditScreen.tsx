@@ -239,7 +239,6 @@ const localInput = (at: Date) =>
 const markOf = (row: Row) =>
   row.source === 'ai' ? row.original.mayContain : undefined;
 
-/** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
 /** «Same as last time» would change nothing: weight, unit and kcal as the hint rounds them (OCT-836). */
 const sameAsPrevious = (row: Row, prev: Previous) => {
   const grams = row.grams ?? row.shown;
@@ -251,6 +250,7 @@ const sameAsPrevious = (row: Row, prev: Previous) => {
   );
 };
 
+/** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
 const savedRow = (item: Meal['items'][number]): Row =>
   item.source === 'quick'
     ? quickRow(item)
