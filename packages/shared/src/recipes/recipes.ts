@@ -67,6 +67,8 @@ export const recipeInputSchema = z
             edible: edibleChoiceSchema.optional(),
             /** Stored with the ingredient, unlike `barcode` (ADR-0042 §5). */
             foodId: foodIdSchema.nullish(),
+            /** The fridge item this ingredient is written off from (ADR-0055 §3). */
+            fridgeItemId: z.number().int().positive().nullish(),
           })
           .refine((i) => i.pack === undefined || i.barcode !== undefined, {
             path: ['pack'],
@@ -128,6 +130,8 @@ export interface Recipe {
     source: IngredientSource;
     /** Absent on recipes cached before v0.6. */
     foodId?: string | null;
+    /** The linked fridge item (ADR-0055); absent before v0.7. */
+    fridgeItemId?: number | null;
   })[];
   steps: { text: string; photoId: string | null }[];
   /** Set for a recipe without ingredients (ADR-0035). */
