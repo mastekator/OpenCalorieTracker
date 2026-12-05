@@ -39,6 +39,9 @@ export async function sweepPhotos(db: Database, dataDir: string, now: number) {
     }),
   );
 
+  // Read once, when the meal is saved: kept as long as an unsaved upload (ADR-0052 §5).
+  db.prepare('DELETE FROM photo_ai WHERE at < ?').run(now - ORPHAN_AGE_MS);
+
   const root = join(dataDir, 'photos');
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
   const meal = db.prepare(

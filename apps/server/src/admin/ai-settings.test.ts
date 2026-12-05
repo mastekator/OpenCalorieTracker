@@ -108,7 +108,11 @@ describe('PUT /api/admin/ai/settings', () => {
 
     t.consentAll();
     const rec = await t.recognize(await t.upload());
-    expect(await rec.json()).toEqual({ dishes: [egg], questions: [] });
+    expect(await rec.json()).toEqual({
+      answeredBy: expect.any(Object),
+      dishes: [egg],
+      questions: [],
+    });
     expect(model.doGenerateCalls).toHaveLength(2);
     for (const text of [body, JSON.stringify(await t.get()), logged()])
       expect(text).not.toContain(KEY);

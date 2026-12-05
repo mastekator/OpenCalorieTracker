@@ -6,6 +6,7 @@ import {
 import { normalizeGtin } from './barcodes/barcodes.js';
 import { unitSchema, type DishUnit } from './units.js';
 import { mayContainSchema, type MayContain } from './norm/may-contain.js';
+import type { AnsweredSource } from './ai-consent.js';
 
 /** Key for matching dishes by name (ADR-0009): history lookups and remembered illustrations. */
 export const nameKey = (name: string) =>
@@ -262,6 +263,8 @@ export interface Meal {
   editedAt?: number;
   /** Sticky: an AI dish was ever saved in the meal. Absent on meals cached before v0.5 (ADR-0032 §2). */
   recognized?: boolean;
+  /** Which AI recognized its dishes; null without AI dishes. Absent on meals cached before v0.7 (ADR-0052 §5). */
+  aiSource?: AnsweredSource | null;
   /** When the meal was saved on the device (ISO). Absent on meals cached before v0.5. */
   loggedAt?: string;
 }

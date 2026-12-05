@@ -83,7 +83,11 @@ describe('POST /api/photos/:id/recognize', () => {
     const t = await setup(mockModel({ dishes: [{ ...egg, grams: 50.4 }] }));
     const res = await t.recognize(await t.upload());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ dishes: [egg], questions: [] });
+    expect(await res.json()).toEqual({
+      answeredBy: expect.any(Object),
+      dishes: [egg],
+      questions: [],
+    });
   });
 
   it('is 409 ai_not_configured without a model (AC-6.6)', async () => {
@@ -156,6 +160,7 @@ describe('POST /api/photos/:id/recognize', () => {
     release();
     expect((await first).status).toBe(200);
     expect(await (await joined).json()).toEqual({
+      answeredBy: expect.any(Object),
       dishes: [egg],
       questions: [],
     });
@@ -177,7 +182,11 @@ describe('POST /api/photos/:id/recognize', () => {
     release();
     const retry = await t.recognize(id);
     expect(retry.status).toBe(200);
-    expect(await retry.json()).toEqual({ dishes: [egg], questions: [] });
+    expect(await retry.json()).toEqual({
+      answeredBy: expect.any(Object),
+      dishes: [egg],
+      questions: [],
+    });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 
@@ -203,8 +212,14 @@ describe('POST /api/photos/:id/recognize', () => {
     const t = await setup(model);
     const id = await t.upload();
     const expected = { dishes: [egg], questions: [question] };
-    expect(await (await t.recognize(id)).json()).toEqual(expected);
-    expect(await (await t.recognize(id)).json()).toEqual(expected);
+    expect(await (await t.recognize(id)).json()).toEqual({
+      ...expected,
+      answeredBy: expect.any(Object),
+    });
+    expect(await (await t.recognize(id)).json()).toEqual({
+      ...expected,
+      answeredBy: expect.any(Object),
+    });
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 
@@ -307,6 +322,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
 
     const res = await t.recognize(id);
     expect(await res.json()).toEqual({
+      answeredBy: expect.any(Object),
       dishes: [{ ...pack, barcode: CODE, packG: 480, pieces: 3 }],
       questions: [],
     });
@@ -326,6 +342,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
 
     const res = await label(t, id, CODE);
     expect(await res.json()).toEqual({
+      answeredBy: expect.any(Object),
       dishes: [{ ...egg, barcode: CODE, label: true }],
       questions: [],
     });
@@ -360,11 +377,17 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
         ],
         questions: [],
       };
-      expect(await (await t.recognize(id)).json()).toEqual(expected);
+      expect(await (await t.recognize(id)).json()).toEqual({
+        ...expected,
+        answeredBy: expect.any(Object),
+      });
       expect(off).toHaveBeenCalledTimes(1);
       expect(String(off.mock.calls[0]![0])).toContain(PRINTED);
       // A retry is served from memory: no second model call, no second lookup.
-      expect(await (await t.recognize(id)).json()).toEqual(expected);
+      expect(await (await t.recognize(id)).json()).toEqual({
+        ...expected,
+        answeredBy: expect.any(Object),
+      });
       expect(model.doGenerateCalls).toHaveLength(1);
       expect(off).toHaveBeenCalledTimes(1);
     });
@@ -383,6 +406,7 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
       t.db.prepare('UPDATE users SET off_enabled = 1').run();
       const id = await uploadPackage(t);
       expect(await (await t.recognize(id)).json()).toEqual({
+        answeredBy: expect.any(Object),
         dishes: [{ ...pack, barcode: CODE }, pack, pack],
         questions: [],
       });

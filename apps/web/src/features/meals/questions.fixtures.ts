@@ -149,7 +149,7 @@ export const QUESTION_CASES = {
       },
     ],
   },
-} satisfies Record<string, Required<Recognition>>;
+} satisfies Record<string, Required<Omit<Recognition, 'answeredBy'>>>;
 
 /** K7's recipe, without ingredients: 160 kcal/100 g (ADR-0035 §2). */
 export const CHEESECAKE: Recipe = {

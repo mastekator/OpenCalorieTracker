@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import {
   mayContainSchema,
+  type AnsweredSource,
   type MayContain,
   type Meal,
   type MealItem,
@@ -22,6 +23,7 @@ export interface MealRow {
   created_at: number;
   edit_rev: number;
   recognized: number;
+  ai_source: AnsweredSource | null;
   logged_at: number | null;
 }
 
@@ -85,6 +87,7 @@ function selectMeals(
       // A meal never edited since it was created has no edited_at.
       editedAt: m.edited_at ?? m.created_at,
       recognized: !!m.recognized,
+      aiSource: m.ai_source,
       loggedAt: new Date(m.logged_at ?? m.created_at).toISOString(),
     };
   });

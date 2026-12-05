@@ -4,6 +4,7 @@ import {
   aiConsentRequestSchema,
   type AiConsentRequired,
   type AiConsentsResponse,
+  type AnsweredBy,
   providerKey,
 } from '@oct/shared';
 import type { Database } from 'better-sqlite3';
@@ -51,7 +52,8 @@ export async function userAi(
     } satisfies AiConsentRequired);
   }
   const model = await resolved.build();
-  const fallback = fallbackFor(db, user, resolved, ai)?.model;
+  const spare = fallbackFor(db, user, resolved, ai);
+  const fallback = spare?.model;
   const call: AiCall = {
     model,
     fallback,
@@ -60,7 +62,21 @@ export async function userAi(
         ownToServer: () => c.set('aiSource', 'server_for_own'),
       }),
   };
-  return { ...resolved, model, call };
+  /** The model that answered `call`, after callModel succeeded (ADR-0052 §5). */
+  const answeredBy = (): AnsweredBy => {
+    const primary = call.answered !== fallback || !spare;
+    const { provider, model: name } = (primary ? resolved : spare).settings;
+    return {
+      provider,
+      model: name,
+      source: primary
+        ? resolved.source
+        : resolved.source === 'server'
+          ? 'server_fallback'
+          : 'server_for_own',
+    };
+  };
+  return { ...resolved, model, call, answeredBy };
 }
 
 /** The server's AI behind this user's own key (ADR-0052 §2): null with the switch off. */

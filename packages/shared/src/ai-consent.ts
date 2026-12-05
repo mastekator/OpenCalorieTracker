@@ -71,6 +71,21 @@ export function isLocalAiHost(url: string) {
 export const aiSourceSchema = z.enum(['server', 'own_key', 'server_for_own']);
 export type AiSource = z.infer<typeof aiSourceSchema>;
 
+/** Which AI answered for a photo or a meal (ADR-0052 §5); server_fallback: the server's fallback model. */
+export const answeredSourceSchema = z.enum([
+  ...aiSourceSchema.options,
+  'server_fallback',
+]);
+export type AnsweredSource = z.infer<typeof answeredSourceSchema>;
+
+/** The model that answered a recognition or refine (ADR-0052 §5). */
+export const answeredBySchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  source: answeredSourceSchema,
+});
+export type AnsweredBy = z.infer<typeof answeredBySchema>;
+
 export const aiConsentRequestSchema = z.object({
   providerKey: z.string().min(1).max(200),
 });
