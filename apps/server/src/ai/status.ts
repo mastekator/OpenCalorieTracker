@@ -64,6 +64,8 @@ let pauseReason: FallbackReason = 'unavailable';
 // Requests served by the fallback in the last 24 h; capped so a flood cannot grow it without end.
 let switches: number[] = [];
 let lastSwitch: { at: number; reason: FallbackReason } | null = null;
+// Own-key requests served by the server's AI in the last 24 h (ADR-0052 §2), capped the same way.
+let ownViaServer: number[] = [];
 
 /** The server's primary failed transiently: requests skip it for FALLBACK_PAUSE_MS. */
 export function pausePrimary(model: AiModel, reason: FallbackReason) {
@@ -83,13 +85,20 @@ export function recordSwitch(reason: FallbackReason) {
   lastSwitch = { at: now, reason };
 }
 
+export function recordOwnViaServer() {
+  const now = Date.now();
+  ownViaServer = ownViaServer
+    .filter((at) => at > now - 86_400_000)
+    .slice(-9_999);
+  ownViaServer.push(now);
+}
+
 export function fallbackStats() {
   const since = Date.now() - 86_400_000;
   return {
     switches24h: switches.filter((at) => at > since).length,
     last: lastSwitch,
-    // Own keys served by the server's AI: counted by OCT-808.
-    ownViaServer24h: 0,
+    ownViaServer24h: ownViaServer.filter((at) => at > since).length,
     primaryPausedUntil: pausedUntil > Date.now() ? pausedUntil : null,
   };
 }

@@ -35,6 +35,8 @@ export interface AiRuntime {
   /** Every route that sends a user's data to the model takes it here (ADR-0031 §1). */
   /** Without a role, an own key's address is guarded as a non-admin's. */
   forUser(user: { id: number; role?: User['role'] }): ResolvedAi | null;
+  /** The server's model for this user, whatever their own key (ADR-0052 §2). */
+  serverFor(user: { role?: User['role'] }): ResolvedAi | null;
   /** `model`: one already built for these settings (by the check before saving). */
   apply(settings: AiSettings | null, model?: AiModel): Promise<void>;
   /** The fallback model (ADR-0052 §1); null without a primary one, though it stays saved (E-2). */
@@ -81,6 +83,19 @@ export function createAiRuntime(
       return null;
     }
   };
+  const serverFor: AiRuntime['serverFor'] = (user) => {
+    if (!active) return null;
+    const { settings, model } = active;
+    // One person's subscription: only the admin uses it, others get manual mode (AC-B1.8).
+    if (settings.provider === 'chatgpt' && user.role !== 'admin') return null;
+    return {
+      settings,
+      source: 'server',
+      providerKey: providerKey(settings),
+      local: isLocalAi(settings),
+      build: async () => model,
+    };
+  };
   return {
     chatgpt,
     current: () => active,
@@ -89,6 +104,7 @@ export function createAiRuntime(
       fallback = await build(settings, built);
       setFallbackModel(fallback?.model ?? null);
     },
+    serverFor,
     forUser(user) {
       // An unreadable key (another secret.key) falls back to the server's model.
       const own = userKeysAllowed(db, config)
@@ -106,17 +122,7 @@ export function createAiRuntime(
             return model;
           },
         };
-      if (!active) return null;
-      const { settings, model } = active;
-      // One person's subscription: only the admin uses it, others get manual mode (AC-B1.8).
-      if (settings.provider === 'chatgpt' && user.role !== 'admin') return null;
-      return {
-        settings,
-        source: 'server',
-        providerKey: providerKey(settings),
-        local: isLocalAi(settings),
-        build: async () => model,
-      };
+      return serverFor(user);
     },
     async apply(settings, built) {
       active = await build(settings, built);

@@ -67,7 +67,8 @@ export function isLocalAiHost(url: string) {
   );
 }
 
-export const aiSourceSchema = z.enum(['server', 'own_key']);
+/** server_for_own: the server's AI after the user's own key failed transiently (ADR-0052 §2). */
+export const aiSourceSchema = z.enum(['server', 'own_key', 'server_for_own']);
 export type AiSource = z.infer<typeof aiSourceSchema>;
 
 export const aiConsentRequestSchema = z.object({

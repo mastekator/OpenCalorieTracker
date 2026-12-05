@@ -12,7 +12,13 @@ import { requireUser, type AuthEnv, type User } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import type { AiCall } from './common.js';
-import { isLocalAi, type AiRuntime, type ResolvedAi } from './runtime.js';
+import {
+  isLocalAi,
+  type ActiveAi,
+  type AiRuntime,
+  type ResolvedAi,
+} from './runtime.js';
+import { primaryPause } from './status.js';
 import { baseUrlHost } from './settings.js';
 
 const hasConsent = (db: Database, userId: number, key: string) =>
@@ -45,30 +51,63 @@ export async function userAi(
     } satisfies AiConsentRequired);
   }
   const model = await resolved.build();
+  const fallback = fallbackFor(db, user, resolved, ai)?.model;
   const call: AiCall = {
     model,
-    fallback: fallbackFor(db, user.id, resolved, ai)?.model,
+    fallback,
+    ...(fallback &&
+      resolved.source === 'own_key' && {
+        ownToServer: () => c.set('aiSource', 'server_for_own'),
+      }),
   };
   return { ...resolved, model, call };
 }
 
+/** The server's AI behind this user's own key (ADR-0052 §2): null with the switch off. */
+function serverForOwn(
+  db: Database,
+  user: Pick<User, 'id' | 'role'>,
+  ai: AiRuntime,
+) {
+  const on = db
+    .prepare(
+      'SELECT 1 FROM user_ai_settings WHERE user_id = ? AND server_fallback = 1',
+    )
+    .get(user.id);
+  return on ? ai.serverFor(user) : null;
+}
+
 /**
- * The server's fallback for this user (ADR-0052 §4): only behind the server's own model, and only
- * when it is local, the same provider, or consented to. Without consent there is just no fallback.
+ * The fallback for this user (ADR-0052 §2, §4), only when it is local, the same provider, or
+ * consented to; without consent there is just no fallback. Behind the server's model: the server's
+ * fallback. Behind an own key: the server's model, or its fallback while it is paused.
  */
 function fallbackFor(
   db: Database,
-  userId: number,
+  user: Pick<User, 'id' | 'role'>,
   resolved: ResolvedAi,
   ai: AiRuntime,
-) {
-  const fallback = ai.fallback();
-  if (!fallback || resolved.source !== 'server') return null;
-  const key = providerKey(fallback.settings);
-  const local = isLocalAi(fallback.settings);
-  return local || key === resolved.providerKey || hasConsent(db, userId, key)
-    ? { ...fallback, providerKey: key, local }
+): (ActiveAi & { providerKey: string; local: boolean }) | null {
+  const usable = (settings: ActiveAi['settings'], sameAs?: string) => {
+    const key = providerKey(settings);
+    const local = isLocalAi(settings);
+    return local || key === sameAs || hasConsent(db, user.id, key)
+      ? { providerKey: key, local }
+      : null;
+  };
+  if (resolved.source === 'server') {
+    const fallback = ai.fallback();
+    const ok = fallback && usable(fallback.settings, resolved.providerKey);
+    return ok ? { ...fallback, ...ok } : null;
+  }
+  const server = resolved.source === 'own_key' && serverForOwn(db, user, ai);
+  if (!server) return null;
+  const primary = ai.current()!;
+  const spare = primaryPause(primary.model)
+    ? fallbackFor(db, user, server, ai)
     : null;
+  const ok = usable(primary.settings);
+  return spare ?? (ok && { ...primary, ...ok });
 }
 
 /** The user's consents to send their data to an AI provider through the server (ADR-0031 §3). */
@@ -82,7 +121,11 @@ export function consentRoutes({ db, ai }: RouteDeps) {
         )
         .all(user.id) as AiConsentsResponse['consents'];
       const resolved = ai.forUser(user);
-      const fallback = resolved?.source === 'server' ? ai.fallback() : null;
+      // Behind an own key the server's AI is the fallback, asked about only with the switch on.
+      const fallback =
+        resolved?.source === 'server'
+          ? ai.fallback()
+          : resolved && serverForOwn(db, user, ai);
       return c.json({
         consents,
         server: resolved && {
