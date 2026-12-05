@@ -1038,6 +1038,23 @@ describe('MealEditScreen: same as last time (4.3, OCT-61)', () => {
     expect(hint()).toBeNull();
   });
 
+  it('no hint when «Same as last time» would change nothing (OCT-836)', async () => {
+    await withHistory(undefined, { ...last, grams: 150, kcal: 300 });
+    expect(hint()).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Same as last time' }),
+    ).toBeNull();
+  });
+
+  it('the hint shows while the weight differs and hides once it matches', async () => {
+    const { input } = await withHistory(undefined, { ...last, kcal: 400 });
+    expect(hint()).not.toBeNull();
+    fireEvent.change(input, { target: { value: '200' } });
+    expect(hint()).toBeNull();
+    fireEvent.change(input, { target: { value: '250' } });
+    expect(hint()).not.toBeNull();
+  });
+
   it('without a tap the AI estimate is saved', async () => {
     const { onSave, save } = await withHistory();
     await act(async () => fireEvent.click(save()));
