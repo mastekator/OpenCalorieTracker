@@ -39,6 +39,7 @@ const ai = (over: Partial<AdminAiStatus>): AdminAiStatus => ({
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 9,
+  fallback: null,
   state: 'ok',
   checkedAt: null,
   ...over,

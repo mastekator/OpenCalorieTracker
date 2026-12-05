@@ -4083,6 +4083,7 @@ export const en = {
       'Someone else changed the AI settings. Reload and try again',
     ai_key_required: 'Enter the API key for this provider',
     ai_check_failed: 'The check failed — settings not saved',
+    ai_fallback_same: 'The fallback model is the same as the main one',
     ai_models_failed: 'Couldn’t load the model list',
     ai_test_running: 'A model test is already running',
     photo_too_large: 'The photo is too large',

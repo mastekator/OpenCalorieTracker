@@ -31,6 +31,7 @@ const status: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 17,
+  fallback: null,
 };
 const draft = {
   provider: 'google' as const,

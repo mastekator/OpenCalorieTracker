@@ -7,7 +7,7 @@ import { createChatgptAuth, type ChatgptAuth } from './chatgpt.js';
 import { createModel, type AiModel } from './model.js';
 import { ownAiRow, ownModel } from './own.js';
 import { userKeysAllowed, type AiSettings } from './settings.js';
-import { markOwnModel, setActiveModel } from './status.js';
+import { markOwnModel, setActiveModel, setFallbackModel } from './status.js';
 
 export interface ActiveAi {
   settings: AiSettings;
@@ -37,6 +37,9 @@ export interface AiRuntime {
   forUser(user: { id: number; role?: User['role'] }): ResolvedAi | null;
   /** `model`: one already built for these settings (by the check before saving). */
   apply(settings: AiSettings | null, model?: AiModel): Promise<void>;
+  /** The fallback model (ADR-0052 §1); null without a primary one, though it stays saved (E-2). */
+  fallback(): ActiveAi | null;
+  applyFallback(settings: AiSettings | null, model?: AiModel): Promise<void>;
   /** The admin's ChatGPT sign-in; one per process, so refreshes are shared (ADR-0031 §4). */
   chatgpt: ChatgptAuth;
 }
@@ -57,11 +60,30 @@ export function createAiRuntime(
   initial: ActiveAi | null = null,
 ): AiRuntime {
   let active = initial;
+  let fallback: ActiveAi | null = null;
   setActiveModel(active?.model ?? null);
+  setFallbackModel(null);
   const chatgpt = createChatgptAuth({ db, secrets, fetch });
+  const build = async (settings: AiSettings | null, built?: AiModel) => {
+    // Broken AI settings must not take the server down: it falls back to manual mode.
+    try {
+      const model = built ?? (await createModel(settings, undefined, chatgpt));
+      return settings && model ? { settings, model } : null;
+    } catch (err) {
+      console.error(
+        `[setup] AI model could not be created (${(err as Error).name}); AI is off.`,
+      );
+      return null;
+    }
+  };
   return {
     chatgpt,
     current: () => active,
+    fallback: () => (active ? fallback : null),
+    async applyFallback(settings, built) {
+      fallback = await build(settings, built);
+      setFallbackModel(fallback?.model ?? null);
+    },
     forUser(user) {
       // An unreadable key (another secret.key) falls back to the server's model.
       const own = userKeysAllowed(db, config)
@@ -94,17 +116,8 @@ export function createAiRuntime(
       };
     },
     async apply(settings, built) {
-      let model: AiModel | null = null;
-      // Broken AI settings must not take the server down: it falls back to manual mode.
-      try {
-        model = built ?? (await createModel(settings, undefined, chatgpt));
-      } catch (err) {
-        console.error(
-          `[setup] AI model could not be created (${(err as Error).name}); AI is off.`,
-        );
-      }
-      active = settings && model ? { settings, model } : null;
-      setActiveModel(model);
+      active = await build(settings, built);
+      setActiveModel(active?.model ?? null);
     },
   };
 }

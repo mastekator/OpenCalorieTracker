@@ -43,6 +43,16 @@ export interface AiResult {
 // The last real provider call of the active model (ADR-0013); a restart forgets it (E-6.1).
 let last: AiResult | undefined;
 
+// The fallback model and its last call (ADR-0052 §4): the same states, kept apart.
+let fallback: AiModel | null = null;
+let fallbackLast: AiResult | undefined;
+
+/** Starts a fresh status for the new fallback model. */
+export function setFallbackModel(model: AiModel | null) {
+  fallback = model;
+  fallbackLast = undefined;
+}
+
 /** Starts a fresh status and no-vision flag for the new active model (ADR-0018 §3). */
 export function setActiveModel(model: AiModel | null) {
   active = model;
@@ -104,11 +114,17 @@ export function recordAiResult(
   const userId = owners.get(model);
   if (userId !== undefined) ownResults.set(userId, aiResultOf(err, timeoutMs));
   else if (model === active) last = aiResultOf(err, timeoutMs);
+  else if (model === fallback) fallbackLast = aiResultOf(err, timeoutMs);
 }
 
 export function providerState(model: AiModel | null): AiResult {
   if (!model) return { state: 'not_configured', checkedAt: null };
-  return last ?? { state: 'unknown', checkedAt: null };
+  return (
+    (model === fallback ? fallbackLast : last) ?? {
+      state: 'unknown',
+      checkedAt: null,
+    }
+  );
 }
 
 export function interviewStatus(model: AiModel | null): AiStatus['interview'] {

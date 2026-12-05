@@ -19,6 +19,7 @@ const gemini: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 9,
+  fallback: null,
   state: 'ok',
   checkedAt: Date.now() - 20 * 60_000,
 };
