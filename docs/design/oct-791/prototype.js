@@ -37,7 +37,7 @@ const tabbar = (on = 4) => `<nav class="tabbar" aria-hidden="true">${[L('Сег�
   .map((t, i) => t === 'cam' ? `<span class="cam">${I.camera}</span>` : `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
 const phone = (inner, cap, tall) => `<figure><div class="phone${tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
 const head = (t, back) => `<div class="sheet__head">${back ? `<button class="iconbtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2>${t}</h2><button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>`;
-const sheet = (bg, title, body, o = {}) => `${bg}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"${o.top ? ` style="top:${o.top}"` : ''}><div class="sheet__handle"></div>${head(title, o.back)}<div class="sheet__body scrolly">${body}</div>${o.foot ? `<div class="sheet__foot">${o.foot}</div>` : ''}</div>`;
+const sheet = (bg, title, body, o = {}) => `${bg}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"${o.top ? ` style="top:${o.top};max-height:none"` : ''}><div class="sheet__handle"></div>${head(title, o.back)}<div class="sheet__body scrolly">${body}</div>${o.foot ? `<div class="sheet__foot">${o.foot}</div>` : ''}</div>`;
 const list = (title, rows, foot) => `<div class="list">${title ? `<p class="list__title">${title}</p>` : ''}<ul class="list__rows">${rows}</ul>${foot ? `<p class="list__footer">${foot}</p>` : ''}</div>`;
 const row = (main, right = '', o = {}) => `<li class="row${o.tap !== false ? ' row--tap' : ''}${o.cls ? ' ' + o.cls : ''}">${o.lead || ''}<span class="row__main">${main}</span>${right}${o.tap !== false && !o.nochev ? `<span class="chev">${I.chev}</span>` : ''}</li>`;
 const two = (a, b) => `<span class="row__name">${a}</span>${b ? `<span class="row__sub">${b}</span>` : ''}`;
@@ -213,10 +213,10 @@ function ideasTop(o) {
   const fridgeChip = o.empty
     ? `<button class="chip" disabled>${I.fridge}${L('Из холодильника', 'From fridge')}</button>`
     : `<button class="chip${o.fridge ? ' on' : ''}${o.markFridge ? ' mark' : ''}" aria-pressed="${!!o.fridge}">${I.fridge}${L('Из холодильника · 9', 'From fridge · 9')}</button>`;
-  const restChip = `<button class="chip${o.rest ? ' on' : ''}${o.markRest ? ' mark' : ''}" aria-pressed="${!!o.rest}">${L('Под остаток дня', 'Fit today’s budget')}</button>`;
+  const restChip = o.today ? '' : `<button class="chip${o.rest ? ' on' : ''}${o.markRest ? ' mark' : ''}" aria-pressed="${!!o.rest}">${L('Под остаток дня', 'Fit today’s budget')}</button>`;
   const meal = `<button class="chip">${L('Ужин', 'Dinner')}</button><button class="chip">${L('Быстро', 'Quick')}</button>`;
   const rest = o.rest ? `<p class="rest">${L('Осталось', 'Left')} <b>${kc(540)}</b> · ${L('Б', 'P')} 45 · ${L('Ж', 'F')} 12 · ${L('У', 'C')} 60 ${L('г', 'g')}</p>` : '';
-  return `${rest}<div class="chips wrap">${restChip}${fridgeChip}${meal}</div>${o.empty ? `<p class="muted" style="margin-top:calc(-1 * var(--space-3))">${L('«Из холодильника» — добавьте продукты в «Кухне».', '“From fridge” — add items in the Kitchen first.')}</p>` : ''}
+  return `${rest}<div class="chips wrap">${fridgeChip}${restChip}${meal}</div>${o.empty ? `<p class="muted" style="margin-top:calc(-1 * var(--space-3))">${L('«Из холодильника» — добавьте продукты в «Кухне».', '“From fridge” — add items in the Kitchen first.')}</p>` : ''}
 <div class="textarea">${L('Пожелание — необязательно', 'Wish — optional')}</div>`;
 }
 
@@ -234,7 +234,7 @@ function ideasBoth() {
 }
 
 function ideasToday(o) {
-  return `${ideasTop({ rest: true, empty: o.empty, markFridge: !o.empty })}
+  return `${ideasTop({ rest: true, today: true, empty: o.empty, markFridge: !o.empty })}
 <p class="list__title" style="margin-bottom:calc(-1 * var(--space-3))">${L('Из ваших блюд', 'From your dishes')}</p>
 <div class="idea"><div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:40%"></div></div>
 <p class="status">${I.sparkle}${L('Придумываем…', 'Thinking…')}</p>`;
@@ -342,7 +342,7 @@ ${S('cancook', `4 · ${L('«Можно приготовить» и выбор и
 ${S('ideas', `5 · ${L('Лист идей: вход «Из холодильника»', 'Ideas sheet: the “From fridge” input')}`,
   phone(sheet(kitchen(1, fridgeTab()), L('Идеи блюд', 'Meal ideas'), ideasFridge() + consent(), { top: 'var(--space-8)', foot: ideasFoot() }), `<b>P · ${L('Из «Кухни»', 'From the Kitchen')}</b> — ${L('лист OCT-783, отдельного экрана нет. Чип «Из холодильника» включён, «Под остаток дня» выключен. Вместо «Из ваших блюд» — строка «Ваши рецепты: всё есть дома» (ведёт в фильтр N, без ИИ). Идея — на N порций: ккал на порцию и всего. Ингредиент не из дома — «нет дома» (ставит код). Меньше «нет дома» — выше. «Записать порцию» — одна порция, продукты не списываются.', 'the OCT-783 sheet, no separate screen. “From fridge” on, “Fit today’s budget” off. Instead of “From your dishes” — a row “Your recipes: everything at home” (opens filter N, no AI). An idea serves N: kcal per serving and total. Not-at-home ingredients get “not at home” (set by code). Fewer of those — higher. “Log a serving” logs one serving and doesn’t use anything up.')}`, true)
   + phone(sheet(kitchen(1, fridgeTab()), L('Идеи блюд', 'Meal ideas'), ideasBoth(), { top: 'var(--space-8)', foot: ideasFoot() }), `<b>P2 · ${L('Оба ограничения', 'Both constraints')}</b> — ${L('включили «Под остаток дня» (есть норма и остаток ≥ 100 ккал): сверху строка остатка, на карточке «Останется …» на одну порцию, перебор по нутриенту — «+N» warning. Без нормы чип неактивен.', '“Fit today’s budget” on (target set, ≥ 100 kcal left): the budget line on top, “Left after …” per serving on the card, a nutrient overshoot — “+N” warning. Without a target the chip is disabled.')}`)
-  + phone(sheet(`<div class="scroll"></div>${tabbar(0)}`, L('Что съесть?', 'What to eat?'), ideasToday({}), { top: 'var(--space-12)' }), `<b>P3 · ${L('С «Сегодня»', 'From Today')}</b> — ${L('«Что съесть?» OCT-783: чип «Из холодильника · 9» появляется, когда холодильник не пуст, выключен по умолчанию. Включили — запрос заново, как при смене других чипов.', '“What to eat?” from OCT-783: the “From fridge · 9” chip appears when the fridge isn’t empty, off by default. Turning it on reruns the request like other chips.')}`)
+  + phone(sheet(`<div class="scroll"></div>${tabbar(0)}`, L('Что съесть?', 'What to eat?'), ideasToday({}), { top: 'var(--space-12)' }), `<b>P3 · ${L('С «Сегодня»', 'From Today')}</b> — ${L('«Что съесть?» OCT-783: чип «Из холодильника · 9» появляется, когда холодильник не пуст, выключен по умолчанию. Включили — запрос заново, как при смене других чипов. Чипа «Под остаток дня» здесь нет: с «Сегодня» остаток учитывается всегда (OCT-783).', '“What to eat?” from OCT-783: the “From fridge · 9” chip appears when the fridge isn’t empty, off by default. Turning it on reruns the request like other chips. No “Fit today’s budget” chip here: from Today the budget always applies (OCT-783).')}`)
   + phone(sheet(`<div class="scroll"></div>${tabbar(0)}`, L('Что съесть?', 'What to eat?'), ideasToday({ empty: true }), { top: 'var(--space-12)' }), `<b>P4 · ${L('Холодильник пуст', 'Fridge is empty')}</b> — ${L('чип неактивен с подсказкой под чипами. Если холодильник ни разу не заполняли — чипа нет вовсе [моё решение], чтобы не рекламировать функцию тем, кто ей не пользуется.', 'the chip is disabled with a hint under the chips. If the fridge has never been used — no chip at all [my call], so we don’t advertise the feature to those who don’t use it.')}`))}
 
 ${S('desktop', `6 · ${L('Десктоп', 'Desktop')}`, deskFridge() + deskWriteOff())}

@@ -152,7 +152,7 @@ svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
 .seg .on { background: var(--color-segment-selected); box-shadow: var(--shadow-segment); font-weight: 600; }
 .chip.on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
 .chip svg { vertical-align: -3px; margin-right: var(--space-1); }
-.chips.wrap { margin-inline: calc(-1 * var(--screen-gutter)); padding-inline: var(--screen-gutter); overflow: hidden; } .chips.wrap .chip { flex: none; }
+.chips.wrap { flex-wrap: wrap; } .chips.wrap .chip { flex: none; }
 .thumb { width: 44px; height: 44px; flex: none; border-radius: var(--radius-sm); background: var(--color-surface-2); display: grid; place-items: center; color: var(--color-text-secondary); }
 .row__name { font-size: var(--text-body-size); }
 .row--off .row__name, .row--off .row__v { color: var(--color-text-disabled); }
