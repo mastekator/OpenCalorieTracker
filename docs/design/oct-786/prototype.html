@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-786 · Fiber and micronutrients</title>
+<link rel="stylesheet" href="tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype-only page chrome. Screen parts use tokens only; no new tokens. */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 86ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.new { color: var(--color-accent); font-weight: 600; }
+.del { color: var(--color-danger); font-weight: 600; }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 720px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; }
+.tabbar .cam svg { width: 26px; height: 26px; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.water-sum { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.water-sum b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-water); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.bar { height: 8px; border-radius: var(--radius-full); background: var(--color-water-soft); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--color-water); border-radius: inherit; }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.row__v { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.row--tap { cursor: pointer; }
+.row--tap .chev { color: var(--color-text-disabled); }
+.row--pressed { background: var(--color-hover); }
+.row--new { background: var(--color-accent-soft); }
+.row__del { width: var(--tap-min); height: var(--tap-min); margin-right: calc(-1 * var(--space-3)); display: grid; place-items: center; color: var(--color-text-secondary); border: 0; background: none; }
+.illo { width: 36px; height: 36px; flex: none; border-radius: var(--radius-full); background: var(--color-water-soft); display: grid; place-items: center; }
+.illo svg { width: 28px; height: 28px; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); font-size: var(--text-subhead-size); box-shadow: var(--shadow-toast); }
+.toast svg { color: var(--color-accent-soft); }
+.offline-pill { align-self: flex-start; display: inline-flex; gap: var(--space-2); align-items: center; padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+  background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-footnote-size); font-weight: 600; }
+
+/* ---- the edit sheet (new) ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - var(--space-12)); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); }
+.sheet__body { display: grid; gap: var(--space-5); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.sheet__foot { display: grid; gap: var(--space-1); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); }
+.dialog .sheet__foot { padding-bottom: var(--space-4); }
+
+.hero { display: flex; align-items: center; gap: var(--space-4); }
+.hero .illo { width: 64px; height: 64px; }
+.hero .illo svg { width: 52px; height: 52px; }
+.hero__name { margin: 0; font-size: var(--text-title-size); line-height: var(--text-title-lh); font-weight: 600; }
+.hero__kcal { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.hero__kcal b { color: var(--color-text); }
+.hero__kcal s { color: var(--color-text-disabled); }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.field label, .lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: baseline; gap: var(--space-1); min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box; align-items: center;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; }
+.input b { font-size: var(--text-title-size); font-weight: 600; }
+.input small { color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.input--off { background: var(--color-surface-2); color: var(--color-text-disabled); }
+.input--off small { color: var(--color-text-disabled); }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); color: var(--color-danger); }
+.chips { display: flex; gap: var(--space-2); }
+.chip { min-height: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text);
+  font: 500 var(--text-subhead-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--color-water-soft); color: var(--color-water); font-weight: 600; }
+.chip:disabled { color: var(--color-text-disabled); }
+
+.drinks { display: flex; gap: var(--space-3); margin-inline: calc(-1 * var(--screen-gutter)); padding-inline: var(--screen-gutter); overflow: hidden; }
+.tile { flex: none; width: calc(var(--drink-tile-size) + var(--space-3)); display: grid; justify-items: center; gap: var(--space-1); border: 0; background: none; padding: 0;
+  font: 500 var(--text-caption-size)/var(--text-caption-lh) var(--font-sans); color: var(--color-text-secondary); }
+.tile .illo { width: var(--drink-tile-size); height: var(--drink-tile-size); }
+.tile .illo svg { width: 40px; height: 40px; }
+.tile[aria-pressed="true"] { color: var(--color-water); font-weight: 600; }
+.tile[aria-pressed="true"] .illo { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-water); }
+.tile:disabled { opacity: .45; }
+
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: var(--switch-knob-inset); right: var(--switch-knob-inset); width: calc(var(--switch-height) - 2 * var(--switch-knob-inset)); height: calc(var(--switch-height) - 2 * var(--switch-knob-inset)); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-switch-knob); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: var(--switch-knob-inset); }
+.switch--dis { opacity: .45; }
+
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+.notice--err { background: var(--color-danger-soft); color: var(--color-danger); }
+.notice--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+
+.btn-primary { min-height: var(--control-height-lg); border: 0; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: 600 var(--text-body-size) var(--font-sans); }
+.btn-primary:disabled { background: var(--color-surface-2); color: var(--color-text-disabled); }
+.btn-danger { min-height: var(--control-height); border: 0; background: none; color: var(--color-danger); font: 600 var(--text-subhead-size) var(--font-sans); }
+
+.desk .scrim { z-index: 1; }
+.dialog { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-toast); }
+</style>
+<style>
+/* ---- OCT-786: new parts. Tokens only; no new tokens. ---- */
+.phone.tall { height: 900px; }
+.kcal { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.kcal b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.macros { display: flex; gap: var(--space-4); margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.macros b { font-weight: 600; }
+.macros .p b { color: var(--color-protein); } .macros .f b { color: var(--color-fat); } .macros .c b { color: var(--color-carbs); }
+.entry { border-top: 1px solid var(--color-separator); margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4) 0; }
+.entry .row { padding-inline: 0; }
+.meal-thumb { width: 40px; height: 40px; flex: none; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+
+/* MicroList: the day sheet */
+.cov { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.nut { display: grid; grid-template-columns: 1fr auto; column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; }
+.nut__name { font-size: var(--text-body-size); }
+.nut__v { font-variant-numeric: tabular-nums; font-size: var(--text-subhead-size); color: var(--color-text-secondary); text-align: right; }
+.nut__v b { color: var(--color-text); font-weight: 600; }
+.nut__meter { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 64px; gap: var(--space-3); align-items: center; }
+.meter { height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-border-strong); }
+.pct { font-variant-numeric: tabular-nums; font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-align: right; }
+.nodata { color: var(--color-text-secondary); font-style: italic; }
+.mlist .row { padding-block: var(--space-3); }
+.mlist .row .chev { align-self: center; }
+.foot-note { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.link { color: var(--color-accent); font-weight: 600; text-decoration: none; }
+.empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4); text-align: center; }
+.empty p { margin: 0; max-width: 30ch; }
+.empty .t { font-weight: 600; }
+.empty .s { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.big { margin: 0; font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.big small { font: 400 var(--text-subhead-size) var(--font-sans); color: var(--color-text-secondary); letter-spacing: 0; }
+.sheet__body.scrolly { overflow: auto; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.kv dt { color: var(--color-text-secondary); } .kv dd { margin: 0; text-align: right; }
+.tag { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-style: normal; }
+.dish h3 { margin: 0; font-size: var(--text-headline-size); }
+.desk { height: 880px; }
+.desk .dialog { max-height: calc(100% - var(--space-12)); }
+.desk .dialog .sheet__body { overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const loc = () => lang === 'en' ? 'en-US' : 'ru-RU';
+const num = v => v.toLocaleString(loc(), { maximumFractionDigits: v < 100 ? 1 : 0 }).replace(/\s/g, NB);
+const pc = v => `${Math.round(v)}${lang === "en" ? "" : NB}%`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'),
+  back: sv('<path d="m15 18-6-6 6-6"/>'),
+  close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  cloud: sv('<path d="M2 2l20 20M17.5 19H7a5 5 0 0 1-1.6-9.7M10 5.3A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.4 7.2"/>'),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+};
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), 'cam', L('Вес', 'Weight'), L('Профиль', 'Profile')]
+  .map((t, i) => t === 'cam' ? `<span class="cam">${I.camera}</span>` : `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const phone = (inner, cap, tall) => `<figure><div class="phone${tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const U = u => ({ g: L('г', 'g'), mg: L('мг', 'mg'), mcg: L('мкг', 'µg') })[u];
+
+// Nutrients in output order (AC-B.1). ref = EFSA, woman 32 (or the larger value when sex is unknown).
+const NUT = () => [
+  ['fiber', L('Клетчатка', 'Fiber'), 'g', 25], ['na', L('Натрий', 'Sodium'), 'mg', 2000], ['k', L('Калий', 'Potassium'), 'mg', 3500],
+  ['ca', L('Кальций', 'Calcium'), 'mg', 950], ['fe', L('Железо', 'Iron'), 'mg', 16], ['mg', L('Магний', 'Magnesium'), 'mg', 300],
+  ['c', L('Витамин C', 'Vitamin C'), 'mg', 95], ['d', L('Витамин D', 'Vitamin D'), 'mcg', 15],
+];
+// Days: value per nutrient (null = no data) and coverage % of the day's kcal where it is known.
+const DAY = {
+  full: { v: { fiber: 18.4, na: 1420, k: 2310, ca: 540, fe: 9.8, mg: 236, c: 48, d: null }, cov: { fiber: 100, d: 0, _: 82 } },
+  low:  { v: { fiber: 14.2, na: 380, k: 610, ca: 190, fe: 2.1, mg: 64, c: 12, d: null }, cov: { fiber: 100, d: 0, _: 31 } },
+};
+const covOf = (day, k) => day.cov[k] ?? day.cov._;
+
+function nutRow([k, name, u, ref], day, o = {}) {
+  const v = day.v[k], cov = covOf(day, k);
+  const val = v == null ? `<span class="nodata">${L('нет данных', 'no data')}</span>` : `<b>${num(v)}</b>${o.noRef ? `${NB}${U(u)}` : ` / ${num(ref)}${NB}${U(u)}`}`;
+  let meter = '', aria = `${name}: ${v == null ? L('нет данных', 'no data') : `${num(v)} ${U(u)}`}`;
+  if (v != null && !o.noRef) {
+    if (cov < 50) { meter = `<span class="nut__meter"><span class="pct" style="text-align:left;grid-column:1/-1">${L('мало данных — % не считаем', 'too little data for a %')}</span></span>`; aria += `, ${L('мало данных', 'too little data')}`; }
+    else {
+      const p = v / ref * 100, lb = cov < 100;
+      meter = `<span class="nut__meter"><span class="meter"><i style="width:${Math.min(100, p)}%"></i></span><span class="pct">${lb ? '≥' + NB : ''}${pc(p)}</span></span>`;
+      aria += `, ${lb ? L('не меньше ', 'at least ') : ''}${pc(p)} ${L('ориентира', 'of reference')}`;
+    }
+  }
+  const tap = v != null;
+  return `<li class="row${tap ? ' row--tap' : ''}"${tap ? ` role="button" tabindex="0"` : ''} aria-label="${aria}">
+    <span class="row__main nut"><span class="nut__name">${name}</span><span class="nut__v">${val}</span>${meter}</span>${tap ? `<span class="chev">${I.chev}</span>` : '<span style="width:var(--icon-size-sm)"></span>'}</li>`;
+}
+const disclaimer = (noSex) => `
+  ${noSex ? `<p class="foot-note">${L('Пол и возраст не указаны — взяты большие ориентиры.', 'Sex and age not set — the higher references are used.')} <a class="link" href="#">${L('Указать в профиле', 'Set in profile')}</a></p>` : ''}
+  <p class="foot-note">${L('Без учёта витаминов и добавок.', 'Vitamins and supplements not included.')}</p>
+  <p class="foot-note">${noSex ? L('Ориентиры EFSA для взрослых.', 'EFSA references for adults.') : L('Ориентиры EFSA для вашего пола и возраста.', 'EFSA references for your sex and age.')} ${L('Не медицинский совет; при беременности, болезнях и диетах по назначению — с врачом.', 'Not medical advice; if pregnant, ill or on a prescribed diet, ask your doctor.')}</p>`;
+
+function covLine(day) {
+  const f = day.cov.fiber, o = day.cov._;
+  if (o < 50) return `<p class="notice notice--warn" role="note">${I.info}<span><b>${L('Мало данных — итог неполный.', 'Too little data — the total is incomplete.')}</b> ${L(`Микроэлементы известны для ${pc(o)} съеденного: по фото приходит только клетчатка.`, `Micronutrients are known for ${pc(o)} of what you ate: photo entries only give fiber.`)}</span></p>`;
+  return `<p class="cov">${f === o ? L(`Данные есть для ${pc(o)} съеденного.`, `Data covers ${pc(o)} of what you ate.`) : L(`Данные есть для ${pc(o)} съеденного, по клетчатке — для ${pc(f)}.`, `Data covers ${pc(o)} of what you ate, ${pc(f)} for fiber.`)} ${o < 100 ? L('Поэтому «≥»: на деле может быть больше.', 'Hence “≥”: the real value may be higher.') : ''}</p>`;
+}
+function microBody(dayKey, o = {}) {
+  if (dayKey === 'empty') return `<div class="empty"><p class="t">${L('Пока нечего считать', 'Nothing to count yet')}</p>
+    <p class="s">${L('Клетчатка и микроэлементы появятся, когда вы добавите еду из базы продуктов, по штрихкоду или рецептом. По фото приходит только клетчатка.', 'Fiber and micronutrients show up once you add food from the food database, by barcode or as a recipe. Photo entries only give fiber.')}</p></div>
+    <p class="foot-note">${L('Без учёта витаминов и добавок.', 'Vitamins and supplements not included.')}</p>`;
+  const day = DAY[dayKey];
+  return `${covLine(day)}<ul class="list__rows mlist">${NUT().map(n => nutRow(n, day)).join('')}</ul>${disclaimer(o.noSex)}`;
+}
+const head = (t, back) => `<div class="sheet__head">${back ? `<button class="iconbtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2 id="dlg-t">${t}</h2><button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>`;
+const microTitle = () => L('Микронутриенты за день', 'Micronutrients today');
+const sheet = (bg, title, body, back) => `${bg}<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="sheet__handle"></div>${head(title, back)}<div class="sheet__body scrolly">${body}</div></div>`;
+
+// Top contributors (AC-E): potassium of the full day.
+function detailBody() {
+  const rows = [
+    [L('Гречка с курицей', 'Buckwheat with chicken'), L('Обед · 250 г', 'Lunch · 250 g'), 820, 35],
+    [L('Овсянка с бананом', 'Oatmeal with banana'), L('Завтрак · рецепт, 1 порция', 'Breakfast · recipe, 1 serving'), 610, 26],
+    [L('Йогурт 2,5 %', 'Yogurt 2.5%'), L('Перекус · штрихкод, 150 г', 'Snack · barcode, 150 g'), 380, 16],
+  ];
+  return `<p class="big">${num(2310)}${NB}${L('мг', 'mg')} <small>${L('из', 'of')} ${num(3500)}${NB}${L('мг', 'mg')} · ≥${NB}66${NB}%</small></p>
+    <section class="list"><h3 class="list__title">${L('Больше всего дали', 'Top sources')}</h3>
+    <ul class="list__rows">${rows.map(([n, s, v, p]) => `<li class="row row--tap" role="button" tabindex="0" aria-label="${n}, ${s}: ${num(v)} ${L('мг', 'mg')}, ${p} ${L('процентов итога', 'percent of total')}. ${L('Открыть приём', 'Open meal')}">
+      <span class="row__main"><span>${n}</span><span class="row__sub">${s}</span></span><span class="row__v">${num(v)}${NB}${L('мг', 'mg')} · ${p}${NB}%</span><span class="chev">${I.chev}</span></li>`).join('')}</ul>
+    <p class="list__footer">${L('Ещё 1 блюдо без данных: салат (по фото).', '1 more dish has no data: salad (photo).')}</p></section>`;
+}
+
+const MEALS = () => [
+  [L('Завтрак', 'Breakfast'), L('Овсянка с бананом', 'Oatmeal with banana'), 410], [L('Обед', 'Lunch'), L('Гречка с курицей, салат', 'Buckwheat with chicken, salad'), 620],
+  [L('Перекус', 'Snack'), L('Йогурт 2,5 %', 'Yogurt 2.5%'), 130],
+];
+// Today with the module's entry row under kcal and PFC (AC-A.3).
+function today(mode, o = {}) {
+  const fiber = { full: [18.4, 74], low: [14.2, 57] }[mode];
+  const sub = mode === 'empty' ? L('Появятся с первой записью', 'Shows up after your first entry')
+    : mode === 'nofiber' ? L('Клетчатка — нет данных', 'Fiber — no data')
+    : L(`Клетчатка ${num(fiber[0])} из 25${NB}г · ${pc(fiber[1])}`, `Fiber ${num(fiber[0])} of 25${NB}g · ${pc(fiber[1])}`);
+  const entry = mode === 'off' ? '' : `<div class="entry${o.mark ? ' mark' : ''}"><div class="row row--tap" role="button" tabindex="0" aria-label="${L('Клетчатка и микроэлементы', 'Fiber and micronutrients')}. ${sub}">
+      <span class="row__main"><span>${L('Клетчатка и микроэлементы', 'Fiber and micronutrients')}</span><span class="row__sub">${sub}</span></span><span class="chev">${I.chev}</span></div></div>`;
+  const meals = mode === 'empty' ? [] : MEALS();
+  return `<div class="scroll">${o.offline ? `<span class="offline-pill">${I.cloud}${L('Нет сети', 'Offline')}</span>` : ''}<h1 class="large">${L('Сегодня', 'Today')}</h1>
+    <section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>${mode === 'empty' ? num(1800) : 640}</b>${L('ккал', 'kcal')}</p>
+      <p class="macros"><span class="p">${L('Б', 'P')} <b>${mode === 'empty' ? 0 : 64}</b>/110</span><span class="f">${L('Ж', 'F')} <b>${mode === 'empty' ? 0 : 38}</b>/60</span><span class="c">${L('У', 'C')} <b>${mode === 'empty' ? 0 : 152}</b>/200</span></p>${entry}</section>
+    ${meals.length ? `<section class="list"><h2 class="list__title">${L('Приёмы пищи', 'Meals')}</h2><ul class="list__rows">${meals.map(([m, d, k]) => `<li class="row"><span class="meal-thumb"></span><span class="row__main"><span>${m}</span><span class="row__sub">${d}</span></span><span class="row__v">${k}${NB}${L('ккал', 'kcal')}</span></li>`).join('')}</ul></section>` : ''}
+  </div>${tabbar(0)}`;
+}
+
+function settings() {
+  const rows = [[L('Вода', 'Water'), L('Цель и напитки за день', 'Daily goal and drinks'), true], [L('Витамины и добавки', 'Vitamins and supplements'), L('Отметки «принял»', 'Mark as taken'), false],
+    [L('Клетчатка и микроэлементы', 'Fiber and micronutrients'), L('Итог дня по продуктам из базы, штрихкоду и рецептам', 'Daily total from database foods, barcodes and recipes'), false, true]];
+  return `<div class="scroll"><h1 class="large">${L('Настройки', 'Settings')}</h1><section class="list"><h2 class="list__title">${L('Модули', 'Modules')}</h2>
+    <ul class="list__rows">${rows.map(([t, s, on, m]) => `<li class="row${m ? ' mark' : ''}"><span class="row__main"><span>${t}</span><span class="row__sub">${s}</span></span><span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}" aria-label="${t}"></span></li>`).join('')}</ul>
+    <p class="list__footer">${L('Модули видны только вам. Выключили — данные остаются, включите снова — всё на месте.', 'Modules are visible only to you. Turn one off and your data stays; turn it back on and it’s all there.')}</p></section></div>${tabbar(4)}`;
+}
+
+// Dish details, "How it was counted" (AC-F.1) and manual fiber field (AC-B.7).
+function dishDetails() {
+  const known = [['fiber', 6.1], ['na', 410], ['k', 820], ['ca', 48], ['fe', 3.1], ['mg', 98], ['c', 0], ['d', null]];
+  const kv = (list) => `<dl class="kv">${list.map(([k, v]) => { const n = NUT().find(x => x[0] === k); return `<dt>${n[1]}</dt><dd>${v == null ? `<span class="nodata">${L('нет данных', 'no data')}</span>` : `${num(v)}${NB}${U(n[2])}`}</dd>`; }).join('')}</dl>`;
+  return `<div class="sheet__body scrolly">
+    <section class="card dish"><h3>${L('Гречка с курицей', 'Buckwheat with chicken')} · 250${NB}${L('г', 'g')}</h3>
+      <p class="muted">${L('Как посчитано: база продуктов (USDA)', 'How it was counted: food database (USDA)')}</p>
+      <p class="list__title" style="padding:0">${L('Клетчатка и микроэлементы на 250 г', 'Fiber and micronutrients for 250 g')}</p>${kv(known)}</section>
+    <section class="card dish"><h3>${L('Салат с огурцом', 'Cucumber salad')} · 180${NB}${L('г', 'g')}</h3>
+      <p class="muted">${L('Как посчитано: распознано по фото', 'How it was counted: recognized from photo')}</p>
+      <dl class="kv"><dt>${L('Клетчатка', 'Fiber')}</dt><dd>≈${NB}4${NB}${L('г', 'g')} <i class="tag">${L('оценка ИИ', 'AI estimate')}</i></dd>
+      <dt>${L('Микроэлементы', 'Micronutrients')}</dt><dd><span class="nodata">${L('нет данных', 'no data')}</span></dd></dl>
+      <p class="muted">${L('По фото микроэлементы не оцениваются. Найдите продукт в базе — подставятся сами.', 'Micronutrients aren’t estimated from photos. Find the food in the database and they fill in.')}</p></section></div>`;
+}
+function manual() {
+  const f = (lab, val, unit, opt) => `<div class="field"><label>${lab}${opt ? ` · ${L('необязательно', 'optional')}` : ''}</label><div class="input${opt ? ' input--focus mark' : ''}"><b>${val}</b><small>${unit}</small></div></div>`;
+  return `<div class="sheet__body"><div class="field"><label>${L('Название', 'Name')}</label><div class="input"><b style="font-size:var(--text-body-size);font-weight:400">${L('Хлебцы ржаные', 'Rye crispbread')}</b></div></div>
+    <p class="list__title" style="padding:0">${L('На 100 г', 'Per 100 g')}</p>
+    <div class="fields">${f(L('Ккал', 'Kcal'), 310, L('ккал', 'kcal'))}${f(L('Белки', 'Protein'), 11, L('г', 'g'))}${f(L('Жиры', 'Fat'), 2, L('г', 'g'))}${f(L('Углеводы', 'Carbs'), 58, L('г', 'g'))}</div>
+    <div class="fields">${f(L('Клетчатка', 'Fiber'), 16, L('г', 'g'), 1)}</div>
+    <p class="muted">${L('Есть на любой этикетке. Пусто — «нет данных», не ноль.', 'It’s on every label. Left empty — “no data”, not zero.')}</p></div>
+    <div class="sheet__foot"><button class="btn-primary">${L('Добавить', 'Add')}</button></div>`;
+}
+
+const desk = () => `<figure><div class="desk"><nav class="side" aria-hidden="true"><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav>
+  <div class="desk__main">${today('full').replace(/<nav class="tabbar"[\s\S]*<\/nav>/, '')}</div>
+  <div class="scrim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${head(microTitle())}<div class="sheet__body">${microBody('full')}</div></div></div>
+  <figcaption><b>${L('Десктоп', 'Desktop')}</b> — ${L('тот же лист как диалог по центру (--dialog-max-width). Строка на «Сегодня» — кнопка (Enter/Space), фокус переходит в диалог на заголовок; Tab по строкам нутриентов, Enter открывает «Больше всего дали» внутри диалога, «Назад» и Esc возвращают к списку, второй Esc закрывает. Щелчок по фону закрывает.', 'the same sheet as a centred dialog (--dialog-max-width). The Today row is a button (Enter/Space), focus moves to the dialog title; Tab through nutrient rows, Enter opens “Top sources” inside the dialog, Back and Esc return to the list, a second Esc closes. Clicking the backdrop closes.')}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['settings.module_micro', 'Клетчатка и микроэлементы', 'Fiber and micronutrients'],
+    ['settings.module_micro_hint', 'Итог дня по продуктам из базы, штрихкоду и рецептам', 'Daily total from database foods, barcodes and recipes'],
+    ['micro.entry_fiber', 'Клетчатка {value} из {ref} г · {pct}', 'Fiber {value} of {ref} g · {pct}'],
+    ['micro.entry_fiber_none', 'Клетчатка — нет данных', 'Fiber — no data'],
+    ['micro.entry_empty', 'Появятся с первой записью', 'Shows up after your first entry'],
+    ['micro.title', 'Микронутриенты за день', 'Micronutrients today'],
+    ['micro.title_past', 'Микронутриенты за {date}', 'Micronutrients on {date}'],
+    ['micro.coverage', 'Данные есть для {pct} съеденного.', 'Data covers {pct} of what you ate.'],
+    ['micro.coverage_fiber', 'Данные есть для {pct} съеденного, по клетчатке — для {fiber}.', 'Data covers {pct} of what you ate, {fiber} for fiber.'],
+    ['micro.coverage_partial', 'Поэтому «≥»: на деле может быть больше.', 'Hence “≥”: the real value may be higher.'],
+    ['micro.low_title', 'Мало данных — итог неполный.', 'Too little data — the total is incomplete.'],
+    ['micro.low_body', 'Микроэлементы известны для {pct} съеденного: по фото приходит только клетчатка.', 'Micronutrients are known for {pct} of what you ate: photo entries only give fiber.'],
+    ['micro.no_data', 'нет данных', 'no data'],
+    ['micro.low_row', 'мало данных — % не считаем', 'too little data for a %'],
+    ['micro.empty_title', 'Пока нечего считать', 'Nothing to count yet'],
+    ['micro.empty_body', 'Клетчатка и микроэлементы появятся, когда вы добавите еду из базы продуктов, по штрихкоду или рецептом. По фото приходит только клетчатка.', 'Fiber and micronutrients show up once you add food from the food database, by barcode or as a recipe. Photo entries only give fiber.'],
+    ['micro.no_supplements', 'Без учёта витаминов и добавок.', 'Vitamins and supplements not included.'],
+    ['micro.disclaimer', 'Ориентиры EFSA для вашего пола и возраста. Не медицинский совет; при беременности, болезнях и диетах по назначению — с врачом.', 'EFSA references for your sex and age. Not medical advice; if pregnant, ill or on a prescribed diet, ask your doctor.'],
+    ['micro.disclaimer_adult', 'Ориентиры EFSA для взрослых. …', 'EFSA references for adults. …'],
+    ['micro.no_profile', 'Пол и возраст не указаны — взяты большие ориентиры. [Указать в профиле]', 'Sex and age not set — the higher references are used. [Set in profile]'],
+    ['micro.top_title', 'Больше всего дали', 'Top sources'],
+    ['micro.top_more', 'Ещё {n} блюдо без данных: {names}.', '{n} more dish has no data: {names}.'],
+    ['micro.top_none', 'Ни у одного блюда дня нет данных по этому нутриенту.', 'No dish today has data for this nutrient.'],
+    ['meal.how_micro', 'Клетчатка и микроэлементы на {amount}', 'Fiber and micronutrients for {amount}'],
+    ['meal.ai_estimate', 'оценка ИИ', 'AI estimate'],
+    ['meal.micro_photo', 'По фото микроэлементы не оцениваются. Найдите продукт в базе — подставятся сами.', 'Micronutrients aren’t estimated from photos. Find the food in the database and they fill in.'],
+    ['manual.fiber', 'Клетчатка · необязательно', 'Fiber · optional'],
+    ['manual.fiber_hint', 'Есть на любой этикетке. Пусто — «нет данных», не ноль.', 'It’s on every label. Left empty — “no data”, not zero.'],
+    ['units.mg / mcg', 'мг / мкг', 'mg / µg'],
+  ].map(([k, ru, en]) => `<tr><td>${k}</td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-786 · ${L('Клетчатка и микроэлементы', 'Fiber and micronutrients')}</h1>
+<p class="doc-lead">${L('Модуль включается в настройках. На «Сегодня» под ккал и БЖУ — одна строка с клетчаткой; касание — «Микронутриенты за день»: 8 нутриентов, доля покрытия, % от ориентира EFSA без оценок «мало/много». Касание нутриента — какие блюда дали больше всего. Главный сценарий «сфоткал → поправил → сохранил» не меняется ни на касание.', 'The module is turned on in Settings. On Today, under kcal and PFC, there is one fiber row; tapping it opens “Micronutrients today”: 8 nutrients, coverage, % of the EFSA reference with no “too low / too high” judgement. Tapping a nutrient shows which dishes gave the most. The main “snap → fix → save” flow doesn’t gain a single tap.')}</p>
+
+<section id="entry"><h2 class="doc-h2">1 · ${L('Включение и вход', 'Turning it on and the entry point')}</h2><div class="frames">
+${phone(settings(), `<b>A · ${L('Настройки → Модули', 'Settings → Modules')}</b> — ${L('третий переключатель после «Воды» и «Витаминов и добавок», по умолчанию выключен. Переключение онлайн, как у других модулей; без сети переключатель неактивен с той же подписью, что у них.', 'third switch after Water and Vitamins and supplements, off by default. Toggles online, like the other modules; offline it is disabled with their usual note.')}`)}
+${phone(today('full', { mark: true }), `<b>B · ${L('«Сегодня», модуль включён', 'Today, module on')}</b> — ${L('строка внутри карточки ккал и БЖУ, под разделителем: заголовок + клетчатка с % (если покрытие клетчатки ≥ 50 %, иначе без %). Касание — лист. Модуль выключен — строки нет, карточка как сейчас. В дне дневника — та же строка в карточке дня.', 'a row inside the kcal and PFC card, under a divider: title + fiber with % (when fiber coverage ≥ 50%, else no %). Tap opens the sheet. Module off — no row, the card is as today. In a diary day — the same row in the day card.')}`)}
+${phone(today('empty'), `<b>C · ${L('Нет записей', 'No entries')}</b> — ${L('строка остаётся, без цифр: «Появятся с первой записью». Если клетчатки нет ни у одного блюда — «Клетчатка — нет данных», не «0 г».', 'the row stays, with no numbers: “Shows up after your first entry”. If no dish has fiber — “Fiber — no data”, never “0 g”.')}`)}
+</div></section>
+
+<section id="day"><h2 class="doc-h2">2 · ${L('«Микронутриенты за день»', 'Micronutrients today')}</h2><div class="frames">
+${phone(sheet(today('full'), microTitle(), microBody('full')), `<b>D · ${L('Обычный день', 'A normal day')}</b> — ${L('сверху одна строка покрытия. Строка нутриента: название, «итог / ориентир», серая полоса и %. Покрытие 50–99 % — «≥» перед % (VoiceOver: «не меньше»). Цвет полосы один и нейтральный, выше 100 % — просто число («130 %»), полоса полная, цвет не меняется. Витамин D — «нет данных», строка не нажимается.', 'one coverage line on top. A nutrient row: name, “total / reference”, a grey bar and %. 50–99% coverage — “≥” before % (VoiceOver: “at least”). One neutral bar colour; above 100% it is just the number (“130%”), the bar is full, no colour change. Vitamin D — “no data”, the row isn’t tappable.')}`, 1)}
+${phone(sheet(today('low'), microTitle(), microBody('low', { noSex: true })), `<b>E · ${L('Мало данных, пол не указан', 'Too little data, sex not set')}</b> — ${L('покрытие < 50 % — плашка «Мало данных» вместо строки покрытия; суммы видны, % и полос нет («мало данных — % не считаем»). Клетчатка со своим покрытием 100 % % сохраняет. Нет пола — большие ориентиры и ссылка «Указать в профиле».', 'coverage < 50% — a “Too little data” notice replaces the coverage line; totals stay, no % and no bars (“too little data for a %”). Fiber, with its own 100% coverage, keeps its %. No sex set — the higher references and a “Set in profile” link.')}`, 1)}
+${phone(sheet(today('empty'), microTitle(), microBody('empty')), `<b>F · ${L('Пустой день', 'Empty day')}</b> — ${L('без цифр и без списка: что нужно, чтобы появились данные. Офлайн и без ИИ лист работает так же (считается на телефоне по записям дня, включая неотправленные) — отдельного состояния нет, загрузки и ошибки тоже.', 'no numbers, no list: what it takes for data to show up. Offline and without AI the sheet works the same (computed on the device from the day’s entries, including unsent ones) — no separate state, no loading, no error.')}`)}
+</div></section>
+
+<section id="top"><h2 class="doc-h2">3 · ${L('Кто дал больше всего и блюдо', 'Top sources and the dish')}</h2><div class="frames">
+${phone(sheet(today('full'), L('Калий', 'Potassium'), detailBody(), true), `<b>G · ${L('Касание нутриента', 'Tap a nutrient')}</b> — ${L('экран внутри листа, «‹» назад к списку. Итог крупно, до 3 блюд по вкладу: название, приём и источник, «мг · % итога». Касание блюда закрывает лист и открывает приём. Блюда без данных — одной строкой ниже.', 'a screen inside the sheet, “‹” back to the list. Big total, up to 3 dishes by contribution: name, meal and source, “mg · % of total”. Tapping a dish closes the sheet and opens the meal. Dishes without data — one line below.')}`)}
+${phone(`<div style="padding-top:var(--space-12)">${head(L('Как посчитано', 'How it was counted'), true)}</div>${dishDetails()}`, `<b>H · ${L('Детали блюда', 'Dish details')}</b> — ${L('при включённом модуле в «Как посчитано» — блок нутриентов на текущие граммы и источник. Клетчатка по фото — «≈» и метка «оценка ИИ»; микроэлементов по фото нет, и сказано, как их получить. На карточках блюд в списке — ничего нового.', 'with the module on, “How it was counted” gets a nutrient block for the current grams and the source. Photo fiber — “≈” and an “AI estimate” tag; no micronutrients from photos, and the copy says how to get them. Nothing new on dish cards in lists.')}`)}
+${phone(`<div class="scrim"></div><div class="sheet" style="top:auto"><div class="sheet__handle"></div>${head(L('Вручную', 'Manual'))}${manual()}</div>`, `<b>I · ${L('Ручной ввод', 'Manual entry')}</b> — ${L('необязательное поле «Клетчатка» после БЖУ, на 100 г или порцию — как остальные поля формы. Пусто — «нет данных». Других микроэлементов вручную нет. Быстрые ккал — без поля.', 'an optional Fiber field after PFC, per 100 g or per serving — like the rest of the form. Empty — “no data”. No other manual micronutrients. Quick kcal — no field.')}`)}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">4 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">${desk()}</div></section>
+
+<section><h2 class="doc-h2">5 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Компоненты:</b> переключатель — существующий Switch в списке модулей; лист — существующий Sheet (на десктопе — диалог), экран «Больше всего дали» — второй шаг того же листа; строки — обычные list rows. Полоса — 6 px, дорожка --color-surface-2, заливка --color-border-strong. Новых токенов нет.</li>
+<li><b>Без оценок:</b> никаких зелёных/красных, «мало», «много», иконок предупреждения — ни у натрия выше 100 %, ни у железа ниже. Цвета БЖУ для микроэлементов не используются.</li>
+<li><b>Числа:</b> < 100 — с одним знаком после запятой (18,4 г; 9,8 мг), ≥ 100 — целые с неразрывным пробелом в тысячах (2 310 мг). % — целые. Единицы всегда г / мг / мкг, в том числе при настройке «унции».</li>
+<li><b>Покрытие:</b> строка над списком показывает покрытие микроэлементов (минимальное среди нутриентов, по которым данные есть хотя бы у одного блюда) и отдельно клетчатку, если отличается. «≥» — у строк, чьё покрытие 50–99 %; < 50 % — без % и полосы. Только блюда с 0 ккал — строки покрытия нет.</li>
+<li><b>«Нет данных»:</b> курсивом серым, строка не нажимается (нечего показывать в «Больше всего дали»).</li>
+<li><b>Прошлый день:</b> вход из дня дневника — заголовок «Микронутриенты за 3 дек.»; % — по текущему профилю.</li>
+<li><b>VoiceOver:</b> строка на «Сегодня» — кнопка «Клетчатка и микроэлементы. Клетчатка 18,4 из 25 г, 74 %»; строка нутриента — «Калий: 2 310 мг, не меньше 66 % ориентира»; полоса aria-hidden; блюдо в «Больше всего дали» — «…, открыть приём»; плашка «Мало данных» — role=note.</li>
+<li><b>Модуль выключен:</b> ни строки на «Сегодня», ни блока в «Как посчитано», ни поля «Клетчатка» в ручном вводе не видно.</li>`,
+`<li><b>Components:</b> the switch is the existing Switch in the module list; the sheet is the existing Sheet (a dialog on desktop), “Top sources” is a second step of the same sheet; rows are plain list rows. Bar — 6 px, track --color-surface-2, fill --color-border-strong. No new tokens.</li>
+<li><b>No judgement:</b> no green/red, “low”, “high” or warning icons — not for sodium above 100%, not for iron below. PFC colours are not used for micronutrients.</li>
+<li><b>Numbers:</b> < 100 — one decimal (18.4 g; 9.8 mg), ≥ 100 — integers with a thousands separator (2,310 mg). % — integers. Units are always g / mg / µg, including with the “ounces” setting.</li>
+<li><b>Coverage:</b> the line above the list shows micronutrient coverage (the minimum among nutrients that at least one dish has data for) and fiber separately if it differs. “≥” on rows whose coverage is 50–99%; < 50% — no % and no bar. Only 0-kcal dishes — no coverage line.</li>
+<li><b>“No data”:</b> italic grey, the row isn’t tappable (nothing for Top sources).</li>
+<li><b>Past day:</b> opened from a diary day — title “Micronutrients on Dec 3”; % use the current profile.</li>
+<li><b>VoiceOver:</b> the Today row is a button “Fiber and micronutrients. Fiber 18.4 of 25 g, 74%”; a nutrient row — “Potassium: 2,310 mg, at least 66% of reference”; bar aria-hidden; a dish in Top sources — “…, open meal”; the Too little data notice — role=note.</li>
+<li><b>Module off:</b> no Today row, no block in How it was counted, no Fiber field in manual entry.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">6 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
