@@ -685,6 +685,8 @@ async function route(
     }
     case 'PATCH /drink-entries/:id': {
       const { snapshot, ...patch } = valid(drinkEntryPatchSchema, body);
+      // Stored in UTC as POST does, so the entry reads the same as from the server.
+      if (patch.takenAt) patch.takenAt = new Date(patch.takenAt).toISOString();
       const entries = await get(db, 'drinkEntries');
       const old = entries[id];
       if (!old || old.deleted) throw new ApiError(404, 'not_found');
