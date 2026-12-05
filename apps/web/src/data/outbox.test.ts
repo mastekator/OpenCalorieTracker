@@ -9,13 +9,15 @@ import type {
   SyncResponse,
 } from '@oct/shared';
 import { dbName, openUserDb, type Db } from './db';
-import { planCopy } from '@oct/shared';
+import { planCopy, sumDay, waterOfDay } from '@oct/shared';
 import {
   DRINK_GONE,
   copyMeals,
   createDrinkEntry,
   createMeal,
   deleteDrinkEntry,
+  drinkEntryEditable,
+  editDrinkEntry,
   deleteMeal,
   deleteWeighing,
   expiringPhotos,
@@ -1425,5 +1427,230 @@ describe('upgrade from version 1', () => {
     expect(await db.count('weighings')).toBe(0);
     expect(await db.count('awards')).toBe(0);
     expect(await db.count('challengeMonths')).toBe(0);
+  });
+});
+
+describe('editing a drink entry (ADR-0051 §4)', () => {
+  const tea = {
+    date: '2026-11-14',
+    takenAt: '2026-11-14T10:00:00.000Z',
+    ml: 200,
+    drinkKey: 'juice',
+  } as const;
+  const cocoa = {
+    id: 3,
+    name: 'Cocoa',
+    illustration: 'drinks',
+    kcal: 80,
+    proteinG: 3,
+    fatG: 2,
+    carbsG: 12,
+    countsWater: false,
+    deleted: false,
+  };
+  /** An entry the server has: the queue is empty. */
+  async function sentEntry() {
+    const id = await createDrinkEntry(db, tea);
+    serve({
+      'POST /api/drink-entries': (body) =>
+        Response.json({ ...(body as object), kcal: 90, deleted: false }),
+    });
+    await flush(db);
+    return id;
+  }
+
+  it('an unsent entry: the queued create is rewritten, no second op, the day sees it at once', async () => {
+    const id = await createDrinkEntry(db, tea);
+    await settle();
+    await unsend();
+    serve({});
+    expect(await drinkEntryEditable(db, id)).toBe(true);
+    expect(
+      await editDrinkEntry(db, id, {
+        ml: 400,
+        takenAt: '2026-11-14T11:00:00.000Z',
+        countsWater: false,
+      }),
+    ).toBe('done');
+    const entry = await db.get('drinkEntries', id);
+    expect(entry).toMatchObject({ ml: 400, kcal: 180, countsWater: false });
+    expect(waterOfDay([entry!])).toBe(0);
+    expect(sumDay([entry!]).kcal).toBe(180);
+    expect(await ops()).toMatchObject([
+      {
+        kind: 'createDrinkEntry',
+        body: {
+          clientId: id,
+          drinkKey: 'juice',
+          ml: 400,
+          takenAt: '2026-11-14T11:00:00.000Z',
+          countsWater: false,
+        },
+      },
+    ]);
+    expect(sent().filter((k) => k.includes('drink-entries/'))).toEqual([]);
+  });
+
+  it('a new drink takes its snapshot into the queued body', async () => {
+    await db.put('drinks', cocoa as never);
+    const id = await createDrinkEntry(db, tea);
+    await settle();
+    await unsend();
+    await editDrinkEntry(db, id, { drinkKey: 'custom:3' });
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      drinkKey: 'custom:3',
+      name: 'Cocoa',
+      kcal: 160,
+    });
+    expect((await ops())[0]).toMatchObject({
+      body: {
+        drinkKey: 'custom:3',
+        countsWater: false,
+        snapshot: { name: 'Cocoa', kcal: 160, countsWater: false },
+      },
+    });
+  });
+
+  it('a photo entry keeps a photo body with new totals', async () => {
+    const id = await createDrinkEntry(db, {
+      date: tea.date,
+      takenAt: tea.takenAt,
+      ml: 500,
+      photo: {
+        name: 'Beer',
+        illustration: 'drinks',
+        kcal: 200,
+        proteinG: 2,
+        fatG: 0,
+        carbsG: 16,
+        countsWater: false,
+      },
+    });
+    await settle();
+    await unsend();
+    await editDrinkEntry(db, id, { ml: 250 });
+    expect((await ops())[0]).toMatchObject({
+      body: { ml: 250, photo: { name: 'Beer', kcal: 100, carbsG: 8 } },
+    });
+  });
+
+  it('a refused create is rewritten and goes again', async () => {
+    const id = await createDrinkEntry(db, tea);
+    serve({ 'POST /api/drink-entries': () => status(400) });
+    await flush(db);
+    serve({});
+    expect(await editDrinkEntry(db, id, { ml: 300 })).toBe('done');
+    const [op] = await ops();
+    expect(op).toMatchObject({ body: { ml: 300 } });
+    expect(op?.error).toBeUndefined();
+  });
+
+  it('a sent entry is PATCHed and the answer goes to the copy', async () => {
+    const id = await sentEntry();
+    serve({
+      [`PATCH /api/drink-entries/${id}`]: (body) =>
+        Response.json({
+          ...tea,
+          ...(body as object),
+          clientId: id,
+          kcal: 135,
+          illustration: 'juice',
+          countsWater: true,
+          deleted: false,
+        }),
+    });
+    expect(await editDrinkEntry(db, id, { ml: 300 })).toBe('done');
+    expect(calls.find(([k]) => k.startsWith('PATCH'))).toEqual([
+      `PATCH /api/drink-entries/${id}`,
+      { ml: 300 },
+    ]);
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      ml: 300,
+      kcal: 135,
+    });
+    expect(await ops()).toEqual([]);
+  });
+
+  it('a new own drink goes to the PATCH with its snapshot', async () => {
+    await db.put('drinks', cocoa as never);
+    const id = await sentEntry();
+    serve({
+      [`PATCH /api/drink-entries/${id}`]: () => status(500, 'internal'),
+    });
+    await expect(
+      editDrinkEntry(db, id, { drinkKey: 'custom:3' }),
+    ).rejects.toThrow();
+    expect(calls.find(([k]) => k.startsWith('PATCH'))?.[1]).toEqual({
+      drinkKey: 'custom:3',
+      snapshot: {
+        name: 'Cocoa',
+        illustration: 'drinks',
+        kcal: 160,
+        proteinG: 6,
+        fatG: 4,
+        carbsG: 24,
+        countsWater: false,
+      },
+    });
+  });
+
+  it('offline, a sent entry is not edited', async () => {
+    const id = await sentEntry();
+    const before = await db.get('drinkEntries', id);
+    serve({});
+    expect(await editDrinkEntry(db, id, { ml: 300 })).toBe('offline');
+    expect(await db.get('drinkEntries', id)).toEqual(before);
+  });
+
+  it('a create that may have reached the server waits for its send: offline, nothing changes', async () => {
+    const id = await createDrinkEntry(db, tea);
+    await settle(); // the send failed: `sent`, the server may have it
+    expect(await editDrinkEntry(db, id, { ml: 300 })).toBe('offline');
+    expect(await db.get('drinkEntries', id)).toMatchObject({ ml: 200 });
+    expect(await ops()).toMatchObject([{ body: { ml: 200 } }]);
+  });
+
+  it('a 404 drops the entry from the copy', async () => {
+    const id = await sentEntry();
+    serve({
+      [`PATCH /api/drink-entries/${id}`]: () => status(404, 'not_found'),
+    });
+    expect(await editDrinkEntry(db, id, { ml: 300 })).toBe('gone');
+    expect(await db.get('drinkEntries', id)).toBeUndefined();
+  });
+
+  it('drink_gone keeps the entry', async () => {
+    const id = await sentEntry();
+    serve({
+      [`PATCH /api/drink-entries/${id}`]: () =>
+        Response.json(
+          { error: { code: 'not_found', details: { reason: 'drink_gone' } } },
+          { status: 404 },
+        ),
+    });
+    await db.put('drinks', cocoa as never);
+    expect(await editDrinkEntry(db, id, { drinkKey: 'custom:3' })).toBe(
+      'drink_gone',
+    );
+    expect(await db.get('drinkEntries', id)).toMatchObject({ ml: 200 });
+  });
+
+  it('a drink missing here is drink_gone without a request', async () => {
+    const id = await sentEntry();
+    serve({});
+    expect(await editDrinkEntry(db, id, { drinkKey: 'custom:9' })).toBe(
+      'drink_gone',
+    );
+    expect(sent().filter((k) => k.startsWith('PATCH'))).toEqual([]);
+  });
+
+  it('is editable offline only while unsent', async () => {
+    const id = await createDrinkEntry(db, tea);
+    await settle();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await drinkEntryEditable(db, id)).toBe(false);
+    await unsend();
+    expect(await drinkEntryEditable(db, id)).toBe(true);
+    onLine.mockRestore();
   });
 });
