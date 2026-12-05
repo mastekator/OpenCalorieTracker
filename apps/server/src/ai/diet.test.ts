@@ -88,6 +88,12 @@ const expectInsideTag = (text: string, system: string) => {
 };
 
 describe('diet hint (ADR-0029 §3)', () => {
+  // OCT-805: "pick the variant" without this made models stop asking questions for users with a diet.
+  it('keeps the AI questions when the user has a diet', () => {
+    expect(DIET_PROMPT).toContain('the questions rules still apply');
+    expect(DIET_PROMPT).not.toMatch(/pick the variant/);
+  });
+
   it('counts only real restrictions', () => {
     expect(hasDiet(NO_DIET)).toBe(false);
     expect(hasDiet({ ...NO_DIET, type: 'vegetarian' })).toBe(true);
