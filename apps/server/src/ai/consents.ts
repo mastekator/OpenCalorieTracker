@@ -4,13 +4,15 @@ import {
   aiConsentRequestSchema,
   type AiConsentRequired,
   type AiConsentsResponse,
+  providerKey,
 } from '@oct/shared';
 import type { Database } from 'better-sqlite3';
 import type { RouteDeps } from '../app.js';
 import { requireUser, type AuthEnv, type User } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
-import type { AiRuntime } from './runtime.js';
+import type { AiCall } from './common.js';
+import { isLocalAi, type AiRuntime, type ResolvedAi } from './runtime.js';
 import { baseUrlHost } from './settings.js';
 
 const hasConsent = (db: Database, userId: number, key: string) =>
@@ -42,7 +44,31 @@ export async function userAi(
       aiSource: resolved.source,
     } satisfies AiConsentRequired);
   }
-  return { ...resolved, model: await resolved.build() };
+  const model = await resolved.build();
+  const call: AiCall = {
+    model,
+    fallback: fallbackFor(db, user.id, resolved, ai)?.model,
+  };
+  return { ...resolved, model, call };
+}
+
+/**
+ * The server's fallback for this user (ADR-0052 §4): only behind the server's own model, and only
+ * when it is local, the same provider, or consented to. Without consent there is just no fallback.
+ */
+function fallbackFor(
+  db: Database,
+  userId: number,
+  resolved: ResolvedAi,
+  ai: AiRuntime,
+) {
+  const fallback = ai.fallback();
+  if (!fallback || resolved.source !== 'server') return null;
+  const key = providerKey(fallback.settings);
+  const local = isLocalAi(fallback.settings);
+  return local || key === resolved.providerKey || hasConsent(db, userId, key)
+    ? { ...fallback, providerKey: key, local }
+    : null;
 }
 
 /** The user's consents to send their data to an AI provider through the server (ADR-0031 §3). */
@@ -56,6 +82,7 @@ export function consentRoutes({ db, ai }: RouteDeps) {
         )
         .all(user.id) as AiConsentsResponse['consents'];
       const resolved = ai.forUser(user);
+      const fallback = resolved?.source === 'server' ? ai.fallback() : null;
       return c.json({
         consents,
         server: resolved && {
@@ -63,6 +90,12 @@ export function consentRoutes({ db, ai }: RouteDeps) {
           provider: resolved.settings.provider,
           host: baseUrlHost(resolved.settings),
           local: resolved.local,
+        },
+        fallback: fallback && {
+          providerKey: providerKey(fallback.settings),
+          provider: fallback.settings.provider,
+          host: baseUrlHost(fallback.settings),
+          local: isLocalAi(fallback.settings),
         },
       } satisfies AiConsentsResponse);
     })

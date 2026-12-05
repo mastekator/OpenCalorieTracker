@@ -51,6 +51,47 @@ let fallbackLast: AiResult | undefined;
 export function setFallbackModel(model: AiModel | null) {
   fallback = model;
   fallbackLast = undefined;
+  pausedUntil = 0;
+}
+
+/** Why a request went to the fallback model (ADR-0052 §3). */
+export type FallbackReason = 'quota' | 'unavailable' | 'timeout' | 'network';
+
+/** After a transient failure the server's primary is skipped for this long (ADR-0052 §3). */
+export const FALLBACK_PAUSE_MS = 5 * 60_000;
+let pausedUntil = 0;
+let pauseReason: FallbackReason = 'unavailable';
+// Requests served by the fallback in the last 24 h; capped so a flood cannot grow it without end.
+let switches: number[] = [];
+let lastSwitch: { at: number; reason: FallbackReason } | null = null;
+
+/** The server's primary failed transiently: requests skip it for FALLBACK_PAUSE_MS. */
+export function pausePrimary(model: AiModel, reason: FallbackReason) {
+  if (model !== active) return;
+  pausedUntil = Date.now() + FALLBACK_PAUSE_MS;
+  pauseReason = reason;
+}
+
+/** The reason the primary is paused with, or null when `model` is not the paused primary. */
+export const primaryPause = (model: AiModel) =>
+  model === active && Date.now() < pausedUntil ? pauseReason : null;
+
+export function recordSwitch(reason: FallbackReason) {
+  const now = Date.now();
+  switches = switches.filter((at) => at > now - 86_400_000).slice(-9_999);
+  switches.push(now);
+  lastSwitch = { at: now, reason };
+}
+
+export function fallbackStats() {
+  const since = Date.now() - 86_400_000;
+  return {
+    switches24h: switches.filter((at) => at > since).length,
+    last: lastSwitch,
+    // Own keys served by the server's AI: counted by OCT-808.
+    ownViaServer24h: 0,
+    primaryPausedUntil: pausedUntil > Date.now() ? pausedUntil : null,
+  };
 }
 
 /** Starts a fresh status and no-vision flag for the new active model (ADR-0018 §3). */
@@ -58,6 +99,7 @@ export function setActiveModel(model: AiModel | null) {
   active = model;
   last = undefined;
   vision = true;
+  pausedUntil = 0;
 }
 
 /** The state a provider call ended in: no error on success; timeoutMs when it ran out of time. */
@@ -113,8 +155,11 @@ export function recordAiResult(
 ) {
   const userId = owners.get(model);
   if (userId !== undefined) ownResults.set(userId, aiResultOf(err, timeoutMs));
-  else if (model === active) last = aiResultOf(err, timeoutMs);
-  else if (model === fallback) fallbackLast = aiResultOf(err, timeoutMs);
+  else if (model === active) {
+    last = aiResultOf(err, timeoutMs);
+    // A successful check of the primary ends its pause.
+    if (err === undefined) pausedUntil = 0;
+  } else if (model === fallback) fallbackLast = aiResultOf(err, timeoutMs);
 }
 
 export function providerState(model: AiModel | null): AiResult {

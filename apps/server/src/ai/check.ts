@@ -38,7 +38,7 @@ export async function runCheck(
   let failure: AiResult | undefined;
   try {
     await callModel(
-      model,
+      { model },
       {
         op: 'check',
         promptVersion: 0,
@@ -50,7 +50,7 @@ export async function runCheck(
         },
         logExtra: () => '',
       },
-      (abortSignal) =>
+      (abortSignal, model) =>
         generateText({
           model,
           messages: [

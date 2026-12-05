@@ -92,9 +92,9 @@ afterEach(() => {
 describe('normInterview', () => {
   it('returns the turn and logs field names only', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    await expect(normInterview(mockModel(good), input, 'en')).resolves.toEqual(
-      good,
-    );
+    await expect(
+      normInterview({ model: mockModel(good) }, input, 'en'),
+    ).resolves.toEqual(good);
     expect(logs()).toEqual([
       expect.stringMatching(
         /^ai\.interview provider=mock model=text-1 prompt=4 ms=\d+ fields=sex,ageYears,weight result=ok$/,
@@ -108,7 +108,9 @@ describe('normInterview', () => {
   it('retries once on a schema mismatch', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ reply: 'no extracted' }, good);
-    await expect(normInterview(model, input, 'en')).resolves.toEqual(good);
+    await expect(normInterview({ model: model }, input, 'en')).resolves.toEqual(
+      good,
+    );
     expect(model.doGenerateCalls).toHaveLength(2);
   });
 
@@ -119,7 +121,9 @@ describe('normInterview', () => {
       reply: 'Your norm is 1200 kcal',
     };
     const model = mockModel(sneaky, { ...good, norm: 1200 });
-    await expect(normInterview(model, input, 'en')).rejects.toMatchObject({
+    await expect(
+      normInterview({ model: model }, input, 'en'),
+    ).rejects.toMatchObject({
       status: 502,
       code: 'ai_invalid_response',
     });
@@ -137,7 +141,9 @@ describe('normInterview', () => {
         statusCode: 429,
       }),
     );
-    await expect(normInterview(model, input, 'en')).rejects.toMatchObject({
+    await expect(
+      normInterview({ model: model }, input, 'en'),
+    ).rejects.toMatchObject({
       status: 429,
       code: 'ai_quota_exceeded',
     });
@@ -147,7 +153,7 @@ describe('normInterview', () => {
   it('times out after 30 s with ai_unavailable', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const call = normInterview(hangingModel(), input, 'en');
+    const call = normInterview({ model: hangingModel() }, input, 'en');
     const assertion = expect(call).rejects.toMatchObject({
       status: 503,
       code: 'ai_unavailable',
@@ -159,7 +165,7 @@ describe('normInterview', () => {
   it('asks for the user language and keeps user text out of the system prompt', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel(good);
-    await normInterview(model, input, 'ru');
+    await normInterview({ model: model }, input, 'ru');
     const prompt = model.doGenerateCalls[0]!.prompt;
     const system = prompt.filter((m) => m.role === 'system');
     expect(system).toHaveLength(1);
@@ -174,10 +180,12 @@ describe('normInterview', () => {
   it('does not let an out-of-range model value into the draft', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const turn = await normInterview(
-      mockModel({
-        extracted: { height: { value: 999, unit: 'cm' } },
-        reply: 'Got it',
-      }),
+      {
+        model: mockModel({
+          extracted: { height: { value: 999, unit: 'cm' } },
+          reply: 'Got it',
+        }),
+      },
       input,
       'en',
     );

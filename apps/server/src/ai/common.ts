@@ -1,7 +1,15 @@
 import { APICallError, NoObjectGeneratedError, TypeValidationError } from 'ai';
 import { ApiError } from '../http/errors.js';
 import type { AiModel } from './model.js';
-import { isNoVision, markNoVision, recordAiResult } from './status.js';
+import {
+  isNoVision,
+  markNoVision,
+  pausePrimary,
+  primaryPause,
+  recordAiResult,
+  recordSwitch,
+  type FallbackReason,
+} from './status.js';
 
 /** English name of the user's language for prompts. */
 export function languageName(locale: string) {
@@ -86,12 +94,74 @@ interface CallOptions<T> {
   logExtra: (output: T | undefined) => string;
 }
 
+/** The model for one request and the server's fallback after it (ADR-0052 §2). */
+export interface AiCall {
+  model: AiModel;
+  fallback?: AiModel;
+  /** Set by callModel: the model that answered. */
+  answered?: AiModel;
+}
+
+/**
+ * A failure worth the fallback (ADR-0052 §3), with its reason: a timeout, 429, 5xx or a network
+ * error with no answer. A bad request, key, schema or no-vision is the same on any model.
+ */
+export function isTransient(
+  err: unknown,
+  timedOut: boolean,
+): FallbackReason | null {
+  if (timedOut) return 'timeout';
+  if (APICallError.isInstance(err)) {
+    const status = err.statusCode;
+    if (status === 429) return 'quota';
+    if (status !== undefined && status >= 500) return 'unavailable';
+    return status === undefined ? 'network' : null;
+  }
+  // Only what fetch throws on a dead connection; a TypeError of our own code is a bug, not a switch.
+  return err instanceof TypeError &&
+    /fetch failed|network|socket|ECONN|ENOTFOUND|ETIMEDOUT/i.test(
+      `${err.message} ${(err.cause as Error | undefined)?.message ?? ''} ${(err.cause as { code?: string } | undefined)?.code ?? ''}`,
+    )
+    ? 'network'
+    : null;
+}
+
 /**
  * One model call (ADR-0007): a timeout for the whole operation, one silent retry on a
  * schema mismatch, provider failures become ApiError, aborting `signal` rethrows the
- * abort error as is. Logs one line per call and records the provider state (ADR-0013).
+ * abort error as is. Logs one line per attempt and records the provider state (ADR-0013).
+ * A transient failure of the primary goes once to `ai.fallback` with a full timeout of its own
+ * and pauses the server's primary; while paused, the fallback goes first (ADR-0052 §2–3).
  */
 export async function callModel<T>(
+  ai: AiCall,
+  opts: CallOptions<T>,
+  call: (abortSignal: AbortSignal, model: AiModel) => Promise<T>,
+): Promise<T> {
+  const toFallback = (reason: FallbackReason) => {
+    console.log(
+      `ai.fallback op=${opts.op} from=${ai.model.provider}/${ai.model.modelId} to=${ai.fallback!.provider}/${ai.fallback!.modelId} reason=${reason}`,
+    );
+    recordSwitch(reason);
+    return attempt(ai, ai.fallback!, opts, call);
+  };
+  const paused = ai.fallback && primaryPause(ai.model);
+  if (paused) return toFallback(paused);
+  try {
+    return await attempt(ai, ai.model, opts, call);
+  } catch (err) {
+    const reason =
+      err instanceof ApiError && !opts.signal?.aborted
+        ? isTransient(err.cause, !!err.timedOut)
+        : null;
+    if (!reason || !ai.fallback) throw err;
+    pausePrimary(ai.model, reason);
+    return toFallback(reason);
+  }
+}
+
+async function attempt<T>(
+  ai: AiCall,
   model: AiModel,
   {
     op,
@@ -102,7 +172,7 @@ export async function callModel<T>(
     secret,
     logExtra,
   }: CallOptions<T>,
-  call: (abortSignal: AbortSignal) => Promise<T>,
+  call: (abortSignal: AbortSignal, model: AiModel) => Promise<T>,
 ): Promise<T> {
   // A timer, not AbortSignal.timeout(): fake timers in tests must be able to fire it.
   const timeout = new AbortController();
@@ -117,8 +187,9 @@ export async function callModel<T>(
   try {
     for (let attempt = 1; ; attempt++) {
       try {
-        output = await call(abortSignal);
+        output = await call(abortSignal, model);
         recordAiResult(model);
+        ai.answered = model;
         return output;
       } catch (err) {
         if (attempt === 1 && isSchemaError(err) && !abortSignal.aborted)

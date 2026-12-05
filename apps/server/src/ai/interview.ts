@@ -11,8 +11,7 @@ import {
   interviewSystemPrompt,
   toModelMessages,
 } from '../norm-agent/prompt.js';
-import { callModel, quickReasoning } from './common.js';
-import type { AiModel } from './model.js';
+import { callModel, type AiCall, quickReasoning } from './common.js';
 
 export const INTERVIEW_TIMEOUT_MS = 30_000;
 
@@ -30,13 +29,13 @@ export interface InterviewInput {
  * provider failures become ApiError, aborting `signal` rethrows the abort as is.
  */
 export async function normInterview(
-  model: AiModel,
+  ai: AiCall,
   { history, draft, today, units }: InterviewInput,
   locale: string,
   signal?: AbortSignal,
 ): Promise<InterviewTurn> {
   return callModel(
-    model,
+    ai,
     {
       op: 'interview',
       promptVersion: INTERVIEW_PROMPT_VERSION,
@@ -49,7 +48,7 @@ export async function normInterview(
           .map(([k]) => k)
           .join(',')}`,
     },
-    async (abortSignal) => {
+    async (abortSignal, model) => {
       const { output } = await generateText({
         model,
         system: interviewSystemPrompt(locale, draft, today, units),

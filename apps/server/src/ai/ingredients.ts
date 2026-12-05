@@ -7,9 +7,8 @@ import {
   type IngredientModelRow,
   type RecognizedIngredient,
 } from '@oct/shared';
-import { languageName } from './common.js';
+import { languageName, type AiCall } from './common.js';
 import { edibleKey, pickEdible } from './edible.js';
-import type { AiModel } from './model.js';
 import { askVision, PET_FOOD_RULE } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
@@ -43,14 +42,14 @@ If there are no products on the photo, return an empty list.`;
  * a row's barcode not from the tag is dropped, printed digits are kept only as a valid GTIN.
  */
 export function recognizeIngredients(
-  model: AiModel,
+  ai: AiCall,
   jpeg: Uint8Array,
   locale: string,
   barcodes: string[] = [],
   opts: Pick<Parameters<typeof askVision>[2], 'signal' | 'onUsage'> = {},
 ): Promise<IngredientModelRow[]> {
   return askVision(
-    model,
+    ai,
     jpeg,
     {
       op: 'ingredients',

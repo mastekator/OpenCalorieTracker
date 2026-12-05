@@ -23,13 +23,13 @@ import {
 } from '@oct/shared';
 import {
   callModel,
+  type AiCall,
   languageName,
   noVisionError,
   quickReasoning,
 } from './common.js';
 import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
 import { EDIBLE_PROMPT, edibleHints } from './edible.js';
-import type { AiModel } from './model.js';
 import {
   QUESTIONS_PROMPT,
   RECIPES_PROMPT,
@@ -113,7 +113,7 @@ Do not ask questions: return an empty questions list.`;
  * the user's recipe names in a `<recipes>` tag (ADR-0035 §4), restrictions in `<user_diet>` (ADR-0029 §3).
  */
 export function recognizeMeal(
-  model: AiModel,
+  ai: AiCall,
   jpeg: Uint8Array,
   locale: string,
   signal?: AbortSignal,
@@ -131,7 +131,7 @@ export function recognizeMeal(
     .filter(Boolean)
     .join('\n');
   return askVision(
-    model,
+    ai,
     jpeg,
     {
       op: 'recognize',
@@ -171,14 +171,14 @@ export function recognizeMeal(
 
 /** `?mode=label`: one dish with `label: true` from the package's table, or none (ADR-0034 §2). */
 export function readLabel(
-  model: AiModel,
+  ai: AiCall,
   jpeg: Uint8Array,
   locale: string,
   code: string,
   signal?: AbortSignal,
 ): Promise<PackageRecognition & { questions: AiQuestion[] }> {
   return askVision(
-    model,
+    ai,
     jpeg,
     {
       op: 'label',
@@ -197,7 +197,7 @@ export function readLabel(
 
 /** One photo to the model with `schema` (default: the meal recognition schema); the shared call path of every photo mode. */
 export async function askVision<T extends object, O = PackageModelRecognition>(
-  model: AiModel,
+  ai: AiCall,
   jpeg: Uint8Array,
   opts: {
     op: string;
@@ -223,7 +223,7 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
   };
   try {
     return await callModel(
-      model,
+      ai,
       {
         op: opts.op,
         promptVersion: opts.promptVersion ?? RECOGNIZE_PROMPT_VERSION,
@@ -237,7 +237,7 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
             return `dishes=${m?.dishes.length ?? 0} questions=${m?.questions.length ?? 0} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
           }),
       },
-      async (abortSignal) => {
+      async (abortSignal, model) => {
         const result = await generateText({
           model,
           system: opts.system,
