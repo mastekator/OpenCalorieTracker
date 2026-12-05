@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ChevronRight,
   Copy,
@@ -18,6 +19,8 @@ type Props = {
   run: AiTestRun | null;
   /** Photos in the current test set. */
   photoCount: number;
+  /** Above the target: «Main / Fallback / Other» when a fallback is saved (ADR-0052 §6). */
+  picker?: ReactNode;
   /** What a new run tests: «Google · gemini-…». */
   target: string;
   /** After the target: «not saved» or «current, from .env». */
@@ -36,6 +39,7 @@ type Props = {
 export function ModelTestCard({
   run,
   photoCount,
+  picker,
   target,
   targetNote,
   onTarget,
@@ -108,6 +112,7 @@ export function ModelTestCard({
             {t('ai.test.interrupted_body')}
           </Banner>
         )}
+        {picker}
         {targetLine}
         {startButton('tonal', run ? t('ai.test.again') : undefined)}
       </section>

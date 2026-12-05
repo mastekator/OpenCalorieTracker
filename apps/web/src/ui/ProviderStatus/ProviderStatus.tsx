@@ -9,6 +9,7 @@ import {
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Banner } from '../Banner/Banner';
+import { Button } from '../Button/Button';
 import { List } from '../List/List';
 import './ProviderStatus.css';
 
@@ -156,6 +157,9 @@ type Props = {
   test?: ReactNode;
   /** «Model comparison»: last, across both columns on a desktop (OCT-248 6.2). */
   compare?: ReactNode;
+  /** «Check now» of the fallback card (ADR-0052 §4). */
+  onCheckFallback?: () => void;
+  checkingFallback?: boolean;
 };
 
 /** Screen «AI provider» (OCT-25 §5, OCT-248): state, then the form; privacy on the side. */
@@ -165,8 +169,15 @@ export function ProviderStatus({
   side,
   test,
   compare,
+  onCheckFallback,
+  checkingFallback = false,
 }: Props) {
   const { t, locale } = useT();
+  const fallback = status.fallback;
+  const time = (at: number) =>
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at);
+  const pausedUntil = status.fallbackStats?.primaryPausedUntil ?? null;
+  const paused = !!fallback && pausedUntil !== null && pausedUntil > Date.now();
   const { state } = status;
   const off = state === 'not_configured';
   const { tone, banner } = AI_STATES[state];
@@ -215,6 +226,9 @@ export function ProviderStatus({
           </Banner>
         )}
         <section className="provider__state" aria-label={t('ai.status_label')}>
+          {fallback && (
+            <p className="provider__role">{t('ai.fallback.role_main')}</p>
+          )}
           <div className="provider__head">
             <span className={`provider__icon provider__icon--${tone}`}>
               <Sparkles aria-hidden="true" />
@@ -229,6 +243,11 @@ export function ProviderStatus({
             </span>
           </div>
           <StatusLine state={state} />
+          {paused && (
+            <p className="provider__pause">
+              {t('ai.fallback.paused', { time: time(pausedUntil!) })}
+            </p>
+          )}
           {off && <p className="provider__muted">{t('ai.off.body')}</p>}
           {when && state !== 'unknown' && (
             <p className="provider__muted">
@@ -262,6 +281,13 @@ export function ProviderStatus({
           )
         )}
         {detailText && <Details>{detailText}</Details>}
+        {fallback && (
+          <FallbackCard
+            status={status}
+            onCheck={onCheckFallback}
+            checking={checkingFallback}
+          />
+        )}
         {children}
       </div>
       <div className="provider__side">
@@ -271,5 +297,80 @@ export function ProviderStatus({
       </div>
       {compare && <div className="provider__wide">{compare}</div>}
     </div>
+  );
+}
+
+/** The fallback's card under the main one (OCT-779 §2): its state, switches and own «Check now». */
+function FallbackCard({
+  status,
+  onCheck,
+  checking,
+}: {
+  status: AdminAiStatus;
+  onCheck?: () => void;
+  checking: boolean;
+}) {
+  const { t, locale } = useT();
+  const fallback = status.fallback!;
+  const stats = status.fallbackStats;
+  const time = (at: number) =>
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at);
+  const name =
+    fallback.providerName ??
+    (fallback.provider === 'openai-compatible'
+      ? t('ai.compatible')
+      : fallback.provider);
+  const when =
+    fallback.checkedAt !== null &&
+    new Intl.DateTimeFormat(locale, {
+      ...(new Date(fallback.checkedAt).toDateString() !==
+        new Date().toDateString() && { dateStyle: 'medium' }),
+      timeStyle: 'short',
+    }).format(fallback.checkedAt);
+  const line = (text: string) => <p className="provider__muted">{text}</p>;
+  // The number is bold inside the sentence, as in the mockup.
+  const counted = (key: 'switches' | 'own_via_server', count: number) => (
+    <p className="provider__muted">
+      {bold(t(`ai.fallback.${key}`, { count: '\u0000' }), String(count))}
+    </p>
+  );
+
+  return (
+    <section
+      className="provider__state"
+      aria-label={t('ai.fallback.role_fallback')}
+    >
+      <div className="provider__role-row">
+        <p className="provider__role">{t('ai.fallback.role_fallback')}</p>
+        <AiStateBadge state={fallback.state} />
+      </div>
+      <p className="provider__card-title">
+        {name} · <span className="provider__mono">{fallback.model}</span>
+      </p>
+      {fallback.state === 'auth_error' && line(t('ai.fallback.broken'))}
+      {stats && stats.switches24h > 0
+        ? counted('switches', stats.switches24h)
+        : line(t('ai.fallback.no_switches'))}
+      {stats?.last &&
+        line(
+          t('ai.fallback.last_switch', {
+            time: time(stats.last.at),
+            reason: t(`ai.fallback.reason.${stats.last.reason}`),
+          }),
+        )}
+      {stats && counted('own_via_server', stats.ownViaServer24h)}
+      <div className="provider__foot">
+        <span className="provider__muted">
+          {when &&
+            fallback.state !== 'unknown' &&
+            t(fallback.state === 'ok' ? 'ai.checked' : 'ai.last', { when })}
+        </span>
+        {onCheck && (
+          <Button variant="plain" small loading={checking} onClick={onCheck}>
+            {t(checking ? 'ai.checking' : 'ai.check')}
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
