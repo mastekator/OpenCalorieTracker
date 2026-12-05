@@ -98,3 +98,36 @@ describe('mealTypeAt (AC-3.10)', () => {
     expect(mealTypeAt(hour)).toBe(type);
   });
 });
+
+describe('micros in scaleItem and fromPer100 (ADR-0053 §1)', () => {
+  const dish = { grams: 150, kcal: 300, proteinG: 6, fatG: 1.5, carbsG: 63 };
+
+  it('keeps the micros proportion at new grams', () => {
+    const r = scaleItem({ ...dish, micros: { fiberG: 1.5, ironMg: 0.3 } }, 300);
+    expect(r.micros!.fiberG).toBeCloseTo(3);
+    expect(r.micros!.ironMg).toBeCloseTo(0.6);
+    expect(r.micros).not.toHaveProperty('sodiumMg');
+  });
+
+  it('keeps an explicit 0', () => {
+    expect(scaleItem({ ...dish, micros: { sodiumMg: 0 } }, 300).micros).toEqual(
+      {
+        sodiumMg: 0,
+      },
+    );
+  });
+
+  it('drops an empty object and null', () => {
+    expect('micros' in scaleItem({ ...dish, micros: {} }, 300)).toBe(false);
+    expect('micros' in scaleItem({ ...dish, micros: null }, 300)).toBe(false);
+    expect('micros' in fromPer100({ ...dish, micros: {} }, 50)).toBe(false);
+  });
+
+  it('fromPer100 scales micros per 100 g', () => {
+    const r = fromPer100(
+      { kcal: 100, proteinG: 1, fatG: 1, carbsG: 1, micros: { vitCMg: 40 } },
+      250,
+    );
+    expect(r.micros!.vitCMg).toBeCloseTo(100);
+  });
+});
