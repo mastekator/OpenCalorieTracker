@@ -237,3 +237,62 @@ describe('Model test', () => {
     expect(onFinished).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Model test: fallback target', () => {
+  const fallback: NonNullable<AdminAiStatus['fallback']> = {
+    provider: 'openai',
+    providerName: 'OpenAI',
+    model: 'gpt-4.1-mini',
+    baseUrlHost: null,
+    source: 'admin',
+    keyLast4: '7c2e',
+    keyUnreadable: false,
+    savedInactive: false,
+    state: 'ok',
+    checkedAt: 0,
+  };
+  const render2 = (s: AdminAiStatus) =>
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <div data-testid="ready">
+            <ModelTest status={s} draft={draft} dirty={false} />
+          </div>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+  it('no fallback: no segment', async () => {
+    serve({ 'GET /api/admin/ai/tests': [] });
+    await mount();
+    expect(screen.queryByRole('radiogroup', { name: 'Testing' })).toBeNull();
+  });
+
+  it('«Fallback» tests the saved fallback with target fallback, no key sent', async () => {
+    const fetch = serve({
+      'GET /api/admin/ai/tests': [],
+      'POST /api/admin/ai/tests': { id: 7 },
+      'GET /api/admin/ai/tests/7': runOf({}),
+    });
+    render2({ ...status, fallback });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Fallback' }));
+    expect(screen.getByText('OpenAI · gpt-4.1-mini')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Test model' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Run test' }));
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(
+          ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+        ),
+      ).toBe(true),
+    );
+    const post = fetch.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({
+      provider: 'openai',
+      model: 'gpt-4.1-mini',
+      target: 'fallback',
+    });
+  });
+});

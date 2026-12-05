@@ -96,3 +96,7 @@
   width: var(--icon-size);
   height: var(--icon-size);
 }
+
+.ai-form__sheet-note {
+  padding: var(--space-3) var(--space-4) 0;
+}

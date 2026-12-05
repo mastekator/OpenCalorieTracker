@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { copyText, CopySheet } from '../../ui/CopySheet/CopySheet';
 import { ModelTestCard } from '../../ui/ModelTestCard/ModelTestCard';
+import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import {
@@ -99,6 +100,10 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
     reset: resetModels,
   } = useModels(other ?? draftOf(null));
   const env = status.source === 'env';
+  // Main or the saved fallback (ADR-0052 §6); «Other» is the sheet above.
+  const [target, setTarget] = useState<'primary' | 'fallback'>('primary');
+  const fallback = target === 'fallback' ? status.fallback : null;
+  const tested = fallback ? draftOf(fallback) : draft;
 
   const show = useCallback(async (id: number) => {
     setRun(await api(`${TESTS_PATH}/${id}`, aiTestRunSchema));
@@ -135,7 +140,11 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
   }, [runningId, run, show]);
 
   async function start() {
-    const body = draftBody(other ?? draft);
+    const body = other
+      ? draftBody(other)
+      : fallback
+        ? { ...draftBody(tested), target: 'fallback' as const }
+        : draftBody(draft);
     setConfirm(false);
     setStarting(true);
     try {
@@ -193,12 +202,36 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
       <ModelTestCard
         run={run}
         photoCount={status.testPhotoCount}
-        target={`${providerName(draft.provider)} · ${draft.model.trim()}`}
-        targetNote={
-          env ? t('ai.test.current') : dirty ? t('ai.test.unsaved') : undefined
+        picker={
+          status.fallback && (
+            <Segment
+              label={t('ai.test.target')}
+              options={[
+                { value: 'primary', label: t('ai.test.target_main') },
+                { value: 'fallback', label: t('ai.test.target_fallback') },
+                { value: 'other', label: t('ai.test.target_other') },
+              ]}
+              value={other ? 'other' : target}
+              onChange={(v) =>
+                v === 'other' ? setOther(draftOf(status)) : setTarget(v)
+              }
+            />
+          )
         }
-        onTarget={env ? () => setOther(draftOf(status)) : undefined}
-        disabled={!draft.model.trim()}
+        target={`${providerName(tested.provider)} · ${tested.model.trim()}`}
+        targetNote={
+          fallback
+            ? undefined
+            : env
+              ? t('ai.test.current')
+              : dirty
+                ? t('ai.test.unsaved')
+                : undefined
+        }
+        onTarget={
+          env && !fallback ? () => setOther(draftOf(status)) : undefined
+        }
+        disabled={!tested.model.trim()}
         starting={starting && !other}
         onStart={() => setConfirm(true)}
         onStop={() => void stop()}

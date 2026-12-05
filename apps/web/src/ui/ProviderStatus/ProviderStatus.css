@@ -183,3 +183,36 @@
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
 }
+
+.provider__role {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.provider__role-row,
+.provider__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.provider__foot {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-separator);
+}
+
+.provider__card-title {
+  font-weight: 600;
+}
+
+/* Not an error: the system copes (OCT-779 2.2). */
+.provider__pause {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
