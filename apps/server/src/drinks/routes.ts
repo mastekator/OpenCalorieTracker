@@ -4,7 +4,9 @@ import {
   addDays,
   BUILTIN_DRINKS,
   drinkEntryInputSchema,
+  drinkEntryPatchSchema,
   drinkInputSchema,
+  editEntry,
   entryFrom,
   waterGoalPutSchema,
   type Drink,
@@ -142,13 +144,15 @@ export function drinkRoutes({ config, db }: AppDeps) {
 
   /**
    * The snapshot of a drink by key. An own drink, deleted too, takes the client's `snapshot`
-   * when sent (older clients send none); a missing or another user's own drink → 404.
+   * when sent (older clients send none); a missing or another user's own drink, or a deleted
+   * one when `live` (an edit, ADR-0051 §3) → 404 `drink_gone`.
    */
   const snapshotOf = (
     userId: number,
     key: string,
     ml: number,
     snapshot?: Omit<DrinkSnapshot, 'ml'>,
+    live = false,
   ): DrinkSnapshot => {
     const builtin = BUILTIN_DRINKS.find((d) => d.key === key);
     if (builtin) return entryFrom(builtin, ml);
@@ -161,7 +165,8 @@ export function drinkRoutes({ config, db }: AppDeps) {
       return { ...snapshot, ml };
     }
     const own = findDrink(userId, key.slice('custom:'.length));
-    if (!own) throw new ApiError(404, 'not_found');
+    if (!own || (live && own.deleted))
+      throw new ApiError(404, 'not_found', { reason: 'drink_gone' });
     if (snapshot) return { ...snapshot, ml };
     return entryFrom(
       {
@@ -312,7 +317,7 @@ export function drinkRoutes({ config, db }: AppDeps) {
               snap.name ?? null,
               snap.illustration,
               snap.ml,
-              +snap.countsWater,
+              +(input.countsWater ?? snap.countsWater),
               snap.kcal,
               snap.proteinG,
               snap.fatG,
@@ -321,6 +326,56 @@ export function drinkRoutes({ config, db }: AppDeps) {
             ),
         )();
         return c.json(toDrinkEntry(findEntry(userId, input.clientId)!), 201);
+      },
+    )
+    .patch(
+      '/drink-entries/:clientId',
+      requireUser,
+      validate('json', drinkEntryPatchSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const row = findEntry(userId, c.req.param('clientId'));
+        if (!row || row.deleted) throw new ApiError(404, 'not_found');
+        const { snapshot, ...patch } = c.req.valid('json');
+        const entry = toDrinkEntry(row);
+        const next = editEntry(
+          entry,
+          patch,
+          patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey
+            ? snapshotOf(
+                userId,
+                patch.drinkKey,
+                patch.ml ?? entry.ml,
+                snapshot,
+                true,
+              )
+            : undefined,
+        );
+        // Last edit wins, as for own drinks (ADR-0051 §3).
+        db.transaction(() =>
+          db
+            .prepare(
+              `UPDATE drink_entries SET taken_at = ?, drink_key = ?, name = ?, illustration = ?,
+               ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, rev = ?
+               WHERE user_id = ? AND client_id = ?`,
+            )
+            .run(
+              Date.parse(next.takenAt),
+              next.drinkKey,
+              next.name ?? null,
+              next.illustration,
+              next.ml,
+              +next.countsWater,
+              next.kcal,
+              next.proteinG,
+              next.fatG,
+              next.carbsG,
+              bumpRev(db, userId),
+              userId,
+              row.client_id,
+            ),
+        )();
+        return c.json(toDrinkEntry(findEntry(userId, row.client_id)!));
       },
     )
     .delete('/drink-entries/:clientId', requireUser, (c) => {

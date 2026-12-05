@@ -82,6 +82,8 @@ const entryBase = {
   date: z.iso.date(),
   takenAt: z.iso.datetime({ offset: true }),
   ml: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max),
+  /** Overrides the snapshot's flag: an unsent entry edited in the queue keeps the user's choice (ADR-0051 §2). */
+  countsWater: z.boolean().optional(),
 };
 /**
  * `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. An own
@@ -96,6 +98,30 @@ export const drinkEntryInputSchema = z.union([
   z.strictObject({ ...entryBase, photo: entrySnapshotSchema }),
 ]);
 export type DrinkEntryInput = z.infer<typeof drinkEntryInputSchema>;
+
+/**
+ * `PATCH /api/drink-entries/:clientId` body (ADR-0051 §2): at least one edited field; a
+ * `snapshot` only with the `drinkKey` of an own drink or recipe. The date never changes.
+ */
+export const drinkEntryPatchSchema = z
+  .strictObject({
+    ml: entryBase.ml.optional(),
+    takenAt: entryBase.takenAt.optional(),
+    drinkKey: drinkKeySchema.optional(),
+    countsWater: z.boolean().optional(),
+    snapshot: entrySnapshotSchema.optional(),
+  })
+  .refine(
+    (p) =>
+      p.ml !== undefined ||
+      p.takenAt !== undefined ||
+      p.drinkKey !== undefined ||
+      p.countsWater !== undefined,
+  )
+  .refine((p) => !p.snapshot || p.drinkKey !== undefined, {
+    path: ['snapshot'],
+  });
+export type DrinkEntryPatch = z.infer<typeof drinkEntryPatchSchema>;
 
 /** `PUT /api/water/goal` value: ml, or null to reset to the reference (AC-4.3). */
 export const waterGoalSchema = z
@@ -337,3 +363,37 @@ export const waterGoalPutSchema = z.object({
   date: z.iso.date(),
   goalMl: waterGoalSchema,
 });
+
+/**
+ * The entry after `patch` (ADR-0051 §2): a new `drinkKey` takes `drinkSnap`, the new drink's
+ * snapshot of `patch.ml ?? entry.ml`; otherwise a new `ml` scales this entry's own snapshot
+ * (AC-1.5), name and illustration stay. `countsWater` from the patch wins.
+ * shortcut: every volume change rounds to 0.1, drift ≤ 0.05 kcal per edit, below snapshot precision.
+ */
+export const editEntry = <E extends DrinkEntry>(
+  entry: E,
+  patch: Omit<DrinkEntryPatch, 'snapshot'>,
+  drinkSnap?: DrinkSnapshot,
+): E => {
+  const ml = patch.ml ?? entry.ml;
+  let next: E;
+  if (patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey) {
+    if (!drinkSnap) throw new Error('editEntry: drinkSnap is required');
+    next = { ...entry, ...drinkSnap, ml, drinkKey: patch.drinkKey };
+    // A built-in drink has no name: the old one must not stay.
+    if (drinkSnap.name === undefined) delete next.name;
+  } else {
+    const scale = (v: number) => round1((v * ml) / entry.ml);
+    next = {
+      ...entry,
+      ml,
+      kcal: scale(entry.kcal),
+      proteinG: scale(entry.proteinG),
+      fatG: scale(entry.fatG),
+      carbsG: scale(entry.carbsG),
+    };
+  }
+  if (patch.takenAt !== undefined) next.takenAt = patch.takenAt;
+  if (patch.countsWater !== undefined) next.countsWater = patch.countsWater;
+  return next;
+};
