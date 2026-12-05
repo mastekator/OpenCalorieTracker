@@ -1,0 +1,163 @@
+import { z } from 'zod';
+import {
+  barcodeSchema,
+  foodIdOk,
+  foodIdSchema,
+  ingredientSourceSchema,
+  nameKey,
+} from '../meals.js';
+import type { Recipe } from '../recipes/recipes.js';
+
+/** A fridge item is counted in grams, millilitres or pieces (ADR-0055 §1). */
+export const fridgeUnitSchema = z.enum(['g', 'ml', 'pcs']);
+export type FridgeUnit = z.infer<typeof fridgeUnitSchema>;
+
+const per100Schema = z.object({
+  kcal: z.number().min(0).max(900),
+  proteinG: z.number().min(0).max(100),
+  fatG: z.number().min(0).max(100),
+  carbsG: z.number().min(0).max(100),
+});
+
+/** `POST`/`PUT` of a fridge item (ADR-0055 §2): `per100` is all four values or none. */
+export const fridgeItemInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    /** 0 = "ran out", the row stays. */
+    qty: z.number().min(0).max(100000),
+    unit: fridgeUnitSchema,
+    /** Grams in one piece; only for `pcs`. */
+    pieceG: z.number().positive().max(5000).nullish(),
+    per100: per100Schema.nullish(),
+    source: ingredientSourceSchema,
+    foodId: foodIdSchema.nullish(),
+    barcode: barcodeSchema.nullish(),
+  })
+  .refine((i) => i.pieceG == null || i.unit === 'pcs', { path: ['pieceG'] })
+  .refine(foodIdOk, { path: ['foodId'] });
+export type FridgeItemInput = z.infer<typeof fridgeItemInputSchema>;
+
+/** A fridge item in API responses and sync; deleted ones come with `deletedAt`. */
+export const fridgeItemSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  qty: z.number().min(0),
+  unit: fridgeUnitSchema,
+  pieceG: z.number().positive().nullable(),
+  per100: per100Schema.nullable(),
+  source: ingredientSourceSchema,
+  foodId: z.string().nullable(),
+  barcode: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+export type FridgeItem = z.infer<typeof fridgeItemSchema>;
+
+/**
+ * An ingredient amount in the item's unit: 1 ml counts as 1 g (ADR-0038 §5), pieces through `pieceG`.
+ * Null: pieces without `pieceG`, the user types the amount.
+ */
+export const toItemQty = (
+  grams: number,
+  item: Pick<FridgeItem, 'unit' | 'pieceG'>,
+): number | null =>
+  item.unit !== 'pcs' ? grams : item.pieceG ? grams / item.pieceG : null;
+
+export type MatchBy = 'link' | 'db' | 'name';
+
+/** What matching reads from an ingredient; `barcode` is there only on a just-picked one (ADR-0040 §2). */
+export interface FridgeMatchable {
+  name: string;
+  grams: number;
+  foodId?: string | null;
+  barcode?: string | null;
+  fridgeItemId?: number | null;
+}
+
+/**
+ * The fridge item for an ingredient (AC-8.5): its linked item → same `foodId` → same barcode → same name.
+ * Within a step the first item in list order wins. 0 g, empty and deleted items don't match.
+ */
+export const matchIngredient = (
+  ing: FridgeMatchable,
+  items: readonly FridgeItem[],
+): { item: FridgeItem; by: MatchBy } | null => {
+  if (ing.grams <= 0) return null;
+  const live = items.filter((i) => i.deletedAt === null && i.qty > 0);
+  const key = nameKey(ing.name);
+  const steps: [MatchBy, (i: FridgeItem) => boolean][] = [
+    ['link', (i) => ing.fridgeItemId != null && i.id === ing.fridgeItemId],
+    ['db', (i) => ing.foodId != null && i.foodId === ing.foodId],
+    ['db', (i) => ing.barcode != null && i.barcode === ing.barcode],
+    ['name', (i) => nameKey(i.name) === key],
+  ];
+  for (const [by, ok] of steps) {
+    const item = live.find(ok);
+    if (item) return { item, by };
+  }
+  return null;
+};
+
+export interface WriteOffRow {
+  /** Index in `recipe.ingredients`. */
+  index: number;
+  item: FridgeItem | null;
+  by: MatchBy | null;
+  /** In the item's unit; null when unmatched or not convertible. */
+  qty: number | null;
+  /** The item has less than needed: it goes to 0. */
+  less: boolean;
+  unmatched: boolean;
+}
+
+type Ingredients = { ingredients: readonly FridgeMatchable[] };
+
+/** The "Write off products" rows for cooking `recipe` × `times`; `have` of `total` are at home. */
+export const writeOffPlan = (
+  recipe: Ingredients,
+  times: number,
+  items: readonly FridgeItem[],
+) => {
+  const rows: WriteOffRow[] = [];
+  recipe.ingredients.forEach((ing, index) => {
+    if (ing.grams <= 0) return;
+    const m = matchIngredient(ing, items);
+    const qty = m && toItemQty(ing.grams * times, m.item);
+    rows.push({
+      index,
+      item: m?.item ?? null,
+      by: m?.by ?? null,
+      qty,
+      less: m !== null && qty !== null && qty > m.item.qty + 1e-9,
+      unmatched: m === null,
+    });
+  });
+  return {
+    rows,
+    have: rows.filter((r) => !r.unmatched).length,
+    total: rows.length,
+  };
+};
+
+type Cookable = Pick<Recipe, 'per100'> & Ingredients;
+
+/**
+ * Recipes cookable from the fridge once (AC-8.6): `all` lack nothing, `almost` lack 1–2 ingredients
+ * (no item or too little). Recipes without ingredients (ADR-0035) are skipped.
+ */
+export const canCook = <R extends Cookable>(
+  recipes: readonly R[],
+  items: readonly FridgeItem[],
+) => {
+  const all: R[] = [];
+  const almost: { recipe: R; missing: R['ingredients'][number][] }[] = [];
+  for (const recipe of recipes) {
+    if (recipe.per100 !== null || recipe.ingredients.length === 0) continue;
+    const missing = writeOffPlan(recipe, 1, items)
+      .rows.filter((r) => r.unmatched || r.less)
+      .map((r) => recipe.ingredients[r.index]!);
+    if (missing.length === 0) all.push(recipe);
+    else if (missing.length <= 2) almost.push({ recipe, missing });
+  }
+  return { all, almost };
+};

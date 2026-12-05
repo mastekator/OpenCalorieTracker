@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModel } from './model.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
+import { fallbackStats, pausePrimary, primaryPause } from './status.js';
 
 vi.mock('./model.js', () => ({ createModel: vi.fn() }));
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }));
@@ -78,6 +79,7 @@ describe('/api/ai/own', () => {
       baseUrl: null,
       keyLast4: '9876',
       keyUnreadable: false,
+      serverFallback: true,
       state: 'ok',
       checkedAt: expect.any(Number),
     });
@@ -405,5 +407,176 @@ describe('own key in use (ADR-0031 §2)', () => {
 
     t.db.prepare('UPDATE instance_ai SET allow_user_keys = 0').run();
     expect(t.ai.forUser({ id: userId })?.source).toBe('server');
+  });
+});
+
+describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
+  const CLOUD = {
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'vision-1',
+    AI_BASE_URL: 'https://llm.example.com/v1',
+  };
+  const egg = {
+    name: 'Egg',
+    grams: 50,
+    kcal: 78,
+    proteinG: 6.3,
+    fatG: 5.3,
+    carbsG: 0.6,
+    confidence: 0.96,
+    unit: 'g',
+  };
+
+  /** User b with a consented own key; the server answers `serverResults` in turn. */
+  async function withOwnKey(...serverResults: unknown[]) {
+    const server = mockModel(...serverResults);
+    const t = await aiSetup(server, CLOUD);
+    cleanup = t.cleanup;
+    const user = await t.signIn('b@example.com');
+    const call = (method: string, path: string, body?: unknown) =>
+      t.app.request(`/api${path}`, {
+        method,
+        headers: {
+          cookie: user,
+          origin: 'http://localhost:3000',
+          'content-type': 'application/json',
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    vi.mocked(createModel).mockResolvedValueOnce(mockModel('OK'));
+    expect((await call('PUT', '/ai/own', draft)).status).toBe(200);
+    await call('POST', '/ai/consents', { providerKey: 'openai' });
+    /** Recognizes a photo with the own key failing with `err`. */
+    const recognize = async (err: unknown) => {
+      vi.mocked(createModel).mockResolvedValueOnce(mockModel(err));
+      return t.recognize(await t.upload(user), user);
+    };
+    return { ...t, server, call, recognize };
+  }
+
+  it.each([
+    ['429', apiError(429)],
+    ['5xx', apiError(503)],
+    ['a network error', new TypeError('fetch failed')],
+  ])(
+    '%s of the own key: the server answers, counted, nothing paused',
+    async (_, err) => {
+      const t = await withOwnKey({ dishes: [egg] });
+      const before = fallbackStats();
+      const res = await t.recognize(err);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ dishes: [{ name: 'Egg' }] });
+      expect(t.server.doGenerateCalls).toHaveLength(1);
+      expect(fallbackStats()).toMatchObject({
+        ownViaServer24h: before.ownViaServer24h + 1,
+        switches24h: before.switches24h,
+      });
+      expect(primaryPause(t.server)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['401', apiError(401)],
+    ['403', apiError(403)],
+    ['404', apiError(404)],
+    ['no vision', apiError(400, 'image input is not supported')],
+  ])('%s of the own key: no switch, its own error', async (_, err) => {
+    const t = await withOwnKey({ dishes: [egg] });
+    const res = await t.recognize(err);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await res.json()).toMatchObject({
+      error: { details: { aiSource: 'own_key' } },
+    });
+    expect(t.server.doGenerateCalls).toHaveLength(0);
+  });
+
+  it('no switch with the switch off, without consent or to a ChatGPT subscription', async () => {
+    const t = await withOwnKey();
+    const noSwitch = async () => {
+      const res = await t.recognize(apiError(503));
+      expect(await res.json()).toMatchObject({
+        error: { details: { aiSource: 'own_key' } },
+      });
+      expect(t.server.doGenerateCalls).toHaveLength(0);
+    };
+    const consents = async () =>
+      (await (await t.call('GET', '/ai/consents')).json()).fallback;
+    expect(await consents()).toMatchObject({
+      providerKey: 'openai-compatible:llm.example.com',
+    });
+
+    const off = await t.call('PATCH', '/ai/own', { serverFallback: false });
+    expect(await off.json()).toMatchObject({ serverFallback: false });
+    expect(await consents()).toBeNull();
+    await noSwitch();
+    await t.call('PATCH', '/ai/own', { serverFallback: true });
+
+    t.db
+      .prepare("DELETE FROM ai_consents WHERE provider_key != 'openai'")
+      .run();
+    await noSwitch();
+    t.consentAll();
+
+    // One person's subscription: never for a non-admin (AC-B1.8).
+    (t.ai.current()!.settings as { provider: string }).provider = 'chatgpt';
+    expect(await consents()).toBeNull();
+    await noSwitch();
+  });
+
+  it('one attempt on the server; its error says server_for_own', async () => {
+    const t = await withOwnKey(apiError(503), { dishes: [egg] });
+    const res = await t.recognize(apiError(503));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({
+      error: { details: { aiSource: 'server_for_own' } },
+    });
+    expect(t.server.doGenerateCalls).toHaveLength(1);
+    expect(primaryPause(t.server)).toBeNull();
+  });
+
+  it('while the server’s model is paused, its fallback serves the own key', async () => {
+    const t = await withOwnKey({ dishes: [egg] });
+    const spare = mockModel({ dishes: [egg] });
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'v2',
+        baseUrl: CLOUD.AI_BASE_URL,
+        source: 'admin',
+      },
+      spare,
+    );
+    pausePrimary(t.server, 'quota');
+    expect((await t.recognize(apiError(429))).status).toBe(200);
+    expect(spare.doGenerateCalls).toHaveLength(1);
+    expect(t.server.doGenerateCalls).toHaveLength(0);
+  });
+
+  it('PATCH sets the switch only, PUT keeps it unless given', async () => {
+    const t = await withOwnKey();
+    expect(await (await t.call('GET', '/ai/own')).json()).toMatchObject({
+      serverFallback: true,
+    });
+    expect(
+      (await t.call('PATCH', '/ai/own', { serverFallback: false, x: 1 }))
+        .status,
+    ).toBe(400);
+    await t.call('PATCH', '/ai/own', { serverFallback: false });
+    expect(createModel).toHaveBeenCalledTimes(1);
+    vi.mocked(createModel).mockResolvedValue(mockModel('OK', 'OK'));
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await (await t.call('PUT', '/ai/own', draft)).json()).toMatchObject({
+      serverFallback: false,
+    });
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(
+      await (
+        await t.call('PUT', '/ai/own', { ...draft, serverFallback: true })
+      ).json(),
+    ).toMatchObject({ serverFallback: true });
+    await t.call('DELETE', '/ai/own');
+    expect(
+      (await t.call('PATCH', '/ai/own', { serverFallback: true })).status,
+    ).toBe(404);
   });
 });

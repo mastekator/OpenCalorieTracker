@@ -3,8 +3,9 @@ import { isIP } from 'node:net';
 import type { Database } from 'better-sqlite3';
 import { Hono, type MiddlewareHandler } from 'hono';
 import {
-  aiDraftSchema,
   aiModelsRequestSchema,
+  ownAiDraftSchema,
+  ownAiPatchSchema,
   isLocalAiHost,
   type AiCheckResult,
   type AiDraft,
@@ -39,7 +40,7 @@ export const OWN_KEY_PURPOSE = 'user_ai.api_key';
 export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
   const row = db
     .prepare(
-      'SELECT provider, model, base_url, api_key_enc, api_key_last4 FROM user_ai_settings WHERE user_id = ?',
+      'SELECT provider, model, base_url, api_key_enc, api_key_last4, server_fallback FROM user_ai_settings WHERE user_id = ?',
     )
     .get(userId) as
     | {
@@ -48,6 +49,7 @@ export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
         base_url: string | null;
         api_key_enc: string | null;
         api_key_last4: string | null;
+        server_fallback: 0 | 1;
       }
     | undefined;
   if (!row) return null;
@@ -62,6 +64,7 @@ export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
     apiKey: apiKey ?? undefined,
     keyLast4: row.api_key_last4,
     keyUnreadable: apiKey === null,
+    serverFallback: row.server_fallback === 1,
   };
 }
 
@@ -137,6 +140,7 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
       baseUrl: row.baseUrl ?? null,
       keyLast4: row.keyLast4,
       keyUnreadable: row.keyUnreadable,
+      serverFallback: row.serverFallback,
       state,
       checkedAt,
       ...redacted(details, row.apiKey),
@@ -163,7 +167,7 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
       .use('/ai/own/*', requireUser, allowed)
       .get('/ai/own', (c) => c.json(view(c.var.user.id)))
       // Always checked first; nothing is saved when the check fails (AC-A.2), no force for users.
-      .put('/ai/own', validate('json', aiDraftSchema), async (c) => {
+      .put('/ai/own', validate('json', ownAiDraftSchema), async (c) => {
         const user = c.var.user;
         const draft = c.req.valid('json');
         const settings: Connection = {
@@ -185,10 +189,11 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
         if (!userKeysAllowed(db, config))
           throw new ApiError(403, 'ai_user_keys_disabled');
         db.prepare(
-          `INSERT INTO user_ai_settings (user_id, provider, model, base_url, api_key_enc, api_key_last4, updated_at)
-         VALUES (@userId, @provider, @model, @baseUrl, @enc, @last4, @now)
+          `INSERT INTO user_ai_settings (user_id, provider, model, base_url, api_key_enc, api_key_last4, server_fallback, updated_at)
+         VALUES (@userId, @provider, @model, @baseUrl, @enc, @last4, coalesce(@serverFallback, 1), @now)
          ON CONFLICT (user_id) DO UPDATE SET provider = @provider, model = @model, base_url = @baseUrl,
-           api_key_enc = @enc, api_key_last4 = @last4, updated_at = @now`,
+           api_key_enc = @enc, api_key_last4 = @last4,
+           server_fallback = coalesce(@serverFallback, server_fallback), updated_at = @now`,
         ).run({
           userId: user.id,
           provider: settings.provider,
@@ -198,10 +203,22 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
             ? secrets.seal(settings.apiKey, OWN_KEY_PURPOSE)
             : null,
           last4: settings.apiKey?.slice(-4) ?? null,
+          serverFallback:
+            draft.serverFallback === undefined ? null : +draft.serverFallback,
           now: Date.now(),
         });
         recordOwnResult(user.id, result);
         return c.json(view(user.id));
+      })
+      // The switch alone: no model check, so it never runs into the check throttle.
+      .patch('/ai/own', validate('json', ownAiPatchSchema), (c) => {
+        const { changes } = db
+          .prepare(
+            'UPDATE user_ai_settings SET server_fallback = ?, updated_at = ? WHERE user_id = ?',
+          )
+          .run(+c.req.valid('json').serverFallback, Date.now(), c.var.user.id);
+        if (!changes) throw new ApiError(404, 'not_found');
+        return c.json(view(c.var.user.id));
       })
       .delete('/ai/own', (c) => {
         db.prepare('DELETE FROM user_ai_settings WHERE user_id = ?').run(

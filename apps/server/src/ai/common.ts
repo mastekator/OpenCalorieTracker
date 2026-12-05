@@ -7,6 +7,7 @@ import {
   pausePrimary,
   primaryPause,
   recordAiResult,
+  recordOwnViaServer,
   recordSwitch,
   type FallbackReason,
 } from './status.js';
@@ -98,6 +99,11 @@ interface CallOptions<T> {
 export interface AiCall {
   model: AiModel;
   fallback?: AiModel;
+  /**
+   * Set when `model` is the user's own key and `fallback` the server's AI (ADR-0052 §2): called on
+   * the switch, which pauses nothing and counts in ownViaServer24h instead of switches24h.
+   */
+  ownToServer?: () => void;
   /** Set by callModel: the model that answered. */
   answered?: AiModel;
 }
@@ -142,7 +148,10 @@ export async function callModel<T>(
     console.log(
       `ai.fallback op=${opts.op} from=${ai.model.provider}/${ai.model.modelId} to=${ai.fallback!.provider}/${ai.fallback!.modelId} reason=${reason}`,
     );
-    recordSwitch(reason);
+    if (ai.ownToServer) {
+      ai.ownToServer();
+      recordOwnViaServer();
+    } else recordSwitch(reason);
     return attempt(ai, ai.fallback!, opts, call);
   };
   const paused = ai.fallback && primaryPause(ai.model);
