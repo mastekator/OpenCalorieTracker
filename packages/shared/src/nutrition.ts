@@ -38,13 +38,14 @@ export const scaleItem = <T extends Nutrients & { grams: number }>(
   original: T,
   grams: number,
 ): T => {
-  // micros come only from scale(), so an empty object is dropped, not copied
-  const { micros: _, ...rest } = original;
-  return {
-    ...rest,
+  const out = {
+    ...original,
     ...scale(original, (v) => (v * grams) / original.grams),
     grams,
-  } as T;
+  };
+  // micros come only from scale(): an empty object is dropped, not copied
+  if (out.micros === original.micros) delete out.micros;
+  return out;
 };
 
 /** Totals for `grams` of a dish entered "per 100 g" (AC-5.3). */
