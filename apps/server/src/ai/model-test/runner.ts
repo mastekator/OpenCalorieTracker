@@ -42,7 +42,7 @@ async function testIngredients(
 ) {
   const codes = await readBarcodes(jpeg).catch(() => []);
   const rows = (
-    await recognizeIngredients(model, jpeg, 'en', codes, opts)
+    await recognizeIngredients({ model }, jpeg, 'en', codes, opts)
   ).flatMap((row) => {
     const item = toIngredient(row, null);
     return item ? [{ row, item }] : [];
@@ -108,7 +108,7 @@ export async function testPhotos(
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(
           await recognizeMeal(
-            model,
+            { model },
             jpeg,
             'en',
             opts.signal,

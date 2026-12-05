@@ -20,7 +20,7 @@ for (const c of await readCases()) {
   const started = Date.now();
   let row;
   try {
-    row = checkRefined(c, await refineMeal(model, { ...c, jpeg }));
+    row = checkRefined(c, await refineMeal({ model }, { ...c, jpeg }));
   } catch (err) {
     errors++;
     row = { result: `error ${(err as { code?: string }).code ?? err}` };

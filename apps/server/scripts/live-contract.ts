@@ -70,44 +70,47 @@ const profile = {
 };
 
 const calls: [string, () => Promise<unknown>][] = [
-  ['recognize', () => recognizeMeal(model, jpeg, 'en')],
-  ['label', () => readLabel(model, jpeg, 'en', '4601234567893')],
+  ['recognize', () => recognizeMeal({ model }, jpeg, 'en')],
+  ['label', () => readLabel({ model }, jpeg, 'en', '4601234567893')],
   [
     'refine',
     () =>
-      refineMeal(model, {
-        mode: 'refine',
-        jpeg,
-        dishes: [
-          {
-            id: 'd1',
-            name: 'Banana',
-            grams: 120,
-            kcal: 107,
-            ...n,
-            unit: 'g',
-            fixed: [],
-          },
-        ],
-        text: 'it is two bananas',
-        locale: 'en',
-      }),
+      refineMeal(
+        { model },
+        {
+          mode: 'refine',
+          jpeg,
+          dishes: [
+            {
+              id: 'd1',
+              name: 'Banana',
+              grams: 120,
+              kcal: 107,
+              ...n,
+              unit: 'g',
+              fixed: [],
+            },
+          ],
+          text: 'it is two bananas',
+          locale: 'en',
+        },
+      ),
   ],
   [
     'parse',
     async () => {
-      const r = await parseRecipe(model, soup, 'en');
+      const r = await parseRecipe({ model }, soup, 'en');
       // Meat with grams must come with kcal, not zeros (OCT-670).
       if (!r.draft.ingredients.slice(0, 2).every((i) => i.kcal > 0))
         throw new Error('parse: weighed meat came with 0 kcal');
     },
   ],
-  ['lighter', () => lighterRecipe(model, recipe, 'en')],
+  ['lighter', () => lighterRecipe({ model }, recipe, 'en')],
   [
     'interview',
     () =>
       normInterview(
-        model,
+        { model },
         {
           history: [
             { role: 'assistant', kind: 'opening', known: profile },

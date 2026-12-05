@@ -12,13 +12,13 @@ import {
 } from '@oct/shared';
 import {
   callModel,
+  type AiCall,
   languageName,
   noVisionError,
   quickReasoning,
 } from './common.js';
 import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
 import { EDIBLE_PROMPT, edibleHints } from './edible.js';
-import type { AiModel } from './model.js';
 import {
   QUESTIONS_PROMPT,
   RECIPES_PROMPT,
@@ -115,7 +115,7 @@ function userContent({
  * every dish gets `ref`: an input id used once, otherwise null. An empty list is returned as is.
  */
 export async function refineMeal(
-  model: AiModel,
+  ai: AiCall,
   input: RefineInput,
   signal?: AbortSignal,
 ): Promise<Refined> {
@@ -123,7 +123,7 @@ export async function refineMeal(
   const withDiet = hasDiet(diet);
   const byId = new Map(input.dishes.map((d) => [d.id, d]));
   return callModel(
-    model,
+    ai,
     {
       op: 'refine',
       promptVersion: REFINE_PROMPT_VERSION,
@@ -133,7 +133,7 @@ export async function refineMeal(
       logExtra: (r) =>
         `mode=${mode} photo=${jpeg ? 1 : 0} dishes=${r?.dishes.length ?? 0} questions=${r?.questions.length ?? 0} recipes=${recipes.length} diet=${withDiet ? 1 : 0}`,
     },
-    async (abortSignal) => {
+    async (abortSignal, model) => {
       const { output } = await generateText({
         model,
         system: refinePrompt(

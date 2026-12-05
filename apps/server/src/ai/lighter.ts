@@ -5,8 +5,12 @@ import {
   type LighterResponse,
   type Recipe,
 } from '@oct/shared';
-import { callModel, languageName, quickReasoning } from './common.js';
-import type { AiModel } from './model.js';
+import {
+  callModel,
+  type AiCall,
+  languageName,
+  quickReasoning,
+} from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
 export const RECIPE_LIGHTER_PROMPT_VERSION = 1;
@@ -51,12 +55,12 @@ const userText = (r: Recipe) =>
  * answered as ai_invalid_response.
  */
 export async function lighterRecipe(
-  model: AiModel,
+  ai: AiCall,
   recipe: Recipe,
   locale: string,
 ): Promise<LighterResponse> {
   return callModel(
-    model,
+    ai,
     {
       op: 'lighter',
       promptVersion: RECIPE_LIGHTER_PROMPT_VERSION,
@@ -64,7 +68,7 @@ export async function lighterRecipe(
       logExtra: (r) =>
         `ingredients=${recipe.ingredients.length} variants=${r?.variants.length ?? 0}`,
     },
-    async (abortSignal) => {
+    async (abortSignal, model) => {
       const { output } = await generateText({
         model,
         system: lighterPrompt(locale),

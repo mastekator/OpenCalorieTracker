@@ -100,6 +100,23 @@ export const adminAiStatusSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** Switches to the fallback since start (ADR-0052 §4); kept in memory, a restart clears them. */
+  fallbackStats: z
+    .object({
+      /** Requests the fallback served in the last 24 h. */
+      switches24h: z.number().int(),
+      last: z
+        .object({
+          at: z.number(),
+          reason: z.enum(['quota', 'unavailable', 'timeout', 'network']),
+        })
+        .nullable(),
+      /** Own-key requests served by the server's AI in the last 24 h. */
+      ownViaServer24h: z.number().int(),
+      /** Until when the primary is skipped after a transient failure; null when not paused. */
+      primaryPausedUntil: z.number().nullable(),
+    })
+    .optional(),
   state: aiProviderStateSchema,
   /** Photos in the model test set (expected.json), for the texts before the first run. */
   testPhotoCount: z.number().int(),

@@ -47,7 +47,7 @@ import {
   type AiSettings,
   type AiSlot,
 } from '../ai/settings.js';
-import { providerState, recordAiResult } from '../ai/status.js';
+import { fallbackStats, providerState, recordAiResult } from '../ai/status.js';
 import type { RouteDeps } from '../app.js';
 import { DEVICE_FAILS, IP_FAILS } from '../auth/guard.js';
 import { createLink, LINK_TTL } from '../auth/invites.js';
@@ -170,6 +170,7 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         .get() as number,
       chatgpt: chatgpt.signIn(),
       fallback: fallbackStatus(),
+      fallbackStats: fallbackStats(),
       state,
       testPhotoCount: (await readExpected()).photos.length,
       checkedAt,

@@ -79,10 +79,10 @@ describe('callModel records the result', () => {
   const model = active;
 
   it('ok on success, the error state on failure', async () => {
-    await callModel(model, { ...opts, timeoutMs: 1000 }, async () => 1);
+    await callModel({ model }, { ...opts, timeoutMs: 1000 }, async () => 1);
     expect(providerState(model).state).toBe('ok');
     await expect(
-      callModel(model, { ...opts, timeoutMs: 1000 }, async () => {
+      callModel({ model }, { ...opts, timeoutMs: 1000 }, async () => {
         throw apiError(429);
       }),
     ).rejects.toThrow();
@@ -92,7 +92,7 @@ describe('callModel records the result', () => {
   it('timeout with its seconds when the call runs out of time', async () => {
     vi.useFakeTimers();
     const call = callModel(
-      model,
+      { model },
       { ...opts, timeoutMs: 1000 },
       (signal) =>
         new Promise((_, reject) =>
@@ -115,7 +115,7 @@ describe('callModel records the result', () => {
     client.abort();
     await expect(
       callModel(
-        model,
+        { model },
         { ...opts, timeoutMs: 1000, signal: client.signal },
         async () => {
           throw apiError(500);
@@ -123,7 +123,7 @@ describe('callModel records the result', () => {
       ),
     ).rejects.toThrow();
     await expect(
-      callModel(model, { ...opts, timeoutMs: 1000 }, async () => {
+      callModel({ model }, { ...opts, timeoutMs: 1000 }, async () => {
         throw new TypeValidationError({ value: 1, cause: 'x' });
       }),
     ).rejects.toThrow();

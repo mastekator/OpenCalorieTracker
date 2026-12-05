@@ -83,6 +83,13 @@ export interface AiConsentsResponse {
     host: string | null;
     local: boolean;
   } | null;
+  /** The server's fallback model (ADR-0052 §4); null without one or for an own key. */
+  fallback?: {
+    providerKey: string;
+    provider: AiProviderId;
+    host: string | null;
+    local: boolean;
+  } | null;
 }
 
 /** details of 403 ai_consent_required (ADR-0031 §3). */

@@ -55,6 +55,12 @@ describe('GET /api/admin/ai', () => {
       userKeyCount: 0,
       chatgpt: null,
       fallback: null,
+      fallbackStats: {
+        switches24h: 0,
+        last: null,
+        ownViaServer24h: 0,
+        primaryPausedUntil: null,
+      },
       state: 'unknown',
       // The screen's texts need the set size before the first run (OCT-323).
       testPhotoCount: (await readExpected()).photos.length,

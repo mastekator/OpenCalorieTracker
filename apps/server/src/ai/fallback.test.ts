@@ -1,0 +1,136 @@
+import { APICallError, TypeValidationError } from 'ai';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiError, mockModel } from '../test/ai.js';
+import { callModel, noVisionError, type AiCall } from './common.js';
+import {
+  FALLBACK_PAUSE_MS,
+  fallbackStats,
+  setActiveModel,
+  setFallbackModel,
+} from './status.js';
+
+const opts = { op: 't', promptVersion: 1, timeoutMs: 1000, logExtra: () => '' };
+const primary = mockModel();
+const spare = mockModel();
+let log: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  setActiveModel(primary);
+  setFallbackModel(spare);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** Runs a call where the primary throws `err` and the fallback answers 'spare'. */
+const run = (err: unknown, signal?: AbortSignal) => {
+  const ai: AiCall = { model: primary, fallback: spare };
+  const seen: unknown[] = [];
+  const result = callModel(ai, { ...opts, signal }, async (_, model) => {
+    seen.push(model);
+    if (model === primary) throw err;
+    return 'spare';
+  });
+  return { ai, seen, result };
+};
+
+const networkError = new APICallError({
+  message: 'Cannot connect to API',
+  url: 'https://provider.test',
+  requestBodyValues: {},
+});
+
+describe('callModel fallback (ADR-0052 §2–3)', () => {
+  it.each([
+    ['quota', apiError(429)],
+    ['unavailable', apiError(503)],
+    ['network', networkError],
+    ['network', new TypeError('fetch failed')],
+  ])(
+    '%s goes to the fallback, logs the switch without content',
+    async (reason, err) => {
+      const { ai, seen, result } = run(err);
+      await expect(result).resolves.toBe('spare');
+      expect(seen).toEqual([primary, spare]);
+      expect(ai.answered).toBe(spare);
+      expect(log).toHaveBeenCalledWith(
+        `ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=${reason}`,
+      );
+      expect(fallbackStats()).toMatchObject({ last: { reason } });
+    },
+  );
+
+  it('a timeout goes to the fallback with a full timeout of its own', async () => {
+    vi.useFakeTimers();
+    const ai: AiCall = { model: primary, fallback: spare };
+    const result = callModel(ai, opts, (signal, model) =>
+      model === primary
+        ? new Promise((_, reject) =>
+            signal.addEventListener('abort', () => reject(signal.reason)),
+          )
+        : new Promise((resolve) => setTimeout(() => resolve('spare'), 900)),
+    );
+    await vi.advanceTimersByTimeAsync(1000 + 900);
+    await expect(result).resolves.toBe('spare');
+  });
+
+  it.each([
+    ['401', apiError(401)],
+    ['a schema mismatch', new TypeValidationError({ value: 1, cause: 'x' })],
+    ['no vision', apiError(400, 'image input is not supported')],
+    ['a bug of our own', new TypeError('x is undefined')],
+  ])('%s does not call the fallback', async (_, err) => {
+    const ai: AiCall = { model: primary, fallback: spare };
+    const seen: unknown[] = [];
+    const result = callModel(
+      ai,
+      { ...opts, mapError: noVisionError },
+      async (__, model) => {
+        seen.push(model);
+        throw err;
+      },
+    );
+    await expect(result).rejects.toBeDefined();
+    expect(seen.every((m) => m === primary)).toBe(true);
+  });
+
+  it('a user abort does not call the fallback', async () => {
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const { seen, result } = run(apiError(503), ctrl.signal);
+    await expect(result).rejects.toBeDefined();
+    expect(seen).toEqual([primary]);
+  });
+
+  it('both failed: the code of the last attempt', async () => {
+    const ai: AiCall = { model: primary, fallback: spare };
+    const result = callModel(ai, opts, async (_, model) => {
+      throw apiError(model === primary ? 503 : 429);
+    });
+    await expect(result).rejects.toMatchObject({ code: 'ai_quota_exceeded' });
+  });
+
+  it('pauses the primary for 5 minutes', async () => {
+    vi.useFakeTimers();
+    const before = fallbackStats().switches24h;
+    await run(apiError(503)).result;
+    const paused = run(apiError(503));
+    await expect(paused.result).resolves.toBe('spare');
+    expect(paused.seen).toEqual([spare]);
+    expect(fallbackStats()).toMatchObject({ switches24h: before + 2 });
+    vi.advanceTimersByTime(FALLBACK_PAUSE_MS);
+    const back = run('unused');
+    back.result.catch(() => {});
+    expect(back.seen[0]).toBe(primary);
+  });
+
+  it('without a fallback nothing changes', async () => {
+    const result = callModel({ model: primary }, opts, async () => {
+      throw apiError(503);
+    });
+    await expect(result).rejects.toMatchObject({ code: 'ai_unavailable' });
+    expect(fallbackStats().primaryPausedUntil).toBeNull();
+  });
+});

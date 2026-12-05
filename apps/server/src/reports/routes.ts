@@ -227,7 +227,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       db.prepare(
         'INSERT INTO report_usage (user_id, date, count) VALUES (?, ?, 1) ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1',
       ).run(userId, serverToday());
-      return periodReview(resolved.model, data, {
+      return periodReview(resolved.call, data, {
         ...options,
         signal: ctrl.signal,
       });

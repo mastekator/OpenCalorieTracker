@@ -132,7 +132,7 @@ describe('chatgpt provider (ADR-0031 §4)', () => {
   it('streams the Responses API call and recognizeMeal reads it unchanged', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { model, fetch } = await chatgptModel(() => sse(recorded));
-    await expect(recognizeMeal(model, jpeg, 'en')).resolves.toEqual({
+    await expect(recognizeMeal({ model: model }, jpeg, 'en')).resolves.toEqual({
       dishes: [egg],
       questions: [],
     });
@@ -158,7 +158,9 @@ describe('chatgpt provider (ADR-0031 §4)', () => {
     const { model, fetch } = await chatgptModel(
       failed(429, 'subscription_sharing_usage_limit_exceeded'),
     );
-    await expect(recognizeMeal(model, jpeg, 'en')).rejects.toMatchObject({
+    await expect(
+      recognizeMeal({ model: model }, jpeg, 'en'),
+    ).rejects.toMatchObject({
       code: 'ai_quota_exceeded',
     });
     expect(fetch).toHaveBeenCalledOnce();
@@ -184,7 +186,9 @@ describe('chatgpt provider (ADR-0031 §4)', () => {
         },
       ]),
     );
-    await expect(recognizeMeal(model, jpeg, 'en')).rejects.toMatchObject({
+    await expect(
+      recognizeMeal({ model: model }, jpeg, 'en'),
+    ).rejects.toMatchObject({
       code: 'ai_quota_exceeded',
     });
     expect(fetch).toHaveBeenCalledOnce();
@@ -196,7 +200,9 @@ describe('chatgpt provider (ADR-0031 §4)', () => {
     const { model } = await chatgptModel(
       failed(403, 'subscription_sharing_user_not_eligible'),
     );
-    await expect(recognizeMeal(model, jpeg, 'en')).rejects.toBeDefined();
+    await expect(
+      recognizeMeal({ model: model }, jpeg, 'en'),
+    ).rejects.toBeDefined();
     expect(providerState(model)).toMatchObject({
       state: 'auth_error',
       details: { status: 403, reason: 'plan_not_allowed' },

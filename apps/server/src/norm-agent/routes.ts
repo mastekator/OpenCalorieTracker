@@ -120,7 +120,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           ('text' in body && row.user_turns >= MAX_USER_TURNS)
         )
           throw new ApiError(409, 'agent_closed');
-        const { model } = await userAi(c, db, ai);
+        const { call } = await userAi(c, db, ai);
 
         const added: ChatMessage[] = [];
         if ('text' in body) {
@@ -145,7 +145,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
         try {
           // No request signal: the turn is saved even if the client goes away.
           const turn = await normInterview(
-            model,
+            call,
             {
               history,
               draft: { ...draft, diet: draft.diet ?? savedDiet },

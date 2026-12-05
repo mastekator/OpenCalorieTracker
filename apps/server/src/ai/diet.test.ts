@@ -106,12 +106,12 @@ describe('diet hint (ADR-0029 §3)', () => {
 
   it('recognizeMeal without restrictions sends the same prompt as before', async () => {
     const before = mockModel({ dishes: [egg] });
-    await recognizeMeal(before, jpeg, 'en', undefined, undefined, [
+    await recognizeMeal({ model: before }, jpeg, 'en', undefined, undefined, [
       '4006381333931',
     ]);
     const none = mockModel({ dishes: [egg] });
     await recognizeMeal(
-      none,
+      { model: none },
       jpeg,
       'en',
       undefined,
@@ -141,7 +141,7 @@ describe('diet hint (ADR-0029 §3)', () => {
       ],
     });
     const r = await recognizeMeal(
-      model,
+      { model: model },
       jpeg,
       'en',
       undefined,
@@ -162,7 +162,16 @@ describe('diet hint (ADR-0029 §3)', () => {
 
   it('recognizeMeal keeps the custom text inside the tag and out of system and logs', async () => {
     const model = mockModel({ dishes: [egg] });
-    await recognizeMeal(model, jpeg, 'en', undefined, undefined, [], [], diet);
+    await recognizeMeal(
+      { model: model },
+      jpeg,
+      'en',
+      undefined,
+      undefined,
+      [],
+      [],
+      diet,
+    );
     const { system, text } = sent(model);
     expect(system).toBe(recognizePrompt('en', false, true));
     expectInsideTag(text, system);
@@ -183,9 +192,9 @@ describe('diet hint (ADR-0029 §3)', () => {
     'refineMeal %s: same prompt without restrictions, tag with them',
     async (mode) => {
       const before = mockModel({ dishes: [egg], questions: [] });
-      await refineMeal(before, input({ mode }));
+      await refineMeal({ model: before }, input({ mode }));
       const none = mockModel({ dishes: [egg], questions: [] });
-      await refineMeal(none, input({ mode, diet: NO_DIET }));
+      await refineMeal({ model: none }, input({ mode, diet: NO_DIET }));
       expect(sent(none)).toEqual(sent(before));
       expect(sent(none).system).toBe(refinePrompt(mode, true, 'en'));
       expect(sent(none).user).not.toContain('user_diet');
@@ -198,7 +207,7 @@ describe('diet hint (ADR-0029 §3)', () => {
         dishes: [{ ...egg, ref: null, mayContain: ['dairy', 'pork'] }],
         questions: [],
       });
-      const r = await refineMeal(model, input({ mode, diet }));
+      const r = await refineMeal({ model: model }, input({ mode, diet }));
       const { system, text } = sent(model);
       expect(system).toBe(refinePrompt(mode, true, 'en', false, true));
       expectInsideTag(text, system);
