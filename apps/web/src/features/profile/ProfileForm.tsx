@@ -190,6 +190,7 @@ export function ProfileForm({
   const [fillOpen, setFillOpen] = useState(false);
   const focusAfterFill = useRef<Macro | null>(null);
   const switchId = useId();
+  const sourceId = useId();
   const agentId = useId();
   const weighId = useId();
   const wf = useWeightFormat(units);
@@ -690,9 +691,25 @@ export function ProfileForm({
   let manualFooter: ReactNode = t('manual.hint');
   if (manualError)
     manualFooter = <span className="profile__error">{manualError}</span>;
-  else if (manual)
-    manualFooter = (pctSum !== 100 || (manual.kcal ?? floor) < floor) && (
+  else if (manual) {
+    // The goal is from expenditure and untouched: say so and what Off does (OCT-788).
+    const adaptiveAt = !manualChanged && saved.manual?.adaptiveAt;
+    manualFooter = (adaptiveAt ||
+      pctSum !== 100 ||
+      (manual.kcal ?? floor) < floor) && (
       <>
+        {adaptiveAt && (
+          <span id={sourceId} className="profile__line">
+            {calc?.status === 'ok'
+              ? t('manual.adaptive_source', {
+                  date: shortDate(adaptiveAt),
+                  n: new Intl.NumberFormat(locale).format(calc.kcal),
+                })
+              : t('manual.adaptive_source_nocalc', {
+                  date: shortDate(adaptiveAt),
+                })}
+          </span>
+        )}
         {pctSum !== 100 && (
           <span className="profile__line">
             {t(pctSum < 100 ? 'manual.sum_short' : 'manual.sum_over', {
@@ -710,6 +727,7 @@ export function ProfileForm({
         )}
       </>
     );
+  }
   const footerError = (f: Field | undefined) =>
     f && <span className="profile__error">{errors[f]}</span>;
 
@@ -1146,6 +1164,11 @@ export function ProfileForm({
                 checked={manual !== null}
                 onChange={turnManual}
                 label={t('manual.toggle')}
+                aria-describedby={
+                  manual && !manualChanged && saved.manual?.adaptiveAt
+                    ? sourceId
+                    : undefined
+                }
               />
             </FormRow>
             {manual && (

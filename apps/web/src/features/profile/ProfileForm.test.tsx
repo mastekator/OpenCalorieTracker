@@ -761,13 +761,36 @@ describe('ProfileForm', () => {
     setup(base, { manual });
     await screen.findByText('from expenditure');
     screen.getByText('Based on actual expenditure, Dec 28');
+    // Sum 100 %, kcal above the floor: the Own goal footer still names the source.
+    const line = screen.getByText(
+      /^Based on actual expenditure, Dec 28\. Turn off to go back to the calculated goal: [\d,]+ kcal\.$/,
+    );
+    expect(
+      screen
+        .getByRole('switch', { name: 'Set my own goal' })
+        .getAttribute('aria-describedby'),
+    ).toBe(line.id);
     await type('Kcal a day', '2100');
+    expect(screen.queryByText(/Turn off to go back/)).toBeNull();
     fireEvent.click(save());
     await waitFor(() => expect(echo).toHaveBeenCalled());
     expect(echo.mock.calls[0]![0].manual).toMatchObject({
       kcal: 2100,
       adaptiveAt: null,
     });
+  });
+
+  it('a plain own goal has no expenditure line under the switch', async () => {
+    setup(base, {
+      manual: { kcal: 2000, proteinPct: 25, fatPct: 30, carbsPct: 45 },
+    });
+    await screen.findByText('set manually');
+    expect(screen.queryByText(/Turn off to go back/)).toBeNull();
+    expect(
+      screen
+        .getByRole('switch', { name: 'Set my own goal' })
+        .hasAttribute('aria-describedby'),
+    ).toBe(false);
   });
 
   describe('«Recalculate for the new goal?» (ADR-0045 §3)', () => {
