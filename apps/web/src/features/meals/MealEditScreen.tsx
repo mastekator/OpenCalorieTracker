@@ -170,6 +170,8 @@ import {
   quickRow,
   toRow,
   toRows,
+  aiPackAmount,
+  aiPackProduct,
   unlink,
   withFixed,
   type Applied,
@@ -1232,6 +1234,12 @@ export function MealEditScreen({
   const mixed = aiRows && rows.some((r) => packageOf(r));
   // A found product, with what was typed in the sheet: counted in shares (OCT-380 1.1, 3.2).
   const shareOf = (row: Row) => {
+    const onTheFly = aiPackProduct(row);
+    if (onTheFly)
+      return {
+        product: onTheFly,
+        amount: row.amount ?? aiPackAmount(onTheFly, row.grams ?? row.shown),
+      };
     if (row.source !== 'barcode' && row.source !== 'manual') return undefined;
     const found = row.original.barcode
       ? products?.get(row.original.barcode)

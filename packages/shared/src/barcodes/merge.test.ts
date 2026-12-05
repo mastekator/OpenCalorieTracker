@@ -130,6 +130,13 @@ describe('mergePackages', () => {
     expect(mergePackages([ai({ edible })], [])[0]?.edible).toEqual(edible);
   });
 
+  it('ADR-0050: a plain AI dish keeps the printed package weight and pieces', () => {
+    expect(mergePackages([ai({ packG: 480, pieces: 3 })], [])[0]).toMatchObject(
+      { source: 'ai', packG: 480, pieces: 3 },
+    );
+    expect(mergePackages([ai()], [])[0]).not.toHaveProperty('packG');
+  });
+
   it('takes 100 g for a product without a serving', () => {
     const [dish] = mergePackages(
       [ai({ barcode: A })],

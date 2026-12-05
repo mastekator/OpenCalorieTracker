@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
 /** Seeded by playwright.config.ts as the env admin. */
@@ -71,4 +72,46 @@ export async function serverMeals(page: Page) {
     }[];
   };
   return day.meals;
+}
+
+/** Opens the edit screen with one mocked AI dish; no provider is called. Needs `serviceWorkers: 'block'`. */
+export async function recognized(
+  page: Page,
+  name: string,
+  extra: Record<string, unknown> = {},
+) {
+  await signIn(page);
+  await page.route('**/api/ai/status', (r) =>
+    r.fulfill({
+      json: {
+        recognition: 'ready',
+        interview: 'ready',
+        providerName: 'Demo',
+        baseUrlHost: null,
+        refineLimit: null,
+      },
+    }),
+  );
+  await page.route('**/api/photos/*/recognize', (r) =>
+    r.fulfill({
+      json: {
+        dishes: [
+          {
+            name,
+            grams: 320,
+            kcal: 640,
+            proteinG: 30,
+            fatG: 28,
+            carbsG: 62,
+            confidence: 0.86,
+            ...extra,
+          },
+        ],
+      },
+    }),
+  );
+  await page
+    .getByTestId('capture-pick')
+    .setInputFiles(resolve('apps/server/test-photos/crepes-salad.jpg'));
+  await expect(page.getByText(name)).toBeVisible();
 }
