@@ -639,6 +639,17 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
     source: 'ai' as const,
   };
 
+  it('ADR-0051 §6: an alcoholic photo drink is not water, no mark is', () => {
+    expect(drinkOf(latte, 'coffee', true).photo.countsWater).toBe(false);
+    expect(drinkOf(latte, 'coffee', undefined).photo.countsWater).toBe(true);
+    const [beer, juice] = toRows([
+      { ...latte, name: 'Beer', drink: true, alcohol: true },
+      { ...latte, name: 'Juice', drink: true },
+    ] as Parameters<typeof toRows>[0]);
+    expect(beer!.alcohol).toBe(true);
+    expect(juice).not.toHaveProperty('alcohol');
+  });
+
   it('keeps an ordinary drink as it is, counted in water', () => {
     expect(drinkOf(latte, 'coffee')).toEqual({
       ml: 250,

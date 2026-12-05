@@ -32,6 +32,8 @@ export const recognizedDishSchema = z.object({
   unit: z.string().nullable().optional(),
   /** Something drunk, `grams` are millilitres (ADR-0028 §6); none: food, as in older answers. */
   drink: z.boolean().nullable().optional(),
+  /** A drink with alcohol: it does not count toward water (ADR-0051 §6); none: not alcoholic. */
+  alcohol: z.boolean().nullable().optional(),
   /** From the model (ADR-0039 §2): a read gross weight, a reference key, its own edible share. Loose; the server narrows them. */
   grossG: z.number().nullable().optional(),
   edibleRef: z.string().nullable().optional(),
@@ -127,6 +129,11 @@ const modelDish = {
   ),
   /** Something drunk (ADR-0028 §6); anything but a boolean becomes null, i.e. food. */
   drink: z.preprocess(
+    (v) => (typeof v === 'boolean' ? v : null),
+    z.boolean().nullable(),
+  ),
+  /** A drink with alcohol (ADR-0051 §6); anything but a boolean becomes null, i.e. not alcoholic. */
+  alcohol: z.preprocess(
     (v) => (typeof v === 'boolean' ? v : null),
     z.boolean().nullable(),
   ),

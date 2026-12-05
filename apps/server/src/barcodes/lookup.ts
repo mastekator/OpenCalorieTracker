@@ -23,6 +23,7 @@ type CacheRow = ProductRow & {
   names: string | null;
   serving_text: string | null;
   pack_g: number | null;
+  alcohol: number | null;
   fetched_at: number;
 };
 type MineRow = ProductRow & { name: string; updated_at: number };
@@ -81,6 +82,7 @@ export const cachedProduct = (r: CacheRow, locale: Locale) => {
   return {
     ...fromRow(r, names[locale] ?? names.default ?? null, r.serving_text),
     packG: r.pack_g,
+    ...(r.alcohol === 1 && { alcohol: true }),
   };
 };
 
@@ -88,8 +90,8 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
   const p: Partial<OffProduct> = off.status === 'found' ? off.product : {};
   db.prepare(
     `INSERT OR REPLACE INTO food_products (code, status, names, brand, kcal_100, protein_100, fat_100,
-       carbs_100, per, serving_g, serving_text, pack_g, fetched_at)
-     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @now)`,
+       carbs_100, per, serving_g, serving_text, pack_g, alcohol, fetched_at)
+     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @alcohol, @now)`,
   ).run({
     code,
     status: off.status,
@@ -103,6 +105,7 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
     servingG: p.servingG ?? null,
     servingText: p.servingText ?? null,
     packG: p.packG ?? null,
+    alcohol: p.alcohol === undefined ? null : Number(p.alcohol),
     now,
   });
 }
