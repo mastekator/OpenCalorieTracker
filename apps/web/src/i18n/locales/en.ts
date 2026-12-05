@@ -2430,7 +2430,6 @@ export const en = {
         weight: 'Package weight (net)',
         weight_hint:
           'Printed on the package. We’ll remember it for this barcode, just for you.',
-        // Draft copy (OCT-799), the designer confirms it on acceptance.
         weight_hint_nocode: 'Printed on the package.',
         pieces: 'How many pieces in the package?',
         pieces_ph: 'e.g. 12',
