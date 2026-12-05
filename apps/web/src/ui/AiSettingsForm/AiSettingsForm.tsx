@@ -107,6 +107,10 @@ type Props = {
   actions?: boolean;
   /** The ChatGPT sign-in rows in place of the key; without it ChatGPT is not offered (own keys). */
   subscription?: ReactNode;
+  /** A caption under one provider in the sheet, e.g. the fallback's «same as the main one». */
+  providerNote?: { id: AiProviderId; text: string };
+  /** A note under the provider list in the sheet. */
+  sheetNote?: string;
 };
 
 const detailsOf = (r: AiCheckResult) =>
@@ -137,6 +141,8 @@ export function AiSettingsForm({
   onLoadModels,
   actions = true,
   subscription,
+  providerNote,
+  sheetNote,
 }: Props) {
   const { t } = useT();
   const [sheet, setSheet] = useState(false);
@@ -515,10 +521,12 @@ export function AiSettingsForm({
         >
           {PROVIDERS.filter((id) => id !== 'chatgpt' || subscription).map(
             (id) => {
-              const hint =
+              const key =
                 id === 'chatgpt'
                   ? 'ai.chatgpt.hint'
                   : HINTS[id] && (`ai.form.hint.${HINTS[id]}` as const);
+              const hint =
+                providerNote?.id === id ? providerNote.text : key && t(key);
               return (
                 <li key={id} className="list__item" role="none">
                   <button
@@ -531,7 +539,7 @@ export function AiSettingsForm({
                     <span className="list-row__label">
                       {providerName(id)}
                       {hint && (
-                        <span className="list-row__description">{t(hint)}</span>
+                        <span className="list-row__description">{hint}</span>
                       )}
                     </span>
                     <span className="ai-form__radio" aria-hidden="true">
@@ -543,6 +551,9 @@ export function AiSettingsForm({
             },
           )}
         </ul>
+        {sheetNote && (
+          <p className="ai-form__note ai-form__sheet-note">{sheetNote}</p>
+        )}
       </Sheet>
     </div>
   );

@@ -6,6 +6,8 @@ import {
   STOPPED_PHOTOS,
   TEST_PHOTOS,
 } from '../TestPhotoList/fixtures';
+import { useT } from '../../i18n';
+import { Segment } from '../Segment/Segment';
 import { ModelTestCard } from './ModelTestCard';
 
 const ROW =
@@ -112,3 +114,24 @@ export const InterruptedDark: Story = { ...Interrupted, ...dark };
 /** The start request is on its way. */
 export const Starting: Story = { args: { starting: true } };
 export const StartingDark: Story = { ...Starting, ...dark };
+
+/** OCT-779 2.4: with a saved fallback, «Testing» gets Main / Fallback / Other. */
+function TargetPicker() {
+  const { t } = useT();
+  return (
+    <Segment
+      label={t('ai.test.target')}
+      options={[
+        { value: 'primary', label: t('ai.test.target_main') },
+        { value: 'fallback', label: t('ai.test.target_fallback') },
+        { value: 'other', label: t('ai.test.target_other') },
+      ]}
+      value="fallback"
+      onChange={fn()}
+    />
+  );
+}
+export const FallbackTarget: Story = {
+  args: { target: 'OpenAI · gpt-4.1-mini', picker: <TargetPicker /> },
+};
+export const FallbackTargetDark: Story = { ...FallbackTarget, ...dark };

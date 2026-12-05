@@ -670,3 +670,185 @@ export const ServerIntegrationsDesktopDark: Story = {
   ...ServerIntegrationsDesktop,
   globals: { ...desktop, theme: 'dark' },
 };
+/** OCT-779 §1–2: the fallback model under the main one; the main one saved from the screen and working. */
+const fbPrimary = {
+  source: 'admin',
+  keyLast4: 'a91f',
+  rev: 3,
+  state: 'ok',
+  model: 'gemini-2.5-flash',
+};
+const fbSaved = {
+  provider: 'openai',
+  providerName: 'OpenAI',
+  model: 'gpt-4.1-mini',
+  baseUrlHost: null,
+  source: 'admin',
+  keyLast4: '7c2e',
+  keyUnreadable: false,
+  savedInactive: false,
+  state: 'ok',
+  checkedAt: Date.now() - 5 * 60_000,
+};
+const fbStats = {
+  switches24h: 12,
+  last: { at: Date.now() - 30 * 60_000, reason: 'quota' },
+  ownViaServer24h: 3,
+  primaryPausedUntil: null,
+};
+/** 1.1 No fallback: one action row and the hint. */
+export const AiProviderFallbackEmpty: Story = {
+  beforeEach: serve([], fbPrimary),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackEmptyDark: Story = {
+  ...AiProviderFallbackEmpty,
+  ...dark,
+};
+/** 1.3, 2.1 Saved: the Fallback card with its counters, «Delete fallback model» at the bottom. */
+export const AiProviderFallbackSaved: Story = {
+  beforeEach: serve([], {
+    ...fbPrimary,
+    fallback: fbSaved,
+    fallbackStats: fbStats,
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackSavedDark: Story = {
+  ...AiProviderFallbackSaved,
+  ...dark,
+};
+/** 6 Desktop: forms on the left, both cards and the model test with its segment on the right. */
+export const AiProviderFallbackDesktop: Story = {
+  ...AiProviderFallbackSaved,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const AiProviderFallbackDesktopDark: Story = {
+  ...AiProviderFallbackSaved,
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};
+/** 2.2 Main paused: its quota badge and «Paused until …». */
+export const AiProviderFallbackPaused: Story = {
+  beforeEach: serve([], {
+    ...fbPrimary,
+    state: 'quota_exceeded',
+    fallback: fbSaved,
+    fallbackStats: {
+      ...fbStats,
+      switches24h: 14,
+      primaryPausedUntil: Date.now() + 5 * 60_000,
+    },
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackPausedDark: Story = {
+  ...AiProviderFallbackPaused,
+  ...dark,
+};
+/** 2.3 Fallback broken: the key error and its consequence. */
+export const AiProviderFallbackBroken: Story = {
+  beforeEach: serve([], {
+    ...fbPrimary,
+    fallback: { ...fbSaved, state: 'auth_error' },
+    fallbackStats: fbStats,
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackBrokenDark: Story = {
+  ...AiProviderFallbackBroken,
+  ...dark,
+};
+/** 2.3 Just saved: «Not checked yet», «No switches yet». */
+export const AiProviderFallbackNew: Story = {
+  beforeEach: serve([], {
+    ...fbPrimary,
+    fallback: { ...fbSaved, state: 'unknown', checkedAt: null },
+    fallbackStats: {
+      switches24h: 0,
+      last: null,
+      ownViaServer24h: 0,
+      primaryPausedUntil: null,
+    },
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackNewDark: Story = {
+  ...AiProviderFallbackNew,
+  ...dark,
+};
+/** 1.7 No main model: can't add. */
+const noPrimary = {
+  provider: null,
+  providerName: null,
+  model: null,
+  keySet: false,
+  source: null,
+  state: 'not_configured',
+  checkedAt: null,
+};
+export const AiProviderFallbackNoPrimary: Story = {
+  beforeEach: serve([], noPrimary),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackNoPrimaryDark: Story = {
+  ...AiProviderFallbackNoPrimary,
+  ...dark,
+};
+/** 1.7 (E-2) Kept after «Turn off AI»: only used when a main model is set. */
+export const AiProviderFallbackOrphan: Story = {
+  beforeEach: serve([], {
+    ...noPrimary,
+    fallback: { ...fbSaved, state: 'not_configured' },
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackOrphanDark: Story = {
+  ...AiProviderFallbackOrphan,
+  ...dark,
+};
+/** AI_FALLBACK_* in env: locked rows, no delete. */
+export const AiProviderFallbackEnv: Story = {
+  beforeEach: serve([], {
+    fallback: { ...fbSaved, source: 'env', keyLast4: null },
+    fallbackStats: fbStats,
+  }),
+  render: () => <AiProviderScreen />,
+};
+export const AiProviderFallbackEnvDark: Story = {
+  ...AiProviderFallbackEnv,
+  ...dark,
+};
+/** 1.2 The provider sheet: the main provider is marked, no ChatGPT subscription. */
+export const AiProviderFallbackProviders: Story = {
+  ...AiProviderFallbackEmpty,
+  play: async ({ canvas, globals, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: new RegExp(tr(globals, 'ai.fallback.add')),
+      }),
+    );
+    const rows = await canvas.findAllByRole('button', {
+      name: new RegExp(`^${tr(globals, 'ai.form.provider')}`),
+    });
+    await userEvent.click(rows.at(-1)!);
+  },
+};
+export const AiProviderFallbackProvidersDark: Story = {
+  ...AiProviderFallbackProviders,
+  ...dark,
+};
+/** 1.4 Delete asks first. */
+export const AiProviderFallbackDelete: Story = {
+  ...AiProviderFallbackSaved,
+  play: async ({ canvas, globals, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: tr(globals, 'ai.fallback.delete'),
+      }),
+    );
+  },
+};
+export const AiProviderFallbackDeleteDark: Story = {
+  ...AiProviderFallbackDelete,
+  ...dark,
+};
