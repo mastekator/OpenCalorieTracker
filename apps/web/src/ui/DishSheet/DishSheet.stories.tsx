@@ -382,6 +382,24 @@ export const PiecesUnknownRussian: Story = {
   ...PiecesUnknown,
   globals: { locale: 'ru' },
 };
+/** OCT-799: an AI package without a barcode promises nothing to remember. */
+const aiPack = {
+  ...amount,
+  source: undefined,
+  product: { ...cookies, code: '' },
+} as const;
+export const AiPackNoBarcode: Story = {
+  args: aiPack,
+  play: tap(/^(Change|Изменить)$/, 'button'),
+};
+export const AiPackNoBarcodeDark: Story = {
+  ...AiPackNoBarcode,
+  globals: { theme: 'dark' },
+};
+export const AiPackNoBarcodeRussian: Story = {
+  ...AiPackNoBarcode,
+  globals: { locale: 'ru' },
+};
 export const PiecesAndWeightUnknown: Story = {
   args: unknown,
   play: tap(/^(Pieces|Штуки)$/, 'radio'),

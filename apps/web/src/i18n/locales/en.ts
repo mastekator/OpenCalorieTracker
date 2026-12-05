@@ -2434,10 +2434,13 @@ export const en = {
         weight: 'Package weight (net)',
         weight_hint:
           'Printed on the package. We’ll remember it for this barcode, just for you.',
+        weight_hint_nocode: 'Printed on the package.',
         pieces: 'How many pieces in the package?',
         pieces_ph: 'e.g. 12',
         pieces_hint:
           'Package {w}: we’ll work out the weight of one piece and remember it.',
+        pieces_hint_nocode:
+          'Package {w}: we’ll work out the weight of one piece.',
         err: {
           weight: 'Weight 1–5,000 g',
           pieces: 'A whole number, 1–1,000',
