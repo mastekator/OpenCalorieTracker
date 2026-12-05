@@ -55,6 +55,7 @@
 /* OCT-793 AC-1.1: an entry opens the edit sheet. */
 .drinks-row__edit {
   width: 100%;
+  min-height: var(--tap-min);
   padding: 0;
   border-width: 1px 0 0;
   background: none;
