@@ -230,10 +230,24 @@ export const ownAiSchema = z
     keyLast4: z.string().nullable(),
     /** The saved key does not decrypt (another secret.key): enter it again. */
     keyUnreadable: z.boolean(),
+    /** A transient failure of the key goes once through the server's AI (ADR-0052 §2). */
+    serverFallback: z.boolean(),
   })
   .extend(aiCheckResultSchema.shape)
   .nullable();
 export type OwnAi = z.infer<typeof ownAiSchema>;
+
+/** PUT /api/ai/own body: without serverFallback the saved value stays. */
+export const ownAiDraftSchema = aiDraftSchema.extend({
+  serverFallback: z.boolean().optional(),
+});
+export type OwnAiDraft = z.infer<typeof ownAiDraftSchema>;
+
+/** PATCH /api/ai/own body: the switch alone, with no model check. */
+export const ownAiPatchSchema = z
+  .object({ serverFallback: z.boolean() })
+  .strict();
+export type OwnAiPatch = z.infer<typeof ownAiPatchSchema>;
 
 /**
  * POST /api/admin/ai/tests body: the form's draft, as for a check (ADR-0019 §3). target fallback
