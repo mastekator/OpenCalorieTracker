@@ -700,6 +700,18 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "name": {
             "type": "string",
           },
+          "packG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "pieces": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
           "printedBarcode": {
             "type": [
               "string",
@@ -740,6 +752,8 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "barcode",
           "label",
           "printedBarcode",
+          "packG",
+          "pieces",
         ],
         "type": "object",
       },

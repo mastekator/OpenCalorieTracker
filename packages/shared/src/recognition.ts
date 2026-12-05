@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
 import { mayContainSchema } from './norm/may-contain.js';
+import { packPrefsSchema } from './meals.js';
 
 /** Gross weight → edible share the server applied, and where the share came from (ADR-0039 §3). */
 export const edibleSchema = z.object({
@@ -83,6 +84,10 @@ const packageHints = {
   barcode: z.string().nullable().optional(),
   /** The numbers were read from the package's nutrition table. */
   label: z.boolean().optional(),
+  /** Net weight of the whole package printed on it, in `unit` (ADR-0050 §1). */
+  packG: packPrefsSchema.shape.packG,
+  /** Pieces in the package, when printed: "3 x 160 g" (ADR-0050 §1). */
+  pieces: packPrefsSchema.shape.pieces,
 };
 
 /*
@@ -176,6 +181,10 @@ export const packageModelDishSchema = z.object({
   label: orNull(z.boolean()),
   /** The digits printed under the barcode lines, read off the photo; the server keeps them only when they differ from every tag code. */
   printedBarcode: orNull(z.string()),
+  /** Net weight of the whole package as printed on it; the server drops it outside `packPrefsSchema`. */
+  packG: orNull(z.number()),
+  /** Pieces in the package as printed on it. */
+  pieces: orNull(z.number()),
 });
 export type PackageModelDish = z.infer<typeof packageModelDishSchema>;
 
