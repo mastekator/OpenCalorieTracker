@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { createAiRuntime } from './ai/runtime.js';
-import { applyUserKeysEnv, getAiSettings } from './ai/settings.js';
+import { applyUserKeysEnv, FALLBACK, getAiSettings } from './ai/settings.js';
 import { ensureAdmin } from './auth/admin.js';
 import {
   dataDirWritable,
@@ -43,6 +43,7 @@ for (const error of setupErrors(config, db)) {
 const secrets = loadSecrets(config.dataDirWritable ? config.dataDir : null);
 const ai = createAiRuntime({ db, secrets, config });
 await ai.apply(getAiSettings(config, db, secrets));
+await ai.applyFallback(getAiSettings(config, db, secrets, FALLBACK));
 
 // A failed sweep is retried next hour; it must not take the server down.
 const sweep = () =>

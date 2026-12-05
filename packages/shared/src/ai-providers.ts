@@ -75,6 +75,31 @@ export const adminAiStatusSchema = z.object({
     .object({ accountLabel: z.string().nullable(), signedInAt: z.number() })
     .nullable()
     .default(null),
+  /** The fallback model (ADR-0052 §1); null when none is saved or set in AI_FALLBACK_*. */
+  fallback: z
+    .object({
+      provider: z.string(),
+      providerName: z.string().nullable(),
+      model: z.string(),
+      baseUrlHost: z.string().nullable(),
+      source: z.enum(['env', 'admin']),
+      keyLast4: z.string().nullable(),
+      keyUnreadable: z.boolean(),
+      /** AI_FALLBACK_* in env win while a saved row exists and is ignored. */
+      savedInactive: z.boolean(),
+      /** not_configured also while there is no primary model: the fallback is kept, not used (E-2). */
+      state: aiProviderStateSchema,
+      checkedAt: z.number().nullable(),
+      details: z
+        .object({
+          status: z.number().optional(),
+          message: z.string().optional(),
+          timeoutSec: z.number().optional(),
+        })
+        .optional(),
+    })
+    .nullable()
+    .default(null),
   state: aiProviderStateSchema,
   /** Photos in the model test set (expected.json), for the texts before the first run. */
   testPhotoCount: z.number().int(),
@@ -193,8 +218,13 @@ export const ownAiSchema = z
   .nullable();
 export type OwnAi = z.infer<typeof ownAiSchema>;
 
-/** POST /api/admin/ai/tests body: the form's draft, as for a check (ADR-0019 §3). */
-export const aiTestStartRequestSchema = aiDraftSchema;
+/**
+ * POST /api/admin/ai/tests body: the form's draft, as for a check (ADR-0019 §3). target fallback
+ * runs on the fallback model when the draft is its settings, and keeps its saved key (ADR-0052 §6).
+ */
+export const aiTestStartRequestSchema = aiDraftSchema.extend({
+  target: z.enum(['primary', 'fallback']).optional(),
+});
 
 export const aiTestStatusSchema = z.enum([
   'running',

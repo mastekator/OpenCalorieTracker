@@ -46,6 +46,11 @@ const envSchema = z.object({
   AI_MODEL: z.string().optional(),
   AI_API_KEY: z.string().optional(),
   AI_BASE_URL: z.url().optional(),
+  // No chatgpt: one person's sign-in cannot stand in for the server (ADR-0052 §1).
+  AI_FALLBACK_PROVIDER: z.enum(aiProviders).exclude(['chatgpt']).optional(),
+  AI_FALLBACK_MODEL: z.string().optional(),
+  AI_FALLBACK_API_KEY: z.string().optional(),
+  AI_FALLBACK_BASE_URL: z.url().optional(),
   ALLOW_OUTBOUND_REQUESTS: envBool,
   ALLOW_API_TOKENS: envBool,
   ALLOW_USER_AI_KEYS: envBool,
@@ -72,6 +77,13 @@ export interface Config {
     baseUrl: string | undefined;
     /** ALLOW_USER_AI_KEYS; when set, it overrides the admin's switch (ADR-0031 §2). */
     userKeys: boolean | undefined;
+  };
+  /** AI_FALLBACK_*: the fallback model; when set, it overrides the admin's (ADR-0052 §1). */
+  aiFallback: {
+    provider: (typeof aiProviders)[number] | undefined;
+    model: string | undefined;
+    apiKey: string | undefined;
+    baseUrl: string | undefined;
   };
   /** ALLOW_OUTBOUND_REQUESTS; when set, it overrides the admin's switch (ADR-0034 §5). */
   outbound: boolean | undefined;
@@ -107,6 +119,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       apiKey: e.AI_API_KEY,
       baseUrl: e.AI_BASE_URL,
       userKeys: e.ALLOW_USER_AI_KEYS,
+    },
+    aiFallback: {
+      provider: e.AI_FALLBACK_PROVIDER,
+      model: e.AI_FALLBACK_MODEL,
+      apiKey: e.AI_FALLBACK_API_KEY,
+      baseUrl: e.AI_FALLBACK_BASE_URL,
     },
     outbound: e.ALLOW_OUTBOUND_REQUESTS,
     tokens: e.ALLOW_API_TOKENS,

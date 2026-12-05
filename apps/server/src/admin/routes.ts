@@ -37,12 +37,15 @@ import { createModelTestRunner } from '../ai/model-test/runner.js';
 import { createModel, type AiModel } from '../ai/model.js';
 import {
   API_KEY_PURPOSE,
+  PRIMARY,
   baseUrlHost,
   deleteOwnKeys,
+  FALLBACK,
   refineLimit,
   savedAiRow,
   userKeysAllowed,
   type AiSettings,
+  type AiSlot,
 } from '../ai/settings.js';
 import { providerState, recordAiResult } from '../ai/status.js';
 import type { RouteDeps } from '../app.js';
@@ -107,6 +110,13 @@ function testRun(r: TestRunRow, currentSet: number): AiTestRun {
     : run;
 }
 
+/** Provider, model, key and address; the key compared decrypted. */
+const sameAi = (a: Omit<AiSettings, 'source'>, b: Omit<AiSettings, 'source'>) =>
+  a.provider === b.provider &&
+  a.model === b.model &&
+  a.apiKey === b.apiKey &&
+  (a.baseUrl ?? null) === (b.baseUrl ?? null);
+
 // passkeyName falls back to "Passkey", which says nothing about a blocked device.
 const deviceName = (ua: string | null) => {
   const name = ua ? passkeyName(ua) : 'Passkey';
@@ -159,35 +169,59 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         .pluck()
         .get() as number,
       chatgpt: chatgpt.signIn(),
+      fallback: fallbackStatus(),
       state,
       testPhotoCount: (await readExpected()).photos.length,
       checkedAt,
       ...redacted(details, settings?.apiKey),
     };
   };
+  /** The fallback as the primary is shown: env or the saved row; its state only while it is used (E-2). */
+  const fallbackStatus = (): AdminAiStatus['fallback'] => {
+    const env = config.aiFallback.provider ? config.aiFallback : null;
+    const saved = savedAiRow(db, secrets, FALLBACK);
+    const shown = env ?? saved;
+    if (!shown?.provider || !shown.model) return null;
+    const active = ai.fallback();
+    const { state, checkedAt, details } = providerState(active?.model ?? null);
+    return {
+      provider: shown.provider,
+      providerName: AI_PROVIDERS[shown.provider].name,
+      model: shown.model,
+      baseUrlHost: baseUrlHost(shown),
+      source: env ? 'env' : 'admin',
+      keyLast4: env ? null : (saved?.keyLast4 ?? null),
+      keyUnreadable: !env && !!saved?.keyUnreadable,
+      savedInactive: !!env && !!saved,
+      state,
+      checkedAt,
+      ...redacted(details, active?.settings.apiKey),
+    };
+  };
   // Separate, so Save right after a passed check is not refused.
   const throttleCheck = throttle();
   const throttleSave = throttle();
 
-  const envManaged = () => {
-    if (config.ai.provider) throw new ApiError(409, 'ai_env_managed');
+  const envManaged = (slot: AiSlot = PRIMARY) => {
+    if (slot.env(config).provider) throw new ApiError(409, 'ai_env_managed');
   };
 
   /** The admin sees only the host, so the saved key and address stand in for missing ones. */
   const draftConnection = (
     draft: Pick<AiDraft, 'provider' | 'apiKey' | 'baseUrl'>,
+    slot: AiSlot = PRIMARY,
   ) => {
     // Under AI_* in env the saved row does nothing: the env key stands in (AC-0.2, test the current model).
-    const active = ai.current()?.settings;
+    const active = (slot === FALLBACK ? ai.fallback() : ai.current())?.settings;
     return connectionOf(
       draft,
-      active?.source === 'env' ? active : savedAiRow(db, secrets),
+      active?.source === 'env' ? active : savedAiRow(db, secrets, slot),
     );
   };
-  const draftSettings = (draft: AiDraft): AiSettings => ({
+  const draftSettings = (draft: AiDraft, slot?: AiSlot): AiSettings => ({
     provider: draft.provider,
     model: draft.model,
-    ...draftConnection(draft),
+    ...draftConnection(draft, slot),
     source: 'admin',
   });
 
@@ -285,6 +319,65 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         console.log('[info] AI turned off by admin');
         return c.json(await aiStatus());
       })
+      // The fallback model (ADR-0052 §1): always checked with an image, never chatgpt, never the primary itself.
+      .put('/admin/ai/fallback', validate('json', aiDraftSchema), async (c) => {
+        const draft = c.req.valid('json');
+        envManaged(FALLBACK);
+        if (draft.provider === 'chatgpt')
+          throw new ApiError(400, 'validation_failed');
+        const primary = ai.current()?.settings;
+        if (!primary) throw new ApiError(409, 'ai_not_configured');
+        const settings = draftSettings(draft, FALLBACK);
+        if (sameAi(settings, primary))
+          throw new ApiError(409, 'ai_fallback_same');
+        throttleSave('fallback');
+        const model = (await createModel(settings, undefined, chatgpt))!;
+        const { state, details } = await runCheck(model, settings.apiKey);
+        if (state !== 'ok')
+          throw new ApiError(422, 'ai_check_failed', {
+            state,
+            ...redacted(details, settings.apiKey),
+          });
+        const rev = savedAiRow(db, secrets, FALLBACK)?.rev ?? 0;
+        db.prepare(
+          `INSERT INTO ai_fallback (id, provider, model, base_url, api_key_enc, api_key_last4, rev, updated_at, updated_by)
+           VALUES (1, @provider, @model, @baseUrl, @enc, @last4, @rev, @now, @by)
+           ON CONFLICT (id) DO UPDATE SET provider = @provider, model = @model, base_url = @baseUrl,
+             api_key_enc = @enc, api_key_last4 = @last4, rev = @rev, updated_at = @now, updated_by = @by`,
+        ).run({
+          provider: settings.provider,
+          model: settings.model,
+          baseUrl: settings.baseUrl ?? null,
+          enc: settings.apiKey
+            ? secrets.seal(settings.apiKey, FALLBACK.purpose)
+            : null,
+          last4: settings.apiKey?.slice(-4) ?? null,
+          rev: rev + 1,
+          now: Date.now(),
+          by: c.var.user.id,
+        });
+        await ai.applyFallback(settings, model);
+        recordAiResult(model);
+        console.log(
+          `[info] Fallback AI changed by admin: provider ${settings.provider}, model ${settings.model}`,
+        );
+        return c.json(await aiStatus());
+      })
+      .delete('/admin/ai/fallback', async (c) => {
+        envManaged(FALLBACK);
+        db.prepare('DELETE FROM ai_fallback').run();
+        await ai.applyFallback(null);
+        console.log('[info] Fallback AI removed by admin');
+        return c.json(await aiStatus());
+      })
+      // "Check now" of the fallback; its result becomes the fallback's state.
+      .post('/admin/ai/fallback/check', async (c) => {
+        const fallback = ai.fallback();
+        if (!fallback) throw new ApiError(409, 'ai_not_configured');
+        throttleCheck('fallback');
+        await runCheck(fallback.model, fallback.settings.apiKey);
+        return c.json(await aiStatus());
+      })
       // Not envManaged(): the limit lives apart from AI_* and is set either way (ADR-0020 §6).
       .put(
         '/admin/ai/refine-limit',
@@ -358,14 +451,11 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         '/admin/ai/tests',
         validate('json', aiTestStartRequestSchema),
         async (c) => {
-          const settings = draftSettings(c.req.valid('json'));
-          const active = ai.current();
-          const same =
-            active &&
-            active.settings.provider === settings.provider &&
-            active.settings.model === settings.model &&
-            active.settings.apiKey === settings.apiKey &&
-            (active.settings.baseUrl ?? null) === (settings.baseUrl ?? null);
+          const { target, ...draft } = c.req.valid('json');
+          const fallback = target === 'fallback';
+          const settings = draftSettings(draft, fallback ? FALLBACK : PRIMARY);
+          const active = fallback ? ai.fallback() : ai.current();
+          const same = active && sameAi(active.settings, settings);
           const runningId = tests.runningId();
           if (runningId !== null)
             throw new ApiError(409, 'ai_test_running', { id: runningId });

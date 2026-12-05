@@ -25,6 +25,7 @@ const off = {
   userKeyCount: 0,
   refineLimit: null,
   testPhotoCount: 9,
+  fallback: null,
   state: 'not_configured',
   checkedAt: null,
 } satisfies AdminAiStatus;

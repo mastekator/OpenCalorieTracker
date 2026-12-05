@@ -85,6 +85,8 @@ The key is stored encrypted in the database with `data/secret.key`, created on t
 
 **From `.env` instead.** If `AI_PROVIDER` is set in `.env`, the `AI_*` variables win as a whole: the screen shows them read-only and anything saved there is ignored until you remove them. Cloud: `AI_PROVIDER` (`google`, `openai`, `anthropic` or `openrouter`), `AI_MODEL` and `AI_API_KEY`. Local: `AI_PROVIDER=openai-compatible`, `AI_MODEL`, `AI_BASE_URL`, and `AI_API_KEY` only if needed. Run `docker compose up -d` again after a change.
 
+**Fallback model.** A second model, used when the main one runs out of quota or does not answer. Set it on the same screen, or in `.env` with `AI_FALLBACK_PROVIDER`, `AI_FALLBACK_MODEL`, `AI_FALLBACK_API_KEY` and `AI_FALLBACK_BASE_URL`, the same way as `AI_*`: they win as a whole over the screen. It must read images too and differ from the main model; a ChatGPT sign-in cannot be the fallback. Without a main model the fallback is kept but not used.
+
 The model must read images. Which ones work well: [Tested models](MODELS.md).
 
 #### ChatGPT subscription
@@ -196,6 +198,10 @@ All settings are environment variables. An empty value (`KEY=`) counts as not se
 | `AI_MODEL`                | —                    | Model id at that provider, e.g. `gemini-3.8-flash`. Required with `AI_PROVIDER`.                                                                                                           |
 | `AI_API_KEY`              | —                    | API key of the provider. Never logged.                                                                                                                                                     |
 | `AI_BASE_URL`             | —                    | Endpoint URL; required for `openai-compatible`, e.g. `http://ollama:11434/v1`.                                                                                                             |
+| `AI_FALLBACK_PROVIDER`    | —                    | Optional; overrides the in-app fallback model. Same values as `AI_PROVIDER`, except `chatgpt`.                                                                                             |
+| `AI_FALLBACK_MODEL`       | —                    | Model id of the fallback. Required with `AI_FALLBACK_PROVIDER`.                                                                                                                            |
+| `AI_FALLBACK_API_KEY`     | —                    | API key of the fallback provider. Never logged.                                                                                                                                            |
+| `AI_FALLBACK_BASE_URL`    | —                    | Endpoint URL of the fallback; required for `openai-compatible`.                                                                                                                            |
 | `ALLOW_OUTBOUND_REQUESTS` | —                    | Optional; `true` or `false` overrides the in-app switch for requests to outside services (barcode lookup in Open Food Facts).                                                              |
 | `ALLOW_API_TOKENS`        | —                    | Optional; `true` or `false` overrides the in-app switch for personal API tokens (scripts, Home Assistant, MCP).                                                                            |
 | `ALLOW_USER_AI_KEYS`      | —                    | Optional; `true` or `false` overrides the in-app switch for users' own AI keys.                                                                                                            |

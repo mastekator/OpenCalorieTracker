@@ -124,6 +124,24 @@ describe('model test', () => {
     expect(createModel).not.toHaveBeenCalled();
   });
 
+  it('target fallback runs on the fallback model with its saved key (ADR-0052 §6)', async () => {
+    const t = await setup(mockModel());
+    const fallback = mockModel('OK', ...every());
+    vi.mocked(createModel).mockResolvedValueOnce(fallback);
+    const saved = await t.req('PUT', '/fallback', draft);
+    expect(saved.status).toBe(200);
+    const run = await t.finished(
+      await t.startId({
+        provider: 'openai',
+        model: 'gpt-x',
+        target: 'fallback',
+      }),
+    );
+    expect(run.status).toBe('done');
+    expect(createModel).toHaveBeenCalledTimes(1);
+    expect(fallback.doGenerateCalls).toHaveLength(1 + N);
+  });
+
   it('prices an OpenRouter run from its model list', async () => {
     const t = await setup();
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
