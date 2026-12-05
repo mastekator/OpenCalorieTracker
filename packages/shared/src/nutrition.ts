@@ -1,4 +1,5 @@
 import type { MealType } from './meals.js';
+import { scaleMicros, type Micros } from './micros/micros.js';
 
 /** Dishes count as "the same" when kcal per 100 g differ by at most 25 % of the larger value... */
 export const SIMILAR_DENSITY_RATIO = 0.25;
@@ -15,14 +16,19 @@ export interface Nutrients {
   proteinG: number;
   fatG: number;
   carbsG: number;
+  micros?: Micros | null;
 }
 
-const scale = (n: Nutrients, k: (v: number) => number): Nutrients => ({
-  kcal: k(n.kcal),
-  proteinG: k(n.proteinG),
-  fatG: k(n.fatG),
-  carbsG: k(n.carbsG),
-});
+const scale = (n: Nutrients, k: (v: number) => number): Nutrients => {
+  const micros = scaleMicros(n.micros, k);
+  return {
+    kcal: k(n.kcal),
+    proteinG: k(n.proteinG),
+    fatG: k(n.fatG),
+    carbsG: k(n.carbsG),
+    ...(micros && { micros }),
+  };
+};
 
 /**
  * Dish at a new weight, always from its original values (AC-3.2), so repeated
@@ -31,11 +37,16 @@ const scale = (n: Nutrients, k: (v: number) => number): Nutrients => ({
 export const scaleItem = <T extends Nutrients & { grams: number }>(
   original: T,
   grams: number,
-): T => ({
-  ...original,
-  ...scale(original, (v) => (v * grams) / original.grams),
-  grams,
-});
+): T => {
+  const out = {
+    ...original,
+    ...scale(original, (v) => (v * grams) / original.grams),
+    grams,
+  };
+  // micros come only from scale(): an empty object is dropped, not copied
+  if (out.micros === original.micros) delete out.micros;
+  return out;
+};
 
 /** Totals for `grams` of a dish entered "per 100 g" (AC-5.3). */
 export const fromPer100 = (per100: Nutrients, grams: number): Nutrients =>
