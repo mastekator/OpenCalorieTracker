@@ -173,7 +173,8 @@ export function ProviderStatus({
   checkingFallback = false,
 }: Props) {
   const { t, locale } = useT();
-  const fallback = status.fallback;
+  // Without a main model the fallback is never used: no card, no «Main» label (OCT-779).
+  const fallback = status.state === 'not_configured' ? null : status.fallback;
   const time = (at: number) =>
     new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at);
   const pausedUntil = status.fallbackStats?.primaryPausedUntil ?? null;

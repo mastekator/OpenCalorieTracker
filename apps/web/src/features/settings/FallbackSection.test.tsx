@@ -164,6 +164,7 @@ describe('Fallback model block', () => {
     expect(
       screen.getByRole('button', { name: 'Delete fallback model' }),
     ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Fallback' })).toBeNull();
   });
 
   it('the provider sheet marks the main provider and has no ChatGPT', async () => {
