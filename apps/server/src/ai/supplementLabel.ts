@@ -4,7 +4,7 @@ import {
   type SupplementLabel,
 } from '@oct/shared';
 import { z } from 'zod';
-import type { AiModel } from './model.js';
+import type { AiCall } from './common.js';
 import { askVision } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
@@ -50,11 +50,11 @@ export function sanitizeLabel(output: LabelModelOutput): SupplementLabel {
 
 /** Reads a supplement package from a JPEG in memory; nothing is stored (AC-3.14). */
 export function readSupplementLabel(
-  model: AiModel,
+  ai: AiCall,
   jpeg: Uint8Array,
 ): Promise<SupplementLabel> {
   return askVision<SupplementLabel, LabelModelOutput>(
-    model,
+    ai,
     jpeg,
     {
       op: 'supplement_label',

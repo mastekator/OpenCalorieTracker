@@ -90,7 +90,7 @@ describe('recognizeMeal', () => {
   it('returns the dishes and logs one line without names or keys', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ dishes: [egg] });
-    await expect(recognizeMeal(model, jpeg, 'en')).resolves.toEqual({
+    await expect(recognizeMeal({ model: model }, jpeg, 'en')).resolves.toEqual({
       dishes: [egg],
       questions: [],
     });
@@ -104,7 +104,7 @@ describe('recognizeMeal', () => {
   it('accepts an empty list (no food)', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await expect(
-      recognizeMeal(mockModel({ dishes: [] }), jpeg, 'en'),
+      recognizeMeal({ model: mockModel({ dishes: [] }) }, jpeg, 'en'),
     ).resolves.toEqual({ dishes: [], questions: [] });
   });
 
@@ -113,7 +113,7 @@ describe('recognizeMeal', () => {
     const model = mockModel({ dishes: 'nope' }, { dishes: [egg] });
     const onUsage = vi.fn();
     await expect(
-      recognizeMeal(model, jpeg, 'en', undefined, onUsage),
+      recognizeMeal({ model: model }, jpeg, 'en', undefined, onUsage),
     ).resolves.toEqual({
       dishes: [egg],
       questions: [],
@@ -131,7 +131,7 @@ describe('recognizeMeal', () => {
     const model = mockModel({ dishes: 'nope' }, { foo: 1 });
     const onUsage = vi.fn();
     await expect(
-      recognizeMeal(model, jpeg, 'en', undefined, onUsage),
+      recognizeMeal({ model: model }, jpeg, 'en', undefined, onUsage),
     ).rejects.toMatchObject({
       status: 502,
       code: 'ai_invalid_response',
@@ -144,7 +144,9 @@ describe('recognizeMeal', () => {
   it('maps 429 to ai_quota_exceeded without retrying or leaking the text', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel(apiError(429, 'secret-ish quota text'));
-    await expect(recognizeMeal(model, jpeg, 'en')).rejects.toMatchObject({
+    await expect(
+      recognizeMeal({ model: model }, jpeg, 'en'),
+    ).rejects.toMatchObject({
       status: 429,
       code: 'ai_quota_exceeded',
       message: 'ai_quota_exceeded',
@@ -158,7 +160,7 @@ describe('recognizeMeal', () => {
   it.each([500, 401])('maps provider %d to ai_unavailable', async (status) => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await expect(
-      recognizeMeal(mockModel(apiError(status)), jpeg, 'en'),
+      recognizeMeal({ model: mockModel(apiError(status)) }, jpeg, 'en'),
     ).rejects.toMatchObject({ status: 503, code: 'ai_unavailable' });
   });
 
@@ -166,7 +168,7 @@ describe('recognizeMeal', () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = hangingModel();
-    const call = recognizeMeal(model, jpeg, 'en');
+    const call = recognizeMeal({ model: model }, jpeg, 'en');
     const assertion = expect(call).rejects.toMatchObject({
       status: 503,
       code: 'ai_unavailable',
@@ -179,7 +181,7 @@ describe('recognizeMeal', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const ctrl = new AbortController();
     const model = hangingModel();
-    const call = recognizeMeal(model, jpeg, 'en', ctrl.signal);
+    const call = recognizeMeal({ model: model }, jpeg, 'en', ctrl.signal);
     ctrl.abort();
     await expect(call).rejects.toMatchObject({ name: 'AbortError' });
     expect(logs()[0]).toMatch(/result=aborted/);
@@ -188,7 +190,7 @@ describe('recognizeMeal', () => {
   it('puts the user language into the prompt', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ dishes: [] });
-    await recognizeMeal(model, jpeg, 'ru', undefined);
+    await recognizeMeal({ model: model }, jpeg, 'ru', undefined);
     expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).toContain(
       'Write dish names in Russian.',
     );
@@ -203,7 +205,7 @@ describe('recognizeMeal', () => {
   it('sends no barcodes or recipes tag without codes and recipes', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ dishes: [] });
-    await recognizeMeal(model, jpeg, 'en');
+    await recognizeMeal({ model: model }, jpeg, 'en');
     const user = model.doGenerateCalls[0]!.prompt.find(
       (m) => m.role === 'user',
     )!;
@@ -222,9 +224,14 @@ describe('recognizeMeal', () => {
         { ...egg, barcode: null },
       ],
     });
-    const got = await recognizeMeal(model, jpeg, 'en', undefined, undefined, [
-      '4006381333931',
-    ]);
+    const got = await recognizeMeal(
+      { model: model },
+      jpeg,
+      'en',
+      undefined,
+      undefined,
+      ['4006381333931'],
+    );
     expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).toContain(
       '<barcodes>4006381333931</barcodes>',
     );
@@ -254,7 +261,7 @@ describe('recognizeMeal', () => {
       ],
     });
     const got = await recognizeMeal(
-      model,
+      { model: model },
       jpeg,
       'ru',
       undefined,
@@ -281,7 +288,7 @@ describe('recognizeMeal', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ dishes: [egg, egg] }, { dishes: [] });
     await expect(
-      readLabel(model, jpeg, 'en', '4006381333931'),
+      readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({
       dishes: [{ ...egg, barcode: '4006381333931', label: true }],
       questions: [],
@@ -290,7 +297,7 @@ describe('recognizeMeal', () => {
       'package with barcode 4006381333931',
     );
     await expect(
-      readLabel(model, jpeg, 'en', '4006381333931'),
+      readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
     expect(logs()[0]).toMatch(/^ai\.label .* prompt=16 /);
   });
@@ -302,7 +309,9 @@ describe('recognizeMeal', () => {
     );
     setActiveModel(model);
     expect(recognitionStatus(model)).toBe('ready');
-    await expect(recognizeMeal(model, jpeg, 'en')).rejects.toMatchObject({
+    await expect(
+      recognizeMeal({ model: model }, jpeg, 'en'),
+    ).rejects.toMatchObject({
       status: 409,
       code: 'ai_no_vision',
     });

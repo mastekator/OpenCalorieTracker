@@ -42,7 +42,7 @@ import { readEdiblePrefs } from '../edible/prefs.js';
 import { userAi } from './consents.js';
 import { applyEdible } from './edible.js';
 import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
-import type { AiModel } from './model.js';
+import type { AiCall } from './common.js';
 import { readLabel, recognizeMeal } from './recognize.js';
 import { refineMeal, type Refined } from './refine.js';
 import { readSupplementLabel } from './supplementLabel.js';
@@ -105,7 +105,7 @@ export function aiRoutes({
   const recognizeIngredientsOf = async (
     user: { id: number; locale: Locale },
     photoId: string,
-    model: AiModel,
+    call: AiCall,
   ): Promise<IngredientsRecognition> => {
     const jpg = photoPath(config.dataDir, user.id, photoId, 'full');
     if (!jpg) throw new ApiError(404, 'not_found');
@@ -118,7 +118,7 @@ export function aiRoutes({
           readBarcodes(bytes),
         ).catch(() => []);
         const read = await recognizeIngredients(
-          model,
+          call,
           bytes,
           user.locale,
           codes,
@@ -204,28 +204,28 @@ export function aiRoutes({
       async (c) => {
         const requestId = z.uuid().safeParse(c.req.query('requestId'));
         if (!requestId.success) throw new ApiError(400, 'validation_failed');
-        const { model } = await userAi(c, db, ai);
+        const { model, call } = await userAi(c, db, ai);
         if (recognitionStatus(model) === 'no_vision')
           throw new ApiError(409, 'ai_no_vision');
         const user = c.var.user;
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         return c.json(
           await once(`${user.id}:label:${requestId.data}`, user.id, async () =>
-            readSupplementLabel(model, await normalizeJpeg(bytes)),
+            readSupplementLabel(call, await normalizeJpeg(bytes)),
           ),
         );
       },
     )
     .post('/photos/:id/recognize', requireUser, async (c) => {
       // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
-      const { model } = await userAi(c, db, ai);
+      const { model, call } = await userAi(c, db, ai);
       if (recognitionStatus(model) === 'no_vision')
         throw new ApiError(409, 'ai_no_vision');
 
       const user = c.var.user;
       const photoId = c.req.param('id');
       if (c.req.query('mode') === 'ingredients')
-        return c.json(await recognizeIngredientsOf(user, photoId, model));
+        return c.json(await recognizeIngredientsOf(user, photoId, call));
       const label = c.req.query('mode') === 'label';
       const code = label ? normalizeGtin(c.req.query('barcode') ?? '') : null;
       if (label && !code) throw new ApiError(400, 'barcode_invalid');
@@ -237,7 +237,7 @@ export function aiRoutes({
       const result = code
         ? once(`${photoKey}:label:${code}`, user.id, () =>
             readJpeg(jpg, preview).then((bytes) =>
-              readLabel(model, bytes, user.locale, code),
+              readLabel(call, bytes, user.locale, code),
             ),
           )
         : once(photoKey, user.id, async () => {
@@ -247,7 +247,7 @@ export function aiRoutes({
               readBarcodes(bytes),
             ).catch(() => []);
             const recognized = await recognizeMeal(
-              model,
+              call,
               bytes,
               user.locale,
               undefined,
@@ -287,7 +287,7 @@ export function aiRoutes({
       requireUser,
       validate('json', refineRequestSchema),
       async (c) => {
-        const { model } = await userAi(c, db, ai);
+        const { model, call } = await userAi(c, db, ai);
         const user = c.var.user;
         const { mode, requestId, sessionId, photoId, text, dishes } =
           c.req.valid('json');
@@ -354,7 +354,7 @@ export function aiRoutes({
               (b) => new Uint8Array(b),
               () => undefined,
             );
-          const refined = await refineMeal(model, {
+          const refined = await refineMeal(call, {
             mode,
             jpeg,
             dishes,
@@ -400,7 +400,7 @@ export function aiRoutes({
       },
     )
     .post('/ai/recipes/:id/lighter', requireUser, async (c) => {
-      const { model } = await userAi(c, db, ai);
+      const { call } = await userAi(c, db, ai);
       const user = c.var.user;
       const id = c.req.param('id');
       // The recipe is read here, never taken from the client (ADR-0023 §8).
@@ -421,7 +421,7 @@ export function aiRoutes({
       const result = once<LighterResponse>(
         `${user.id}:lighter:${id}:${rev}`,
         user.id,
-        () => lighterRecipe(model, readRecipe(db, Number(id)), user.locale),
+        () => lighterRecipe(call, readRecipe(db, Number(id)), user.locale),
       );
       return c.json(await result);
     })
@@ -430,7 +430,7 @@ export function aiRoutes({
       requireUser,
       validate('json', recipeParseRequestSchema),
       async (c) => {
-        const { model } = await userAi(c, db, ai);
+        const { call } = await userAi(c, db, ai);
         const user = c.var.user;
         const { text } = c.req.valid('json');
         // By a hash, so the key kept for 10 minutes holds no recipe text; a retry joins the call.
@@ -438,7 +438,7 @@ export function aiRoutes({
         const result = once<RecipeParseResponse>(
           `${user.id}:parse:${hash}`,
           user.id,
-          () => parseRecipe(model, text, user.locale),
+          () => parseRecipe(call, text, user.locale),
         );
         return c.json(await result);
       },

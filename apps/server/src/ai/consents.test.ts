@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConsentsResponse } from '@oct/shared';
-import { aiSetup, mockModel } from '../test/ai.js';
+import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
 const CLOUD = {
   AI_PROVIDER: 'openai-compatible',
@@ -184,6 +184,7 @@ describe('/api/ai/consents', () => {
     const t = await setup();
     expect(await t.consents()).toEqual({
       consents: [],
+      fallback: null,
       server: {
         providerKey: KEY,
         provider: 'openai-compatible',
@@ -221,5 +222,61 @@ describe('/api/ai/consents', () => {
       expect(
         (await t.call('POST', '/ai/consents', { providerKey })).status,
       ).toBe(400);
+  });
+});
+
+describe('the server fallback needs consent to its provider (ADR-0052 §4)', () => {
+  const OTHER = 'openai-compatible:other.example.com';
+  async function withFallback(baseUrl: string) {
+    const t = await setup();
+    const primary = mockModel(
+      ...Array.from({ length: 4 }, () => apiError(503)),
+    );
+    const spare = mockModel(...Array.from({ length: 4 }, () => ({ nope: 1 })));
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'v2',
+        apiKey: 'k',
+        baseUrl,
+        source: 'admin',
+      },
+      spare,
+    );
+    // The route's model is the primary: swap the garbage one for a failing one.
+    (t.ai.current() as { model: unknown }).model = primary;
+    t.db
+      .prepare(
+        'INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT id, ?, 0 FROM users',
+      )
+      .run(KEY);
+    const parse = () =>
+      t.call('POST', '/ai/recipes/parse', { text: 'Pasta 200 g' });
+    return { ...t, spare, parse };
+  }
+
+  it('without consent the fallback is not called and the error stays', async () => {
+    const t = await withFallback('https://other.example.com/v1');
+    expect((await t.consents()).fallback).toEqual({
+      providerKey: OTHER,
+      provider: 'openai-compatible',
+      host: 'other.example.com',
+      local: false,
+    });
+    expect((await t.parse()).status).toBe(503);
+    expect(t.spare.doGenerateCalls).toHaveLength(0);
+    t.db
+      .prepare(
+        'INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT id, ?, 0 FROM users',
+      )
+      .run(OTHER);
+    await t.parse();
+    expect(t.spare.doGenerateCalls.length).toBeGreaterThan(0);
+  });
+
+  it('a second key of the same provider needs no extra consent', async () => {
+    const t = await withFallback('https://llm.example.com/v1');
+    await t.parse();
+    expect(t.spare.doGenerateCalls.length).toBeGreaterThan(0);
   });
 });

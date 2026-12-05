@@ -21,7 +21,7 @@ describe('readSupplementLabel', () => {
       doseAmount: 2000,
       doseUnit: 'IU',
     });
-    await expect(readSupplementLabel(model, jpeg)).resolves.toEqual({
+    await expect(readSupplementLabel({ model: model }, jpeg)).resolves.toEqual({
       result: 'label',
       name: 'Vitamin D3 Brand',
       doseAmount: 2000,
@@ -42,7 +42,7 @@ describe('readSupplementLabel', () => {
       doseAmount: 1,
       doseUnit: 'softgel',
     });
-    await expect(readSupplementLabel(model, jpeg)).resolves.toEqual({
+    await expect(readSupplementLabel({ model: model }, jpeg)).resolves.toEqual({
       result: 'guess',
       name: 'Omega-3',
       doseAmount: 1,
@@ -55,14 +55,14 @@ describe('readSupplementLabel', () => {
     { result: 'label', name: '   ', doseAmount: 1, doseUnit: 'mg' },
     { result: 'guess', name: null, doseAmount: null, doseUnit: null },
   ])('is not_found without a name: %o', async (answer) => {
-    await expect(readSupplementLabel(mockModel(answer), jpeg)).resolves.toEqual(
-      {
-        result: 'not_found',
-        name: null,
-        doseAmount: null,
-        doseUnit: null,
-      },
-    );
+    await expect(
+      readSupplementLabel({ model: mockModel(answer) }, jpeg),
+    ).resolves.toEqual({
+      result: 'not_found',
+      name: null,
+      doseAmount: null,
+      doseUnit: null,
+    });
   });
 
   it.each([
@@ -81,7 +81,9 @@ describe('readSupplementLabel', () => {
         doseAmount: amount,
         doseUnit: unit,
       });
-      await expect(readSupplementLabel(model, jpeg)).resolves.toEqual({
+      await expect(
+        readSupplementLabel({ model: model }, jpeg),
+      ).resolves.toEqual({
         result: 'label',
         name: 'Magnesium',
         doseAmount: null,
@@ -97,12 +99,16 @@ describe('readSupplementLabel', () => {
       doseAmount: null,
       doseUnit: null,
     });
-    expect((await readSupplementLabel(model, jpeg)).name).toBe('x'.repeat(80));
+    expect((await readSupplementLabel({ model: model }, jpeg)).name).toBe(
+      'x'.repeat(80),
+    );
   });
 
   it('retries once on garbage, then fails with ai_invalid_response', async () => {
     const model = mockModel({ result: 'maybe' }, 'garbage');
-    await expect(readSupplementLabel(model, jpeg)).rejects.toMatchObject({
+    await expect(
+      readSupplementLabel({ model: model }, jpeg),
+    ).rejects.toMatchObject({
       status: 502,
       code: 'ai_invalid_response',
     });
@@ -120,7 +126,7 @@ describe('readSupplementLabel', () => {
       systemPrompt: SUPPLEMENT_LABEL_PROMPT,
       timesPerDay: 4,
     });
-    expect(await readSupplementLabel(model, jpeg)).toEqual({
+    expect(await readSupplementLabel({ model: model }, jpeg)).toEqual({
       result: 'label',
       name: 'Zinc',
       doseAmount: 25,

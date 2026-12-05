@@ -44,6 +44,11 @@ export interface AiRuntime {
   chatgpt: ChatgptAuth;
 }
 
+/** An address in the admin's network: no consent is asked (ADR-0031 §5). */
+export const isLocalAi = (settings: Pick<AiSettings, 'provider' | 'baseUrl'>) =>
+  settings.provider === 'openai-compatible' &&
+  isLocalAiHost(settings.baseUrl ?? '');
+
 export function createAiRuntime(
   {
     db,
@@ -109,9 +114,7 @@ export function createAiRuntime(
         settings,
         source: 'server',
         providerKey: providerKey(settings),
-        local:
-          settings.provider === 'openai-compatible' &&
-          isLocalAiHost(settings.baseUrl ?? ''),
+        local: isLocalAi(settings),
         build: async () => model,
       };
     },

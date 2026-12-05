@@ -10,8 +10,12 @@ import {
   type ReportData,
   type ReviewText,
 } from '@oct/shared';
-import { callModel, languageName, quickReasoning } from './common.js';
-import type { AiModel } from './model.js';
+import {
+  callModel,
+  type AiCall,
+  languageName,
+  quickReasoning,
+} from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
 export const REPORT_PROMPT_VERSION = 1;
@@ -28,7 +32,7 @@ export interface ReviewOptions {
 
 /** The model's text for a report snapshot (ADR-0030 §4). */
 export type PeriodReview = (
-  model: AiModel,
+  ai: AiCall,
   data: ReportData,
   options: ReviewOptions,
 ) => Promise<ReviewText>;
@@ -163,7 +167,7 @@ Write in ${languageName(locale)}.`;
 
 /** "What happened / Weight / What to try" for a report (ADR-0030 §4): one call through `callModel`, 90 s. */
 export const periodReview: PeriodReview = (
-  model,
+  ai,
   data,
   { locale, useProfile, profile, signal },
 ) => {
@@ -174,7 +178,7 @@ export const periodReview: PeriodReview = (
   );
   const withWeight = input.weight !== null;
   return callModel(
-    model,
+    ai,
     {
       op: 'period_review',
       promptVersion: REPORT_PROMPT_VERSION,
@@ -183,7 +187,7 @@ export const periodReview: PeriodReview = (
       logExtra: (out) =>
         `days=${data.days.length} profile=${useProfile ? 1 : 0} low=${input.lowIntake ? 1 : 0} happened=${out?.happened.length ?? 0} to_try=${out?.toTry.length ?? 0}`,
     },
-    async (abortSignal) => {
+    async (abortSignal, model) => {
       const { output } = await generateText({
         model,
         system: reportPrompt(locale, withWeight, input.lowIntake),

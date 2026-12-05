@@ -26,7 +26,7 @@ for (const c of await readReportCases()) {
   const started = Date.now();
   let result;
   try {
-    const text = await periodReview(model, data, c);
+    const text = await periodReview({ model }, data, c);
     if (verbose) console.log(`\n${c.name}\n${JSON.stringify(text, null, 2)}`);
     result = reviewProblems(text, input).join('; ') || 'ok';
   } catch (err) {
