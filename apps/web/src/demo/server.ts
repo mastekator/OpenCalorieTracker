@@ -9,6 +9,8 @@ import {
   challengeMonthParamSchema,
   challengeMonthPutSchema,
   drinkEntryInputSchema,
+  drinkEntryPatchSchema,
+  editEntry,
   entryDay,
   entryFrom,
   illustrationChoiceInputSchema,
@@ -445,13 +447,16 @@ function mergeMonth(
 }
 
 function drinkSnapshot(
-  input: z.infer<typeof drinkEntryInputSchema>,
+  input:
+    | z.infer<typeof drinkEntryInputSchema>
+    | { drinkKey: string; ml: number; snapshot?: Omit<DrinkSnapshot, 'ml'> },
 ): DrinkSnapshot {
   if ('photo' in input) return { ...input.photo, ml: input.ml };
   const builtin = BUILTIN_DRINKS.find((d) => d.key === input.drinkKey);
   if (builtin) return entryFrom(builtin, input.ml);
   // The demo has no own drinks to read: only an entry that brings its snapshot.
-  if (!input.snapshot) throw new ApiError(404, 'not_found');
+  if (!input.snapshot)
+    throw new ApiError(404, 'not_found', { reason: 'drink_gone' });
   return { ...input.snapshot, ml: input.ml };
 }
 
@@ -664,8 +669,10 @@ async function route(
       // A replay of the queued operation gets the entry it already made.
       if (old) return strip<DrinkEntry>(old);
       checkDate(input.date);
+      const snap = drinkSnapshot(input);
       const entry: DrinkEntry = {
-        ...drinkSnapshot(input),
+        ...snap,
+        countsWater: input.countsWater ?? snap.countsWater,
         clientId: input.clientId,
         date: input.date,
         takenAt: new Date(input.takenAt).toISOString(),
@@ -675,6 +682,27 @@ async function route(
       entries[input.clientId] = { ...entry, rev: await bump(db) };
       await put(db, 'drinkEntries', entries);
       return entry;
+    }
+    case 'PATCH /drink-entries/:id': {
+      const { snapshot, ...patch } = valid(drinkEntryPatchSchema, body);
+      const entries = await get(db, 'drinkEntries');
+      const old = entries[id];
+      if (!old || old.deleted) throw new ApiError(404, 'not_found');
+      const entry = strip<DrinkEntry>(old);
+      const next = editEntry(
+        entry,
+        patch,
+        patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey
+          ? drinkSnapshot({
+              drinkKey: patch.drinkKey,
+              ml: patch.ml ?? entry.ml,
+              snapshot,
+            })
+          : undefined,
+      );
+      entries[id] = { ...next, rev: await bump(db) };
+      await put(db, 'drinkEntries', entries);
+      return next;
     }
     case 'DELETE /drink-entries/:id': {
       const entries = await get(db, 'drinkEntries');

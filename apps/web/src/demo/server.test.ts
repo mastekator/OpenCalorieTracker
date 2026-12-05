@@ -286,6 +286,34 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('drink entries: PATCH edits in place, 404 for a deleted one', async () => {
+    const entry = await demoApi('/api/drink-entries', any, {
+      method: 'POST',
+      body: { ...drink, countsWater: false },
+    });
+    expect(entry).toMatchObject({ countsWater: false });
+    const { rev } = await sync(0);
+    const url = `/api/drink-entries/${drink.clientId}`;
+    const edited = await demoApi(url, any, {
+      method: 'PATCH',
+      body: { ml: 500, countsWater: true },
+    });
+    expect(edited).toEqual({
+      ...(entry as object),
+      ml: 500,
+      kcal: 260,
+      proteinG: 14,
+      fatG: 12.6,
+      carbsG: 23.6,
+      countsWater: true,
+    });
+    expect((await sync(rev)).drinkEntries).toEqual([edited]);
+    await demoApi(url, any, { method: 'DELETE' });
+    await expect(
+      demoApi(url, any, { method: 'PATCH', body: { ml: 300 } }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   it('water goal: one row per day, the last change wins', async () => {
     const { rev } = await sync(0);
     await put('/api/water/goal', { date: today, goalMl: 2500 });
