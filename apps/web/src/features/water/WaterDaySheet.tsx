@@ -26,9 +26,11 @@ type Props = {
   onDelete: (entry: DrinkEntry) => void;
   /** OCT-627 2a: «Save to my drinks» on an entry from a photo (OCT-660). */
   onSaveDrink?: (entry: DrinkEntry) => void;
+  /** A tap on the row: the edit sheet (OCT-793 AC-1.1). */
+  onEdit?: (entry: DrinkEntry) => void;
 };
 
-/** OCT-147 2.3–2.4: «Water today» (or a past day), the day's entries with delete and no edit (AC-3.9). */
+/** OCT-147 2.3–2.4: «Water today» (or a past day), the day's entries to edit and delete (OCT-793). */
 export function WaterDaySheet({
   day,
   open,
@@ -40,6 +42,7 @@ export function WaterDaySheet({
   online,
   onDelete,
   onSaveDrink,
+  onEdit,
 }: Props) {
   const { t, locale } = useT();
   const volume = useVolume(units);
@@ -76,6 +79,7 @@ export function WaterDaySheet({
                 units={units}
                 online={online}
                 onDelete={() => onDelete(e)}
+                onEdit={onEdit && (() => onEdit(e))}
                 onSave={
                   onSaveDrink && e.drinkKey === null
                     ? () => onSaveDrink(e)
@@ -89,10 +93,8 @@ export function WaterDaySheet({
             {t(date ? 'water.day_empty_past' : 'water.day_empty')}
           </p>
         )}
-        {sorted.length > 0 && (
-          <p className="water-day__note">
-            {t(online ? 'water.day_note' : 'water.day_note_offline')}
-          </p>
+        {sorted.length > 0 && !online && (
+          <p className="water-day__note">{t('water.day_note_offline')}</p>
         )}
       </div>
     </Sheet>
@@ -105,12 +107,14 @@ function EntryRow({
   online,
   onDelete,
   onSave,
+  onEdit,
 }: {
   entry: DrinkEntry;
   units: Units;
   online: boolean;
   onDelete: () => void;
   onSave?: () => void;
+  onEdit?: () => void;
 }) {
   const { t, num, locale } = useT();
   const volume = useVolume(units);
@@ -137,7 +141,23 @@ function EntryRow({
           size="var(--meal-thumb-size)"
         />
         <span className="water-day__main">
-          <span className="water-day__name">{name}</span>
+          {onEdit ? (
+            // Its tap area covers the row; delete and save sit above it.
+            <button
+              type="button"
+              className="water-day__name water-day__open"
+              aria-label={t('water.edit_row', {
+                name,
+                time,
+                amount: volume(entry.ml),
+              })}
+              onClick={onEdit}
+            >
+              {name}
+            </button>
+          ) : (
+            <span className="water-day__name">{name}</span>
+          )}
           <span className="water-day__sub">
             <span>
               {time} · {volume(entry.ml)}

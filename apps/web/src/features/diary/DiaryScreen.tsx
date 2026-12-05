@@ -16,6 +16,7 @@ import { createDose, deleteDose, deleteDrinkEntry } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { WaterDaySheet } from '../water/WaterDaySheet';
+import { useDrinkEdit } from '../water/useDrinkEdit';
 import { PastDaySupplementsSheet } from '../supplements/PastDaySupplementsSheet';
 import { nowOn } from '../supplements/format';
 import { useCapture } from '../meals/CaptureContext';
@@ -52,6 +53,7 @@ function Diary({ date, today }: { date: string; today: string }) {
   const profile = useProfile();
   const goals = useWaterGoals();
   const [sheet, setSheet] = useState(false);
+  const editDrink = useDrinkEdit(units);
   const [suppSheet, setSuppSheet] = useState(false);
   const supp = useSupplements(date);
   // Module off — no line and no sheet even with doses (AC-1.3); otherwise only with some active that day.
@@ -91,7 +93,13 @@ function Diary({ date, today }: { date: string; today: string }) {
         units={units}
         highlight={highlight}
         water={
-          goalMl === null ? undefined : { goalMl, onOpen: () => setSheet(true) }
+          goalMl === null
+            ? undefined
+            : {
+                goalMl,
+                onOpen: () => setSheet(true),
+                onEdit: editDrink.open,
+              }
         }
         supplements={
           suppDay
@@ -113,6 +121,7 @@ function Diary({ date, today }: { date: string; today: string }) {
           goalMl={goalMl}
           units={units}
           online={online}
+          onEdit={editDrink.open}
           onDelete={(e) =>
             hide(e.clientId, t('water.deleted'), () =>
               deleteDrinkEntry(db, e.clientId),
@@ -120,6 +129,7 @@ function Diary({ date, today }: { date: string; today: string }) {
           }
         />
       )}
+      {editDrink.sheet}
       {suppDay && (
         <PastDaySupplementsSheet
           day={date}

@@ -70,6 +70,7 @@ const meta = {
     units: 'metric',
     online: true,
     onDelete: () => {},
+    onEdit: () => {},
   },
 } satisfies Meta<typeof WaterDaySheet>;
 export default meta;
@@ -77,7 +78,7 @@ type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
 
-/** 2.3: newest first, a trash on every row, no edit. */
+/** 2.3: newest first; a tap on a row edits it (OCT-793), a trash on every row. */
 export const Online: Story = {};
 export const OnlineDark: Story = { globals: dark };
 export const OnlineRussian: Story = { globals: { locale: 'ru' } };

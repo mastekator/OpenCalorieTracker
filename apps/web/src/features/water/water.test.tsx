@@ -794,7 +794,9 @@ describe('Water on Today (OCT-147)', () => {
       within(sheet).getByRole('button', { name: /^Delete: Water,/ }),
     ).toBeTruthy();
     expect(
-      within(sheet).getByText(/Entries logged offline can be deleted/),
+      within(sheet).getByText(
+        /Entries logged offline can be edited or deleted/,
+      ),
     ).toBeTruthy();
 
     const tea = await within(sheet).findByRole('button', {
@@ -827,6 +829,57 @@ describe('Water on Today (OCT-147)', () => {
     await waitFor(async () =>
       expect((await localEntries()).map((e) => e.drinkKey)).toEqual(['water']),
     );
+  });
+
+  it('«Water today»: a tap on an unsent entry edits it offline; a sent one is locked (OCT-793)', async () => {
+    serve({ offline: true });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    // Refused there, so not sent yet: it goes again with the edit.
+    const tea = entry({
+      clientId: '00000000-0000-4000-8000-0000000000d2',
+      drinkKey: 'tea',
+      illustration: 'drinks',
+    });
+    await seed(true, [entry({}), tea]);
+    const db = await openUserDb(USER.id);
+    await db.add('outbox', {
+      kind: 'createDrinkEntry',
+      clientId: `drink:${tea.clientId}`,
+      body: {
+        clientId: tea.clientId,
+        drinkKey: 'tea',
+        ml: 250,
+        date: TODAY,
+        takenAt: tea.takenAt,
+      },
+      sent: true,
+      error: 'date_in_future',
+    });
+    db.close();
+    renderToday();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /of 2,000\sml/ }),
+    );
+    const day = await screen.findByRole('dialog', { name: 'Water today' });
+
+    fireEvent.click(
+      await within(day).findByRole('button', { name: /^Edit: Water,/ }),
+    );
+    let edit = await screen.findByRole('dialog', { name: 'Drink' });
+    await within(edit).findByText(
+      'Sent entries can be edited once you’re back online',
+    );
+    fireEvent.click(within(edit).getByRole('button', { name: 'Close' }));
+
+    fireEvent.click(within(day).getByRole('button', { name: /^Edit: Tea,/ }));
+    edit = await screen.findByRole('dialog', { name: 'Drink' });
+    const amount = within(edit).getByRole('textbox', { name: 'Amount' });
+    // Unlocked once the queue is read.
+    await waitFor(() => expect(amount.matches(':disabled')).toBe(false));
+    fireEvent.change(amount, { target: { value: '330' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Entry updated')).toBeTruthy();
+    await within(day).findByRole('button', { name: /^Edit: Tea, .*330\sml$/ });
   });
 
   it('«Water today»: an entry the server refused says «not saved» and deletes offline (OCT-573)', async () => {

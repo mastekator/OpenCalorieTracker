@@ -122,3 +122,34 @@
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
 }
+
+/* OCT-793 AC-1.1: the whole row opens the edit sheet. */
+.water-day__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.water-day__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.water-day__open:focus-visible {
+  outline: none;
+}
+
+.water-day__open:focus-visible::after {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.water-day__delete,
+.water-day__save {
+  position: relative;
+}

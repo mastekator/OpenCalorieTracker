@@ -46,7 +46,12 @@ type Props = {
   /** «Add an entry for this day» (AC-2.11). */
   onAdd: () => void;
   /** Water module on: «Water: X of Y» under the total and a «Drinks» row (OCT-147 4.3–4.4). */
-  water?: { goalMl: number; onOpen: () => void };
+  water?: {
+    goalMl: number;
+    onOpen: () => void;
+    /** A tap on a drink in the «Drinks» row: the edit sheet (OCT-793 AC-1.1). */
+    onEdit?: (entry: DrinkEntry) => void;
+  };
   /** Supplements module on and some active that day: «Supplements: N of M» under water (OCT-144 5.4). */
   supplements?: { done: number; planned: number; onOpen: () => void };
   units?: Units;
@@ -158,6 +163,7 @@ export function DiaryDay({
                   meals,
                   drinkRow,
                   units,
+                  water?.onEdit,
                 )}
               </List>
             ) : (
@@ -189,6 +195,7 @@ function withDrinks(
   meals: Meal[],
   drinks: DrinkEntry[],
   units: Units,
+  onEdit?: (entry: DrinkEntry) => void,
 ) {
   if (!drinks.length) return rows;
   const last = Date.parse(drinks[0]!.takenAt);
@@ -197,7 +204,12 @@ function withDrinks(
   out.splice(
     at,
     0,
-    <DrinksMealRow key="drinks" entries={drinks} units={units} />,
+    <DrinksMealRow
+      key="drinks"
+      entries={drinks}
+      units={units}
+      onEdit={onEdit}
+    />,
   );
   return out;
 }
