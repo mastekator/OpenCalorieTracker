@@ -239,6 +239,17 @@ const localInput = (at: Date) =>
 const markOf = (row: Row) =>
   row.source === 'ai' ? row.original.mayContain : undefined;
 
+/** «Same as last time» would change nothing: weight, unit and kcal as the hint rounds them (OCT-836). */
+const sameAsPrevious = (row: Row, prev: Previous) => {
+  const grams = row.grams ?? row.shown;
+  return (
+    Math.round(prev.grams) === Math.round(grams) &&
+    // A drink keeps its ml when applied, so its unit is not compared.
+    (row.drink === true || (prev.unit ?? 'g') === (row.original.unit ?? 'g')) &&
+    Math.round(prev.kcal) === Math.round(scaleItem(row.original, grams).kcal)
+  );
+};
+
 /** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
 const savedRow = (item: Meal['items'][number]): Row =>
   item.source === 'quick'
@@ -1787,7 +1798,8 @@ export function MealEditScreen({
                           onKeep={() => keepEstimate(row.id)}
                         />
                       ) : (
-                        row.previous && (
+                        row.previous &&
+                        !sameAsPrevious(row, row.previous) && (
                           <HistoryHint
                             eatenAt={row.previous.eatenAt}
                             grams={row.previous.grams}
