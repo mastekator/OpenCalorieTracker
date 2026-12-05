@@ -97,7 +97,9 @@ export function CustomDrinkSheet({
       ? drink.illustration
       : null,
   );
-  const [countsWater, setCountsWater] = useState(drink?.countsWater ?? true);
+  const [countsWater, setCountsWater] = useState(
+    drink?.countsWater ?? draft?.countsWater ?? true,
+  );
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);

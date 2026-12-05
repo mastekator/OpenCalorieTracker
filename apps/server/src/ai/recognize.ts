@@ -40,7 +40,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 15;
+export const RECOGNIZE_PROMPT_VERSION = 16;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -50,7 +50,7 @@ export const UNIT_RULE =
   'For a drink or a liquid dish in a glass, cup or bottle set "unit" to "ml" and put its volume in millilitres in "grams"; for anything else set "unit" to null.';
 /** Same rule in the photo and refine prompts (ADR-0028 §6). */
 export const DRINK_RULE =
-  'Set "drink" to true for anything people drink rather than eat with a spoon, from any cuisine: water, coffee, tea, juice, milk, plant milk, soda, beer, coconut water, kombucha, jamu, kvass, kefir, ayran, lassi, energy drink; when in doubt about a liquid in a glass, cup or bottle with "unit" "ml" and a drink\'s name, set true. Soup, smoothie, yogurt and other liquid food are food, set "drink" to false.';
+  'Set "drink" to true for anything people drink rather than eat with a spoon, from any cuisine: water, coffee, tea, juice, milk, plant milk, soda, beer, coconut water, kombucha, jamu, kvass, kefir, ayran, lassi, energy drink; when in doubt about a liquid in a glass, cup or bottle with "unit" "ml" and a drink\'s name, set true. Soup, smoothie, yogurt and other liquid food are food, set "drink" to false. Set "alcohol" to true only for a drink with alcohol: beer, cider, wine, spirits, a cocktail with alcohol; non-alcoholic beer or wine, kvass, kefir and anything you are not sure about: false.';
 export const RECOGNIZE_TIMEOUT_MS = 60_000;
 
 /** A sanitized dish before the server looks up its printed code (ADR-0036 §3). */
@@ -334,5 +334,6 @@ export function sanitizeDish(d: RecognizedDish): RecognizedDish & {
     confidence: suspicious ? 0 : Math.min(1, Math.max(0, d.confidence)),
     unit: modelUnit(d.unit) ?? 'g',
     ...(d.drink === true && { drink: true }),
+    ...(d.drink === true && d.alcohol === true && { alcohol: true }),
   };
 }

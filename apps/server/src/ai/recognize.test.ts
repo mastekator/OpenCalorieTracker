@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=15 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=16 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -292,7 +292,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel(model, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=15 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=16 /);
   });
 
   it('maps a no-image error to ai_no_vision and remembers it', async () => {
@@ -413,8 +413,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(15);
-    expect(REFINE_PROMPT_VERSION).toBe(10);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(16);
+    expect(REFINE_PROMPT_VERSION).toBe(11);
   });
 
   it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {
@@ -445,6 +445,20 @@ describe('sanitizeDish', () => {
     expect(sanitizeDish({ ...egg, drink: true }).drink).toBe(true);
     for (const drink of [undefined, null, false])
       expect(sanitizeDish({ ...egg, drink })).not.toHaveProperty('drink');
+  });
+
+  it('ADR-0051 §6: alcohol only on a drink and only on true', () => {
+    expect(sanitizeDish({ ...egg, drink: true, alcohol: true }).alcohol).toBe(
+      true,
+    );
+    expect(sanitizeDish({ ...egg, alcohol: true })).not.toHaveProperty(
+      'alcohol',
+    );
+    for (const alcohol of [undefined, null, false])
+      expect(sanitizeDish({ ...egg, drink: true, alcohol })).not.toHaveProperty(
+        'alcohol',
+      );
+    expect(DRINK_RULE).toMatch(/"alcohol" to true.*not sure about: false/);
   });
 
   it.each([{ kcal: 12_000 }, { proteinG: 2000, fatG: 2000, carbsG: 2000 }])(

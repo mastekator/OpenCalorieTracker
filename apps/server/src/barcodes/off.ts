@@ -13,6 +13,7 @@ const FIELDS = [
   'serving_size',
   'product_quantity',
   'product_quantity_unit',
+  'categories_tags',
 ].join(',');
 
 /** An Open Food Facts product before the user's language is picked; `names.default` is product_name. */
@@ -27,6 +28,7 @@ export interface OffProduct {
   servingG: number | null;
   servingText: string | null;
   packG: number | null;
+  alcohol: boolean;
 }
 
 export type OffResult =
@@ -57,6 +59,8 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     const local = text(p[`product_name_${l}`]);
     if (local) names[l] = local;
   }
+  const abv = num(n['alcohol_100g']);
+  const tags = Array.isArray(p.categories_tags) ? p.categories_tags : [];
   return {
     names,
     brand: text(String(p.brands ?? '').split(',')[0]),
@@ -69,6 +73,8 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
       serving !== null && serving >= 1 && serving <= 2000 ? serving : null,
     servingText: text(p.serving_size),
     packG: pack !== null && pack >= 1 && pack <= 5000 ? pack : null,
+    // The number wins over the tag: non-alcoholic beer is often tagged as an alcoholic beverage.
+    alcohol: abv !== null ? abv > 0.5 : tags.includes('en:alcoholic-beverages'),
   };
 }
 

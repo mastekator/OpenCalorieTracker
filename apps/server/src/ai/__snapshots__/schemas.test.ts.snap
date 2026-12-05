@@ -646,6 +646,12 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
       "items": {
         "additionalProperties": false,
         "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
           "barcode": {
             "type": [
               "string",
@@ -746,6 +752,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "confidence",
           "unit",
           "drink",
+          "alcohol",
           "grossG",
           "edibleRef",
           "ediblePct",
@@ -847,6 +854,12 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
       "items": {
         "additionalProperties": false,
         "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
           "carbsG": {
             "type": "number",
           },
@@ -923,6 +936,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "confidence",
           "unit",
           "drink",
+          "alcohol",
           "grossG",
           "edibleRef",
           "ediblePct",

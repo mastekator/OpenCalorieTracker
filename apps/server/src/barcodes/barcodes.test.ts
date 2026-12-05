@@ -73,6 +73,7 @@ describe('parseOffProduct', () => {
       servingG: null,
       servingText: null,
       packG: null,
+      alcohol: false,
     });
     expect(parseOffProduct({ serving_quantity: 0.5 }).servingG).toBeNull();
   });
@@ -86,6 +87,26 @@ describe('parseOffProduct', () => {
     ['no field', {}, null],
   ])('reads the package weight: %s', (_, p, packG) => {
     expect(parseOffProduct(p).packG).toBe(packG);
+  });
+
+  it.each([
+    ['beer by strength', { nutriments: { alcohol_100g: 4.8 } }, true],
+    [
+      'wine by category',
+      { categories_tags: ['en:beverages', 'en:alcoholic-beverages'] },
+      true,
+    ],
+    [
+      'non-alcoholic beer, tagged anyway',
+      {
+        nutriments: { alcohol_100g: 0.4 },
+        categories_tags: ['en:alcoholic-beverages'],
+      },
+      false,
+    ],
+    ['juice', { categories_tags: ['en:fruit-juices'] }, false],
+  ])('ADR-0051 §6: alcohol, %s', (_, p, alcohol) => {
+    expect(parseOffProduct(p).alcohol).toBe(alcohol);
   });
 });
 
@@ -139,7 +160,7 @@ describe('GET /api/barcodes/:code (ADR-0034 §3, §4)', () => {
     });
     const [url, init] = t.fetchFn.mock.calls[0]!;
     expect(url).toBe(
-      `https://world.openfoodfacts.org/api/v2/product/${CODE}.json?fields=product_name,product_name_en,product_name_ru,brands,nutriments,serving_quantity,serving_size,product_quantity,product_quantity_unit`,
+      `https://world.openfoodfacts.org/api/v2/product/${CODE}.json?fields=product_name,product_name_en,product_name_ru,brands,nutriments,serving_quantity,serving_size,product_quantity,product_quantity_unit,categories_tags`,
     );
     expect(Object.keys(init!.headers!)).toEqual(['user-agent']);
     expect((init!.headers as Record<string, string>)['user-agent']).toMatch(

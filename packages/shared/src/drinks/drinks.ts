@@ -237,18 +237,21 @@ export const drinkFromRecognized = ({
   name,
   ml,
   illustration = 'drinks',
+  countsWater = true,
   ...totals
 }: Macros & {
   name: string;
   ml: number | null | undefined;
   illustration?: IllustrationId;
+  /** False for alcohol (ADR-0051 §6), or as the entry it is made from had it. */
+  countsWater?: boolean;
 }): DrinkInput | null => {
   if (!ml || ml <= 0) return null;
   const to100 = (v: number) => round1((v / ml) * 100);
   return {
     name: name.trim().slice(0, 40),
     illustration,
-    countsWater: true,
+    countsWater,
     kcal: to100(totals.kcal),
     proteinG: to100(totals.proteinG),
     fatG: to100(totals.fatG),

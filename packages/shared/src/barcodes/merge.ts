@@ -70,6 +70,7 @@ export function fromProduct(
     unit: product.per,
     // Nutrition per 100 ml: a drink, it counts toward water (OCT-597).
     ...(product.per === 'ml' && { drink: true }),
+    ...(product.per === 'ml' && product.alcohol && { alcohol: true }),
   };
 }
 
@@ -101,6 +102,7 @@ export function mergePackages(
       unit,
       // Lost here, every photo drink came to the edit screen as food (OCT-593).
       ...(dish.drink && { drink: true }),
+      ...(dish.drink && dish.alcohol && { alcohol: true }),
     };
     if (barcode !== null) {
       if (used.has(barcode)) continue;
@@ -150,6 +152,7 @@ export function mergePackages(
         name,
         unit: product?.per ?? unit,
         ...(product?.per === 'ml' && { drink: true }),
+        ...(product?.per === 'ml' && product.alcohol && { alcohol: true }),
         source: 'label',
         barcode,
         ...(alt && { alt }),

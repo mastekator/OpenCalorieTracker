@@ -1086,7 +1086,7 @@ export function MealEditScreen({
           const item = items[i]!;
           // A quick dish is never a drink: it has no volume.
           if (!isDrink(r) || item.source === 'quick') return [];
-          const d = drinkOf(item, illustrationOf(r));
+          const d = drinkOf(item, illustrationOf(r), r.alcohol);
           const o = own[r.id];
           return [o ? { ml: d.ml, drinkKey: `custom:${o.id}` } : d];
         }),
@@ -2237,6 +2237,7 @@ function SaveDrinkSheet({
           ...recognised,
           name: item.name,
           illustration,
+          countsWater: !row.alcohol,
         }) ?? {
           name: item.name.trim().slice(0, 40),
         }

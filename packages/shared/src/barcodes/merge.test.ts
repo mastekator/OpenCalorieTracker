@@ -103,6 +103,23 @@ describe('mergePackages', () => {
     expect(extra).toMatchObject({ barcode: '5000112637922', drink: true });
   });
 
+  it('ADR-0051 §6: the alcohol mark goes with a drink from the AI or a product', () => {
+    const beer = product({ per: 'ml', servingG: 500, alcohol: true });
+    const [fromAi, fromCode, notDrink, label] = mergePackages(
+      [
+        ai({ unit: 'ml', drink: true, alcohol: true }),
+        ai({ barcode: A }),
+        ai({ alcohol: true }),
+        ai({ barcode: B, label: true }),
+      ],
+      [hit(A, beer), hit(B, { ...beer, code: B, kcal100: null })],
+    );
+    expect(fromAi).toMatchObject({ drink: true, alcohol: true });
+    expect(fromCode).toMatchObject({ source: 'barcode', alcohol: true });
+    expect(notDrink).not.toHaveProperty('alcohol');
+    expect(label).toMatchObject({ source: 'label', alcohol: true });
+  });
+
   it('OCT-593: AI and label dishes keep the drink mark, a product has none', () => {
     const [plain, label, found, food] = mergePackages(
       [
