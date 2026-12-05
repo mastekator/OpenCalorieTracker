@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { defaultAmount, type Product } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import ru from '../../i18n/locales/ru';
 import { renderLoaded } from '../../test-utils';
 import { DishRow } from '../DishRow/DishRow';
 import { DishSheet } from '../DishSheet/DishSheet';
@@ -304,6 +305,40 @@ describe('AmountPicker: unknown package data (OCT-380 3.1–3.4)', () => {
     await sheet(COOKIES, 'us');
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(field(WEIGHT).value).toBe('7.1');
+  });
+});
+
+describe('AI package without a barcode (OCT-799)', () => {
+  const hints = async (product: Product) => {
+    await sheet({ ...product, pieces: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    const note = () =>
+      [...document.querySelectorAll('.amount .field__note')]
+        .map((e) => e.textContent)
+        .join(' ');
+    const weight = note();
+    fireEvent.click(radio('Pieces'));
+    return [weight, note()];
+  };
+
+  it('with a barcode promises to remember', async () => {
+    const [weight, pieces] = await hints(COOKIES);
+    expect(weight).toMatch(/barcode/);
+    expect(pieces).toMatch(/remember/);
+  });
+
+  it('without a code says nothing about remembering', async () => {
+    const [weight, pieces] = await hints({ ...COOKIES, code: '' });
+    expect(weight).toBe('Printed on the package.');
+    expect(pieces).toMatch(/^Package 200\sg: .* one piece\.$/);
+    expect(`${weight} ${pieces}`).not.toMatch(/remember|barcode/i);
+  });
+
+  it('the Russian copy says nothing about remembering either', () => {
+    const { weight_hint_nocode, pieces_hint_nocode } = ru.edit!.dish!.pack!;
+    expect(`${weight_hint_nocode} ${pieces_hint_nocode}`).not.toMatch(
+      /запомн|штрихкод/i,
+    );
   });
 });
 

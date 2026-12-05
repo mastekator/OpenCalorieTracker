@@ -284,7 +284,11 @@ export function AmountPicker({
           value={packText ?? ''}
           inputMode={w.us ? 'decimal' : 'numeric'}
           suffix={w.u}
-          hint={t('edit.dish.pack.weight_hint')}
+          hint={t(
+            p.code
+              ? 'edit.dish.pack.weight_hint'
+              : 'edit.dish.pack.weight_hint_nocode',
+          )}
           error={
             packText !== null && packG(packText) === null
               ? t('edit.dish.pack.err.weight')
@@ -303,7 +307,12 @@ export function AmountPicker({
           placeholder={t('edit.dish.pack.pieces_ph')}
           hint={
             p.packG
-              ? t('edit.dish.pack.pieces_hint', { w: text.weight(p.packG) })
+              ? t(
+                  p.code
+                    ? 'edit.dish.pack.pieces_hint'
+                    : 'edit.dish.pack.pieces_hint_nocode',
+                  { w: text.weight(p.packG) },
+                )
               : undefined
           }
           error={
