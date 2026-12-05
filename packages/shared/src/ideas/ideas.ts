@@ -123,7 +123,8 @@ function rank<T>(
     null,
   );
   if (top) top.topProtein = true;
-  return kept.map(({ d: _, ...x }) => x as Ranked<T>);
+  for (const x of kept) delete (x as { d?: number }).d;
+  return kept as Ranked<T>[];
 }
 
 /** Model ideas recalculated, filtered and sorted by closeness to what is left (ADR-0054 §2). */
