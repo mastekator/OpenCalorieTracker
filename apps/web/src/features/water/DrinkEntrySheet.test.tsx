@@ -119,6 +119,14 @@ describe('DrinkEntrySheet', () => {
       screen.getByText('Sent entries can be edited once you’re back online'),
     ).toBeTruthy();
     expect(save().disabled).toBe(true);
+    // Like the row's trash button: a sent entry is deleted once back online.
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Delete entry',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
   });
 
   it('a failed save keeps the sheet with an alert', async () => {

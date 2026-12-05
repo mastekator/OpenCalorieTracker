@@ -340,7 +340,12 @@ function Form({
         >
           {t('water.edit_save')}
         </Button>
-        <Button type="button" variant="danger-plain" onClick={onDelete}>
+        <Button
+          type="button"
+          variant="danger-plain"
+          disabled={locked}
+          onClick={onDelete}
+        >
           {t('water.edit_delete')}
         </Button>
       </div>
