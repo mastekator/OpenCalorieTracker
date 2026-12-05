@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-779 · Fallback AI model: admin settings, status, consent and the meal note</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-779. Screen parts use tokens only (../oct-13/tokens.css). No new tokens. */
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1300px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+.new { color: var(--color-accent); font-weight: 600; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.nav { display: flex; align-items: center; gap: var(--space-2); height: var(--navbar-height); padding: var(--space-10) var(--screen-gutter) 0; font: 600 var(--text-headline-size) var(--font-sans); }
+.nav__back { color: var(--color-accent); font-weight: 400; font-size: var(--text-body-size); }
+.nav__t { flex: 1; text-align: center; margin-right: 56px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--section-gap); padding: var(--space-4) var(--screen-gutter) var(--space-8); }
+.desk { width: 1180px; height: 860px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-5); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-8); align-items: start; }
+.desk__col { display: grid; gap: var(--section-gap); }
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+
+/* ---- existing parts (stand-ins) ---- */
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__title { text-transform: none; font-weight: 600; }
+.list__footer--err { color: var(--color-danger); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__l { display: grid; gap: 2px; min-width: 0; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-subhead-size); text-align: right; }
+.row__v::after { content: '›'; font-size: var(--text-headline-size); color: var(--color-text-disabled); }
+.row__v--plain::after { content: none; }
+.row--action { color: var(--color-accent); font-weight: 600; justify-content: flex-start; }
+.row--danger { color: var(--color-danger); justify-content: flex-start; }
+.row--disabled { color: var(--color-text-disabled); }
+.row--err { box-shadow: inset 3px 0 0 var(--color-danger); }
+.switch { position: relative; flex: none; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+.btns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-5);
+  border: 0; border-radius: var(--radius-md); font: 600 var(--text-subhead-size) var(--font-sans); background: var(--color-accent); color: var(--color-on-accent); }
+.btn--plain { background: none; color: var(--color-accent); padding: 0 var(--space-2); }
+.btn--sec { background: var(--color-surface-2); color: var(--color-text); }
+.btn--wide { width: 100%; }
+.btn--sm { white-space: nowrap; min-height: var(--tap-min); font-size: var(--text-footnote-size); padding: 0 var(--space-2); }
+.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--ok { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.badge--err { background: var(--color-danger-soft); color: var(--color-danger); }
+.banner { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-warning-soft); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner b { font-size: var(--text-subhead-size); }
+
+/* Status block (ProviderStatus) — now one card per model */
+.status { display: grid; gap: var(--space-2); }
+.st { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.st__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.st__role { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-weight: 600; }
+.st__model { margin: 0; font-weight: 600; font-size: var(--text-subhead-size); }
+.st__p { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.st__p b { color: var(--color-text); font-weight: 600; }
+.st__pause { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-warning-soft); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.st__foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-separator); padding-top: var(--space-1); }
+
+/* Sheet */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: var(--space-4); padding: var(--space-3) var(--screen-gutter) var(--space-8);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { justify-self: center; width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__t { margin: 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.sheet__lead { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+.sheet__btns { display: grid; gap: var(--space-2); }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 290px; display: grid; gap: var(--space-2); padding: var(--space-5);
+  border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sheet); text-align: center; }
+.dialog h3 { margin: 0; font-size: var(--text-headline-size); }
+.dialog p { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.btn--danger { background: var(--color-danger); color: var(--color-on-danger); }
+
+/* Meal edit */
+.dish { display: flex; align-items: center; gap: var(--space-3); }
+.illo { width: var(--thumb-size); height: var(--thumb-size); border-radius: var(--radius-md); background: var(--color-surface-2); flex: none; }
+.dish__n { flex: 1; display: grid; gap: 2px; }
+.dish__k { font-weight: 600; font-variant-numeric: tabular-nums; }
+.photo { height: 180px; border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--illo-tan), var(--illo-orange)); }
+.total { display: flex; justify-content: space-between; align-items: baseline; }
+.total b { font: 700 var(--text-title-size) var(--font-sans); font-variant-numeric: tabular-nums; }
+.source { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.source svg { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); margin-top: 2px; }
+.bar { margin-top: auto; padding: var(--space-3) var(--screen-gutter) var(--space-8); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--text-footnote-size); text-align: center; }
+.seg span { padding: var(--space-2) 0; border-radius: var(--radius-sm); }
+.seg .on { background: var(--color-surface); font-weight: 600; box-shadow: var(--shadow-toast); }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = { spark: sv('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
+  swap: sv('<path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/>') };
+
+const P = { prov: 'Google Gemini', model: 'gemini-2.5-flash' };
+const F = { prov: 'OpenAI', model: 'gpt-4.1-mini', host: 'api.openai.com' };
+
+const phone = (inner, cap, id) => `<figure${id ? ` id="${id}"` : ''}><div class="phone">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const nav = (t, back) => `<div class="nav"><span class="nav__back">‹ ${back}</span><span class="nav__t">${t}</span></div>`;
+const row = (l, v, cls = '', sub = '') => `<li class="row ${cls}"><span class="row__l"><span>${l}</span>${sub ? `<span class="row__sub">${sub}</span>` : ''}</span>${v === null ? '' : `<span class="row__v${cls.includes('plain') ? ' row__v--plain' : ''}">${v}</span>`}</li>`;
+const list = (title, rows, footer = '', o = {}) => `<section class="list${o.mark ? ' mark' : ''}">${title ? `<h2 class="list__title">${title}</h2>` : ''}<ul class="list__rows">${rows}</ul>${footer ? `<p class="list__footer${o.err ? ' list__footer--err' : ''}">${footer}</p>` : ''}</section>`;
+
+/* ---------- Admin: primary form (existing, condensed) ---------- */
+const primaryForm = () => list(L('Подключение', 'Connection'),
+  row(L('Провайдер', 'Provider'), P.prov) + row(L('Модель', 'Model'), P.model) + row(L('Ключ API', 'API key'), L('Задан · …a91f', 'Set · …a91f')));
+
+/* ---------- Admin: fallback block (new) ---------- */
+const FB_HINT = () => L('Если основная упрётся в лимит или не ответит, запросы пойдут сюда. Подойдёт другой провайдер или второй ключ того же.',
+  'If the main model hits a limit or doesn’t respond, requests go here. Use another provider, or a second key for the same one.');
+function fallback(state, o = {}) {
+  const T = L('Запасная модель', 'Fallback model');
+  if (state === 'empty') return list(T, `<li class="row row--action">+ ${L('Добавить запасную модель', 'Add a fallback model')}</li>`, FB_HINT(), o);
+  if (state === 'noprimary') return list(T, `<li class="row row--disabled">+ ${L('Добавить запасную модель', 'Add a fallback model')}</li>`, L('Сначала подключите основную модель.', 'Connect the main model first.'), o);
+  if (state === 'orphan') return list(T, row(L('Провайдер', 'Provider'), F.prov) + row(L('Модель', 'Model'), F.model),
+    L('Запасная используется, только когда задана основная.', 'The fallback is only used when a main model is set.'), o);
+  const keyV = state === 'new' ? L('Вставьте ключ', 'Paste the key') : L('Задан · …7c2e', 'Set · …7c2e');
+  const err = { same: L('Совпадает с основной — возьмите другой ключ, модель или провайдера.', 'Same as the main model — use another key, model or provider.'),
+    novision: L('Модель не принимает фото — выберите другую.', 'This model doesn’t accept photos — choose another.'),
+    badkey: L('Провайдер не принял ключ — проверьте его.', 'The provider rejected the key — check it.') }[state];
+  const prov = state === 'same' ? P.prov : F.prov;
+  const model = state === 'same' ? P.model : state === 'novision' ? 'o3-mini' : F.model;
+  const rows = row(L('Провайдер', 'Provider'), prov) + row(L('Модель', 'Model'), model, state === 'novision' || state === 'same' ? 'row--err' : '')
+    + row(L('Ключ API', 'API key'), state === 'same' ? L('Задан · …a91f', 'Set · …a91f') : keyV, state === 'badkey' || state === 'same' ? 'row--err' : '');
+  const saved = state === 'saved';
+  return `${list(T, rows, err || (saved ? L('Сохранено. Запасная проверена и готова.', 'Saved. The fallback is checked and ready.') : FB_HINT()), { ...o, err: !!err })}
+    <div class="btns"><button class="btn">${L('Сохранить', 'Save')}</button><button class="btn btn--sec">${L('Проверить', 'Check')}</button></div>
+    ${saved ? list('', `<li class="row row--danger">${L('Удалить запасную модель', 'Delete fallback model')}</li>`) : ''}`;
+}
+
+/* ---------- Admin: status (two cards) ---------- */
+function status(state, o = {}) {
+  const pause = state === 'pause';
+  const pBadge = pause ? `<span class="badge badge--warn">${L('Квота', 'Quota')}</span>` : `<span class="badge badge--ok">${L('Работает', 'Working')}</span>`;
+  const fBadge = state === 'fberr' ? `<span class="badge badge--err">${L('Ошибка', 'Error')}</span>` : state === 'fbunk' ? `<span class="badge">${L('Ещё не проверялся', 'Not checked yet')}</span>` : `<span class="badge badge--ok">${L('Работает', 'Working')}</span>`;
+  const check = `<button class="btn btn--plain btn--sm">${L('Проверить сейчас', 'Check now')}</button>`;
+  const primary = `<article class="st"><div class="st__head"><p class="st__role">${L('Основная', 'Main')}</p>${pBadge}</div>
+    <p class="st__model">${P.prov} · ${P.model}</p>
+    ${pause ? `<p class="st__pause">${L('Временно не используется до 14:37 — запросы идут на запасную.', 'Paused until 14:37 — requests go to the fallback.')}</p>` : ''}
+    <div class="st__foot"><span class="st__p">${L('По последнему запросу · ', 'From the last request · ')}${pause ? '14:32' : L('2 мин назад', '2 min ago')}</span>${check}</div></article>`;
+  const moves = state === 'none' || state === 'fbunk'
+    ? `<p class="st__p">${L('Переходов не было', 'No switches yet')}</p>`
+    : `<p class="st__p">${L('Переходов за 24 часа:', 'Switches in 24 hours:')} <b>${pause ? 14 : 12}</b></p>
+       <p class="st__p">${L('Последний переход:', 'Last switch:')} <b>14:32</b>, ${L('причина — лимит', 'reason: limit')}</p>`;
+  const own = state === 'none' || state === 'fbunk' ? '' : `<p class="st__p">${L('Своих ключей через сервер за 24 часа:', 'Personal keys via the server in 24 hours:')} <b>3</b></p>`;
+  const fb = `<article class="st${o.mark ? ' mark' : ''}"><div class="st__head"><p class="st__role">${L('Запасная', 'Fallback')}</p>${fBadge}</div>
+    <p class="st__model">${F.prov} · ${F.model}</p>
+    ${state === 'fberr' ? `<p class="st__p">${L('Провайдер не принял ключ. Пока ошибка не исправлена, при сбое основной пользователи вводят еду вручную.', 'The provider rejected the key. Until it’s fixed, people enter food manually when the main model fails.')}</p>` : ''}
+    ${moves}${own}
+    <div class="st__foot"><span class="st__p">${state === 'fbunk' ? '' : L('По последнему запросу · 14:32', 'From the last request · 14:32')}</span>${check}</div></article>`;
+  return `<section class="status" aria-label="${L('Состояние ИИ', 'AI status')}">${primary}${state === 'nofb' ? '' : fb}</section>`;
+}
+
+/* ---------- Admin: model test target ---------- */
+const modelTest = (o = {}) => `<section class="st${o.mark ? ' mark' : ''}"><p class="st__model">${L('Тест модели', 'Model test')}</p>
+  <p class="st__p">${L('Тестируем', 'Testing')}</p>
+  <div class="seg" role="radiogroup"><span>${L('Основная', 'Main')}</span><span class="on" role="radio" aria-checked="true">${L('Запасная', 'Fallback')}</span><span>${L('Другая', 'Other')}</span></div>
+  <p class="st__p">${F.prov} · ${F.model}</p>
+  <button class="btn btn--sec">${L('Протестировать модель', 'Test model')}</button></section>`;
+
+const adminScreen = (st, fb, extra = '', off = 0) => `${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll"${off ? ` style="margin-top:-${off}px"` : ''}>${status(st)}${primaryForm()}${fb}${extra}</div>`;
+
+/* ---------- Provider sheet (fallback) ---------- */
+const providerSheet = () => `${adminScreen('nofb', fallback('new'))}<div class="scrim"></div><div class="sheet"><span class="sheet__grab"></span>
+  <h3 class="sheet__t">${L('Провайдер запасной', 'Fallback provider')}</h3>
+  ${list('', row('OpenAI', '✓', 'row--plain', '') + row('Google Gemini', null, '', L('Тот же, что основная — нужен другой ключ', 'Same as the main one — needs another key')) + row('OpenRouter', null) + row('Anthropic', null) + row(L('Совместимый с OpenAI', 'OpenAI-compatible'), null, '', 'Ollama, LM Studio…'))}
+  <p class="list__footer">${L('Подписки ChatGPT здесь нет: она работает только для администратора.', 'ChatGPT subscription isn’t offered here: it only works for the admin.')}</p></div>`;
+
+const deleteDialog = () => `${adminScreen('ok', fallback('saved'), '', 330)}<div class="scrim"></div><div class="dialog">
+  <h3>${L('Удалить запасную модель?', 'Delete the fallback model?')}</h3>
+  <p>${L('Когда основная недоступна, пользователи снова будут вводить еду вручную. Ключ запасной удалится.', 'When the main model is down, people go back to manual entry. The fallback key is deleted.')}</p>
+  <button class="btn btn--danger btn--wide">${L('Удалить', 'Delete')}</button><button class="btn btn--plain btn--wide">${L('Отмена', 'Cancel')}</button></div>`;
+
+/* ---------- User: own key settings ---------- */
+const ownKey = (on, avail = true) => `${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll">
+  ${list(L('Как работает ИИ', 'How AI works'), row(L('Через сервер', 'Through the server'), null, '', `${P.prov} · ${L('настроил администратор', 'set up by the admin')}`) + row(L('Свой API-ключ', 'My own API key'), '✓', 'row--plain', L('Запросы оплачиваете вы', 'You pay for the requests')))}
+  ${list(L('Ваш ключ', 'Your key'), row('OpenAI', L('Задан · …19bd', 'Set · …19bd')) + `<li class="row row--danger">${L('Удалить ключ', 'Delete key')}</li>`)}
+  ${avail ? list('', `<li class="row"><span class="row__l"><span>${L('Если мой ИИ недоступен — использовать ИИ сервера', 'If my AI is down, use the server’s AI')}</span></span><span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}" aria-describedby="fb-note"></span></li>`,
+    on ? L(`При лимите или сбое вашего провайдера запрос один раз уйдёт на ИИ сервера (${P.prov}) — его оплачивает сервер. Если ключ не подходит, покажем ошибку, чтобы вы его поправили.`,
+           `If your provider hits a limit or fails, the request goes once to the server’s AI (${P.prov}), paid by the server. If your key is wrong, we show the error so you can fix it.`)
+       : L('Выключено: при сбое вашего провайдера покажем ошибку, еду можно ввести вручную.', 'Off: if your provider fails, we show the error and you enter food manually.'), { mark: true })
+    : list('', `<li class="row row--disabled"><span class="row__l"><span>${L('Если мой ИИ недоступен — использовать ИИ сервера', 'If my AI is down, use the server’s AI')}</span></span><span class="switch switch--off" aria-disabled="true"></span></li>`,
+      L('На сервере нет ИИ, доступного вам, — подстраховать нечем.', 'The server has no AI available to you, so there’s nothing to fall back to.'), { mark: true })}
+  ${list(L('Согласия', 'Consents'), row('OpenAI', `<button class="btn btn--plain btn--sm">${L('Отозвать', 'Revoke')}</button>`, 'row--plain', L('Свой ключ · с 3 дек.', 'Own key · since Dec 3')) + row(P.prov, `<button class="btn btn--plain btn--sm">${L('Отозвать', 'Revoke')}</button>`, 'row--plain', L('ИИ сервера, если ваш недоступен · с 5 дек.', 'Server AI when yours is down · since Dec 5')))}
+</div>`;
+
+/* ---------- Consent sheets ---------- */
+const consentRows = (rows) => list('', rows.map(([k, v, s]) => `<li class="row"><span class="row__l"><span class="row__sub">${k}</span><span>${v}${s ? `<span class="row__sub"> · ${s}</span>` : ''}</span></span></li>`).join(''));
+const AFTER = () => L('Отозвать можно в Настройки → ИИ.', 'Revoke in Settings → AI.');
+const camBg = () => `<div class="scroll"><div class="photo"></div></div>`;
+function consent(kind) {
+  let t, lead, rows, extra = '';
+  if (kind === 'both') {
+    t = L(`Отправлять данные в ${P.prov}?`, `Send data to ${P.prov}?`);
+    lead = L('Для распознавания данные уходят во внешний сервис. Решать вам — без ИИ всё тоже работает.', 'AI recognition needs to send data to an outside service. It’s up to you — everything works without AI too.');
+    rows = [[L('Кому', 'To'), P.prov, ''], [L('Если он недоступен', 'If it’s down'), F.prov, F.host], [L('Как', 'How'), L('Через сервер установки', 'Through your server'), ''], [L('Что уйдёт', 'What’s sent'), L('Фото еды', 'Food photo'), L('без геометки и данных камеры', 'no location or camera data')]];
+    extra = `<p class="sheet__lead">${L(`«Разрешить» — согласие на обоих. ${AFTER()}`, `“Allow” covers both. ${AFTER()}`)}</p>`;
+  } else if (kind === 'fb') {
+    t = L(`Разрешить запасного — ${F.prov}?`, `Allow the fallback, ${F.prov}?`);
+    lead = L(`Администратор добавил запасной ИИ. Когда ${P.prov} перегружен, сервер отправит запрос туда, и вы не уйдёте в ручной ввод.`, `The admin added a fallback AI. When ${P.prov} is overloaded, the server sends the request there, so you don’t fall back to manual entry.`);
+    rows = [[L('Кому', 'To'), F.prov, F.host], [L('Когда', 'When'), L(`Только если ${P.prov} недоступен`, `Only when ${P.prov} is down`), ''], [L('Что уйдёт', 'What’s sent'), L('То же, что основному', 'The same as to the main one'), '']];
+    extra = `<p class="sheet__lead">${L(`«Не сейчас» ничего не ломает: всё идёт в ${P.prov}, как раньше. ${AFTER()}`, `“Not now” breaks nothing: everything goes to ${P.prov} as before. ${AFTER()}`)}</p>`;
+  } else {
+    t = L('Отправить через ИИ сервера?', 'Send through the server’s AI?');
+    lead = L(`Ваш ИИ (OpenAI) сейчас недоступен: лимит запросов. Этот и следующие такие запросы можно отправлять на ИИ сервера — ${P.prov}.`, `Your AI (OpenAI) is down right now: request limit reached. This and future such requests can go to the server’s AI — ${P.prov}.`);
+    rows = [[L('Кому', 'To'), P.prov, L('настроил администратор', 'set up by the admin')], [L('Когда', 'When'), L('Только если ваш ИИ недоступен', 'Only when your AI is down'), ''], [L('Что уйдёт', 'What’s sent'), L('Фото еды', 'Food photo'), '']];
+    extra = `<p class="sheet__lead">${L(`«Не сейчас» — покажем ошибку вашего ключа, еду можно ввести вручную. ${AFTER()}`, `“Not now” shows your key’s error; you can enter food manually. ${AFTER()}`)}</p>`;
+  }
+  return `${camBg()}<div class="scrim"></div><div class="sheet"><span class="sheet__grab"></span><h3 class="sheet__t">${t}</h3><p class="sheet__lead">${lead}</p>
+    ${consentRows(rows)}${extra}<div class="sheet__btns"><button class="btn btn--wide">${L('Разрешить', 'Allow')}</button><button class="btn btn--plain btn--wide">${L('Не сейчас', 'Not now')}</button></div></div>`;
+}
+
+/* ---------- Meal edit ---------- */
+const SRC = (kind, model) => kind === 'own'
+  ? L(`Распознано ИИ сервера: ${model}`, `Recognised by the server’s AI: ${model}`)
+  : L(`Распознано запасной моделью: ${model}`, `Recognised by the fallback model: ${model}`);
+const meal = (kind, fromDiary) => `${nav(fromDiary ? L('Обед', 'Lunch') : L('Проверьте', 'Check it'), fromDiary ? L('Сегодня', 'Today') : L('Отмена', 'Cancel'))}<div class="scroll">
+  <div class="photo"></div>
+  <div class="total"><span>${L('Итого', 'Total')}</span><b>640 ${L('ккал', 'kcal')}</b></div>
+  ${list('', [[L('Гречка с маслом', 'Buckwheat with butter'), 180, 290], [L('Котлета куриная', 'Chicken patty'), 120, 250], [L('Салат из огурцов', 'Cucumber salad'), 150, 100]]
+    .map(([nm, g, k]) => `<li class="row"><span class="dish"><span class="illo"></span><span class="dish__n"><span>${nm}</span><span class="row__sub">${g}${NB}${L('г', 'g')}</span></span></span><span class="dish__k">${k}</span></li>`).join(''))}
+  <p class="source mark">${I.swap}<span>${SRC(kind, `<span style="white-space:nowrap">${kind === 'own' ? P.model : F.model}</span>`)}</span></p>
+</div><div class="bar"><button class="btn btn--wide">${fromDiary ? L('Сохранить изменения', 'Save changes') : L('Сохранить', 'Save')}</button></div>`;
+
+/* ---------- Desktop ---------- */
+const desk = () => `<figure><div class="desk"><nav class="side" aria-hidden="true"><span>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span>${L('Вес', 'Weight')}</span><span class="on">${L('Настройки', 'Settings')}</span></nav>
+  <div class="desk__main"><h1 class="large">${L('ИИ', 'AI')}</h1><div class="desk__cols">
+    <div class="desk__col">${primaryForm()}${fallback('saved', { mark: true })}</div>
+    <div class="desk__col">${status('pause')}${modelTest()}</div></div></div></div>
+  <figcaption><b>${L('Десктоп', 'Desktop')}</b> — ${L('слева формы (основная, под ней запасная), справа состояние обеих и тест модели. Тот же порядок, что на телефоне, только статус уходит в правую колонку.', 'forms on the left (main, then fallback), status of both and the model test on the right. Same order as the phone, the status just moves to the right column.')}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['ai.fallback.title', 'Запасная модель', 'Fallback model'],
+    ['ai.fallback.add', 'Добавить запасную модель', 'Add a fallback model'],
+    ['ai.fallback.hint', 'Если основная упрётся в лимит или не ответит, запросы пойдут сюда. Подойдёт другой провайдер или второй ключ того же.', 'If the main model hits a limit or doesn’t respond, requests go here. Use another provider, or a second key for the same one.'],
+    ['ai.fallback.need_primary', 'Сначала подключите основную модель.', 'Connect the main model first.'],
+    ['ai.fallback.orphan', 'Запасная используется, только когда задана основная.', 'The fallback is only used when a main model is set.'],
+    ['ai.fallback.same', 'Совпадает с основной — возьмите другой ключ, модель или провайдера.', 'Same as the main model — use another key, model or provider.'],
+    ['ai.fallback.no_vision', 'Модель не принимает фото — выберите другую.', 'This model doesn’t accept photos — choose another.'],
+    ['ai.fallback.saved', 'Сохранено. Запасная проверена и готова.', 'Saved. The fallback is checked and ready.'],
+    ['ai.fallback.provider_title', 'Провайдер запасной', 'Fallback provider'],
+    ['ai.fallback.same_provider', 'Тот же, что основная — нужен другой ключ', 'Same as the main one — needs another key'],
+    ['ai.fallback.no_chatgpt', 'Подписки ChatGPT здесь нет: она работает только для администратора.', 'ChatGPT subscription isn’t offered here: it only works for the admin.'],
+    ['ai.fallback.delete / _q / _body', 'Удалить запасную модель / Удалить запасную модель? / Когда основная недоступна, пользователи снова будут вводить еду вручную. Ключ запасной удалится.', 'Delete fallback model / Delete the fallback model? / When the main model is down, people go back to manual entry. The fallback key is deleted.'],
+    ['ai.status.role_main / role_fallback', 'Основная / Запасная', 'Main / Fallback'],
+    ['ai.status.paused', 'Временно не используется до {time} — запросы идут на запасную.', 'Paused until {time} — requests go to the fallback.'],
+    ['ai.status.switches', 'Переходов за 24 часа: {count}', 'Switches in 24 hours: {count}'],
+    ['ai.status.last_switch', 'Последний переход: {time}, причина — {reason}', 'Last switch: {time}, reason: {reason}'],
+    ['ai.status.reason.*', 'лимит / недоступен / таймаут', 'limit / unavailable / timeout'],
+    ['ai.status.no_switches', 'Переходов не было', 'No switches yet'],
+    ['ai.status.own_via_server', 'Своих ключей через сервер за 24 часа: {count}', 'Personal keys via the server in 24 hours: {count}'],
+    ['ai.status.fallback_broken', 'Провайдер не принял ключ. Пока ошибка не исправлена, при сбое основной пользователи вводят еду вручную.', 'The provider rejected the key. Until it’s fixed, people enter food manually when the main model fails.'],
+    ['ai.test.target_main / _fallback / _other', 'Основная / Запасная / Другая', 'Main / Fallback / Other'],
+    ['ai_settings.server_backup', 'Если мой ИИ недоступен — использовать ИИ сервера', 'If my AI is down, use the server’s AI'],
+    ['ai_settings.server_backup_on', 'При лимите или сбое вашего провайдера запрос один раз уйдёт на ИИ сервера ({provider}) — его оплачивает сервер. Если ключ не подходит, покажем ошибку, чтобы вы его поправили.', 'If your provider hits a limit or fails, the request goes once to the server’s AI ({provider}), paid by the server. If your key is wrong, we show the error so you can fix it.'],
+    ['ai_settings.server_backup_off', 'Выключено: при сбое вашего провайдера покажем ошибку, еду можно ввести вручную.', 'Off: if your provider fails, we show the error and you enter food manually.'],
+    ['ai_settings.server_backup_none', 'На сервере нет ИИ, доступного вам, — подстраховать нечем.', 'The server has no AI available to you, so there’s nothing to fall back to.'],
+    ['ai_settings.consent_fallback / _own_backup', 'Запасной, через сервер · с {date} / ИИ сервера, если ваш недоступен · с {date}', 'Fallback, through the server · since {date} / Server AI when yours is down · since {date}'],
+    ['ai.consent.fallback_row', 'Если он недоступен', 'If it’s down'],
+    ['ai.consent.both_note', '«Разрешить» — согласие на обоих. Отозвать можно в Настройки → ИИ.', '“Allow” covers both. Revoke in Settings → AI.'],
+    ['ai.consent.fb_title / fb_lead', 'Разрешить запасного — {provider}? / Администратор добавил запасной ИИ. Когда {main} перегружен, сервер отправит запрос туда, и вы не уйдёте в ручной ввод.', 'Allow the fallback, {provider}? / The admin added a fallback AI. When {main} is overloaded, the server sends the request there, so you don’t fall back to manual entry.'],
+    ['ai.consent.when / fb_when / fb_what', 'Когда / Только если {main} недоступен / То же, что основному', 'When / Only when {main} is down / The same as to the main one'],
+    ['ai.consent.fb_note', '«Не сейчас» ничего не ломает: всё идёт в {main}, как раньше. Отозвать можно в Настройки → ИИ.', '“Not now” breaks nothing: everything goes to {main} as before. Revoke in Settings → AI.'],
+    ['ai.consent.own_title / own_lead', 'Отправить через ИИ сервера? / Ваш ИИ ({own}) сейчас недоступен: {reason}. Этот и следующие такие запросы можно отправлять на ИИ сервера — {provider}.', 'Send through the server’s AI? / Your AI ({own}) is down right now: {reason}. This and future such requests can go to the server’s AI — {provider}.'],
+    ['ai.consent.own_when / own_note', 'Только если ваш ИИ недоступен / «Не сейчас» — покажем ошибку вашего ключа, еду можно ввести вручную. …', 'Only when your AI is down / “Not now” shows your key’s error; you can enter food manually. …'],
+    ['edit.ai_fallback', 'Распознано запасной моделью: {model}', 'Recognised by the fallback model: {model}'],
+    ['edit.ai_server_backup', 'Распознано ИИ сервера: {model}', 'Recognised by the server’s AI: {model}'],
+  ].map(([k, ru, en]) => `<tr><td>${k} <span class="new">${L('новый', 'new')}</span></td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-779 · ${L('Запасная модель ИИ', 'Fallback AI model')}</h1>
+<p class="doc-lead">${L('По продукту OCT-547. Запасная почти невидима: админ задаёт её одним блоком под основной и видит, как часто она выручала; пользователь узнаёт о ней только из согласия и тихой строки под блюдами. Своему ключу пользователя подстраховкой служит ИИ сервера — один выключатель в настройках ИИ. Новых экранов и токенов нет, всё встраивается в существующие.',
+  'Per the OCT-547 product spec. The fallback stays almost invisible: the admin sets it in one block under the main model and sees how often it helped; people learn about it only from consent and a quiet line under the dishes. For a personal key, the server’s AI is the safety net — one switch in AI settings. No new screens or tokens, everything fits into existing ones.')}</p>
+
+<section><h2 class="doc-h2">1 · ${L('Админ: блок «Запасная модель»', 'Admin: the Fallback model block')}</h2>
+<p class="doc-lead">${L('Под группой «Подключение» основной, теми же строками (провайдер, адрес для совместимого, модель, ключ) и тем же выбором модели. «Сохранить» проверяет запрос и фото; в отличие от основной, «Сохранить всё равно» нет — неработающая запасная бесполезна.', 'Under the main Connection group, with the same rows (provider, address for compatible, model, key) and the same model picker. Save runs the request and photo checks; unlike the main model, there is no “Save anyway” — a broken fallback is useless.')}</p>
+<div class="frames">
+${phone(adminScreen('nofb', fallback('empty', { mark: true })), `<b>1.1 · ${L('Нет запасной', 'No fallback')}</b> — ${L('одна строка-действие и пояснение. Статус показывает только основную.', 'one action row and a hint. Status shows the main model only.')}`)}
+${phone(providerSheet(), `<b>1.2 · ${L('Выбор провайдера', 'Provider picker')}</b> — ${L('тот же лист, без подписки ChatGPT (AC-A.5). Провайдер основной помечен: нужен другой ключ.', 'the same sheet, without the ChatGPT subscription (AC-A.5). The main provider is marked: needs another key.')}`)}
+${phone(adminScreen('ok', fallback('saved', { mark: true }), '', 330), `<b>1.3 · ${L('Сохранено', 'Saved')}</b> — ${L('экран прокручен вниз: в статусе выше появилась карточка «Запасная» (см. 2.1), внизу «Удалить запасную модель».', 'scrolled down: a Fallback card appeared in the status above (see 2.1); Delete fallback model at the bottom.')}`)}
+${phone(deleteDialog(), `<b>1.4 · ${L('Удаление', 'Delete')}</b> — ${L('подтверждение с последствием для пользователей.', 'confirmation that says what happens to people.')}`)}
+${phone(adminScreen('nofb', fallback('same', { mark: true })), `<b>1.5 · ${L('Совпадает с основной', 'Same as main')}</b> — ${L('AC-A.4. Ошибка в футере группы, совпавшие строки отмечены полосой.', 'AC-A.4. Error in the group footer, the matching rows get a red edge.')}`)}
+${phone(adminScreen('nofb', fallback('novision', { mark: true })), `<b>1.6 · ${L('Не принимает фото', 'No photos')}</b> — ${L('AC-A.3: не сохраняется. Так же ведёт себя неверный ключ — «Провайдер не принял ключ — проверьте его.»', 'AC-A.3: not saved. A bad key behaves the same — “The provider rejected the key — check it.”')}`)}
+${phone(`${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll"><div class="banner"><b>${L('ИИ не подключён', 'AI isn’t connected')}</b>${L('Распознавание фото и агент нормы выключены.', 'Photo recognition and the goal assistant are off.')}</div>${list(L('Подключение', 'Connection'), row(L('Провайдер', 'Provider'), L('Не выбран', 'Not chosen')))}${fallback('noprimary', { mark: true })}${fallback('orphan')}</div>`,
+  `<b>1.7 · ${L('Нет основной', 'No main model')}</b> — ${L('добавить нельзя; если запасная уже была (E-2) — она остаётся с подписью «используется, только когда задана основная». На макете оба варианта друг под другом, в жизни — один.', 'can’t add; if a fallback was already saved (E-2), it stays with “only used when a main model is set”. Both variants are stacked here; in the app only one shows.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">2 · ${L('Админ: статус и тест модели', 'Admin: status and model test')}</h2>
+<p class="doc-lead">${L('Блок статуса становится двумя карточками — «Основная» и «Запасная», у каждой свой бейдж из тех же состояний (ADR-0013) и своя «Проверить сейчас». Счётчики — только у запасной.', 'The status block becomes two cards — Main and Fallback — each with its own badge from the same states (ADR-0013) and its own Check now. Counters live only on the fallback.')}</p>
+<div class="frames">
+${phone(`${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll">${status('ok')}</div>`, `<b>2.1 · ${L('Обе работают', 'Both working')}</b> — ${L('переходы за 24 часа, последний с причиной, отдельной строкой — свои ключи через сервер (AC-E.2).', 'switches in 24 hours, the last one with its reason, and personal keys via the server on a separate line (AC-E.2).')}`)}
+${phone(`${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll">${status('pause')}</div>`, `<b>2.2 · ${L('Основная на паузе', 'Main paused')}</b> — ${L('AC-E.3: бейдж причины и жёлтая плашка «до 14:37». Не ошибка — система справляется.', 'AC-E.3: the reason badge and a yellow note “until 14:37”. Not an error — the system copes.')}`)}
+${phone(`${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll">${status('fberr')}${status('fbunk').replace(/<article class="st">[\s\S]*?<\/article>/, '')}</div>`, `<b>2.3 · ${L('Запасная сломана / новая', 'Fallback broken / new')}</b> — ${L('ошибка с последствием; ниже — только что сохранённая, «Ещё не проверялся», «Переходов не было».', 'error with its consequence; below, a just-saved one: “Not checked yet”, “No switches yet”.')}`)}
+${phone(`${nav(L('ИИ', 'AI'), L('Настройки', 'Settings'))}<div class="scroll">${modelTest({ mark: true })}</div>`, `<b>2.4 · ${L('Тест модели', 'Model test')}</b> — ${L('AC-E.4: в «Тестируем» сегмент «Основная / Запасная / Другая». Сегмент только если запасная сохранена; иначе как сейчас.', 'AC-E.4: “Testing” gets a Main / Fallback / Other segment. Only when a fallback is saved; otherwise as today.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">3 · ${L('Пользователь со своим ключом', 'People with their own key')}</h2>
+<div class="frames">
+${phone(ownKey(true), `<b>3.1 · ${L('Включено (по умолчанию)', 'On (default)')}</b> — ${L('выключатель отдельной группой под «Ваш ключ»; футер объясняет, когда, кто платит и что ошибки ключа не маскируются (AC-F.2–F.3). В «Согласиях» — строка ИИ сервера с пометкой роли.', 'the switch is its own group under Your key; the footer says when, who pays, and that key errors aren’t hidden (AC-F.2–F.3). Consents get a server-AI row with its role.')}`)}
+${phone(ownKey(false), `<b>3.2 · ${L('Выключено', 'Off')}</b> — ${L('футер говорит, что будет вместо.', 'the footer says what happens instead.')}`)}
+${phone(ownKey(true, false), `<b>3.3 · ${L('ИИ сервера недоступен', 'No server AI')}</b> — ${L('E-1: на сервере нет ИИ или там подписка админа — выключатель неактивен, объяснение в футере.', 'E-1: no server AI, or it’s the admin’s subscription — the switch is disabled, the footer explains.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">4 · ${L('Согласие', 'Consent')}</h2>
+<p class="doc-lead">${L('Тот же ConsentSheet. Запасной получатель — отдельная строка в списке «Кому», а не второй абзац текста.', 'The same ConsentSheet. The fallback recipient is its own row in the To list, not another paragraph.')}</p>
+<div class="frames">
+${phone(consent('both'), `<b>4.1 · ${L('Первое согласие, запасная есть', 'First consent, fallback exists')}</b> — ${L('AC-C.2: строка «Если он недоступен» с провайдером и хостом. «Разрешить» — на обоих.', 'AC-C.2: an “If it’s down” row with provider and host. Allow covers both.')}`)}
+${phone(consent('fb'), `<b>4.2 · ${L('Только запасной', 'Fallback only')}</b> — ${L('AC-C.3: согласие на основного уже есть. Текст снимает страх: «Не сейчас» ничего не ломает.', 'AC-C.3: main consent already given. The copy removes the worry: Not now breaks nothing.')}`)}
+${phone(consent('own'), `<b>4.3 · ${L('Свой ключ упал', 'Own key failed')}</b> — ${L('AC-F.4: показывается при первом переходе, поверх ожидания распознавания. «Разрешить» — запрос сразу идёт на сервер.', 'AC-F.4: shown at the first switch, over the recognition wait. Allow sends the request to the server right away.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">5 · ${L('Пометка у приёма', 'The meal note')}</h2>
+<p class="doc-lead">${L('Одна строка под списком блюд, вторичным цветом, иконка «переход». Не плашка и не бейдж — это не ошибка (AC-D.1).', 'One line under the dish list, secondary colour, a swap icon. Not a banner or a badge — it isn’t an error (AC-D.1).')}</p>
+<div class="frames">
+${phone(meal('fb', false), `<b>5.1 · ${L('Экран правки после распознавания', 'Edit screen after recognition')}</b> — ${L('распознано запасной сервера.', 'recognised by the server’s fallback.')}`)}
+${phone(meal('fb', true), `<b>5.2 · ${L('Запись из дневника', 'Entry opened from the diary')}</b> — ${L('та же строка, признак хранится в записи (AC-D.2). В списке дневника и на «Сегодня» — нет.', 'the same line, the flag is stored with the entry (AC-D.2). Not in the diary list or on Today.')}`)}
+${phone(meal('own', false), `<b>5.3 · ${L('Свой ключ → сервер', 'Own key → server')}</b> — ${L('AC-F.5: «Распознано ИИ сервера».', 'AC-F.5: “Recognised by the server’s AI”.')}`)}
+</div></section>
+
+<section><h2 class="doc-h2">6 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">${desk()}</div></section>
+
+<section><h2 class="doc-h2">7 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Блок «Запасная модель»</b> — тот же <code>AiSettingsForm</code> во втором экземпляре (роль fallback): строки, выбор модели, проверка. Отличия: нет «Сохранить всё равно»; в листе провайдера нет подписки ChatGPT, провайдер основной подписан «Тот же, что основная — нужен другой ключ»; ошибки — в футере группы, у виноватых строк красная полоса слева (<code>--color-danger</code>, inset 3px).</li>
+<li><b>Порядок на экране ИИ (телефон):</b> статус → «Подключение» → «Запасная модель» → «Уточнения ИИ» → «Пользователи» → тест модели → «Отключить ИИ». Десктоп: формы слева 3/5, статус и тест справа 2/5.</li>
+<li><b>«Отключить ИИ»</b> удаляет только основную; запасная остаётся (E-2), показывается с подписью <code>ai.fallback.orphan</code>, строки не редактируются, кроме «Удалить запасную модель».</li>
+<li><b>Статус:</b> <code>ProviderStatus</code> рисует карточку на каждую модель; карточка запасной — только когда запасная сохранена. Пауза — <code>st__pause</code> на <code>--color-warning-soft</code>, бейдж — причина паузы. Время — локальное ЧЧ:ММ, вчера — «вчера, 14:32».</li>
+<li><b>Счётчик своих ключей</b> показывается, только если «Разрешить свой API-ключ» включён.</li>
+<li><b>Выключатель своего ключа</b> виден только при выбранном «Свой API-ключ». <code>aria-describedby</code> — на футер. Неактивен, если ИИ сервера недоступен этому пользователю (E-1).</li>
+<li><b>Согласия:</b> строка «Если он недоступен» — только если запасной внешний и другой получатель (AC-C.1); второй ключ того же провайдера и локальная модель — строки нет и отдельного окна нет. В «Согласиях» подпись роли: «Запасной, через сервер» / «ИИ сервера, если ваш недоступен».</li>
+<li><b>Пометка:</b> показывается, если хотя бы одно блюдо приёма распознано запасной (или сервером при своём ключе). Несколько моделей — через запятую. Иконка <code>--icon-size-sm</code>, текст footnote, <code>--color-text-secondary</code>. VoiceOver читает строку целиком, иконка <code>aria-hidden</code>.</li>
+<li><b>Тексты ошибок пользователю не меняются</b> (AC-D.4). Новых токенов нет.</li>`,
+`<li><b>Fallback block</b> — a second <code>AiSettingsForm</code> instance (role fallback): same rows, model picker and checks. Differences: no “Save anyway”; the provider sheet has no ChatGPT subscription, and the main provider is labelled “Same as the main one — needs another key”; errors go in the group footer, offending rows get a red left edge (<code>--color-danger</code>, inset 3px).</li>
+<li><b>Order on the AI screen (phone):</b> status → Connection → Fallback model → AI refinements → Users → model test → Turn off AI. Desktop: forms on the left 3/5, status and test on the right 2/5.</li>
+<li><b>Turn off AI</b> deletes only the main model; the fallback stays (E-2) with <code>ai.fallback.orphan</code>, its rows read-only except Delete fallback model.</li>
+<li><b>Status:</b> <code>ProviderStatus</code> renders one card per model; the fallback card only when a fallback is saved. Pause — <code>st__pause</code> on <code>--color-warning-soft</code>, the badge shows the pause reason. Time is local HH:MM; yesterday — “yesterday, 14:32”.</li>
+<li><b>Personal-keys counter</b> shows only when “Allow personal API keys” is on.</li>
+<li><b>The own-key switch</b> shows only when “My own API key” is chosen. <code>aria-describedby</code> points at the footer. Disabled when the server AI isn’t available to this person (E-1).</li>
+<li><b>Consents:</b> the “If it’s down” row only when the fallback is external and a different recipient (AC-C.1); a second key for the same provider or a local model — no row and no separate sheet. In Consents the role label: “Fallback, through the server” / “Server AI when yours is down”.</li>
+<li><b>Meal note:</b> shown when at least one dish was recognised by the fallback (or by the server for a personal key). Several models — comma-separated. Icon <code>--icon-size-sm</code>, footnote text, <code>--color-text-secondary</code>. VoiceOver reads the whole line; the icon is <code>aria-hidden</code>.</li>
+<li><b>User-facing error copy doesn’t change</b> (AC-D.4). No new tokens.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
