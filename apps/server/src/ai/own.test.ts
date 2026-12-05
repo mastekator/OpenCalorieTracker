@@ -523,6 +523,34 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     await noSwitch();
   });
 
+  it('a meal of a photo the server recognized for the own key says server_for_own (ADR-0052 §5)', async () => {
+    const t = await withOwnKey({ dishes: [egg] });
+    const user = await t.signIn('b@example.com');
+    vi.mocked(createModel).mockResolvedValueOnce(mockModel(apiError(503)));
+    const photoId = await t.upload(user);
+    // t.recognize uploads a photo of its own.
+    const res = await t.call('POST', `/photos/${photoId}/recognize`);
+    expect(await res.json()).toMatchObject({
+      answeredBy: { model: 'vision-1', source: 'server_for_own' },
+    });
+    vi.mocked(createModel).mockResolvedValueOnce(mockModel());
+    const meal = await (
+      await t.call('POST', '/meals', {
+        clientId: crypto.randomUUID(),
+        eatenAt: '2026-01-10T09:00:00.000Z',
+        tzOffsetMin: 0,
+        localDate: '2026-01-10',
+        mealType: 'lunch',
+        photoId,
+        items: [{ ...egg, source: 'ai' }],
+      })
+    ).json();
+    expect(meal.aiSource).toBe('server_for_own');
+    expect(
+      t.db.prepare('SELECT ai_model FROM meal_items').pluck().get(),
+    ).toBe('vision-1');
+  });
+
   it('one attempt on the server; its error says server_for_own', async () => {
     const t = await withOwnKey(apiError(503), { dishes: [egg] });
     const res = await t.recognize(apiError(503));

@@ -72,6 +72,17 @@ export function mealStore({
     const r = ai.forUser({ id: userId });
     return r && { ...r.settings, source: r.source };
   };
+  /** The model that recognized the meal's photo (ADR-0052 §5); null without one. */
+  const photoAi = (mealId: number) =>
+    db
+      .prepare(
+        `SELECT p.provider, p.model, p.source FROM meals m
+         JOIN photo_ai p ON p.user_id = m.user_id AND p.photo_id = m.photo_id
+         WHERE m.id = ?`,
+      )
+      .get(mealId) as
+      | { provider: string; model: string; source: string }
+      | undefined;
 
   const insertItems = (
     userId: number,
@@ -82,7 +93,7 @@ export function mealStore({
       provider: string | null;
       model: string | null;
       source: string | null;
-    } | null = currentAi(userId),
+    } | null = photoAi(mealId) ?? currentAi(userId),
   ) => {
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
