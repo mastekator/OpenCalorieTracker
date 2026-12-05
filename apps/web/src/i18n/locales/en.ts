@@ -1230,6 +1230,10 @@ export const en = {
       apply: 'Fill in and save',
       self: 'I’ll fix it myself',
     },
+    adaptive_source:
+      'Based on actual expenditure, {date}. Turn off to go back to the calculated goal: {n} kcal.',
+    adaptive_source_nocalc:
+      'Based on actual expenditure, {date}. Turn off to go back to the calculated goal.',
     low: 'That’s below {floor} kcal — it’s hard to get enough nutrients without a doctor’s supervision.',
     by_profile: 'From your profile: {n} kcal',
     reset: 'Reset to calculated',
