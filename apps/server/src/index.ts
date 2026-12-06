@@ -14,6 +14,8 @@ import {
 } from './config.js';
 import { migrate } from './db/migrate.js';
 import { openDb } from './db/open.js';
+import { backfillFoodMicros } from './foods/backfill.js';
+import { loadFoods } from './foods/search.js';
 import { failPendingReports } from './reports/routes.js';
 import { sweepImports } from './imports/sweep.js';
 import { SWEEP_INTERVAL_MS, sweepPhotos } from './photos/sweep.js';
@@ -27,6 +29,10 @@ const db = openDb(
   config.dataDirWritable ? join(config.dataDir, 'oct.sqlite') : ':memory:',
 );
 migrate(db);
+backfillFoodMicros(
+  db,
+  loadFoods().map((f) => f.food),
+);
 failPendingReports(db);
 applyUserKeysEnv(db, config);
 if (config.dataDirWritable) await ensureAdmin(config, db);

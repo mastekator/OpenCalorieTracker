@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { Food } from '@oct/shared';
 import {
   buildFood,
   kcalOf,
+  microsOf,
   parseCsv,
   parseTsv,
   portionKind,
@@ -112,5 +115,52 @@ describe('buildFood', () => {
   it('fails on a food without energy instead of writing 0', () => {
     expect(() => buildFood(row, n(macros), [])).toThrow(/usda:7 .* no kcal/);
     expect(() => buildFood(row, undefined, [])).toThrow(/no kcal/);
+  });
+
+  it('adds micros per 100 ml for a drink, leaving out the unknown', () => {
+    const food = buildFood(
+      { ...row, per: 'ml' },
+      n({ '1008': 61, ...macros, '1087': 113, '1093': 43, '1114': 1.3 }),
+      [portion('undetermined', 'cup', 1, 244)],
+    );
+    expect(food.micros).toEqual({ calciumMg: 117, sodiumMg: 44, vitDMcg: 1.3 });
+  });
+});
+
+describe('microsOf', () => {
+  it('drops a missing, negative or broken value; nothing known gives no object', () => {
+    expect(
+      microsOf(n({ '1079': 2.24, '1089': 2.71, '1162': 28.1, '1092': -1 }), 1),
+    ).toEqual({ fiberG: 2.2, ironMg: 2.7, vitCMg: 28 });
+    expect(microsOf(n({ '1114': 300 }), 1)).toBeUndefined();
+    expect(microsOf(n({}), 1)).toBeUndefined();
+  });
+});
+
+describe('foods.json', () => {
+  const foods = JSON.parse(
+    readFileSync(new URL('../data/foods.json', import.meta.url), 'utf8'),
+  ) as Food[];
+  const micros = (id: string) => foods.find((f) => f.id === id)?.micros;
+
+  it('carries USDA micros of known foods', () => {
+    expect(micros('usda:168462')).toEqual({
+      fiberG: 2.2,
+      sodiumMg: 79,
+      potassiumMg: 558,
+      calciumMg: 99,
+      ironMg: 2.7,
+      magnesiumMg: 79,
+      vitCMg: 28,
+      vitDMcg: 0,
+    });
+    expect(micros('usda:171287')).toMatchObject({ vitDMcg: 2, ironMg: 1.8 });
+    // Whole milk per 100 ml: 113 mg calcium per 100 g × cup density.
+    expect(micros('usda:172217')).toMatchObject({ calciumMg: 117 });
+  });
+
+  it('has no key for an unknown value', () => {
+    expect(micros('usda:170554')).not.toHaveProperty('vitDMcg');
+    expect(micros('usda:170554')).toMatchObject({ fiberG: 34 });
   });
 });

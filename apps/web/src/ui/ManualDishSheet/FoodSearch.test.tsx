@@ -163,6 +163,28 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     expect(onAdd.mock.calls[1]![0].foodId).toBeUndefined();
   });
 
+  it('a database food carries its micros per 100 scaled to the weight, also after «Change» (ADR-0053 §3)', async () => {
+    const { onAdd, search } = await setup({
+      foods: async () =>
+        answer({
+          ...food('1', 'Spinach'),
+          micros100: { ironMg: 2.7, vitCMg: 28 },
+        }),
+    });
+    search('spin');
+    fireEvent.click(await screen.findByRole('button', { name: /Spinach/ }));
+    fireEvent.change(screen.getByLabelText('Weight of Spinach'), {
+      target: { value: '150' },
+    });
+    add();
+    const micros = onAdd.mock.calls[0]![0].micros;
+    expect(micros.ironMg).toBeCloseTo(4.05);
+    expect(micros.vitCMg).toBeCloseTo(42);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    add();
+    expect(onAdd.mock.calls[1]![0].micros.vitCMg).toBeCloseTo(42);
+  });
+
   it('typing fast: an older answer arriving last never replaces the newer one', async () => {
     const pending: Record<string, (r: FoodSearchResponse) => void> = {};
     const foods = vi.fn<SearchFoods>(

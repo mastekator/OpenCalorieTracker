@@ -3,7 +3,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { foodsFileSchema, type Food, type PortionKind } from '@oct/shared';
+import {
+  foodsFileSchema,
+  MICRO_MAX_100,
+  type Food,
+  type MicroKey,
+  type Micros,
+  type PortionKind,
+} from '@oct/shared';
 
 const TSV_FILE = new URL('../data/foods-ru.tsv', import.meta.url);
 const OUT_FILE = new URL('../data/foods.json', import.meta.url);
@@ -78,6 +85,18 @@ export type Nutrients = Map<string, number>;
 export const kcalOf = (n: Nutrients) =>
   n.get('1008') ?? n.get('2048') ?? n.get('2047');
 
+/** USDA nutrient ids of our micros (ADR-0053 §3); the units match the key's. */
+const MICRO_IDS: Record<MicroKey, string> = {
+  fiberG: '1079',
+  sodiumMg: '1093',
+  potassiumMg: '1092',
+  calciumMg: '1087',
+  ironMg: '1089',
+  magnesiumMg: '1090',
+  vitCMg: '1162',
+  vitDMcg: '1114',
+};
+
 const round = (x: number, step: number) => Math.round(x / step) * step;
 const amount = (x: number) => +round(x, x < 10 ? 0.1 : 1).toFixed(1);
 const ML_PER_CUP = 236.6;
@@ -103,6 +122,18 @@ export function parseTsv(text: string): TsvRow[] {
         );
       return { fdcId, ru, en, per };
     });
+}
+
+/** Micros per 100 g/ml; no value, or a broken one above `MICRO_MAX_100`, leaves the key out. */
+export function microsOf(nutrients: Nutrients, density: number) {
+  const out: Micros = {};
+  for (const [key, id] of Object.entries(MICRO_IDS) as [MicroKey, string][]) {
+    const v = nutrients.get(id);
+    if (v === undefined || !(v >= 0)) continue;
+    const x = amount(v * density);
+    if (x <= MICRO_MAX_100[key]) out[key] = x;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function buildFood(
@@ -143,6 +174,7 @@ export function buildFood(
     best.delete('cup');
     best.set('glass', { rank: 0, grams: GLASS_ML * density });
   }
+  const micros = microsOf(nutrients!, density);
   return {
     id: `usda:${row.fdcId}`,
     names: { en: row.en, ru: row.ru },
@@ -156,6 +188,7 @@ export function buildFood(
       kind,
       g: amount(grams / density),
     })),
+    ...(micros && { micros }),
   };
 }
 

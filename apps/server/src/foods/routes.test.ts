@@ -54,6 +54,7 @@ describe('GET /api/foods/search', () => {
         { kind: 'cup', g: 109 },
         { kind: 'piece', g: 182 },
       ],
+      micros100: { potassiumMg: 107, vitCMg: 4.6 },
       last: null,
     });
     t.db.prepare("UPDATE users SET locale = 'ru' WHERE id = ?").run(t.userId);
