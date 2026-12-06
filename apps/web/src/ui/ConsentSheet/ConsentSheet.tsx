@@ -12,7 +12,7 @@ import '../BarcodeConsentSheet/BarcodeConsentSheet.css';
 import './ConsentSheet.css';
 
 /** What the action that asked sends: a photo, the goal chat, or recipe/dish text. */
-export type ConsentWhat = 'photo' | 'agent' | 'text';
+export type ConsentWhat = 'photo' | 'agent' | 'text' | 'ideas';
 
 type Props = {
   open: boolean;

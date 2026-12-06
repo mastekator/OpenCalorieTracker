@@ -1,22 +1,29 @@
 import {
   IDEA_KCAL_CAP,
+  IDEA_MIN_KCAL,
   IDEA_WISH_MAX,
   type IdeaRemaining,
   type MealIdeasRequest,
   type MealType,
   type Ranked,
 } from '@oct/shared';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { useT } from '../../i18n';
+import { en } from '../../i18n/locales/en';
+import type { Key } from '../../i18n/translate';
 import { useDesktop } from '../../styles/breakpoints';
 import { Badge } from '../../ui/Badge/Badge';
+import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { Field } from '../../ui/Field/Field';
 import { List, ListRow } from '../../ui/List/List';
 import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
+import { IdeaCard, LeftAfter, MACROS } from './IdeaCard';
 import type { OwnDish } from './ownIdeas';
+import type { AiIdeas } from './useAiIdeas';
 import './IdeasSheet.css';
 
 export type IdeaChip = MealIdeasRequest['chips'][number];
@@ -34,13 +41,14 @@ type Props = {
   onForm: (form: IdeasForm) => void;
   /** «Log» on one of the user's dishes: a meal draft with it. */
   onLog: (own: OwnDish) => void;
+  /** The AI ideas block below the user's own dishes. */
+  ai: AiIdeas;
+  /** The form changed since the ideas came: they dim, the footer offers «Update ideas». */
+  stale: boolean;
+  onRetry: () => void;
+  onMore: () => void;
+  onUpdate: () => void;
 };
-
-const MACROS = [
-  ['p', 'proteinG'],
-  ['f', 'fatG'],
-  ['c', 'carbsG'],
-] as const;
 
 /** «What to eat?» (ADR-0054 §3, OCT-783 D–F): what is left, the request, the user's own dishes. */
 export function IdeasSheet({
@@ -51,6 +59,11 @@ export function IdeasSheet({
   form,
   onForm,
   onLog,
+  ai,
+  stale,
+  onRetry,
+  onMore,
+  onUpdate,
 }: Props) {
   const { t, num } = useT();
   const desktop = useDesktop();
@@ -59,12 +72,86 @@ export function IdeasSheet({
   const [typing, setTyping] = useState(false);
   const kcalOnly = remaining.proteinG === undefined;
   const r = (n: number) => num(Math.round(n));
-  // An overshoot reads as «+N», as text, not only colour (AC-C.3).
-  const leftOf = (n: number): ReactNode =>
-    Math.round(n) < 0 ? <span className="ideas__over">+{r(-n)}</span> : r(n);
+  const retry = (
+    <button type="button" onClick={onRetry}>
+      {t('common.retry')}
+    </button>
+  );
+  const aiBlock = () => {
+    switch (ai.state) {
+      case 'idle':
+        return null;
+      case 'busy':
+        return (
+          <>
+            <Delayed>
+              <div className="idea" aria-hidden="true">
+                <Skeleton width="60%" height="var(--space-3)" />
+                <Skeleton width="85%" height="var(--space-3)" />
+                <Skeleton width="40%" height="var(--space-3)" />
+              </div>
+            </Delayed>
+            <p className="ideas__hint" role="status">
+              {t('ideas.thinking')}
+            </p>
+          </>
+        );
+      case 'ok':
+        return (
+          <div className="ideas__ai">
+            {ai.ideas.map((idea) => (
+              <IdeaCard
+                key={idea.name}
+                idea={idea}
+                kcalOnly={kcalOnly}
+                dim={stale}
+              />
+            ))}
+          </div>
+        );
+      case 'low':
+        return <Banner title={t('ideas.low', { min: num(IDEA_MIN_KCAL) })} />;
+      case 'offline':
+        return <Banner title={t('ideas.offline')} actions={retry} />;
+      case 'declined':
+        return <Banner title={t('ideas.declined')} actions={retry} />;
+      case 'error':
+        if (ai.code === 'empty') return <Banner title={t('ideas.no_fit')} />;
+        if (ai.code === 'ai_invalid_response')
+          return (
+            <Banner tone="warning" title={t('ideas.invalid')} actions={retry} />
+          );
+        return (
+          <Banner
+            tone="danger"
+            title={t(
+              ai.code in en.errors
+                ? (`errors.${ai.code}` as Key)
+                : 'errors.internal',
+            )}
+            actions={retry}
+          />
+        );
+    }
+  };
+  const footer =
+    ai.state !== 'ok' ? undefined : stale ? (
+      <Button onClick={onUpdate}>{t('ideas.update')}</Button>
+    ) : (
+      <Button variant="plain" onClick={onMore}>
+        {t('ideas.more')}
+      </Button>
+    );
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('ideas.title')} full fit>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t('ideas.title')}
+      full
+      fit
+      footer={footer}
+    >
       <div className="ideas">
         <p className="ideas__left">
           {kcalOnly
@@ -99,6 +186,10 @@ export function IdeasSheet({
           maxLength={IDEA_WISH_MAX}
           value={form.wish}
           onChange={(e) => onForm({ ...form, wish: e.target.value })}
+          // Return on the keyboard = «Update ideas» (OCT-783 F).
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && stale) onUpdate();
+          }}
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
         />
@@ -131,18 +222,7 @@ export function IdeasSheet({
                       </span>
                     )}
                     <span className="ideas__line">
-                      {t('ideas.left_after')} {leftOf(o.left.kcal)}
-                      {'\u00a0'}
-                      {t('today.kcal')}
-                      {!kcalOnly &&
-                        MACROS.map(([k, key]) => (
-                          <span key={k}>
-                            {' · '}
-                            {t(`ideas.${k}`, { n: '' })}
-                            {leftOf(o.left[key] ?? 0)}
-                          </span>
-                        ))}
-                      {!kcalOnly && `\u00a0${t('ideas.g')}`}
+                      <LeftAfter left={o.left} kcalOnly={kcalOnly} />
                     </span>
                   </>
                 }
@@ -162,6 +242,14 @@ export function IdeasSheet({
               </ListRow>
             ))}
           </List>
+        )}
+        {ai.state !== 'idle' && (
+          <section className="ideas__block" aria-label={t('ideas.ai')}>
+            <p className="list__title">
+              {t(ai.state === 'ok' ? 'ideas.ai_taste' : 'ideas.ai')}
+            </p>
+            {aiBlock()}
+          </section>
         )}
       </div>
     </Sheet>

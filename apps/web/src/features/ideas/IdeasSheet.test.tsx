@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { FORM, LEFT, own } from './fixtures';
+import { FORM, IDEAS, LEFT, own } from './fixtures';
 import { IdeasSheet } from './IdeasSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -20,6 +20,11 @@ const show = (props: Partial<ComponentProps<typeof IdeasSheet>> = {}) => {
         form={FORM}
         onForm={() => {}}
         onLog={onLog}
+        ai={{ state: 'idle' }}
+        stale={false}
+        onRetry={() => {}}
+        onMore={() => {}}
+        onUpdate={() => {}}
         {...props}
       />
     </I18nProvider>,
@@ -63,4 +68,82 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     fireEvent.focus(await screen.findByRole('textbox', { name: 'Wish' }));
     expect(screen.queryByText('From your dishes')).toBeNull();
   });
+
+  it('AI ideas: kcal and P/F/C, «Left after» with «+N», ingredients, steps, the protein badge; «More ideas»', async () => {
+    const onMore = vi.fn();
+    show({ own: [], ai: { state: 'ok', ideas: IDEAS }, onMore });
+    expect(
+      await screen.findByText('AI ideas · new dishes you’d like'),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getAllByText('Most protein')).toHaveLength(1);
+    expect(screen.getByText(/^408/).closest('p')!.textContent).toBe(
+      '408\u00a0kcal · P\u00a044 · F\u00a05 · C\u00a047\u00a0g',
+    );
+    expect(screen.getByText('+4').className).toBe('ideas__over');
+    expect(screen.getByText(/^Chicken breast 130/)).toBeTruthy();
+    expect(screen.getByText(/^No cooking: mix/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More ideas' }));
+    expect(onMore).toHaveBeenCalled();
+  });
+
+  it('kcal-only norm: AI ideas without P/F/C and without the badge', async () => {
+    const ideas = IDEAS.map((i) => ({ ...i, left: { kcal: i.left!.kcal } }));
+    show({ remaining: { kcal: 540 }, own: [], ai: { state: 'ok', ideas } });
+    expect((await screen.findByText(/^408/)).closest('p')!.textContent).toBe(
+      '408\u00a0kcal',
+    );
+    expect(screen.queryByText('Most protein')).toBeNull();
+    expect(screen.queryByText(/P\u00a0/)).toBeNull();
+  });
+
+  it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {
+    const onUpdate = vi.fn();
+    show({ ai: { state: 'ok', ideas: IDEAS }, stale: true, onUpdate });
+    expect((await screen.findAllByRole('article'))[0]!.className).toContain(
+      'idea--dim',
+    );
+    expect(screen.queryByRole('button', { name: 'More ideas' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Wish' }), {
+      key: 'Enter',
+    });
+    expect(onUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [{ state: 'busy' }, 'Coming up with 3 ideas…', false],
+    [
+      { state: 'error', code: 'ai_unavailable' },
+      'The AI provider is unavailable. Try later',
+      true,
+    ],
+    [
+      { state: 'error', code: 'weird' },
+      'Something went wrong. Try again',
+      true,
+    ],
+    [
+      { state: 'error', code: 'ai_invalid_response' },
+      /^Couldn’t come up with ideas/,
+      true,
+    ],
+    [{ state: 'error', code: 'empty' }, /^Couldn’t fit the budget/, false],
+    [{ state: 'offline' }, /^Needs internet/, true],
+    [{ state: 'declined' }, /permission/, true],
+    [{ state: 'low' }, /^Too little left for a meal — under 100/, false],
+  ] as const)(
+    '%o: its text, «Try again» when it helps; own dishes stay',
+    async (ai, text, retry) => {
+      const onRetry = vi.fn();
+      show({ ai, onRetry });
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.getByText('From your dishes')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'More ideas' })).toBeNull();
+      const button = screen.queryByRole('button', { name: 'Try again' });
+      expect(!!button).toBe(retry);
+      if (button) fireEvent.click(button);
+      expect(onRetry).toHaveBeenCalledTimes(retry ? 1 : 0);
+    },
+  );
 });
