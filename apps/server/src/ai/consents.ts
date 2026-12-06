@@ -119,11 +119,13 @@ function fallbackFor(
   const server = resolved.source === 'own_key' && serverForOwn(db, user, ai);
   if (!server) return null;
   const primary = ai.current()!;
-  const spare = primaryPause(primary.model)
-    ? fallbackFor(db, user, server, ai)
-    : null;
   const ok = usable(primary.settings);
-  return spare ?? (ok && { ...primary, ...ok });
+  if (!primaryPause(primary.model)) return ok && { ...primary, ...ok };
+  // "Same provider as the server's model" counts only when that model is itself usable here.
+  if (ok) return fallbackFor(db, user, server, ai) ?? { ...primary, ...ok };
+  const fallback = ai.fallback();
+  const spareOk = fallback && usable(fallback.settings);
+  return spareOk ? { ...fallback, ...spareOk } : null;
 }
 
 /** The user's consents to send their data to an AI provider through the server (ADR-0031 §3). */
