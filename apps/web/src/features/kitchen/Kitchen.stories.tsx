@@ -25,6 +25,8 @@ const meta = {
   component: KitchenView,
   parameters: { layout: 'fullscreen' },
   args: { recipes: RECIPES, meals: MEALS, fridge: fridge() },
+  // The tab and the filter live in history.state: each story starts on «Recipes · All».
+  beforeEach: () => history.replaceState(null, ''),
 } satisfies Meta<typeof KitchenView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -157,3 +159,18 @@ export const FridgeOfflineDesktop: Story = {
   ...FRIDGE_OFFLINE,
   globals: desktop,
 };
+
+/** OCT-791 N (OCT-830): «Can cook» — everything at home first, then «almost» with what is missing. */
+const CAN_COOK: Story = {
+  play: async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('radio', {
+        name: /^(Can cook|Можно приготовить) · /,
+      }),
+    );
+  },
+};
+export const CanCook: Story = CAN_COOK;
+export const CanCookDark: Story = { ...CAN_COOK, globals: dark };
+export const CanCookRussian: Story = { ...CAN_COOK, globals: { locale: 'ru' } };
+export const CanCookDesktop: Story = { ...CAN_COOK, globals: desktop };

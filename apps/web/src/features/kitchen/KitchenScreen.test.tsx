@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { FRIDGE, MEALS, RECIPES } from './fixtures';
+import { FRIDGE, MEALS, PILAF, RECIPES, SALAD } from './fixtures';
 import { KitchenView, type FridgeData } from './KitchenScreen';
 
 afterEach(cleanup);
@@ -152,6 +152,57 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
     await show({ online: false });
     for (const b of screen.getAllByRole('button', { name: 'Add an item' }))
       expect((b as HTMLButtonElement).disabled).toBe(true);
+    history.replaceState(null, '', '/kitchen');
+  });
+});
+
+describe('KitchenView «Can cook» (OCT-830)', () => {
+  const at = (id: number, name: string) => ({ ...FRIDGE[7]!, id, name });
+  const TOMATO = {
+    ...SALAD,
+    id: 10,
+    name: 'Tomato salad',
+    ingredients: [SALAD.ingredients[0]!],
+  };
+  const show = async (items: FridgeData['items']) => {
+    history.replaceState(null, '', '/kitchen');
+    await renderLoaded(
+      <I18nProvider>
+        <KitchenView
+          recipes={[PILAF, SALAD, TOMATO]}
+          fridge={{
+            items,
+            online: true,
+            search: async () => [],
+            onSave: vi.fn(),
+            onDelete: vi.fn(),
+          }}
+        />
+      </I18nProvider>,
+    );
+  };
+
+  it('no chips with nothing at home', async () => {
+    await show([FRIDGE[9]!]);
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Show recipes' }),
+    ).toBeNull();
+    expect(screen.getByText('Homemade pilaf')).toBeTruthy();
+  });
+
+  it('«Can cook»: everything at home first, then «almost» with what is missing', async () => {
+    await show([at(8, 'Tomatoes'), at(20, 'Cucumbers'), at(21, 'Olive oil')]);
+    expect(screen.getByRole('radio', { name: 'All · 3' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Can cook · 2' }));
+    expect(screen.queryByText('Homemade pilaf')).toBeNull();
+    expect(screen.getByText('Everything’s at home')).toBeTruthy();
+    expect(screen.getByText('Tomato salad')).toBeTruthy();
+    expect(screen.getByText('Greek salad').closest('a')!.textContent).toContain(
+      'Missing: Feta',
+    );
+    expect((history.state as { kitchenFilter: string }).kitchenFilter).toBe(
+      'can',
+    );
     history.replaceState(null, '', '/kitchen');
   });
 });

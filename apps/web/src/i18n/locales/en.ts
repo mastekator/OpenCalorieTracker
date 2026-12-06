@@ -3359,8 +3359,19 @@ export const en = {
   },
   kitchen: {
     title: 'Kitchen',
-    row: { sub: { one: '{count} recipe', other: '{count} recipes' } },
+    row: {
+      sub: { one: '{count} recipe', other: '{count} recipes' },
+      items: { one: '{count} item', other: '{count} items' },
+    },
     tab: { label: 'Kitchen section', recipes: 'Recipes', fridge: 'Fridge' },
+    filter: {
+      label: 'Show recipes',
+      all: 'All · {n}',
+      can: 'Can cook · {n}',
+    },
+    all_home: 'Everything’s at home',
+    almost: 'Almost',
+    missing: 'Missing: {list}',
   },
   fridge: {
     add: 'Add an item',
@@ -3737,6 +3748,9 @@ export const en = {
     note: 'Note',
     note_ph: 'For example: in a 5 l pot',
     search: 'Search',
+    from_fridge: 'From the fridge',
+    fridge_sub: '{have} at home · {k}\u00a0kcal/100\u00a0g',
+    fridge_sub_none: '{have} at home',
     from_history: 'From history',
     history_sub: '{k}\u00a0kcal/100\u00a0g · {date}',
     enter_manually: 'Enter “{q}” manually',

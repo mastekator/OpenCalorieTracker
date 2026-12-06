@@ -24,6 +24,7 @@ import {
   type Amount,
   type DishUnit,
   type EdibleChoice,
+  type FridgeItem,
   type IngredientSource,
   type Meal,
   type Nutrients,
@@ -41,6 +42,7 @@ import {
   useDb,
   useProducts,
   useRecipe,
+  useFridge,
   useSettings,
   type HistoryDish,
 } from '../../data/DataContext';
@@ -111,6 +113,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   // 0 is never a recipe id: a new recipe reads nothing.
   const recipe = useRecipe(Number(id ?? 0));
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
+  const fridge = useFridge();
   const units = useUnits();
   const settings = useSettings();
   const ai = useAiStatus();
@@ -131,6 +134,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       photo={ai.status?.recognition === 'ready'}
       units={units}
       search={search}
+      fridge={fridge}
       lookup={(code) => lookupProduct(db, code)}
       onSave={(input, base) =>
         saveRecipe(db, input, base).catch((err: unknown) => {
@@ -150,7 +154,13 @@ type Row = {
   name: string;
   source: IngredientSource;
   /** Values the grams scale from (as a dish, AC-3.2); `unit` 'ml': millilitres (ADR-0038). */
-  base: Nutrients & { grams: number; unit?: DishUnit; foodId?: string | null };
+  base: Nutrients & {
+    grams: number;
+    unit?: DishUnit;
+    foodId?: string | null;
+    /** The fridge item it was picked from: kept on save so «I cooked it» uses it up (ADR-0055 §2). */
+    fridgeItemId?: number | null;
+  };
   /** The weight field as typed, in the user's units. */
   grams: string;
   /** The AI couldn't estimate it; cleared by a grams edit. */
@@ -195,6 +205,8 @@ type Props = {
   /** Weights shown and typed in grams or ounces; saved in grams (AC-2.6). */
   units?: Units;
   search: (query: string) => Promise<HistoryDish[]>;
+  /** What is at home: «From the fridge» in «+ Ingredient». */
+  fridge?: readonly FridgeItem[];
   /** Barcode lookup in the manual sheet, as in a meal (ADR-0040 §1); none: no «Barcode» field. */
   lookup?: (code: string) => Promise<BarcodeResult>;
   /** POST / PUT and the local copy; throws on failure. */
@@ -262,6 +274,7 @@ export function RecipeEditor({
   photo,
   units,
   search,
+  fridge,
   lookup,
   onSave,
   onSaved,
@@ -318,7 +331,7 @@ export function RecipeEditor({
   }>({});
   const [sheet, setSheet] = useState<
     | { kind: 'picker' }
-    | { kind: 'manual'; name: string }
+    | { kind: 'manual'; name: string; fridgeItemId?: number }
     | { kind: 'photo'; file: File; n: number }
     | { kind: 'edit'; key: number }
     | { kind: 'step'; key: number }
@@ -379,6 +392,7 @@ export function RecipeEditor({
             pack: { ...row.pack, ...(row.amount && { amount: row.amount }) },
           }),
         ...(row.edible && { edible: row.edible }),
+        ...(row.base.fridgeItemId && { fridgeItemId: row.base.fridgeItemId }),
       }),
     ),
     // An empty step is dropped rather than an error: «+ Step» tapped and left blank.
@@ -611,6 +625,25 @@ export function RecipeEditor({
   ) => {
     setRows((rs) => [...rs, { ...rowOf(i, w.as(i.unit)), ...extra }]);
     setSheet(null);
+  };
+  // 100 g, or one piece; no kcal at home: the manual sheet with the name, the link kept.
+  const pickFridge = (f: FridgeItem) => {
+    if (!f.per100)
+      return setSheet({ kind: 'manual', name: f.name, fridgeItemId: f.id });
+    const grams = f.unit === 'pcs' ? (f.pieceG ?? 100) : 100;
+    const k = grams / 100;
+    addRow({
+      name: f.name,
+      grams,
+      unit: f.unit === 'ml' ? 'ml' : 'g',
+      kcal: f.per100.kcal * k,
+      proteinG: f.per100.proteinG * k,
+      fatG: f.per100.fatG * k,
+      carbsG: f.per100.carbsG * k,
+      source: f.source,
+      foodId: f.foodId,
+      fridgeItemId: f.id,
+    });
   };
   const editing =
     sheet?.kind === 'edit' ? rows.find((r) => r.key === sheet.key) : undefined;
@@ -1089,6 +1122,8 @@ export function RecipeEditor({
         <IngredientPickerSheet
           search={search}
           onPick={(d) => addRow({ ...d, source: 'history' })}
+          fridge={fridge}
+          onPickFridge={pickFridge}
           onManual={(q) => setSheet({ kind: 'manual', name: q })}
           photo={
             photo
@@ -1152,6 +1187,7 @@ export function RecipeEditor({
               {
                 ...d,
                 source: d.foodId ? 'food' : amount ? 'barcode' : 'manual',
+                fridgeItemId: sheet.fridgeItemId,
               },
               { barcode: d.barcode, pack, product, amount },
             )

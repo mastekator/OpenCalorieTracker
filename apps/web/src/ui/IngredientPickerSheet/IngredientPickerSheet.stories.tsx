@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn, within } from 'storybook/test';
 import type { HistoryDish } from '../../data/DataContext';
+import { FRIDGE } from '../../features/kitchen/fixtures';
 import { IngredientPickerSheet } from './IngredientPickerSheet';
 
 const HISTORY: HistoryDish[] = [
@@ -74,5 +75,23 @@ export const PhotoOffline: Story = {
 };
 export const PhotoOfflineDark: Story = {
   args: { photo: { online: false, onPick: fn() } },
+  globals: dark,
+};
+/** In the recipe editor with something at home: «From the fridge» first (OCT-830, OCT-791 A). */
+export const FromFridge: Story = {
+  args: { fridge: FRIDGE, onPickFridge: fn() },
+};
+export const FromFridgeDark: Story = {
+  args: { fridge: FRIDGE, onPickFridge: fn() },
+  globals: dark,
+};
+/** «car»: the fridge and the history both filtered. */
+export const FromFridgeFound: Story = {
+  args: { fridge: FRIDGE, onPickFridge: fn() },
+  play: type('car'),
+};
+export const FromFridgeFoundDark: Story = {
+  args: { fridge: FRIDGE, onPickFridge: fn() },
+  play: type('car'),
   globals: dark,
 };

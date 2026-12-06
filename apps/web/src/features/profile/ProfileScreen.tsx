@@ -15,6 +15,7 @@ import { useSession } from '../../app/SessionContext';
 import {
   useAiStatus,
   useDb,
+  useFridge,
   putWaterGoal,
   useProfile,
   useRecipes,
@@ -76,6 +77,9 @@ export function ProfileScreen() {
   const [agentDown, setAgentDown] = useState(false);
   const weighings = useWeighings();
   const recipes = useRecipes();
+  const homeCount = useFridge()?.filter(
+    (i) => !i.deletedAt && i.qty > 0,
+  ).length;
   const supplements = useSupplementList()?.filter((s) => s.stoppedOn === null);
   const [, navigate] = useLocation();
   const [weighIn, setWeighIn] = useState(false);
@@ -179,7 +183,13 @@ export function ProfileScreen() {
                 }}
                 icon={<ChefHat aria-hidden="true" />}
                 description={
-                  recipes && t('kitchen.row.sub', { count: recipes.length })
+                  recipes &&
+                  [
+                    t('kitchen.row.sub', { count: recipes.length }),
+                    homeCount && t('kitchen.row.items', { count: homeCount }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
                 }
               >
                 {t('kitchen.title')}
