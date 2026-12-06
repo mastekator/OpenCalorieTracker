@@ -1,0 +1,88 @@
+.micros__note,
+.micros__foot {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.micros__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.micros__v {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.micros__nodata {
+  color: var(--color-text-secondary);
+}
+
+/* A neutral bar: no «too low / too high» colour (OCT-786 §5). */
+.micros__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.micros__bar {
+  flex: 1;
+  height: var(--progress-height);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.micros__bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-border-strong);
+}
+
+.micros__pct {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.micros__big {
+  margin-bottom: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.micros__big > b {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+}
+
+.micros__big > small {
+  font-size: var(--text-subhead-size);
+  color: var(--color-text-secondary);
+}
+
+.micros__empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.micros__empty-title {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+  color: var(--color-text);
+}
+
+.micros__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}

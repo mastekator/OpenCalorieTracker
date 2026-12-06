@@ -6,8 +6,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
-import type { Meal, MeResponse, ProfileResponse } from '@oct/shared';
+import type {
+  AccountSettings,
+  Meal,
+  MeResponse,
+  ProfileResponse,
+} from '@oct/shared';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { SessionContext } from '../../app/SessionContext';
@@ -367,6 +373,66 @@ describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
     renderToday();
     expect(await screen.findByText('Left')).toBeTruthy();
     expect(ask()).toBeNull();
+  });
+});
+
+describe('TodayScreen micronutrients (OCT-818)', () => {
+  const withFiber = (clientId: string, fiberG: number): Meal => {
+    const m = meal(clientId, '2026-11-14', 9);
+    return {
+      ...m,
+      items: [
+        {
+          name: `Dish ${clientId}`,
+          kcal: 500,
+          grams: 250,
+          unit: 'g',
+          micros: { fiberG },
+        },
+      ] as Meal['items'],
+    };
+  };
+  async function seedModule(microsEnabled: boolean) {
+    const db = await openUserDb(USER.id);
+    await db.put(
+      'kv',
+      { units: 'metric', locale: 'en', microsEnabled } as AccountSettings,
+      'settings',
+    );
+    db.close();
+  }
+
+  it('module off: no line on Today', async () => {
+    serve(profile(2000));
+    await seedModule(false);
+    await seed(withFiber('a', 10));
+    renderToday();
+    expect(await screen.findByText('Dish a')).toBeTruthy();
+    expect(screen.queryByText('Fiber and micronutrients')).toBeNull();
+    expect(document.querySelector('.micros-line')).toBeNull();
+  });
+
+  it('counts the local meals: the line, the sheet, top sources and the meal', async () => {
+    // The sync page brings no meals: the total comes from the device's copy (ADR-0053 §5).
+    serve(profile(2000));
+    await seedModule(true);
+    await seed(withFiber('a', 10));
+    const location = renderToday();
+    const line = await screen.findByRole('button', {
+      name: /^Fiber and micronutrients/,
+    });
+    expect(line.textContent).toContain('Fiber 10 of 25\u00a0g · 40%');
+    fireEvent.click(line);
+    const sheet = await screen.findByRole('dialog', {
+      name: 'Micronutrients today',
+    });
+    expect(sheet.textContent).toContain('Too little data');
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: /^Fiber(?! and)/ }),
+    );
+    expect(await screen.findByText('Top sources')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Dish a/ }));
+    await waitFor(() => expect(location.history.at(-1)).toBe('/meal/a'));
   });
 });
 

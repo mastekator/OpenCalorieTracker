@@ -102,6 +102,7 @@ import { DEMO } from '../../demo/flag';
 import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
+import { useMicros } from '../micros/useMicros';
 import { RemainingCard } from './RemainingCard';
 import { useToday } from './useToday';
 import { useUndoDelete } from './undoDelete';
@@ -152,6 +153,8 @@ type ViewProps = {
   onQuick?: () => void;
   /** «What to eat?» in the day total (ADR-0054 §3). */
   ideas?: ComponentProps<typeof RemainingCard>['ideas'];
+  /** Micronutrients module on: the line in the day total (OCT-786 B). */
+  micros?: ReactNode;
 };
 
 const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
@@ -178,6 +181,7 @@ export function TodayView({
   onCopyDay,
   onQuick,
   ideas,
+  micros,
 }: ViewProps) {
   const { t, locale } = useT();
   const desktop = useDesktop();
@@ -224,6 +228,7 @@ export function TodayView({
           remaining={norm && remainingOf(norm, eaten)}
           weekRemainingKcal={norm ? weekRemainingKcal : undefined}
           ideas={ideas}
+          micros={micros}
         />
         {offer}
         {!desktop && water}
@@ -376,6 +381,9 @@ export function TodayScreen() {
     norm,
     meals && drinks && sumDay([...meals, ...drinks]),
   );
+  const micros = useMicros(today, meals, true, (meal) =>
+    navigate(mealPath(meal.clientId)),
+  );
 
   // Through the outbox, so it works offline; no AI (ADR-0044 §1).
   const saveQuick = ({ item, mealType, day }: QuickEntry) => {
@@ -417,6 +425,7 @@ export function TodayScreen() {
         onQuick={() => setQuick(true)}
         drinks={drinks}
         ideas={ideas.card}
+        micros={micros.line}
         norm={norm}
         weekRemainingKcal={weekRemainingKcal}
         highlight={highlight}
@@ -503,6 +512,7 @@ export function TodayScreen() {
       )}
       {editDrink.sheet}
       {ideas.sheet}
+      {micros.sheet}
     </>
   );
 }

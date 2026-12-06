@@ -23,6 +23,7 @@ import { useCapture } from '../meals/CaptureContext';
 import { diaryDay, localToday } from './day';
 import { CopyDay } from '../meals/CopyDay';
 import { DiaryDay } from './DiaryDay';
+import { useMicros } from '../micros/useMicros';
 import { mealPath, type TodayState } from './TodayScreen';
 import { useUndoDelete } from './undoDelete';
 
@@ -61,6 +62,9 @@ function Diary({ date, today }: { date: string; today: string }) {
     settings?.supplementsEnabled && supp?.progress.items.size ? supp : null;
   const [copyDay, setCopyDay] = useState(false);
   const shown = meals?.filter((m) => !hidden.has(m.clientId));
+  const micros = useMicros(date, shown, date === today, (meal) =>
+    navigate(mealPath(meal.clientId)),
+  );
   // As on Today: read once, so a reload doesn't flash again.
   const [highlight] = useState(
     () => (history.state as TodayState | null)?.saved,
@@ -83,6 +87,7 @@ function Diary({ date, today }: { date: string; today: string }) {
         // The norm waits with the meals, so the total doesn't jump from «eaten» to «left».
         meals={norm === undefined || drinks === undefined ? undefined : shown}
         onCopyDay={() => setCopyDay(true)}
+        micros={micros.line}
         drinks={drinks}
         norm={norm ?? null}
         onDate={(next) => navigate(`/diary/${next}`, { replace: true })}
@@ -130,6 +135,7 @@ function Diary({ date, today }: { date: string; today: string }) {
         />
       )}
       {editDrink.sheet}
+      {micros.sheet}
       {suppDay && (
         <PastDaySupplementsSheet
           day={date}

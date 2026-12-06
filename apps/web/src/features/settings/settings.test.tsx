@@ -424,6 +424,42 @@ describe('Vitamins and supplements switch (ADR-0025 §3)', () => {
   });
 });
 
+describe('Fiber and micronutrients switch (ADR-0053 §4)', () => {
+  it('is off by default, unavailable offline', async () => {
+    offlineNow();
+    await seed(synced);
+    await wrap(screenOf(), true);
+    const sw = await screen.findByRole('switch', {
+      name: 'Fiber and micronutrients',
+    });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect((sw as HTMLButtonElement).disabled).toBe(true);
+    expect(descriptionOf(sw)).toMatch(/^Daily total from database foods/);
+  });
+
+  it('online, turning it on sends the setting', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    serve({});
+    await seed(synced);
+    await wrap(screenOf(), true);
+    const sw = await screen.findByRole('switch', {
+      name: 'Fiber and micronutrients',
+    });
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.find(
+            ([url, init]) =>
+              url === '/api/account/settings' && init?.method === 'PATCH',
+          )?.[1]?.body,
+      ).toMatch(/^\{"microsEnabled":true,/),
+    );
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
 describe('Streaks and awards switch (ADR-0032 §5)', () => {
   it('on by default, turning it off works offline and goes to the queue', async () => {
     offlineNow();
