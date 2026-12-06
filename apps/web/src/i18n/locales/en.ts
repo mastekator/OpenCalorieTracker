@@ -3407,6 +3407,7 @@ export const en = {
       sub: 'AI picks out several items from one photo',
       note: 'Check the amounts — defaults come from the pack or an AI estimate. Tap an item to skip it.',
       merge: 'At home {a} → {b}',
+      home: 'At home {a}',
       skipped: 'not adding — tap to bring it back',
       error_body:
         'The AI didn’t answer or the answer made no sense. Nothing in the fridge changed.',

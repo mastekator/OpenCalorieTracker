@@ -196,6 +196,20 @@ export const FridgeReviewDesktop: Story = {
   ...fridgeReview,
   globals: desktop,
 };
+/** OCT-849: the eggs' count isn't recognized — «At home 6 pcs» until it is typed in. */
+const fridgePiecesEmpty: Story = {
+  ...fridgeReview,
+  beforeEach: answer(async () =>
+    Response.json({
+      items: ITEMS.map((i) => ({ ...i, pieces: undefined })),
+    }),
+  ),
+};
+export const FridgePiecesEmpty: Story = fridgePiecesEmpty;
+export const FridgePiecesEmptyDark: Story = {
+  ...fridgePiecesEmpty,
+  globals: dark,
+};
 export const FridgeFailed: Story = {
   ...fridgeReview,
   beforeEach: answer(async () =>

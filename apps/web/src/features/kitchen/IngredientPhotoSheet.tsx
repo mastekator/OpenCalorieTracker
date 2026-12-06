@@ -294,7 +294,7 @@ export function IngredientPhotoSheet({
           }),
         );
 
-  /** «At home 1 000 → 1 930 ml»: the row adds up with an item already in the fridge. */
+  /** «At home 1 000 → 1 930 ml» (or «At home 1 000 ml» while empty): the row adds up with an item already in the fridge. */
   const mergeNote = (r: ReviewRow) => {
     const m = !r.skip && matchOf(r);
     if (!m) return undefined;
@@ -304,10 +304,13 @@ export function IngredientPhotoSheet({
       : g === null
         ? null
         : photoAdd({ grams: g }, m);
-    if (add === null) return undefined;
+    const unit = t(`fridge.unit.${m.item.unit}`);
+    // «At home 6 pcs» until the amount is typed in.
+    if (add === null)
+      return t('fridge.photo.home', { a: `${num(m.item.qty)}\u00a0${unit}` });
     return t('fridge.photo.merge', {
       a: num(m.item.qty),
-      b: `${num(round1(m.item.qty + add))}\u00a0${t(`fridge.unit.${m.item.unit}`)}`,
+      b: `${num(round1(m.item.qty + add))}\u00a0${unit}`,
     });
   };
 
