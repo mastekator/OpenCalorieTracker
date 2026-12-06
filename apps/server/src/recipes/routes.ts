@@ -72,8 +72,14 @@ export function recipeRoutes({ config, db }: AppDeps) {
     );
     const ingredient = db.prepare(
       `INSERT INTO recipe_ingredients (recipe_id, position, name, grams, unit, kcal, protein_g,
-         fat_g, carbs_g, source, food_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_g, carbs_g, source, food_id, fridge_item_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    // Only one's own live item is linked; anything else is dropped without an error (ADR-0055 §3).
+    const liveItem = db
+      .prepare(
+        'SELECT id FROM fridge_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+      )
+      .pluck();
     const remember = rememberer(db);
     const now = Date.now();
     input.ingredients.forEach((i, pos) => {
@@ -89,6 +95,10 @@ export function recipeRoutes({ config, db }: AppDeps) {
         i.carbsG,
         i.source,
         i.foodId ?? null,
+        i.fridgeItemId == null
+          ? null
+          : ((liveItem.get(i.fridgeItemId, userId) as number | undefined) ??
+              null),
       );
       remember(userId, i, now);
     });
