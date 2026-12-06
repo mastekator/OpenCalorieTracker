@@ -7,6 +7,7 @@ import {
   packageRecognitionSchema,
   photoBarcodesSchema,
   type AiQuestion,
+  type AnsweredBy,
   type MergedDish,
   type PhotoBarcodesResponse,
 } from '@oct/shared';
@@ -39,6 +40,8 @@ export type MealEditState =
       questions?: AiQuestion[];
       /** The photo's codes as looked up: the label and Open Food Facts hints (OCT-313 2.4, 2.5). */
       codes?: PhotoBarcodesResponse['codes'];
+      /** Who answered (ADR-0052 §5): the edit screen names a fallback model. */
+      answeredBy?: AnsweredBy;
     }
   | {
       /** `demo`: the user's own photo in the demo, which recognizes only its samples. */
@@ -192,6 +195,7 @@ export function RecognitionScreen({
             dishes,
             questions: recognized.questions,
             codes: found ?? [],
+            answeredBy: recognized.answeredBy,
           });
         else setState('empty'); // E-7.1
       } catch (err) {

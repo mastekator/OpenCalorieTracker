@@ -108,6 +108,29 @@ async function setup(
 }
 
 describe('MealEditScreen', () => {
+  it('a fresh recognition by the fallback names its model (ADR-0052 §5)', async () => {
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            dishes={[buckwheat]}
+            answeredBy={{
+              provider: 'openai',
+              model: 'gpt-4o-mini',
+              source: 'server_fallback',
+            }}
+            units="metric"
+            onSave={async () => {}}
+            onClose={() => {}}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText('Recognized by the fallback model: gpt-4o-mini'),
+    ).toBeTruthy();
+  });
+
   it('recalculates the total live and drops the confidence badge after a weight edit', async () => {
     const { input } = await setup();
     expect(screen.getByText('approx.')).toBeTruthy();

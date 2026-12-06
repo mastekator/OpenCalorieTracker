@@ -375,6 +375,43 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     expect(screen.queryByText('Your key')).toBeNull();
   });
 
+  it('the server backup switch: PATCH serverFallback, the note follows (ADR-0052 §2)', async () => {
+    serve(CONSENTS, 204, ({ method, body }) =>
+      method === 'PATCH' ? [{ ...SAVED, ...(body as object) }] : [SAVED],
+    );
+    wrap();
+    const label = 'If my AI is down, use the server’s AI';
+    const toggle = await screen.findByRole('switch', { name: label });
+    expect(toggle.ariaChecked).toBe('true');
+    expect(
+      screen.getByText(/goes once to the server’s AI \(Google Gemini\)/),
+    ).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/Off: if your provider fails/)).toBeTruthy();
+    expect(ownCalls.at(-1)).toMatchObject({
+      method: 'PATCH',
+      body: { serverFallback: false },
+    });
+    expect(screen.getByRole('switch', { name: label }).ariaChecked).toBe(
+      'false',
+    );
+  });
+
+  it('the fallback consent row is labeled as the fallback', async () => {
+    serve({
+      ...CONSENTS,
+      fallback: {
+        ...CONSENTS.server!,
+        providerKey: OWN,
+        provider: 'openai-compatible',
+      },
+    });
+    wrap();
+    expect(
+      await screen.findByText(/Fallback, through the server · since/),
+    ).toBeTruthy();
+  });
+
   it('a saved key: «Through the server» still names the server AI', async () => {
     serve(CONSENTS, 204, () => [SAVED]);
     wrap();

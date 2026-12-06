@@ -51,3 +51,15 @@ export const SeveralDark: Story = { ...Several, ...dark };
 /** 1.12: nothing allowed yet. */
 export const Empty: Story = { args: { consents: [], server } };
 export const EmptyDark: Story = { ...Empty, ...dark };
+
+/** ADR-0052 §7: the server's fallback model is labeled as such. */
+export const Fallback: Story = {
+  args: {
+    consents: [
+      { providerKey: 'google', grantedAt: Date.now() - 20 * DAY },
+      { providerKey: 'openai', grantedAt: Date.now() - DAY },
+    ],
+    fallback: { ...server, providerKey: 'openai', provider: 'openai' },
+  },
+};
+export const FallbackDark: Story = { ...Fallback, ...dark };

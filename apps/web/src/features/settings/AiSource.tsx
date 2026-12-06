@@ -27,6 +27,7 @@ import { consentName } from '../../ui/ConsentsList/ConsentsList';
 import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { StatusLine } from '../../ui/ProviderStatus/ProviderStatus';
+import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { codeOf, draftBody, draftOf, useModels } from './aiDraft';
 
@@ -243,6 +244,21 @@ export function AiSource({ userId, server, onChanged }: Props) {
       onChanged();
     });
 
+  // The switch alone (PATCH): no model check, so no check throttle either.
+  async function setBackup(serverFallback: boolean) {
+    try {
+      show(
+        await api(OWN_AI_PATH, ownAiSchema, {
+          method: 'PATCH',
+          body: { serverFallback },
+        }),
+      );
+    } catch (err) {
+      return fail(err);
+    }
+    onChanged();
+  }
+
   async function remove() {
     setConfirmDelete(false);
     try {
@@ -394,6 +410,34 @@ export function AiSource({ userId, server, onChanged }: Props) {
                 onClick={requireOnline('ai', () => setConfirmDelete(true))}
               >
                 {t('ai_settings.key_delete')}
+              </ListRow>
+            </List>
+          )}
+          {own && (
+            <List
+              footer={
+                !server
+                  ? t('ai_settings.server_backup_none')
+                  : own.serverFallback
+                    ? t('ai_settings.server_backup_on', {
+                        provider: consentName(server.providerKey),
+                      })
+                    : t('ai_settings.server_backup_off')
+              }
+            >
+              <ListRow
+                value={
+                  <Switch
+                    checked={!!server && own.serverFallback}
+                    disabled={!server}
+                    onChange={(on) =>
+                      requireOnline('ai', () => void setBackup(on))()
+                    }
+                    label={t('ai_settings.server_backup')}
+                  />
+                }
+              >
+                {t('ai_settings.server_backup')}
               </ListRow>
             </List>
           )}

@@ -11,7 +11,13 @@ import { z } from 'zod';
 import { AI_PROVIDERS, type AiConsentRequired } from '@oct/shared';
 import { api, ApiError } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
-import { addConsent, refreshConsents } from '../../data/aiConsents';
+import {
+  addConsent,
+  fallbackToAsk,
+  readConsents,
+  refreshConsents,
+  type FallbackModel,
+} from '../../data/aiConsents';
 import { readDeviceAi } from '../../data/deviceAi';
 import {
   ConsentSheet,
@@ -43,8 +49,25 @@ const consentDetails = (err: ApiError) => {
 type Ask = {
   details: AiConsentRequired;
   what: ConsentWhat;
+  /** Asked about along with the main model: «Allow» stores both. */
+  fallback?: FallbackModel | null;
+  /** The main model's name: the sheet asks about the fallback alone (`details`). */
+  fallbackOnly?: string;
   answer: (allowed: boolean) => void;
 };
+
+/** «Not now» on the fallback sheet (ADR-0052 §7): kept until the page reloads, never stored. */
+let fallbackDeclined = false;
+export const resetFallbackDeclined = () => {
+  fallbackDeclined = false;
+};
+
+const asDetails = (m: FallbackModel): AiConsentRequired => ({
+  providerKey: m.providerKey,
+  provider: m.provider,
+  host: m.host ?? undefined,
+  aiSource: 'server',
+});
 
 /** One sheet for the whole app: calls that hit the 403 together wait for the same answer. */
 export function AiConsentProvider({ children }: { children: ReactNode }) {
@@ -52,6 +75,7 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<Promise<boolean> | null>(null);
+  const fallbackPending = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     if (userId && navigator.onLine)
@@ -62,6 +86,25 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
     async (what, call) => {
       // AI off on this device (ADR-0031 §6): nothing leaves it, every screen reads it as «no AI».
       if (!readDeviceAi(userId)) throw new ApiError(409, 'ai_not_configured');
+      const copy = userId ? readConsents(userId) : null;
+      const fb = fallbackToAsk(copy, true);
+      if (fb && fb.provider in AI_PROVIDERS && !fallbackDeclined) {
+        const main = copy!.server!;
+        fallbackPending.current ??= new Promise<boolean>((resolve) =>
+          setAsk({
+            details: asDetails(fb),
+            what,
+            fallbackOnly:
+              AI_PROVIDERS[main.provider].name ?? main.host ?? main.providerKey,
+            answer: resolve,
+          }),
+        ).finally(() => {
+          fallbackPending.current = null;
+          setAsk(null);
+        });
+        // Either answer goes on with the action: «Not now» keeps it on the main model only.
+        if (!(await fallbackPending.current)) fallbackDeclined = true;
+      }
       try {
         return await call();
       } catch (err) {
@@ -71,6 +114,10 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
           setAsk({
             details,
             what,
+            fallback:
+              details.providerKey === copy?.server?.providerKey
+                ? fallbackToAsk(copy, false)
+                : null,
             answer: resolve,
           }),
         ).finally(() => {
@@ -85,21 +132,27 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
     [userId],
   );
 
-  async function allow({ details, answer }: Ask) {
+  const post = async (providerKey: string) => {
+    await api('/api/ai/consents', z.unknown(), {
+      method: 'POST',
+      body: { providerKey },
+    });
+    if (userId) addConsent(userId, providerKey);
+  };
+
+  async function allow({ details, fallback, answer }: Ask) {
     setBusy(true);
     try {
-      await api('/api/ai/consents', z.unknown(), {
-        method: 'POST',
-        body: { providerKey: details.providerKey },
-      });
-      if (userId) addConsent(userId, details.providerKey);
-      answer(true);
+      await post(details.providerKey);
     } catch {
       // Not stored: the action ends as after «Not now» rather than asking again.
-      answer(false);
-    } finally {
       setBusy(false);
+      return answer(false);
     }
+    // The fallback's consent is a bonus: failing it neither stops the action nor alarms.
+    if (fallback) await post(fallback.providerKey).catch(() => {});
+    setBusy(false);
+    answer(true);
   }
 
   return (
@@ -110,6 +163,8 @@ export function AiConsentProvider({ children }: { children: ReactNode }) {
           open
           details={ask.details}
           what={ask.what}
+          fallback={ask.fallback}
+          fallbackOnly={ask.fallbackOnly}
           busy={busy}
           onAllow={() => void allow(ask)}
           onClose={() => ask.answer(false)}
