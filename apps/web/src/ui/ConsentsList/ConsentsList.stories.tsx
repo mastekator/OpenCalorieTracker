@@ -63,3 +63,21 @@ export const Fallback: Story = {
   },
 };
 export const FallbackDark: Story = { ...Fallback, ...dark };
+
+/** OCT-844: behind an own key with «If my AI is down» on, the server's AI is the backup. */
+export const OwnKeyServerBackup: Story = {
+  args: {
+    consents: [
+      { providerKey: 'openai', grantedAt: Date.now() - 20 * DAY },
+      { providerKey: 'google', grantedAt: Date.now() - DAY },
+    ],
+    server: {
+      ...server,
+      providerKey: 'openai',
+      provider: 'openai',
+      source: 'own_key',
+    },
+    fallback: server,
+  },
+};
+export const OwnKeyServerBackupDark: Story = { ...OwnKeyServerBackup, ...dark };

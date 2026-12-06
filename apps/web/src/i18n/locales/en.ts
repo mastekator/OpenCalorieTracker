@@ -1765,6 +1765,7 @@ export const en = {
     revoke: 'Revoke',
     via_server: 'Through the server · since\u00a0{date}',
     consent_fallback: 'Fallback, through the server · since\u00a0{date}',
+    consent_server_backup: 'Server AI when yours is down · since\u00a0{date}',
     server_backup: 'If my AI is down, use the server’s AI',
     server_backup_on:
       'If your provider hits a limit or fails, the request goes once to the server’s AI ({provider}), paid by the server. If your key is wrong, we show the error so you can fix it.',

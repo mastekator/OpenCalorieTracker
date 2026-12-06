@@ -176,6 +176,7 @@ it('asks no consent for a model in the local network (AC-C.6)', async () => {
     provider: 'openai-compatible',
     host: 'ollama:11434',
     local: true,
+    source: 'server',
   });
 });
 
@@ -190,6 +191,7 @@ describe('/api/ai/consents', () => {
         provider: 'openai-compatible',
         host: 'llm.example.com',
         local: false,
+        source: 'server',
       },
     });
     await t.call('POST', '/ai/consents', { providerKey: KEY });
