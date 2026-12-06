@@ -851,6 +851,7 @@ async function diaryDishes(db: Db): Promise<HistoryDish[]> {
           carbsG,
           eatenAt: m.eatenAt,
           ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
+          ...(i.micros && { micros: i.micros }),
         },
       ];
     }),

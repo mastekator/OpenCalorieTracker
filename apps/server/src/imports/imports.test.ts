@@ -639,13 +639,14 @@ describe('POST /api/imports/:id/commit', () => {
     expect(await (await t.call('GET', '/imports')).json()).toEqual([]);
   });
 
-  it('keeps the food database link through export and import (ADR-0042 §5)', async () => {
+  it('keeps the food database link and micros through export and import (ADR-0042 §5, ADR-0053 §2)', async () => {
     const t = await setup();
     const m = meal('2026-01-10', '2026-01-10T09:00:00.000Z', 100);
     m.items[0] = {
       ...m.items[0]!,
       source: 'food',
       foodId: 'usda:171688',
+      micros: { fiberG: 2, vitCMg: 10 },
     } as never;
     expect((await t.call('POST', '/meals', m)).status).toBe(201);
     const file = await (await t.call('GET', '/export?format=json')).text();
@@ -657,12 +658,15 @@ describe('POST /api/imports/:id/commit', () => {
     expect(
       t.db
         .prepare(
-          `SELECT i.food_id FROM meals m JOIN meal_items i ON i.meal_id = m.id
+          `SELECT i.food_id AS foodId, i.micros FROM meals m JOIN meal_items i ON i.meal_id = m.id
            WHERE m.user_id = ? ORDER BY i.position`,
         )
-        .pluck()
         .all(userIdOf(t, 'b@example.com')),
-    ).toEqual(['usda:171688', null]);
+    ).toEqual([
+      { foodId: 'usda:171688', micros: '{"fiberG":2,"vitCMg":10}' },
+      // A dish without micros, as in an older file, stays without them.
+      { foodId: null, micros: null },
+    ]);
   });
 
   it('restores a quick dish as quick through JSON and CSV export (ADR-0044 §1)', async () => {

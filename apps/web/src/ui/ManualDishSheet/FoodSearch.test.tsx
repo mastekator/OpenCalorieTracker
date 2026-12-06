@@ -214,6 +214,37 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     );
   });
 
+  it('«Earlier» carries micros scaled to the weight; typed calories drop them (ADR-0053 §2)', async () => {
+    const { onAdd, search } = await setup({
+      history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4 } }],
+    });
+    const pick = async () => {
+      search('buck');
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+      );
+      fireEvent.change(screen.getByLabelText(/^Weight/), {
+        target: { value: '100' },
+      });
+    };
+    await pick();
+    add();
+    expect(onAdd.mock.calls[0]![0].micros).toEqual({ fiberG: 2 });
+    cleanup();
+    const again = await setup({
+      history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4 } }],
+    });
+    again.search('buck');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+    );
+    fireEvent.change(screen.getByLabelText(/^Calories ·/), {
+      target: { value: '120' },
+    });
+    add();
+    expect(again.onAdd.mock.calls[0]![0]).not.toHaveProperty('micros');
+  });
+
   it('a network error reads as offline; a server error gets the general note', async () => {
     const { search } = await setup({
       foods: async (q) => {

@@ -220,10 +220,8 @@ export const itemOf = (row: Row): MealItemInput => {
     const { name, kcal, proteinG, fatG, carbsG } = row.original;
     return { source: 'quick', name, kcal, proteinG, fatG, carbsG };
   }
-  const { name, kcal, proteinG, fatG, carbsG, grams, confidence } = scaleItem(
-    row.original,
-    row.shown,
-  );
+  const { name, kcal, proteinG, fatG, carbsG, grams, confidence, micros } =
+    scaleItem(row.original, row.shown);
   return {
     name,
     grams,
@@ -244,6 +242,7 @@ export const itemOf = (row: Row): MealItemInput => {
       row.original.aiGrams !== undefined && { aiGrams: row.original.aiGrams }),
     ...(row.source === 'ai' &&
       row.original.mayContain && { mayContain: row.original.mayContain }),
+    ...(micros && { micros }),
     ...(row.original.barcode && { barcode: row.original.barcode }),
     // Remembered for the code by the server, and on this device by the outbox (ADR-0037 §2).
     ...(row.original.barcode &&
