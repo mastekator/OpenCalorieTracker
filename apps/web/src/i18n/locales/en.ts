@@ -2286,6 +2286,8 @@ export const en = {
     left_after: 'Left after',
     log: 'Log',
     log_label: 'Log: {name}',
+    to_recipes: 'To recipes',
+    to_recipes_label: 'To recipes: {name}',
     ai: 'AI ideas',
     ai_taste: 'AI ideas · new dishes you’d like',
     thinking: 'Coming up with 3 ideas…',

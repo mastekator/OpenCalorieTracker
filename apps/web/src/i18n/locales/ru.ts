@@ -2421,6 +2421,8 @@ const ru: DeepPartial<typeof en> = {
     left_after: 'Останется',
     log: 'Записать',
     log_label: 'Записать: {name}',
+    to_recipes: 'В рецепты',
+    to_recipes_label: 'В рецепты: {name}',
     ai: 'Идеи ИИ',
     ai_taste: 'Идеи ИИ · новые блюда в вашем вкусе',
     thinking: 'Придумываем 3 идеи…',

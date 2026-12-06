@@ -2,6 +2,7 @@ import type { IdeaRemaining, MealIdea } from '@oct/shared';
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
+import { Button } from '../../ui/Button/Button';
 import './IdeaCard.css';
 
 export const MACROS = [
@@ -48,12 +49,18 @@ export function IdeaCard({
   idea,
   kcalOnly,
   dim,
+  onLog,
+  onRecipe,
 }: {
   idea: MealIdea;
   /** The norm is kcal only: no P/F/C, no «Most protein» (E-3). */
   kcalOnly: boolean;
   /** The form changed since: the idea is outdated until «Update ideas». */
   dim?: boolean;
+  /** «Log»: a meal draft of the idea (ADR-0054 §4). */
+  onLog: () => void;
+  /** «To recipes»: a recipe draft of the idea. */
+  onRecipe: () => void;
 }) {
   const { t, num } = useT();
   const r = (n: number) => num(Math.round(n));
@@ -83,6 +90,24 @@ export function IdeaCard({
         ))}
       </ul>
       <p className="idea__how">{idea.steps.join(' ')}</p>
+      <div className="idea__act">
+        <Button
+          variant="tonal"
+          small
+          aria-label={t('ideas.log_label', { name: idea.name })}
+          onClick={onLog}
+        >
+          {t('ideas.log')}
+        </Button>
+        <Button
+          variant="plain"
+          small
+          aria-label={t('ideas.to_recipes_label', { name: idea.name })}
+          onClick={onRecipe}
+        >
+          {t('ideas.to_recipes')}
+        </Button>
+      </div>
     </article>
   );
 }
