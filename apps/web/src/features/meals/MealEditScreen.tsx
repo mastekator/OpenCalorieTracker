@@ -763,6 +763,8 @@ export function MealEditScreen({
                     ...r.original,
                     ...(replaced.dish && {
                       ...replaced.dish,
+                      // A product without micros must not keep the old dish's.
+                      micros: replaced.dish.micros,
                       check: undefined,
                     }),
                     name,

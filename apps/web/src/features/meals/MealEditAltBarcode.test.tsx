@@ -98,6 +98,20 @@ const saved = async (onSave: ReturnType<typeof render>['onSave']) => {
 };
 
 describe('Another barcode in the «Dish» sheet (OCT-383)', () => {
+  it('OCT-854: a product without micros does not keep the old dish’s', async () => {
+    const { onSave } = render({ ...tea, micros: { fiberG: 2 } });
+    await openSheet('Iced lemon tea');
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Replace with Pocari Ion Water 500ml, barcode ${I}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    const item = await saved(onSave);
+    expect(item).toMatchObject({ name: 'Pocari Ion Water 500ml' });
+    expect(item).not.toHaveProperty('micros');
+  });
+
   it('«Replace» with a product makes the dish that product, code I; the hint and «check» go (AC-3, AC-5)', async () => {
     const { onSave } = render(tea);
     await screen.findByRole('button', { name: 'Edit Iced lemon tea' });

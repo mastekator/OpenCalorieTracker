@@ -1932,7 +1932,7 @@ describe('MealEditScreen: the food database in manual entry (OCT-601)', () => {
 });
 
 describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
-  async function open(history: HistoryDish[] = []) {
+  async function open(history: HistoryDish[] = [], microsEnabled = false) {
     const onSave = vi.fn(async (input: MealInput) => void input);
     await renderLoaded(
       <I18nProvider>
@@ -1949,6 +1949,7 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
             recipes={[PILAF]}
             ready={[{ dish: PILAF_READY, leftG: 2100 }]}
             onSaveReady={async () => {}}
+            microsEnabled={microsEnabled}
           />
         </ToastProvider>
       </I18nProvider>,
@@ -1983,6 +1984,35 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const [item] = await save();
     expect(item).toMatchObject({ name: 'Homemade pilaf', readyDishId: 7 });
+  });
+
+  it('OCT-854: the untouched prefilled fiber keeps the exact value from «Earlier»', async () => {
+    const { save } = await open(
+      [
+        {
+          name: 'Lentil soup',
+          grams: 300,
+          kcal: 240,
+          proteinG: 15,
+          fatG: 6,
+          carbsG: 30,
+          micros: { fiberG: 5 },
+          eatenAt: '2026-11-14T12:00:00.000Z',
+        } as HistoryDish,
+      ],
+      true,
+    );
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'lentil' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Lentil soup/ }));
+    // 5 g in 300 g shows as 1.7 per 100 g; 1.7 × 3 would be 5.1.
+    expect((screen.getByLabelText(/^Fiber/) as HTMLInputElement).value).toBe(
+      '1.7',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ micros: { fiberG: expect.closeTo(5) } });
   });
 
   it('«Earlier» repeats a dish without the cooked link (AC-12)', async () => {
@@ -2203,6 +2233,37 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     open('Oatmeal');
     expect(within(sheet()).queryByText('AI estimate')).toBeNull();
     expect(within(sheet()).queryByText(/How it was counted/)).toBeNull();
+  });
+
+  it('OCT-854: a dish from «Earlier» brings its micros, scaled to the weight', async () => {
+    const { save } = await setup({
+      history: async () => [
+        {
+          name: 'Lentil soup',
+          grams: 300,
+          kcal: 240,
+          proteinG: 15,
+          fatG: 6,
+          carbsG: 30,
+          micros: { fiberG: 6 },
+          eatenAt: '2026-11-14T12:00:00.000Z',
+        } as HistoryDish,
+      ],
+    });
+    open('Oatmeal');
+    find();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'lentil' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Lentil soup/ }));
+    done();
+    const [item] = await save();
+    expect(item).toMatchObject({
+      name: 'Lentil soup',
+      grams: 200,
+      kcal: 160,
+      micros: { fiberG: 4 },
+    });
   });
 
   it('a recipe from «Earlier» makes a recipe dish with its recipeId', async () => {
