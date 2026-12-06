@@ -10,6 +10,7 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { parseMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
 import { readRecipe } from './read.js';
 
@@ -21,6 +22,7 @@ interface Row {
   protein_100: number;
   fat_100: number;
   carbs_100: number;
+  micros_100: string | null;
   serving_g: number | null;
   initial_g: number;
   adjust_g: number;
@@ -28,23 +30,27 @@ interface Row {
   discarded_at: number | null;
 }
 
-const toDish = (r: Row): ReadyDish => ({
-  id: r.id,
-  recipeId: r.recipe_id,
-  name: r.name,
-  per100: {
-    kcal: r.kcal_100,
-    proteinG: r.protein_100,
-    fatG: r.fat_100,
-    carbsG: r.carbs_100,
-  },
-  servingG: r.serving_g,
-  initialG: r.initial_g,
-  adjustG: r.adjust_g,
-  cookedAt: new Date(r.cooked_at).toISOString(),
-  discardedAt:
-    r.discarded_at === null ? null : new Date(r.discarded_at).toISOString(),
-});
+const toDish = (r: Row): ReadyDish => {
+  const micros = parseMicros(r.micros_100);
+  return {
+    id: r.id,
+    recipeId: r.recipe_id,
+    name: r.name,
+    per100: {
+      kcal: r.kcal_100,
+      proteinG: r.protein_100,
+      fatG: r.fat_100,
+      carbsG: r.carbs_100,
+      ...(micros && { micros }),
+    },
+    servingG: r.serving_g,
+    initialG: r.initial_g,
+    adjustG: r.adjust_g,
+    cookedAt: new Date(r.cooked_at).toISOString(),
+    discardedAt:
+      r.discarded_at === null ? null : new Date(r.discarded_at).toISOString(),
+  };
+};
 
 const readReadyDish = (db: Database, id: number) =>
   toDish(db.prepare('SELECT * FROM ready_dishes WHERE id = ?').get(id) as Row);
@@ -88,8 +94,8 @@ export function readyDishRoutes({ db }: AppDeps) {
           return db
             .prepare(
               `INSERT INTO ready_dishes (user_id, recipe_id, name, kcal_100, protein_100, fat_100,
-                 carbs_100, serving_g, initial_g, cooked_at, rev)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                 carbs_100, micros_100, serving_g, initial_g, cooked_at, rev)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
             )
             .pluck()
             .get(
@@ -100,6 +106,10 @@ export function readyDishRoutes({ db }: AppDeps) {
               n.proteinG,
               n.fatG,
               n.carbsG,
+              // An empty object stores as null, so no `micros: {}` comes back.
+              n.micros && Object.keys(n.micros).length
+                ? JSON.stringify(n.micros)
+                : null,
               servingG,
               cookedG,
               Date.now(),

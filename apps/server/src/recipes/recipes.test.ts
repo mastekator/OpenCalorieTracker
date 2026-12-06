@@ -869,6 +869,41 @@ describe('ready dishes (ADR-0047)', () => {
     expect(kept).toEqual({ ...dish, recipeId: null });
   });
 
+  it('keeps micros per 100 g when every ingredient has the key (ADR-0053)', async () => {
+    const t = await setup();
+    const base = input();
+    const recipe = (
+      await t.call(
+        'POST',
+        '/recipes',
+        input({
+          ingredients: base.ingredients.map((i, n) => ({
+            ...i,
+            micros: { fiberG: n + 1 },
+          })),
+        }),
+      )
+    ).body as Recipe;
+    const dish = (await cook(t, recipe.id)).body as ReadyDish;
+    expect(dish.per100.micros!.fiberG).toBeGreaterThan(0);
+    expect(dish.per100).toEqual(per100(recipe));
+    expect((await t.sync(0)).readyDishes![0]!.per100.micros).toEqual(
+      dish.per100.micros,
+    );
+
+    const plain = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const none = (await cook(t, plain.id)).body as ReadyDish;
+    expect(none.per100).not.toHaveProperty('micros');
+    // A broken snapshot reads as unknown.
+    t.db
+      .prepare('UPDATE ready_dishes SET micros_100 = ? WHERE id = ?')
+      .run('{"fiberG":-1}', dish.id);
+    const broken = (await t.sync(0)).readyDishes!.find(
+      (d) => d.id === dish.id,
+    )!;
+    expect(broken.per100).not.toHaveProperty('micros');
+  });
+
   it('takes the serving weight of a recipe given per 100 g', async () => {
     const t = await setup();
     const recipe = (await t.call('POST', '/recipes', typedInput()))

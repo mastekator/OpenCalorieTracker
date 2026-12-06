@@ -260,6 +260,22 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
     });
   });
 
+  it('scales the snapshot micros by grams', async () => {
+    const fibrous = {
+      ...dish,
+      per100: { ...dish.per100, micros: { fiberG: 2 } },
+    };
+    const { onAdd } = open({ ready: { dish: fibrous, leftG: 2100 } });
+    await screen.findByText(/from cooked · /);
+    expect(add(onAdd).micros).toEqual({ fiberG: 7 }); // 350 g × 2 / 100
+  });
+
+  it('adds no micros from a batch cooked before they were kept', async () => {
+    const { onAdd } = open({ ready: { dish, leftG: 2100 } });
+    await screen.findByText(/from cooked · /);
+    expect(add(onAdd)).not.toHaveProperty('micros');
+  });
+
   it('without servings: the last portion, else 100 g; gram chips', async () => {
     const plain = { ...dish, servingG: null };
     open({ ready: { dish: plain, leftG: 800, lastG: 250 } });
