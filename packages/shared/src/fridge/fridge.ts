@@ -7,6 +7,7 @@ import {
   nameKey,
 } from '../meals.js';
 import type { Recipe } from '../recipes/recipes.js';
+import { round1 } from '../units.js';
 
 /** A fridge item is counted in grams, millilitres or pieces (ADR-0055 §1). */
 export const fridgeUnitSchema = z.enum(['g', 'ml', 'pcs']);
@@ -96,6 +97,84 @@ export const matchIngredient = (
     if (item) return { item, by };
   }
   return null;
+};
+
+/** A row of «Photograph the groceries» (OCT-791 G) on its way into the fridge. */
+export interface PhotoFridgeRow {
+  name: string;
+  /** g or ml: recognized or typed. */
+  grams: number;
+  unit: 'g' | 'ml';
+  per100: { kcal: number; proteinG: number; fatG: number; carbsG: number };
+  source: 'ai' | 'barcode';
+  barcode?: string;
+  /** Typed for a match counted in pieces without `pieceG` (ADR-0055 §2). */
+  pieces?: number | null;
+  /** «Not adding». */
+  skip?: boolean;
+}
+
+/** The item at home a photo row adds up with; `pcs`: the user types pieces, grams don't convert. */
+export const photoMatch = (
+  row: Pick<PhotoFridgeRow, 'name' | 'barcode'>,
+  items: readonly FridgeItem[],
+) => {
+  // The amount takes no part in matching a photo row: any positive grams.
+  const m = matchIngredient(
+    { name: row.name, barcode: row.barcode, grams: 1 },
+    items,
+  );
+  return m && { item: m.item, pcs: m.item.unit === 'pcs' && !m.item.pieceG };
+};
+
+/** The amount a matched row adds, in the item's unit. */
+export const photoAdd = (
+  row: Pick<PhotoFridgeRow, 'grams' | 'pieces'>,
+  match: NonNullable<ReturnType<typeof photoMatch>>,
+) => (match.pcs ? (row.pieces ?? 0) : toItemQty(row.grams, match.item)!);
+
+/**
+ * «Add N items» (OCT-829): new rows go in one `POST`, matches add up with what is at home
+ * and go as `PUT`s (two rows on one item add up too); skipped rows go nowhere.
+ */
+export const photoToFridge = (
+  rows: readonly PhotoFridgeRow[],
+  items: readonly FridgeItem[],
+) => {
+  const creates: FridgeItemInput[] = [];
+  const merged = new Map<number, FridgeItem>();
+  for (const r of rows) {
+    if (r.skip) continue;
+    const m = photoMatch(r, items);
+    if (!m) {
+      creates.push({
+        name: r.name,
+        qty: round1(r.grams),
+        unit: r.unit,
+        // An AI value out of the item's range is left unset rather than refused.
+        per100: per100Schema.safeParse(r.per100).data ?? null,
+        source: r.source,
+        barcode: r.barcode ?? null,
+      });
+      continue;
+    }
+    const cur = merged.get(m.item.id) ?? m.item;
+    merged.set(m.item.id, { ...cur, qty: round1(cur.qty + photoAdd(r, m)) });
+  }
+  const updates = [...merged.values()].map((i) => ({
+    id: i.id,
+    input: {
+      name: i.name,
+      qty: i.qty,
+      unit: i.unit,
+      pieceG: i.pieceG,
+      per100: i.per100,
+      source: i.source,
+      foodId: i.foodId,
+      barcode: i.barcode,
+    } satisfies FridgeItemInput,
+  }));
+  return { creates, updates };
 };
 
 export interface WriteOffRow {

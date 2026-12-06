@@ -98,7 +98,9 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
       items: FRIDGE,
       online: true,
       search: async () => [],
+      units: 'metric',
       onSave: vi.fn().mockResolvedValue(undefined),
+      onAddMany: vi.fn().mockResolvedValue(undefined),
       onDelete: vi.fn().mockResolvedValue(undefined),
       ...fridge,
     };

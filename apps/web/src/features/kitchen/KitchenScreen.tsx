@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { History, Pencil, Plus, Sparkle } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
@@ -7,9 +7,12 @@ import {
   type FridgeItem,
   type FridgeItemInput,
   type Meal,
+  photoToFridge,
   type Recipe,
+  type Units,
 } from '@oct/shared';
 import {
+  addFridgeItems,
   deleteFridgeItem,
   findHistoryDishes,
   saveFridgeItem,
@@ -46,6 +49,7 @@ import {
   type FridgeDraft,
 } from './FridgeItemSheet';
 import { FridgeList } from './FridgeList';
+import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
@@ -73,8 +77,10 @@ export function KitchenScreen() {
       fridge={{
         items: fridgeItems,
         online,
+        units: units ?? 'metric',
         search,
         onSave: (input, id) => saveFridgeItem(db, input, id),
+        onAddMany: (creates, updates) => addFridgeItems(db, creates, updates),
         onDelete: (id) =>
           deleteFridgeItem(db, id).catch(() =>
             toast({ text: t('fridge.delete_error') }),
@@ -109,10 +115,16 @@ export function KitchenScreen() {
 export type FridgeData = {
   items: FridgeItem[] | undefined;
   online: boolean;
+  units: Units;
   /** History dishes for the item picker (findHistoryDishes). */
   search: (query: string) => Promise<HistoryDish[]>;
   /** Resolves when saved; a rejection keeps the item sheet open with an error. */
   onSave: (input: FridgeItemInput, id?: number) => Promise<unknown>;
+  /** «Add N items» from a photo (addFridgeItems). */
+  onAddMany: (
+    creates: FridgeItemInput[],
+    updates: { id: number; input: FridgeItemInput }[],
+  ) => Promise<unknown>;
   onDelete: (id: number) => Promise<unknown>;
 };
 
@@ -149,8 +161,12 @@ export function KitchenView({
   meals?: Meal[];
 }) {
   const { t } = useT();
+  const toast = useToast();
   const [, navigate] = useLocation();
   const [add, setAdd] = useState(false);
+  const [photo, setPhoto] = useState<{ file: File; n: number } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const pickPhoto = () => photoInput.current?.click();
   const [pick, setPick] = useState(false);
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
@@ -228,6 +244,7 @@ export function KitchenView({
               items={fridge.items}
               online={fridge.online}
               onAdd={addItem}
+              onPhoto={ai ? pickPhoto : undefined}
               onOpen={(item) => setEdit({ item })}
               onDelete={(item) => void fridge.onDelete(item.id)}
             />
@@ -362,6 +379,7 @@ export function KitchenView({
       {picker && fridge && (
         <IngredientPickerSheet
           search={fridge.search}
+          photo={ai ? { online: fridge.online, onPick: pickPhoto } : undefined}
           onPick={(d) => {
             setPicker(false);
             setEdit({ draft: fromHistory(d) });
@@ -371,6 +389,48 @@ export function KitchenView({
             setEdit({ draft: { name, source: 'manual' } });
           }}
           onClose={() => setPicker(false)}
+        />
+      )}
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setPicker(false);
+          setPhoto((p) => ({ file, n: (p?.n ?? 0) + 1 }));
+        }}
+      />
+      {photo && fridge && (
+        <IngredientPhotoSheet
+          key={photo.n}
+          file={photo.file}
+          units={fridge.units}
+          fridge={{
+            items: fridge.items ?? [],
+            onAdd: (rows) => {
+              setPhoto(null);
+              const { creates, updates } = photoToFridge(
+                rows,
+                fridge.items ?? [],
+              );
+              const count = rows.filter((r) => !r.skip).length;
+              // Saved rows land in the list as they go; a failure leaves them (ADR-0055 §4).
+              fridge.onAddMany(creates, updates).then(
+                () => toast({ text: t('fridge.photo.added', { count }) }),
+                () => toast({ text: t('fridge.photo.error') }),
+              );
+            },
+          }}
+          onRetake={pickPhoto}
+          onManual={() => {
+            setPhoto(null);
+            setEdit({ draft: { name: '', source: 'manual' } });
+          }}
+          onClose={() => setPhoto(null)}
         />
       )}
       {edit && fridge && (

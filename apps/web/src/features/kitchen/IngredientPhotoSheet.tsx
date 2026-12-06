@@ -6,10 +6,14 @@ import {
   grossKind,
   ingredientsRecognitionSchema,
   MAX_RECIPE_INGREDIENTS,
+  photoAdd,
+  photoMatch,
   round1,
   scaleItem,
   type Amount,
   type EdibleChoice,
+  type FridgeItem,
+  type PhotoFridgeRow,
   type Product,
   type RecipeInput,
   type RecognizedIngredient,
@@ -59,15 +63,31 @@ type Props = {
   /** The photo picked in «+ Ingredient»; the sheet prepares, uploads and recognizes it. */
   file: File;
   units: Units;
-  /** Rows the recipe still has room for: the rest are «won't fit» (AC-C2). */
-  free: number;
-  /** «Add · N»: appended to the recipe, nothing replaced (AC-C1). */
-  onAdd: (rows: PhotoIngredient[]) => void;
   /** «Take another»: the file picker again. */
   onRetake: () => void;
   onManual: () => void;
   onClose: () => void;
-};
+} & (
+  | {
+      /** Rows the recipe still has room for: the rest are «won't fit» (AC-C2). */
+      free: number;
+      /** «Add · N»: appended to the recipe, nothing replaced (AC-C1). */
+      onAdd: (rows: PhotoIngredient[]) => void;
+      fridge?: undefined;
+    }
+  | {
+      free?: undefined;
+      onAdd?: undefined;
+      /**
+       * «Photograph the groceries» (OCT-791 G): rows to tick off, matches with `items` add up,
+       * «Add N items» passes every row with its `skip` mark.
+       */
+      fridge: {
+        items: FridgeItem[];
+        onAdd: (rows: PhotoFridgeRow[]) => void;
+      };
+    }
+);
 
 type ReviewRow = {
   key: number;
@@ -80,6 +100,8 @@ type ReviewRow = {
   amount?: Amount;
   pack?: Pack;
   byHand?: boolean;
+  /** Fridge: «not adding». */
+  skip?: boolean;
 };
 
 const photoSchema = z.object({ photoId: z.string() });
@@ -96,8 +118,9 @@ let nextKey = 0;
 export function IngredientPhotoSheet({
   file,
   units,
-  free,
+  free = MAX_RECIPE_INGREDIENTS,
   onAdd,
+  fridge,
   onRetake,
   onManual,
   onClose,
@@ -152,7 +175,13 @@ export function IngredientPhotoSheet({
           key: nextKey++,
           item,
           name: item.name,
-          grams: String(w.as(item.unit).show(item.grams)),
+          // A match counted in pieces without a piece weight: the user types pieces (ADR-0055 §2).
+          grams:
+            fridge && photoMatch(item, fridge.items)?.pcs
+              ? item.pieces
+                ? String(item.pieces)
+                : ''
+              : String(w.as(item.unit).show(item.grams)),
           edible: item.edible,
           product: item.product,
           amount:
@@ -209,40 +238,78 @@ export function IngredientPhotoSheet({
     return g !== null && g >= 0 && g <= MAX_G ? g : null;
   };
   // AC-C2: rows past the recipe's room «won't fit»; «Add the first N» takes them in sheet order.
+  const matchOf = (r: ReviewRow) => fridge && photoMatch(r.item, fridge.items);
+  const piecesOf = (r: ReviewRow) => {
+    const n = parseDecimal(r.grams.trim());
+    return n !== null && n > 0 && n <= 1000 ? n : null;
+  };
+  const okRow = (r: ReviewRow) =>
+    r.skip || (matchOf(r)?.pcs ? piecesOf(r) : gramsOf(r)) !== null;
   const fit = Math.min(rows.length, Math.max(free, 0));
   const fits = rows.slice(0, fit);
-  const valid = fit > 0 && fits.every((r) => gramsOf(r) !== null);
+  const adding = fits.filter((r) => !r.skip).length;
+  const valid = adding > 0 && fits.every(okRow);
 
   const add = () =>
-    onAdd(
-      fits.map((r) => {
-        const g = gramsOf(r)!;
-        const v = scaleItem(r.item, g);
-        const e = r.edible;
-        return {
-          ingredient: {
+    fridge
+      ? fridge.onAdd(
+          fits.map((r) => ({
             name: r.name,
-            grams: g,
-            ...unitOf(r.item.unit),
-            kcal: round1(v.kcal),
-            proteinG: round1(v.proteinG),
-            fatG: round1(v.fatG),
-            carbsG: round1(v.carbsG),
+            grams: gramsOf(r) ?? 0,
+            unit: r.item.unit ?? 'g',
+            per100: r.item.per100,
             source: r.item.source,
-          },
-          ...(r.item.weight === 'scale' || r.item.weight === 'package'
-            ? { from: r.item.weight }
-            : {}),
-          ...(r.byHand && { byHand: true }),
-          barcode: r.item.barcode,
-          product: r.product,
-          amount: r.amount,
-          pack: r.pack,
-          ...(e?.chosen &&
-            !e.unlinked && { edible: { key: e.key, pct: edibleShare(e) } }),
-        };
-      }),
-    );
+            barcode: r.item.barcode,
+            pieces: piecesOf(r),
+            skip: r.skip,
+          })),
+        )
+      : onAdd(
+          fits.map((r) => {
+            const g = gramsOf(r)!;
+            const v = scaleItem(r.item, g);
+            const e = r.edible;
+            return {
+              ingredient: {
+                name: r.name,
+                grams: g,
+                ...unitOf(r.item.unit),
+                kcal: round1(v.kcal),
+                proteinG: round1(v.proteinG),
+                fatG: round1(v.fatG),
+                carbsG: round1(v.carbsG),
+                source: r.item.source,
+              },
+              ...(r.item.weight === 'scale' || r.item.weight === 'package'
+                ? { from: r.item.weight }
+                : {}),
+              ...(r.byHand && { byHand: true }),
+              barcode: r.item.barcode,
+              product: r.product,
+              amount: r.amount,
+              pack: r.pack,
+              ...(e?.chosen &&
+                !e.unlinked && { edible: { key: e.key, pct: edibleShare(e) } }),
+            };
+          }),
+        );
+
+  /** «At home 1 000 → 1 930 ml»: the row adds up with an item already in the fridge. */
+  const mergeNote = (r: ReviewRow) => {
+    const m = !r.skip && matchOf(r);
+    if (!m) return undefined;
+    const g = gramsOf(r);
+    const add = m.pcs
+      ? piecesOf(r)
+      : g === null
+        ? null
+        : photoAdd({ grams: g }, m);
+    if (add === null) return undefined;
+    return t('fridge.photo.merge', {
+      a: num(m.item.qty),
+      b: `${num(round1(m.item.qty + add))}\u00a0${t(`fridge.unit.${m.item.unit}`)}`,
+    });
+  };
 
   const edibleLine = (r: ReviewRow, g: number | null) => {
     const e = r.edible;
@@ -325,7 +392,7 @@ export function IngredientPhotoSheet({
           </>
         }
       >
-        {t('editor.products.error_body')}
+        {t(fridge ? 'fridge.photo.error_body' : 'editor.products.error_body')}
       </ScreenState>
     );
   else if (one && !rows.length)
@@ -386,7 +453,7 @@ export function IngredientPhotoSheet({
         </div>
         <p className="photo-ingredients__hint">
           <Sparkle aria-hidden="true" />
-          {t('editor.products.note')}
+          {t(fridge ? 'fridge.photo.note' : 'editor.products.note')}
         </p>
         <List>
           {shots.map((s, i) => {
@@ -446,6 +513,7 @@ export function IngredientPhotoSheet({
                     const g = gramsOf(r);
                     const wu = w.as(r.item.unit);
                     const tag = r.byHand ? undefined : r.item.weight;
+                    const pcs = !!matchOf(r)?.pcs;
                     return (
                       <IngredientRow
                         key={r.key}
@@ -455,12 +523,16 @@ export function IngredientPhotoSheet({
                         units={units}
                         unit={r.item.unit}
                         error={
-                          g === null
-                            ? t('editor.grams_err', {
-                                max: wu.fmt(MAX_G),
-                                u: wu.u,
-                              })
-                            : undefined
+                          pcs
+                            ? piecesOf(r) === null && !r.skip
+                              ? t('fridge.photo.pieces_err')
+                              : undefined
+                            : g === null && !r.skip
+                              ? t('editor.grams_err', {
+                                  max: wu.fmt(MAX_G),
+                                  u: wu.u,
+                                })
+                              : undefined
                         }
                         estimate={tag === 'estimate'}
                         barcode={r.item.weight === 'barcode'}
@@ -469,7 +541,9 @@ export function IngredientPhotoSheet({
                         }
                         wontFit={!fits.includes(r)}
                         share={shareOf(r)}
-                        note={noteOf(r, g)}
+                        note={fridge ? mergeNote(r) : noteOf(r, g)}
+                        skipped={fridge && !!r.skip}
+                        pcs={pcs}
                         onGramsChange={(grams) =>
                           setRow(r.key, {
                             grams,
@@ -479,7 +553,11 @@ export function IngredientPhotoSheet({
                             edible: r.edible && { ...r.edible, unlinked: true },
                           })
                         }
-                        onEdit={() => setEditing(r.key)}
+                        onEdit={() =>
+                          fridge
+                            ? setRow(r.key, { skip: !r.skip })
+                            : setEditing(r.key)
+                        }
                       />
                     );
                   })
@@ -506,7 +584,7 @@ export function IngredientPhotoSheet({
   const over = rows.length > fit;
   const footer = rows.length > 0 && (
     <>
-      {over && (
+      {over && !fridge && (
         <Banner tone="warning">
           {t('editor.products.limit_fit', {
             have: num(MAX_RECIPE_INGREDIENTS - free),
@@ -515,9 +593,11 @@ export function IngredientPhotoSheet({
         </Banner>
       )}
       <Button disabled={!valid} onClick={add}>
-        {over
-          ? t('editor.products.add_first', { n: num(fit) })
-          : t('editor.products.add', { n: num(rows.length) })}
+        {fridge
+          ? t('fridge.photo.add', { count: adding })
+          : over
+            ? t('editor.products.add_first', { n: num(fit) })
+            : t('editor.products.add', { n: num(rows.length) })}
       </Button>
     </>
   );
@@ -529,7 +609,7 @@ export function IngredientPhotoSheet({
         full
         fit
         onClose={onClose}
-        title={t('editor.products.title')}
+        title={t(fridge ? 'fridge.photo.title' : 'editor.products.title')}
         footer={footer}
       >
         {body}

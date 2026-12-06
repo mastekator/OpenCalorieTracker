@@ -761,6 +761,32 @@ export async function saveFridgeItem(
   return item;
 }
 
+/**
+ * «Add N items» from a photo (OCT-829): new items in one POST, then a PUT per match, each into the
+ * local copy as it lands. A failure isn't rolled back: the copy is pulled again and the error thrown.
+ */
+export async function addFridgeItems(
+  db: Db,
+  creates: FridgeItemInput[],
+  updates: { id: number; input: FridgeItemInput }[],
+) {
+  try {
+    if (creates.length) {
+      const items = await api(
+        '/api/fridge/items',
+        z.array(fridgeItemSchema).length(creates.length),
+        { method: 'POST', body: { items: creates } },
+      );
+      for (const item of items) await db.put('fridgeItems', item);
+      emitChange();
+    }
+    for (const u of updates) await saveFridgeItem(db, u.input, u.id);
+  } catch (err) {
+    await pull(db).catch(() => {});
+    throw err;
+  }
+}
+
 /** DELETE /api/fridge/items/:id, then out of the local copy; 404 is already gone. */
 export async function deleteFridgeItem(db: Db, id: number) {
   try {

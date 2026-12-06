@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, userEvent, waitFor } from 'storybook/test';
 import type { RecognizedIngredient } from '@oct/shared';
+import { FRIDGE } from './fixtures';
 import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 
 const per100 = (
@@ -170,6 +171,37 @@ export const LongDesktopDark: Story = {
   globals: { ...desktop, ...dark },
 };
 export const ReviewOunces: Story = { ...review, args: { units: 'us' } };
+
+/**
+ * OCT-791 G, the fridge: carrots and cottage cheese add up with what is at home, eggs are counted
+ * in pieces without a piece weight (typed), a tap on a name skips the row.
+ */
+const fridgeReview: Story = {
+  ...review,
+  args: {
+    free: undefined,
+    onAdd: undefined,
+    fridge: {
+      items: [
+        ...FRIDGE.filter((i) => i.name !== 'Eggs'),
+        { ...FRIDGE[1]!, id: 12, name: 'Chicken eggs', pieceG: null },
+      ],
+      onAdd: fn(),
+    },
+  },
+};
+export const FridgeReview: Story = fridgeReview;
+export const FridgeReviewDark: Story = { ...fridgeReview, globals: dark };
+export const FridgeReviewDesktop: Story = {
+  ...fridgeReview,
+  globals: desktop,
+};
+export const FridgeFailed: Story = {
+  ...fridgeReview,
+  beforeEach: answer(async () =>
+    Response.json({ error: { code: 'ai_failed' } }, { status: 502 }),
+  ),
+};
 
 /** No products on the photo: «Take another» / «Enter manually». */
 const empty: Story = {
