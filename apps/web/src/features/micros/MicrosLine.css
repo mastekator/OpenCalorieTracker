@@ -1,0 +1,66 @@
+/* Bottom row of a day card (RemainingCard, DayTotal): reaches the card's edges under a separator. */
+.micros-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  border-top: 1px solid var(--color-separator);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.micros-line:not(:last-child) {
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
+.micros-line__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.micros-line__sub {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.micros-line > .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .micros-line:hover {
+    background: var(--color-hover);
+  }
+}
+
+.micros-line:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.micros-line:active {
+  background: var(--color-surface-2);
+}
+
+/* Screen-reader-only text. */
+.micros-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

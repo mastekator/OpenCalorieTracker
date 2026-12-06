@@ -3,6 +3,7 @@ import {
   Download,
   Droplet,
   Pill,
+  Wheat,
   Flame,
   Globe,
   GlobeLock,
@@ -156,6 +157,7 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
   const online = useOnline();
   const water = settings?.waterEnabled ?? false;
   const supplements = settings?.supplementsEnabled ?? false;
+  const micros = settings?.microsEnabled ?? false;
   const custom = useCustomDrinks();
   // Tiles in the Today row: built-ins not hidden and own drinks (drinkRowOrder).
   const rowCount =
@@ -395,6 +397,22 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
             }
           >
             {t('settings.supplements.switch')}
+          </ListRow>
+          <ListRow
+            icon={<Wheat />}
+            description={t(
+              micros ? 'settings.micros.hint_on' : 'settings.micros.hint_off',
+            )}
+            value={
+              <Switch
+                checked={micros}
+                disabled={!online}
+                onChange={(on) => void patchSettings(db, { microsEnabled: on })}
+                label={t('settings.micros.switch')}
+              />
+            }
+          >
+            {t('settings.micros.switch')}
           </ListRow>
         </List>
 

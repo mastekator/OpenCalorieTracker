@@ -1,6 +1,6 @@
 import { IDEA_MIN_KCAL, type Macros } from '@oct/shared';
 import { ChevronRight, CircleAlert, Sparkles } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -22,6 +22,8 @@ type Props = {
    * shows it with at least IDEA_MIN_KCAL left. Offline: disabled with «Needs internet».
    */
   ideas?: { onOpen: () => void; offline: boolean };
+  /** Micronutrients module on: its line at the card's bottom (OCT-786 B). */
+  micros?: ReactNode;
 };
 
 const MACROS = [
@@ -37,6 +39,7 @@ export function RemainingCard({
   remaining,
   weekRemainingKcal,
   ideas,
+  micros,
 }: Props) {
   const { t, num } = useT();
   const whyId = useId();
@@ -129,6 +132,7 @@ export function RemainingCard({
           <ChevronRight aria-hidden="true" />
         </Link>
       )}
+      {micros}
     </section>
   );
 }

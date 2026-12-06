@@ -59,6 +59,8 @@ type Props = {
   highlight?: string;
   /** Opens «Copy day»; the button shows only with meals. */
   onCopyDay?: () => void;
+  /** Micronutrients module on: its line at the bottom of the day total (OCT-786 B). */
+  micros?: ReactNode;
 };
 
 const MACROS = [
@@ -83,6 +85,7 @@ export function DiaryDay({
   units = 'metric',
   highlight,
   onCopyDay,
+  micros,
 }: Props) {
   const { t } = useT();
   // A swipe on a meal row deletes it, not turns the day.
@@ -135,6 +138,7 @@ export function DiaryDay({
                   <ChevronRight aria-hidden="true" />
                 </button>
               )}
+              {micros}
             </DayTotal>
           </div>
           <div className="diary__list">
