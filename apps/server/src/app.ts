@@ -27,6 +27,8 @@ import { mealRoutes } from './meals/routes.js';
 import { importRoutes } from './imports/routes.js';
 import { illustrationRoutes } from './illustrations/routes.js';
 import { integrationRoutes } from './integrations/routes.js';
+import { cookRoutes } from './fridge/cooks.js';
+import { fridgeRoutes } from './fridge/routes.js';
 import { mcpRoutes } from './mcp/routes.js';
 import { normAgentRoutes } from './norm-agent/routes.js';
 import { photoRoutes } from './photos/routes.js';
@@ -139,6 +141,8 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', mealRoutes(deps));
   app.route('/api', recipeRoutes(deps));
   app.route('/api', readyDishRoutes(deps));
+  app.route('/api', fridgeRoutes(deps));
+  app.route('/api', cookRoutes(deps));
   app.route('/api', illustrationRoutes(deps));
   app.route('/api', diaryRoutes(deps));
   app.route('/api', normAgentRoutes(deps));

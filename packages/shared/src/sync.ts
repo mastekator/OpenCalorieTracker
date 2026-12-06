@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Drink, DrinkEntry, WaterGoal } from './drinks/drinks.js';
 import type { IllustrationId } from './illustrations/dictionary.js';
+import type { FridgeItem } from './fridge/fridge.js';
 import type { Meal } from './meals.js';
 import type { ProfileResponse } from './norm/schemas.js';
 import type { ReadyDish } from './recipes/ready.js';
@@ -42,6 +43,8 @@ export interface SyncResponse {
   deletedRecipeIds?: number[];
   /** Created or edited ready dishes, by rev; never deleted (ADR-0047 §5). */
   readyDishes?: ReadyDish[];
+  /** Created, edited or deleted (`deletedAt`) fridge items, by rev (ADR-0055 §4). */
+  fridgeItems?: FridgeItem[];
   /** The user's own drinks, `deleted: true` included (ADR-0028 §3). */
   drinks?: Drink[];
   /** Drink entries, `deleted: true` included. */

@@ -21,6 +21,7 @@ import {
   type DoseRow,
   type SupplementRow,
 } from '../supplements/routes.js';
+import { readFridgeItemsByRev } from '../fridge/routes.js';
 import { readMealsByRev } from '../meals/read.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
@@ -44,6 +45,7 @@ type Change =
   | { rev: number; kind: 'weighing'; date: string; weightKg: number | null }
   | { rev: number; kind: 'recipe' }
   | { rev: number; kind: 'readyDish' }
+  | { rev: number; kind: 'fridgeItem' }
   | { rev: number; kind: 'deletedRecipe'; recipeId: number }
   | ({ kind: 'drink' } & DrinkRow & { rev: number })
   | ({ kind: 'drink_entry' } & EntryRow & { rev: number })
@@ -86,6 +88,9 @@ export function syncRoutes({ db }: AppDeps) {
   );
   const readyDishes = db.prepare(
     `SELECT rev, 'readyDish' AS kind FROM ready_dishes WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
+  const fridgeItems = db.prepare(
+    `SELECT rev, 'fridgeItem' AS kind FROM fridge_items WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const recipeTombstones = db.prepare(
     `SELECT rev, 'deletedRecipe' AS kind, recipe_id AS recipeId FROM recipe_tombstones
@@ -146,6 +151,7 @@ export function syncRoutes({ db }: AppDeps) {
           ...(recipes.all(userId, since) as Change[]),
           ...(recipeTombstones.all(userId, since) as Change[]),
           ...(readyDishes.all(userId, since) as Change[]),
+          ...(fridgeItems.all(userId, since) as Change[]),
           ...(drinks.all(userId, since) as Change[]),
           ...(drinkEntries.all(userId, since) as Change[]),
           ...(waterGoals.all(userId, since) as Change[]),
@@ -175,6 +181,8 @@ export function syncRoutes({ db }: AppDeps) {
           out.recipes = readRecipesByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'readyDish'))
           out.readyDishes = readReadyDishesByRev(db, userId, since, rev);
+        if (page.some((x) => x.kind === 'fridgeItem'))
+          out.fridgeItems = readFridgeItemsByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'award'))
           out.awards = readAwardsByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'challengeMonth'))

@@ -35,7 +35,8 @@ function selectRecipes(db: Database, where: string, ...params: unknown[]) {
     Recipe['ingredients'][number] & { recipeId: number }
   >(
     `SELECT i.recipe_id AS recipeId, i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
-       i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.food_id AS foodId
+       i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.food_id AS foodId,
+       i.fridge_item_id AS fridgeItemId
      FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
      WHERE $WHERE ORDER BY i.recipe_id, i.position`,
   );
