@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BarcodeLookup, Product } from './barcodes.js';
-import { mergePackages, type PackageHintDish } from './merge.js';
+import { fromProduct, mergePackages, type PackageHintDish } from './merge.js';
 
 const A = '4006381333931';
 const B = '96385074';
@@ -37,6 +37,16 @@ const hit = (
 ) => ({
   code,
   result: { product: p, from, off: p ? 'found' : 'missing' } as BarcodeLookup,
+});
+
+describe('fromProduct micros (ADR-0053 §3)', () => {
+  it('scales micros per 100 to the serving, none without them', () => {
+    expect(
+      fromProduct(product({ micros: { calciumMg: 100, vitDMcg: 1 } }), 70, 'x')
+        .micros,
+    ).toEqual({ calciumMg: 140, vitDMcg: 1.4 });
+    expect(fromProduct(product(), 70, 'x')).not.toHaveProperty('micros');
+  });
 });
 
 describe('mergePackages', () => {

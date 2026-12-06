@@ -1,4 +1,9 @@
-import { LOCALES } from '@oct/shared';
+import {
+  LOCALES,
+  MICRO_MAX_100,
+  type MicroKey,
+  type Micros,
+} from '@oct/shared';
 import { appVersion } from '../version.js';
 
 export const OFF_TIMEOUT_MS = 2500;
@@ -29,6 +34,8 @@ export interface OffProduct {
   servingText: string | null;
   packG: number | null;
   alcohol: boolean;
+  /** Per 100 g/ml; absent when OFF knows none (ADR-0053 §3). */
+  micros?: Micros;
 }
 
 export type OffResult =
@@ -42,6 +49,35 @@ const num = (v: unknown) => {
 };
 const text = (v: unknown) =>
   typeof v === 'string' && v.trim() ? v.trim() : null;
+
+/** OFF nutriment (in grams per 100) → our key and the factor to its unit. */
+const OFF_MICROS: [string, MicroKey, number][] = [
+  ['fiber_100g', 'fiberG', 1],
+  ['sodium_100g', 'sodiumMg', 1000],
+  ['potassium_100g', 'potassiumMg', 1000],
+  ['calcium_100g', 'calciumMg', 1000],
+  ['iron_100g', 'ironMg', 1000],
+  ['magnesium_100g', 'magnesiumMg', 1000],
+  ['vitamin-c_100g', 'vitCMg', 1000],
+  ['vitamin-d_100g', 'vitDMcg', 1_000_000],
+];
+
+/** Empty is no key, `0` is a known zero; negative or above MICRO_MAX_100 is broken and dropped. */
+export function offMicros(n: Record<string, unknown>): Micros | undefined {
+  const out: Micros = {};
+  for (const [field, key, factor] of OFF_MICROS) {
+    // Sodium from salt only when OFF has no sodium key at all.
+    const g =
+      key === 'sodiumMg' && !('sodium_100g' in n)
+        ? (num(n['salt_100g']) ?? NaN) / 2.5
+        : num(n[field]);
+    if (g === null || Number.isNaN(g)) continue;
+    // Rounded so g → mg/µg doesn't leave float noise like 2.4999999999999996.
+    const v = Math.round(g * factor * 1000) / 1000;
+    if (v <= MICRO_MAX_100[key]) out[key] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** The fields of an OFF product object we keep (ADR-0034 §4). */
 export function parseOffProduct(p: Record<string, unknown>): OffProduct {
@@ -60,6 +96,7 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     if (local) names[l] = local;
   }
   const abv = num(n['alcohol_100g']);
+  const micros = offMicros(n);
   const tags = Array.isArray(p.categories_tags) ? p.categories_tags : [];
   return {
     names,
@@ -75,6 +112,7 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     packG: pack !== null && pack >= 1 && pack <= 5000 ? pack : null,
     // The number wins over the tag: non-alcoholic beer is often tagged as an alcoholic beverage.
     alcohol: abv !== null ? abv > 0.5 : tags.includes('en:alcoholic-beverages'),
+    ...(micros && { micros }),
   };
 }
 

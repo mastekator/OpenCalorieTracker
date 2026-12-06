@@ -1,4 +1,5 @@
 import type { RecognizedDish } from '../recognition.js';
+import { scaleMicros } from '../micros/micros.js';
 import { round1, type DishUnit } from '../units.js';
 import { amountGrams, defaultAmount } from './amount.js';
 import type {
@@ -60,6 +61,7 @@ export function fromProduct(
 ) {
   const grams = amountGrams(product, defaultAmount(product));
   const of = (per100: number | null) => round1(((per100 ?? 0) * grams) / 100);
+  const micros = scaleMicros(product.micros, (v) => (v * grams) / 100);
   return {
     name: (product.name ?? product.brand ?? fallbackName).slice(0, NAME_MAX),
     grams,
@@ -71,6 +73,7 @@ export function fromProduct(
     // Nutrition per 100 ml: a drink, it counts toward water (OCT-597).
     ...(product.per === 'ml' && { drink: true }),
     ...(product.per === 'ml' && product.alcohol && { alcohol: true }),
+    ...(micros && { micros }),
   };
 }
 
