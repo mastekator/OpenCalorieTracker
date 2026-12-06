@@ -5,6 +5,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
   AI_PROVIDERS,
+  IDEA_KCAL_CAP,
+  mealIdeasRequestSchema,
   normalizeGtin,
   recipeParseRequestSchema,
   refineRequestSchema,
@@ -14,6 +16,7 @@ import {
   type IngredientsRecognition,
   type LighterResponse,
   type Locale,
+  type MealIdeasResponse,
   type Product,
   type RecognizedIngredient,
   type PackageRecognition,
@@ -36,6 +39,7 @@ import {
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
+import { mealIdeas } from './ideas.js';
 import { lighterRecipe } from './lighter.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
@@ -425,6 +429,38 @@ export function aiRoutes({
       );
       return c.json(await result);
     })
+    .post(
+      '/ai/meal-ideas',
+      requireUser,
+      validate('json', mealIdeasRequestSchema),
+      async (c) => {
+        const { call } = await userAi(c, db, ai);
+        const user = c.var.user;
+        const req = c.req.valid('json');
+        // Too little left for a meal (ADR-0054 §1).
+        if (req.remaining.kcal < 100)
+          throw new ApiError(400, 'validation_failed');
+        const { diet, profile } = readProfile(db, user.id);
+        // By a hash of the body: `once` keeps a result for 10 minutes, so "More ideas" (new exclude)
+        // asks afresh, while a retry of the same body joins the call.
+        const hash = createHash('sha256')
+          .update(JSON.stringify(req))
+          .digest('hex');
+        const result = once<MealIdeasResponse>(
+          `${user.id}:ideas:${hash}`,
+          user.id,
+          () =>
+            mealIdeas(
+              call,
+              req,
+              Math.min(req.remaining.kcal, IDEA_KCAL_CAP),
+              { diet, goal: profile.goal },
+              user.locale,
+            ),
+        );
+        return c.json(await result);
+      },
+    )
     .post(
       '/ai/recipes/parse',
       requireUser,
