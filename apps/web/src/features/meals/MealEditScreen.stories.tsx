@@ -831,3 +831,27 @@ const unsentRefine: Story = {
 };
 export const UnsentRefine: Story = unsentRefine;
 export const UnsentRefineDark: Story = { ...unsentRefine, globals: dark };
+
+/** ADR-0052 §5: recognized by the server's fallback model, or by the server for an own key. */
+const byFallback = {
+  answeredBy: {
+    provider: 'openai',
+    model: 'gpt-4o-mini',
+    source: 'server_fallback',
+  },
+} satisfies Partial<Props>;
+export const ByFallback: Story = { args: byFallback };
+export const ByFallbackDark: Story = { args: byFallback, globals: dark };
+export const ByFallbackDesktop: Story = {
+  args: byFallback,
+  globals: { viewport: { value: 'desktop' } },
+};
+const byServer = {
+  answeredBy: {
+    provider: 'google',
+    model: 'gemini-2.5-flash',
+    source: 'server_for_own',
+  },
+} satisfies Partial<Props>;
+export const ByServerForOwn: Story = { args: byServer };
+export const ByServerForOwnDark: Story = { args: byServer, globals: dark };

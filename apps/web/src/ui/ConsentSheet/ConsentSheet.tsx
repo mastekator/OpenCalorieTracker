@@ -1,5 +1,9 @@
 import { ExternalLink, Sparkles } from 'lucide-react';
-import { AI_PROVIDERS, type AiConsentRequired } from '@oct/shared';
+import {
+  AI_PROVIDERS,
+  type AiConsentRequired,
+  type AiConsentsResponse,
+} from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
@@ -15,6 +19,10 @@ type Props = {
   /** From the 403 ai_consent_required, not the local copy: that one may be stale. */
   details: AiConsentRequired;
   what: ConsentWhat;
+  /** ADR-0052 §7: the server's fallback, asked about together with the main model. */
+  fallback?: AiConsentsResponse['fallback'];
+  /** ADR-0052 §7: the main model's name; `details` is then the fallback, asked about alone. */
+  fallbackOnly?: string;
   /** Disables «Allow» while the consent is being saved. */
   busy?: boolean;
   onAllow: () => void;
@@ -22,28 +30,63 @@ type Props = {
   onClose: () => void;
 };
 
+type Row = [
+  'who' | 'fallback_row' | 'when' | 'route' | 'what',
+  string,
+  string | null | undefined,
+];
+
+const nameOf = (m: {
+  provider: string;
+  host?: string | null;
+  providerKey: string;
+}) =>
+  AI_PROVIDERS[m.provider as keyof typeof AI_PROVIDERS]?.name ??
+  m.host ??
+  m.providerKey;
+
 /** OCT-178 §2: asked once per provider and route before the user's data first goes out. */
 export function ConsentSheet({
   open,
   details,
   what,
+  fallback,
+  fallbackOnly: main,
   busy,
   onAllow,
   onClose,
 }: Props) {
   const { t } = useT();
-  const { name, privacyUrl } = AI_PROVIDERS[details.provider];
-  const provider = name ?? details.host ?? details.providerKey;
-  const rows = [
-    ['who', provider, null],
-    ['route', t('ai.consent.route_server'), location.host],
-    ['what', t(`ai.consent.what_${what}`), t(`ai.consent.what_${what}_sub`)],
-  ] as const;
+  const { privacyUrl } = AI_PROVIDERS[details.provider];
+  const provider = nameOf(details);
+  const rows: Row[] =
+    main !== undefined
+      ? [
+          ['who', provider, details.host],
+          ['when', t('ai.consent.fb_when', { main }), null],
+          ['what', t('ai.consent.fb_what'), null],
+        ]
+      : [
+          ['who', provider, null],
+          ...(fallback
+            ? [['fallback_row', nameOf(fallback), fallback.host] satisfies Row]
+            : []),
+          ['route', t('ai.consent.route_server'), location.host],
+          [
+            'what',
+            t(`ai.consent.what_${what}`),
+            t(`ai.consent.what_${what}_sub`),
+          ],
+        ];
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={t('ai.consent.title', { provider })}
+      title={
+        main !== undefined
+          ? t('ai.consent.fb_title', { provider })
+          : t('ai.consent.title', { provider })
+      }
       icon={<Sparkles />}
       footer={
         <>
@@ -57,7 +100,11 @@ export function ConsentSheet({
       }
     >
       <div className="consent-sheet">
-        <p>{t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}</p>
+        <p>
+          {main !== undefined
+            ? t('ai.consent.fb_lead', { main })
+            : t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}
+        </p>
         <dl className="consent-sheet__rows">
           {rows.map(([k, value, sub]) => (
             <div key={k} className="consent-sheet__row">
@@ -80,7 +127,13 @@ export function ConsentSheet({
             {t('ai.consent.gemini_body')}
           </Banner>
         )}
-        <p className="consent-sheet__after">{t('ai.consent.after')}</p>
+        <p className="consent-sheet__after">
+          {main !== undefined
+            ? t('ai.consent.fb_note', { main })
+            : fallback
+              ? t('ai.consent.both_note')
+              : t('ai.consent.after')}
+        </p>
         {privacyUrl && (
           <a
             className="consent-sheet__link"

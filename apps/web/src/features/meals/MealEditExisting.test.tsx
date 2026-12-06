@@ -407,6 +407,38 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     expect(onPatch.mock.calls[0]![0]!.items).toHaveLength(1);
   });
 
+  it.each([
+    ['server_fallback', 'Recognized by the fallback model: gpt-4o-mini'],
+    ['server_for_own', 'Recognized by the server’s AI: gpt-4o-mini'],
+  ] as const)(
+    'a %s meal names its model under the dishes (ADR-0052 §5)',
+    async (aiSource, note) => {
+      const meal = saved({ aiSource });
+      meal.items[0] = {
+        ...meal.items[0]!,
+        source: 'ai',
+        aiModel: 'gpt-4o-mini',
+      };
+      await setup(meal);
+      expect(await screen.findByText(note)).toBeTruthy();
+    },
+  );
+
+  it.each(['server', 'own_key'] as const)(
+    'a %s meal has no source note',
+    async (aiSource) => {
+      const meal = saved({ aiSource });
+      meal.items[0] = {
+        ...meal.items[0]!,
+        source: 'ai',
+        aiModel: 'gpt-4o-mini',
+      };
+      await setup(meal);
+      await screen.findByText('Buckwheat');
+      expect(screen.queryByText(/Recognized by/)).toBeNull();
+    },
+  );
+
   it('Save without edits queues nothing', async () => {
     const { onPatch } = await setup();
     await act(async () => fireEvent.click(button('Save')));
