@@ -81,7 +81,10 @@ describe('MicrosSheet', () => {
     // Fiber has its own full coverage.
     expect(rowOf(/^Fiber/).textContent).toContain('Fiber14.2 / 25\u00a0g57%');
     expect(sheet.textContent).toContain('EFSA references for adults.');
-    fireEvent.click(screen.getByRole('button', { name: 'Set in profile' }));
+    const link = screen.getByRole('button', { name: 'Set in profile' });
+    // The class carries the 44 px hit area (measured on the story in the PR).
+    expect(link.className).toBe('micros__link');
+    fireEvent.click(link);
     expect(onProfile).toHaveBeenCalled();
   });
 
