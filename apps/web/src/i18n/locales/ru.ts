@@ -3023,9 +3023,7 @@ const ru: DeepPartial<typeof en> = {
     line_fiber: 'Клетчатка {value} из {ref}\u00a0г',
     line_fiber_pct: 'Клетчатка {value} из {ref}\u00a0г · {pct}',
     at_least: 'не меньше {pct}',
-    of_reference: '{pct} ориентира',
     no_data: 'нет данных',
-    low: 'мало данных',
     low_row: 'мало данных\u00a0— % не считаем',
     low_title: 'Мало данных\u00a0— итог неполный.',
     low_text:

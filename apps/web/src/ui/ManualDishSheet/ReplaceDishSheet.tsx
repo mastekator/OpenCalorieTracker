@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Info, X } from 'lucide-react';
 import {
   per100,
+  scaleMicros,
   type DishItemInput,
   type DishUnit,
   type Nutrients,
@@ -121,6 +122,9 @@ export function ReplaceDishSheet({
               name: d.name,
               unit: d.unit ?? 'g',
               ...per(d, d.grams),
+              ...(d.micros && {
+                micros: scaleMicros(d.micros, (v) => (v * 100) / d.grams),
+              }),
               ...(d.foodId
                 ? { source: 'food', foodId: d.foodId }
                 : { source: 'manual' }),

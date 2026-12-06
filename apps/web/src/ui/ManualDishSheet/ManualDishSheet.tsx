@@ -200,6 +200,7 @@ export function ManualDishSheet({
   const [foodId, setFoodId] = useState<string | null>(null);
   // Per 100 of a dish picked from «Earlier»; dropped with the link when numbers are typed.
   const [micros100, setMicros100] = useState<Micros>();
+  const prefilledFiber = useRef('');
   const [autoFind, setAutoFind] = useState(false);
   // After the sheet's own focus on its title: the search opens with the keyboard (OCT-587 1.1).
   useEffect(() => {
@@ -276,7 +277,14 @@ export function ManualDishSheet({
       errors[k] = t('manual_dish.err.too_big');
   // Empty is «no data», not zero; on the same basis as kcal, at most the dish's own weight.
   // A picked product or food hides the form, its typed fiber with it.
-  const typedFiber = microsEnabled && !merged && text.fiberG.trim() !== '';
+  // The prefilled per-100 string is rounded: untouched, the exact micros100 fiber stands.
+  const typedFiber =
+    microsEnabled &&
+    !merged &&
+    text.fiberG.trim() !== '' &&
+    !(
+      micros100?.fiberG !== undefined && text.fiberG === prefilledFiber.current
+    );
   const fiber = typedFiber ? parse(text.fiberG) : null;
   const fiberG =
     fiber === null || grams === null
@@ -406,6 +414,8 @@ export function ManualDishSheet({
     food: string | null,
     m100?: Micros,
   ) => {
+    prefilledFiber.current =
+      m100?.fiberG === undefined ? '' : String(round1(m100.fiberG));
     flushSync(() => {
       setSearching(false);
       setMicros100(m100);
@@ -420,7 +430,7 @@ export function ManualDishSheet({
         proteinG: String(round1(v.proteinG)),
         fatG: String(round1(v.fatG)),
         carbsG: String(round1(v.carbsG)),
-        fiberG: m100?.fiberG === undefined ? '' : String(round1(m100.fiberG)),
+        fiberG: prefilledFiber.current,
       }));
     });
     refs.current.weight?.focus();

@@ -649,6 +649,7 @@ function previous(
             proteinG: hit.proteinG,
             fatG: hit.fatG,
             carbsG: hit.carbsG,
+            ...(hit.micros && { micros: hit.micros }),
             illustration: hit.illustration as IllustrationId,
           };
       }
