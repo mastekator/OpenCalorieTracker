@@ -1,0 +1,164 @@
+import type { Database } from 'better-sqlite3';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  fridgeItemInputSchema,
+  nameKey,
+  type FridgeItem,
+  type FridgeItemInput,
+} from '@oct/shared';
+import type { AppDeps } from '../app.js';
+import { requireUser, type AuthEnv } from '../auth/session.js';
+import { ApiError } from '../http/errors.js';
+import { validate } from '../http/validate.js';
+import { bumpRev } from '../sync/rev.js';
+
+interface Row {
+  id: number;
+  name: string;
+  qty: number;
+  unit: FridgeItem['unit'];
+  piece_g: number | null;
+  kcal_100: number | null;
+  protein_100: number | null;
+  fat_100: number | null;
+  carbs_100: number | null;
+  source: FridgeItem['source'];
+  food_id: string | null;
+  barcode: string | null;
+  created_at: number;
+  deleted_at: number | null;
+}
+
+const toItem = (r: Row): FridgeItem => ({
+  id: r.id,
+  name: r.name,
+  qty: r.qty,
+  unit: r.unit,
+  pieceG: r.piece_g,
+  per100:
+    r.kcal_100 === null
+      ? null
+      : {
+          kcal: r.kcal_100,
+          proteinG: r.protein_100!,
+          fatG: r.fat_100!,
+          carbsG: r.carbs_100!,
+        },
+  source: r.source,
+  foodId: r.food_id,
+  barcode: r.barcode,
+  createdAt: new Date(r.created_at).toISOString(),
+  deletedAt:
+    r.deleted_at === null ? null : new Date(r.deleted_at).toISOString(),
+});
+
+/** Fridge items changed in `(since, upTo]`, deleted ones included, for `/api/sync` (ADR-0055 §4). */
+export const readFridgeItemsByRev = (
+  db: Database,
+  userId: number,
+  since: number,
+  upTo: number,
+) =>
+  (
+    db
+      .prepare(
+        'SELECT * FROM fridge_items WHERE user_id = ? AND rev > ? AND rev <= ? ORDER BY rev',
+      )
+      .all(userId, since, upTo) as Row[]
+  ).map(toItem);
+
+/** The columns a create or a replace writes, in `COLS` order. */
+const COLS =
+  'name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, food_id, barcode';
+const values = (i: FridgeItemInput) => [
+  i.name,
+  nameKey(i.name),
+  i.qty,
+  i.unit,
+  i.pieceG ?? null,
+  i.per100?.kcal ?? null,
+  i.per100?.proteinG ?? null,
+  i.per100?.fatG ?? null,
+  i.per100?.carbsG ?? null,
+  i.source,
+  i.foodId ?? null,
+  i.barcode ?? null,
+];
+
+const createSchema = z.object({
+  items: z.array(fridgeItemInputSchema).min(1).max(50),
+});
+
+/** Add, replace and delete one's own fridge items, online only (ADR-0055 §3); reads go through sync. */
+export function fridgeRoutes({ db }: AppDeps) {
+  const read = (id: number) =>
+    toItem(
+      db.prepare('SELECT * FROM fridge_items WHERE id = ?').get(id) as Row,
+    );
+  /** The user's item id from the path, deleted ones included; undefined if not theirs. */
+  const find = (userId: number, param: string) =>
+    (/^\d+$/.test(param)
+      ? db
+          .prepare(
+            'SELECT id, deleted_at FROM fridge_items WHERE id = ? AND user_id = ?',
+          )
+          .get(Number(param), userId)
+      : undefined) as { id: number; deleted_at: number | null } | undefined;
+
+  return new Hono<AuthEnv>()
+    .post('/fridge/items', requireUser, validate('json', createSchema), (c) => {
+      const userId = c.var.user.id;
+      const insert = db.prepare(
+        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      );
+      const ids = db.transaction(() => {
+        const now = Date.now();
+        return c.req
+          .valid('json')
+          .items.map(
+            (i) =>
+              insert
+                .pluck()
+                .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
+          );
+      })();
+      return c.json(ids.map(read), 201);
+    })
+    .put(
+      '/fridge/items/:id',
+      requireUser,
+      validate('json', fridgeItemInputSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const item = find(userId, c.req.param('id'));
+        if (!item || item.deleted_at !== null)
+          throw new ApiError(404, 'not_found');
+        db.transaction(() =>
+          db
+            .prepare(
+              `UPDATE fridge_items SET (${COLS}, rev) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               WHERE id = ?`,
+            )
+            .run(...values(c.req.valid('json')), bumpRev(db, userId), item.id),
+        )();
+        return c.json(read(item.id));
+      },
+    )
+    .delete('/fridge/items/:id', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const item = find(userId, c.req.param('id'));
+      if (!item) throw new ApiError(404, 'not_found');
+      // Idempotent: an already deleted item stays as it is.
+      if (item.deleted_at === null)
+        db.transaction(() =>
+          db
+            .prepare(
+              'UPDATE fridge_items SET deleted_at = ?, rev = ? WHERE id = ?',
+            )
+            .run(Date.now(), bumpRev(db, userId), item.id),
+        )();
+      return c.body(null, 204);
+    });
+}

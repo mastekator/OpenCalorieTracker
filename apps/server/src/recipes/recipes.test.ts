@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import {
+  SYNC_PAGE_SIZE,
   per100,
+  type FridgeItem,
+  type FridgeItemInput,
   readyLeftG,
   type Meal,
   type MealInput,
@@ -972,5 +975,164 @@ describe('ready dishes (ADR-0047)', () => {
     const synced = await t.sync(since);
     expect(synced.readyDishes).toEqual([b, edited]);
     expect((await t.sync(synced.rev)).readyDishes).toBeUndefined();
+  });
+});
+
+describe('fridge items (ADR-0055)', () => {
+  const item = (patch: Partial<FridgeItemInput> = {}): FridgeItemInput => ({
+    name: 'Молоко',
+    qty: 1000,
+    unit: 'ml',
+    source: 'manual',
+    ...patch,
+  });
+  const add = async (
+    t: Awaited<ReturnType<typeof setup>>,
+    items: FridgeItemInput[],
+    c = t.cookie,
+  ) => {
+    const res = await t.call('POST', '/fridge/items', { items }, c);
+    expect(res.status).toBe(201);
+    return res.body as FridgeItem[];
+  };
+
+  it('adds a batch in one go and validates it', async () => {
+    const t = await setup();
+    const [milk, eggs] = await add(t, [
+      item(),
+      item({
+        name: 'Яйца',
+        qty: 10,
+        unit: 'pcs',
+        pieceG: 55,
+        per100: { kcal: 157, proteinG: 12.7, fatG: 11.5, carbsG: 0.7 },
+        source: 'food',
+        foodId: 'usda:171287',
+      }),
+    ]);
+    expect(milk).toMatchObject({
+      name: 'Молоко',
+      qty: 1000,
+      unit: 'ml',
+      pieceG: null,
+      per100: null,
+      foodId: null,
+      barcode: null,
+      deletedAt: null,
+    });
+    expect(eggs).toMatchObject({
+      unit: 'pcs',
+      pieceG: 55,
+      per100: { kcal: 157, proteinG: 12.7, fatG: 11.5, carbsG: 0.7 },
+      source: 'food',
+      foodId: 'usda:171287',
+    });
+    const tooMany = Array.from({ length: 51 }, () => item());
+    for (const items of [[], tooMany, [item(), item({ qty: -1 })]])
+      expect((await t.call('POST', '/fridge/items', { items })).status).toBe(
+        400,
+      );
+    // A bad item fails the whole batch.
+    expect(t.count('fridge_items')).toBe(2);
+  });
+
+  it('replaces and deletes an item; a repeated delete changes nothing', async () => {
+    const t = await setup();
+    const [milk] = await add(t, [item()]);
+    const put = await t.call(
+      'PUT',
+      `/fridge/items/${milk!.id}`,
+      item({ name: 'Кефир', qty: 0 }),
+    );
+    expect(put.status).toBe(200);
+    expect(put.body).toEqual({ ...milk, name: 'Кефир', qty: 0 });
+
+    expect((await t.call('DELETE', `/fridge/items/${milk!.id}`)).status).toBe(
+      204,
+    );
+    const rev = (await t.sync(0)).rev;
+    expect((await t.call('DELETE', `/fridge/items/${milk!.id}`)).status).toBe(
+      204,
+    );
+    expect((await t.sync(0)).rev).toBe(rev);
+    // A deleted item can't be edited.
+    expect(
+      (await t.call('PUT', `/fridge/items/${milk!.id}`, item())).status,
+    ).toBe(404);
+  });
+
+  it("answers 404 for another user's or a missing item", async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const [theirs] = await add(t, [item()], other.cookie);
+    for (const id of [theirs!.id, 999, 'x']) {
+      expect((await t.call('PUT', `/fridge/items/${id}`, item())).status).toBe(
+        404,
+      );
+      expect((await t.call('DELETE', `/fridge/items/${id}`)).status).toBe(404);
+    }
+    expect(
+      t.db.prepare('SELECT deleted_at FROM fridge_items').pluck().get(),
+    ).toBeNull();
+  });
+
+  it('syncs items and deletions page by page', async () => {
+    const t = await setup();
+    const since = (await t.sync(0)).rev;
+    for (let n = 0; n <= SYNC_PAGE_SIZE; n += 50)
+      await add(
+        t,
+        Array.from({ length: 50 }, (_, i) => item({ name: `P${n + i}` })),
+      );
+    const ids = t.db
+      .prepare('SELECT id FROM fridge_items ORDER BY id')
+      .pluck()
+      .all() as number[];
+    await t.call('DELETE', `/fridge/items/${ids[0]}`);
+
+    const p1 = await t.sync(since);
+    expect(p1.more).toBe(true);
+    const p2 = await t.sync(p1.rev);
+    expect(p2.more).toBe(false);
+    // The deleted item comes once, last, with its new rev.
+    expect([...p1.fridgeItems!, ...p2.fridgeItems!].map((i) => i.id)).toEqual([
+      ...ids.slice(1),
+      ids[0],
+    ]);
+    expect(p2.fridgeItems!.at(-1)!.deletedAt).not.toBeNull();
+    expect((await t.sync(p2.rev)).fridgeItems).toBeUndefined();
+  });
+
+  it('links an ingredient only to its own live item', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const [mine, gone] = await add(t, [item(), item({ name: 'Рис' })]);
+    const [theirs] = await add(t, [item()], other.cookie);
+    await t.call('DELETE', `/fridge/items/${gone!.id}`);
+    const [rice, salt] = input().ingredients;
+    const ingredients = [mine!.id, theirs!.id, gone!.id, 999].map(
+      (fridgeItemId) => ({ ...rice!, fridgeItemId }),
+    );
+    const res = await t.call(
+      'POST',
+      '/recipes',
+      input({ ingredients: [...ingredients, salt!] }),
+    );
+    expect(res.status).toBe(201);
+    const links = (r: Recipe) => r.ingredients.map((i) => i.fridgeItemId);
+    expect(links(res.body as Recipe)).toEqual([
+      mine!.id,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(links((await t.sync(0)).recipes![0]!)).toEqual([
+      mine!.id,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
