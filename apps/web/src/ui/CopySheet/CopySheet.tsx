@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { Sheet } from '../Sheet/Sheet';
@@ -43,7 +43,8 @@ type Props = {
 export function CopySheet({ text, title, onClose }: Props) {
   const { t } = useT();
   const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => {
+  // Layout effect: selected in the same commit the dialog opens, not a frame later.
+  useLayoutEffect(() => {
     if (!ref.current) return;
     const range = document.createRange();
     range.selectNodeContents(ref.current);
