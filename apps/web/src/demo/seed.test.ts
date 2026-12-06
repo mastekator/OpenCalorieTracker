@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  fridgeItemInputSchema,
   mealInputSchema,
   profileRequestSchema,
   sumDay,
@@ -10,7 +11,14 @@ import { BIG_DAY, EMPTY_DAY, seed } from './seed';
 const today = '2026-11-30';
 
 describe('seed', () => {
-  const { profile, meals } = seed(today, 'en', 180);
+  const { profile, meals, fridge, recipe } = seed(today, 'en', 180);
+
+  it('gives valid fridge items, two of them in the recipe (OCT-835)', () => {
+    for (const i of fridge)
+      expect(fridgeItemInputSchema.safeParse(i).success).toBe(true);
+    const names = new Set(fridge.map((i) => i.name));
+    expect(recipe.ingredients.filter((i) => names.has(i.name))).toHaveLength(2);
+  });
 
   it('gives valid inputs with unique clientIds', () => {
     expect(profileRequestSchema.safeParse(profile).success).toBe(true);
