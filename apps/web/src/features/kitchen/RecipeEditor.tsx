@@ -86,6 +86,8 @@ export type RecipeEditorState = {
   draft?: RecipeInput;
   ai?: AiDraft;
   fromMeal?: FromMeal;
+  /** «To recipes» on a meal idea: a notice instead of the AI one (OCT-783 L). */
+  idea?: boolean;
   /** «Add ingredients» on a recipe without them: open in the ingredient mode (OCT-352 2.1). */
   compose?: boolean;
 };
@@ -129,6 +131,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       draft={state?.draft}
       ai={state?.ai}
       fromMeal={state?.fromMeal}
+      idea={state?.idea}
       compose={state?.compose}
       online={online}
       photo={ai.status?.recognition === 'ready'}
@@ -196,6 +199,8 @@ type Props = {
   ai?: AiDraft;
   /** The draft came from a meal: a notice with its type and date. */
   fromMeal?: FromMeal;
+  /** The draft came from a meal idea: a notice that saving adds it to the Kitchen. */
+  idea?: boolean;
   /** A recipe without ingredients opens in the ingredient mode, its values as a note. */
   compose?: boolean;
   /** Offline «Save» is disabled (E-10.5, ADR-0023 §4). */
@@ -269,6 +274,7 @@ export function RecipeEditor({
   draft,
   ai,
   fromMeal,
+  idea,
   compose,
   online,
   photo,
@@ -686,7 +692,7 @@ export function RecipeEditor({
         }}
       />
       <main
-        className={`screen__body recipe-editor${ai || fromMeal ? ' recipe-editor--ai' : ''}`}
+        className={`screen__body recipe-editor${ai || fromMeal || idea ? ' recipe-editor--ai' : ''}`}
       >
         {fromMeal && (
           <div className="recipe-editor__ai">
@@ -703,6 +709,11 @@ export function RecipeEditor({
             >
               {t('editor.from_meal.body')}
             </Banner>
+          </div>
+        )}
+        {idea && (
+          <div className="recipe-editor__ai">
+            <Banner tone="accent">{t('ideas.recipe_note')}</Banner>
           </div>
         )}
         {ai && (

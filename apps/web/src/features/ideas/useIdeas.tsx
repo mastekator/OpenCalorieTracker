@@ -17,7 +17,10 @@ import type { MealDraftState } from '../meals/MealEditScreen';
 import { toRow, type Row } from '../meals/refine';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 import { ownIdeas, type OwnDish } from './ownIdeas';
-import { useAiIdeas } from './useAiIdeas';
+import { NEW_RECIPE_PATH } from '../kitchen/KitchenScreen';
+import type { RecipeEditorState } from '../kitchen/RecipeEditor';
+import { ideaRecipe, ideaRows } from './draft';
+import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
 /** Today with the sheet open: «Back» from a draft lands here and opens it again (OCT-783 K). */
 export const IDEAS_PATH = '/?ideas';
@@ -71,19 +74,36 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         };
   const aiOn = !!status && status.recognition !== 'not_configured';
   // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
-  const { ai, stale, retry, more, update } = useAiIdeas(
+  const { ai, stale, retry, more, update, keep } = useAiIdeas(
     open && aiOn,
     form,
     remaining,
     dishes,
   );
   if (!remaining || !aiOn) return {};
-  const close = () => navigate('/', { replace: true });
+  const close = () => {
+    forgetIdeas();
+    navigate('/', { replace: true });
+  };
+  const toDraft = (draft: Row[], idea?: string) => {
+    kept = form;
+    keep();
+    navigate(`${MEAL_NEW_PATH}/edit`, {
+      state: {
+        dishes: [],
+        draft,
+        mealType: form.mealType,
+        back: IDEAS_PATH,
+        idea,
+      } satisfies MealDraftState,
+    });
+  };
 
   return {
     card: {
       onOpen: () => {
         kept = null;
+        forgetIdeas();
         setForm(fresh());
         navigate(IDEAS_PATH, { replace: true });
       },
@@ -104,15 +124,16 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         onRetry={retry}
         onMore={more}
         onUpdate={update}
-        onLog={(o) => {
+        onLog={(o) => toDraft([rowOf(o)])}
+        onLogIdea={(idea) => toDraft(ideaRows(idea), idea.name)}
+        onRecipe={(idea) => {
           kept = form;
-          navigate(`${MEAL_NEW_PATH}/edit`, {
+          keep();
+          navigate(NEW_RECIPE_PATH, {
             state: {
-              dishes: [],
-              draft: [rowOf(o)],
-              mealType: form.mealType,
-              back: IDEAS_PATH,
-            } satisfies MealDraftState,
+              draft: ideaRecipe(idea),
+              idea: true,
+            } satisfies RecipeEditorState,
           });
         }}
       />

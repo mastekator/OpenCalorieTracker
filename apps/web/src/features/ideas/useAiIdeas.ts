@@ -35,6 +35,19 @@ const HISTORY_MAX = 20;
 const EXCLUDE_MAX = 12;
 const NAME_MAX = 80;
 
+type Kept = {
+  ai: AiIdeas;
+  sent: IdeasForm | null;
+  shown: string[];
+  last: string[];
+};
+// The ideas a draft left from: «Back» shows them again instead of asking (ADR-0054 §4).
+let kept: Kept | null = null;
+/** A new sheet: the ideas a draft left from are gone. */
+export const forgetIdeas = () => {
+  kept = null;
+};
+
 const sameForm = (a: IdeasForm, b: IdeasForm) =>
   a.mealType === b.mealType &&
   a.wish.trim() === b.wish.trim() &&
@@ -52,12 +65,12 @@ export function useAiIdeas(
 ) {
   const withConsent = useAiConsent();
   const online = useOnline();
-  const [ai, setAi] = useState<AiIdeas>({ state: 'idle' });
-  const [sent, setSent] = useState<IdeasForm | null>(null);
+  const [ai, setAi] = useState<AiIdeas>(() => kept?.ai ?? { state: 'idle' });
+  const [sent, setSent] = useState<IdeasForm | null>(() => kept?.sent ?? null);
   const ctrl = useRef<AbortController | null>(null);
   // Every name shown in this sheet: «More ideas» never repeats one.
-  const shown = useRef<string[]>([]);
-  const last = useRef<string[]>([]);
+  const shown = useRef<string[]>(kept?.shown ?? []);
+  const last = useRef<string[]>(kept?.last ?? []);
 
   const run = (f: IdeasForm, exclude: string[]) => {
     if (!remaining) return;
@@ -111,7 +124,8 @@ export function useAiIdeas(
   const ready = open && !!remaining;
   useEffect(() => {
     if (!ready) return;
-    run(form, []);
+    if (kept) kept = null;
+    else run(form, []);
     return () => {
       ctrl.current?.abort();
       shown.current = [];
@@ -124,6 +138,10 @@ export function useAiIdeas(
   return {
     ai,
     stale: ai.state === 'ok' && !!sent && !sameForm(sent, form),
+    /** Before leaving for a draft: the same ideas when the sheet comes back. */
+    keep: () => {
+      kept = { ai, sent, shown: shown.current, last: last.current };
+    },
     /** Same request again, after an error or offline. */
     retry: () => run(form, last.current),
     /** New ideas, none of the shown ones. */

@@ -4,7 +4,7 @@ import type { IdeaRemaining } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { FORM, IDEAS, LEFT } from './fixtures';
 import type { IdeasForm } from './IdeasSheet';
-import { useAiIdeas } from './useAiIdeas';
+import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
 const withConsent = vi.fn((_what: string, call: () => Promise<unknown>) =>
   call(),
@@ -44,6 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   withConsent.mockClear();
+  forgetIdeas();
 });
 
 describe('useAiIdeas (ADR-0054 §3)', () => {
@@ -166,5 +167,44 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     rerender({ open: false, form: FORM, remaining: LEFT });
     expect(signal!.aborted).toBe(true);
     expect(result.current.ai.state).toBe('idle');
+  });
+
+  it('«Back» from a draft shows the kept ideas without asking; a new sheet asks again', async () => {
+    const fetch = serve(
+      () => json(200, { ideas: IDEAS.slice(0, 1) }),
+      () => json(200, { ideas: IDEAS.slice(1) }),
+    );
+    const first = hook();
+    await waitFor(() => expect(first.result.current.ai.state).toBe('ok'));
+    act(() => first.result.current.keep());
+    first.unmount();
+
+    const back = hook();
+    expect(back.result.current.ai).toEqual({
+      state: 'ok',
+      ideas: IDEAS.slice(0, 1),
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // «More ideas» still skips what was shown before the draft.
+    act(() => back.result.current.more());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(bodyOf(fetch, 1).exclude).toEqual([IDEAS[0]!.name]);
+    back.unmount();
+  });
+
+  it('closed and opened again after a draft: a new request', async () => {
+    const fetch = serve(
+      () => json(200, { ideas: IDEAS }),
+      () => json(200, { ideas: IDEAS }),
+    );
+    const first = hook();
+    await waitFor(() => expect(first.result.current.ai.state).toBe('ok'));
+    act(() => first.result.current.keep());
+    first.unmount();
+    forgetIdeas();
+
+    const again = hook();
+    expect(again.result.current.ai.state).toBe('busy');
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   });
 });

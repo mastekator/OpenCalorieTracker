@@ -15,6 +15,8 @@ const meta = {
     form: FORM,
     onForm: fn(),
     onLog: fn(),
+    onLogIdea: fn(),
+    onRecipe: fn(),
     ai: { state: 'ok', ideas: IDEAS },
     stale: false,
     onRetry: fn(),

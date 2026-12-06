@@ -2286,6 +2286,11 @@ export const en = {
     left_after: 'Left after',
     log: 'Log',
     log_label: 'Log: {name}',
+    to_recipes: 'To recipes',
+    to_recipes_label: 'To recipes: {name}',
+    draft_note:
+      'A draft from the idea “{name}”. Adjust the grams to what you actually made — nothing is logged until Save.',
+    recipe_note: 'A draft from an idea. Save it to add it to the Kitchen.',
     ai: 'AI ideas',
     ai_taste: 'AI ideas · new dishes you’d like',
     thinking: 'Coming up with 3 ideas…',
