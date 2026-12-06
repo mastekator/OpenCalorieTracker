@@ -701,7 +701,7 @@ export function MealEditScreen({
     if (replaced && 'swap' in replaced) {
       // «Find in database»: another dish at the same weight; the first row is kept for «Undo» (ADR-0042 §7).
       const { swap } = replaced;
-      const { kcal, proteinG, fatG, carbsG } = scaleItem(
+      const { kcal, proteinG, fatG, carbsG, micros } = scaleItem(
         { ...swap, grams: 100 },
         grams,
       );
@@ -719,6 +719,7 @@ export function MealEditScreen({
                     proteinG,
                     fatG,
                     carbsG,
+                    ...(micros && { micros }),
                     ...(swap.barcode && { barcode: swap.barcode }),
                   },
                   swap.source,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   foodSchema,
+  microsSchema,
   offSearchSchema,
   type FoodSearchResponse,
 } from '@oct/shared';
@@ -17,6 +18,7 @@ const responseSchema: z.ZodType<FoodSearchResponse> = z.object({
       carbs100: z.number(),
       per: z.enum(['g', 'ml']),
       portions: foodSchema.shape.portions,
+      micros100: microsSchema.optional(),
       last: z.number().nullable(),
     }),
   ),

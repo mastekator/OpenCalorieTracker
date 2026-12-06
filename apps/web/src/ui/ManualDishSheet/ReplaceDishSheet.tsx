@@ -148,6 +148,7 @@ export function ReplaceDishSheet({
               carbsG: f.carbs100,
               source: 'food',
               foodId: f.id,
+              ...(f.micros100 && { micros: f.micros100 }),
             })
           }
         />

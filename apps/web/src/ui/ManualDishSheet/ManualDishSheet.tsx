@@ -308,6 +308,8 @@ export function ManualDishSheet({
       return;
     }
     if (!merged) localStorage.setItem(BASIS_KEY, basis);
+    // A product's numbers carry no micros; a food's come per 100 from the database.
+    const m100 = food ? food.micros100 : !merged && micros100;
     const code = normalizeGtin(text.barcode);
     onAdd({
       ...(code && { barcode: code }),
@@ -317,10 +319,9 @@ export function ManualDishSheet({
       // Not a product of the user's: no `product`, so it stays out of «my products».
       ...(prod && merged && { amount, pack, product: merged }),
       ...(foodId && (!merged || food) && { foodId }),
-      ...(!merged &&
-        micros100 && {
-          micros: scaleMicros(micros100, (v) => (v * grams) / 100),
-        }),
+      ...(m100 && {
+        micros: scaleMicros(m100, (v) => (v * grams) / 100),
+      }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),
       fatG: round1(totals.fatG),
@@ -433,6 +434,7 @@ export function ManualDishSheet({
       f.per,
       pickG ?? 100,
       f.id,
+      f.micros100,
     );
   };
   const pickHistory = (d: HistoryDish) =>

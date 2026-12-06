@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { microsSchema, type Micros } from '../micros/micros.js';
 
 /** Household portions of a built-in food; the client labels them from i18n (ADR-0042 §2). */
 export const PORTION_KINDS = [
@@ -29,6 +30,8 @@ export const foodSchema = z.strictObject({
   portions: z.array(
     z.strictObject({ kind: z.enum(PORTION_KINDS), g: z.number().positive() }),
   ),
+  // Per 100 like the rest; a missing key is "no data" (ADR-0053 §3).
+  micros: microsSchema.optional(),
 });
 export type Food = z.infer<typeof foodSchema>;
 
@@ -56,6 +59,7 @@ export interface FoodHit {
   carbs100: number;
   per: 'g' | 'ml';
   portions: Food['portions'];
+  micros100?: Micros;
   last: number | null;
 }
 

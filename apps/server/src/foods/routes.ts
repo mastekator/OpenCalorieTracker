@@ -68,6 +68,7 @@ export function foodRoutes({ db, config, fetch }: RouteDeps) {
           carbs100: food.carbs,
           per: food.per,
           portions: food.portions,
+          ...(food.micros && { micros100: food.micros }),
           last: last.get(food.id) ?? null,
         })),
         more: found.length > offset + PAGE,

@@ -1997,6 +1997,7 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
         carbs100: 21,
         per: 'g' as const,
         portions: [],
+        micros100: { fiberG: 2.7 },
         last: null,
       },
     ],
@@ -2080,6 +2081,7 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
       proteinG: 8,
       fatG: 2,
       carbsG: 42,
+      micros: { fiberG: 5.4 },
       source: 'food',
       foodId: 'usda:1',
     });
