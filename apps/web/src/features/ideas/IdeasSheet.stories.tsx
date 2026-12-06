@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { fireEvent, fn, within } from 'storybook/test';
+import { fn, userEvent, within } from 'storybook/test';
 import { FORM, LEFT, own } from './fixtures';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 
@@ -60,7 +60,7 @@ export const Typing: Story = {
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    fireEvent.focus(
+    await userEvent.click(
       await body.findByRole('textbox', { name: /^(Wish|Пожелание)$/ }),
     );
   },

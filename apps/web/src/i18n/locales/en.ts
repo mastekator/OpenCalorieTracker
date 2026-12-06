@@ -2240,7 +2240,7 @@ export const en = {
     no_cook: 'No cooking',
     quick: 'Quick',
     wish: 'Wish',
-    wish_placeholder: 'A wish: “chicken and rice”, “no dairy”…',
+    wish_placeholder: '“chicken and rice”, “no dairy”…',
     one_meal: 'Ideas for one meal — up to {max}\u00a0kcal',
     mine: 'From your dishes',
     had: 'You had it',
