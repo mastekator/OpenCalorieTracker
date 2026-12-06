@@ -98,8 +98,13 @@ export interface AiConsentsResponse {
     provider: AiProviderId;
     host: string | null;
     local: boolean;
+    /** Whose AI this is; absent in an older cached reply. */
+    source?: AiSource;
   } | null;
-  /** The server's fallback model (ADR-0052 §4); null without one or for an own key. */
+  /**
+   * The server's fallback model (ADR-0052 §4); for an own key with «If my AI is down» on,
+   * the server's AI itself. null otherwise.
+   */
   fallback?: {
     providerKey: string;
     provider: AiProviderId;

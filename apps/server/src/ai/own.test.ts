@@ -504,6 +504,9 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     expect(await consents()).toMatchObject({
       providerKey: 'openai-compatible:llm.example.com',
     });
+    expect(
+      (await (await t.call('GET', '/ai/consents')).json()).server,
+    ).toMatchObject({ source: 'own_key' });
 
     const off = await t.call('PATCH', '/ai/own', { serverFallback: false });
     expect(await off.json()).toMatchObject({ serverFallback: false });

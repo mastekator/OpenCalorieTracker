@@ -151,6 +151,7 @@ export function consentRoutes({ db, ai }: RouteDeps) {
           provider: resolved.settings.provider,
           host: baseUrlHost(resolved.settings),
           local: resolved.local,
+          source: resolved.source,
         },
         fallback: fallback && {
           providerKey: providerKey(fallback.settings),
