@@ -5,6 +5,7 @@ import { KitchenView, type FridgeData } from './KitchenScreen';
 import {
   CHEESECAKE,
   FRIDGE,
+  FRIDGE_COOK,
   MEALS,
   PILAF,
   READY_LEFT,
@@ -178,6 +179,7 @@ export const FridgeOfflineDesktop: Story = {
 
 /** OCT-791 N (OCT-830): «Can cook» — everything at home first, then «almost» with what is missing. */
 const CAN_COOK: Story = {
+  args: { fridge: fridge({ items: FRIDGE_COOK }) },
   play: async ({ canvasElement }) => {
     fireEvent.click(
       await within(canvasElement).findByRole('radio', {
@@ -190,3 +192,13 @@ export const CanCook: Story = CAN_COOK;
 export const CanCookDark: Story = { ...CAN_COOK, globals: dark };
 export const CanCookRussian: Story = { ...CAN_COOK, globals: { locale: 'ru' } };
 export const CanCookDesktop: Story = { ...CAN_COOK, globals: desktop };
+
+/** Nothing cookable (K = 0): no chips at all, the plain list (OCT-830 design review). */
+export const CanCookNone: Story = {
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(PILAF.name);
+    if (within(canvasElement).queryByRole('radiogroup'))
+      throw new Error('chips with nothing to cook');
+  },
+};
+export const CanCookNoneDark: Story = { ...CanCookNone, globals: dark };

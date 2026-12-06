@@ -166,17 +166,23 @@ describe('KitchenView «Can cook» (OCT-830)', () => {
     name: 'Tomato salad',
     ingredients: [SALAD.ingredients[0]!],
   };
-  const show = async (items: FridgeData['items']) => {
-    history.replaceState(null, '', '/kitchen');
+  const show = async (
+    items: FridgeData['items'],
+    saved: object | null = null,
+    recipes = [PILAF, SALAD, TOMATO],
+  ) => {
+    history.replaceState(saved, '', '/kitchen');
     await renderLoaded(
       <I18nProvider>
         <KitchenView
-          recipes={[PILAF, SALAD, TOMATO]}
+          recipes={recipes}
           fridge={{
             items,
             online: true,
             search: async () => [],
+            units: 'metric',
             onSave: vi.fn(),
+            onAddMany: vi.fn(),
             onDelete: vi.fn(),
           }}
         />
@@ -192,6 +198,15 @@ describe('KitchenView «Can cook» (OCT-830)', () => {
     expect(screen.getByText('Homemade pilaf')).toBeTruthy();
   });
 
+  it('no chips when nothing can be cooked, even with «can» saved', async () => {
+    await show([at(20, 'Cucumbers')], { kitchenFilter: 'can' }, [PILAF]);
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Show recipes' }),
+    ).toBeNull();
+    expect(screen.getByText('Homemade pilaf')).toBeTruthy();
+    history.replaceState(null, '', '/kitchen');
+  });
+
   it('«Can cook»: everything at home first, then «almost» with what is missing', async () => {
     await show([at(8, 'Tomatoes'), at(20, 'Cucumbers'), at(21, 'Olive oil')]);
     expect(screen.getByRole('radio', { name: 'All · 3' })).toBeTruthy();
@@ -202,6 +217,9 @@ describe('KitchenView «Can cook» (OCT-830)', () => {
     expect(screen.getByText('Greek salad').closest('a')!.textContent).toContain(
       'Missing: Feta',
     );
+    expect(
+      screen.getByText('Checked for one batch of the recipe', { exact: false }),
+    ).toBeTruthy();
     expect((history.state as { kitchenFilter: string }).kitchenFilter).toBe(
       'can',
     );

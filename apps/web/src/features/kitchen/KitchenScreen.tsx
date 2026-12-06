@@ -1,5 +1,12 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
-import { History, Pencil, Plus, Sparkle } from 'lucide-react';
+import {
+  CircleCheck,
+  History,
+  Pencil,
+  Plus,
+  Sparkle,
+  TriangleAlert,
+} from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   canCook,
@@ -183,9 +190,11 @@ export function KitchenView({
   const filterId = useId();
   const home = fridge?.items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [];
   // «Can cook» only with something at home (ADR-0055 §4); ready dishes canCook skips.
-  const cook =
+  const found =
     recipes?.length && home.length ? canCook(recipes, home) : undefined;
-  const canCount = cook ? cook.all.length + cook.almost.length : 0;
+  const canCount = found ? found.all.length + found.almost.length : 0;
+  // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
+  const cook = canCount ? found : undefined;
   const addItem = () => setPicker(true);
   const fromMeal = () => {
     setAdd(false);
@@ -312,7 +321,18 @@ export function KitchenView({
             {cook && filter === 'can' ? (
               <>
                 {!!cook.all.length && (
-                  <List title={t('kitchen.all_home')}>
+                  <List
+                    title={
+                      <span className="kitchen__cook-title">
+                        <CircleCheck
+                          className="kitchen__ok"
+                          aria-hidden="true"
+                        />
+                        {t('kitchen.all_home')}
+                      </span>
+                    }
+                    footer={!cook.almost.length && t('kitchen.cook_note')}
+                  >
                     {cook.all.map((r) => (
                       <RecipeRow
                         key={r.id}
@@ -323,7 +343,18 @@ export function KitchenView({
                   </List>
                 )}
                 {!!cook.almost.length && (
-                  <List title={t('kitchen.almost')}>
+                  <List
+                    title={
+                      <span className="kitchen__cook-title">
+                        <TriangleAlert
+                          className="kitchen__warn"
+                          aria-hidden="true"
+                        />
+                        {t('kitchen.almost')}
+                      </span>
+                    }
+                    footer={t('kitchen.cook_note')}
+                  >
                     {cook.almost.map(({ recipe: r, missing }) => (
                       <RecipeRow
                         key={r.id}

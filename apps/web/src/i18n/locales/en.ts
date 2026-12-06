@@ -3370,7 +3370,9 @@ export const en = {
       can: 'Can cook · {n}',
     },
     all_home: 'Everything’s at home',
-    almost: 'Almost',
+    almost: 'Almost — 1–2 missing',
+    cook_note:
+      'Checked for one batch of the recipe; 0 g salt and spices are ignored.',
     missing: 'Missing: {list}',
   },
   fridge: {
