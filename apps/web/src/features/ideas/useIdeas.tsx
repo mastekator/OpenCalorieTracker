@@ -17,6 +17,7 @@ import type { MealDraftState } from '../meals/MealEditScreen';
 import { toRow, type Row } from '../meals/refine';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 import { ownIdeas, type OwnDish } from './ownIdeas';
+import { useAiIdeas } from './useAiIdeas';
 
 /** Today with the sheet open: «Back» from a draft lands here and opens it again (OCT-783 K). */
 export const IDEAS_PATH = '/?ideas';
@@ -56,17 +57,27 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
   const recipes = useRecipes();
 
   const left = norm && eaten && remainingOf(norm, eaten);
-  if (!left || !status || status.recognition === 'not_configured') return {};
-  const kcalOnly = !norm.proteinG && !norm.fatG && !norm.carbsG;
+  const kcalOnly = norm && !norm.proteinG && !norm.fatG && !norm.carbsG;
   const pos = (n: number) => Math.max(0, n);
-  const remaining: IdeaRemaining = kcalOnly
-    ? { kcal: pos(left.kcal) }
-    : {
-        kcal: pos(left.kcal),
-        proteinG: pos(left.proteinG),
-        fatG: pos(left.fatG),
-        carbsG: pos(left.carbsG),
-      };
+  const remaining: IdeaRemaining | undefined = !left
+    ? undefined
+    : kcalOnly
+      ? { kcal: pos(left.kcal) }
+      : {
+          kcal: pos(left.kcal),
+          proteinG: pos(left.proteinG),
+          fatG: pos(left.fatG),
+          carbsG: pos(left.carbsG),
+        };
+  const aiOn = !!status && status.recognition !== 'not_configured';
+  // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
+  const { ai, stale, retry, more, update } = useAiIdeas(
+    open && aiOn,
+    form,
+    remaining,
+    dishes,
+  );
+  if (!remaining || !aiOn) return {};
   const close = () => navigate('/', { replace: true });
 
   return {
@@ -88,6 +99,11 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         }
         form={form}
         onForm={setForm}
+        ai={ai}
+        stale={stale}
+        onRetry={retry}
+        onMore={more}
+        onUpdate={update}
         onLog={(o) => {
           kept = form;
           navigate(`${MEAL_NEW_PATH}/edit`, {

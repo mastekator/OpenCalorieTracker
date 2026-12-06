@@ -2186,6 +2186,9 @@ export const en = {
       what_agent_sub: 'Age, height, weight, activity, goal',
       what_text: 'Recipe or dish text and your notes',
       what_text_sub: 'No photos',
+      what_ideas:
+        'Today’s kcal and macros left, your goal, dietary limits, your wish and names of your usual dishes',
+      what_ideas_sub: 'No photos, dates or amounts',
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
@@ -2283,6 +2286,18 @@ export const en = {
     left_after: 'Left after',
     log: 'Log',
     log_label: 'Log: {name}',
+    ai: 'AI ideas',
+    ai_taste: 'AI ideas · new dishes you’d like',
+    thinking: 'Coming up with 3 ideas…',
+    most_protein: 'Most protein',
+    more: 'More ideas',
+    update: 'Update ideas',
+    no_fit: 'Couldn’t fit the budget — try a different wish.',
+    invalid: 'Couldn’t come up with ideas — try again or change your wish.',
+    offline:
+      'Needs internet. Your wish is kept — try again once you’re online.',
+    declined: 'AI ideas need your permission to send the request.',
+    low: 'Too little left for a meal — under {min}\u00a0kcal.',
   },
   today: {
     ideas: 'What to eat?',
