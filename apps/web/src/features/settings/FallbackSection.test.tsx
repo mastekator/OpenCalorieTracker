@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { AdminAiStatus } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ProviderStatus } from '../../ui/ProviderStatus/ProviderStatus';
@@ -258,17 +252,11 @@ describe('Fallback model block', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
-  it('the card’s «Check now» posts the fallback check', async () => {
-    const calls = server(withFallback);
+  it('the Fallback card has no buttons: «Check now» is under its rows', async () => {
+    server(withFallback);
     await mount();
     const card = screen.getByRole('region', { name: 'Fallback' });
-    fireEvent.click(card.querySelector<HTMLButtonElement>('button')!);
-    await waitFor(() =>
-      expect(calls.at(-1)).toMatchObject({
-        method: 'POST',
-        url: '/api/admin/ai/fallback/check',
-      }),
-    );
+    expect(card.querySelector('button')).toBeNull();
   });
 });
 

@@ -9,7 +9,6 @@ import {
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Banner } from '../Banner/Banner';
-import { Button } from '../Button/Button';
 import { List } from '../List/List';
 import './ProviderStatus.css';
 
@@ -157,9 +156,6 @@ type Props = {
   test?: ReactNode;
   /** «Model comparison»: last, across both columns on a desktop (OCT-248 6.2). */
   compare?: ReactNode;
-  /** «Check now» of the fallback card (ADR-0052 §4). */
-  onCheckFallback?: () => void;
-  checkingFallback?: boolean;
 };
 
 /** Screen «AI provider» (OCT-25 §5, OCT-248): state, then the form; privacy on the side. */
@@ -169,8 +165,6 @@ export function ProviderStatus({
   side,
   test,
   compare,
-  onCheckFallback,
-  checkingFallback = false,
 }: Props) {
   const { t, locale } = useT();
   // Without a main model the fallback is never used: no card, no «Main» label (OCT-779).
@@ -282,13 +276,7 @@ export function ProviderStatus({
           )
         )}
         {detailText && <Details>{detailText}</Details>}
-        {fallback && (
-          <FallbackCard
-            status={status}
-            onCheck={onCheckFallback}
-            checking={checkingFallback}
-          />
-        )}
+        {fallback && <FallbackCard status={status} />}
         {children}
       </div>
       <div className="provider__side">
@@ -301,16 +289,8 @@ export function ProviderStatus({
   );
 }
 
-/** The fallback's card under the main one (OCT-779 §2): its state, switches and own «Check now». */
-function FallbackCard({
-  status,
-  onCheck,
-  checking,
-}: {
-  status: AdminAiStatus;
-  onCheck?: () => void;
-  checking: boolean;
-}) {
+/** The fallback's card under the main one (OCT-779 §2): its state and switches; «Check now» is the button under the fallback's rows (OCT-843). */
+function FallbackCard({ status }: { status: AdminAiStatus }) {
   const { t, locale } = useT();
   const fallback = status.fallback!;
   const stats = status.fallbackStats;
@@ -360,18 +340,12 @@ function FallbackCard({
           }),
         )}
       {stats && counted('own_via_server', stats.ownViaServer24h)}
-      <div className="provider__foot">
-        <span className="provider__muted">
-          {when &&
-            fallback.state !== 'unknown' &&
-            t(fallback.state === 'ok' ? 'ai.checked' : 'ai.last', { when })}
-        </span>
-        {onCheck && (
-          <Button variant="plain" small loading={checking} onClick={onCheck}>
-            {t(checking ? 'ai.checking' : 'ai.check')}
-          </Button>
-        )}
-      </div>
+      {/* Not checked yet: no footer and no separator line (OCT-843). */}
+      {when && fallback.state !== 'unknown' && (
+        <p className="provider__muted provider__foot">
+          {t(fallback.state === 'ok' ? 'ai.checked' : 'ai.last', { when })}
+        </p>
+      )}
     </section>
   );
 }

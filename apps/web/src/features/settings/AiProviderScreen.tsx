@@ -34,7 +34,7 @@ import {
   useModels,
 } from './aiDraft';
 import { ChatGptSignInSheet } from './ChatGptSignInSheet';
-import { FALLBACK_PATH, FallbackSection } from './FallbackSection';
+import { FallbackSection } from './FallbackSection';
 import { ModelCompare } from './ModelCompare';
 import { ModelTest } from './ModelTest';
 import './settings.css';
@@ -60,7 +60,6 @@ export function AiProviderScreen() {
   const [confirmOff, setConfirmOff] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [checkingFallback, setCheckingFallback] = useState(false);
   const [testsRev, setTestsRev] = useState(0);
   const nextTestsRev = useCallback(() => setTestsRev((n) => n + 1), []);
   const { models, load: loadModels, reset: resetModels } = useModels(draft);
@@ -225,21 +224,6 @@ export function AiProviderScreen() {
     }
   }
 
-  async function checkFallback() {
-    setCheckingFallback(true);
-    try {
-      setStatus(
-        await api(`${FALLBACK_PATH}/check`, adminAiStatusSchema, {
-          method: 'POST',
-        }),
-      );
-    } catch (err) {
-      fail(err);
-    } finally {
-      setCheckingFallback(false);
-    }
-  }
-
   async function save(force: boolean) {
     setBusy('save');
     setFailed(null);
@@ -309,8 +293,6 @@ export function AiProviderScreen() {
           />
         }
         compare={<ModelCompare rev={testsRev} />}
-        onCheckFallback={() => void checkFallback()}
-        checkingFallback={checkingFallback}
         side={
           // A saved row, even with an unreadable key, can be removed; env settings cannot (E-10).
           !env &&

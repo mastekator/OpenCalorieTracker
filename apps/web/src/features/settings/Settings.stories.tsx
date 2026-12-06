@@ -758,7 +758,7 @@ export const AiProviderFallbackBrokenDark: Story = {
   ...AiProviderFallbackBroken,
   ...dark,
 };
-/** 2.3 Just saved: «Not checked yet», «No switches yet». */
+/** 2.3 Just saved: «No switches yet», no footer line until the first check (OCT-843). */
 export const AiProviderFallbackNew: Story = {
   beforeEach: serve([], {
     ...fbPrimary,

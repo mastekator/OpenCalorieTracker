@@ -191,8 +191,7 @@
   color: var(--color-text-secondary);
 }
 
-.provider__role-row,
-.provider__foot {
+.provider__role-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
