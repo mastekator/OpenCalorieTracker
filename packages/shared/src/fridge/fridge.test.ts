@@ -3,6 +3,9 @@ import {
   canCook,
   fridgeItemInputSchema,
   matchIngredient,
+  photoMatch,
+  photoToFridge,
+  type PhotoFridgeRow,
   toItemQty,
   writeOffPlan,
   type FridgeItem,
@@ -193,5 +196,98 @@ describe('canCook', () => {
       ['one', ['Butter']],
       ['two', ['Flour', 'Butter']],
     ]);
+  });
+});
+
+describe('photoToFridge', () => {
+  const per100 = { kcal: 52, proteinG: 2.9, fatG: 2.5, carbsG: 4.7 };
+  const row = (name: string, grams: number, over = {}): PhotoFridgeRow => ({
+    name,
+    grams,
+    unit: 'g',
+    per100,
+    source: 'ai',
+    ...over,
+  });
+  const milk = item(1, { name: 'Milk 2.5%', qty: 1000, unit: 'ml' });
+  const eggs = item(2, { name: 'Eggs', qty: 4, unit: 'pcs' });
+  const apples = item(3, { name: 'Apples', qty: 2, unit: 'pcs', pieceG: 150 });
+  const cheese = item(4, {
+    name: 'Cheese',
+    qty: 100,
+    barcode: '4600000000001',
+  });
+
+  it('adds grams and ml up 1:1 and pieces through pieceG', () => {
+    const { creates, updates } = photoToFridge(
+      [
+        row('milk 2.5%', 930, { unit: 'ml' }),
+        row('Apples', 450),
+        row('Gouda', 200, { source: 'barcode', barcode: '4600000000001' }),
+      ],
+      [milk, eggs, apples, cheese],
+    );
+    expect(creates).toEqual([]);
+    expect(updates.map((u) => [u.id, u.input.qty])).toEqual([
+      [1, 1930],
+      [3, 5],
+      [4, 300],
+    ]);
+    expect(updates[0]!.input).toMatchObject({ name: 'Milk 2.5%', unit: 'ml' });
+  });
+
+  it('pieces without pieceG take the typed count', () => {
+    expect(photoMatch({ name: 'Eggs' }, [eggs])).toMatchObject({ pcs: true });
+    const { updates } = photoToFridge(
+      [row('Eggs', 550, { pieces: 10 })],
+      [eggs],
+    );
+    expect(updates).toEqual([
+      { id: 2, input: expect.objectContaining({ qty: 14 }) },
+    ]);
+  });
+
+  it('new rows go in one POST, a skipped row goes nowhere', () => {
+    const { creates, updates } = photoToFridge(
+      [
+        row('Tomatoes', 500),
+        row('Juice', 1000, { unit: 'ml', per100: { ...per100, kcal: 9999 } }),
+        row('Milk 2.5%', 500, { unit: 'ml', skip: true }),
+      ],
+      [milk],
+    );
+    expect(updates).toEqual([]);
+    expect(creates).toEqual([
+      {
+        name: 'Tomatoes',
+        qty: 500,
+        unit: 'g',
+        per100,
+        source: 'ai',
+        barcode: null,
+      },
+      {
+        name: 'Juice',
+        qty: 1000,
+        unit: 'ml',
+        per100: null,
+        source: 'ai',
+        barcode: null,
+      },
+    ]);
+    creates.forEach((c) =>
+      expect(fridgeItemInputSchema.safeParse(c).success).toBe(true),
+    );
+  });
+
+  it('two rows on one item add up', () => {
+    const { updates } = photoToFridge(
+      [
+        row('Milk 2.5%', 500, { unit: 'ml' }),
+        row('Milk 2.5%', 500, { unit: 'ml' }),
+      ],
+      [milk],
+    );
+    expect(updates.map((u) => u.input.qty)).toEqual([2000]);
   });
 });

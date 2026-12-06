@@ -3388,6 +3388,20 @@ export const en = {
       manual: 'Manual',
       ai: 'AI estimate',
     },
+    photo: {
+      title: 'Grocery photo',
+      action: 'Photograph the groceries',
+      sub: 'AI picks out several items from one photo',
+      note: 'Check the amounts — defaults come from the pack or an AI estimate. Tap an item to skip it.',
+      merge: 'At home {a} → {b}',
+      skipped: 'not adding — tap to bring it back',
+      error_body:
+        'The AI didn’t answer or the answer made no sense. Nothing in the fridge changed.',
+      pieces_err: 'Enter how many pieces',
+      add: { one: 'Add {count} item', other: 'Add {count} items' },
+      added: { one: 'Added {count} item', other: 'Added {count} items' },
+      error: 'Not everything was added. Check the list and try again.',
+    },
     item: {
       title: 'Item',
       name: 'Name',
