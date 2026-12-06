@@ -2185,7 +2185,7 @@ export const en = {
       what_text: 'Recipe or dish text and your notes',
       what_text_sub: 'No photos',
       what_ideas:
-        'Today’s kcal and macros left, your goal, dietary limits and names of your usual dishes',
+        'Today’s kcal and macros left, your goal, dietary limits, your wish and names of your usual dishes',
       what_ideas_sub: 'No photos, dates or amounts',
       gemini_body: 'Google may use requests to improve its products.',
       after:
