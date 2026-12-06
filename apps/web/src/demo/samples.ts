@@ -21,6 +21,7 @@ export const SAMPLES = [
         proteinG: 38,
         fatG: 40,
         carbsG: 66,
+        fiberG: 3,
         confidence: 0.85,
       },
       {
@@ -30,6 +31,7 @@ export const SAMPLES = [
         proteinG: 2,
         fatG: 6,
         carbsG: 5,
+        fiberG: 2.5,
         confidence: 0.4,
       },
     ],

@@ -441,7 +441,12 @@ export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
   unit?: string | null;
   drink?: boolean | null;
   alcohol?: boolean | null;
+  fiberG?: number | null;
 };
+
+/** The AI's fiber estimate as the dish's micros (ADR-0053 §3); none: no micros. */
+const fiberOf = (fiberG: number | null | undefined) =>
+  typeof fiberG === 'number' ? { micros: { fiberG } } : {};
 
 /** Initial rows of a recognition with its questions. */
 export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
@@ -455,11 +460,13 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
         drink,
         alcohol,
         mayContain,
+        fiberG,
         ...d
       }) => ({
         ...toRow(
           {
             ...d,
+            ...fiberOf(fiberG),
             ...unitOf(unit),
             ...(barcode && { barcode }),
             ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
@@ -500,16 +507,22 @@ export function answer(
     };
     marks[row.id] = changedMark(row);
     if (o.recipeId && recipe) {
-      const { name, grams, kcal, proteinG, fatG, carbsG } = recipePortion(
-        recipe,
-        row.shown,
-      );
+      const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
+        recipePortion(recipe, row.shown);
       // «was 480 kcal», not the old name: the «recipe» badge already tells what it is (OCT-352 3.2).
       marks[row.id] = { ...changedMark(row), name };
       return {
         ...row,
         ...common,
-        original: { name, grams, kcal, proteinG, fatG, carbsG },
+        original: {
+          name,
+          grams,
+          kcal,
+          proteinG,
+          fatG,
+          carbsG,
+          ...(micros && { micros }),
+        },
         source: 'recipe' as const,
         recipeId: recipe.id,
         edible: undefined,
@@ -614,6 +627,7 @@ const aiRow = ({
   drink,
   alcohol,
   mayContain,
+  fiberG,
 }: RecognizedDish): Row => ({
   ...toRow({
     name,
@@ -626,6 +640,7 @@ const aiRow = ({
     ...aiGramsOf(grams),
     ...unitOf(unit),
     ...(mayContain && { mayContain }),
+    ...fiberOf(fiberG),
   }),
   ...(edible && { edible }),
   ...(drink && { drink: true }),

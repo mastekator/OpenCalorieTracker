@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mealItemInputSchema } from '../meals.js';
+import type { Micros } from '../micros/micros.js';
 import {
   per100,
   recipeBasisG,
@@ -169,6 +170,65 @@ describe('recipePortion', () => {
     expect(mealItemInputSchema.safeParse(recipePortion(r, 200)).success).toBe(
       true,
     );
+  });
+});
+
+describe('micros (ADR-0053 §3)', () => {
+  const m = (grams: number, micros?: Micros | null) => ({
+    ...ing(grams, grams),
+    ...(micros !== undefined && { micros }),
+  });
+
+  it('sums a key only when every weighed ingredient has it', () => {
+    const t = recipeTotals([
+      m(100, { fiberG: 2, vitDMcg: 1 }),
+      m(200, { fiberG: 3, ironMg: 1 }),
+    ]);
+    expect(t.micros).toEqual({ fiberG: 5 });
+  });
+
+  it('an ingredient without micros at all leaves the recipe with none', () => {
+    expect(
+      recipeTotals([m(100, { fiberG: 2 }), m(50, null)]).micros,
+    ).toBeUndefined();
+    expect(recipeTotals([m(100, { fiberG: 2 }), m(50)]).micros).toBeUndefined();
+  });
+
+  it('a 0 g ingredient without data does not get in the way', () => {
+    expect(recipeTotals([m(100, { fiberG: 2 }), m(0)]).micros).toEqual({
+      fiberG: 2,
+    });
+    expect(recipeTotals([m(0)]).micros).toBeUndefined();
+  });
+
+  it('a recipe typed per 100 g has no micros', () => {
+    expect(recipePortion({ ...typed(300, 150), id: 3 }, 150).micros).toBe(
+      undefined,
+    );
+  });
+
+  it('a quarter of the raw weight carries a quarter of the micros', () => {
+    const r = { ...recipe([m(400, { fiberG: 8, sodiumMg: 400 })]), id: 1 };
+    expect(recipePortion(r, 100).micros).toEqual({ fiberG: 2, sodiumMg: 100 });
+  });
+
+  it('a portion of the cooked weight scales by the cooked weight', () => {
+    const r = {
+      ...recipe([m(400, { fiberG: 8 })], 200, 4),
+      id: 1,
+    };
+    // A quarter of 200 g cooked is 50 g: a quarter of the recipe.
+    expect(recipePortion(r, servingG(r)!).micros).toEqual({ fiberG: 2 });
+    expect(mealItemInputSchema.safeParse(recipePortion(r, 50)).success).toBe(
+      true,
+    );
+  });
+
+  it('the input schema takes micros on an ingredient', () => {
+    const r = recipe([m(100, { fiberG: 2 })]);
+    expect(recipeInputSchema.parse(r).ingredients[0]!.micros).toEqual({
+      fiberG: 2,
+    });
   });
 });
 

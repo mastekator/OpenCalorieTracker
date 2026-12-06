@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import type { Recipe } from '@oct/shared';
+import { parseMicros } from '../meals/read.js';
 
 interface RecipeRow {
   id: number;
@@ -32,11 +33,14 @@ function selectRecipes(db: Database, where: string, ...params: unknown[]) {
     return by;
   };
   const ingredients = group<
-    Recipe['ingredients'][number] & { recipeId: number }
+    Omit<Recipe['ingredients'][number], 'micros'> & {
+      recipeId: number;
+      micros: string | null;
+    }
   >(
     `SELECT i.recipe_id AS recipeId, i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
        i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.food_id AS foodId,
-       i.fridge_item_id AS fridgeItemId
+       i.fridge_item_id AS fridgeItemId, i.micros
      FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
      WHERE $WHERE ORDER BY i.recipe_id, i.position`,
   );
@@ -52,7 +56,10 @@ function selectRecipes(db: Database, where: string, ...params: unknown[]) {
     servings: r.servings,
     note: r.note,
     photoId: r.photo_id,
-    ingredients: ingredients.get(r.id) ?? [],
+    ingredients: (ingredients.get(r.id) ?? []).map(({ micros, ...i }) => {
+      const m = parseMicros(micros);
+      return m ? { ...i, micros: m } : i;
+    }),
     steps: steps.get(r.id) ?? [],
     // The mode is set by per100_kcal alone (ADR-0035 §1).
     per100:

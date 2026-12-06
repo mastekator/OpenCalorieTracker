@@ -12,6 +12,7 @@ import {
   type IngredientSource,
   type DishItemInput,
 } from '../meals.js';
+import { MICRO_KEYS, microsSchema, type Micros } from '../micros/micros.js';
 import { fromPer100, type Nutrients } from '../nutrition.js';
 import { unitSchema, type DishUnit } from '../units.js';
 
@@ -60,6 +61,8 @@ export const recipeInputSchema = z
             proteinG: macroSchema,
             fatG: macroSchema,
             carbsG: macroSchema,
+            /** For these grams, like a meal dish's (ADR-0053 §3). */
+            micros: microsSchema.nullish(),
             source: ingredientSourceSchema,
             /** Remembered like a meal dish's (ADR-0040 §2), not stored in the recipe. */
             barcode: barcodeSchema.optional(),
@@ -154,9 +157,21 @@ type Calc = Pick<RecipeInput, 'cookedG' | 'servings'> & {
 
 const ZERO: Nutrients = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
 
+/** A key is summed only when every ingredient with grams has it: a gap is unknown, not 0 (ADR-0053 §3). */
+function sumMicros(ingredients: Calc['ingredients']): Micros | undefined {
+  const weighed = ingredients.filter((i) => i.grams > 0);
+  const out: Micros = {};
+  for (const key of MICRO_KEYS)
+    if (weighed.length && weighed.every((i) => i.micros?.[key] !== undefined))
+      out[key] = weighed.reduce((s, i) => s + i.micros![key]!, 0);
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Sum of the ingredients and their raw weight, unrounded (AC-2.5). */
-export const recipeTotals = (ingredients: Calc['ingredients']) =>
-  ingredients.reduce(
+export function recipeTotals(
+  ingredients: Calc['ingredients'],
+): Nutrients & { rawG: number } {
+  const t = ingredients.reduce(
     (t, i) => ({
       kcal: t.kcal + i.kcal,
       proteinG: t.proteinG + i.proteinG,
@@ -166,6 +181,9 @@ export const recipeTotals = (ingredients: Calc['ingredients']) =>
     }),
     { ...ZERO, rawG: 0 },
   );
+  const micros = sumMicros(ingredients);
+  return micros ? { ...t, micros } : t;
+}
 
 /** Weight the totals are spread over: cooked if given, else raw (AC-2.3). */
 export const recipeBasisG = (r: Calc) =>

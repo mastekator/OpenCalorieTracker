@@ -146,7 +146,7 @@ function parseMayContain(json: string | null): MayContain | null {
 }
 
 /** Same as the mark: a broken snapshot reads as unknown. */
-function parseMicros(json: string | null): Micros | null {
+export function parseMicros(json: string | null): Micros | null {
   if (json === null) return null;
   try {
     return microsSchema.parse(JSON.parse(json));

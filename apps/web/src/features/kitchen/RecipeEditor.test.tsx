@@ -379,6 +379,22 @@ describe('RecipeEditor', () => {
     expect(sent[1]).not.toHaveProperty('fridgeItemId');
   });
 
+  it("scales an ingredient's micros with its grams on save (ADR-0053 §3)", async () => {
+    const withMicros = {
+      ...SALAD,
+      ingredients: SALAD.ingredients.map((i, n) =>
+        n === 0 ? { ...i, micros: { fiberG: 1, vitCMg: 4 } } : i,
+      ),
+    };
+    const { onSave } = await view({ recipe: withMicros });
+    fireEvent.change(grams('Tomatoes'), { target: { value: '600' } });
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = onSave.mock.calls[0]![0].ingredients;
+    expect(sent[0]!.micros).toEqual({ fiberG: 2, vitCMg: 8 });
+    expect(sent[1]).not.toHaveProperty('micros');
+  });
+
   it('closing «Enter manually» puts focus back on «+ Ingredient» (OCT-503)', async () => {
     await view({ recipe: SALAD });
     const add = screen.getByRole('button', { name: 'Ingredient' });
