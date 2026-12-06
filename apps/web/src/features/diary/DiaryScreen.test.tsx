@@ -484,3 +484,38 @@ describe('DiaryScreen supplements (OCT-144 5.4–5.5)', () => {
     expect(screen.queryByRole('button', { name: /^Supplements:/ })).toBeNull();
   });
 });
+
+describe('DiaryScreen micronutrients (OCT-818)', () => {
+  async function seedModule(microsEnabled: boolean) {
+    const db = await openUserDb(USER.id);
+    await db.put(
+      'kv',
+      { units: 'metric', locale: 'en', microsEnabled } as AccountSettings,
+      'settings',
+    );
+    db.close();
+  }
+  const fiber = (fiberG: number): Meal => ({
+    ...meal(1, 'lunch', 13),
+    items: [{ name: 'Soup', kcal: 400, micros: { fiberG } }] as Meal['items'],
+  });
+
+  it('module off: no line and no empty slot in the day total', async () => {
+    await seedModule(false);
+    setup(`/diary/${yesterday}`, [fiber(5)]);
+    expect(await screen.findByText('Soup')).toBeTruthy();
+    expect(screen.queryByText('Fiber and micronutrients')).toBeNull();
+    expect(document.querySelector('.micros-line')).toBeNull();
+  });
+
+  it('module on: the line in the day total, the sheet titled with the day', async () => {
+    await seedModule(true);
+    setup(`/diary/${yesterday}`, [fiber(5)]);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Fiber and micronutrients/ }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: /^Micronutrients on / }),
+    ).toBeTruthy();
+  });
+});

@@ -1,0 +1,83 @@
+import type { Meal, Micros } from '@oct/shared';
+
+const dish = (
+  name: string,
+  kcal: number,
+  grams: number,
+  micros: Micros | null,
+) => ({ name, kcal, grams, unit: 'g', micros }) as Meal['items'][number];
+
+const meal = (
+  clientId: string,
+  mealType: Meal['mealType'],
+  items: Meal['items'],
+): Meal =>
+  ({
+    id: 1,
+    clientId,
+    eatenAt: '2026-12-03T09:00:00.000Z',
+    tzOffsetMin: 0,
+    localDate: '2026-12-03',
+    mealType,
+    photo: null,
+    recalcOffer: false,
+    items,
+    kcal: items.reduce((s, i) => s + i.kcal, 0),
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+  }) as Meal;
+
+/** 82 % of the kcal know every micronutrient but vitamin D; fiber is known everywhere (OCT-786 D). */
+export const FULL_DAY: Meal[] = [
+  meal('b', 'breakfast', [
+    dish('Oatmeal with banana', 410, 300, {
+      fiberG: 8.1,
+      sodiumMg: 300,
+      potassiumMg: 610,
+      calciumMg: 180,
+      ironMg: 3.2,
+      magnesiumMg: 96,
+      vitCMg: 12,
+    }),
+  ]),
+  meal('l', 'lunch', [
+    dish('Buckwheat with chicken', 450, 250, {
+      fiberG: 6.1,
+      sodiumMg: 410,
+      potassiumMg: 820,
+      calciumMg: 48,
+      ironMg: 3.1,
+      magnesiumMg: 98,
+      vitCMg: 0,
+    }),
+    dish('Cucumber salad', 170, 180, { fiberG: 4 }),
+  ]),
+  meal('s', 'snack', [
+    dish('Yogurt 2.5%', 100, 150, {
+      fiberG: 0.2,
+      sodiumMg: 710,
+      potassiumMg: 380,
+      calciumMg: 312,
+      ironMg: 3.5,
+      magnesiumMg: 42,
+      vitCMg: 36,
+    }),
+  ]),
+];
+
+/** Mostly photo dishes: fiber only (OCT-786 E). */
+export const LOW_DAY: Meal[] = [
+  meal('l', 'lunch', [
+    dish('Buckwheat with chicken', 250, 250, {
+      fiberG: 6.1,
+      sodiumMg: 380,
+      potassiumMg: 610,
+      calciumMg: 190,
+      ironMg: 2.1,
+      magnesiumMg: 64,
+      vitCMg: 12,
+    }),
+    dish('Photo dish', 560, 300, { fiberG: 8.1 }),
+  ]),
+];

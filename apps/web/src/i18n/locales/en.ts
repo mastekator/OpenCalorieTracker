@@ -196,6 +196,13 @@ export const en = {
       hint_on:
         'Find the list in Profile and on Today. Turn this off to hide the card — the list and history are kept.',
     },
+    micros: {
+      switch: 'Fiber and micronutrients',
+      hint_off:
+        'Daily total from database foods, barcodes and recipes. Only you can see it.',
+      hint_on:
+        'A fiber line on Today and in the diary. Turn it off and it goes away; the data stays.',
+    },
     streaks: {
       switch: 'Streaks and awards',
       hint_on:
@@ -2811,6 +2818,56 @@ export const en = {
     saved_drinks: {
       one: '+{count} drink · {kcal}\u00a0kcal',
       other: '+{count} drinks · {kcal}\u00a0kcal',
+    },
+  },
+  micros: {
+    title: 'Fiber and micronutrients',
+    sheet_title: 'Micronutrients today',
+    sheet_title_day: 'Micronutrients on {date}',
+    line_empty: 'Shows up after your first entry',
+    line_no_fiber: 'Fiber — no data',
+    line_fiber: 'Fiber {value} of {ref}\u00a0g',
+    line_fiber_pct: 'Fiber {value} of {ref}\u00a0g · {pct}',
+    at_least: 'at least {pct}',
+    of_reference: '{pct} of reference',
+    no_data: 'no data',
+    low: 'too little data',
+    low_row: 'too little data for a %',
+    low_title: 'Too little data — the total is incomplete.',
+    low_text:
+      'Micronutrients are known for {pct} of what you ate: photo entries only give fiber.',
+    covers: 'Data covers {pct} of what you ate.',
+    covers_fiber: 'Data covers {pct} of what you ate, {fiber} for fiber.',
+    covers_hint: 'Hence “≥”: the real value may be higher.',
+    empty_title: 'Nothing to count yet',
+    empty_text:
+      'Fiber and micronutrients show up once you add food from the food database, by barcode or as a recipe. Photo entries only give fiber.',
+    no_sex: 'Sex and age not set — the higher references are used.',
+    set_profile: 'Set in profile',
+    no_supplements: 'Vitamins and supplements not included.',
+    efsa_own: 'EFSA references for your sex and age.',
+    efsa_adults: 'EFSA references for adults.',
+    not_advice:
+      'Not medical advice; if pregnant, ill or on a prescribed diet, ask your doctor.',
+    of: 'of {ref}',
+    top: 'Top sources',
+    dish_sub: '{meal} · {grams}',
+    dish_share: '{value} · {pct}',
+    missing: {
+      one: '{count} more dish has no data.',
+      other: '{count} more dishes have no data.',
+    },
+    back: 'Back',
+    unit: { g: 'g', mg: 'mg', mcg: 'µg' },
+    key: {
+      fiberG: 'Fiber',
+      sodiumMg: 'Sodium',
+      potassiumMg: 'Potassium',
+      calciumMg: 'Calcium',
+      ironMg: 'Iron',
+      magnesiumMg: 'Magnesium',
+      vitCMg: 'Vitamin C',
+      vitDMcg: 'Vitamin D',
     },
   },
   supplements: {

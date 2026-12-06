@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { remainingOf, type Macros } from '@oct/shared';
 import { fn } from 'storybook/test';
 import { atPath } from '../../ui/navStory';
+import { FULL_DAY } from '../micros/fixtures';
+import { MicrosLine } from '../micros/MicrosLine';
 import { RemainingCard } from './RemainingCard';
 
 const NORM: Macros = { kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 };
@@ -72,5 +74,23 @@ export const IdeasOffline: Story = {
 };
 export const IdeasOfflineDark: Story = {
   ...IdeasOffline,
+  globals: { theme: 'dark' },
+};
+
+/** Micronutrients module on: its line at the card's bottom (OCT-786 B). */
+export const WithMicros: Story = {
+  args: {
+    micros: (
+      <MicrosLine
+        meals={FULL_DAY}
+        profile={{ sex: 'female', birthDate: '1994-05-01' }}
+        date="2026-12-03"
+        onOpen={fn()}
+      />
+    ),
+  },
+};
+export const WithMicrosDark: Story = {
+  ...WithMicros,
   globals: { theme: 'dark' },
 };
