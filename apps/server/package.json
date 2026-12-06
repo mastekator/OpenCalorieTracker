@@ -11,6 +11,7 @@
     "check-model": "tsx --conditions=development scripts/check-model.ts",
     "check-refine": "tsx --conditions=development scripts/check-refine.ts",
     "check-report": "tsx --conditions=development scripts/check-report.ts",
+    "check-ideas": "tsx --conditions=development scripts/check-ideas.ts",
     "live-contract": "tsx --conditions=development scripts/live-contract.ts",
     "build-foods": "tsx --conditions=development scripts/build-foods.ts"
   },
