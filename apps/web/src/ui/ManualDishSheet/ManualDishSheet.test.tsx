@@ -260,6 +260,20 @@ describe('ManualDishSheet: barcode (OCT-313 §3)', () => {
     });
   });
 
+  it('a product carries its micros per 100 scaled to the amount (ADR-0053 §3)', async () => {
+    const lookup = async () =>
+      ({
+        product: { ...YOGURT, micros: { calciumMg: 100 } },
+        from: 'off',
+        off: 'found',
+      }) as const;
+    const { onAdd, add } = await setup('metric', lookup);
+    find('4006381333931');
+    await screen.findByText('Found in Open Food Facts — check the amount.');
+    add();
+    expect(onAdd.mock.calls[0]![0].micros).toEqual({ calciumMg: 140 });
+  });
+
   it('a name typed while the lookup runs is kept', async () => {
     let answer!: (r: BarcodeResult) => void;
     const lookup = () => new Promise<BarcodeResult>((r) => (answer = r));

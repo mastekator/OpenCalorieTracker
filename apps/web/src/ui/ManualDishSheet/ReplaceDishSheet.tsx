@@ -136,6 +136,7 @@ export function ReplaceDishSheet({
               carbsG: p.carbs100 ?? 0,
               source: 'barcode',
               barcode: p.code,
+              ...(p.micros && { micros: p.micros }),
             })
           }
           onFood={(f) =>

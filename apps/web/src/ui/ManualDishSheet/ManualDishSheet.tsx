@@ -308,8 +308,8 @@ export function ManualDishSheet({
       return;
     }
     if (!merged) localStorage.setItem(BASIS_KEY, basis);
-    // A product's numbers carry no micros; a food's come per 100 from the database.
-    const m100 = food ? food.micros100 : !merged && micros100;
+    // Micros per 100: a food's from the database, a product's from Open Food Facts.
+    const m100 = food ? food.micros100 : merged ? merged.micros : micros100;
     const code = normalizeGtin(text.barcode);
     onAdd({
       ...(code && { barcode: code }),
