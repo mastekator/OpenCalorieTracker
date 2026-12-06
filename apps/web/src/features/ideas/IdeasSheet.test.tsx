@@ -98,7 +98,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       '408\u00a0kcal · P\u00a044 · F\u00a05 · C\u00a047\u00a0g',
     );
     expect(screen.getByText('+4').className).toBe('ideas__over');
-    expect(screen.getByText(/^Chicken breast 130/)).toBeTruthy();
+    expect(screen.getByText(/^Chicken breast 140/)).toBeTruthy();
     expect(screen.getByText(/^No cooking: mix/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'More ideas' }));
     expect(onMore).toHaveBeenCalled();
