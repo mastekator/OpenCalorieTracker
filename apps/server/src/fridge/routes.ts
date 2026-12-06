@@ -68,6 +68,16 @@ export const readFridgeItemsByRev = (
       .all(userId, since, upTo) as Row[]
   ).map(toItem);
 
+/** What «Ideas from the fridge» builds from (ADR-0055 §5): live items with qty > 0, at most 100, latest added first. */
+export const readFridgeForIdeas = (db: Database, userId: number) =>
+  (
+    db
+      .prepare(
+        'SELECT * FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL AND qty > 0 ORDER BY created_at DESC, id DESC LIMIT 100',
+      )
+      .all(userId) as Row[]
+  ).map(toItem);
+
 /** The columns a create or a replace writes, in `COLS` order. */
 const COLS =
   'name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, food_id, barcode';

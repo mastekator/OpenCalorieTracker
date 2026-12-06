@@ -1,6 +1,7 @@
 // Runs the meal-ideas cases through mealIdeas with the provider from env (ADR-0054 §5). Manual, not in CI.
 import { IDEA_KCAL_CAP } from '@oct/shared';
 import {
+  caseFridge,
   ideasProblems,
   readIdeasCases,
 } from '../src/ai/model-test/ideas-cases.js';
@@ -20,9 +21,10 @@ for (const c of await readIdeasCases()) {
     const res = await mealIdeas(
       { model },
       c.request,
-      Math.min(c.request.remaining.kcal, IDEA_KCAL_CAP),
+      c.request.remaining && Math.min(c.request.remaining.kcal, IDEA_KCAL_CAP),
       { diet: c.diet, goal: c.goal },
       c.locale,
+      caseFridge(c),
     );
     if (verbose) console.log(`\n${c.name}\n${JSON.stringify(res, null, 2)}`);
     result = ideasProblems(c, res).join('; ') || 'ok';
