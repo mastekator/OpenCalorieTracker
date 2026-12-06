@@ -1,0 +1,88 @@
+import type { IdeaRemaining, MealIdea } from '@oct/shared';
+import type { ReactNode } from 'react';
+import { useT } from '../../i18n';
+import { Badge } from '../../ui/Badge/Badge';
+import './IdeaCard.css';
+
+export const MACROS = [
+  ['p', 'proteinG'],
+  ['f', 'fatG'],
+  ['c', 'carbsG'],
+] as const;
+
+/** «Left after 160 kcal · P 15 · F +4 · C 16 g»: an overshoot reads as «+N», as text, not only colour (AC-C.3). */
+export function LeftAfter({
+  left,
+  kcalOnly,
+}: {
+  left: IdeaRemaining;
+  kcalOnly: boolean;
+}) {
+  const { t, num } = useT();
+  const leftOf = (n: number): ReactNode =>
+    Math.round(n) < 0 ? (
+      <span className="ideas__over">+{num(Math.round(-n))}</span>
+    ) : (
+      num(Math.round(n))
+    );
+  return (
+    <>
+      {t('ideas.left_after')} {leftOf(left.kcal)}
+      {'\u00a0'}
+      {t('today.kcal')}
+      {!kcalOnly &&
+        MACROS.map(([k, key]) => (
+          <span key={k}>
+            {' · '}
+            {t(`ideas.${k}`, { n: '' })}
+            {leftOf(left[key] ?? 0)}
+          </span>
+        ))}
+      {!kcalOnly && `\u00a0${t('ideas.g')}`}
+    </>
+  );
+}
+
+/** One AI idea (OCT-783 E): name, kcal and P/F/C, what is left after it, ingredients, steps. */
+export function IdeaCard({
+  idea,
+  kcalOnly,
+  dim,
+}: {
+  idea: MealIdea;
+  /** The norm is kcal only: no P/F/C, no «Most protein» (E-3). */
+  kcalOnly: boolean;
+  /** The form changed since: the idea is outdated until «Update ideas». */
+  dim?: boolean;
+}) {
+  const { t, num } = useT();
+  const r = (n: number) => num(Math.round(n));
+  return (
+    <article className={`idea${dim ? ' idea--dim' : ''}`}>
+      <h3 className="idea__name">{idea.name}</h3>
+      {idea.topProtein && !kcalOnly && (
+        <span className="idea__badge">
+          <Badge tone="ok">{t('ideas.most_protein')}</Badge>
+        </span>
+      )}
+      <p className="idea__k">
+        <b>{t('ideas.kcal', { n: r(idea.totals.kcal) })}</b>
+        {!kcalOnly &&
+          ` · ${MACROS.map(([k, key]) => t(`ideas.${k}`, { n: r(idea.totals[key]) })).join(' · ')}\u00a0${t('ideas.g')}`}
+      </p>
+      {idea.left && (
+        <p className="idea__left">
+          <LeftAfter left={idea.left} kcalOnly={kcalOnly} />
+        </p>
+      )}
+      <ul className="idea__ings">
+        {idea.ingredients.map((i, n) => (
+          <li key={n} className="idea__ing">
+            {i.name} {t('ideas.grams', { n: r(i.grams) })}
+          </li>
+        ))}
+      </ul>
+      <p className="idea__how">{idea.steps.join(' ')}</p>
+    </article>
+  );
+}

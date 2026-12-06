@@ -35,3 +35,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.ideas__block,
+.ideas__ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

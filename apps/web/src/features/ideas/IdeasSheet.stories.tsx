@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn, userEvent, within } from 'storybook/test';
-import { FORM, LEFT, own } from './fixtures';
+import { FORM, IDEAS, LEFT, own } from './fixtures';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 
 const meta = {
@@ -15,6 +15,11 @@ const meta = {
     form: FORM,
     onForm: fn(),
     onLog: fn(),
+    ai: { state: 'ok', ideas: IDEAS },
+    stale: false,
+    onRetry: fn(),
+    onMore: fn(),
+    onUpdate: fn(),
   },
   // The form lives with the caller: kept here so chips and the wish respond.
   render: function Render(args) {
@@ -28,11 +33,69 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 
-/** D: opened; «From your dishes» at once, the omelette over fat as «+15». */
-export const Opened: Story = {};
-export const OpenedDark: Story = { globals: dark };
-export const OpenedDesktop: Story = { globals: desktop };
-export const OpenedDesktopDark: Story = { globals: { ...dark, ...desktop } };
+/** D: opened; «From your dishes» at once, the AI still thinking. */
+export const Opened: Story = { args: { ai: { state: 'busy' } } };
+export const OpenedDark: Story = { ...Opened, globals: dark };
+export const OpenedDesktop: Story = { ...Opened, globals: desktop };
+export const OpenedDesktopDark: Story = {
+  ...Opened,
+  globals: { ...dark, ...desktop },
+};
+
+/** E: three AI ideas, «Most protein» on the first, the bake over fat as «+4»; «More ideas» below. */
+export const Ideas: Story = {};
+export const IdeasDark: Story = { globals: dark };
+export const IdeasDesktop: Story = { globals: desktop };
+export const IdeasDesktopDark: Story = { globals: { ...dark, ...desktop } };
+
+/** F: the wish changed — the ideas dim, «Update ideas» in the footer. */
+export const Stale: Story = {
+  args: {
+    stale: true,
+    form: { mealType: 'dinner', chips: ['noCook'], wish: 'chicken and rice' },
+  },
+};
+export const StaleDark: Story = { ...Stale, globals: dark };
+
+/** The AI failed: the general text and «Try again»; the own dishes stay. */
+export const Failed: Story = {
+  args: { ai: { state: 'error', code: 'ai_unavailable' } },
+};
+export const FailedDark: Story = { ...Failed, globals: dark };
+export const FailedDesktop: Story = { ...Failed, globals: desktop };
+
+/** The model's answer was unreadable. */
+export const Invalid: Story = {
+  args: { ai: { state: 'error', code: 'ai_invalid_response' } },
+};
+export const InvalidDark: Story = { ...Invalid, globals: dark };
+
+/** No idea fit the budget. */
+export const NoFit: Story = {
+  args: {
+    ai: { state: 'error', code: 'empty' },
+    form: { ...FORM, wish: 'pizza' },
+  },
+};
+export const NoFitDark: Story = { ...NoFit, globals: dark };
+
+/** Offline: nothing sent, the wish kept. */
+export const Offline: Story = { args: { ai: { state: 'offline' } } };
+export const OfflineDark: Story = { ...Offline, globals: dark };
+
+/** «Not now» in the consent sheet. */
+export const Declined: Story = { args: { ai: { state: 'declined' } } };
+export const DeclinedDark: Story = { ...Declined, globals: dark };
+
+/** Under 100 kcal left: nothing to ask the AI for. */
+export const Low: Story = {
+  args: {
+    ai: { state: 'low' },
+    remaining: { kcal: 70, proteinG: 5, fatG: 2, carbsG: 8 },
+    own: [],
+  },
+};
+export const LowDark: Story = { ...Low, globals: dark };
 
 /** No dish of the user's fits (or no history): no block. */
 export const NoOwn: Story = { args: { own: [] } };
@@ -49,7 +112,17 @@ export const LargeDark: Story = { ...Large, globals: dark };
 
 /** J2: a kcal-only norm — no P/F/C anywhere. */
 export const KcalOnly: Story = {
-  args: { remaining: { kcal: 540 }, own: own({ kcal: 540 }) },
+  args: {
+    remaining: { kcal: 540 },
+    own: own({ kcal: 540 }),
+    ai: {
+      state: 'ok',
+      ideas: IDEAS.map(({ left, ...i }) => ({
+        ...i,
+        left: { kcal: left!.kcal },
+      })),
+    },
+  },
 };
 export const KcalOnlyDark: Story = { ...KcalOnly, globals: dark };
 
@@ -57,6 +130,7 @@ export const KcalOnlyDark: Story = { ...KcalOnly, globals: dark };
 export const Typing: Story = {
   args: {
     form: { mealType: 'dinner', chips: ['noCook'], wish: 'chicken and rice' },
+    ai: { state: 'idle' },
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
