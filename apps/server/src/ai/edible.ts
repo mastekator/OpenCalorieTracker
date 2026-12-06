@@ -97,6 +97,9 @@ export function applyEdible<D extends RecognizedDish>(
         proteinG: round1(scaled.proteinG),
         fatG: round1(scaled.fatG),
         carbsG: round1(scaled.carbsG),
+        ...(typeof plain.fiberG === 'number' && {
+          fiberG: round1((plain.fiberG * scaled.grams) / plain.grams),
+        }),
         edible: { grossG: grossG!, pct, source, key },
       } as D;
     };

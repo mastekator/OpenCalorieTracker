@@ -40,7 +40,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 16;
+export const RECOGNIZE_PROMPT_VERSION = 17;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -68,6 +68,10 @@ export interface TokenUsage {
   outputTokens: number;
 }
 
+/** ADR-0053 §3: fiber as an estimate like carbs; null rather than a guess. */
+export const FIBER_RULE =
+  'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates; null when you cannot tell.';
+
 export function recognizePrompt(
   locale: string,
   hasRecipes = false,
@@ -76,6 +80,7 @@ export function recognizePrompt(
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
+${FIBER_RULE}
 ${UNIT_RULE}
 ${DRINK_RULE}
 ${EDIBLE_PROMPT}
@@ -324,9 +329,10 @@ export function sanitizeDish(d: RecognizedDish): RecognizedDish & {
   const safe = (n: number) => (Number.isFinite(n) ? n : 0);
   const amount = (n: number, max: number) =>
     Math.min(max, Math.max(0, round1(safe(n * scale))));
+  const grams = Math.min(5000, Math.max(1, Math.round(safe(d.grams))));
   return {
     name: d.name,
-    grams: Math.min(5000, Math.max(1, Math.round(safe(d.grams)))),
+    grams,
     kcal: amount(d.kcal, 10_000),
     proteinG: amount(d.proteinG, 1000),
     fatG: amount(d.fatG, 1000),
@@ -335,5 +341,13 @@ export function sanitizeDish(d: RecognizedDish): RecognizedDish & {
     unit: modelUnit(d.unit) ?? 'g',
     ...(d.drink === true && { drink: true }),
     ...(d.drink === true && d.alcohol === true && { alcohol: true }),
+    ...fiberOf(d.fiberG, scale, grams),
   };
+}
+
+/** Fiber can't outweigh the dish (the per-100 cap is 100 g, ADR-0053); out of range: dropped, the dish stays. */
+function fiberOf(f: number | null | undefined, scale: number, grams: number) {
+  if (typeof f !== 'number' || !Number.isFinite(f) || f < 0) return {};
+  const v = round1(f * scale);
+  return v <= grams ? { fiberG: v } : {};
 }

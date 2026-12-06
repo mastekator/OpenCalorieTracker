@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=16 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=17 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -299,7 +299,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=16 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=17 /);
   });
 
   it('maps a no-image error to ai_no_vision and remembers it', async () => {
@@ -422,8 +422,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(16);
-    expect(REFINE_PROMPT_VERSION).toBe(11);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(17);
+    expect(REFINE_PROMPT_VERSION).toBe(12);
   });
 
   it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {
@@ -468,6 +468,16 @@ describe('sanitizeDish', () => {
         'alcohol',
       );
     expect(DRINK_RULE).toMatch(/"alcohol" to true.*not sure about: false/);
+  });
+
+  it('ADR-0053 §3: keeps fiber within the dish, drops only the bad fiber', () => {
+    expect(sanitizeDish({ ...egg, fiberG: 2.34 }).fiberG).toBe(2.3);
+    expect(sanitizeDish({ ...egg, grams: 10_000, fiberG: 40 }).fiberG).toBe(20);
+    for (const fiberG of [undefined, null, -1, NaN, 51]) {
+      const dish = sanitizeDish({ ...egg, fiberG });
+      expect(dish).not.toHaveProperty('fiberG');
+      expect(dish.kcal).toBe(78);
+    }
   });
 
   it.each([{ kcal: 12_000 }, { proteinG: 2000, fatG: 2000, carbsG: 2000 }])(

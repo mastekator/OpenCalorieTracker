@@ -39,6 +39,8 @@ export const recognizedDishSchema = z.object({
   grossG: z.number().nullable().optional(),
   edibleRef: z.string().nullable().optional(),
   ediblePct: z.number().nullable().optional(),
+  /** Fiber in grams for the whole portion (ADR-0053 §3); none: not estimated. */
+  fiberG: z.number().nullable().optional(),
   /** From the server: the gross weight and the edible share `grams` was computed from. */
   edible: edibleSchema.optional(),
   /** From the server, only for a user with restrictions (ADR-0049 §2): what of them the dish may contain. */
@@ -147,6 +149,8 @@ const modelDish = {
     z.string().nullable(),
   ),
   ediblePct: looseNumber,
+  /** ADR-0053 §3: garbage becomes null, the server bounds it. */
+  fiberG: looseNumber,
 };
 
 const modelQuestionSchema = z.object({
