@@ -37,9 +37,11 @@ export function ConsentsList({ consents, server, fallback, onRevoke }: Props) {
           key={c.providerKey}
           icon={<Server />}
           description={t(
-            c.providerKey === fallback?.providerKey
-              ? 'ai_settings.consent_fallback'
-              : 'ai_settings.via_server',
+            c.providerKey !== fallback?.providerKey
+              ? 'ai_settings.via_server'
+              : server?.source === 'own_key'
+                ? 'ai_settings.consent_server_backup'
+                : 'ai_settings.consent_fallback',
             {
               // The date never splits across lines.
               date: date.format(c.grantedAt).replaceAll(' ', '\u00a0'),
