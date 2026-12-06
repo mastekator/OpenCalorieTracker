@@ -139,6 +139,25 @@ describe('demoApi', () => {
     ).rejects.toMatchObject({ status: 404, code: 'not_found' });
   });
 
+  it('OCT-854: «same as last time» carries the micros, like the server', async () => {
+    await sync(0);
+    const [apple, tea] = input.items;
+    await demoApi('/api/meals', meal, {
+      method: 'POST',
+      body: {
+        ...input,
+        eatenAt: new Date().toISOString(),
+        items: [{ ...apple!, micros: { fiberG: 4.8 } }, tea!],
+      },
+    });
+    const [a, t] = await demoApi('/api/dishes/previous', z.array(any), {
+      method: 'POST',
+      body: { dishes: [{ name: 'Apple' }, { name: 'Tea' }] },
+    });
+    expect(a).toMatchObject({ grams: 200, micros: { fiberG: 4.8 } });
+    expect(t).not.toHaveProperty('micros');
+  });
+
   it('keeps settings and profile changes for the next sync', async () => {
     const { rev, profile } = await sync(0);
     await demoApi('/api/account/settings', any, {

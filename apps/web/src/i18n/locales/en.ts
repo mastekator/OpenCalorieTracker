@@ -2864,9 +2864,7 @@ export const en = {
     line_fiber: 'Fiber {value} of {ref}\u00a0g',
     line_fiber_pct: 'Fiber {value} of {ref}\u00a0g · {pct}',
     at_least: 'at least {pct}',
-    of_reference: '{pct} of reference',
     no_data: 'no data',
-    low: 'too little data',
     low_row: 'too little data for a %',
     low_title: 'Too little data — the total is incomplete.',
     low_text:
