@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(52);
+    expect(db.pragma('user_version', { simple: true })).toBe(53);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -29,6 +29,8 @@ describe('migrate', () => {
       'awards',
       'challenge_months',
       'chatgpt_auth',
+      'cook_writeoffs',
+      'cooks',
       'drink_entries',
       'drinks',
       'edible_prefs',
@@ -107,7 +109,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(52);
+    expect(db.pragma('user_version', { simple: true })).toBe(53);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -351,7 +353,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(52);
+    expect(db.pragma('user_version', { simple: true })).toBe(53);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({

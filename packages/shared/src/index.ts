@@ -80,6 +80,7 @@ export type ErrorCode =
   | 'import_too_large'
   | 'already_imported'
   | 'export_version_unsupported'
+  | 'cook_undo_expired'
   | 'internal';
 
 export interface ErrorBody {

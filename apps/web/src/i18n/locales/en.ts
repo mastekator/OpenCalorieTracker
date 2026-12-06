@@ -4146,6 +4146,7 @@ export const en = {
       'The export is over 4 GB. Choose a shorter period or leave out photos',
     photo_in_use: 'This photo is already attached to another meal',
     recipe_changed: 'The recipe changed on another device',
+    cook_undo_expired: 'Cooking can only be undone within 7 days',
     edit_conflict: 'The meal was changed on another device',
     agent_not_ready: 'Finish the dialog up to the summary first',
     agent_closed: 'This dialog is closed. Use the form or start over',
