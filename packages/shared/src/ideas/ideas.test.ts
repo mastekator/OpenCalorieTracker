@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FridgeItem } from '../fridge/fridge.js';
 import {
   ideaTotals,
   mealIdeasRequestSchema,
@@ -17,8 +18,14 @@ const idea = (
   name,
   steps: ['Cook'],
   ingredients: [
-    { name, grams, per100: { kcal, proteinG, fatG: 0, carbsG: 0 } },
+    {
+      name,
+      grams,
+      per100: { kcal, proteinG, fatG: 0, carbsG: 0 },
+      fridge: null,
+    },
   ],
+  servings: null,
 });
 const names = (xs: { name: string }[]) => xs.map((x) => x.name);
 
@@ -99,7 +106,7 @@ describe('rankIdeas', () => {
       kcal: 500,
       proteinG: -15,
     });
-    expect(r[0]!.left.proteinG).toBe(-30);
+    expect(r[0]!.left?.proteinG).toBe(-30);
   });
 
   it('drops everything with kcal when no kcal are left', () => {
@@ -142,5 +149,120 @@ describe('mealIdeasRequestSchema', () => {
     expect(ok({ exclude: Array(13).fill('z') })).toBe(false);
     expect(ok({ remaining: { kcal: -1 } })).toBe(false);
     expect(ok({ chips: ['noCook', 'quick'] })).toBe(true);
+  });
+
+  it('needs remaining, fromFridge or both', () => {
+    const ok = (body: object) =>
+      mealIdeasRequestSchema.safeParse({ ...base, ...body }).success;
+    expect(ok({ remaining: undefined })).toBe(false);
+    expect(ok({ remaining: undefined, fromFridge: true })).toBe(true);
+    expect(ok({ fromFridge: true })).toBe(true);
+    expect(ok({ remaining: undefined, fromFridge: false })).toBe(false);
+  });
+});
+
+describe('rankIdeas from the fridge', () => {
+  const item = (id: number, name: string): FridgeItem => ({
+    id,
+    name,
+    qty: 500,
+    unit: 'g',
+    pieceG: null,
+    per100: null,
+    source: 'manual',
+    foodId: null,
+    barcode: null,
+    createdAt: '2026-12-01T08:00:00.000Z',
+    deletedAt: null,
+  });
+  const fridge = [item(7, 'Rice'), item(9, 'Eggs')];
+  const ing = (name: string, grams: number, fridge: number | null) => ({
+    name,
+    grams,
+    per100: { kcal: 100, proteinG: 10, fatG: 0, carbsG: 0 },
+    fridge,
+  });
+  const marks = (i: { ingredients: object[] }) =>
+    i.ingredients.map((x) =>
+      'fridgeItemId' in x ? x.fridgeItemId : 'missing' in x ? 'missing' : '-',
+    );
+
+  it('takes the index in range, else a match by name, else missing; 0 g gets neither', () => {
+    const [res] = rankIdeas(
+      [
+        {
+          name: 'Bowl',
+          steps: ['Cook'],
+          ingredients: [
+            ing('Boiled rice', 100, 0),
+            ing('eggs', 100, 5),
+            ing('Tuna', 100, 1.5),
+            ing('Salt', 0, 1),
+          ],
+          servings: 1,
+        },
+      ],
+      undefined,
+      fridge,
+    );
+    expect(marks(res!)).toEqual([7, 9, 'missing', '-']);
+    expect(res!.ingredients.some((i) => 'fridge' in i)).toBe(false);
+  });
+
+  it('divides totals by servings, rounded and clamped to 1..6', () => {
+    const one = (servings: number | null) =>
+      rankIdeas([{ ...idea('a', 600), servings }], undefined, fridge)[0]!;
+    expect([one(2).servings, one(2).totals.kcal]).toEqual([2, 300]);
+    expect([one(2.6).servings, one(9).servings, one(0).servings]).toEqual([
+      3, 6, 1,
+    ]);
+    expect(one(null).servings).toBe(1);
+    // Without the fridge the model's servings are ignored.
+    expect(
+      rankIdeas([{ ...idea('a', 600), servings: 3 }], { kcal: 900 })[0]!
+        .servings,
+    ).toBe(1);
+  });
+
+  it('without remaining: no cap, no left, fewer missing first', () => {
+    // 2000 kcal, nothing missing.
+    const big = { ...idea('Rice', 2000), name: 'Big', servings: 1 };
+    const res = rankIdeas(
+      [
+        {
+          name: 'Two missing',
+          steps: ['Cook'],
+          ingredients: [ing('Tuna', 100, null), ing('Corn', 100, null)],
+          servings: 1,
+        },
+        big,
+        {
+          name: 'One missing',
+          steps: ['Cook'],
+          ingredients: [ing('Rice', 100, null), ing('Tuna', 100, null)],
+          servings: 1,
+        },
+      ],
+      undefined,
+      fridge,
+    );
+    expect(names(res)).toEqual(['Big', 'One missing', 'Two missing']);
+    expect(res.every((i) => i.left === undefined)).toBe(true);
+  });
+
+  it('with remaining: the cap per serving first, then fewer missing, then distance', () => {
+    const res = rankIdeas(
+      [
+        { ...idea('Close', 400), servings: 1 },
+        // 1200 kcal for 3 servings = 400 per serving: kept.
+        { ...idea('Shared', 1200), servings: 3 },
+        { ...idea('Far', 100), servings: 1 },
+        { ...idea('Over', 1200), servings: 1 },
+      ],
+      { kcal: 400 },
+      [item(1, 'Far'), item(2, 'Shared')],
+    );
+    expect(names(res)).toEqual(['Shared', 'Far', 'Close']);
+    expect(res[0]!.left).toEqual({ kcal: 0 });
   });
 });

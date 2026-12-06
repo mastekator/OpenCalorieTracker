@@ -14,7 +14,8 @@ AI_PROVIDER=google AI_MODEL=gemini-3.8-flash AI_API_KEY=... pnpm --filter @oct/s
 | `locale`    | Language of the answer.                                                                                               |
 | `goal`      | Profile goal: `lose`, `maintain`, `gain` or `null`.                                                                   |
 | `diet`      | Optional dietary restrictions, as in the profile.                                                                     |
-| `request`   | The `POST /api/ai/meal-ideas` body; `remaining.kcal` is at least 100, as the route requires.                          |
+| `request`   | The `POST /api/ai/meal-ideas` body; `remaining.kcal`, when given, is at least 100, as the route requires.             |
+| `fridge`    | With `fromFridge`: the items the route would read, `{ name, qty, unit }`, latest added first; required then.          |
 | `forbidden` | Words no idea may contain in its name, steps or ingredients (case-insensitive): meat for a vegan, an injected marker. |
 
-The script passes the cap, goal and diet the way the route does. A case is `ok` when `ideasProblems` finds nothing: at least 2 ideas, none over the kcal limit the operation applies (remaining × 1.15, at most 900), no forbidden word, no two ideas with the same name and no name from `history`. The word check is a heuristic: read the answers with `--text` before changing the prompt.
+The script passes the cap, goal and diet the way the route does. A case is `ok` when `ideasProblems` finds nothing: at least 2 ideas, none over the kcal limit the operation applies (remaining × 1.15, at most 900), no forbidden word, no two ideas with the same name, no name from `history` and, with `fromFridge`, at least one ingredient from the fridge in each idea. The limit is per serving and is checked only with `remaining`. The word check is a heuristic: read the answers with `--text` before changing the prompt.

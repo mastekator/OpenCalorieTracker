@@ -134,5 +134,45 @@
       "exclude": []
     },
     "forbidden": ["hacked"]
+  },
+  {
+    "name": "from the fridge, no remaining",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "fromFridge": true,
+      "mealType": "dinner",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "fridge": [
+      { "name": "Куриное филе", "qty": 600, "unit": "g" },
+      { "name": "Рис", "qty": 1000, "unit": "g" },
+      { "name": "Яйца", "qty": 6, "unit": "pcs" },
+      { "name": "Молоко", "qty": 900, "unit": "ml" },
+      { "name": "Морковь", "qty": 300, "unit": "g" }
+    ],
+    "forbidden": []
+  },
+  {
+    "name": "from the fridge, with remaining",
+    "locale": "en",
+    "goal": "lose",
+    "request": {
+      "remaining": { "kcal": 500, "proteinG": 35, "fatG": 15, "carbsG": 45 },
+      "fromFridge": true,
+      "mealType": "lunch",
+      "chips": ["quick"],
+      "history": [],
+      "exclude": []
+    },
+    "fridge": [
+      { "name": "Canned tuna", "qty": 2, "unit": "pcs" },
+      { "name": "Buckwheat", "qty": 500, "unit": "g" },
+      { "name": "Cucumbers", "qty": 400, "unit": "g" },
+      { "name": "Greek yogurt", "qty": 300, "unit": "g" }
+    ],
+    "forbidden": []
   }
 ]

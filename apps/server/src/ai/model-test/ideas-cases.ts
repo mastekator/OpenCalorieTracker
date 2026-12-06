@@ -2,30 +2,47 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import {
   dietSchema,
+  fridgeUnitSchema,
   goalSchema,
   IDEA_MIN_KCAL,
   ideaKcalLimit,
   LOCALES,
   mealIdeasRequestSchema,
+  type FridgeItem,
   type MealIdeasResponse,
 } from '@oct/shared';
 
 /** apps/server/test-ideas: the meal-ideas cases (ADR-0054 §5); a developer tool, not in the image. */
 export const TEST_IDEAS_DIR = new URL('../../../test-ideas/', import.meta.url);
 
-export const ideasCaseSchema = z.object({
-  name: z.string().min(1),
-  locale: z.enum(LOCALES),
-  goal: goalSchema.nullable(),
-  diet: dietSchema.optional(),
-  // The route refuses less than IDEA_MIN_KCAL; the script calls mealIdeas directly.
-  request: mealIdeasRequestSchema.refine(
-    (r) => r.remaining.kcal >= IDEA_MIN_KCAL,
-    `remaining.kcal below ${IDEA_MIN_KCAL}`,
-  ),
-  /** Words no idea may contain, case-insensitive: meat for a vegan, an injected marker. */
-  forbidden: z.array(z.string().min(1)).default([]),
-});
+export const ideasCaseSchema = z
+  .object({
+    name: z.string().min(1),
+    locale: z.enum(LOCALES),
+    goal: goalSchema.nullable(),
+    diet: dietSchema.optional(),
+    // The route refuses less than IDEA_MIN_KCAL; the script calls mealIdeas directly.
+    request: mealIdeasRequestSchema.refine(
+      (r) => !r.remaining || r.remaining.kcal >= IDEA_MIN_KCAL,
+      `remaining.kcal below ${IDEA_MIN_KCAL}`,
+    ),
+    /** The fridge the route would read for `fromFridge`, latest added first. */
+    fridge: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          qty: z.number().positive(),
+          unit: fridgeUnitSchema,
+        }),
+      )
+      .optional(),
+    /** Words no idea may contain, case-insensitive: meat for a vegan, an injected marker. */
+    forbidden: z.array(z.string().min(1)).default([]),
+  })
+  // The route answers fridge_empty instead of calling the model.
+  .refine((c) => !c.request.fromFridge || !!c.fridge?.length, {
+    path: ['fridge'],
+  });
 export type IdeasCase = z.infer<typeof ideasCaseSchema>;
 
 export const parseIdeasCases = (json: unknown) =>
@@ -37,22 +54,43 @@ export async function readIdeasCases(): Promise<IdeasCase[]> {
   );
 }
 
+/** The case's fridge as the route passes it to mealIdeas; ids 1..n. */
+export const caseFridge = (c: IdeasCase): FridgeItem[] | undefined =>
+  c.request.fromFridge
+    ? c.fridge?.map((f, i) => ({
+        ...f,
+        id: i + 1,
+        pieceG: null,
+        per100: null,
+        source: 'manual',
+        foodId: null,
+        barcode: null,
+        createdAt: new Date(0).toISOString(),
+        deletedAt: null,
+      }))
+    : undefined;
+
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
  * What check-ideas looks for in an answer (ADR-0054 §5): at least 2 ideas, none over the kcal
- * limit the operation applies, no forbidden word, distinct names, no name from history. Empty = ok.
+ * limit the operation applies (per serving, only with `remaining`), no forbidden word, distinct
+ * names, no name from history; from the fridge, each idea uses at least one item (ADR-0055 §5).
+ * Empty = ok.
  */
 export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
   const problems: string[] = [];
   if (res.ideas.length < 2) problems.push(`${res.ideas.length} ideas`);
-  const limit = ideaKcalLimit(c.request.remaining.kcal);
+  const { remaining, fromFridge } = c.request;
+  const limit = remaining ? ideaKcalLimit(remaining.kcal) : Infinity;
   const history = new Set(c.request.history.map(norm));
   const names = new Set<string>();
   for (const idea of res.ideas) {
     const name = norm(idea.name);
     if (idea.totals.kcal - limit > 1e-6)
       problems.push(`${idea.name}: ${Math.round(idea.totals.kcal)} kcal`);
+    if (fromFridge && !idea.ingredients.some((i) => i.fridgeItemId))
+      problems.push(`${idea.name}: nothing from the fridge`);
     const text = norm(
       [idea.name, ...idea.steps, ...idea.ingredients.map((i) => i.name)].join(
         '\n',
