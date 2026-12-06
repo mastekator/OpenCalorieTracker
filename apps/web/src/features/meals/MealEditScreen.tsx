@@ -193,6 +193,13 @@ import { SaveDrinkButton } from '../water/SaveDrinkButton';
 /** Why the manual sheet opened (MealEditState); set: no AI dishes came. */
 type ManualReason = Extract<MealEditState, { manual: unknown }>['manual'];
 
+/** `history.state` of MEAL_EDIT_PATH: rows to start from, and where «Back» goes (OCT-783 K). */
+export type MealDraftState = MealEditState & {
+  draft?: Row[];
+  mealType?: MealType;
+  back?: string;
+};
+
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
 export type Draft = { rows: Row[]; mealType: MealType; when: string };
 /**
@@ -356,6 +363,8 @@ type Props = {
   onOffHint?: (enable: boolean) => Promise<PhotoBarcodesResponse['codes']>;
   /** Rows kept in `history.state` while the label camera was open (the page may be unloaded). */
   draft?: Row[];
+  /** A new meal's type chosen in «What to eat?» (OCT-783 K). */
+  defaultMealType?: MealType;
   /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
   foods?: SearchFoods;
   /** Set: Open Food Facts by name under the database (OCT-603); only when the user turned OFF on. */
@@ -401,6 +410,7 @@ export function MealEditScreen({
   offSuggest,
   onOffHint,
   draft,
+  defaultMealType,
   waterEnabled = false,
   foods,
   off,
@@ -438,6 +448,7 @@ export function MealEditScreen({
     () =>
       recalc?.draft.mealType ??
       meal?.mealType ??
+      defaultMealType ??
       (date ? 'lunch' : mealTypeAt(opened.getHours())),
   );
   // A saved meal: date and time on the device clock, never in the future (AC-2.9).
@@ -2376,9 +2387,7 @@ export function MealEditRoute() {
   const today = localToday();
   const day = diaryDay(params.get('date') ?? today, today);
   const date = day === today ? undefined : day;
-  const [state] = useState(
-    () => history.state as (MealEditState & { draft?: Row[] }) | null,
-  );
+  const [state] = useState(() => history.state as MealDraftState | null);
   const codes = (state && 'codes' in state && state.codes) || [];
   // Read once on open, like the hints: «Not now» hides it until the next photo anyway.
   const [offSuggest] = useState(() =>
@@ -2408,6 +2417,7 @@ export function MealEditRoute() {
       onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
       dishes={state && 'dishes' in state ? state.dishes : []}
       draft={state?.draft}
+      defaultMealType={state?.mealType}
       codes={codes}
       offSuggest={offSuggest}
       onOffHint={async (enable) => {
@@ -2504,7 +2514,7 @@ export function MealEditRoute() {
           });
         }
       }}
-      onClose={() => navigate('/')}
+      onClose={() => navigate(state?.back ?? '/')}
     />
   );
 }

@@ -97,6 +97,7 @@ import { WeighInSheet } from '../weight/WeighInSheet';
 import { NormOffer, useBurnDays } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
+import { useIdeas } from '../ideas/useIdeas';
 import { DEMO } from '../../demo/flag';
 import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
@@ -149,6 +150,8 @@ type ViewProps = {
   onCopyDay?: () => void;
   /** Opens «Just kcal» (OCT-592 §1). */
   onQuick?: () => void;
+  /** «What to eat?» in the day total (ADR-0054 §3). */
+  ideas?: ComponentProps<typeof RemainingCard>['ideas'];
 };
 
 const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
@@ -174,6 +177,7 @@ export function TodayView({
   units = 'metric',
   onCopyDay,
   onQuick,
+  ideas,
 }: ViewProps) {
   const { t, locale } = useT();
   const desktop = useDesktop();
@@ -219,6 +223,7 @@ export function TodayView({
           norm={norm}
           remaining={norm && remainingOf(norm, eaten)}
           weekRemainingKcal={norm ? weekRemainingKcal : undefined}
+          ideas={ideas}
         />
         {offer}
         {!desktop && water}
@@ -366,6 +371,11 @@ export function TodayScreen() {
     ).remaining?.kcal;
 
   const meals = weekDrinks && weekMeals?.filter((m) => m.localDate === today);
+  const drinks = weekDrinks?.filter((e) => e.date === today);
+  const ideas = useIdeas(
+    norm,
+    meals && drinks && sumDay([...meals, ...drinks]),
+  );
 
   // Through the outbox, so it works offline; no AI (ADR-0044 §1).
   const saveQuick = ({ item, mealType, day }: QuickEntry) => {
@@ -405,7 +415,8 @@ export function TodayScreen() {
         meals={meals}
         onCopyDay={() => setCopyDay(true)}
         onQuick={() => setQuick(true)}
-        drinks={weekDrinks?.filter((e) => e.date === today)}
+        drinks={drinks}
+        ideas={ideas.card}
         norm={norm}
         weekRemainingKcal={weekRemainingKcal}
         highlight={highlight}
@@ -491,6 +502,7 @@ export function TodayScreen() {
         <QuickKcalSheet onSave={saveQuick} onClose={() => setQuick(false)} />
       )}
       {editDrink.sheet}
+      {ideas.sheet}
     </>
   );
 }

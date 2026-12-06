@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { remainingOf, type Macros } from '@oct/shared';
+import { fn } from 'storybook/test';
 import { atPath } from '../../ui/navStory';
 import { RemainingCard } from './RemainingCard';
 
@@ -53,4 +54,23 @@ export const WeekFocusVisible: Story = {
 export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
   decorators: [(Story) => <div style={{ maxWidth: 560 }}>{Story()}</div>],
+};
+
+/** «What to eat?» next to the number (OCT-783 A). */
+export const Ideas: Story = {
+  args: { ideas: { onOpen: fn(), offline: false } },
+};
+export const IdeasDark: Story = { ...Ideas, globals: { theme: 'dark' } };
+export const IdeasDesktop: Story = {
+  ...Ideas,
+  globals: { viewport: { value: 'desktop' } },
+  decorators: Desktop.decorators,
+};
+/** B: offline — disabled, «Needs internet» under it. */
+export const IdeasOffline: Story = {
+  args: { ideas: { onOpen: fn(), offline: true } },
+};
+export const IdeasOfflineDark: Story = {
+  ...IdeasOffline,
+  globals: { theme: 'dark' },
 };

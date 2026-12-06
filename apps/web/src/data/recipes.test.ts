@@ -6,6 +6,7 @@ import {
   byLastLogged,
   deleteRecipe,
   findHistoryDishes,
+  frequentHistoryDishes,
   saveRecipe,
 } from './DataContext';
 import { dbName, openUserDb, type Db } from './db';
@@ -296,5 +297,42 @@ it('findHistoryDishes: a drink recipe’s serving logged as a meal stays out of 
   } as unknown as Meal);
   expect((await findHistoryDishes(db, 'o')).map((d) => d.name)).toEqual([
     'Homemade pilaf',
+  ]);
+});
+
+it('frequentHistoryDishes: most eaten first with the latest values, only since the window, no drink servings', async () => {
+  db = await openUserDb(7);
+  await db.put('recipes', { ...SHAKE, isDrink: true });
+  const dish = (name: string, grams: number, extra: object = {}) => ({
+    name,
+    grams,
+    kcal: grams,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 1,
+    ...extra,
+  });
+  const meals: [string, string, object[]][] = [
+    ['old', '2026-09-01T12:00:00.000Z', [dish('Toast', 50), dish('Toast', 50)]],
+    ['a', '2026-11-01T12:00:00.000Z', [dish('Rice', 200), dish('Soup', 300)]],
+    ['b', '2026-11-02T12:00:00.000Z', [dish('rice', 150), dish('Toast', 60)]],
+    [
+      'c',
+      '2026-11-03T12:00:00.000Z',
+      [dish('Protein shake', 350, { source: 'recipe', recipeId: 4 })],
+    ],
+  ];
+  for (const [clientId, eatenAt, items] of meals)
+    await db.put('meals', {
+      clientId,
+      eatenAt,
+      localDate: eatenAt.slice(0, 10),
+      items,
+    } as Meal);
+  const found = await frequentHistoryDishes(db, '2026-10-01T00:00:00.000Z');
+  expect(found.map((d) => [d.name, d.grams, d.times])).toEqual([
+    ['rice', 150, 2],
+    ['Toast', 60, 1],
+    ['Soup', 300, 1],
   ]);
 });
