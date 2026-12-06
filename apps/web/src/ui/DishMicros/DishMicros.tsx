@@ -1,0 +1,72 @@
+import { MICRO_KEYS, type MicroKey, type Micros } from '@oct/shared';
+import { microNum, microUnit } from '../../features/micros/share';
+import { useT } from '../../i18n';
+import './DishMicros.css';
+
+/** Sources with a «How it was counted» line; others show the list only (OCT-819). */
+const SOURCES = ['food', 'barcode', 'recipe', 'ai'] as const;
+
+type Props = {
+  /** The dish's micros at its current weight; a missing key is «no data». */
+  micros?: Micros | null;
+  /** The dish's source (a meal item's `source`). */
+  source: string;
+  /** The current weight as text, e.g. «250 g». */
+  amount: string;
+};
+
+/** «Dish» sheet with the micros module on: fiber and micronutrients for the current weight (ADR-0053 §8). */
+export function DishMicros({ micros, source, amount }: Props) {
+  const { t, locale } = useT();
+  const value = (k: MicroKey, v: number) =>
+    `${microNum(locale, v)}\u00a0${t(`micros.unit.${microUnit(k)}`)}`;
+  const noData = (
+    <span className="dish-micros__nodata">{t('micros.no_data')}</span>
+  );
+  const src = SOURCES.find((s) => s === source);
+  const fiber = micros?.fiberG;
+  return (
+    <section className="dish-micros">
+      {src && <p>{t(`micros.dish.src.${src}`)}</p>}
+      {src === 'ai' ? (
+        <>
+          <dl className="dish-micros__kv">
+            <dt>{t('micros.key.fiberG')}</dt>
+            <dd>
+              {fiber === undefined ? (
+                noData
+              ) : (
+                <>
+                  ≈{'\u00a0'}
+                  {value('fiberG', fiber)}{' '}
+                  <span className="dish-micros__tag">
+                    {t('micros.dish.ai_estimate')}
+                  </span>
+                </>
+              )}
+            </dd>
+            <dt>{t('micros.dish.micros')}</dt>
+            <dd>{noData}</dd>
+          </dl>
+          <p>{t('micros.dish.photo_hint')}</p>
+        </>
+      ) : (
+        <>
+          <h3 className="dish-micros__title">
+            {t('micros.dish.title', { amount })}
+          </h3>
+          <dl className="dish-micros__kv">
+            {MICRO_KEYS.map((k) => (
+              <div key={k} className="dish-micros__row">
+                <dt>{t(`micros.key.${k}`)}</dt>
+                <dd>
+                  {micros?.[k] === undefined ? noData : value(k, micros[k])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </section>
+  );
+}

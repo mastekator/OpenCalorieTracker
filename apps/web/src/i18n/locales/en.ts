@@ -1632,6 +1632,8 @@ export const en = {
     fat: 'Fat',
     carbs: 'Carbs',
     total: 'Total for {weight}: {kcal} kcal',
+    fiber: 'Fiber · optional',
+    fiber_hint: 'It’s on every label. Left empty — “no data”, not zero.',
     err: {
       weight_empty: 'Enter the weight',
       volume_empty: 'Enter the volume',
@@ -2837,6 +2839,19 @@ export const en = {
   },
   micros: {
     title: 'Fiber and micronutrients',
+    dish: {
+      title: 'Fiber and micronutrients for {amount}',
+      src: {
+        food: 'How it was counted: food database (USDA)',
+        barcode: 'How it was counted: Open Food Facts',
+        recipe: 'How it was counted: recipe',
+        ai: 'How it was counted: recognized from photo',
+      },
+      micros: 'Micronutrients',
+      ai_estimate: 'AI estimate',
+      photo_hint:
+        'Micronutrients aren’t estimated from photos. Find the food in the database and they fill in.',
+    },
     sheet_title: 'Micronutrients today',
     sheet_title_day: 'Micronutrients on {date}',
     line_empty: 'Shows up after your first entry',

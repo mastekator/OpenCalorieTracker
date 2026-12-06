@@ -90,7 +90,8 @@ type Fields =
   | 'kcal'
   | 'proteinG'
   | 'fatG'
-  | 'carbsG';
+  | 'carbsG'
+  | 'fiberG';
 
 type Props = {
   units: Units;
@@ -126,6 +127,8 @@ type Props = {
   onQuick?: (name: string) => void;
   /** «Cooked at home», first in the search (OCT-629 §2); gets the typed name to filter by. */
   cooked?: (name: string) => ReactNode;
+  /** The micros module is on: the optional «Fiber» field shows (ADR-0053 §3). */
+  microsEnabled?: boolean;
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -147,6 +150,7 @@ export function ManualDishSheet({
   products = [],
   onQuick,
   cooked,
+  microsEnabled = false,
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -163,6 +167,7 @@ export function ManualDishSheet({
     proteinG: '',
     fatG: '',
     carbsG: '',
+    fiberG: '',
     packG: '',
     pieces: '',
   });
@@ -269,6 +274,20 @@ export function ManualDishSheet({
     // Over the API limits the queued meal would be refused (mealItemInputSchema).
     else if (totals && totals[k] > (k === 'kcal' ? 10000 : 1000))
       errors[k] = t('manual_dish.err.too_big');
+  // Empty is «no data», not zero; on the same basis as kcal, at most the dish's own weight.
+  // A picked product or food hides the form, its typed fiber with it.
+  const typedFiber = microsEnabled && !merged && text.fiberG.trim() !== '';
+  const fiber = typedFiber ? parse(text.fiberG) : null;
+  const fiberG =
+    fiber === null || grams === null
+      ? null
+      : basis === 'per100'
+        ? (fiber * grams) / 100
+        : fiber;
+  if (typedFiber)
+    if (fiber === null) errors.fiberG = t('manual_dish.err.number');
+    else if (fiberG !== null && fiberG > grams!)
+      errors.fiberG = t('manual_dish.err.too_big');
   const shown = (k: Fields) => (touched[k] ? errors[k] : undefined);
   // Only with macros entered: kcal alone is not a mismatch.
   const anyMacro = !!(
@@ -288,6 +307,8 @@ export function ManualDishSheet({
       setFoodId(null);
       setMicros100(undefined);
     }
+    // A typed fiber is no longer the database's numbers, but the other micros stay.
+    if (k === 'fiberG') setFoodId(null);
     setText((s) => ({ ...s, [k]: e.target.value }));
   };
   const blur = (k: Fields) => () => {
@@ -310,6 +331,7 @@ export function ManualDishSheet({
     if (!merged) localStorage.setItem(BASIS_KEY, basis);
     // Micros per 100: a food's from the database, a product's from Open Food Facts.
     const m100 = food ? food.micros100 : merged ? merged.micros : micros100;
+    const micros = scaleMicros(m100, (v) => (v * grams) / 100);
     const code = normalizeGtin(text.barcode);
     onAdd({
       ...(code && { barcode: code }),
@@ -319,8 +341,11 @@ export function ManualDishSheet({
       // Not a product of the user's: no `product`, so it stays out of «my products».
       ...(prod && merged && { amount, pack, product: merged }),
       ...(foodId && (!merged || food) && { foodId }),
-      ...(m100 && {
-        micros: scaleMicros(m100, (v) => (v * grams) / 100),
+      ...((micros || fiberG !== null) && {
+        micros: {
+          ...micros,
+          ...(fiberG !== null && { fiberG: round1(fiberG) }),
+        },
       }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),
@@ -395,6 +420,7 @@ export function ManualDishSheet({
         proteinG: String(round1(v.proteinG)),
         fatG: String(round1(v.fatG)),
         carbsG: String(round1(v.carbsG)),
+        fiberG: m100?.fiberG === undefined ? '' : String(round1(m100.fiberG)),
       }));
     });
     refs.current.weight?.focus();
@@ -794,6 +820,15 @@ export function ManualDishSheet({
                   />
                 ))}
               </div>
+              {microsEnabled && (
+                <Field
+                  {...field('fiberG')}
+                  label={t('manual_dish.fiber')}
+                  inputMode="decimal"
+                  suffix={t('unit.g')}
+                  hint={t('manual_dish.fiber_hint')}
+                />
+              )}
               {basis === 'per100' && totals && entered.kcal !== null && (
                 <p
                   className="manual-dish__total tabular-nums"

@@ -25,6 +25,7 @@ import {
 import { AmountPicker, type Pack } from '../AmountPicker/AmountPicker';
 import { hasShares } from '../AmountPicker/amount';
 import { Button } from '../Button/Button';
+import { DishMicros } from '../DishMicros/DishMicros';
 import { DishSourceBlock } from '../DishSourceBlock/DishSourceBlock';
 import {
   EdibleBlock,
@@ -106,6 +107,8 @@ type Props = {
   find?: ReplaceSearch;
   /** Replaced before and not saved yet: «Undo» puts the dish back as it was (OCT-587 4.3). */
   revert?: { kcal: number; onRevert: () => void };
+  /** The micros module is on: the dish's source, for its micros block (ADR-0053 §8); none: no block. */
+  microsSource?: string;
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */
@@ -128,6 +131,7 @@ export function DishSheet({
   title,
   find,
   revert,
+  microsSource,
 }: Props) {
   const { t, num } = useT();
   const [name, setName] = useState(original.name);
@@ -458,6 +462,15 @@ export function DishSheet({
         )}
         {hint && !swap && (
           <AltBarcodeHint state={hint} onReplace={() => void replace()} />
+        )}
+        {microsSource && (
+          <DishMicros
+            micros={shown.micros}
+            source={
+              swap ? swap.source : replaced?.dish ? 'barcode' : microsSource
+            }
+            amount={w.text(grams ?? initial)}
+          />
         )}
       </div>
     </Sheet>

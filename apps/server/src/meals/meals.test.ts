@@ -1216,6 +1216,25 @@ describe('previous dishes', () => {
     };
   };
 
+  it('returns the micros of the previous dish, broken ones as absent (OCT-819)', async () => {
+    const t = await setup();
+    const id = await eat(t, t.cookie, 'Овсянка', 300, 1);
+    const set = t.db.prepare(
+      'UPDATE meal_items SET micros = ? WHERE meal_id = ?',
+    );
+    set.run(JSON.stringify({ fiberG: 4, ironMg: 2 }), id);
+    expect(
+      (await ask(t, t.cookie, [{ name: 'Овсянка' }])).body[0]?.micros,
+    ).toEqual({
+      fiberG: 4,
+      ironMg: 2,
+    });
+    set.run(JSON.stringify({ fiberG: -1 }), id);
+    const { status, body } = await ask(t, t.cookie, [{ name: 'Овсянка' }]);
+    expect(status).toBe(200);
+    expect(body[0]).not.toHaveProperty('micros');
+  });
+
   it('matches by name ignoring case and extra spaces (AC-11.1)', async () => {
     const t = await setup();
     const id = await eat(t, t.cookie, 'Гречка с курицей', 300, 1);

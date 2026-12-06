@@ -15,6 +15,7 @@ afterEach(cleanup);
 async function setup(
   units: Units = 'metric',
   lookup?: (code: string) => Promise<BarcodeResult>,
+  microsEnabled?: boolean,
 ) {
   const onAdd = vi.fn();
   await renderLoaded(
@@ -24,6 +25,7 @@ async function setup(
         onAdd={onAdd}
         onClose={() => {}}
         lookup={lookup}
+        microsEnabled={microsEnabled}
       />
     </I18nProvider>,
   );
@@ -41,6 +43,25 @@ const fill = (type: (l: RegExp, v: string) => void, kcal = '100') => {
 };
 
 describe('ManualDishSheet', () => {
+  it('OCT-819: optional fiber per 100 g or per serving goes to micros.fiberG; a bad one is an error', async () => {
+    const { onAdd, type, add } = await setup('metric', undefined, true);
+    fill(type);
+    add();
+    expect(onAdd.mock.calls[0]![0]).not.toHaveProperty('micros');
+    type(/^Fiber/, '2,4');
+    add();
+    expect(onAdd.mock.calls[1]![0].micros).toEqual({ fiberG: 6 });
+    fireEvent.click(screen.getByRole('radio', { name: 'Per serving' }));
+    add();
+    expect(onAdd.mock.calls[2]![0].micros).toEqual({ fiberG: 2.4 });
+    type(/^Fiber/, '300');
+    add();
+    expect(onAdd).toHaveBeenCalledTimes(3);
+    expect(
+      screen.getByText('Too much for one dish — check the number'),
+    ).toBeTruthy();
+  });
+
   it('requires the name, weight and calories (AC-5.2)', async () => {
     const { onAdd, add } = await setup();
     add();

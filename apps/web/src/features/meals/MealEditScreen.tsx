@@ -317,6 +317,8 @@ type Props = {
    * in `drinks`, not in the meal; no food, no meal and no photo (ADR-0028 §6).
    */
   waterEnabled?: boolean;
+  /** The micros module is on: the dish sheet shows its micros, manual entry its fiber field (ADR-0053 §8). */
+  microsEnabled?: boolean;
   onClose: () => void;
   /** A past day (`YYYY-MM-DD`) from «Add an entry for this day» (AC-2.11); none: now. */
   date?: string;
@@ -417,6 +419,7 @@ export function MealEditScreen({
   draft,
   defaultMealType,
   waterEnabled = false,
+  microsEnabled = false,
   foods,
   off,
   history,
@@ -880,7 +883,7 @@ export function MealEditScreen({
 
   // «Same as last time»: weight recalculation now starts from the previous values (AC-11.5).
   const applyPrevious = (row: Row, prev: Previous) => {
-    const { grams, unit, kcal, proteinG, fatG, carbsG } = prev;
+    const { grams, unit, kcal, proteinG, fatG, carbsG, micros } = prev;
     focusRow.current = row.id;
     setApplied(null);
     setRows((rs) =>
@@ -897,6 +900,8 @@ export function MealEditScreen({
                 proteinG,
                 fatG,
                 carbsG,
+                // At `grams` like the rest: recalculation scales them with the weight.
+                ...(micros && { micros }),
               },
               source: 'history',
               edible: undefined,
@@ -2118,6 +2123,7 @@ export function MealEditScreen({
       {adding && (
         <ManualDishSheet
           units={units}
+          microsEnabled={microsEnabled}
           onAdd={addManual}
           lookup={onBarcode}
           barcode={photoCode?.code}
@@ -2219,6 +2225,7 @@ export function MealEditScreen({
           product={shareOf(editingRow)?.product}
           amount={shareOf(editingRow)?.amount}
           edible={editingRow.edible}
+          microsSource={microsEnabled ? editingRow.source : undefined}
           find={
             editingRow.source !== 'food' &&
             editingRow.source !== 'barcode' &&
@@ -2485,6 +2492,7 @@ export function MealEditRoute() {
       recognition={ai.status?.recognition}
       date={date}
       units={settings?.units ?? user?.units ?? 'metric'}
+      microsEnabled={settings?.microsEnabled ?? false}
       choices={choices}
       onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
       waterEnabled={settings?.waterEnabled ?? false}
@@ -2621,6 +2629,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         }
         dishes={[]}
         units={settings?.units ?? user?.units ?? 'metric'}
+        microsEnabled={settings?.microsEnabled ?? false}
         choices={choices}
         onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
         onSave={async () => {}}
