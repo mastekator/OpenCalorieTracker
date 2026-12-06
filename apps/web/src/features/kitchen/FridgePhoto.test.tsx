@@ -113,6 +113,12 @@ describe('Photograph the groceries (OCT-829)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Eggs, pcs' }), {
       target: { value: '' },
     });
+    // Empty amount (OCT-849): what is at home, without the sum.
+    expect(screen.getByText(/^At home 4\spcs$/)).toBeTruthy();
+    const milk = screen.getByRole('textbox', { name: /^Milk 2\.5%/ });
+    fireEvent.change(milk, { target: { value: '' } });
+    expect(screen.getByText(/^At home 1,000\sml$/)).toBeTruthy();
+    fireEvent.change(milk, { target: { value: '930' } });
     const add = () => screen.getByRole('button', { name: /^Add \d items$/ });
     expect((add() as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole('textbox', { name: 'Eggs, pcs' }), {
