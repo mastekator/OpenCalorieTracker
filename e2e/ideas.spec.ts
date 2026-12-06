@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { saveToday, serverMeals, signIn } from './app';
+import { ADMIN, saveToday, serverMeals, signIn } from './app';
 
 // The service worker would answer /api/ai/status itself, past page.route.
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+test.setTimeout(60_000);
 
 test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (OCT-825)', async ({
   page,
@@ -11,8 +12,24 @@ test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (O
   // The server is shared by the browser projects: names of their own per run.
   const names = [`Idea chicken ${browserName}`, `Idea bulgur ${browserName}`];
   const per100 = { kcal: 150, proteinG: 20, fatG: 3, carbsG: 10 };
+  // A user of its own: other tests log meals today and could eat up any norm.
   await signIn(page);
-  // A norm high enough that something is always left, whatever other tests logged today.
+  const invite = await page.request.post('/api/admin/invites', {
+    data: { email: `ideas-${browserName}-${Date.now()}@example.com` },
+  });
+  expect(invite.ok()).toBe(true);
+  const { url } = (await invite.json()) as { url: string };
+  const registered = await page.request.post('/api/auth/register', {
+    data: {
+      token: url
+        .split('#')
+        .pop()!
+        .replace(/^token=/, ''),
+      password: ADMIN.password,
+      locale: 'en',
+    },
+  });
+  expect(registered.ok()).toBe(true);
   const profile = await page.request.put('/api/profile', {
     data: {
       profile: {
@@ -25,7 +42,7 @@ test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (O
         targetWeightKg: null,
         deadline: null,
       },
-      manual: { kcal: 6000, proteinPct: 30, fatPct: 30, carbsPct: 40 },
+      manual: { kcal: 2000, proteinPct: 30, fatPct: 30, carbsPct: 40 },
     },
   });
   expect(profile.ok()).toBe(true);
@@ -59,12 +76,17 @@ test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (O
       },
     }),
   );
-  // Today shows the stored AI status only; the recipe editor asks for it.
-  const status = page.waitForResponse('**/api/ai/status');
-  await page.goto('/kitchen/new');
-  await status;
-  await page.goto('/');
-  await page.getByRole('button', { name: /^What to eat\?/ }).click();
+  // Today shows the stored AI status only, the recipe editor asks for it; both it and the
+  // norm reach Today asynchronously: repeat until the button shows.
+  const ideas = page.getByRole('button', { name: /^What to eat\?/ });
+  await expect(async () => {
+    const status = page.waitForResponse('**/api/ai/status');
+    await page.goto('/kitchen/new');
+    await status;
+    await page.goto('/');
+    await expect(ideas).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 40_000 });
+  await ideas.click();
   await page
     .getByRole('button', { name: `Log: Idea bowl ${browserName}` })
     .click();
