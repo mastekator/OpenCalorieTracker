@@ -80,3 +80,29 @@
     background: var(--color-accent-soft);
   }
 }
+
+/* A fridge photo row (OCT-791 G): the mark before the name; skipped rows are muted. */
+.ingredient-row--mark .ingredient-row__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-content: center;
+}
+
+.ingredient-row--mark .ingredient-row__main > :not(.ingredient-row__mark) {
+  grid-column: 2;
+}
+
+.ingredient-row__mark {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-accent);
+}
+
+.ingredient-row--off .ingredient-row__mark,
+.ingredient-row--off .ingredient-row__name,
+.ingredient-row--off .ingredient-row__grams {
+  color: var(--color-text-disabled);
+}

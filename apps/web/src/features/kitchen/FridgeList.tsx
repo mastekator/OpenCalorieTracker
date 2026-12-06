@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ellipsis, Refrigerator, Trash2, WifiOff } from 'lucide-react';
+import { Camera, Ellipsis, Refrigerator, Trash2, WifiOff } from 'lucide-react';
 import type { FridgeItem } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -18,12 +18,21 @@ type Props = {
   /** Offline: from the local copy, rows don't open, nothing is changed (OCT-791 D). */
   online: boolean;
   onAdd: () => void;
+  /** «Photograph the groceries» in the empty state; none: no AI, no button (OCT-791 C). */
+  onPhoto?: () => void;
   onOpen: (item: FridgeItem) => void;
   onDelete: (item: FridgeItem) => void;
 };
 
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
-export function FridgeList({ items, online, onAdd, onOpen, onDelete }: Props) {
+export function FridgeList({
+  items,
+  online,
+  onAdd,
+  onPhoto,
+  onOpen,
+  onDelete,
+}: Props) {
   const { t } = useT();
   const [all, setAll] = useState(false);
   const [menu, setMenu] = useState<FridgeItem | null>(null);
@@ -54,9 +63,17 @@ export function FridgeList({ items, online, onAdd, onOpen, onDelete }: Props) {
           icon={<Refrigerator aria-hidden="true" />}
           title={t('fridge.empty.title')}
           action={
-            <Button disabled={!online} onClick={onAdd}>
-              {t('fridge.add')}
-            </Button>
+            <>
+              <Button disabled={!online} onClick={onAdd}>
+                {t('fridge.add')}
+              </Button>
+              {onPhoto && (
+                <Button variant="tonal" disabled={!online} onClick={onPhoto}>
+                  <Camera aria-hidden="true" />
+                  {t('fridge.photo.action')}
+                </Button>
+              )}
+            </>
           }
         >
           {t('fridge.empty.body')}

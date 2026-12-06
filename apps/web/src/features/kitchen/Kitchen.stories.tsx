@@ -15,7 +15,9 @@ const fridge = (p: Partial<FridgeData> = {}): FridgeData => ({
   items: FRIDGE,
   online: true,
   search: async () => [],
+  units: 'metric',
   onSave: fn(async () => {}),
+  onAddMany: fn(async () => {}),
   onDelete: fn(async () => {}),
   ...p,
 });
@@ -146,6 +148,20 @@ const FRIDGE_EMPTY: Story = {
 export const FridgeEmpty: Story = FRIDGE_EMPTY;
 export const FridgeEmptyDark: Story = { ...FRIDGE_EMPTY, globals: dark };
 export const FridgeEmptyDesktop: Story = { ...FRIDGE_EMPTY, globals: desktop };
+/** OCT-791 C with AI: tonal «Photograph the groceries» under «Add an item». */
+const FRIDGE_EMPTY_AI: Story = {
+  ...FRIDGE_EMPTY,
+  args: { ai: true, fridge: fridge({ items: [] }) },
+};
+export const FridgeEmptyWithAi: Story = FRIDGE_EMPTY_AI;
+export const FridgeEmptyWithAiDark: Story = {
+  ...FRIDGE_EMPTY_AI,
+  globals: dark,
+};
+export const FridgeEmptyWithAiOffline: Story = {
+  ...FRIDGE_EMPTY_AI,
+  args: { ai: true, fridge: fridge({ items: [], online: false }) },
+};
 /** OCT-791 D: offline — from the cache, «+» and rows greyed, the reason on top. */
 const FRIDGE_OFFLINE: Story = {
   ...FRIDGE_TAB,

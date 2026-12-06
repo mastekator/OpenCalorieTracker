@@ -2,6 +2,8 @@ import { useId } from 'react';
 import {
   Barcode,
   CircleAlert,
+  CircleCheck,
+  CircleMinus,
   Package,
   Scale,
   TriangleAlert,
@@ -40,6 +42,10 @@ type Props = {
   unsure?: string;
   /** Past the recipe's 50: tagged «won't fit», left out of «Add the first N» (AC-C2). */
   wontFit?: boolean;
+  /** A photo row for the fridge (OCT-791 G): a check or minus mark, a tap on the name toggles it. */
+  skipped?: boolean;
+  /** The field counts pieces, not grams (a fridge item counted in pieces). */
+  pcs?: boolean;
   /** Just added: lit accent-soft for about a second on mount (OCT-435 3.6). */
   highlight?: boolean;
   onGramsChange: (text: string) => void;
@@ -63,19 +69,39 @@ export function IngredientRow({
   unsure,
   wontFit,
   highlight,
+  skipped,
+  pcs,
   onGramsChange,
   onEdit,
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units, unit);
   const errorId = useId();
+  const u = pcs ? t('fridge.unit.pcs') : w.u;
   const zero = grams.trim() !== '' && Number(grams.replace(',', '.')) === 0;
   return (
     <li className="list__item">
       <div
-        className={`list-row ingredient-row${error ? ' stepper--error' : ''}${unsure ? ' ingredient-row--unsure' : ''}${highlight ? ' ingredient-row--new' : ''}`}
+        className={`list-row ingredient-row${error ? ' stepper--error' : ''}${unsure ? ' ingredient-row--unsure' : ''}${highlight ? ' ingredient-row--new' : ''}${skipped !== undefined ? ' ingredient-row--mark' : ''}${skipped ? ' ingredient-row--off' : ''}`}
       >
-        <button type="button" className="ingredient-row__main" onClick={onEdit}>
+        <button
+          type="button"
+          className="ingredient-row__main"
+          aria-pressed={skipped === undefined ? undefined : !skipped}
+          onClick={onEdit}
+        >
+          {skipped !== undefined &&
+            (skipped ? (
+              <CircleMinus
+                className="ingredient-row__mark"
+                aria-hidden="true"
+              />
+            ) : (
+              <CircleCheck
+                className="ingredient-row__mark"
+                aria-hidden="true"
+              />
+            ))}
           <span className="ingredient-row__name">
             {name}
             {estimate && (
@@ -110,9 +136,15 @@ export function IngredientRow({
               </>
             )}
           </span>
-          <span className="ingredient-row__kcal">
-            {zero ? t('recipe.zero_kcal') : t('meal.kcal', { n: num(kcal) })}
-          </span>
+          {skipped ? (
+            <span className="ingredient-row__kcal">
+              {t('fridge.photo.skipped')}
+            </span>
+          ) : pcs ? null : (
+            <span className="ingredient-row__kcal">
+              {zero ? t('recipe.zero_kcal') : t('meal.kcal', { n: num(kcal) })}
+            </span>
+          )}
           {share && (
             <span className="ingredient-row__kcal ingredient-row__share">
               <Barcode aria-hidden="true" />
@@ -129,20 +161,21 @@ export function IngredientRow({
             inputMode="decimal"
             autoComplete="off"
             value={grams}
+            disabled={skipped}
             aria-label={t(
-              unit === 'ml'
+              pcs || unit === 'ml'
                 ? 'editor.volume'
                 : units === 'us'
                   ? 'editor.ounces'
                   : 'editor.grams',
-              { name, u: w.u },
+              { name, u },
             )}
             aria-invalid={!!error}
             aria-describedby={error || unsure ? errorId : undefined}
             onChange={(e) => onGramsChange(e.target.value)}
           />
           <span className="stepper__unit" aria-hidden="true">
-            {w.u}
+            {u}
           </span>
         </label>
         {!error && unsure && (
