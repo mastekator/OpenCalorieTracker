@@ -72,7 +72,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
     );
     const ingredient = db.prepare(
       `INSERT INTO recipe_ingredients (recipe_id, position, name, grams, unit, kcal, protein_g,
-         fat_g, carbs_g, source, food_id, fridge_item_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fat_g, carbs_g, source, food_id, fridge_item_id, micros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // Only one's own live item is linked; anything else is dropped without an error (ADR-0055 §3).
     const liveItem = db
@@ -99,6 +99,10 @@ export function recipeRoutes({ config, db }: AppDeps) {
           ? null
           : ((liveItem.get(i.fridgeItemId, userId) as number | undefined) ??
               null),
+        // An empty object is stored as unknown, like a dish's.
+        i.micros && Object.keys(i.micros).length
+          ? JSON.stringify(i.micros)
+          : null,
       );
       remember(userId, i, now);
     });

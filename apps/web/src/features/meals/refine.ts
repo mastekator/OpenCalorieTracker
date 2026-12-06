@@ -500,16 +500,22 @@ export function answer(
     };
     marks[row.id] = changedMark(row);
     if (o.recipeId && recipe) {
-      const { name, grams, kcal, proteinG, fatG, carbsG } = recipePortion(
-        recipe,
-        row.shown,
-      );
+      const { name, grams, kcal, proteinG, fatG, carbsG, micros } =
+        recipePortion(recipe, row.shown);
       // «was 480 kcal», not the old name: the «recipe» badge already tells what it is (OCT-352 3.2).
       marks[row.id] = { ...changedMark(row), name };
       return {
         ...row,
         ...common,
-        original: { name, grams, kcal, proteinG, fatG, carbsG },
+        original: {
+          name,
+          grams,
+          kcal,
+          proteinG,
+          fatG,
+          carbsG,
+          ...(micros && { micros }),
+        },
         source: 'recipe' as const,
         recipeId: recipe.id,
         edible: undefined,

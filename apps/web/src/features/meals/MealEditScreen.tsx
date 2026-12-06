@@ -914,7 +914,10 @@ export function MealEditScreen({
 
   // «Use the recipe»: the estimated weight stays, kcal and macros come from the recipe per 100 g.
   const applyRecipe = (row: Row, recipe: Recipe) => {
-    const { kcal, proteinG, fatG, carbsG } = recipePortion(recipe, row.shown);
+    const { kcal, proteinG, fatG, carbsG, micros } = recipePortion(
+      recipe,
+      row.shown,
+    );
     focusRow.current = row.id;
     setApplied(null);
     setRows((rs) =>
@@ -929,6 +932,7 @@ export function MealEditScreen({
                 proteinG,
                 fatG,
                 carbsG,
+                ...(micros && { micros }),
               },
               source: 'recipe',
               recipeId: recipe.id,
