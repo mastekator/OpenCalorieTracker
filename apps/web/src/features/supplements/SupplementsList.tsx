@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { GripVertical, Info, Plus, WifiOff } from 'lucide-react';
 import { SUPPLEMENTS_LIMIT, type Supplement } from '@oct/shared';
 import {
@@ -34,21 +34,26 @@ export function SupplementsList() {
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The order being dragged or saved; fresh data from the server replaces it.
-  const [order, setOrder] = useState<number[] | null>(null);
+  // The order being dragged or saved, for the rows it was made on; changed rows replace it.
+  const [order, setOrder] = useState<{ rows?: string; ids: number[] } | null>(
+    null,
+  );
   const [menu, setMenu] = useState<number | null>(null);
   // One order save at a time: a later one must not land before an earlier failure.
   const [saving, setSaving] = useState(false);
-  useEffect(() => setOrder(null), [list]);
+  // Derived, not reset in an effect: a pending effect could land after a drag began, and
+  // every local write re-reads the list as a new array with the same rows (OCT-838).
+  const rows = list?.map((s) => `${s.id}:${s.position}:${s.stoppedOn}`).join();
   if (!list) return null;
   const listed = list.filter((s) => s.stoppedOn === null);
-  const ids = order ?? listed.map((s) => s.id);
+  const ids =
+    order && order.rows === rows ? order.ids : listed.map((s) => s.id);
   const active = ids.flatMap((id) => listed.find((s) => s.id === id) ?? []);
 
   const move = (from: number, to: number) => {
     const next = active.map((s) => s.id);
     next.splice(to, 0, ...next.splice(from, 1));
-    setOrder(next);
+    setOrder({ rows, ids: next });
     return next;
   };
   const save = async (next: number[]) => {
