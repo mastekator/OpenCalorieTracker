@@ -24,6 +24,7 @@ import {
   ImageOff,
   Plus,
   RefreshCw,
+  Repeat,
   Sparkle,
   UtensilsCrossed,
   WifiOff,
@@ -60,6 +61,7 @@ import {
   type Amount,
   type PhotoBarcodesResponse,
   type AiSource,
+  type AnsweredBy,
   barcodeLookupSchema,
   uuid,
 } from '@oct/shared';
@@ -331,6 +333,8 @@ type Props = {
    * `onPatch` gets only what changed, null when nothing did; `onDelete` deletes it.
    */
   meal?: Meal;
+  /** Who recognized the new meal's photo (ADR-0052 §5): a fallback gets a note under the dishes. */
+  answeredBy?: AnsweredBy;
   onPatch?: (patch: Omit<MealPatch, 'editedAt'> | null) => Promise<void>;
   onDelete?: () => void;
   /** The code the server refused the saved meal with (OCT-206): a banner says what to fix. */
@@ -390,6 +394,7 @@ export function MealEditScreen({
   date,
   now = () => new Date(),
   meal,
+  answeredBy,
   mealId = meal?.id,
   choices,
   onChoice,
@@ -1288,6 +1293,20 @@ export function MealEditScreen({
         !rows.some((r) => r.original.barcode === c.code),
     )?.code;
   const remembered = items.filter(remembers);
+  // ADR-0052 §5: only a fallback is named; a saved meal by its source and its dishes' model.
+  const by = meal
+    ? {
+        source: meal.aiSource,
+        model: meal.items.find((i) => i.aiModel)?.aiModel,
+      }
+    : answeredBy;
+  const aiNote =
+    by?.model &&
+    (by.source === 'server_fallback'
+      ? t('edit.ai_fallback', { model: by.model })
+      : by.source === 'server_for_own'
+        ? t('edit.ai_server_backup', { model: by.model })
+        : null);
   const refineOff = !online || locked || refine.limitReached;
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
   const shown = rows.map((r) => shownQuestion(r, recipes));
@@ -1859,6 +1878,12 @@ export function MealEditScreen({
             ) : (
               <p className="meal-edit__empty">{t('edit.empty_manual')}</p>
             )}
+            {aiNote && (
+              <p className="meal-edit__estimate">
+                <Repeat aria-hidden="true" />
+                {aiNote}
+              </p>
+            )}
             {remembered.map((item, i) => (
               // AC-4.5: saved with its barcode, found at once next time.
               <p key={i} className="meal-edit__estimate">
@@ -2417,6 +2442,7 @@ export function MealEditRoute() {
       ready={ready}
       onSaveReady={(id, patch) => saveReadyDish(db, patch, id)}
       dishes={state && 'dishes' in state ? state.dishes : []}
+      answeredBy={state && 'dishes' in state ? state.answeredBy : undefined}
       draft={state?.draft}
       defaultMealType={state?.mealType}
       codes={codes}

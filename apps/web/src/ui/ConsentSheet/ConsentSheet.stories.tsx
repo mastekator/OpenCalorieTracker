@@ -60,3 +60,33 @@ export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const DesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
+
+/** ADR-0052 §7: the server has a fallback; «Allow» covers both. */
+const fallback = {
+  providerKey: 'openai',
+  provider: 'openai',
+  host: null,
+  local: false,
+} as const;
+export const WithFallback: Story = { args: { fallback } };
+export const WithFallbackDark: Story = {
+  args: { fallback },
+  globals: { theme: 'dark' },
+};
+export const WithFallbackDesktop: Story = {
+  args: { fallback },
+  globals: { viewport: { value: 'desktop' } },
+};
+
+/** ADR-0052 §7: the main model is allowed; the fallback alone, before the action. */
+export const FallbackOnly: Story = {
+  args: { details: openai, fallbackOnly: 'Google Gemini' },
+};
+export const FallbackOnlyDark: Story = {
+  args: { details: openai, fallbackOnly: 'Google Gemini' },
+  globals: { theme: 'dark' },
+};
+export const FallbackOnlyDesktop: Story = {
+  args: { details: openai, fallbackOnly: 'Google Gemini' },
+  globals: { viewport: { value: 'desktop' } },
+};

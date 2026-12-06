@@ -8,19 +8,44 @@ import { api } from '../api/client';
  */
 const key = (userId: number) => `oct.aiConsents.${userId}`;
 
+const modelSchema = z.object({
+  providerKey: z.string(),
+  provider: z.string(),
+  host: z.string().nullable(),
+  local: z.boolean(),
+});
+
 const consentsSchema = z.object({
   consents: z.array(
     z.object({ providerKey: z.string(), grantedAt: z.number() }),
   ),
-  server: z
-    .object({
-      providerKey: z.string(),
-      provider: z.string(),
-      host: z.string().nullable(),
-      local: z.boolean(),
-    })
-    .nullable(),
+  server: modelSchema.nullable(),
+  fallback: modelSchema.nullable().optional(),
 }) as z.ZodType<AiConsentsResponse>;
+
+export type FallbackModel = NonNullable<AiConsentsResponse['fallback']>;
+
+/**
+ * The server's fallback model still to ask about (ADR-0052 §7): set, not local, not the main
+ * provider and not allowed yet. `afterMain`: only once the main model needs no more asking.
+ */
+export function fallbackToAsk(
+  value: AiConsentsResponse | null,
+  afterMain: boolean,
+): FallbackModel | null {
+  const fb = value?.fallback;
+  if (!fb || fb.local || fb.providerKey === value.server?.providerKey)
+    return null;
+  const allowed = (key: string) =>
+    value.consents.some((c) => c.providerKey === key);
+  if (allowed(fb.providerKey)) return null;
+  if (
+    afterMain &&
+    !(value.server?.local || allowed(value.server?.providerKey ?? ''))
+  )
+    return null;
+  return fb;
+}
 
 /** null before the first load on this device, or when the copy is unreadable. */
 export function readConsents(userId: number): AiConsentsResponse | null {

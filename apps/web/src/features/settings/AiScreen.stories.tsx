@@ -48,6 +48,7 @@ const serve =
     own = null as OwnAi,
     keysOff = false,
     notice = false,
+    consents = CONSENTS,
   } = {}) =>
   () => {
     const real = globalThis.fetch;
@@ -66,9 +67,9 @@ const serve =
             : Response.json(init?.method === 'DELETE' ? null : own);
       return init?.method === 'DELETE'
         ? new Response(null, { status: 204 })
-        : Response.json(CONSENTS);
+        : Response.json(consents);
     };
-    localStorage.setItem(`oct.aiConsents.${user.id}`, JSON.stringify(CONSENTS));
+    localStorage.setItem(`oct.aiConsents.${user.id}`, JSON.stringify(consents));
     localStorage.setItem(`oct.ownAi.${user.id}`, JSON.stringify(own));
     setDeviceAi(user.id, deviceAi);
     if (offline)
@@ -166,3 +167,30 @@ export const OwnKeyOffline: Story = {
   beforeEach: serve({ own: SAVED, offline: true }),
 };
 export const OwnKeyOfflineDark: Story = { ...OwnKeyOffline, ...dark };
+
+/** ADR-0052 §2: the own key's server backup switched off. */
+export const OwnKeyBackupOff: Story = {
+  beforeEach: serve({ own: { ...SAVED, serverFallback: false } }),
+};
+export const OwnKeyBackupOffDark: Story = { ...OwnKeyBackupOff, ...dark };
+
+/** ADR-0052 §2: no server AI to fall back to: the switch is disabled. */
+export const OwnKeyNoServer: Story = {
+  beforeEach: serve({ own: SAVED, consents: { ...CONSENTS, server: null } }),
+};
+export const OwnKeyNoServerDark: Story = { ...OwnKeyNoServer, ...dark };
+
+/** ADR-0052 §7: the server's fallback model among the consents. */
+export const FallbackConsent: Story = {
+  beforeEach: serve({
+    consents: {
+      ...CONSENTS,
+      fallback: {
+        ...CONSENTS.server!,
+        providerKey: 'openai',
+        provider: 'openai',
+      },
+    },
+  }),
+};
+export const FallbackConsentDark: Story = { ...FallbackConsent, ...dark };

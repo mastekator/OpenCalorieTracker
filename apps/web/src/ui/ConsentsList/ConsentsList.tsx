@@ -19,7 +19,7 @@ type Props = AiConsentsResponse & {
  * OCT-178 1.1, 1.9: the providers the user allowed, each with «Revoke»; a server's local model
  * needs no consent, so its row has no button (AC-C.6).
  */
-export function ConsentsList({ consents, server, onRevoke }: Props) {
+export function ConsentsList({ consents, server, fallback, onRevoke }: Props) {
   const { t, locale } = useT();
   const date = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
@@ -36,10 +36,15 @@ export function ConsentsList({ consents, server, onRevoke }: Props) {
         <ListRow
           key={c.providerKey}
           icon={<Server />}
-          description={t('ai_settings.via_server', {
-            // The date never splits across lines.
-            date: date.format(c.grantedAt).replaceAll(' ', '\u00a0'),
-          })}
+          description={t(
+            c.providerKey === fallback?.providerKey
+              ? 'ai_settings.consent_fallback'
+              : 'ai_settings.via_server',
+            {
+              // The date never splits across lines.
+              date: date.format(c.grantedAt).replaceAll(' ', '\u00a0'),
+            },
+          )}
           value={
             <Button
               small

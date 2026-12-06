@@ -1757,6 +1757,14 @@ export const en = {
     consents: 'Consents',
     revoke: 'Revoke',
     via_server: 'Through the server · since\u00a0{date}',
+    consent_fallback: 'Fallback, through the server · since\u00a0{date}',
+    server_backup: 'If my AI is down, use the server’s AI',
+    server_backup_on:
+      'If your provider hits a limit or fails, the request goes once to the server’s AI ({provider}), paid by the server. If your key is wrong, we show the error so you can fix it.',
+    server_backup_off:
+      'Off: if your provider fails, we show the error and you enter food manually.',
+    server_backup_none:
+      'The server has no AI available to you, so there’s nothing to fall back to.',
     local: 'Local model {host}',
     local_sub: 'Your data stays on your network',
     consents_note:
@@ -2171,6 +2179,16 @@ export const en = {
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
+      fallback_row: 'If it’s down',
+      both_note: '“Allow” covers both. Revoke in Settings → AI.',
+      fb_title: 'Allow the fallback, {provider}?',
+      fb_lead:
+        'The admin added a fallback AI. When {main} is overloaded, the server sends the request there, so you don’t fall back to manual entry.',
+      when: 'When',
+      fb_when: 'Only when {main} is down',
+      fb_what: 'The same as to the main one',
+      fb_note:
+        '“Not now” breaks nothing: everything goes to {main} as before. Revoke in Settings → AI.',
       allow: 'Allow',
       not_now: 'Not now',
     },
@@ -2321,6 +2339,8 @@ export const en = {
     },
   },
   edit: {
+    ai_fallback: 'Recognized by the fallback model: {model}',
+    ai_server_backup: 'Recognized by the server’s AI: {model}',
     diet: {
       may_contain: 'May contain: {list} · check the ingredients',
       may_contain_allergy:
