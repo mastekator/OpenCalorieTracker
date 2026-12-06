@@ -49,6 +49,13 @@ describe('applyEdible (ADR-0039 §3)', () => {
     });
   });
 
+  it('ADR-0053 §3: fiber follows the edible grams', () => {
+    const [d] = apply([
+      dish({ grossG: 772, edibleRef: 'sapodilla', fiberG: 30 }),
+    ]).dishes;
+    expect(d!.fiberG).toBe(34.3);
+  });
+
   it("the user's own share wins over the reference", () => {
     const prefs = vi.fn(() => new Map([['sapodilla', 70]]));
     const { dishes } = applyEdible(

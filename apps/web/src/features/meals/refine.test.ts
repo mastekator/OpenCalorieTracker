@@ -259,6 +259,26 @@ describe('mayContain (ADR-0049 §4)', () => {
   });
 });
 
+describe('fiber (ADR-0053 §3)', () => {
+  it('the AI estimate becomes micros.fiberG and scales with the weight; none: no micros', () => {
+    const [row, plain] = toRows([
+      { ...dish('Lentil soup', 300, 240), fiberG: 9 },
+      { ...dish('Bread', 40, 100), fiberG: null },
+    ]);
+    expect(dishOf(row!).micros).toEqual({ fiberG: 9 });
+    expect(dishOf({ ...row!, grams: 150, shown: 150 }).micros).toEqual({
+      fiberG: 4.5,
+    });
+    expect(dishOf(plain!)).not.toHaveProperty('micros');
+    expect(row!.original).not.toHaveProperty('fiberG');
+    const refined = applyRefine(
+      [plain!],
+      [{ ...ai('Rye bread', 40, 90, 'd1'), fiberG: 2.4 }],
+    );
+    expect(dishOf(refined.rows[0]!).micros).toEqual({ fiberG: 2.4 });
+  });
+});
+
 describe('applyAgain', () => {
   it('replaces every AI dish, edited ones too, and keeps the user’s dishes', () => {
     const edited: Row = {

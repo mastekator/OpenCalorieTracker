@@ -685,6 +685,12 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "fatG": {
             "type": "number",
           },
+          "fiberG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
           "grams": {
             "type": "number",
           },
@@ -756,6 +762,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "grossG",
           "edibleRef",
           "ediblePct",
+          "fiberG",
           "barcode",
           "label",
           "printedBarcode",
@@ -887,6 +894,12 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "fatG": {
             "type": "number",
           },
+          "fiberG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
           "grams": {
             "type": "number",
           },
@@ -940,6 +953,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "grossG",
           "edibleRef",
           "ediblePct",
+          "fiberG",
           "ref",
         ],
         "type": "object",

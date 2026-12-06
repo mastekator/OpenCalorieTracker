@@ -26,10 +26,16 @@ import {
   sanitizeQuestions,
   type RecipeName,
 } from './questions.js';
-import { DRINK_RULE, modelUnit, sanitizeDish, UNIT_RULE } from './recognize.js';
+import {
+  DRINK_RULE,
+  FIBER_RULE,
+  modelUnit,
+  sanitizeDish,
+  UNIT_RULE,
+} from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 11;
+export const REFINE_PROMPT_VERSION = 12;
 export const REFINE_TIMEOUT_MS = 60_000;
 
 export interface RefineInput {
@@ -73,6 +79,7 @@ The user already added the dishes listed in "user_dishes": do not list them agai
   return `You estimate nutrition from ${source}.
 ${task}
 For each dish give the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
+${FIBER_RULE}
 ${UNIT_RULE}
 ${DRINK_RULE}
 ${EDIBLE_PROMPT}
