@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { answeredBySchema } from './ai-consent.js';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
 import { mayContainSchema } from './norm/may-contain.js';
 import { packPrefsSchema } from './meals.js';
@@ -78,6 +79,8 @@ export type AiQuestion = z.infer<typeof aiQuestionSchema>;
 export const recognitionSchema = z.object({
   dishes: z.array(recognizedDishSchema).max(20),
   questions: z.array(aiQuestionSchema).optional(),
+  /** Always set by the server; absent in the demo (ADR-0052 §5). */
+  answeredBy: answeredBySchema.optional(),
 });
 export type Recognition = z.infer<typeof recognitionSchema>;
 

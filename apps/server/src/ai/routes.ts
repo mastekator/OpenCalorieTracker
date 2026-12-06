@@ -22,6 +22,7 @@ import {
   type PackageRecognition,
   type RecipeParseResponse,
   type RefineResponse,
+  type AnsweredBy,
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -75,6 +76,13 @@ export function aiRoutes({
   running,
 }: RouteDeps) {
   const askOff = offClient(fetch);
+  /** The model that answered for the photo; a meal saved with it takes this one (ADR-0052 §5). */
+  const rememberPhotoAi = (userId: number, photoId: string, by: AnsweredBy) =>
+    db
+      .prepare(
+        'INSERT OR REPLACE INTO photo_ai (user_id, photo_id, provider, model, source, at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(userId, photoId, by.provider, by.model, by.source, Date.now());
   // Successful and in-flight AI calls by "userId:photoId" or "userId:refine:requestId"; failures are dropped at once.
   const results = new Map<string, Promise<unknown>>();
   // Refinements by "userId:sessionId" (ADR-0020 §6); `charged` keeps a retried requestId from counting twice.
@@ -222,7 +230,7 @@ export function aiRoutes({
     )
     .post('/photos/:id/recognize', requireUser, async (c) => {
       // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
-      const { model, call } = await userAi(c, db, ai);
+      const { model, call, answeredBy } = await userAi(c, db, ai);
       if (recognitionStatus(model) === 'no_vision')
         throw new ApiError(409, 'ai_no_vision');
 
@@ -240,9 +248,9 @@ export function aiRoutes({
       const photoKey = `${user.id}:${photoId}`;
       const result = code
         ? once(`${photoKey}:label:${code}`, user.id, () =>
-            readJpeg(jpg, preview).then((bytes) =>
-              readLabel(call, bytes, user.locale, code),
-            ),
+            readJpeg(jpg, preview)
+              .then((bytes) => readLabel(call, bytes, user.locale, code))
+              .then((r) => ({ ...r, answeredBy: answeredBy() })),
           )
         : once(photoKey, user.id, async () => {
             const bytes = await readJpeg(jpg, preview);
@@ -260,6 +268,8 @@ export function aiRoutes({
               recipeNames(db, user.id),
               readProfile(db, user.id).diet,
             );
+            const by = answeredBy();
+            rememberPhotoAi(user.id, photoId, by);
             // Printed digits left after sanitizing differ from the decoder's codes (ADR-0036 §3).
             const dishes = await Promise.all(
               recognized.dishes.map(async ({ printedBarcode, ...dish }) => {
@@ -275,23 +285,29 @@ export function aiRoutes({
                   : dish;
               }),
             );
-            return { ...recognized, dishes } satisfies PackageRecognition;
+            return {
+              ...recognized,
+              dishes,
+              answeredBy: by,
+            } satisfies PackageRecognition;
           });
       // The user's shares go on after the cache, so a share saved meanwhile counts (ADR-0039 §4).
-      return c.json(
-        applyEdible(
-          await result,
+      const answer = await result;
+      return c.json({
+        ...applyEdible(
+          answer,
           (keys) => readEdiblePrefs(db, user.id, keys),
           user.locale,
         ),
-      );
+        answeredBy: answer.answeredBy,
+      });
     })
     .post(
       '/ai/refine',
       requireUser,
       validate('json', refineRequestSchema),
       async (c) => {
-        const { model, call } = await userAi(c, db, ai);
+        const { model, call, answeredBy } = await userAi(c, db, ai);
         const user = c.var.user;
         const { mode, requestId, sessionId, photoId, text, dishes } =
           c.req.valid('json');
@@ -370,24 +386,30 @@ export function aiRoutes({
           // Thrown inside the call so an empty answer is never cached (ADR-0020 §5).
           if (!refined.dishes.length)
             throw new ApiError(422, 'ai_empty_result');
-          return refined;
+          const by = answeredBy();
+          if (photoId) rememberPhotoAi(user.id, photoId, by);
+          return { ...refined, answeredBy: by };
         };
-        const result = once<Refined>(key, user.id, () =>
-          refine().then(
-            (refined) => {
-              charge();
-              return refined;
-            },
-            (err: unknown) => {
-              // A timeout may still have cost the provider; other failures do not count.
-              if (err instanceof ApiError && err.timedOut) charge();
-              throw err;
-            },
-          ),
+        const result = once<Refined & { answeredBy: AnsweredBy }>(
+          key,
+          user.id,
+          () =>
+            refine().then(
+              (refined) => {
+                charge();
+                return refined;
+              },
+              (err: unknown) => {
+                // A timeout may still have cost the provider; other failures do not count.
+                if (err instanceof ApiError && err.timedOut) charge();
+                throw err;
+              },
+            ),
         );
         const byId = new Map(dishes.map((d) => [d.id, d]));
+        const answer = await result;
         const refined = applyEdible(
-          await result,
+          answer,
           (keys) => readEdiblePrefs(db, user.id, keys),
           user.locale,
           // A dish the user set is never asked about again (AC-10.8).
@@ -395,6 +417,7 @@ export function aiRoutes({
         );
         return c.json({
           ...refined,
+          answeredBy: answer.answeredBy,
           left:
             limit === null
               ? null

@@ -23,6 +23,9 @@ export async function deleteMeals(
   notify?: Pick<Config, 'outbound' | 'tokens'>,
 ) {
   const remove = db.prepare('DELETE FROM meals WHERE id = ?');
+  const forgetAi = db.prepare(
+    'DELETE FROM photo_ai WHERE user_id = ? AND photo_id = ?',
+  );
   const tombstone = db.prepare(
     `INSERT INTO meal_tombstones (user_id, client_id, rev) VALUES (?, ?, ?)
      ON CONFLICT (user_id, client_id) DO UPDATE SET rev = excluded.rev`,
@@ -30,6 +33,7 @@ export async function deleteMeals(
   db.transaction(() => {
     for (const m of meals) {
       remove.run(m.id);
+      if (m.photo_id) forgetAi.run(userId, m.photo_id);
       tombstone.run(userId, m.client_id, bumpRev(db, userId));
       if (notify)
         enqueueMealSaved(db, notify, userId, 'deleted', () => ({
