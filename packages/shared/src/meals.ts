@@ -298,6 +298,8 @@ export interface PreviousDish {
   proteinG: number;
   fatG: number;
   carbsG: number;
+  /** At `grams`; absent when unknown (OCT-819). */
+  micros?: Micros;
   illustration: IllustrationId;
 }
 

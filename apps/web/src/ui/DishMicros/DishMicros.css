@@ -1,0 +1,54 @@
+.dish-micros {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.dish-micros__title {
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dish-micros__kv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows keep dt/dd pairs valid in a dl; the grid sees their children. */
+.dish-micros__row {
+  display: contents;
+}
+
+.dish-micros__kv dd {
+  margin: 0;
+  text-align: end;
+  color: var(--color-text);
+}
+
+.dish-micros__nodata {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.dish-micros__tag {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+}
