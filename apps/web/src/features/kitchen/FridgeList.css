@@ -1,0 +1,125 @@
+/* A row like «Cooked»: swipe left uncovers «Delete» (OCT-791 B). */
+.fridge-row {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.fridge-row__front {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  background: var(--color-surface);
+  transform: translateX(var(--swipe-offset, 0));
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.fridge-row--dragging .fridge-row__front {
+  transition: none;
+}
+
+.fridge-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* «Ran out»: greyed until deleted (OCT-791 B). */
+.fridge-row--out .list-row__label,
+.fridge-row--out .list-row__value {
+  color: var(--color-text-secondary);
+}
+
+.fridge-row__more {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-inline-end: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.fridge-row__more svg,
+.fridge-row__delete svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.fridge-row__delete {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: var(--swipe-action-width);
+  padding: 0;
+  border: none;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: inherit;
+  font-size: var(--text-footnote-size);
+  font-weight: var(--text-headline-weight);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.fridge-row--shifted .fridge-row__delete {
+  opacity: 1;
+}
+
+.fridge__note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  text-align: center;
+}
+
+/* Desktop: two columns, «⋯» on hover instead of the swipe (OCT-791 §6). */
+.fridge__desk {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .fridge__touch {
+    display: none;
+  }
+
+  .fridge__desk {
+    display: inline;
+  }
+
+  .fridge {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .fridge-row__delete {
+    display: none;
+  }
+
+  .fridge-row__more {
+    display: grid;
+    opacity: 0;
+  }
+
+  .fridge-row:hover .fridge-row__more,
+  .fridge-row:focus-within .fridge-row__more {
+    opacity: 1;
+  }
+
+  .fridge-row__more:hover {
+    background: var(--color-hover);
+  }
+}

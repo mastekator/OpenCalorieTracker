@@ -4,3 +4,14 @@
   gap: var(--space-4);
   align-content: start;
 }
+
+/* The labelled «Add an item» right of the title: desktop only, the phone has «+» (OCT-791 §6). */
+.kitchen__desk {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .kitchen__desk {
+    display: contents;
+  }
+}

@@ -1,14 +1,30 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { fireEvent, fn, within } from 'storybook/test';
 import { ReadyBlock } from '../diary/ReadyBlock';
-import { KitchenView } from './KitchenScreen';
-import { CHEESECAKE, MEALS, PILAF, READY_LEFT, RECIPES } from './fixtures';
+import { KitchenView, type FridgeData } from './KitchenScreen';
+import {
+  CHEESECAKE,
+  FRIDGE,
+  MEALS,
+  PILAF,
+  READY_LEFT,
+  RECIPES,
+} from './fixtures';
+
+const fridge = (p: Partial<FridgeData> = {}): FridgeData => ({
+  items: FRIDGE,
+  online: true,
+  search: async () => [],
+  onSave: fn(async () => {}),
+  onDelete: fn(async () => {}),
+  ...p,
+});
 
 const meta = {
   title: 'Screens/Kitchen/KitchenScreen',
   component: KitchenView,
   parameters: { layout: 'fullscreen' },
-  args: { recipes: RECIPES, meals: MEALS },
+  args: { recipes: RECIPES, meals: MEALS, fridge: fridge() },
 } satisfies Meta<typeof KitchenView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -98,4 +114,46 @@ export const CookedDesktop: Story = { ...COOKED, globals: desktop };
 export const CookedDesktopDark: Story = {
   ...COOKED,
   globals: { ...desktop, ...dark },
+};
+
+/** OCT-791 B: the «Fridge» tab — at home, six rows then «N more items», ran out greyed. */
+const FRIDGE_TAB: Story = {
+  play: async ({ canvasElement }) => {
+    fireEvent.click(
+      await within(canvasElement).findByRole('radio', {
+        name: /^(Fridge|Холодильник)$/,
+      }),
+    );
+  },
+};
+export const Fridge: Story = FRIDGE_TAB;
+export const FridgeDark: Story = { ...FRIDGE_TAB, globals: dark };
+export const FridgeRussian: Story = {
+  ...FRIDGE_TAB,
+  globals: { locale: 'ru' },
+};
+/** OCT-791 Q: «Add an item» right of the title, two columns, «⋯» on hover. */
+export const FridgeDesktop: Story = { ...FRIDGE_TAB, globals: desktop };
+export const FridgeDesktopDark: Story = {
+  ...FRIDGE_TAB,
+  globals: { ...desktop, ...dark },
+};
+/** OCT-791 C: empty — «Add an item» and the note that the diary isn't affected. */
+const FRIDGE_EMPTY: Story = {
+  ...FRIDGE_TAB,
+  args: { fridge: fridge({ items: [] }) },
+};
+export const FridgeEmpty: Story = FRIDGE_EMPTY;
+export const FridgeEmptyDark: Story = { ...FRIDGE_EMPTY, globals: dark };
+export const FridgeEmptyDesktop: Story = { ...FRIDGE_EMPTY, globals: desktop };
+/** OCT-791 D: offline — from the cache, «+» and rows greyed, the reason on top. */
+const FRIDGE_OFFLINE: Story = {
+  ...FRIDGE_TAB,
+  args: { fridge: fridge({ online: false }) },
+};
+export const FridgeOffline: Story = FRIDGE_OFFLINE;
+export const FridgeOfflineDark: Story = { ...FRIDGE_OFFLINE, globals: dark };
+export const FridgeOfflineDesktop: Story = {
+  ...FRIDGE_OFFLINE,
+  globals: desktop,
 };
