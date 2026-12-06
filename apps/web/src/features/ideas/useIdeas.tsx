@@ -69,14 +69,15 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
           fatG: pos(left.fatG),
           carbsG: pos(left.carbsG),
         };
+  const aiOn = !!status && status.recognition !== 'not_configured';
+  // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
   const { ai, stale, retry, more, update } = useAiIdeas(
-    open,
+    open && aiOn,
     form,
     remaining,
     dishes,
   );
-  if (!remaining || !status || status.recognition === 'not_configured')
-    return {};
+  if (!remaining || !aiOn) return {};
   const close = () => navigate('/', { replace: true });
 
   return {
