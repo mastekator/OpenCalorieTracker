@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { Meal, MealInput, SyncResponse } from '@oct/shared';
+import type {
+  Cook,
+  FridgeItem,
+  Meal,
+  MealInput,
+  SyncResponse,
+} from '@oct/shared';
 import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
@@ -470,5 +476,120 @@ describe('demo reset and data version (OCT-626)', () => {
     await put(`/api/weighings/${today}`, { weightKg: 70 });
     expect((await sync(0)).weighings).toEqual([{ date: today, weightKg: 70 }]);
     expect(noStore).toBe(true);
+  });
+});
+
+describe('demoApi: the fridge and cooking (OCT-835)', () => {
+  const post = (path: string, body?: unknown) =>
+    demoApi(path, any, { method: 'POST', body });
+  const item = (name: string, qty: number) => ({
+    name,
+    qty,
+    unit: 'g',
+    source: 'manual',
+  });
+
+  it('seeds a recipe and fridge items; adds, edits and deletes an item', async () => {
+    const page = await sync(0);
+    expect(page.recipes).toHaveLength(1);
+    expect(page.recipes![0]!.ingredients.length).toBeGreaterThan(0);
+    expect(page.fridgeItems!.length).toBeGreaterThan(0);
+
+    const [added] = (await post('/api/fridge/items', {
+      items: [item('Milk', 1000)],
+    })) as FridgeItem[];
+    expect(added).toMatchObject({ name: 'Milk', qty: 1000, deletedAt: null });
+    expect((await sync(page.rev)).fridgeItems).toEqual([added]);
+
+    await put(`/api/fridge/items/${added!.id}`, item('Milk', 500));
+    await demoApi(`/api/fridge/items/${added!.id}`, any, { method: 'DELETE' });
+    // Idempotent; an unknown item is 404, as is editing a deleted one.
+    await demoApi(`/api/fridge/items/${added!.id}`, any, { method: 'DELETE' });
+    const [gone] = (await sync(page.rev)).fridgeItems!;
+    expect(gone).toMatchObject({ qty: 500, deletedAt: expect.any(String) });
+    await expect(
+      put(`/api/fridge/items/${added!.id}`, item('Milk', 1)),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      demoApi('/api/fridge/items/999', any, { method: 'DELETE' }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('cooks a recipe: writes off to 0 at most, links the item, undo gives it back', async () => {
+    const page = await sync(0);
+    const recipe = page.recipes![0]!;
+    const [a, b] = (await post('/api/fridge/items', {
+      items: [item('Flour', 100), item('Sugar', 50)],
+    })) as FridgeItem[];
+    const cooked = (await post('/api/cooks', {
+      recipeId: recipe.id,
+      times: 1,
+      writeoffs: [
+        { fridgeItemId: a!.id, qty: 60, ingredientIndex: 0 },
+        { fridgeItemId: a!.id, qty: 60 },
+        { fridgeItemId: b!.id, qty: 20 },
+      ],
+    })) as Cook;
+    expect(cooked).toMatchObject({
+      recipeId: recipe.id,
+      name: recipe.name,
+      undoneAt: null,
+      writeoffs: 3,
+    });
+    const after = await sync(page.rev);
+    const qty = (p: SyncResponse, id: number) =>
+      p.fridgeItems!.find((i) => i.id === id)?.qty;
+    expect([qty(after, a!.id), qty(after, b!.id)]).toEqual([0, 30]);
+    expect(after.recipes![0]!.ingredients[0]!.fridgeItemId).toBe(a!.id);
+
+    const undone = (await post(`/api/cooks/${cooked.id}/undo`)) as Cook;
+    expect(undone.undoneAt).not.toBeNull();
+    // A repeat changes nothing.
+    await post(`/api/cooks/${cooked.id}/undo`);
+    const back = await sync(page.rev);
+    expect([qty(back, a!.id), qty(back, b!.id)]).toEqual([100, 50]);
+    expect(await demoApi('/api/cooks?days=7', any, {})).toEqual([undone]);
+  });
+
+  it('refuses an unknown item, and an undo after 7 days', async () => {
+    const recipe = (await sync(0)).recipes![0]!;
+    const [a] = (await post('/api/fridge/items', {
+      items: [item('Flour', 100)],
+    })) as FridgeItem[];
+    await expect(
+      post('/api/cooks', {
+        recipeId: recipe.id,
+        times: 1,
+        writeoffs: [
+          { fridgeItemId: a!.id, qty: 10 },
+          { fridgeItemId: 999, qty: 10 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    // Nothing written off.
+    expect((await sync(0)).fridgeItems!.find((i) => i.id === a!.id)!.qty).toBe(
+      100,
+    );
+    const cooked = (await post('/api/cooks', {
+      recipeId: recipe.id,
+      times: 1,
+      writeoffs: [{ fridgeItemId: a!.id, qty: 10 }],
+    })) as Cook;
+    vi.useFakeTimers({ now: Date.now() + 8 * 24 * 60 * 60 * 1000 });
+    try {
+      await expect(post(`/api/cooks/${cooked.id}/undo`)).rejects.toMatchObject({
+        status: 409,
+        code: 'cook_undo_expired',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('meal ideas are not in the demo', async () => {
+    await expect(post('/api/ai/meal-ideas', {})).rejects.toMatchObject({
+      status: 503,
+      code: 'demo_unavailable',
+    });
   });
 });

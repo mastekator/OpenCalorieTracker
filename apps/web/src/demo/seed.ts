@@ -1,11 +1,14 @@
 import {
   addDays,
   fromPer100,
+  servingG,
+  type FridgeItemInput,
   type Locale,
   type MealInput,
   type MealItemInput,
   type MealType,
   type ProfileRequest,
+  type Recipe,
 } from '@oct/shared';
 
 /** Per 100 g: kcal, protein, fat, carbs; names by locale. */
@@ -123,6 +126,75 @@ const item = (food: Food, grams: number, locale: Locale): MealItemInput => {
   };
 };
 
+const per100 = (food: Food) => {
+  const [kcal, proteinG, fatG, carbsG] = FOODS[food].per100;
+  return { kcal, proteinG, fatG, carbsG };
+};
+
+/** The fridge (ADR-0055 §6): the recipe's chicken and rice are at home, the salad is not. */
+const fridge = (locale: Locale): FridgeItemInput[] => [
+  {
+    name: FOODS.chicken[locale],
+    qty: 400,
+    unit: 'g',
+    per100: per100('chicken'),
+    source: 'manual',
+  },
+  {
+    name: FOODS.rice[locale],
+    qty: 1000,
+    unit: 'g',
+    per100: per100('rice'),
+    source: 'manual',
+  },
+  {
+    name: FOODS.banana[locale],
+    qty: 3,
+    unit: 'pcs',
+    pieceG: 120,
+    per100: per100('banana'),
+    source: 'manual',
+  },
+  {
+    name: FOODS.yogurt[locale],
+    qty: 400,
+    unit: 'g',
+    per100: per100('yogurt'),
+    source: 'manual',
+  },
+];
+
+/** One recipe with ingredients, so cooking has something to write off. */
+const recipe = (locale: Locale): Omit<Recipe, 'id' | 'updatedAt'> => {
+  const ingredients = (
+    [
+      ['chicken', 300],
+      ['rice', 200],
+      ['salad', 150],
+    ] as const
+  ).map(([food, grams]) => ({
+    name: FOODS[food][locale],
+    grams,
+    unit: 'g' as const,
+    source: 'manual' as const,
+    fridgeItemId: null,
+    ...fromPer100(per100(food), grams),
+  }));
+  const r = {
+    name: locale === 'ru' ? 'Курица с рисом' : 'Chicken with rice',
+    cookedG: null,
+    servings: 2,
+    note: null,
+    photoId: null,
+    ingredients,
+    steps: [],
+    per100: null,
+    isDrink: false,
+    lastLoggedAt: null,
+  };
+  return { ...r, servingG: servingG(r) };
+};
+
 /**
  * The demo's sample data (ADR-0043 §5): a profile and 14 days up to `today` (local date),
  * dish names in `locale`. Pure: the same input gives the same meals, clientIds included.
@@ -160,5 +232,5 @@ export function seed(today: string, locale: Locale, tzOffsetMin: number) {
       });
     }
   }
-  return { profile, meals };
+  return { profile, meals, fridge: fridge(locale), recipe: recipe(locale) };
 }

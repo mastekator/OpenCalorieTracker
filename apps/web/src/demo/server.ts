@@ -8,9 +8,12 @@ import {
   BUILTIN_DRINKS,
   challengeMonthParamSchema,
   challengeMonthPutSchema,
+  COOK_UNDO_MS,
+  cookInputSchema,
   drinkEntryInputSchema,
   drinkEntryPatchSchema,
   editEntry,
+  fridgeItemInputSchema,
   entryDay,
   entryFrom,
   illustrationChoiceInputSchema,
@@ -30,8 +33,11 @@ import {
   type AiStatus,
   type ChallengeMonth,
   type ConfigResponse,
+  type Cook,
   type DrinkEntry,
   type DrinkSnapshot,
+  type FridgeItem,
+  type FridgeItemInput,
   type IllustrationId,
   type Locale,
   type Meal,
@@ -40,6 +46,7 @@ import {
   type MeResponse,
   type PreviousDishesResponse,
   type ProfileResponse,
+  type Recipe,
   type StoredAward,
   type SyncResponse,
   type WaterGoal,
@@ -51,7 +58,7 @@ import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
-export const DEMO_DATA_VERSION = 1;
+export const DEMO_DATA_VERSION = 2;
 /** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
 const DEMO_USER_ID = 1;
 
@@ -74,6 +81,11 @@ type Choice = { illustration: IllustrationId | null; rev: number };
 /** Rows by key, each with the rev of its last change, for `GET /api/sync`. */
 type Rows<T> = Record<string, T & { rev: number }>;
 
+/** A cook with what it wrote off from each item, for the undo. */
+type StoredCook = Omit<Cook, 'writeoffs'> & {
+  writeoffs: { fridgeItemId: number; qty: number }[];
+};
+
 type Kv = {
   rev: number;
   nextId: number;
@@ -85,6 +97,10 @@ type Kv = {
   challengeMonths: Rows<ChallengeMonth>;
   drinkEntries: Rows<DrinkEntry>;
   waterGoals: Rows<WaterGoal>;
+  /** By id: the seed's recipe; the demo has no recipe editing (ADR-0055 §6). */
+  recipes: Rows<Recipe>;
+  fridgeItems: Rows<FridgeItem>;
+  cooks: Record<string, StoredCook>;
   /** Written last by the seed: a missing one is an interrupted seed. */
   version: number;
 };
@@ -235,15 +251,33 @@ async function seedAll(db: ServerDb) {
     'challengeMonths',
     'drinkEntries',
     'waterGoals',
+    'recipes',
+    'fridgeItems',
+    'cooks',
   ] as const)
     await put(db, key, {});
   for (const meal of data.meals) await createMeal(db, meal);
+  await createFridgeItems(db, data.fridge);
+  const recipeId = await nextId(db);
+  await put(db, 'recipes', {
+    [recipeId]: {
+      ...data.recipe,
+      id: recipeId,
+      updatedAt: new Date().toISOString(),
+      rev: await bump(db),
+    },
+  });
   await put(db, 'version', DEMO_DATA_VERSION);
 }
 
-async function createMeal(db: ServerDb, input: MealInput): Promise<Stored> {
+async function nextId(db: ServerDb) {
   const id = await get(db, 'nextId');
   await put(db, 'nextId', id + 1);
+  return id;
+}
+
+async function createMeal(db: ServerDb, input: MealInput): Promise<Stored> {
+  const id = await nextId(db);
   const rev = await bump(db);
   const meal: Stored = {
     ...input,
@@ -397,6 +431,8 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
     challengeMonths: newer(await get(db, 'challengeMonths'), since),
     drinkEntries: newer(await get(db, 'drinkEntries'), since),
     waterGoals: newer(await get(db, 'waterGoals'), since),
+    recipes: newer(await get(db, 'recipes'), since),
+    fridgeItems: newer(await get(db, 'fridgeItems'), since),
   };
 }
 
@@ -463,6 +499,125 @@ function drinkSnapshot(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const fridgeItem = (
+  i: FridgeItemInput,
+  id: number,
+  createdAt: string,
+): FridgeItem => ({
+  id,
+  name: i.name,
+  qty: i.qty,
+  unit: i.unit,
+  pieceG: i.pieceG ?? null,
+  per100: i.per100 ?? null,
+  source: i.source,
+  foodId: i.foodId ?? null,
+  barcode: i.barcode ?? null,
+  createdAt,
+  deletedAt: null,
+});
+
+async function createFridgeItems(db: ServerDb, inputs: FridgeItemInput[]) {
+  const items = await get(db, 'fridgeItems');
+  const now = new Date().toISOString();
+  const out: FridgeItem[] = [];
+  for (const i of inputs) {
+    const item = fridgeItem(i, await nextId(db), now);
+    items[item.id] = { ...item, rev: await bump(db) };
+    out.push(item);
+  }
+  await put(db, 'fridgeItems', items);
+  return out;
+}
+
+const toCook = (c: StoredCook): Cook => ({
+  ...c,
+  writeoffs: c.writeoffs.length,
+});
+
+// shortcut: cooking and its undo copy apps/server/src/fridge/cooks.ts; move them to @oct/shared if they change.
+async function cook(db: ServerDb, body: unknown): Promise<Cook> {
+  const { recipeId, times, writeoffs } = valid(cookInputSchema, body);
+  const recipes = await get(db, 'recipes');
+  const recipe = recipes[recipeId];
+  if (!recipe) throw new ApiError(404, 'not_found');
+  const items = await get(db, 'fridgeItems');
+  // Checked before any write: an unknown item rolls the whole cook back, as the transaction does.
+  if (
+    writeoffs.some(
+      (w) => !items[w.fridgeItemId] || items[w.fridgeItemId]!.deletedAt,
+    )
+  )
+    throw new ApiError(404, 'not_found');
+  const stored: StoredCook = {
+    id: await nextId(db),
+    recipeId,
+    name: recipe.name,
+    times,
+    cookedAt: new Date().toISOString(),
+    undoneAt: null,
+    writeoffs: [],
+  };
+  let linked = false;
+  for (const w of writeoffs) {
+    // The same item twice writes off from what the first row left.
+    const item = items[w.fridgeItemId]!;
+    const off = Math.min(w.qty, item.qty);
+    items[w.fridgeItemId] = {
+      ...item,
+      qty: item.qty - off,
+      rev: await bump(db),
+    };
+    stored.writeoffs.push({ fridgeItemId: w.fridgeItemId, qty: off });
+    const ing =
+      w.ingredientIndex === undefined
+        ? undefined
+        : recipe.ingredients[w.ingredientIndex];
+    if (ing) {
+      ing.fridgeItemId = w.fridgeItemId;
+      linked = true;
+    }
+  }
+  if (linked) {
+    recipes[recipeId] = { ...recipe, rev: await bump(db) };
+    await put(db, 'recipes', recipes);
+  }
+  await put(db, 'fridgeItems', items);
+  const cooks = await get(db, 'cooks');
+  cooks[stored.id] = stored;
+  await put(db, 'cooks', cooks);
+  return toCook(stored);
+}
+
+async function undoCook(db: ServerDb, id: string): Promise<Cook> {
+  const cooks = await get(db, 'cooks');
+  const stored = cooks[id];
+  if (!stored) throw new ApiError(404, 'not_found');
+  if (stored.undoneAt === null) {
+    if (Date.now() - Date.parse(stored.cookedAt) > COOK_UNDO_MS)
+      throw new ApiError(409, 'cook_undo_expired');
+    const items = await get(db, 'fridgeItems');
+    for (const w of stored.writeoffs) {
+      const item = items[w.fridgeItemId]!;
+      // Deleted items are skipped: the write-off isn't returned to them.
+      if (!item.deletedAt)
+        items[w.fridgeItemId] = {
+          ...item,
+          qty: item.qty + w.qty,
+          rev: await bump(db),
+        };
+    }
+    await put(db, 'fridgeItems', items);
+    stored.undoneAt = new Date().toISOString();
+    await put(db, 'cooks', cooks);
+  }
+  return toCook(stored);
+}
+
+const historySchema = z.object({
+  days: z.coerce.number().int().min(1).max(30).default(7),
+});
+
 function previous(
   meals: Stored[],
   choices: Kv['choices'],
@@ -510,7 +665,11 @@ async function route(
 ): Promise<unknown> {
   const path = url.pathname.replace(/^\/api/, '');
   const key = `${method} ${path
-    .replace(/^\/(meals|weighings|challenges|drink-entries)\/[^/]+$/, '/$1/:id')
+    .replace(
+      /^\/(meals|weighings|challenges|drink-entries|fridge\/items)\/[^/]+$/,
+      '/$1/:id',
+    )
+    .replace(/^\/cooks\/[^/]+\/undo$/, '/cooks/:id/undo')
     .replace(/^\/photos\/[^/]+\/(recognize|barcodes)$/, '/photos/:id/$1')}`;
   const id = path.split('/').pop()!;
   switch (key) {
@@ -725,6 +884,54 @@ async function route(
       goals[date] = { fromDate: date, goalMl, rev: await bump(db) };
       await put(db, 'waterGoals', goals);
       return null;
+    }
+    case 'POST /fridge/items':
+      return createFridgeItems(
+        db,
+        valid(
+          z.object({ items: z.array(fridgeItemInputSchema).min(1).max(50) }),
+          body,
+        ).items,
+      );
+    case 'PUT /fridge/items/:id': {
+      const input = valid(fridgeItemInputSchema, body);
+      const items = await get(db, 'fridgeItems');
+      const old = items[id];
+      if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
+      const item = fridgeItem(input, old.id, old.createdAt);
+      items[id] = { ...item, rev: await bump(db) };
+      await put(db, 'fridgeItems', items);
+      return item;
+    }
+    case 'DELETE /fridge/items/:id': {
+      const items = await get(db, 'fridgeItems');
+      const old = items[id];
+      if (!old) throw new ApiError(404, 'not_found');
+      // Idempotent: an already deleted item stays as it is.
+      if (!old.deletedAt) {
+        items[id] = {
+          ...old,
+          deletedAt: new Date().toISOString(),
+          rev: await bump(db),
+        };
+        await put(db, 'fridgeItems', items);
+      }
+      return null;
+    }
+    case 'POST /cooks':
+      return cook(db, body);
+    case 'POST /cooks/:id/undo':
+      return undoCook(db, path.split('/')[2]!);
+    case 'GET /cooks': {
+      const { days } = valid(
+        historySchema,
+        Object.fromEntries(url.searchParams),
+      );
+      const since = Date.now() - days * DAY_MS;
+      return Object.values(await get(db, 'cooks'))
+        .filter((c) => Date.parse(c.cookedAt) >= since)
+        .sort((a, b) => b.cookedAt.localeCompare(a.cookedAt) || b.id - a.id)
+        .map(toCook);
     }
     case 'POST /photos': {
       if (!(body instanceof Blob)) throw new ApiError(400, 'validation_failed');
