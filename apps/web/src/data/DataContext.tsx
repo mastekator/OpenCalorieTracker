@@ -824,12 +824,11 @@ export type HistoryDish = Nutrients & {
 };
 
 /**
- * Dishes from the local diary whose name contains `query`, the latest one per name,
- * newest first: «From history» in the ingredient picker (AC-2.2).
+ * Every reusable dish of the local diary, newest first: items with grams, no drink recipe
+ * servings. Callers keep the first (latest) one per name.
  */
-export async function findHistoryDishes(db: Db, query: string, limit = 10) {
-  const q = searchKey(query);
-  // shortcut: reads every local meal per search; add an index if long diaries get slow.
+async function diaryDishes(db: Db): Promise<HistoryDish[]> {
+  // shortcut: reads every local meal per call; add an index if long diaries get slow.
   const meals = (await db.getAll('meals')).sort((a, b) =>
     b.eatenAt.localeCompare(a.eatenAt),
   );
@@ -837,34 +836,70 @@ export async function findHistoryDishes(db: Db, query: string, limit = 10) {
   const drinks = new Set(
     (await db.getAll('recipes')).filter((r) => r.isDrink).map((r) => r.id),
   );
-  const found = new Map<string, HistoryDish>();
-  for (const m of meals)
-    for (const i of m.items) {
+  return meals.flatMap((m) =>
+    m.items.flatMap((i) => {
       const { name, grams, unit, kcal, proteinG, fatG, carbsG } = i;
-      const key = nameKey(name);
-      if (
-        !q ||
-        !grams ||
-        found.has(key) ||
-        drinks.has(i.recipeId ?? 0) ||
-        !searchKey(name).includes(q)
-      )
-        continue;
-      found.set(key, {
-        name,
-        grams,
-        ...unitOf(unit),
-        kcal,
-        proteinG,
-        fatG,
-        carbsG,
-        eatenAt: m.eatenAt,
-        ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
-      });
-      if (found.size === limit) return [...found.values()];
-    }
+      if (!grams || drinks.has(i.recipeId ?? 0)) return [];
+      return [
+        {
+          name,
+          grams,
+          ...unitOf(unit),
+          kcal,
+          proteinG,
+          fatG,
+          carbsG,
+          eatenAt: m.eatenAt,
+          ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Dishes from the local diary whose name contains `query`, the latest one per name,
+ * newest first: «From history» in the ingredient picker (AC-2.2).
+ */
+export async function findHistoryDishes(db: Db, query: string, limit = 10) {
+  const q = searchKey(query);
+  if (!q) return [];
+  const found = new Map<string, HistoryDish>();
+  for (const d of await diaryDishes(db)) {
+    const key = nameKey(d.name);
+    if (found.has(key) || !searchKey(d.name).includes(q)) continue;
+    found.set(key, d);
+    if (found.size === limit) break;
+  }
   return [...found.values()];
 }
+
+/** How far back «From your dishes» looks, days (ADR-0054 §4). */
+export const FREQUENT_DAYS = 60;
+
+/**
+ * Dishes eaten since `since` (ISO), the latest values per name, most often eaten first;
+ * ties keep the newest first. `times`: how many times in the window.
+ */
+export async function frequentHistoryDishes(db: Db, since: string) {
+  const found = new Map<string, HistoryDish & { times: number }>();
+  for (const d of await diaryDishes(db)) {
+    if (d.eatenAt < since) break;
+    const seen = found.get(nameKey(d.name));
+    if (seen) seen.times++;
+    else found.set(nameKey(d.name), { ...d, times: 1 });
+  }
+  return [...found.values()].sort((a, b) => b.times - a.times);
+}
+
+/** Frequent dishes of the last FREQUENT_DAYS: «From your dishes» in «What to eat?». */
+export const useFrequentDishes = () =>
+  useLocal('frequentDishes', (db) =>
+    frequentHistoryDishes(
+      db,
+      new Date(Date.now() - FREQUENT_DAYS * 86_400_000).toISOString(),
+    ),
+  );
 
 /** Streaks, awards and month challenges on `today`; it also grants awards and writes months (ADR-0032 §4). */
 export const useStreaks = (today: string) =>

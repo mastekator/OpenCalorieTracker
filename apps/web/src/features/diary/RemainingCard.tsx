@@ -1,7 +1,9 @@
-import type { Macros } from '@oct/shared';
-import { ChevronRight, CircleAlert } from 'lucide-react';
+import { IDEA_MIN_KCAL, type Macros } from '@oct/shared';
+import { ChevronRight, CircleAlert, Sparkles } from 'lucide-react';
+import { useId } from 'react';
 import { Link } from 'wouter';
 import { useT } from '../../i18n';
+import { Button } from '../../ui/Button/Button';
 import { MacroStat } from '../../ui/MacroStat/MacroStat';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import './RemainingCard.css';
@@ -15,6 +17,11 @@ type Props = {
   remaining: Macros | null;
   /** kcal left for the week (negative is over), links to /week (AC-3.9). */
   weekRemainingKcal?: number;
+  /**
+   * «What to eat?» (ADR-0054 §3): the caller passes it for today with AI set up; the card
+   * shows it with at least IDEA_MIN_KCAL left. Offline: disabled with «Needs internet».
+   */
+  ideas?: { onOpen: () => void; offline: boolean };
 };
 
 const MACROS = [
@@ -29,8 +36,10 @@ export function RemainingCard({
   norm,
   remaining,
   weekRemainingKcal,
+  ideas,
 }: Props) {
   const { t, num } = useT();
+  const whyId = useId();
   const goal = norm && remaining ? { norm, remaining } : null;
   // Decided on the shown (rounded) number, so exactly the norm reads «0 kcal left» (E-1.1).
   const left = goal && Math.round(goal.remaining.kcal);
@@ -49,12 +58,34 @@ export function RemainingCard({
       ) : (
         <span className="remaining__label">{t('today.eaten_today')}</span>
       )}
-      <span className="remaining__big">
-        <span className="remaining__number">
-          {num(left === null ? eaten.kcal : Math.abs(left))}
+      <div className="remaining__top">
+        <span className="remaining__big">
+          <span className="remaining__number">
+            {num(left === null ? eaten.kcal : Math.abs(left))}
+          </span>
+          <span className="remaining__unit">{t('today.kcal')}</span>
         </span>
-        <span className="remaining__unit">{t('today.kcal')}</span>
-      </span>
+        {ideas && left !== null && left >= IDEA_MIN_KCAL && (
+          <span className="remaining__ideas">
+            <Button
+              variant="tonal"
+              small
+              disabled={ideas.offline}
+              aria-label={t('today.ideas_label')}
+              aria-describedby={ideas.offline ? whyId : undefined}
+              onClick={ideas.onOpen}
+            >
+              <Sparkles aria-hidden="true" />
+              {t('today.ideas')}
+            </Button>
+            {ideas.offline && (
+              <span id={whyId} className="remaining__why">
+                {t('today.ideas_offline')}
+              </span>
+            )}
+          </span>
+        )}
+      </div>
       {goal && (
         <>
           <ProgressBar

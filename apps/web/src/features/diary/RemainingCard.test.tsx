@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { remainingOf, type Macros } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { RemainingCard } from './RemainingCard';
@@ -71,5 +71,63 @@ describe('RemainingCard', () => {
     const link = await screen.findByRole('link');
     expect(link.getAttribute('href')).toBe('/week');
     expect(link.textContent).toBe('7,270 kcal left this week');
+  });
+});
+
+describe('RemainingCard: «What to eat?» (ADR-0054 §3)', () => {
+  const ideas = (e: Macros, offline = false, norm: Macros | null = NORM) => {
+    const onOpen = vi.fn();
+    render(
+      <I18nProvider>
+        <RemainingCard
+          eaten={e}
+          norm={norm}
+          remaining={norm && remainingOf(norm, e)}
+          ideas={{ onOpen, offline }}
+        />
+      </I18nProvider>,
+    );
+    return onOpen;
+  };
+  const button = () =>
+    screen.queryByRole('button', {
+      name: 'What to eat? Meal ideas for what’s left',
+    }) as HTMLButtonElement | null;
+
+  it('with 100 kcal left or more: the button opens the ideas', async () => {
+    const onOpen = ideas(eaten(2000));
+    await card();
+    fireEvent.click(button()!);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Needs internet')).toBeNull();
+  });
+
+  it('under 100 kcal left, over the norm, without a norm or not passed (other days, no AI): no button', async () => {
+    ideas(eaten(2001));
+    await card();
+    expect(button()).toBeNull();
+    cleanup();
+    ideas(eaten(2240));
+    await card();
+    expect(button()).toBeNull();
+    cleanup();
+    ideas(eaten(500), false, null);
+    await card();
+    expect(button()).toBeNull();
+    cleanup();
+    show(eaten(500));
+    await card();
+    expect(button()).toBeNull();
+  });
+
+  it('offline: disabled, «Needs internet» under it', async () => {
+    const onOpen = ideas(eaten(1000), true);
+    await card();
+    expect(button()!.disabled).toBe(true);
+    expect(button()!.getAttribute('aria-describedby')).toBe(
+      screen.getByText('Needs internet').id,
+    );
+    fireEvent.click(button()!);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });

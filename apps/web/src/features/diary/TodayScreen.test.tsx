@@ -303,6 +303,73 @@ describe('TodayScreen', () => {
   });
 });
 
+describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
+  const READY = {
+    recognition: 'ready',
+    interview: 'ready',
+    providerName: 'Test',
+    baseUrlHost: null,
+    refineLimit: null,
+  };
+  const ask = () =>
+    screen.queryByRole('button', {
+      name: 'What to eat? Meal ideas for what’s left',
+    });
+  async function seedAi(status: object | null, ...meals: Meal[]) {
+    await seed(...meals);
+    const db = await openUserDb(USER.id);
+    if (status) await db.put('kv', status as never, 'aiStatus');
+    db.close();
+  }
+  const yesterday: Meal = {
+    ...meal('y', '2026-11-13', 12),
+    items: [
+      {
+        name: 'Buckwheat with chicken',
+        grams: 250,
+        kcal: 380,
+        proteinG: 30,
+        fatG: 9,
+        carbsG: 44,
+        source: 'manual',
+      },
+    ] as Meal['items'],
+  };
+
+  it('AI set up: the sheet offers a dish eaten before, «Log» opens a draft with it', async () => {
+    serve(profile(2000));
+    await seedAi(READY, yesterday);
+    const location = renderToday();
+    await waitFor(() => expect(ask()).not.toBeNull());
+    fireEvent.click(ask()!);
+    expect(await screen.findByText('From your dishes')).toBeTruthy();
+    expect(screen.getByText('You had it')).toBeTruthy();
+    expect(screen.getByText(/^Left 2,000/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Log: Buckwheat with chicken' }),
+    );
+    expect(location.history.at(-1)).toBe('/meal/new/edit');
+  });
+
+  it('no history: the sheet without «From your dishes»', async () => {
+    serve(profile(2000));
+    await seedAi(READY);
+    renderToday();
+    await waitFor(() => expect(ask()).not.toBeNull());
+    fireEvent.click(ask()!);
+    expect(await screen.findByRole('textbox', { name: 'Wish' })).toBeTruthy();
+    expect(screen.queryByText('From your dishes')).toBeNull();
+  });
+
+  it('AI not set up: no button', async () => {
+    serve(profile(2000));
+    await seedAi({ ...READY, recognition: 'not_configured' });
+    renderToday();
+    expect(await screen.findByText('Left')).toBeTruthy();
+    expect(ask()).toBeNull();
+  });
+});
+
 describe('useToday', () => {
   function Today() {
     return <p>{useToday()}</p>;

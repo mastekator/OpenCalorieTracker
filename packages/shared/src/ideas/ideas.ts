@@ -5,7 +5,12 @@ import { nutrientsSchema, validPer100 } from '../recipes/lighter.js';
 
 const amount = z.number().min(0).max(100_000);
 
-/** `POST /api/ai/meal-ideas` body (ADR-0054 §1). The 100 kcal floor is checked by the server. */
+/** Below this many kcal left there is nothing to suggest: no button, the server refuses (AC-B.3). */
+export const IDEA_MIN_KCAL = 100;
+/** Longest wish, characters. */
+export const IDEA_WISH_MAX = 200;
+
+/** `POST /api/ai/meal-ideas` body (ADR-0054 §1). The IDEA_MIN_KCAL floor is checked by the server. */
 export const mealIdeasRequestSchema = z.object({
   /** What is left today, negatives already clamped by the client; no macros = kcal only (E-3). */
   remaining: z.object({
@@ -15,7 +20,7 @@ export const mealIdeasRequestSchema = z.object({
     carbsG: amount.optional(),
   }),
   mealType: mealTypeSchema,
-  wish: z.string().max(200).optional(),
+  wish: z.string().max(IDEA_WISH_MAX).optional(),
   chips: z.array(z.enum(['noCook', 'quick'])).max(2),
   /** Names of frequent dishes. */
   history: z.array(z.string().max(80)).max(20),
