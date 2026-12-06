@@ -20,7 +20,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
       `SELECT locale, theme, units, settings_rev AS settingsRev,
        photo_retention_days AS photoRetentionDays, norm_disclaimer_hidden AS normDisclaimerHidden,
        off_enabled AS offEnabled, off_hint_at AS offHintAt, time_zone AS timeZone,
-       mcp_enabled AS mcpEnabled, water_enabled AS waterEnabled, supplements_enabled AS supplementsEnabled, hidden_drinks AS hiddenDrinks,
+       mcp_enabled AS mcpEnabled, water_enabled AS waterEnabled, supplements_enabled AS supplementsEnabled, micros_enabled AS microsEnabled, hidden_drinks AS hiddenDrinks,
        favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
        norm_snoozed_until AS normSnoozedUntil
@@ -33,6 +33,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'mcpEnabled'
     | 'waterEnabled'
     | 'supplementsEnabled'
+    | 'microsEnabled'
     | 'hiddenDrinks'
     | 'favoriteDrinks'
     | 'streaksEnabled'
@@ -43,6 +44,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     mcpEnabled: 0 | 1;
     waterEnabled: 0 | 1;
     supplementsEnabled: 0 | 1;
+    microsEnabled: 0 | 1;
     hiddenDrinks: string;
     favoriteDrinks: string;
     streaksEnabled: 0 | 1 | null;
@@ -55,6 +57,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     mcpEnabled: row.mcpEnabled === 1,
     waterEnabled: row.waterEnabled === 1,
     supplementsEnabled: row.supplementsEnabled === 1,
+    microsEnabled: row.microsEnabled === 1,
     hiddenDrinks: JSON.parse(
       row.hiddenDrinks,
     ) as AccountSettings['hiddenDrinks'],
@@ -75,6 +78,7 @@ const COLUMNS: Record<string, string> = {
   mcpEnabled: 'mcp_enabled',
   waterEnabled: 'water_enabled',
   supplementsEnabled: 'supplements_enabled',
+  microsEnabled: 'micros_enabled',
   hiddenDrinks: 'hidden_drinks',
   favoriteDrinks: 'favorite_drinks',
   streaksEnabled: 'streaks_enabled',

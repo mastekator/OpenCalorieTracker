@@ -6,6 +6,7 @@ import {
 import { normalizeGtin } from './barcodes/barcodes.js';
 import { unitSchema, type DishUnit } from './units.js';
 import { mayContainSchema, type MayContain } from './norm/may-contain.js';
+import { microsSchema, type Micros } from './micros/micros.js';
 import type { AnsweredSource } from './ai-consent.js';
 
 /** Key for matching dishes by name (ADR-0009): history lookups and remembered illustrations. */
@@ -105,6 +106,8 @@ export const dishItemInputSchema = z
     aiGrams: grams.optional(),
     /** The model's "may contain" mark, a snapshot not rechecked against the diet (ADR-0049 §3); AI dishes only. */
     mayContain: mayContainSchema.optional(),
+    /** Fiber and micronutrients of this amount, a snapshot from the source (ADR-0053 §2). */
+    micros: microsSchema.nullish(),
     /** The recipe this portion was logged from (ADR-0023 §5); the dish stays a snapshot. */
     recipeId: z.number().int().positive().optional(),
     /** The ready dish this portion was logged from (ADR-0047 §4); recipe portions only. */
@@ -227,6 +230,8 @@ export interface MealItem {
   aiGrams?: number | null;
   /** The model's "may contain" mark on an AI dish; null otherwise. Absent on meals cached before v0.7. */
   mayContain?: MayContain | null;
+  /** Fiber and micronutrients of this amount; null when unknown. Absent on meals cached before v0.7. */
+  micros?: Micros | null;
   /** Recipe the portion was logged from; null once that recipe is deleted (the dish stays). */
   recipeId: number | null;
   /** Ready dish the portion was logged from; null otherwise. Absent on meals cached before v0.7. */

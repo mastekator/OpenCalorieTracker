@@ -860,6 +860,7 @@ export async function findHistoryDishes(db: Db, query: string, limit = 10) {
         carbsG,
         eatenAt: m.eatenAt,
         ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
+        ...(i.micros && { micros: i.micros }),
       });
       if (found.size === limit) return [...found.values()];
     }

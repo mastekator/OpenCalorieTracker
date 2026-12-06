@@ -97,8 +97,8 @@ export function mealStore({
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
          fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id,
-         ready_dish_id, may_contain)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ready_dish_id, may_contain, micros)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
@@ -140,6 +140,10 @@ export function mealStore({
           : ((ownReady.get(d.readyDishId, userId) as number | undefined) ??
               null),
         d?.mayContain ? JSON.stringify(d.mayContain) : null,
+        // An empty object is stored as unknown.
+        d?.micros && Object.keys(d.micros).length
+          ? JSON.stringify(d.micros)
+          : null,
       );
       if (d) remember(userId, d, now);
     });

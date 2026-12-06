@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import {
+  type Micros,
   nameKey,
   type Locale,
   type DishUnit,
@@ -29,6 +30,7 @@ export interface ImportMeal {
     carbsG: number;
     illustration?: string;
     foodId?: string;
+    micros?: Micros;
   }[];
 }
 
@@ -108,8 +110,8 @@ export async function commitMeals(
   );
   const insertItem = db.prepare(
     `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
-       fat_g, carbs_g, source, illustration, food_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       fat_g, carbs_g, source, illustration, food_id, micros)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   // An import id can be reused after a delete; its new meals must not sit next to old tombstones.
   const untomb = db.prepare(
@@ -153,6 +155,9 @@ export async function commitMeals(
           d.quick ? 'quick' : 'import',
           d.quick ? null : (d.illustration ?? null),
           d.quick ? null : (d.foodId ?? null),
+          !d.quick && d.micros && Object.keys(d.micros).length
+            ? JSON.stringify(d.micros)
+            : null,
         ),
       );
       untomb.run(userId, clientId);

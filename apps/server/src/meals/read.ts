@@ -1,10 +1,12 @@
 import type { Database } from 'better-sqlite3';
 import {
   mayContainSchema,
+  microsSchema,
   type AnsweredSource,
   type MayContain,
   type Meal,
   type MealItem,
+  type Micros,
 } from '@oct/shared';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 
@@ -38,18 +40,22 @@ function selectMeals(
     .prepare(`SELECT * FROM meals m WHERE ${where} ORDER BY ${order}`)
     .all(...params) as MealRow[];
   const items = new Map<number, MealItem[]>();
-  for (const { mealId, manual, mayContain, ...i } of db
+  for (const { mealId, manual, mayContain, micros, ...i } of db
     .prepare(
       `SELECT i.meal_id AS mealId, i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
          i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.ai_provider AS aiProvider,
-         i.ai_model AS aiModel, i.confidence, i.ai_grams AS aiGrams, i.may_contain AS mayContain, i.recipe_id AS recipeId, i.ready_dish_id AS readyDishId, i.barcode, i.food_id AS foodId, i.illustration IS NOT NULL AS manual,
+         i.ai_model AS aiModel, i.confidence, i.ai_grams AS aiGrams, i.may_contain AS mayContain, i.micros, i.recipe_id AS recipeId, i.ready_dish_id AS readyDishId, i.barcode, i.food_id AS foodId, i.illustration IS NOT NULL AS manual,
          COALESCE(i.illustration, c.illustration) AS illustration
        FROM meal_items i JOIN meals m ON m.id = i.meal_id ${CHOICE_JOIN}
        WHERE ${where} ORDER BY i.meal_id, i.position`,
     )
-    .all(...params) as (Omit<MealItem, 'illustration' | 'mayContain'> & {
+    .all(...params) as (Omit<
+    MealItem,
+    'illustration' | 'mayContain' | 'micros'
+  > & {
     mealId: number;
     mayContain: string | null;
+    micros: string | null;
     manual: number;
     illustration: string | null;
   })[]) {
@@ -57,6 +63,7 @@ function selectMeals(
     list.push({
       ...i,
       mayContain: parseMayContain(mayContain),
+      micros: parseMicros(micros),
       illustration:
         i.source === 'quick'
           ? 'quick'
@@ -133,6 +140,16 @@ function parseMayContain(json: string | null): MayContain | null {
   if (json === null) return null;
   try {
     return mayContainSchema.parse(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+/** Same as the mark: a broken snapshot reads as unknown. */
+function parseMicros(json: string | null): Micros | null {
+  if (json === null) return null;
+  try {
+    return microsSchema.parse(JSON.parse(json));
   } catch {
     return null;
   }

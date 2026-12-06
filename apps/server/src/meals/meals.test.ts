@@ -214,6 +214,58 @@ describe('meals', () => {
     expect(badMark.status).toBe(400);
   });
 
+  it("keeps a dish's micros through create, read, sync and edit; refuses broken ones (ADR-0053 §2)", async () => {
+    const t = await setup();
+    const base = input();
+    const micros = { fiberG: 2.5, sodiumMg: 300 };
+    const meal = (await (
+      await t.call(t.cookie, 'POST', '/meals', {
+        ...base,
+        items: [{ ...base.items[1]!, micros }, base.items[0]],
+      })
+    ).json()) as Meal;
+    expect(meal.items.map((i) => i.micros)).toEqual([micros, null]);
+    const read = (await (
+      await t.call(t.cookie, 'GET', `/meals/${meal.id}`)
+    ).json()) as Meal;
+    expect(read.items[0]!.micros).toEqual(micros);
+    const sync = (await (
+      await t.call(t.cookie, 'GET', '/sync?since=0')
+    ).json()) as { meals: Meal[] };
+    expect(sync.meals[0]!.items[0]!.micros).toEqual(micros);
+
+    const half = { fiberG: 1.25, sodiumMg: 150 };
+    const edited = (await (
+      await t.call(t.cookie, 'PATCH', `/meals/${meal.id}`, {
+        items: [
+          { ...base.items[1]!, grams: 100, micros: half },
+          // An empty snapshot is stored as unknown.
+          { ...base.items[0]!, micros: {} },
+        ],
+      })
+    ).json()) as Meal;
+    expect(edited.items.map((i) => i.micros)).toEqual([half, null]);
+
+    // A broken stored snapshot reads as unknown, not as a failed day.
+    t.db.exec(`UPDATE meal_items SET micros = '{"fiberG":-1}'`);
+    const day = (await (
+      await t.call(t.cookie, 'GET', `/meals/${meal.id}`)
+    ).json()) as Meal;
+    expect(day.items[0]!.micros).toBeNull();
+
+    for (const bad of [{ fiberG: -1 }, { fiberG: 1, zincMg: 2 }])
+      expect(
+        (
+          await t.call(
+            t.cookie,
+            'POST',
+            '/meals',
+            input({ items: [{ ...base.items[1]!, micros: bad }] }),
+          )
+        ).status,
+      ).toBe(400);
+  });
+
   it('stores the values as sent and sums them on the server (AC-4.2)', async () => {
     const t = await setup();
     const body = input();
@@ -801,6 +853,7 @@ describe('meals', () => {
       confidence: null,
       aiGrams: null,
       mayContain: null,
+      micros: null,
       recipeId: null,
       readyDishId: null,
       barcode: null,

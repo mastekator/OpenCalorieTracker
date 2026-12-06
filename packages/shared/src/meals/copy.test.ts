@@ -69,11 +69,12 @@ describe('inputItem', () => {
 });
 
 describe('copyItem', () => {
-  it('turns an AI dish into history without AI fields', () => {
+  it('turns an AI dish into history without AI fields, keeping micros', () => {
     expect(
       copyItem(
         dish('Soup', {
           source: 'ai',
+          micros: { fiberG: 1.5 },
           confidence: 0.4,
           aiGrams: 120,
           mayContain: { items: ['ham'], allergy: false },
@@ -89,6 +90,7 @@ describe('copyItem', () => {
       proteinG: 1,
       fatG: 2,
       carbsG: 3,
+      micros: { fiberG: 1.5 },
       source: 'history',
     });
   });
