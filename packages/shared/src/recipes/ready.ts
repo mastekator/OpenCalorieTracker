@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { microsSchema } from '../micros/micros.js';
 import { COOKED_G_MAX } from './recipes.js';
 
 /** A cooked dish kept as leftovers (ADR-0047 §2): a snapshot of the recipe at cooking time. */
@@ -12,6 +13,8 @@ export const readyDishSchema = z.object({
     proteinG: z.number(),
     fatG: z.number(),
     carbsG: z.number(),
+    /** Absent for dishes cooked before micros were kept, or without them. */
+    micros: microsSchema.optional(),
   }),
   /** Null: the recipe had no servings. */
   servingG: z.number().nullable(),
