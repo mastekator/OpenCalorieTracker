@@ -19,6 +19,9 @@ import {
   integrationsSchema,
   nameKey,
   readyDishSchema,
+  fridgeItemSchema,
+  type FridgeItem,
+  type FridgeItemInput,
   readyLeftG,
   readyVisible,
   searchKey,
@@ -630,6 +633,14 @@ export const useRecipes = () =>
     (await db.getAll('recipes')).sort(byLastLogged),
   );
 
+/** What is at home (ADR-0055 §4), from the local copy, by name. */
+export const useFridge = () =>
+  useLocal('fridgeItems', async (db) =>
+    (await db.getAll('fridgeItems')).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
+  );
+
 /** Products kept on this device (ADR-0034 §7) by code: own ones carry `savedAt`. */
 export const useProducts = () =>
   useLocal(
@@ -723,6 +734,42 @@ export async function saveReadyDish(
   await db.put('readyDishes', dish);
   emitChange();
   return dish;
+}
+
+/**
+ * POST (new) or PUT /api/fridge/items, then the server's item into the local copy.
+ * Online only (ADR-0055 §4): a failure throws and leaves the copy as it is.
+ */
+export async function saveFridgeItem(
+  db: Db,
+  input: FridgeItemInput,
+  id?: number,
+) {
+  const item: FridgeItem = id
+    ? await api(`/api/fridge/items/${id}`, fridgeItemSchema, {
+        method: 'PUT',
+        body: input,
+      })
+    : (
+        await api('/api/fridge/items', z.array(fridgeItemSchema).length(1), {
+          method: 'POST',
+          body: { items: [input] },
+        })
+      )[0]!;
+  await db.put('fridgeItems', item);
+  emitChange();
+  return item;
+}
+
+/** DELETE /api/fridge/items/:id, then out of the local copy; 404 is already gone. */
+export async function deleteFridgeItem(db: Db, id: number) {
+  try {
+    await api(`/api/fridge/items/${id}`, z.unknown(), { method: 'DELETE' });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  await db.delete('fridgeItems', id);
+  emitChange();
 }
 
 /**

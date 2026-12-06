@@ -1,5 +1,10 @@
 import type { Database } from 'better-sqlite3';
-import type { BarcodeLookup, Locale, Product } from '@oct/shared';
+import {
+  microsSchema,
+  type BarcodeLookup,
+  type Locale,
+  type Product,
+} from '@oct/shared';
 import type { Config } from '../config.js';
 import { integrationsPolicy } from '../integrations/routes.js';
 import type { OffProduct, OffResult } from './off.js';
@@ -24,6 +29,7 @@ type CacheRow = ProductRow & {
   serving_text: string | null;
   pack_g: number | null;
   alcohol: number | null;
+  micros_100: string | null;
   fetched_at: number;
 };
 type MineRow = ProductRow & { name: string; updated_at: number };
@@ -76,13 +82,26 @@ export function withPrefs(db: Database, userId: number, p: Product): Product {
   };
 }
 
+/** A row cached before ADR-0053 or a broken value: no micros, not an error. */
+function parseMicros(json: string | null | undefined) {
+  if (!json) return undefined;
+  try {
+    const r = microsSchema.safeParse(JSON.parse(json));
+    return r.success ? r.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The name in the user's language, else product_name (AC-4.12). */
 export const cachedProduct = (r: CacheRow, locale: Locale) => {
   const names = JSON.parse(r.names ?? '{}') as Record<string, string>;
+  const micros = parseMicros(r.micros_100);
   return {
     ...fromRow(r, names[locale] ?? names.default ?? null, r.serving_text),
     packG: r.pack_g,
     ...(r.alcohol === 1 && { alcohol: true }),
+    ...(micros && { micros }),
   };
 };
 
@@ -90,8 +109,8 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
   const p: Partial<OffProduct> = off.status === 'found' ? off.product : {};
   db.prepare(
     `INSERT OR REPLACE INTO food_products (code, status, names, brand, kcal_100, protein_100, fat_100,
-       carbs_100, per, serving_g, serving_text, pack_g, alcohol, fetched_at)
-     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @alcohol, @now)`,
+       carbs_100, per, serving_g, serving_text, pack_g, alcohol, micros_100, fetched_at)
+     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @alcohol, @micros, @now)`,
   ).run({
     code,
     status: off.status,
@@ -106,6 +125,7 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
     servingText: p.servingText ?? null,
     packG: p.packG ?? null,
     alcohol: p.alcohol === undefined ? null : Number(p.alcohol),
+    micros: p.micros ? JSON.stringify(p.micros) : null,
     now,
   });
 }

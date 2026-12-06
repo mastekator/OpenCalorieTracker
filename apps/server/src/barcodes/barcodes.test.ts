@@ -110,7 +110,105 @@ describe('parseOffProduct', () => {
   });
 });
 
+describe('parseOffProduct micros (ADR-0053 §3)', () => {
+  const micros = (nutriments: Record<string, unknown>, extra = {}) =>
+    parseOffProduct({ nutriments, ...extra }).micros;
+
+  it('converts the full set from grams to mg and µg', () => {
+    expect(
+      micros({
+        fiber_100g: 3.5,
+        sodium_100g: 0.4,
+        salt_100g: 1,
+        potassium_100g: 0.25,
+        calcium_100g: '0.12',
+        iron_100g: 0.0021,
+        magnesium_100g: 0.03,
+        'vitamin-c_100g': 0.009,
+        'vitamin-d_100g': 0.0000025,
+      }),
+    ).toEqual({
+      fiberG: 3.5,
+      sodiumMg: 400,
+      potassiumMg: 250,
+      calciumMg: 120,
+      ironMg: 2.1,
+      magnesiumMg: 30,
+      vitCMg: 9,
+      vitDMcg: 2.5,
+    });
+  });
+
+  it('takes sodium from salt only without a sodium key', () => {
+    expect(micros({ salt_100g: 1 })).toEqual({ sodiumMg: 400 });
+    expect(micros({ sodium_100g: 0, salt_100g: 1 })).toEqual({ sodiumMg: 0 });
+  });
+
+  it('has no micros for empty fields, keeps an explicit 0', () => {
+    expect(micros({ fiber_100g: '', iron_100g: null })).toBeUndefined();
+    expect(micros({})).toBeUndefined();
+    expect(micros({ fiber_100g: 0, 'vitamin-c_100g': '0' })).toEqual({
+      fiberG: 0,
+      vitCMg: 0,
+    });
+  });
+
+  it('drops broken iron and sodium, keeps the rest', () => {
+    expect(
+      micros({
+        iron_100g: 0.5,
+        sodium_100g: 41,
+        calcium_100g: -0.1,
+        fiber_100g: 2,
+        potassium_100g: 0.3,
+      }),
+    ).toEqual({ fiberG: 2, potassiumMg: 300 });
+  });
+
+  it('reads a drink per 100 ml the same way', () => {
+    const p = parseOffProduct({
+      product_quantity_unit: 'ml',
+      nutriments: { 'vitamin-c_100g': 0.02, sodium_100g: 0.01 },
+    });
+    expect(p.per).toBe('ml');
+    expect(p.micros).toEqual({ vitCMg: 20, sodiumMg: 10 });
+  });
+});
+
 describe('GET /api/barcodes/:code (ADR-0034 §3, §4)', () => {
+  it('caches and serves micros; an old row without them still reads (ADR-0053 §3)', async () => {
+    const t = await setup(async () =>
+      json({
+        status: 1,
+        product: {
+          ...OFF_PRODUCT,
+          nutriments: {
+            ...OFF_PRODUCT.nutriments,
+            fiber_100g: 7,
+            salt_100g: 0.25,
+          },
+        },
+      }),
+    );
+    t.enable();
+    expect((await t.lookup()).product.micros).toEqual({
+      fiberG: 7,
+      sodiumMg: 100,
+    });
+    expect(
+      t.db.prepare('SELECT micros_100 FROM food_products').pluck().get(),
+    ).toBe('{"fiberG":7,"sodiumMg":100}');
+    expect((await t.lookup()).product.micros).toEqual({
+      fiberG: 7,
+      sodiumMg: 100,
+    });
+    t.db.prepare('UPDATE food_products SET micros_100 = NULL').run();
+    expect((await t.lookup()).product).not.toHaveProperty('micros');
+    t.db.prepare(`UPDATE food_products SET micros_100 = '{"ironMg":-1}'`).run();
+    expect((await t.lookup()).product).not.toHaveProperty('micros');
+    expect(t.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('needs a session and a valid code', async () => {
     const t = await setup();
     expect((await t.get(`/api/barcodes/${CODE}`, '')).status).toBe(401);

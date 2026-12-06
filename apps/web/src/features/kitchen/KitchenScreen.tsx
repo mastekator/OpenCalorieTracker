@@ -1,29 +1,49 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { History, Pencil, Plus, Sparkle } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { addDays, type Meal, type Recipe } from '@oct/shared';
 import {
+  addDays,
+  type FridgeItem,
+  type FridgeItemInput,
+  type Meal,
+  type Recipe,
+} from '@oct/shared';
+import {
+  deleteFridgeItem,
+  findHistoryDishes,
+  saveFridgeItem,
   saveReadyDish,
   useAiStatus,
   useDb,
+  useFridge,
   usePeriod,
   useReadyDishes,
   useRecipes,
   useSettings,
+  type HistoryDish,
 } from '../../data/DataContext';
 import { deleteMeal } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
+import { IngredientPickerSheet } from '../../ui/IngredientPickerSheet/IngredientPickerSheet';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { List, ListRow } from '../../ui/List/List';
 import { MealPickerSheet } from '../../ui/MealPickerSheet/MealPickerSheet';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { RecipeRow } from '../../ui/RecipeRow/RecipeRow';
+import { Segment } from '../../ui/Segment/Segment';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
+import {
+  FridgeItemSheet,
+  fromHistory,
+  type FridgeDraft,
+} from './FridgeItemSheet';
+import { FridgeList } from './FridgeList';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
@@ -41,10 +61,23 @@ export function KitchenScreen() {
   const recipes = useRecipes();
   const ready = useReadyDishes();
   const units = useSettings()?.units;
+  const fridgeItems = useFridge();
+  const toast = useToast();
   const { t } = useT();
+  const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   return (
     <KitchenView
       recipes={recipes}
+      fridge={{
+        items: fridgeItems,
+        online,
+        search,
+        onSave: (input, id) => saveFridgeItem(db, input, id),
+        onDelete: (id) =>
+          deleteFridgeItem(db, id).catch(() =>
+            toast({ text: t('fridge.delete_error') }),
+          ),
+      }}
       ready={
         !!ready?.length && (
           <ReadyBlock
@@ -70,17 +103,37 @@ export function KitchenScreen() {
   );
 }
 
+/** The fridge from the local copy; changes are online only (ADR-0055 §4). */
+export type FridgeData = {
+  items: FridgeItem[] | undefined;
+  online: boolean;
+  /** History dishes for the item picker (findHistoryDishes). */
+  search: (query: string) => Promise<HistoryDish[]>;
+  /** Resolves when saved; a rejection keeps the item sheet open with an error. */
+  onSave: (input: FridgeItemInput, id?: number) => Promise<unknown>;
+  onDelete: (id: number) => Promise<unknown>;
+};
+
+type Tab = 'recipes' | 'fridge';
+// Kept in the history entry, so «Back» from a recipe returns to the same tab (no URL param).
+const savedTab = (): Tab =>
+  (history.state as { kitchenTab?: Tab } | null)?.kitchenTab ?? 'recipes';
+
 /**
- * The recipe list (OCT-160 1.2, 1.4), recently logged first. Wave 1: no fridge, no filter;
- * «+» offers «Enter manually», «From a meal» and, with AI set up, «Recipe from text».
+ * The recipe list (OCT-160 1.2, 1.4), recently logged first, and the fridge (OCT-791 A–D).
+ * «+» on «Recipes» offers «Enter manually», «From a meal» and, with AI set up, «Recipe from
+ * text»; on «Fridge» it opens the item picker, then the «Item» sheet.
  */
 export function KitchenView({
   recipes,
   ai = false,
   meals = [],
   ready,
+  fridge,
 }: {
   recipes: Recipe[] | undefined;
+  /** None: no «Recipes / Fridge» segment. */
+  fridge?: FridgeData;
   /** «Cooked» above the recipes (OCT-629 §2). */
   ready?: ReactNode;
   /** An AI provider is set up: the AI ways to add a recipe (OCT-160 §9). */
@@ -92,6 +145,21 @@ export function KitchenView({
   const [, navigate] = useLocation();
   const [add, setAdd] = useState(false);
   const [pick, setPick] = useState(false);
+  const [tab, setTab] = useState(savedTab);
+  const [picker, setPicker] = useState(false);
+  const [edit, setEdit] = useState<{
+    item?: FridgeItem;
+    draft?: FridgeDraft;
+  } | null>(null);
+  const onFridge = tab === 'fridge' && fridge;
+  const changeTab = (next: Tab) => {
+    setTab(next);
+    history.replaceState(
+      { ...(history.state as object | null), kitchenTab: next },
+      '',
+    );
+  };
+  const addItem = () => setPicker(true);
   const fromMeal = () => {
     setAdd(false);
     setPick(true);
@@ -103,53 +171,103 @@ export function KitchenView({
         large
         title={t('kitchen.title')}
         back={{ href: '/profile', label: t('nav.profile'), mobileOnly: true }}
-        action={{
-          icon: Plus,
-          label: t('recipes.add'),
-          onClick: () => setAdd(true),
-        }}
+        action={
+          onFridge
+            ? {
+                icon: Plus,
+                label: t('fridge.add'),
+                onClick: addItem,
+                disabled: !fridge.online,
+                mobileOnly: true,
+              }
+            : {
+                icon: Plus,
+                label: t('recipes.add'),
+                onClick: () => setAdd(true),
+              }
+        }
+        aside={
+          // Desktop: a labelled button right of the title (OCT-791 §6).
+          onFridge && (
+            <span className="kitchen__desk">
+              <Button small disabled={!fridge.online} onClick={addItem}>
+                <Plus aria-hidden="true" />
+                {t('fridge.add')}
+              </Button>
+            </span>
+          )
+        }
       />
       <main className="screen__body kitchen">
-        {ready}
-        {recipes && !recipes.length && (
-          <ScreenState
-            icon={
-              <DishIllustration
-                id="soup"
-                size="calc(var(--space-12) + var(--space-2))"
-              />
-            }
-            title={t('recipes.empty.title')}
-            action={
-              <>
-                <Button onClick={() => navigate(NEW_RECIPE_PATH)}>
-                  {t('recipes.new')}
-                </Button>
-                {ai && (
-                  <Button variant="tonal" onClick={() => navigate(PASTE_PATH)}>
-                    <Sparkle aria-hidden="true" />
-                    {t('recipes.paste')}
-                  </Button>
-                )}
-                <Button variant="tonal" onClick={fromMeal}>
-                  {t('recipes.from_meal')}
-                </Button>
-              </>
-            }
-          >
-            {t('recipes.empty.body')}
-          </ScreenState>
+        {fridge && (
+          // Always shown: the first item is added through it (OCT-791 §1).
+          <Segment
+            label={t('kitchen.tab.label')}
+            options={[
+              { value: 'recipes', label: t('kitchen.tab.recipes') },
+              { value: 'fridge', label: t('kitchen.tab.fridge') },
+            ]}
+            value={tab}
+            onChange={changeTab}
+          />
         )}
-        {!!recipes?.length && (
-          <List
-            // Under «Cooked» the recipes need their own heading (OCT-629 §2).
-            title={ready ? t('recipes.title') : undefined}
-            footer={t('recipes.sort_note')}
-          >
-            {recipes.map((r) => (
-              <RecipeRow key={r.id} recipe={r} href={`/kitchen/${r.id}`} />
-            ))}
-          </List>
+        {onFridge ? (
+          fridge.items && (
+            <FridgeList
+              items={fridge.items}
+              online={fridge.online}
+              onAdd={addItem}
+              onOpen={(item) => setEdit({ item })}
+              onDelete={(item) => void fridge.onDelete(item.id)}
+            />
+          )
+        ) : (
+          <>
+            {ready}
+            {recipes && !recipes.length && (
+              <ScreenState
+                icon={
+                  <DishIllustration
+                    id="soup"
+                    size="calc(var(--space-12) + var(--space-2))"
+                  />
+                }
+                title={t('recipes.empty.title')}
+                action={
+                  <>
+                    <Button onClick={() => navigate(NEW_RECIPE_PATH)}>
+                      {t('recipes.new')}
+                    </Button>
+                    {ai && (
+                      <Button
+                        variant="tonal"
+                        onClick={() => navigate(PASTE_PATH)}
+                      >
+                        <Sparkle aria-hidden="true" />
+                        {t('recipes.paste')}
+                      </Button>
+                    )}
+                    <Button variant="tonal" onClick={fromMeal}>
+                      {t('recipes.from_meal')}
+                    </Button>
+                  </>
+                }
+              >
+                {t('recipes.empty.body')}
+              </ScreenState>
+            )}
+            {!!recipes?.length && (
+              <List
+                // Under «Cooked» the recipes need their own heading (OCT-629 §2).
+                title={ready ? t('recipes.title') : undefined}
+                footer={t('recipes.sort_note')}
+              >
+                {recipes.map((r) => (
+                  <RecipeRow key={r.id} recipe={r} href={`/kitchen/${r.id}`} />
+                ))}
+              </List>
+            )}
+          </>
         )}
       </main>
       <Sheet open={add} title={t('recipes.add')} onClose={() => setAdd(false)}>
@@ -171,6 +289,39 @@ export function KitchenView({
           </ListRow>
         </List>
       </Sheet>
+      {picker && fridge && (
+        <IngredientPickerSheet
+          search={fridge.search}
+          onPick={(d) => {
+            setPicker(false);
+            setEdit({ draft: fromHistory(d) });
+          }}
+          onManual={(name) => {
+            setPicker(false);
+            setEdit({ draft: { name, source: 'manual' } });
+          }}
+          onClose={() => setPicker(false)}
+        />
+      )}
+      {edit && fridge && (
+        <FridgeItemSheet
+          item={edit.item}
+          draft={edit.draft}
+          online={fridge.online}
+          onSave={async (input) => {
+            await fridge.onSave(input, edit.item?.id);
+            setEdit(null);
+          }}
+          onDelete={
+            edit.item &&
+            (() => {
+              setEdit(null);
+              void fridge.onDelete(edit.item!.id);
+            })
+          }
+          onClose={() => setEdit(null)}
+        />
+      )}
       <MealPickerSheet
         open={pick}
         meals={meals}
