@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Link } from 'wouter';
 import { per100, servingG, fromPer100, type Recipe } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -6,10 +6,15 @@ import { Badge } from '../Badge/Badge';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import './RecipeRow.css';
 
-type Props = { recipe: Recipe; href: string };
+type Props = {
+  recipe: Recipe;
+  href: string;
+  /** A line under the kcal: «Missing: …» in «Can cook» (OCT-791 N). */
+  note?: string;
+};
 
 /** A recipe in the kitchen list (OCT-160 1.2): photo or illustration, kcal per 100 g and per serving. */
-export function RecipeRow({ recipe, href }: Props) {
+export function RecipeRow({ recipe, href, note }: Props) {
   const { t, num } = useT();
   const p100 = per100(recipe);
   const serving = servingG(recipe);
@@ -27,6 +32,12 @@ export function RecipeRow({ recipe, href }: Props) {
         <span className="recipe-row__main">
           <span className="recipe-row__name">{recipe.name}</span>
           <span className="recipe-row__kcal">{kcal}</span>
+          {note && (
+            <span className="recipe-row__note">
+              <TriangleAlert aria-hidden="true" />
+              {note}
+            </span>
+          )}
           {recipe.per100 && (
             <span>
               <Badge>{t('recipes.no_ingredients')}</Badge>

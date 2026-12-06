@@ -15,3 +15,23 @@
     display: contents;
   }
 }
+
+/* «Can cook» group titles (OCT-791 N): an icon before the text. */
+.kitchen__cook-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kitchen__cook-title svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.kitchen__cook-title svg.kitchen__warn {
+  color: var(--color-warning);
+}
+
+.kitchen__cook-title svg.kitchen__ok {
+  color: var(--color-accent);
+}

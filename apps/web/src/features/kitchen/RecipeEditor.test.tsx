@@ -13,7 +13,7 @@ import { isDirty, saveDirty } from '../../app/dirty';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { CHEESECAKE, PILAF, SALAD } from './fixtures';
+import { CHEESECAKE, FRIDGE, PILAF, SALAD } from './fixtures';
 import { RecipeEditor } from './RecipeEditor';
 
 // jsdom has no canvas: the photo is taken as is.
@@ -322,6 +322,61 @@ describe('RecipeEditor', () => {
     );
     const name = (await screen.findByLabelText(/^Name ·/)) as HTMLInputElement;
     expect(name.value).toBe('Onion');
+  });
+
+  it('«+ Ingredient» → «From the fridge»: 100 g of the item, saved with its fridgeItemId (OCT-830)', async () => {
+    const { onSave } = await view({ recipe: SALAD, fridge: FRIDGE });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.click(await screen.findByText('Carrots'));
+    expect((grams('Carrots') as HTMLInputElement).value).toBe('100');
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].ingredients.at(-1)).toMatchObject({
+      name: 'Carrots',
+      grams: 100,
+      kcal: 35,
+      source: 'food',
+      fridgeItemId: 5,
+    });
+  });
+
+  it('a fridge item without kcal opens «Enter manually» with its name; the link is kept', async () => {
+    const { onSave } = await view({ recipe: SALAD, fridge: FRIDGE });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.click(await screen.findByText('Garlic'));
+    const name = (await screen.findByLabelText(/^Name ·/)) as HTMLInputElement;
+    expect(name.value).toBe('Garlic');
+    fireEvent.change(screen.getByLabelText(/^Weight/), {
+      target: { value: '20' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Calories ·/), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(grams('Garlic')).toBeTruthy());
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].ingredients.at(-1)).toMatchObject({
+      name: 'Garlic',
+      source: 'manual',
+      fridgeItemId: 9,
+    });
+  });
+
+  it('a saved recipe keeps its fridge links on save', async () => {
+    const linked = {
+      ...SALAD,
+      ingredients: SALAD.ingredients.map((i, n) =>
+        n === 0 ? { ...i, fridgeItemId: 8 } : i,
+      ),
+    };
+    const { onSave } = await view({ recipe: linked });
+    fireEvent.change(grams('Cucumbers'), { target: { value: '250' } });
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = onSave.mock.calls[0]![0].ingredients;
+    expect(sent[0]!.fridgeItemId).toBe(8);
+    expect(sent[1]).not.toHaveProperty('fridgeItemId');
   });
 
   it('closing «Enter manually» puts focus back on «+ Ingredient» (OCT-503)', async () => {

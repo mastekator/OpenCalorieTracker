@@ -42,3 +42,12 @@ export const NoIngredientsDark: Story = {
   args: { recipe: CHEESECAKE },
   globals: dark,
 };
+
+/** «Can cook» filter, «almost»: what is missing under the kcal (OCT-830). */
+export const Missing: Story = {
+  args: { note: 'Missing: rice, carrots' },
+};
+export const MissingDark: Story = {
+  args: { note: 'Missing: rice, carrots' },
+  globals: dark,
+};
