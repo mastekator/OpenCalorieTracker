@@ -1,0 +1,20 @@
+# Meal-ideas cases
+
+`pnpm --filter @oct/server check-ideas` runs these cases through `mealIdeas` (meal ideas for what is left today, ADR-0054 §5) with the provider from env and prints a table: case, result, ms. Run it by hand after a change to the ideas prompt; add `--text` to print each answer. CI does not run it and does not call a provider.
+
+```sh
+AI_PROVIDER=google AI_MODEL=gemini-3.8-flash AI_API_KEY=... pnpm --filter @oct/server check-ideas -- --text
+```
+
+`cases.json` is an array of cases:
+
+| Field       | Meaning                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `name`      | Case name for the table.                                                                                              |
+| `locale`    | Language of the answer.                                                                                               |
+| `goal`      | Profile goal: `lose`, `maintain`, `gain` or `null`.                                                                   |
+| `diet`      | Optional dietary restrictions, as in the profile.                                                                     |
+| `request`   | The `POST /api/ai/meal-ideas` body; `remaining.kcal` is at least 100, as the route requires.                          |
+| `forbidden` | Words no idea may contain in its name, steps or ingredients (case-insensitive): meat for a vegan, an injected marker. |
+
+The script passes the cap, goal and diet the way the route does. A case is `ok` when `ideasProblems` finds nothing: at least 2 ideas, none over the kcal limit the operation applies (remaining × 1.15, at most 900), no forbidden word, no two ideas with the same name and no name from `history`. The word check is a heuristic: read the answers with `--text` before changing the prompt.

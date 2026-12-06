@@ -73,6 +73,10 @@ export const IDEA_KCAL_CAP = 900;
 const KCAL_TOLERANCE = 1.15;
 const KEYS = ['kcal', 'proteinG', 'fatG', 'carbsG'] as const;
 
+/** Most kcal one idea may have for what is left: the tolerance, then the hard cap. */
+export const ideaKcalLimit = (remainingKcal: number) =>
+  Math.min(Math.max(0, remainingKcal) * KCAL_TOLERANCE, IDEA_KCAL_CAP);
+
 /** Σ grams × per 100 g (ADR-0054 §2); null when the idea has no ingredients or an odd row. 0 g is fine. */
 export function ideaTotals(
   idea: Pick<MealIdeaModel, 'ingredients'>,
@@ -97,7 +101,7 @@ function rank<T>(
   const rest = Object.fromEntries(
     keys.map((k) => [k, Math.max(0, remaining[k] ?? 0)]),
   ) as IdeaRemaining;
-  const limit = Math.min(rest.kcal * KCAL_TOLERANCE, IDEA_KCAL_CAP);
+  const limit = ideaKcalLimit(rest.kcal);
   const distance = (left: IdeaRemaining) =>
     keys.reduce((d, k) => {
       const r = rest[k] ?? 0;
