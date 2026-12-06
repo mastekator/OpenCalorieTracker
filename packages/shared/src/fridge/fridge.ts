@@ -161,3 +161,47 @@ export const canCook = <R extends Cookable>(
   }
   return { all, almost };
 };
+
+/** `POST /api/cooks` (ADR-0055 §3): the write-off plan the user confirmed; the server doesn't rebuild it. */
+export const cookInputSchema = z.object({
+  recipeId: z.number().int().positive(),
+  /** "× 1 recipe", step ½. */
+  times: z
+    .number()
+    .positive()
+    .max(20)
+    .refine((t) => Number.isInteger(t * 2)),
+  writeoffs: z
+    .array(
+      z.object({
+        fridgeItemId: z.number().int().positive(),
+        /** In the item's unit; more than is left writes off to 0. */
+        qty: z.number().min(0).max(100000),
+        /**
+         * Index in `recipe.ingredients` (ingredients have no id of their own in the API):
+         * the recipe then remembers this item for it. Out of range is ignored.
+         */
+        ingredientId: z.number().int().min(0).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type CookInput = z.infer<typeof cookInputSchema>;
+
+/** A cook in API responses and "Cooking in the last 7 days". */
+export const cookSchema = z.object({
+  id: z.number().int().positive(),
+  /** Null once the recipe is deleted. */
+  recipeId: z.number().int().positive().nullable(),
+  name: z.string(),
+  times: z.number().positive(),
+  cookedAt: z.iso.datetime(),
+  undoneAt: z.iso.datetime().nullable(),
+  /** Number of written-off rows. */
+  writeoffs: z.number().int().min(0),
+});
+export type Cook = z.infer<typeof cookSchema>;
+
+/** A cook can be undone this long after `cookedAt`, else 409 `cook_undo_expired`. */
+export const COOK_UNDO_MS = 7 * 24 * 60 * 60 * 1000;
