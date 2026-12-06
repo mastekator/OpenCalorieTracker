@@ -100,6 +100,7 @@ export function importRoutes({ config, db }: AppDeps) {
 
       await mkdir(dir, { recursive: true });
       const part = join(dir, `${randomUUID()}.part`);
+      const file = createWriteStream(part);
       try {
         // Streamed to disk, never whole in memory; the byte count also covers chunked bodies.
         const hash = createHash('sha256');
@@ -115,7 +116,7 @@ export function importRoutes({ config, db }: AppDeps) {
               yield chunk;
             }
           },
-          createWriteStream(part),
+          file,
         );
         const sha = hash.digest('hex');
         // Only this user's imports: a hash must not tell anything about other accounts.
@@ -174,6 +175,9 @@ export function importRoutes({ config, db }: AppDeps) {
         return c.json(await preview(c.var.user, { id, source, mapping }));
       } finally {
         // Any error or a dropped request: the partial upload never stays on disk.
+        // The file opens asynchronously; wait for its close so rm cannot run before it exists.
+        // Not events.once: it rejects on the stream's 'error', which comes before 'close'.
+        if (!file.closed) await new Promise((done) => file.once('close', done));
         await rm(part, { force: true });
       }
     })
