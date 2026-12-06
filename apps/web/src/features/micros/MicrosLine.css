@@ -54,3 +54,13 @@
 .micros-line:active {
   background: var(--color-surface-2);
 }
+
+/* Screen-reader-only text. */
+.micros-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

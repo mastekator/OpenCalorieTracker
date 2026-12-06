@@ -13,6 +13,7 @@ import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { microsDay, type MicrosProfile } from './day';
+import { Spoken } from './MicrosLine';
 import { coverageOf, microNum, microPct, microShare, microUnit } from './share';
 import './MicrosSheet.css';
 
@@ -46,8 +47,16 @@ export function MicrosSheet({
   const unit = (k: MicroKey) => t(`micros.unit.${microUnit(k)}`);
   const amount = (k: MicroKey, v: number) =>
     `${microNum(locale, v)}\u00a0${unit(k)}`;
-  const pct = (ratio: number, atLeast = false) =>
-    `${atLeast ? '≥\u00a0' : ''}${microPct(locale, ratio)}`;
+  const pct = (ratio: number) => microPct(locale, ratio);
+  const pctAtLeast = (ratio: number, atLeast: boolean) =>
+    atLeast ? (
+      <Spoken
+        shown={`≥\u00a0${pct(ratio)}`}
+        spoken={t('micros.at_least', { pct: pct(ratio) })}
+      />
+    ) : (
+      pct(ratio)
+    );
   const close = () => {
     setKey(null);
     onClose();
@@ -82,7 +91,7 @@ export function MicrosSheet({
           <b>{amount(key, total)}</b>{' '}
           <small>
             {t('micros.of', { ref: amount(key, ref) })}
-            {share && ` · ${pct(share.ratio, share.atLeast)}`}
+            {share && <> · {pctAtLeast(share.ratio, share.atLeast)}</>}
           </small>
         </p>
         <List
@@ -165,15 +174,10 @@ export function MicrosSheet({
                 );
               const ref = refOf(k);
               const share = microShare(v, ref, day.coverage[k]);
+              // Name and value on top, a full-width bar under them: every bar has the same length (OCT-786).
               return (
                 <ListRow
                   key={k}
-                  value={
-                    <>
-                      <b className="micros__v">{microNum(locale, v)}</b> /{' '}
-                      {amount(k, ref)}
-                    </>
-                  }
                   description={
                     share ? (
                       <span className="micros__meter">
@@ -185,7 +189,7 @@ export function MicrosSheet({
                           />
                         </span>
                         <span className="micros__pct">
-                          {pct(share.ratio, share.atLeast)}
+                          {pctAtLeast(share.ratio, share.atLeast)}
                         </span>
                       </span>
                     ) : (
@@ -194,7 +198,13 @@ export function MicrosSheet({
                   }
                   onClick={() => setKey(k)}
                 >
-                  {t(`micros.key.${k}`)}
+                  <span className="micros__head">
+                    <span>{t(`micros.key.${k}`)}</span>
+                    <span className="micros__amount">
+                      <b className="micros__v">{microNum(locale, v)}</b> /{' '}
+                      {amount(k, ref)}
+                    </span>
+                  </span>
                 </ListRow>
               );
             })}

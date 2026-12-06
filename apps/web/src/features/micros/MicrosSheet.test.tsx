@@ -54,10 +54,14 @@ describe('MicrosSheet', () => {
       'Data covers 85% of what you ate, 100% for fiber.',
     );
     expect(sheet.textContent).toContain('Hence “≥”');
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber74%18.4 / 25\u00a0g');
+    expect(rowOf(/^Fiber/).textContent).toContain('Fiber18.4 / 25\u00a0g74%');
     expect(rowOf(/^Potassium/).textContent).toContain(
-      'Potassium≥\u00a052%1,810 / 3,500\u00a0mg',
+      'Potassium1,810 / 3,500\u00a0mg≥\u00a052%',
     );
+    // VoiceOver reads «≥» as «at least», not «greater than or equal».
+    expect(
+      screen.getByRole('button', { name: /^Potassium.*at least 52%$/ }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Vitamin D/ })).toBeNull();
     expect(within(sheet).getByText('no data')).toBeTruthy();
     expect(sheet.textContent).toContain(
@@ -72,10 +76,10 @@ describe('MicrosSheet', () => {
       'Micronutrients are known for 31% of what you ate',
     );
     expect(rowOf(/^Sodium/).textContent).toContain(
-      'Sodiumtoo little data for a %380 / 2,000\u00a0mg',
+      'Sodium380 / 2,000\u00a0mgtoo little data for a %',
     );
     // Fiber has its own full coverage.
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber57%14.2 / 25\u00a0g');
+    expect(rowOf(/^Fiber/).textContent).toContain('Fiber14.2 / 25\u00a0g57%');
     expect(sheet.textContent).toContain('EFSA references for adults.');
     fireEvent.click(screen.getByRole('button', { name: 'Set in profile' }));
     expect(onProfile).toHaveBeenCalled();

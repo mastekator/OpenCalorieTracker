@@ -44,6 +44,9 @@
 
 .micros__pct {
   flex: none;
+  /* A fixed column, so «≥ 52 %» and «100 %» leave every bar the same length. */
+  min-inline-size: 7ch;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -85,4 +88,16 @@
   color: var(--color-accent);
   font: inherit;
   cursor: pointer;
+}
+
+.micros__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.micros__amount {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
