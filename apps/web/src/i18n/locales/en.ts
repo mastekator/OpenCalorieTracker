@@ -4289,6 +4289,7 @@ export const en = {
     ai_unavailable: 'The AI provider is unavailable. Try later',
     ai_invalid_response: 'The AI returned an unreadable answer. Try again',
     ai_empty_result: 'The AI removed every dish — the list is unchanged',
+    fridge_empty: 'The fridge is empty — add some foods first',
     ai_consent_required: 'Allow sending your data to the AI provider to use AI',
     ai_user_keys_disabled: 'The admin turned off personal keys',
     ai_base_url_private:

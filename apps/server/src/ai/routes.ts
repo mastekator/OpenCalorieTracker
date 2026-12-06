@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   AI_PROVIDERS,
   IDEA_KCAL_CAP,
+  IDEA_MIN_KCAL,
   mealIdeasRequestSchema,
   normalizeGtin,
   recipeParseRequestSchema,
@@ -41,6 +42,7 @@ import {
 import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
 import { mealIdeas } from './ideas.js';
+import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
@@ -461,13 +463,17 @@ export function aiRoutes({
         const user = c.var.user;
         const req = c.req.valid('json');
         // Too little left for a meal (ADR-0054 §1).
-        if (req.remaining.kcal < 100)
+        if (req.remaining && req.remaining.kcal < IDEA_MIN_KCAL)
           throw new ApiError(400, 'validation_failed');
+        const fridge = req.fromFridge
+          ? readFridgeForIdeas(db, user.id)
+          : undefined;
+        if (fridge?.length === 0) throw new ApiError(409, 'fridge_empty');
         const { diet, profile } = readProfile(db, user.id);
-        // By a hash of the body: `once` keeps a result for 10 minutes, so "More ideas" (new exclude)
-        // asks afresh, while a retry of the same body joins the call.
+        // By a hash of the body and the fridge: `once` keeps a result for 10 minutes, so "More ideas"
+        // (new exclude) or a changed fridge asks afresh, while a retry of the same body joins the call.
         const hash = createHash('sha256')
-          .update(JSON.stringify(req))
+          .update(JSON.stringify([req, fridge]))
           .digest('hex');
         const result = once<MealIdeasResponse>(
           `${user.id}:ideas:${hash}`,
@@ -476,9 +482,10 @@ export function aiRoutes({
             mealIdeas(
               call,
               req,
-              Math.min(req.remaining.kcal, IDEA_KCAL_CAP),
+              req.remaining && Math.min(req.remaining.kcal, IDEA_KCAL_CAP),
               { diet, goal: profile.goal },
               user.locale,
+              fridge,
             ),
         );
         return c.json(await result);

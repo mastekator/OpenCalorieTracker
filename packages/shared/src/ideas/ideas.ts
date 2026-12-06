@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { mealTypeSchema } from '../meals.js';
 import { fromPer100, type Nutrients } from '../nutrition.js';
 import { nutrientsSchema, validPer100 } from '../recipes/lighter.js';
+import { orNull } from '../recognition.js';
+import { matchIngredient, type FridgeItem } from '../fridge/fridge.js';
 
 const amount = z.number().min(0).max(100_000);
 
@@ -10,25 +12,34 @@ export const IDEA_MIN_KCAL = 100;
 /** Longest wish, characters. */
 export const IDEA_WISH_MAX = 200;
 
-/** `POST /api/ai/meal-ideas` body (ADR-0054 §1). The IDEA_MIN_KCAL floor is checked by the server. */
-export const mealIdeasRequestSchema = z.object({
-  /** What is left today, negatives already clamped by the client; no macros = kcal only (E-3). */
-  remaining: z.object({
-    kcal: amount,
-    proteinG: amount.optional(),
-    fatG: amount.optional(),
-    carbsG: amount.optional(),
-  }),
-  mealType: mealTypeSchema,
-  wish: z.string().max(IDEA_WISH_MAX).optional(),
-  chips: z.array(z.enum(['noCook', 'quick'])).max(2),
-  /** Names of frequent dishes. */
-  history: z.array(z.string().max(80)).max(20),
-  /** Names already shown, for "More ideas". */
-  exclude: z.array(z.string().max(80)).max(12),
-});
+/**
+ * `POST /api/ai/meal-ideas` body (ADR-0054 §1, ADR-0055 §5): `remaining`, `fromFridge` or both.
+ * The IDEA_MIN_KCAL floor is checked by the server.
+ */
+export const mealIdeasRequestSchema = z
+  .object({
+    /** What is left today, negatives already clamped by the client; no macros = kcal only (E-3). */
+    remaining: z
+      .object({
+        kcal: amount,
+        proteinG: amount.optional(),
+        fatG: amount.optional(),
+        carbsG: amount.optional(),
+      })
+      .optional(),
+    /** Build from the fridge; the server reads the items itself. */
+    fromFridge: z.literal(true).optional(),
+    mealType: mealTypeSchema,
+    wish: z.string().max(IDEA_WISH_MAX).optional(),
+    chips: z.array(z.enum(['noCook', 'quick'])).max(2),
+    /** Names of frequent dishes. */
+    history: z.array(z.string().max(80)).max(20),
+    /** Names already shown, for "More ideas". */
+    exclude: z.array(z.string().max(80)).max(12),
+  })
+  .refine((r) => r.remaining || r.fromFridge, { path: ['remaining'] });
 export type MealIdeasRequest = z.infer<typeof mealIdeasRequestSchema>;
-export type IdeaRemaining = MealIdeasRequest['remaining'];
+export type IdeaRemaining = NonNullable<MealIdeasRequest['remaining']>;
 
 /**
  * Ideas as the model returns them: grams and values per 100 g, no portion totals. No range checks,
@@ -44,8 +55,12 @@ export const mealIdeasModelSchema = z.object({
           name: z.string(),
           grams: z.number(),
           per100: nutrientsSchema,
+          /** Index in <fridge>; only with `fromFridge`. */
+          fridge: orNull(z.number()),
         }),
       ),
+      /** How many servings the grams make; only with `fromFridge`. */
+      servings: orNull(z.number()),
     }),
   ),
 });
@@ -60,8 +75,28 @@ export type Ranked<T> = T & {
   /** The one item with the largest share of kcal from protein. */
   topProtein: boolean;
 };
-/** `POST /api/ai/meal-ideas` answer: filtered, sorted ideas. */
-export type MealIdea = Ranked<MealIdeaModel>;
+export type MealIdeaIngredient = Omit<
+  MealIdeaModel['ingredients'][number],
+  'fridge'
+> & {
+  /** The fridge item the ingredient comes from. */
+  fridgeItemId?: number;
+  /** Not at home: from neither the model's index nor a match. */
+  missing?: true;
+};
+/**
+ * `POST /api/ai/meal-ideas` answer: filtered, sorted ideas. Grams are for all `servings`, `totals`
+ * and `left` for one; no `left` without `remaining`.
+ */
+export type MealIdea = Omit<
+  Ranked<
+    Omit<MealIdeaModel, 'ingredients' | 'servings'> & {
+      servings: number;
+      ingredients: MealIdeaIngredient[];
+    }
+  >,
+  'left'
+> & { left?: IdeaRemaining };
 export interface MealIdeasResponse {
   ideas: MealIdea[];
 }
@@ -78,9 +113,9 @@ export const ideaKcalLimit = (remainingKcal: number) =>
   Math.min(Math.max(0, remainingKcal) * KCAL_TOLERANCE, IDEA_KCAL_CAP);
 
 /** Σ grams × per 100 g (ADR-0054 §2); null when the idea has no ingredients or an odd row. 0 g is fine. */
-export function ideaTotals(
-  idea: Pick<MealIdeaModel, 'ingredients'>,
-): Nutrients | null {
+export function ideaTotals(idea: {
+  ingredients: readonly { name?: string; grams: number; per100: Nutrients }[];
+}): Nutrients | null {
   if (!idea.ingredients.length) return null;
   const sum: Nutrients = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
   for (const i of idea.ingredients) {
@@ -92,16 +127,17 @@ export function ideaTotals(
   return sum;
 }
 
+/** Without `remaining`: no cap, no `left`, the input order. */
 function rank<T>(
   items: readonly T[],
-  remaining: IdeaRemaining,
+  remaining: IdeaRemaining | undefined,
   totalsOf: (item: T) => Nutrients | null,
 ): Ranked<T>[] {
-  const keys = KEYS.filter((k) => remaining[k] !== undefined);
+  const keys = remaining ? KEYS.filter((k) => remaining[k] !== undefined) : [];
   const rest = Object.fromEntries(
-    keys.map((k) => [k, Math.max(0, remaining[k] ?? 0)]),
+    keys.map((k) => [k, Math.max(0, remaining?.[k] ?? 0)]),
   ) as IdeaRemaining;
-  const limit = ideaKcalLimit(rest.kcal);
+  const limit = remaining ? ideaKcalLimit(rest.kcal) : Infinity;
   const distance = (left: IdeaRemaining) =>
     keys.reduce((d, k) => {
       const r = rest[k] ?? 0;
@@ -118,7 +154,13 @@ function rank<T>(
       const left = Object.fromEntries(
         keys.map((k) => [k, (rest[k] ?? 0) - totals[k]]),
       ) as IdeaRemaining;
-      return { ...item, totals, left, topProtein: false, d: distance(left) };
+      return {
+        ...item,
+        totals,
+        ...(remaining && { left }),
+        topProtein: false,
+        d: distance(left),
+      };
     })
     .filter((x) => x !== null)
     .sort((a, b) => a.d - b.d);
@@ -136,11 +178,47 @@ function rank<T>(
   return kept as Ranked<T>[];
 }
 
-/** Model ideas recalculated, filtered and sorted by closeness to what is left (ADR-0054 §2). */
-export const rankIdeas = (
+const MAX_SERVINGS = 6;
+
+/** The model's fridge index → `fridgeItemId`, else a match by name, else `missing` (ADR-0055 §5). 0 g: neither. */
+function resolveIngredient(
+  ing: MealIdeaIngredient,
+  index: number | null,
+  fridge: readonly FridgeItem[],
+): MealIdeaIngredient {
+  if (!(ing.grams > 0)) return ing;
+  const item =
+    (index !== null && Number.isInteger(index) ? fridge[index] : undefined) ??
+    matchIngredient(ing, fridge)?.item;
+  return item ? { ...ing, fridgeItemId: item.id } : { ...ing, missing: true };
+}
+
+/**
+ * Model ideas recalculated per serving, filtered and sorted by closeness to what is left
+ * (ADR-0054 §2), then fewer `missing` first (ADR-0055 §5). `fridge`: the list sent in <fridge>,
+ * in the same order; without it there is one serving and no fridge marks.
+ */
+export function rankIdeas(
   ideas: readonly MealIdeaModel[],
-  remaining: IdeaRemaining,
-) => rank(ideas, remaining, ideaTotals);
+  remaining: IdeaRemaining | undefined,
+  fridge?: readonly FridgeItem[],
+): MealIdea[] {
+  const resolved = ideas.map(({ servings, ingredients, ...idea }) => ({
+    ...idea,
+    servings: fridge
+      ? Math.min(MAX_SERVINGS, Math.max(1, Math.round(servings ?? 1) || 1))
+      : 1,
+    ingredients: ingredients.map(({ fridge: index, ...ing }) =>
+      fridge ? resolveIngredient(ing, index, fridge) : ing,
+    ),
+  }));
+  const missing = (i: MealIdea) =>
+    i.ingredients.filter((x) => x.missing).length;
+  return rank(resolved, remaining, (i) => {
+    const t = ideaTotals(i);
+    return t && fromPer100(t, 100 / i.servings); // per serving
+  }).sort((a, b) => missing(a) - missing(b));
+}
 
 /** "From your dishes" (AC-C.10): the same filter and order over saved totals. */
 export const rankOwn = <T extends { totals: Nutrients }>(

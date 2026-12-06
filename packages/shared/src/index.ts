@@ -36,6 +36,7 @@ export type ErrorCode =
   | 'ai_unavailable'
   | 'ai_invalid_response'
   | 'ai_empty_result'
+  | 'fridge_empty'
   | 'ai_consent_required'
   | 'ai_user_keys_disabled'
   | 'ai_base_url_private'

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rankIdeas, type MealIdeaModel } from '@oct/shared';
 import {
+  caseFridge,
   ideasProblems,
   parseIdeasCases,
   readIdeasCases,
@@ -33,8 +34,10 @@ const idea = (
       name: ingredient,
       grams,
       per100: { kcal: 200, proteinG: 10, fatG: 5, carbsG: 20 },
+      fridge: null,
     },
   ],
+  servings: null,
 });
 const problems = (...ideas: MealIdeaModel[]) =>
   ideasProblems(c!, { ideas: rankIdeas(ideas, c!.request.remaining) });
@@ -85,6 +88,27 @@ describe('ideas cases', () => {
     ]);
     expect(problems(idea('lentil soup'), idea('Wrap'))).toEqual([
       'lentil soup: from history',
+    ]);
+  });
+
+  it('from the fridge: needs the fridge, no kcal limit without remaining, an item in each idea', () => {
+    const fromFridge = {
+      ...raw,
+      request: { ...raw.request, remaining: undefined, fromFridge: true },
+    };
+    expect(() => parseIdeasCases([fromFridge])).toThrow();
+    const [f] = parseIdeasCases([
+      { ...fromFridge, fridge: [{ name: 'Tofu', qty: 400, unit: 'g' }] },
+    ]);
+    const fridge = caseFridge(f!);
+    expect(fridge?.map((i) => [i.id, i.name])).toEqual([[1, 'Tofu']]);
+    expect(caseFridge(c!)).toBeUndefined();
+    const answer = (...ideas: MealIdeaModel[]) =>
+      ideasProblems(f!, { ideas: rankIdeas(ideas, undefined, fridge) });
+    // 1000 g = 2000 kcal: no limit without remaining.
+    expect(answer(idea('Tofu bowl', 1000), idea('Tofu wrap'))).toEqual([]);
+    expect(answer(idea('Tofu bowl'), idea('Wrap', 100, 'bread'))).toEqual([
+      'Wrap: nothing from the fridge',
     ]);
   });
 });

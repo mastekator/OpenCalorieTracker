@@ -143,6 +143,102 @@ it('is 409 without AI and 403 without consent', async () => {
   expect(model.doGenerateCalls).toHaveLength(0);
 });
 
+const fridgeBody = {
+  mealType: 'dinner',
+  fromFridge: true,
+  chips: [],
+  history: [],
+  exclude: [],
+};
+const addFridge = (
+  t: Awaited<ReturnType<typeof setup>>,
+  items: { name: string; qty: number }[],
+) =>
+  t.app.request('/api/fridge/items', {
+    method: 'POST',
+    headers: {
+      cookie: t.cookie,
+      origin: 'http://localhost:3000',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      items: items.map((i) => ({ ...i, unit: 'g', source: 'manual' })),
+    }),
+  });
+
+it('is 409 fridge_empty when the fridge has no live item with qty > 0, without calling the model', async () => {
+  const model = mockModel({ ideas: [chicken] });
+  const t = await setup(model);
+  expect((await t.ask(fridgeBody)).status).toBe(409);
+  await addFridge(t, [
+    { name: 'Rice', qty: 0 },
+    { name: 'Eggs', qty: 300 },
+  ]);
+  t.db.exec(`UPDATE fridge_items SET deleted_at = 1 WHERE name = 'Eggs'`);
+  const res = await t.ask(fridgeBody);
+  expect(res.status).toBe(409);
+  expect(await res.json()).toMatchObject({ error: { code: 'fridge_empty' } });
+  expect(model.doGenerateCalls).toHaveLength(0);
+});
+
+it('is 400 with neither remaining nor fromFridge', async () => {
+  const t = await setup(mockModel({ ideas: [chicken] }));
+  expect((await t.ask({ ...body, remaining: undefined })).status).toBe(400);
+});
+
+it('from the fridge: sends only i/name/qty/unit, maps indexes, divides by servings, no cap without remaining', async () => {
+  const model = mockModel({
+    ideas: [
+      {
+        ...cake,
+        servings: 2,
+        ingredients: [
+          { ...cake.ingredients[0], name: 'Flour', fridge: 1 },
+          {
+            name: 'Sugar',
+            grams: 50,
+            per100: per100(400, 0, 0, 100),
+            fridge: 9,
+          },
+          { name: 'Salt', grams: 0, per100: per100(0, 0, 0, 0), fridge: 0 },
+        ],
+      },
+    ],
+  });
+  const t = await setup(model);
+  await addFridge(t, [{ name: 'Eggs', qty: 6 }]);
+  await addFridge(t, [{ name: 'Flour', qty: 1000 }]);
+  const res = await t.ask(fridgeBody);
+  expect(res.status).toBe(200);
+  const ids = Object.fromEntries(
+    (
+      t.db.prepare('SELECT id, name FROM fridge_items').all() as {
+        id: number;
+        name: string;
+      }[]
+    ).map((r) => [r.name, r.id]),
+  );
+  const [idea] = ((await res.json()) as MealIdeasResponse).ideas;
+  // (300 g × 400 + 50 g × 400) / 100 / 2 servings.
+  expect([idea!.servings, idea!.totals.kcal, idea!.left]).toEqual([
+    2,
+    700,
+    undefined,
+  ]);
+  // Latest added first: index 1 is Eggs, whatever the model named it; 9 is out of range.
+  expect(idea!.ingredients.map((i) => [i.fridgeItemId, i.missing])).toEqual([
+    [ids.Eggs, undefined],
+    [undefined, true],
+    [undefined, undefined],
+  ]);
+  const user = JSON.stringify(
+    model.doGenerateCalls[0]!.prompt.filter((m) => m.role === 'user'),
+  );
+  expect(user).toContain(
+    '<fridge>[{\\"i\\":0,\\"name\\":\\"Flour\\",\\"qty\\":1000,\\"unit\\":\\"g\\"},{\\"i\\":1,\\"name\\":\\"Eggs\\",\\"qty\\":6,\\"unit\\":\\"g\\"}]</fridge>',
+  );
+});
+
 it('sends diet, history and wish only in the user message; a wish never changes system', async () => {
   const model = mockModel({ ideas: [chicken] }, { ideas: [chicken] });
   const t = await setup(model);
