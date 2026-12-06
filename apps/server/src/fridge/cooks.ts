@@ -80,9 +80,9 @@ export function cookRoutes({ db }: AppDeps) {
             'INSERT INTO cook_writeoffs (cook_id, fridge_item_id, qty) VALUES (?, ?, ?)',
           ).run(cookId, w.fridgeItemId, off);
           const ingredient =
-            w.ingredientId === undefined
+            w.ingredientIndex === undefined
               ? undefined
-              : ingredients[w.ingredientId];
+              : ingredients[w.ingredientIndex];
           if (ingredient !== undefined) {
             db.prepare(
               'UPDATE recipe_ingredients SET fridge_item_id = ? WHERE id = ?',

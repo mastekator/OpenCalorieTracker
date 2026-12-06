@@ -1225,8 +1225,8 @@ describe('cooks (ADR-0055)', () => {
       recipeId: recipe.id,
       times: 1,
       writeoffs: [
-        { fridgeItemId: rice.id, qty: 100, ingredientId: 0 },
-        { fridgeItemId: milk.id, qty: 100, ingredientId: 9 },
+        { fridgeItemId: rice.id, qty: 100, ingredientIndex: 0 },
+        { fridgeItemId: milk.id, qty: 100, ingredientIndex: 9 },
       ],
     });
     expect(res.status).toBe(201);

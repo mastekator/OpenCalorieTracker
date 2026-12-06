@@ -181,7 +181,7 @@ export const cookInputSchema = z.object({
          * Index in `recipe.ingredients` (ingredients have no id of their own in the API):
          * the recipe then remembers this item for it. Out of range is ignored.
          */
-        ingredientId: z.number().int().min(0).optional(),
+        ingredientIndex: z.number().int().min(0).optional(),
       }),
     )
     .min(1)
