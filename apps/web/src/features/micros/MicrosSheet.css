@@ -1,3 +1,8 @@
+/* The list is a surface card on the page background, as in the mockup (OCT-786 D/E). */
+.sheet:has(.micros__foot, .micros__big) {
+  background: var(--color-bg);
+}
+
 .micros__note,
 .micros__foot {
   font-size: var(--text-footnote-size);
@@ -81,8 +86,16 @@
   color: var(--color-text);
 }
 
+/* Padding grows the hit area to --tap-min, the equal negative margin keeps the line height. */
 .micros__link {
-  padding: 0;
+  --link-pad: round(
+    up,
+    (var(--tap-min) - var(--text-footnote-size) * var(--text-footnote-lh)) / 2,
+    1px
+  );
+  display: inline-block;
+  padding: var(--link-pad) 0;
+  margin-block: calc(-1 * var(--link-pad));
   border: 0;
   background: none;
   color: var(--color-accent);

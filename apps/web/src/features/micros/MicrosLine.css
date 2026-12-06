@@ -12,6 +12,8 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
+  /* Same size as the week row next to it (.remaining__week). */
+  font-size: var(--text-subhead-size);
   text-align: start;
   cursor: pointer;
 }
