@@ -85,7 +85,7 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
     forgetIdeas();
     navigate('/', { replace: true });
   };
-  const toDraft = (draft: Row[]) => {
+  const toDraft = (draft: Row[], idea?: string) => {
     kept = form;
     keep();
     navigate(`${MEAL_NEW_PATH}/edit`, {
@@ -94,6 +94,7 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         draft,
         mealType: form.mealType,
         back: IDEAS_PATH,
+        idea,
       } satisfies MealDraftState,
     });
   };
@@ -124,14 +125,14 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         onMore={more}
         onUpdate={update}
         onLog={(o) => toDraft([rowOf(o)])}
-        onLogIdea={(idea) => toDraft(ideaRows(idea))}
+        onLogIdea={(idea) => toDraft(ideaRows(idea), idea.name)}
         onRecipe={(idea) => {
           kept = form;
           keep();
           navigate(NEW_RECIPE_PATH, {
             state: {
               draft: ideaRecipe(idea),
-              ai: { unsure: [] },
+              idea: true,
             } satisfies RecipeEditorState,
           });
         }}

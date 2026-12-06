@@ -3,6 +3,8 @@ import { fireEvent, fn, within } from 'storybook/test';
 import { RecipeEditor } from './RecipeEditor';
 import { CHEESECAKE, MEALS, PILAF, SALAD } from './fixtures';
 import { recipeFromMeal } from './recipeFromMeal';
+import { ideaRecipe } from '../ideas/draft';
+import { IDEAS } from '../ideas/fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/RecipeEditor',
@@ -165,6 +167,15 @@ export const FromMealDesktopDark: Story = {
   args: fromMealArgs,
   globals: { ...desktop, ...dark },
 };
+/** OCT-783 L: «To recipes» on a meal idea — all its servings, a notice instead of the AI one. */
+const ideaArgs = { draft: ideaRecipe(IDEAS[0]!), idea: true };
+export const FromIdea: Story = { args: ideaArgs };
+export const FromIdeaDark: Story = { args: ideaArgs, globals: dark };
+export const FromIdeaRussian: Story = {
+  args: ideaArgs,
+  globals: { locale: 'ru' },
+};
+export const FromIdeaDesktop: Story = { args: ideaArgs, globals: desktop };
 
 const ofField = async (
   canvas: {

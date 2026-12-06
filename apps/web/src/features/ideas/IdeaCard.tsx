@@ -1,5 +1,6 @@
 import type { IdeaRemaining, MealIdea } from '@oct/shared';
 import type { ReactNode } from 'react';
+import { BookOpen } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import { Button } from '../../ui/Button/Button';
@@ -105,6 +106,7 @@ export function IdeaCard({
           aria-label={t('ideas.to_recipes_label', { name: idea.name })}
           onClick={onRecipe}
         >
+          <BookOpen aria-hidden="true" />
           {t('ideas.to_recipes')}
         </Button>
       </div>

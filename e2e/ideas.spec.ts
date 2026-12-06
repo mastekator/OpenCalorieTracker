@@ -91,6 +91,9 @@ test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (O
     .getByRole('button', { name: `Log: Idea bowl ${browserName}` })
     .click();
   await expect(page.getByText(names[0]!)).toBeVisible();
+  await expect(
+    page.getByText(`A draft from the idea “Idea bowl ${browserName}”`),
+  ).toBeVisible();
   const post = page.waitForResponse(
     (r) => r.url().endsWith('/api/meals') && r.request().method() === 'POST',
   );
