@@ -1,0 +1,30 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{t}from"./react-DlPsW1c0.js";import{i as n,r}from"./i18n-B9nFmsuB.js";import{t as i}from"./jsx-runtime-MKhVqBIO.js";import{n as a,t as o}from"./createLucideIcon-BXqG86fR.js";import{n as s,t as c}from"./camera-CVJG_1KL.js";import{n as l,t as u}from"./Field-CpreUsBM.js";import{n as d,t as f}from"./pencil--phcQLUl.js";import{n as p,t as m}from"./rotate-ccw-clock-Ba7APf2M.js";import{n as h,r as g,t as _}from"./List-CRQsJczB.js";import{n as v,t as y}from"./Sheet-CSnk2fTp.js";var b,x;function S(){return(S=e((()=>{a(),b={name:`refrigerator`,size:24,node:[[`path`,{d:`M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6Z`,key:`fpq118`}],[`path`,{d:`M5 10h14`,key:`elsbfy`}],[`path`,{d:`M15 7v6`,key:`1nx30x`}]]},b.node,x=o(b)})))()}function C({search:e,onPick:t,onManual:r,photo:i,onClose:a,fridge:o,onPickFridge:s}){let{t:l,num:d,locale:p}=n(),[g,v]=(0,w.useState)(``),[b,S]=(0,w.useState)([]),C=g.trim();(0,w.useEffect)(()=>{let t=!0;return C?e(C).then(e=>t&&S(e),()=>{}):S([]),()=>{t=!1}},[C,e]);let E=C.toLocaleLowerCase(p),D=(o??[]).filter(e=>!e.deletedAt&&e.qty>0&&e.name.toLocaleLowerCase(p).includes(E));return(0,T.jsx)(y,{open:!0,onClose:a,title:l(`editor.ingredient`),children:(0,T.jsxs)(`div`,{className:`ingredient-picker`,children:[(0,T.jsx)(u,{label:l(`editor.search`),type:`search`,autoComplete:`off`,maxLength:80,autoFocus:!0,value:g,onChange:e=>v(e.target.value)}),s&&D.length>0&&(0,T.jsx)(_,{title:(0,T.jsxs)(`span`,{className:`ingredient-picker__group`,children:[(0,T.jsx)(x,{"aria-hidden":`true`}),l(`editor.from_fridge`)]}),children:D.map(e=>{let t=`${d(e.qty)}\u00a0${l(`fridge.unit.${e.unit}`)}`;return(0,T.jsx)(h,{description:e.per100?l(`editor.fridge_sub`,{have:t,k:d(e.per100.kcal)}):l(`editor.fridge_sub_none`,{have:t}),onClick:()=>s(e),children:e.name},e.id)})}),b.length>0&&(0,T.jsx)(_,{title:(0,T.jsxs)(`span`,{className:`ingredient-picker__group`,children:[(0,T.jsx)(m,{"aria-hidden":`true`}),l(`editor.from_history`)]}),children:b.map(e=>(0,T.jsx)(h,{description:l(`editor.history_sub`,{k:d(e.kcal/e.grams*100),date:new Date(e.eatenAt).toLocaleDateString(p,{day:`numeric`,month:`short`})}),onClick:()=>t(e),children:e.name},e.name))}),(0,T.jsxs)(_,{footer:l(`editor.picker_note`),children:[i&&(0,T.jsx)(h,{accent:i.online,disabled:!i.online,icon:(0,T.jsx)(c,{}),description:l(i.online?`editor.photo_row_sub`:`editor.photo_offline`),onClick:()=>i.online&&i.onPick(),children:l(`editor.photo_row`)}),(0,T.jsx)(h,{accent:!0,icon:(0,T.jsx)(f,{}),onClick:()=>r(C),children:C?l(`editor.enter_manually`,{q:C}):l(`recipes.manual`)})]})]})})}var w,T;function E(){return(E=e((()=>{w=t(),s(),p(),d(),S(),r(),l(),g(),v(),T=i(),C.__docgenInfo={description:`«+ Ingredient» (OCT-160 2.5): what is at home, the history, or by hand. The
+editor mounts it while open.`,methods:[],displayName:`IngredientPickerSheet`,props:{search:{required:!0,tsType:{name:`signature`,type:`function`,raw:`(query: string) => Promise<HistoryDish[]>`,signature:{arguments:[{type:{name:`string`},name:`query`}],return:{name:`Promise`,elements:[{name:`Array`,elements:[{name:`intersection`,raw:`Nutrients & {
+  name: string;
+  grams: number;
+  unit?: DishUnit;
+  eatenAt: string;
+  /** Logged from the food database (ADR-0042 §5). */
+  foodId?: string;
+}`,elements:[{name:`Nutrients`},{name:`signature`,type:`object`,raw:`{
+  name: string;
+  grams: number;
+  unit?: DishUnit;
+  eatenAt: string;
+  /** Logged from the food database (ADR-0042 §5). */
+  foodId?: string;
+}`,signature:{properties:[{key:`name`,value:{name:`string`,required:!0}},{key:`grams`,value:{name:`number`,required:!0}},{key:`unit`,value:{name:`DishUnit`,required:!1}},{key:`eatenAt`,value:{name:`string`,required:!0}},{key:`foodId`,value:{name:`string`,required:!1},description:`Logged from the food database (ADR-0042 §5).`}]}}]}],raw:`HistoryDish[]`}],raw:`Promise<HistoryDish[]>`}}},description:`Dishes from the diary matching the query (findHistoryDishes).`},onPick:{required:!0,tsType:{name:`signature`,type:`function`,raw:`(dish: HistoryDish) => void`,signature:{arguments:[{type:{name:`intersection`,raw:`Nutrients & {
+  name: string;
+  grams: number;
+  unit?: DishUnit;
+  eatenAt: string;
+  /** Logged from the food database (ADR-0042 §5). */
+  foodId?: string;
+}`,elements:[{name:`Nutrients`},{name:`signature`,type:`object`,raw:`{
+  name: string;
+  grams: number;
+  unit?: DishUnit;
+  eatenAt: string;
+  /** Logged from the food database (ADR-0042 §5). */
+  foodId?: string;
+}`,signature:{properties:[{key:`name`,value:{name:`string`,required:!0}},{key:`grams`,value:{name:`number`,required:!0}},{key:`unit`,value:{name:`DishUnit`,required:!1}},{key:`eatenAt`,value:{name:`string`,required:!0}},{key:`foodId`,value:{name:`string`,required:!1},description:`Logged from the food database (ADR-0042 §5).`}]}}]},name:`dish`}],return:{name:`void`}}},description:``},onManual:{required:!0,tsType:{name:`signature`,type:`function`,raw:`(query: string) => void`,signature:{arguments:[{type:{name:`string`},name:`query`}],return:{name:`void`}}},description:`«Enter “…” manually»: the typed text becomes the name.`},photo:{required:!1,tsType:{name:`signature`,type:`object`,raw:`{ online: boolean; onPick: () => void }`,signature:{properties:[{key:`online`,value:{name:`boolean`,required:!0}},{key:`onPick`,value:{name:`signature`,type:`function`,raw:`() => void`,signature:{arguments:[],return:{name:`void`}},required:!0}}]}},description:`«Photograph the ingredients» (ADR-0040 §6); none: no AI recognition, no row. Offline: greyed out.`},onClose:{required:!0,tsType:{name:`signature`,type:`function`,raw:`() => void`,signature:{arguments:[],return:{name:`void`}}},description:``},fridge:{required:!1,tsType:{name:`unknown`},description:`What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group.`},onPickFridge:{required:!1,tsType:{name:`signature`,type:`function`,raw:`(item: FridgeItem) => void`,signature:{arguments:[{type:{name:`FridgeItem`},name:`item`}],return:{name:`void`}}},description:``}}}})))()}export{S as i,E as n,x as r,C as t};
