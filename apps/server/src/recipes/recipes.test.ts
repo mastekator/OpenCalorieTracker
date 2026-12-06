@@ -276,6 +276,32 @@ describe('recipes', () => {
     ).toEqual({ amount_mode: 'weight', amount_value: rice!.grams });
   });
 
+  it("saves, reads and syncs an ingredient's micros, an empty object as none (ADR-0053 §3)", async () => {
+    const [rice] = input().ingredients;
+    const t = await setup();
+    const micros = { fiberG: 1.5, ironMg: 0.8 };
+    const created = await t.call(
+      'POST',
+      '/recipes',
+      input({
+        ingredients: [{ ...rice!, micros }, { ...rice!, micros: {} }, rice!],
+      }),
+    );
+    expect(created.status).toBe(201);
+    const got = (r: unknown) => (r as Recipe).ingredients.map((i) => i.micros);
+    expect(got(created.body)).toEqual([micros, undefined, undefined]);
+    const sync = await t.call('GET', '/sync?since=0');
+    expect(got((sync.body as { recipes: Recipe[] }).recipes[0])).toEqual([
+      micros,
+      undefined,
+      undefined,
+    ]);
+    const bad = input({
+      ingredients: [{ ...rice!, micros: { fiberG: -1 } }],
+    });
+    expect((await t.call('POST', '/recipes', bad)).status).toBe(400);
+  });
+
   it('saves, reads and syncs a barcode ingredient (ADR-0040 §2)', async () => {
     const t = await setup();
     const [rice, salt] = input().ingredients;
@@ -763,10 +789,24 @@ describe('portions logged from a recipe (ADR-0023 §5)', () => {
   it('keeps a logged dish as is after the recipe is edited or deleted (AC-4.4)', async () => {
     const t = await setup();
     const { id } = (await t.call('POST', '/recipes', input())).body as Recipe;
-    const saved = (await t.call('POST', '/meals', meal([portion(id)])))
-      .body as Meal;
+    const saved = (
+      await t.call(
+        'POST',
+        '/meals',
+        meal([{ ...portion(id), micros: { fiberG: 6 } }]),
+      )
+    ).body as Meal;
+    expect(saved.items[0]!.micros).toEqual({ fiberG: 6 });
 
-    await t.put(id, input({ name: 'Суп', cookedG: 900 }));
+    const [rice] = input().ingredients;
+    await t.put(
+      id,
+      input({
+        name: 'Суп',
+        cookedG: 900,
+        ingredients: [{ ...rice!, micros: { fiberG: 1 } }],
+      }),
+    );
     const edited = (await t.call('GET', `/meals/${saved.id}`)).body as Meal;
     expect(edited).toEqual(saved);
 

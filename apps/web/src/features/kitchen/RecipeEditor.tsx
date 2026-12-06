@@ -374,7 +374,7 @@ export function RecipeEditor({
     note: note.trim() || null,
     photoId,
     ingredients: (byIngredients ? items : []).map(
-      ({ row, grams, kcal, proteinG, fatG, carbsG }) => ({
+      ({ row, grams, kcal, proteinG, fatG, carbsG, micros }) => ({
         name: row.name,
         grams,
         ...unitOf(row.base.unit),
@@ -382,6 +382,7 @@ export function RecipeEditor({
         proteinG: round1(proteinG),
         fatG: round1(fatG),
         carbsG: round1(carbsG),
+        ...(micros && { micros }),
         source: row.source,
         ...(row.source === 'food' &&
           row.base.foodId && { foodId: row.base.foodId }),
