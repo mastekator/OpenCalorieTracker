@@ -24,6 +24,7 @@ import { localToday } from '../diary/day';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { supp } from '../supplements/fixtures';
+import { FRIDGE, PILAF, SALAD } from '../kitchen/fixtures';
 import { ProfileScreen } from './ProfileScreen';
 
 const USER = { id: 7, units: 'metric' } as MeResponse;
@@ -552,7 +553,10 @@ describe('Water goal in the profile (OCT-147 4.1–4.2)', () => {
 });
 
 describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
-  async function open(supplementsEnabled: boolean) {
+  async function open(
+    supplementsEnabled: boolean,
+    seed?: (db: Awaited<ReturnType<typeof openUserDb>>) => Promise<unknown>,
+  ) {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal(
       'fetch',
@@ -574,6 +578,7 @@ describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
       supp(5, 'Iron'),
     ])
       await db.put('supplements', s);
+    await seed?.(db);
     db.close();
     render(
       <I18nProvider>
@@ -603,6 +608,17 @@ describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
     expect(row.textContent).toContain('Vitamin D3, Omega-3, Magnesium');
     expect(row.textContent).not.toContain('Zinc');
     expect(row.querySelector('.list-row__value')?.textContent).toBe('4');
+  });
+
+  it('the «Kitchen» row counts recipes and what is at home (OCT-830)', async () => {
+    await open(true, async (db) => {
+      for (const r of [PILAF, SALAD]) await db.put('recipes', r);
+      for (const i of FRIDGE) await db.put('fridgeItems', i);
+    });
+    const row = screen.getByText('Kitchen').closest('a')!;
+    await vi.waitFor(() =>
+      expect(row.textContent).toContain('2 recipes · 9 items'),
+    );
   });
 
   it('is hidden with the module off', async () => {

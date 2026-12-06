@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Camera, History, Pencil } from 'lucide-react';
+import type { FridgeItem } from '@oct/shared';
+import { Camera, History, Pencil, Refrigerator } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
 import { Field } from '../Field/Field';
@@ -16,11 +17,14 @@ type Props = {
   /** «Photograph the ingredients» (ADR-0040 §6); none: no AI recognition, no row. Offline: greyed out. */
   photo?: { online: boolean; onPick: () => void };
   onClose: () => void;
+  /** What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group. */
+  fridge?: readonly FridgeItem[];
+  onPickFridge?: (item: FridgeItem) => void;
 };
 
 /**
- * «+ Ingredient» (OCT-160 2.5): search the history, or enter by hand. Wave 1: no
- * «From fridge» group. The editor mounts it while open.
+ * «+ Ingredient» (OCT-160 2.5): what is at home, the history, or by hand. The
+ * editor mounts it while open.
  */
 export function IngredientPickerSheet({
   search,
@@ -28,6 +32,8 @@ export function IngredientPickerSheet({
   onManual,
   photo,
   onClose,
+  fridge,
+  onPickFridge,
 }: Props) {
   const { t, num, locale } = useT();
   const [query, setQuery] = useState('');
@@ -45,6 +51,13 @@ export function IngredientPickerSheet({
       live = false;
     };
   }, [q, search]);
+  const key = q.toLocaleLowerCase(locale);
+  const home = (fridge ?? []).filter(
+    (i) =>
+      !i.deletedAt &&
+      i.qty > 0 &&
+      i.name.toLocaleLowerCase(locale).includes(key),
+  );
 
   return (
     <Sheet open onClose={onClose} title={t('editor.ingredient')}>
@@ -58,6 +71,33 @@ export function IngredientPickerSheet({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {onPickFridge && home.length > 0 && (
+          <List
+            title={
+              <span className="ingredient-picker__group">
+                <Refrigerator aria-hidden="true" />
+                {t('editor.from_fridge')}
+              </span>
+            }
+          >
+            {home.map((i) => {
+              const have = `${num(i.qty)}\u00a0${t(`fridge.unit.${i.unit}`)}`;
+              return (
+                <ListRow
+                  key={i.id}
+                  description={
+                    i.per100
+                      ? t('editor.fridge_sub', { have, k: num(i.per100.kcal) })
+                      : t('editor.fridge_sub_none', { have })
+                  }
+                  onClick={() => onPickFridge(i)}
+                >
+                  {i.name}
+                </ListRow>
+              );
+            })}
+          </List>
+        )}
         {found.length > 0 && (
           <List
             title={

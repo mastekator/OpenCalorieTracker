@@ -259,3 +259,14 @@ export const FRIDGE: FridgeItem[] = [
   fridgeItem(10, 'Butter', 0, 'g', 748),
   fridgeItem(11, 'Sour cream', 0, 'g', 206),
 ];
+
+/** «Can cook» (OCT-791 N): the pilaf is all at home, the salads lack only feta. */
+export const FRIDGE_COOK: FridgeItem[] = [
+  ...FRIDGE,
+  fridgeItem(12, 'Long-grain rice', 1000, 'g', 344),
+  fridgeItem(13, 'Pork shoulder', 800, 'g', 260),
+  fridgeItem(14, 'Onion', 500, 'g', 41),
+  fridgeItem(15, 'Sunflower oil', 900, 'ml', 899),
+  fridgeItem(16, 'Cucumbers', 600, 'g', 15),
+  fridgeItem(17, 'Olive oil', 500, 'ml', 884),
+];

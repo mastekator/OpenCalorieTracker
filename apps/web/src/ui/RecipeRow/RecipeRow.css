@@ -17,3 +17,18 @@
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+.recipe-row__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-warning);
+}
+
+.recipe-row__note svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: calc(var(--text-footnote-lh) * 1em);
+}

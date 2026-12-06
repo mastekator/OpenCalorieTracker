@@ -1,7 +1,15 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { History, Pencil, Plus, Sparkle } from 'lucide-react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  CircleCheck,
+  History,
+  Pencil,
+  Plus,
+  Sparkle,
+  TriangleAlert,
+} from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
+  canCook,
   addDays,
   type FridgeItem,
   type FridgeItemInput,
@@ -28,6 +36,7 @@ import {
 import { deleteMeal } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
+import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { IngredientPickerSheet } from '../../ui/IngredientPickerSheet/IngredientPickerSheet';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { List, ListRow } from '../../ui/List/List';
@@ -127,9 +136,14 @@ export type FridgeData = {
 };
 
 type Tab = 'recipes' | 'fridge';
+type Filter = 'all' | 'can';
+type Saved = { kitchenTab?: Tab; kitchenFilter?: Filter } | null;
 // Kept in the history entry, so «Back» from a recipe returns to the same tab (no URL param).
-const savedTab = (): Tab =>
-  (history.state as { kitchenTab?: Tab } | null)?.kitchenTab ?? 'recipes';
+const savedTab = (): Tab => (history.state as Saved)?.kitchenTab ?? 'recipes';
+const savedFilter = (): Filter =>
+  (history.state as Saved)?.kitchenFilter ?? 'all';
+const remember = (patch: Saved) =>
+  history.replaceState({ ...(history.state as object | null), ...patch }, '');
 
 /**
  * The recipe list (OCT-160 1.2, 1.4), recently logged first, and the fridge (OCT-791 A–D).
@@ -170,11 +184,17 @@ export function KitchenView({
   const onFridge = tab === 'fridge' && fridge;
   const changeTab = (next: Tab) => {
     setTab(next);
-    history.replaceState(
-      { ...(history.state as object | null), kitchenTab: next },
-      '',
-    );
+    remember({ kitchenTab: next });
   };
+  const [filter, setFilter] = useState(savedFilter);
+  const filterId = useId();
+  const home = fridge?.items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [];
+  // «Can cook» only with something at home (ADR-0055 §4); ready dishes canCook skips.
+  const found =
+    recipes?.length && home.length ? canCook(recipes, home) : undefined;
+  const canCount = found ? found.all.length + found.almost.length : 0;
+  // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
+  const cook = canCount ? found : undefined;
   const addItem = () => setPicker(true);
   const fromMeal = () => {
     setAdd(false);
@@ -273,16 +293,97 @@ export function KitchenView({
                 {t('recipes.empty.body')}
               </ScreenState>
             )}
-            {!!recipes?.length && (
-              <List
-                // Under «Cooked» the recipes need their own heading (OCT-629 §2).
-                title={ready ? t('recipes.title') : undefined}
-                footer={t('recipes.sort_note')}
-              >
-                {recipes.map((r) => (
-                  <RecipeRow key={r.id} recipe={r} href={`/kitchen/${r.id}`} />
-                ))}
-              </List>
+            {cook && (
+              <>
+                <span id={filterId} hidden>
+                  {t('kitchen.filter.label')}
+                </span>
+                <ChoiceChips
+                  labelledBy={filterId}
+                  options={[
+                    {
+                      value: 'all' as Filter,
+                      label: t('kitchen.filter.all', { n: recipes!.length }),
+                    },
+                    {
+                      value: 'can' as Filter,
+                      label: t('kitchen.filter.can', { n: canCount }),
+                    },
+                  ]}
+                  value={filter}
+                  onChange={(next) => {
+                    setFilter(next);
+                    remember({ kitchenFilter: next });
+                  }}
+                />
+              </>
+            )}
+            {cook && filter === 'can' ? (
+              <>
+                {!!cook.all.length && (
+                  <List
+                    title={
+                      <span className="kitchen__cook-title">
+                        <CircleCheck
+                          className="kitchen__ok"
+                          aria-hidden="true"
+                        />
+                        {t('kitchen.all_home')}
+                      </span>
+                    }
+                    footer={!cook.almost.length && t('kitchen.cook_note')}
+                  >
+                    {cook.all.map((r) => (
+                      <RecipeRow
+                        key={r.id}
+                        recipe={r}
+                        href={`/kitchen/${r.id}`}
+                      />
+                    ))}
+                  </List>
+                )}
+                {!!cook.almost.length && (
+                  <List
+                    title={
+                      <span className="kitchen__cook-title">
+                        <TriangleAlert
+                          className="kitchen__warn"
+                          aria-hidden="true"
+                        />
+                        {t('kitchen.almost')}
+                      </span>
+                    }
+                    footer={t('kitchen.cook_note')}
+                  >
+                    {cook.almost.map(({ recipe: r, missing }) => (
+                      <RecipeRow
+                        key={r.id}
+                        recipe={r}
+                        href={`/kitchen/${r.id}`}
+                        note={t('kitchen.missing', {
+                          list: missing.map((i) => i.name).join(', '),
+                        })}
+                      />
+                    ))}
+                  </List>
+                )}
+              </>
+            ) : (
+              !!recipes?.length && (
+                <List
+                  // Under «Cooked» the recipes need their own heading (OCT-629 §2).
+                  title={ready ? t('recipes.title') : undefined}
+                  footer={t('recipes.sort_note')}
+                >
+                  {recipes.map((r) => (
+                    <RecipeRow
+                      key={r.id}
+                      recipe={r}
+                      href={`/kitchen/${r.id}`}
+                    />
+                  ))}
+                </List>
+              )
             )}
           </>
         )}
