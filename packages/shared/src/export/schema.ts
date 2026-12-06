@@ -7,6 +7,7 @@ import {
   mealTypeSchema,
 } from '../meals.js';
 import { illustrationIdSchema } from '../illustrations/dictionary.js';
+import { microsSchema } from '../micros/micros.js';
 import {
   builtinDrinkKeySchema,
   drinkInputSchema,
@@ -48,6 +49,8 @@ export const octExportDishSchema = z
     illustration: illustrationIdSchema.optional(),
     /** Food database product of a `food` dish, kept by an import (ADR-0042 §5). */
     foodId: foodIdSchema.optional().catch(undefined),
+    /** Fiber and micronutrients of the dish (ADR-0053 §2); a broken snapshot is dropped. */
+    micros: microsSchema.optional().catch(undefined),
   })
   .refine((d) =>
     d.source === 'quick'

@@ -78,6 +78,15 @@ it('itemOf sends foodId only on a food dish (ADR-0042 §5)', () => {
   expect('foodId' in dishOf({ ...row, source: 'manual' })).toBe(false);
 });
 
+it('itemOf sends micros scaled to the shown grams (ADR-0053 §2)', () => {
+  const row = toRow(
+    { ...dish('Apple', 100, 52), micros: { fiberG: 2 } },
+    'food',
+  );
+  expect(dishOf({ ...row, shown: 150 }).micros).toEqual({ fiberG: 3 });
+  expect('micros' in dishOf(bread())).toBe(false);
+});
+
 it('toRows keeps the source and code of a glued package, itemOf sends them', () => {
   const [found, ai] = toRows([
     {

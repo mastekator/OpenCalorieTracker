@@ -42,6 +42,7 @@ describe('PATCH /api/account/settings', () => {
       timeZone: null,
       waterEnabled: false,
       supplementsEnabled: false,
+      microsEnabled: false,
       hiddenDrinks: [],
       favoriteDrinks: [],
       streaksEnabled: null,
@@ -65,6 +66,7 @@ describe('PATCH /api/account/settings', () => {
       timeZone: null,
       waterEnabled: false,
       supplementsEnabled: false,
+      microsEnabled: false,
       hiddenDrinks: [],
       favoriteDrinks: [],
       streaksEnabled: null,
@@ -81,12 +83,14 @@ describe('PATCH /api/account/settings', () => {
         await patch({
           waterEnabled: true,
           supplementsEnabled: true,
+          microsEnabled: true,
           hiddenDrinks: ['soda', 'kefir', 'soda'],
         })
       ).json(),
     ).toMatchObject({
       waterEnabled: true,
       supplementsEnabled: true,
+      microsEnabled: true,
       hiddenDrinks: ['soda', 'kefir'],
     });
     expect((await patch({ hiddenDrinks: ['water'] })).status).toBe(400);

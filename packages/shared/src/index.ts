@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { authMethodSchema } from './auth.js';
 
 /** Raised only on a breaking API change; older web clients then get 409 client_outdated (ADR-0012). */
-export const API_VERSION = 11;
+export const API_VERSION = 12;
 
 /** Stable error codes in `{ error: { code } }` bodies; clients translate them (ADR-0001). */
 export type ErrorCode =

@@ -36,6 +36,7 @@ export const inputItem = (i: MealItem): MealItemInput =>
         ...(i.source === 'recipe' &&
           i.readyDishId && { readyDishId: i.readyDishId }),
         ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
+        ...(i.micros && { micros: i.micros }),
         ...(i.barcode && { barcode: i.barcode }),
         ...(i.illustrationManual &&
           i.illustration !== 'quick' && { illustration: i.illustration }),

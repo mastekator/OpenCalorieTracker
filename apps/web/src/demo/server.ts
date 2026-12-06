@@ -277,6 +277,7 @@ function view(m: Stored, choices: Kv['choices']): Meal {
       confidence: d?.confidence ?? null,
       aiGrams: d?.aiGrams ?? null,
       mayContain: d?.mayContain ?? null,
+      micros: d?.micros ?? null,
       recipeId: d?.recipeId ?? null,
       barcode: d?.barcode ?? null,
       foodId: d?.foodId ?? null,

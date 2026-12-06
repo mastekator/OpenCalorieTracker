@@ -11,9 +11,11 @@ import {
   normalizeGtin,
   per100,
   round1,
+  scaleMicros,
   type Amount,
   type DishUnit,
   type FoodHit,
+  type Micros,
   type Nutrients,
   type Product,
   type Recipe,
@@ -191,6 +193,8 @@ export function ManualDishSheet({
   );
   // Typed kcal or macros make it the user's own numbers: the link goes (OCT-601).
   const [foodId, setFoodId] = useState<string | null>(null);
+  // Per 100 of a dish picked from «Earlier»; dropped with the link when numbers are typed.
+  const [micros100, setMicros100] = useState<Micros>();
   const [autoFind, setAutoFind] = useState(false);
   // After the sheet's own focus on its title: the search opens with the keyboard (OCT-587 1.1).
   useEffect(() => {
@@ -280,8 +284,10 @@ export function ManualDishSheet({
       MISMATCH;
 
   const set = (k: Fields) => (e: { target: { value: string } }) => {
-    if (k === 'kcal' || k === 'proteinG' || k === 'fatG' || k === 'carbsG')
+    if (k === 'kcal' || k === 'proteinG' || k === 'fatG' || k === 'carbsG') {
       setFoodId(null);
+      setMicros100(undefined);
+    }
     setText((s) => ({ ...s, [k]: e.target.value }));
   };
   const blur = (k: Fields) => () => {
@@ -311,6 +317,10 @@ export function ManualDishSheet({
       // Not a product of the user's: no `product`, so it stays out of «my products».
       ...(prod && merged && { amount, pack, product: merged }),
       ...(foodId && (!merged || food) && { foodId }),
+      ...(!merged &&
+        micros100 && {
+          micros: scaleMicros(micros100, (v) => (v * grams) / 100),
+        }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),
       fatG: round1(totals.fatG),
@@ -368,9 +378,11 @@ export function ManualDishSheet({
     unit: DishUnit,
     grams: number,
     food: string | null,
+    m100?: Micros,
   ) => {
     flushSync(() => {
       setSearching(false);
+      setMicros100(m100);
       setChosen(unit);
       setBasis('per100');
       setFoodId(food);
@@ -435,6 +447,7 @@ export function ManualDishSheet({
       d.unit ?? 'g',
       d.grams,
       d.foodId ?? null,
+      scaleMicros(d.micros, (v) => (v * 100) / d.grams),
     );
   const pickProduct = (p: Product) => {
     setSearching(false);

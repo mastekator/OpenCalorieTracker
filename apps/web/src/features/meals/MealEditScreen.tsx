@@ -267,6 +267,7 @@ const savedRow = (item: Meal['items'][number]): Row =>
             confidence: item.confidence ?? undefined,
             ...(item.aiGrams != null && { aiGrams: item.aiGrams }),
             ...(item.mayContain && { mayContain: item.mayContain }),
+            ...(item.micros && { micros: item.micros }),
             ...(item.illustrationManual &&
               item.illustration !== 'quick' && {
                 illustration: item.illustration,
