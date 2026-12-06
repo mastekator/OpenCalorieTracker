@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
 } from '@testing-library/react';
 import type { MeResponse, Supplement } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
+import { emitChange } from '../../data/changes';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -19,17 +21,14 @@ const USER = { id: 7 } as MeResponse;
 const ZINC = supp(99, 'Zinc', { stoppedOn: '2026-11-20' });
 
 /**
- * Sync brings nothing (or never settles with `hangSync`); a PATCH answers `reply` or takes
- * the supplement again; PUT order answers `ordered`.
+ * Sync brings nothing; a PATCH answers `reply` or takes the supplement again; PUT order
+ * answers `ordered`.
  */
 function serve(
   reply?: Response,
   ordered = new Response(null, { status: 204 }),
-  hangSync = false,
 ) {
   const fetch = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path.startsWith('/api/sync') && hangSync)
-      return new Promise<never>(() => {});
     if (path.startsWith('/api/sync'))
       return Response.json({
         rev: 1,
@@ -155,8 +154,7 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
       .map(([, init]) => JSON.parse(init!.body as string));
 
   it('dragging ⠿ reorders the rows and sends PUT order once', async () => {
-    // A pull landing mid-drag re-reads the list and drops the dragged order (OCT-768).
-    const fetch = serve(undefined, undefined, true);
+    const fetch = serve();
     await renderList(active(3));
     // Rows 50px tall from the top: S1 0–50, S2 50–100, S3 100–150.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
@@ -177,8 +175,32 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     vi.restoreAllMocks();
   });
 
+  it('a local write mid-drag keeps the dragged order (OCT-838)', async () => {
+    const fetch = serve();
+    await renderList(active(3));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const n = Number(/S(\d)/.exec(this.textContent ?? '')?.[1] ?? 9);
+        return { top: (n - 1) * 50, height: 50 } as DOMRect;
+      },
+    );
+    const grip = screen.getByRole('button', { name: 'Move S1' });
+    fireEvent.pointerDown(grip, { button: 0, clientY: 25 });
+    fireEvent.pointerMove(window, { clientY: 140 });
+    // Any write re-reads the list as a new array with the same rows.
+    const db = await openUserDb(USER.id);
+    await db.put('supplements', supp(2, 'S2'));
+    db.close();
+    await act(async () => emitChange());
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(names()).toEqual(['Move S2', 'Move S3', 'Move S1']);
+    fireEvent.pointerUp(window);
+    await waitFor(() => expect(orderSent(fetch)).toEqual([{ ids: [2, 3, 1] }]));
+    vi.restoreAllMocks();
+  });
+
   it('released off ⠿ (no click): the next Enter on ⠿ opens the menu', async () => {
-    const fetch = serve(undefined, undefined, true);
+    const fetch = serve();
     await renderList(active(3));
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: Element) {
