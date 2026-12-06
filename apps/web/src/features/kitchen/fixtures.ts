@@ -1,5 +1,11 @@
 import type { ReadyLeft } from '../../data/DataContext';
-import type { Meal, MealType, ReadyDish, Recipe } from '@oct/shared';
+import type {
+  FridgeItem,
+  Meal,
+  MealType,
+  ReadyDish,
+  Recipe,
+} from '@oct/shared';
 
 const ing = (name: string, grams: number, kcal: number, p = 0, f = 0, c = 0) =>
   ({
@@ -217,4 +223,39 @@ export const READY_LEFT: ReadyLeft[] = [
     dish: { ...PILAF_READY, cookedAt: '2026-11-14T08:00:00.000Z' },
     leftG: 1750,
   },
+];
+
+const fridgeItem = (
+  id: number,
+  name: string,
+  qty: number,
+  unit: FridgeItem['unit'],
+  kcal: number | null,
+): FridgeItem => ({
+  id,
+  name,
+  qty,
+  unit,
+  pieceG: unit === 'pcs' ? 55 : null,
+  per100: kcal === null ? null : { kcal, proteinG: 10, fatG: 5, carbsG: 3 },
+  source: kcal === null ? 'manual' : 'food',
+  foodId: null,
+  barcode: null,
+  createdAt: '2026-12-01T08:00:00.000Z',
+  deletedAt: null,
+});
+
+/** The fridge (OCT-791 B): nine at home, two ran out. */
+export const FRIDGE: FridgeItem[] = [
+  fridgeItem(1, 'Chicken breast', 600, 'g', 113),
+  fridgeItem(2, 'Eggs', 6, 'pcs', 157),
+  fridgeItem(3, 'Milk 2.5%', 1000, 'ml', 52),
+  fridgeItem(4, 'Buckwheat', 800, 'g', 313),
+  fridgeItem(5, 'Carrots', 400, 'g', 35),
+  fridgeItem(6, 'Onions', 300, 'g', 41),
+  fridgeItem(7, 'Cottage cheese 5%', 350, 'g', 121),
+  fridgeItem(8, 'Tomatoes', 500, 'g', 20),
+  fridgeItem(9, 'Garlic', 50, 'g', null),
+  fridgeItem(10, 'Butter', 0, 'g', 748),
+  fridgeItem(11, 'Sour cream', 0, 'g', 206),
 ];

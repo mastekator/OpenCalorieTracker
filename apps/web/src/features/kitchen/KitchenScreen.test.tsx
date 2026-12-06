@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { MEALS, RECIPES } from './fixtures';
-import { KitchenView } from './KitchenScreen';
+import { FRIDGE, MEALS, RECIPES } from './fixtures';
+import { KitchenView, type FridgeData } from './KitchenScreen';
 
 afterEach(cleanup);
 
@@ -89,5 +89,69 @@ describe('KitchenView «From a meal» (OCT-160 1.5)', () => {
     expect(
       await screen.findByText('No meals in the last 30 days yet.'),
     ).toBeTruthy();
+  });
+});
+
+describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
+  const show = async (fridge: Partial<FridgeData> = {}) => {
+    const data: FridgeData = {
+      items: FRIDGE,
+      online: true,
+      search: async () => [],
+      onSave: vi.fn().mockResolvedValue(undefined),
+      onDelete: vi.fn().mockResolvedValue(undefined),
+      ...fridge,
+    };
+    await renderLoaded(
+      <I18nProvider>
+        <KitchenView recipes={RECIPES} fridge={data} />
+      </I18nProvider>,
+    );
+    return data;
+  };
+
+  it('the tab switches the list and stays in the history entry', async () => {
+    history.replaceState(null, '', '/kitchen');
+    await show();
+    expect(screen.queryByText('At home · 9')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Fridge' }));
+    expect(screen.getByText('At home · 9')).toBeTruthy();
+    expect((history.state as { kitchenTab: string }).kitchenTab).toBe('fridge');
+    cleanup();
+    await show();
+    expect(screen.getByText('At home · 9')).toBeTruthy();
+    history.replaceState(null, '', '/kitchen');
+  });
+
+  it('«+» on the fridge: picker → «Enter manually» → «Item» → saved', async () => {
+    history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
+    const data = await show({ items: [] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add an item' })[0]!);
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'Kefir' },
+    });
+    fireEvent.click(await screen.findByText('Enter “Kefir” manually'));
+    fireEvent.change(await screen.findByLabelText('How much you have'), {
+      target: { value: '900' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(data.onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Kefir', qty: 900, source: 'manual' }),
+        undefined,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByText('How much you have')).toBeNull(),
+    );
+    history.replaceState(null, '', '/kitchen');
+  });
+
+  it('offline: «+» is disabled on the fridge', async () => {
+    history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
+    await show({ online: false });
+    for (const b of screen.getAllByRole('button', { name: 'Add an item' }))
+      expect((b as HTMLButtonElement).disabled).toBe(true);
+    history.replaceState(null, '', '/kitchen');
   });
 });

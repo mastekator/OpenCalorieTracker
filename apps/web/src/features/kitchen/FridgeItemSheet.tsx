@@ -1,0 +1,254 @@
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { WifiOff } from 'lucide-react';
+import type { FridgeItem, FridgeItemInput, FridgeUnit } from '@oct/shared';
+import type { HistoryDish } from '../../data/DataContext';
+import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
+import { Button } from '../../ui/Button/Button';
+import { Field } from '../../ui/Field/Field';
+import { parseDecimal } from '../../ui/FormList/FormList';
+import { List, ListRow } from '../../ui/List/List';
+import { Segment } from '../../ui/Segment/Segment';
+import { Sheet } from '../../ui/Sheet/Sheet';
+import './FridgeItemSheet.css';
+
+const UNITS = ['g', 'ml', 'pcs'] as const;
+const NUMBERS = [
+  ['kcal', 'kcal', 900],
+  ['proteinG', 'protein', 100],
+  ['fatG', 'fat', 100],
+  ['carbsG', 'carbs', 100],
+] as const;
+type Num = (typeof NUMBERS)[number][0];
+type Fields = 'name' | 'qty' | 'pieceG' | Num;
+
+/** A new item from the picker: the name and where it came from, maybe per 100 g. */
+export type FridgeDraft = Pick<FridgeItemInput, 'name' | 'source'> &
+  Partial<FridgeItemInput>;
+
+type Props = {
+  /** Set: editing, with «Delete item»; none: a new one from `draft`. */
+  item?: FridgeItem;
+  draft?: FridgeDraft;
+  online: boolean;
+  /** Resolves when saved; a rejection keeps the sheet open with an error. */
+  onSave: (input: FridgeItemInput) => Promise<unknown>;
+  onDelete?: () => void;
+  onClose: () => void;
+};
+
+// The decimal separator follows the interface language; the parser takes both.
+const show = (n: number | null | undefined, locale: string) =>
+  n == null ? '' : locale === 'ru' ? String(n).replace('.', ',') : String(n);
+
+/** «Item» (OCT-791 F, F2): how much is at home, per 100 g folded away. Mounted while open. */
+export function FridgeItemSheet({
+  item,
+  draft,
+  online,
+  onSave,
+  onDelete,
+  onClose,
+}: Props) {
+  const { t, locale, num } = useT();
+  const from = item ?? draft;
+  const [unit, setUnit] = useState<FridgeUnit>(from?.unit ?? 'g');
+  const [text, setText] = useState<Record<Fields, string>>({
+    name: from?.name ?? '',
+    qty: show(item?.qty ?? draft?.qty, locale),
+    pieceG: show(from?.pieceG, locale),
+    kcal: show(from?.per100?.kcal, locale),
+    proteinG: show(from?.per100?.proteinG, locale),
+    fatG: show(from?.per100?.fatG, locale),
+    carbsG: show(from?.per100?.carbsG, locale),
+  });
+  const [open, setOpen] = useState(false);
+  const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
+
+  const errors: Partial<Record<Fields, string>> = {};
+  const name = text.name.trim();
+  if (!name) errors.name = t('fridge.item.name_err');
+  const number = (k: Fields, max: number, positive = false) => {
+    const n = parseDecimal(text[k].trim());
+    if (n === null || !Number.isFinite(n) || n < 0 || (positive && n === 0))
+      errors[k] = t('manual_dish.err.number');
+    else if (n > max) errors[k] = t('fridge.item.err_max', { max: num(max) });
+    else return n;
+  };
+  const qty = number('qty', 100000);
+  const pieceG =
+    unit === 'pcs' && text.pieceG.trim() ? number('pieceG', 5000, true) : null;
+  // Per 100 g: all four or none (ADR-0055 §4); an empty macro next to kcal is 0.
+  const anyPer100 = NUMBERS.some(([k]) => text[k].trim());
+  const per100 = {} as Record<Num, number>;
+  if (anyPer100)
+    for (const [k, , max] of NUMBERS) {
+      if (k !== 'kcal' && !text[k].trim()) per100[k] = 0;
+      else {
+        const n = number(k, max);
+        if (n !== undefined) per100[k] = n;
+      }
+    }
+
+  const field = (k: Fields) => ({
+    ref: (el: HTMLInputElement | null) => {
+      refs.current[k] = el;
+    },
+    value: text[k],
+    onChange: (e: { target: { value: string } }) =>
+      setText((s) => ({ ...s, [k]: e.target.value.replace(/-/g, '') })),
+    onBlur: () => setTouched((s) => ({ ...s, [k]: true })),
+    error: touched[k] ? errors[k] : undefined,
+    autoComplete: 'off',
+    disabled: !online,
+  });
+
+  const save = async () => {
+    const first = (Object.keys(text) as Fields[]).find((k) => errors[k]);
+    if (first) {
+      // Errors render first, so focus reads them via aria-describedby (WCAG 3.3.1).
+      flushSync(() => {
+        setTouched(Object.fromEntries(Object.keys(text).map((k) => [k, true])));
+        if (NUMBERS.some(([k]) => k === first)) setOpen(true);
+      });
+      refs.current[first]?.focus();
+      return;
+    }
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSave({
+        name,
+        qty: qty!,
+        unit,
+        pieceG,
+        per100: anyPer100 ? per100 : null,
+        source: from?.source ?? 'manual',
+        foodId: from?.foodId ?? null,
+        barcode: from?.barcode ?? null,
+      });
+    } catch {
+      setFailed(true);
+      setSaving(false);
+    }
+  };
+
+  const sum =
+    anyPer100 && Object.keys(per100).length === 4
+      ? t('fridge.item.per100_sum', {
+          k: num(Math.round(per100.kcal)),
+          p: num(per100.proteinG),
+          f: num(per100.fatG),
+          c: num(per100.carbsG),
+        })
+      : null;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={t('fridge.item.title')}
+      footer={
+        <Button disabled={!online} loading={saving} onClick={() => void save()}>
+          {t('fridge.item.save')}
+        </Button>
+      }
+    >
+      <div className="fridge-item">
+        {!online && (
+          <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
+            {t('fridge.offline')}
+          </Banner>
+        )}
+        {failed && <Banner tone="danger">{t('fridge.item.error')}</Banner>}
+        <Field
+          {...field('name')}
+          label={t('fridge.item.name')}
+          maxLength={120}
+          hint={
+            sum
+              ? t('fridge.item.source', {
+                  source: t(`fridge.source.${from?.source ?? 'manual'}`),
+                  k: num(Math.round(per100.kcal)),
+                })
+              : t(`fridge.source.${from?.source ?? 'manual'}`)
+          }
+        />
+        <div className="fridge-item__qty">
+          <Field
+            {...field('qty')}
+            label={t('fridge.item.have')}
+            inputMode="decimal"
+            data-autofocus
+          />
+          <Segment
+            label={t('fridge.item.unit')}
+            options={UNITS.map((u) => ({
+              value: u,
+              label: t(`fridge.unit.${u}`),
+            }))}
+            value={unit}
+            onChange={setUnit}
+          />
+        </div>
+        {unit === 'pcs' && (
+          <Field
+            {...field('pieceG')}
+            label={t('fridge.item.piece')}
+            hint={t('fridge.item.piece_note')}
+            inputMode="decimal"
+            suffix={t('unit.g')}
+          />
+        )}
+        <List>
+          <ListRow
+            expanded={open}
+            description={sum ?? t('fridge.item.per100_none')}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {t('fridge.item.nutrition')}
+          </ListRow>
+        </List>
+        {open && (
+          <div className="fridge-item__numbers">
+            {NUMBERS.map(([k, label]) => (
+              <Field
+                key={k}
+                {...field(k)}
+                label={t(`fridge.item.${label}`)}
+                inputMode="decimal"
+                suffix={t(k === 'kcal' ? 'today.kcal' : 'unit.g')}
+              />
+            ))}
+          </div>
+        )}
+        {item && onDelete && (
+          <Button variant="danger-plain" disabled={!online} onClick={onDelete}>
+            {t('fridge.item.delete')}
+          </Button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** An item from a diary dish: per 100 g from its grams, none at 0 g (OCT-828 grooming). */
+export const fromHistory = (d: HistoryDish): FridgeDraft => ({
+  name: d.name,
+  source: 'history',
+  unit: d.unit === 'ml' ? 'ml' : 'g',
+  per100:
+    d.grams > 0
+      ? {
+          kcal: r1((d.kcal * 100) / d.grams),
+          proteinG: r1((d.proteinG * 100) / d.grams),
+          fatG: r1((d.fatG * 100) / d.grams),
+          carbsG: r1((d.carbsG * 100) / d.grams),
+        }
+      : null,
+});

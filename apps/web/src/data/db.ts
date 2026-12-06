@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { DEMO } from '../demo/flag';
 import type {
+  FridgeItem,
   AccountSettings,
   AiStatus,
   ChallengeMonth,
@@ -32,7 +33,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 /** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
 export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
@@ -83,6 +84,8 @@ export interface OctDb extends DBSchema {
   recipes: { key: number; value: Recipe };
   /** Cooked leftovers (ADR-0047); never deleted, a discarded one keeps `discardedAt`. */
   readyDishes: { key: number; value: ReadyDish };
+  /** What is at home (ADR-0055 §4), read-only offline; deleted ones dropped. */
+  fridgeItems: { key: number; value: FridgeItem };
   /** Products found by barcode and the user's own, for the offline lookup (ADR-0034 §7). */
   products: { key: string; value: Product };
   /** Earned awards and the months' challenges (ADR-0032 §4). */
@@ -207,6 +210,10 @@ export function openUserDb(userId: number) {
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
       if (oldVersion < 9) db.createObjectStore('reports');
+      if (oldVersion < 10) {
+        db.createObjectStore('fridgeItems', { keyPath: 'id' });
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {
