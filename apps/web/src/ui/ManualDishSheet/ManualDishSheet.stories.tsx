@@ -21,6 +21,7 @@ function Demo(props: {
   photoNotFound?: 'admin' | 'user';
   amountTitle?: string;
   onQuick?: (name: string) => void;
+  microsEnabled?: boolean;
 }) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
@@ -41,6 +42,7 @@ function Demo(props: {
           photoNotFound={props.photoNotFound}
           amountTitle={props.amountTitle}
           onQuick={props.onQuick}
+          microsEnabled={props.microsEnabled}
           onAdd={(dish) => {
             props.onAdd(dish);
             setOpen(false);
@@ -140,6 +142,26 @@ export const DesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 export const Russian: Story = { globals: { locale: 'ru' } };
+/** Micros module on: the optional «Fiber» field under the macros (OCT-819). */
+const fiber = { ...filled, Fiber: '2,4' };
+export const Fiber: Story = {
+  args: { microsEnabled: true },
+  play: fill(fiber),
+};
+export const FiberDark: Story = {
+  args: { microsEnabled: true },
+  play: fill(fiber),
+  globals: dark,
+};
+export const FiberDesktop: Story = {
+  args: { microsEnabled: true },
+  play: fill(fiber),
+  globals: { viewport: { value: 'desktop' } },
+};
+export const FiberRussian: Story = {
+  args: { microsEnabled: true },
+  globals: { locale: 'ru' },
+};
 /** From the recipe's ingredient search: the typed text is the name. */
 export const Prefilled: Story = {
   args: { name: 'Carrots', title: 'Ingredient, manually' },

@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { useLocation } from 'wouter';
 import { mergePackages } from '@oct/shared';
 import type {
@@ -1117,6 +1118,19 @@ describe('MealEditScreen: same as last time (4.3, OCT-61)', () => {
     });
   });
 
+  it('OCT-819: «Same as last time» brings its micros, scaled with the weight', async () => {
+    const { onSave, save, input } = await withHistory(undefined, {
+      ...last,
+      micros: { fiberG: 4, ironMg: 2 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Same as last time' }));
+    fireEvent.change(input, { target: { value: '100' } });
+    await act(async () => fireEvent.click(save()));
+    expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({
+      micros: { fiberG: 2, ironMg: 1 },
+    });
+  });
+
   it('a drink from history shows and takes its ml (ADR-0038 §4)', async () => {
     const { onSave, save } = await withHistory(undefined, {
       ...last,
@@ -2026,7 +2040,9 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     ],
     more: false,
   }));
-  async function setup() {
+  async function setup(
+    extra: Partial<ComponentProps<typeof MealEditScreen>> = {},
+  ) {
     const onSave = vi.fn(async (input: MealInput) => void input);
     await renderLoaded(
       <I18nProvider>
@@ -2041,6 +2057,7 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
             history={async () => []}
             foods={foods}
             recipes={[PILAF]}
+            {...extra}
           />
         </ToastProvider>
       </I18nProvider>,
@@ -2149,6 +2166,43 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
       confidence: 0.6,
       aiGrams: 200,
     });
+  });
+
+  it('OCT-819: micros in the sheet follow «Find in database» and «Undo»; module off — no block', async () => {
+    const { save } = await setup({
+      dishes: [{ ...oatmeal, fiberG: 3 }],
+      microsEnabled: true,
+    });
+    open('Oatmeal');
+    // An AI dish: fiber is an estimate, no micronutrients.
+    expect(
+      within(sheet()).getByText('How it was counted: recognized from photo'),
+    ).toBeTruthy();
+    expect(within(sheet()).getByText('AI estimate')).toBeTruthy();
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await pickBuckwheat();
+    expect(
+      within(sheet()).getByRole('heading', {
+        name: /^Fiber and micronutrients for 200/,
+      }).textContent,
+    ).toBe('Fiber and micronutrients for 200\u00a0g');
+    expect(
+      within(sheet()).getByText('How it was counted: food database (USDA)'),
+    ).toBeTruthy();
+    expect(within(sheet()).getByText(/^5\.4/).textContent).toBe('5.4\u00a0g');
+    expect(within(sheet()).getAllByText('no data')).toHaveLength(7);
+    done();
+    open('Buckwheat, boiled');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ micros: { fiberG: 3 } });
+  });
+
+  it('OCT-819: module off — no micros block in the dish sheet', async () => {
+    await setup({ dishes: [{ ...oatmeal, fiberG: 3 }] });
+    open('Oatmeal');
+    expect(within(sheet()).queryByText('AI estimate')).toBeNull();
+    expect(within(sheet()).queryByText(/How it was counted/)).toBeNull();
   });
 
   it('a recipe from «Earlier» makes a recipe dish with its recipeId', async () => {

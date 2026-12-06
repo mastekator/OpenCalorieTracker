@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  microsSchema,
   amountGrams,
   amountModes,
   DISH_GRAMS,
@@ -68,6 +69,7 @@ export const previousSchema = z.array(
       proteinG: z.number(),
       fatG: z.number(),
       carbsG: z.number(),
+      micros: microsSchema.optional(),
       illustration: illustrationIdSchema,
     })
     .nullable(),

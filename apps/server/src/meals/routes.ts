@@ -22,7 +22,7 @@ import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 import { rememberer } from '../barcodes/remember.js';
-import { readMeal, type MealRow } from './read.js';
+import { parseMicros, readMeal, type MealRow } from './read.js';
 import { deleteMeals } from './remove.js';
 import { enqueueMealSaved } from '../webhooks/outbox.js';
 
@@ -411,7 +411,7 @@ export function mealRoutes(deps: AppDeps) {
         // Newest first; a daily dish gives ~90 rows, so density is filtered in JS (ADR-0009).
         const candidates = db.prepare(
           `SELECT m.id AS mealId, m.eaten_at AS eatenAt, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
-             i.fat_g AS fatG, i.carbs_g AS carbsG, i.name,
+             i.fat_g AS fatG, i.carbs_g AS carbsG, i.name, i.micros,
              COALESCE(i.illustration, c.illustration) AS illustration
            FROM meal_items i JOIN meals m ON m.id = i.meal_id ${CHOICE_JOIN}
            WHERE m.user_id = ? AND i.name_key = ? AND m.eaten_at >= ? AND i.source <> 'quick'
@@ -425,9 +425,10 @@ export function mealRoutes(deps: AppDeps) {
               c.var.user.id,
               nameKey(name),
               since,
-            ) as (Omit<PreviousDish, 'eatenAt' | 'illustration'> & {
+            ) as (Omit<PreviousDish, 'eatenAt' | 'illustration' | 'micros'> & {
               eatenAt: number;
               name: string;
+              micros: string | null;
               illustration: string | null;
             })[];
             const hit = rows.find(
@@ -436,9 +437,11 @@ export function mealRoutes(deps: AppDeps) {
                 isSimilarDensity((r.kcal / r.grams) * 100, kcalPer100),
             );
             if (!hit) return null;
-            const { name: dishName, ...dish } = hit;
+            const { name: dishName, micros, ...dish } = hit;
+            const parsed = parseMicros(micros);
             return {
               ...dish,
+              ...(parsed && { micros: parsed }),
               eatenAt: new Date(hit.eatenAt).toISOString(),
               illustration: resolveIllustration(hit.illustration, dishName),
             };

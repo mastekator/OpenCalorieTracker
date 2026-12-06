@@ -71,6 +71,52 @@ export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const DesktopDark: Story = {
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
+/** Micros module on: the dish's micros for the current weight (OCT-819). */
+const withMicros = {
+  microsSource: 'food',
+  original: {
+    name: 'Buckwheat, boiled',
+    grams: 150,
+    kcal: 165,
+    proteinG: 6,
+    fatG: 1.5,
+    carbsG: 31.5,
+    micros: { fiberG: 4, potassiumMg: 132, ironMg: 1.2, magnesiumMg: 77 },
+  },
+};
+export const Micros: Story = { args: withMicros };
+export const MicrosDark: Story = {
+  args: withMicros,
+  globals: { theme: 'dark' },
+};
+export const MicrosDesktop: Story = {
+  args: withMicros,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const MicrosRussian: Story = {
+  args: withMicros,
+  globals: { locale: 'ru' },
+};
+/** A photo dish: fiber is an AI estimate. */
+const photoMicros = {
+  microsSource: 'ai',
+  original: {
+    name: 'Cucumber salad',
+    grams: 180,
+    kcal: 90,
+    proteinG: 2,
+    fatG: 7,
+    carbsG: 6,
+    micros: { fiberG: 4 },
+  },
+  grams: 180,
+};
+export const MicrosPhoto: Story = { args: photoMicros };
+export const MicrosPhotoDark: Story = {
+  args: photoMicros,
+  globals: { theme: 'dark' },
+};
+
 export const Russian: Story = {
   args: {
     original: {

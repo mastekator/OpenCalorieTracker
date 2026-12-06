@@ -54,8 +54,10 @@ async function setup({
   lookup,
   off,
   units = 'metric',
+  microsEnabled,
 }: {
   units?: 'metric' | 'us';
+  microsEnabled?: boolean;
   foods?: SearchFoods;
   history?: (q: string) => Promise<HistoryDish[]>;
   lookup?: (code: string) => Promise<BarcodeResult>;
@@ -72,6 +74,7 @@ async function setup({
         history={history}
         lookup={lookup}
         off={off}
+        microsEnabled={microsEnabled}
       />
     </I18nProvider>,
   );
@@ -265,6 +268,39 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     });
     add();
     expect(again.onAdd.mock.calls[0]![0]).not.toHaveProperty('micros');
+  });
+
+  it('OCT-819: typed calories drop the micros but keep the fiber in its field; module off — no field', async () => {
+    const { onAdd, search } = await setup({
+      history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4, ironMg: 2 } }],
+      microsEnabled: true,
+    });
+    search('buck');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+    );
+    // Per 100 g, like the other fields.
+    const fiber = screen.getByLabelText(/^Fiber/) as HTMLInputElement;
+    expect(fiber.value).toBe('2');
+    fireEvent.change(screen.getByLabelText(/^Calories ·/), {
+      target: { value: '120' },
+    });
+    add();
+    expect(onAdd.mock.calls[0]![0].micros).toEqual({ fiberG: 4 });
+    fireEvent.change(fiber, { target: { value: '' } });
+    add();
+    expect(onAdd.mock.calls[1]![0]).not.toHaveProperty('micros');
+    cleanup();
+    const off = await setup({
+      history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4 } }],
+    });
+    off.search('buck');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+    );
+    expect(screen.queryByLabelText(/^Fiber/)).toBeNull();
+    add();
+    expect(off.onAdd.mock.calls[0]![0].micros).toEqual({ fiberG: 4 });
   });
 
   it('a network error reads as offline; a server error gets the general note', async () => {
