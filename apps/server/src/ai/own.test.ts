@@ -580,6 +580,45 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     expect(t.server.doGenerateCalls).toHaveLength(0);
   });
 
+  it('a paused server model without consent does not vouch for its same-provider fallback', async () => {
+    const t = await withOwnKey({ dishes: [egg] });
+    const spare = mockModel({ dishes: [egg] });
+    // A new fallback lifts the pause, so pause after it.
+    const useSpare = async (baseUrl: string) => {
+      await t.ai.applyFallback(
+        {
+          provider: 'openai-compatible',
+          model: 'v2',
+          baseUrl,
+          source: 'admin',
+        },
+        spare,
+      );
+      pausePrimary(t.server, 'quota');
+    };
+    t.db
+      .prepare("DELETE FROM ai_consents WHERE provider_key != 'openai'")
+      .run();
+    await useSpare(CLOUD.AI_BASE_URL);
+    const res = await t.recognize(apiError(429));
+    expect(await res.json()).toMatchObject({
+      error: { details: { aiSource: 'own_key' } },
+    });
+    expect(spare.doGenerateCalls).toHaveLength(0);
+    expect(t.server.doGenerateCalls).toHaveLength(0);
+
+    // A fallback of another provider still serves on its own consent.
+    await useSpare('https://other.example.com/v1');
+    t.db
+      .prepare(
+        "INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT user_id, 'openai-compatible:other.example.com', granted_at FROM ai_consents WHERE provider_key = 'openai'",
+      )
+      .run();
+    expect((await t.recognize(apiError(429))).status).toBe(200);
+    expect(spare.doGenerateCalls).toHaveLength(1);
+    expect(t.server.doGenerateCalls).toHaveLength(0);
+  });
+
   it('PATCH sets the switch only, PUT keeps it unless given', async () => {
     const t = await withOwnKey();
     expect(await (await t.call('GET', '/ai/own')).json()).toMatchObject({
