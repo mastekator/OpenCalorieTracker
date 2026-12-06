@@ -200,6 +200,8 @@ export type MealDraftState = MealEditState & {
   draft?: Row[];
   mealType?: MealType;
   back?: string;
+  /** «Log» on a meal idea: its name for the draft notice (OCT-783 K). */
+  idea?: string;
 };
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
@@ -335,6 +337,8 @@ type Props = {
    * `onPatch` gets only what changed, null when nothing did; `onDelete` deletes it.
    */
   meal?: Meal;
+  /** A draft from a meal idea: a notice with its name above the total (OCT-783 K). */
+  idea?: string;
   /** Who recognized the new meal's photo (ADR-0052 §5): a fallback gets a note under the dishes. */
   answeredBy?: AnsweredBy;
   onPatch?: (patch: Omit<MealPatch, 'editedAt'> | null) => Promise<void>;
@@ -396,6 +400,7 @@ export function MealEditScreen({
   date,
   now = () => new Date(),
   meal,
+  idea,
   answeredBy,
   mealId = meal?.id,
   choices,
@@ -1438,6 +1443,13 @@ export function MealEditScreen({
             )}
           </List>
         </Sheet>
+        {idea && (
+          <div className="meal-edit__error">
+            <Banner tone="accent">
+              {t('ideas.draft_note', { name: idea })}
+            </Banner>
+          </div>
+        )}
         {manual === 'demo' && (
           <div className="meal-edit__error">
             <Banner tone="notice" title={t('demo.own_photo.title')}>
@@ -2457,6 +2469,7 @@ export function MealEditRoute() {
       dishes={state && 'dishes' in state ? state.dishes : []}
       answeredBy={state && 'dishes' in state ? state.answeredBy : undefined}
       draft={state?.draft}
+      idea={state?.idea}
       defaultMealType={state?.mealType}
       codes={codes}
       offSuggest={offSuggest}

@@ -3,6 +3,7 @@ import {
   IDEA_MIN_KCAL,
   IDEA_WISH_MAX,
   type IdeaRemaining,
+  type MealIdea,
   type MealIdeasRequest,
   type MealType,
   type Ranked,
@@ -41,6 +42,10 @@ type Props = {
   onForm: (form: IdeasForm) => void;
   /** «Log» on one of the user's dishes: a meal draft with it. */
   onLog: (own: OwnDish) => void;
+  /** «Log» on an AI idea. */
+  onLogIdea: (idea: MealIdea) => void;
+  /** «To recipes» on an AI idea. */
+  onRecipe: (idea: MealIdea) => void;
   /** The AI ideas block below the user's own dishes. */
   ai: AiIdeas;
   /** The form changed since the ideas came: they dim, the footer offers «Update ideas». */
@@ -59,6 +64,8 @@ export function IdeasSheet({
   form,
   onForm,
   onLog,
+  onLogIdea,
+  onRecipe,
   ai,
   stale,
   onRetry,
@@ -105,6 +112,8 @@ export function IdeasSheet({
                 idea={idea}
                 kcalOnly={kcalOnly}
                 dim={stale}
+                onLog={() => onLogIdea(idea)}
+                onRecipe={() => onRecipe(idea)}
               />
             ))}
           </div>

@@ -20,6 +20,8 @@ const show = (props: Partial<ComponentProps<typeof IdeasSheet>> = {}) => {
         form={FORM}
         onForm={() => {}}
         onLog={onLog}
+        onLogIdea={() => {}}
+        onRecipe={() => {}}
         ai={{ state: 'idle' }}
         stale={false}
         onRetry={() => {}}
@@ -45,6 +47,21 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       screen.getByRole('button', { name: 'Log: Cheese omelette' }),
     );
     expect(onLog.mock.calls[0]![0].name).toBe('Cheese omelette');
+  });
+
+  it('AI idea: «Log» and «To recipes» pass the idea (ADR-0054 §4)', async () => {
+    const onLogIdea = vi.fn();
+    const onRecipe = vi.fn();
+    show({ ai: { state: 'ok', ideas: IDEAS }, onLogIdea, onRecipe });
+    const name = IDEAS[1]!.name;
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Log: ${name}` }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: `To recipes: ${name}` }),
+    );
+    expect(onLogIdea).toHaveBeenCalledWith(IDEAS[1]);
+    expect(onRecipe).toHaveBeenCalledWith(IDEAS[1]);
   });
 
   it('kcal-only norm: no macros; over 900 left: the one-meal line', async () => {

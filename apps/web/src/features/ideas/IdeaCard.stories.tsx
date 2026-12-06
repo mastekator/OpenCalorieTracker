@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import { IDEAS } from './fixtures';
 import { IdeaCard } from './IdeaCard';
 
 const meta = {
   title: 'Ideas/IdeaCard',
   component: IdeaCard,
-  args: { idea: IDEAS[0]!, kcalOnly: false },
+  args: { idea: IDEAS[0]!, kcalOnly: false, onLog: fn(), onRecipe: fn() },
 } satisfies Meta<typeof IdeaCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;

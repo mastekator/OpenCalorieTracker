@@ -10,6 +10,8 @@ import { MealEditScreen } from './MealEditScreen';
 import { MEAL_EDIT_PATH } from './RecognitionScreen';
 import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
 import { PILAF, READY_LEFT } from '../kitchen/fixtures';
+import { ideaRows } from '../ideas/draft';
+import { IDEAS } from '../ideas/fixtures';
 
 type Props = ComponentProps<typeof MealEditScreen>;
 
@@ -101,6 +103,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
+const desktop = { viewport: { value: 'desktop' } };
 const failing = { onSave: fn(() => Promise.reject(new Error('quota'))) };
 
 export const Recognized: Story = {};
@@ -244,6 +247,22 @@ export const LongListDark: Story = { args: longList, globals: dark };
 /** 4.10 */
 export const Ounces: Story = { args: { units: 'us' } };
 export const OuncesDark: Story = { args: { units: 'us' }, globals: dark };
+/** OCT-783 K: «Log» on a meal idea — its ingredients as dishes, a notice above the total. */
+const ideaDraft = {
+  dishes: [],
+  draft: ideaRows(IDEAS[0]!),
+  idea: IDEAS[0]!.name,
+};
+export const IdeaDraft: Story = { args: ideaDraft };
+export const IdeaDraftDark: Story = { args: ideaDraft, globals: dark };
+export const IdeaDraftRussian: Story = {
+  args: ideaDraft,
+  globals: { locale: 'ru' },
+};
+export const IdeaDraftDesktop: Story = {
+  args: ideaDraft,
+  globals: { ...desktop, ...dark },
+};
 /** Manual entry without the sheet: «No dishes yet», the photo slot, Save disabled. */
 export const NoDishes: Story = { args: { dishes: [] } };
 export const NoDishesDark: Story = { args: { dishes: [] }, globals: dark };
