@@ -290,6 +290,32 @@ describe('photoToFridge', () => {
     );
   });
 
+  it('new rows of one product make one item: barcode, then name, same unit', () => {
+    const { creates } = photoToFridge(
+      [
+        row('Kefir', 0.15, { unit: 'ml' }),
+        row('kefir', 0.15, { unit: 'ml', barcode: '4600000000002' }),
+        row('Yogurt', 0.15, { unit: 'ml' }),
+        row('Kefir', 300),
+        row('Kefir 1%', 500, { unit: 'ml', barcode: '4600000000002' }),
+        row('kefir', 100, { unit: 'ml', skip: true }),
+      ],
+      [milk],
+    );
+    expect(creates).toEqual([
+      // Summed before rounding: 0.15 + 0.15 + 500, not 0.2 + 0.2 + 500.
+      expect.objectContaining({
+        name: 'Kefir',
+        qty: 500.3,
+        unit: 'ml',
+        barcode: '4600000000002',
+      }),
+      expect.objectContaining({ name: 'Yogurt', qty: 0.2, unit: 'ml' }),
+      // g and ml don't convert without a density.
+      expect.objectContaining({ name: 'Kefir', qty: 300, unit: 'g' }),
+    ]);
+  });
+
   it('two rows on one item add up', () => {
     const { adds } = photoToFridge(
       [
