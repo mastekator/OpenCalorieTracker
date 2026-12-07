@@ -264,6 +264,21 @@ describe('meals', () => {
           )
         ).status,
       ).toBe(400);
+
+    // Capped by the dish's amount, not only by the largest dish (OCT-856): 10 g hold ≤ 10 g fiber.
+    const tiny = (fiberG: number) =>
+      t.call(
+        t.cookie,
+        'POST',
+        '/meals',
+        input({
+          items: [{ ...base.items[1]!, grams: 10, micros: { fiberG } }],
+        }),
+      );
+    expect((await tiny(10)).ok).toBe(true);
+    const over = await tiny(5000);
+    expect(over.status).toBe(400);
+    expect(JSON.stringify(await over.json())).toContain('fiberG');
   });
 
   it('stores the values as sent and sums them on the server (AC-4.2)', async () => {

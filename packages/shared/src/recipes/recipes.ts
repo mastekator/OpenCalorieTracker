@@ -12,7 +12,14 @@ import {
   type IngredientSource,
   type DishItemInput,
 } from '../meals.js';
-import { MICRO_KEYS, microsSchema, type Micros } from '../micros/micros.js';
+import {
+  checkMicrosGrams,
+  MICRO_KEYS,
+  MICRO_MAX_100,
+  scaleMicros,
+  microsSchema,
+  type Micros,
+} from '../micros/micros.js';
 import { fromPer100, type Nutrients } from '../nutrition.js';
 import { unitSchema, type DishUnit } from '../units.js';
 
@@ -76,7 +83,8 @@ export const recipeInputSchema = z
           .refine((i) => i.pack === undefined || i.barcode !== undefined, {
             path: ['pack'],
           })
-          .refine(foodIdOk, { path: ['foodId'] }),
+          .refine(foodIdOk, { path: ['foodId'] })
+          .superRefine(checkMicrosGrams),
       )
       .max(MAX_RECIPE_INGREDIENTS),
     steps: z
@@ -196,7 +204,13 @@ export function per100(r: Calc): Nutrients {
   const basis = r.cookedG ?? rawG;
   if (rawG === 0 || basis === 0) return ZERO;
   // fromPer100 multiplies by grams / 100, so this gives totals × 100 / basis.
-  return fromPer100(totals, 10000 / basis);
+  const { micros, ...out } = fromPer100(totals, 10000 / basis);
+  // A cooked weight far below the raw one could concentrate micros past the cap the meals API
+  // checks (OCT-856); such keys are unknown rather than a portion that cannot be logged.
+  const kept = scaleMicros(micros, (v) => v);
+  for (const k of MICRO_KEYS)
+    if (kept?.[k] !== undefined && kept[k] > MICRO_MAX_100[k]) delete kept[k];
+  return kept && Object.keys(kept).length ? { ...out, micros: kept } : out;
 }
 
 /** Grams in one serving, or null when the recipe has no servings (AC-2.4). */

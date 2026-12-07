@@ -47,6 +47,30 @@ export const microsSchema = z.strictObject(
   ) as Record<MicroKey, z.ZodOptional<z.ZodNumber>>,
 );
 
+/**
+ * The first key above the per-100 cap for this amount, or `undefined` (OCT-856).
+ * +0.05 lets a value rounded up to one decimal at the cap through.
+ */
+export function microOverGrams(
+  m: Micros | null | undefined,
+  grams: number,
+): MicroKey | undefined {
+  return MICRO_KEYS.find(
+    (k) =>
+      m?.[k] !== undefined && m[k] > (MICRO_MAX_100[k] * grams) / 100 + 0.05,
+  );
+}
+
+/** Zod check for an object with `micros` and `grams`; the issue points at the key. */
+export function checkMicrosGrams(
+  i: { micros?: Micros | null; grams: number },
+  ctx: z.RefinementCtx,
+) {
+  const k = microOverGrams(i.micros, i.grams);
+  if (k)
+    ctx.addIssue({ code: 'custom', path: ['micros', k], message: 'too_big' });
+}
+
 /** Known keys multiplied by `k`; nothing known gives `undefined`, so an empty object never travels. */
 export function scaleMicros(
   m: Micros | null | undefined,

@@ -3,6 +3,7 @@ import {
   MICRO_KEYS,
   MICRO_MAX_100,
   dayMicros,
+  microOverGrams,
   microReference,
   microsSchema,
   topContributors,
@@ -11,6 +12,17 @@ import {
 
 const all = (v: number): Micros =>
   Object.fromEntries(MICRO_KEYS.map((k) => [k, v]));
+
+describe('microOverGrams', () => {
+  it('caps each key by the amount, with room for rounding (OCT-856)', () => {
+    expect(microOverGrams({ fiberG: 10, sodiumMg: 4000 }, 10)).toBeUndefined();
+    expect(microOverGrams({ fiberG: 10.05 }, 10)).toBeUndefined();
+    expect(microOverGrams({ sodiumMg: 1, fiberG: 10.1 }, 10)).toBe('fiberG');
+    expect(microOverGrams({ fiberG: 0 }, 0)).toBeUndefined();
+    expect(microOverGrams({ fiberG: 0.1 }, 0)).toBe('fiberG');
+    expect(microOverGrams(null, 0)).toBeUndefined();
+  });
+});
 
 describe('microsSchema', () => {
   it('accepts partial objects and 0', () => {

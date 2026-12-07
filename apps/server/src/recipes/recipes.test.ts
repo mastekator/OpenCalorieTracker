@@ -877,9 +877,10 @@ describe('ready dishes (ADR-0047)', () => {
         'POST',
         '/recipes',
         input({
+          // 0 g salt holds 0 fiber (OCT-856).
           ingredients: base.ingredients.map((i, n) => ({
             ...i,
-            micros: { fiberG: n + 1 },
+            micros: { fiberG: i.grams ? n + 1 : 0 },
           })),
         }),
       )
