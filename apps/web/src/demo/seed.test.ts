@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  dayMicros,
   fridgeItemInputSchema,
+  MICRO_KEYS,
+  type Micros,
+  microOverGrams,
+  per100,
   mealInputSchema,
   profileRequestSchema,
   sumDay,
+  topContributors,
 } from '@oct/shared';
 import { BIG_DAY, EMPTY_DAY, seed } from './seed';
 
@@ -62,5 +68,31 @@ describe('seed', () => {
   it('names dishes in the locale', () => {
     expect(meals[0]!.items[0]!.name).toBe('Scrambled eggs');
     expect(seed(today, 'ru', 0).meals[0]!.items[0]!.name).toBe('Яичница');
+  });
+
+  it('gives every dish and fridge item all micros within the per-100 caps (OCT-880)', () => {
+    const items = [
+      ...meals.flatMap((m) => m.items),
+      ...recipe.ingredients,
+      ...fridge.map((f) => ({ ...f.per100!, name: f.name, grams: 100 })),
+    ] as { name: string; grams: number; micros?: Micros }[];
+    for (const i of items) {
+      expect(Object.keys(i.micros ?? {}), i.name).toEqual([...MICRO_KEYS]);
+      expect(microOverGrams(i.micros, i.grams), i.name).toBeUndefined();
+    }
+  });
+
+  it('today shows fiber, micros coverage and top sources (OCT-880)', () => {
+    const items = meals
+      .filter((m) => m.localDate === today)
+      .flatMap((m) => m.items);
+    const day = dayMicros(items);
+    expect(day.totals.fiberG).toBeGreaterThan(0);
+    expect(day.minCoverage).toBeGreaterThan(0);
+    expect(topContributors(items, 'fiberG', 3).top.length).toBeGreaterThan(0);
+  });
+
+  it('a recipe serving carries fiber (OCT-880)', () => {
+    expect(per100(recipe).micros?.fiberG).toBeGreaterThan(0);
   });
 });

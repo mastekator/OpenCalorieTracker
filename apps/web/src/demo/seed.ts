@@ -1,6 +1,7 @@
 import {
   addDays,
   fromPer100,
+  MICRO_KEYS,
   servingG,
   type FridgeItemInput,
   type Locale,
@@ -11,38 +12,97 @@ import {
   type Recipe,
 } from '@oct/shared';
 
-/** Per 100 g: kcal, protein, fat, carbs; names by locale. */
+/** Per 100 g: kcal, protein, fat, carbs; micros in MICRO_KEYS order (USDA-like); names by locale. */
 const FOODS = {
-  oatmeal: { en: 'Oatmeal', ru: 'Овсяная каша', per100: [88, 3, 1.7, 15] },
-  banana: { en: 'Banana', ru: 'Банан', per100: [89, 1.1, 0.3, 23] },
-  eggs: { en: 'Scrambled eggs', ru: 'Яичница', per100: [149, 10, 11, 1.6] },
-  toast: { en: 'Toast', ru: 'Тост', per100: [313, 11, 4, 57] },
-  yogurt: { en: 'Greek yogurt', ru: 'Греческий йогурт', per100: [97, 9, 5, 4] },
+  oatmeal: {
+    en: 'Oatmeal',
+    ru: 'Овсяная каша',
+    per100: [88, 3, 1.7, 15],
+    micros: [1.7, 4, 70, 9, 0.9, 27, 0, 0],
+  },
+  banana: {
+    en: 'Banana',
+    ru: 'Банан',
+    per100: [89, 1.1, 0.3, 23],
+    micros: [2.6, 1, 358, 5, 0.3, 27, 8.7, 0],
+  },
+  eggs: {
+    en: 'Scrambled eggs',
+    ru: 'Яичница',
+    per100: [149, 10, 11, 1.6],
+    micros: [0, 145, 132, 66, 1.2, 11, 0, 2],
+  },
+  toast: {
+    en: 'Toast',
+    ru: 'Тост',
+    per100: [313, 11, 4, 57],
+    micros: [2.7, 490, 125, 150, 3.6, 25, 0, 0],
+  },
+  yogurt: {
+    en: 'Greek yogurt',
+    ru: 'Греческий йогурт',
+    per100: [97, 9, 5, 4],
+    micros: [0, 35, 141, 100, 0.1, 11, 0, 0.1],
+  },
   chicken: {
     en: 'Chicken breast',
     ru: 'Куриная грудка',
     per100: [165, 31, 3.6, 0],
+    micros: [0, 74, 256, 15, 1, 29, 0, 0.1],
   },
-  rice: { en: 'Rice', ru: 'Рис', per100: [130, 2.7, 0.3, 28] },
+  rice: {
+    en: 'Rice',
+    ru: 'Рис',
+    per100: [130, 2.7, 0.3, 28],
+    micros: [0.4, 1, 35, 10, 0.2, 12, 0, 0],
+  },
   salad: {
     en: 'Green salad',
     ru: 'Зелёный салат',
     per100: [20, 1.3, 0.2, 3.5],
+    micros: [1.5, 20, 230, 35, 0.9, 13, 10, 0],
   },
-  soup: { en: 'Borscht', ru: 'Борщ', per100: [49, 1.1, 2.2, 6.7] },
-  pasta: { en: 'Pasta', ru: 'Паста', per100: [158, 5.8, 0.9, 31] },
-  salmon: { en: 'Salmon', ru: 'Лосось', per100: [208, 20, 13, 0] },
+  soup: {
+    en: 'Borscht',
+    ru: 'Борщ',
+    per100: [49, 1.1, 2.2, 6.7],
+    micros: [1.5, 230, 180, 20, 0.6, 12, 5, 0],
+  },
+  pasta: {
+    en: 'Pasta',
+    ru: 'Паста',
+    per100: [158, 5.8, 0.9, 31],
+    micros: [1.8, 1, 44, 7, 0.5, 18, 0, 0],
+  },
+  salmon: {
+    en: 'Salmon',
+    ru: 'Лосось',
+    per100: [208, 20, 13, 0],
+    micros: [0, 61, 384, 15, 0.3, 30, 0, 13],
+  },
   potatoes: {
     en: 'Mashed potatoes',
     ru: 'Картофельное пюре',
     per100: [88, 2, 3, 13],
+    micros: [1.5, 320, 300, 20, 0.3, 19, 6, 0.1],
   },
-  apple: { en: 'Apple', ru: 'Яблоко', per100: [52, 0.3, 0.2, 14] },
-  pizza: { en: 'Pizza', ru: 'Пицца', per100: [266, 11, 10, 33] },
+  apple: {
+    en: 'Apple',
+    ru: 'Яблоко',
+    per100: [52, 0.3, 0.2, 14],
+    micros: [2.4, 1, 107, 6, 0.1, 5, 4.6, 0],
+  },
+  pizza: {
+    en: 'Pizza',
+    ru: 'Пицца',
+    per100: [266, 11, 10, 33],
+    micros: [2.3, 600, 170, 190, 2.4, 22, 1, 0.1],
+  },
   cake: {
     en: 'Chocolate cake',
     ru: 'Шоколадный торт',
     per100: [371, 5, 17, 50],
+    micros: [3, 300, 250, 40, 3, 50, 0, 0.2],
   },
 } as const;
 type Food = keyof typeof FOODS;
@@ -116,19 +176,18 @@ function plates(day: number): Plate[] {
   return list;
 }
 
-const item = (food: Food, grams: number, locale: Locale): MealItemInput => {
-  const [kcal, proteinG, fatG, carbsG] = FOODS[food].per100;
-  return {
-    name: FOODS[food][locale],
-    grams,
-    source: 'manual',
-    ...fromPer100({ kcal, proteinG, fatG, carbsG }, grams),
-  };
-};
+const item = (food: Food, grams: number, locale: Locale): MealItemInput => ({
+  name: FOODS[food][locale],
+  grams,
+  source: 'manual',
+  ...fromPer100(per100(food), grams),
+});
 
 const per100 = (food: Food) => {
   const [kcal, proteinG, fatG, carbsG] = FOODS[food].per100;
-  return { kcal, proteinG, fatG, carbsG };
+  const m = FOODS[food].micros;
+  const micros = Object.fromEntries(MICRO_KEYS.map((k, i) => [k, m[i]!]));
+  return { kcal, proteinG, fatG, carbsG, micros };
 };
 
 /** The fridge (ADR-0055 §6): the recipe's chicken and rice are at home, the salad is not. */
