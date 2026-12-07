@@ -6,6 +6,7 @@ import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { FinishSheet } from './FinishSheet';
 import { PILAF, PILAF_READY, SHAKE } from './fixtures';
+import { planWithPicks } from './WriteOffStep';
 
 afterEach(cleanup);
 
@@ -220,6 +221,13 @@ const openWriteOff = async () => {
   return screen.findByRole('button', { name: /^Use up \d+ items?$/ });
 };
 const row = (name: RegExp) => screen.getByRole('button', { name });
+const field = (name: string) =>
+  screen.getByRole<HTMLInputElement>('textbox', { name });
+/** Typing then leaving the field, as a tap on the stepper or a row does. */
+const type = (name: string, value: string) => {
+  fireEvent.change(field(name), { target: { value } });
+  fireEvent.blur(field(name));
+};
 
 describe('FinishSheet «Use up ingredients»', () => {
   it('«you had less»: the full amount goes, the row warns; the kept dish is not touched', async () => {
@@ -236,7 +244,7 @@ describe('FinishSheet «Use up ingredients»', () => {
     // × 1.5: amounts follow, the plan is sent as is (the server cuts to 0).
     fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
     expect(document.body.textContent).toContain('You cooked × 1.5');
-    expect(row(/^Onion · 300/).textContent).toContain('3\u00a0pcs');
+    expect(field('Onion, pcs').value).toBe('3');
     fireEvent.click(submit);
     await waitFor(() =>
       expect(onCook).toHaveBeenCalledWith({
@@ -338,5 +346,81 @@ describe('FinishSheet «Use up ingredients»', () => {
   it('an empty fridge: no «Fridge» group', async () => {
     await fridgeSheet({ fridge: [] });
     expect(screen.queryByText(/Use up ingredients/)).toBeNull();
+  });
+  it('a typed amount goes out and recounts «you had less»; undo is for that cook', async () => {
+    const { onCook, onUndoCook } = await fridgeSheet();
+    await openWriteOff();
+    const warn = 'You had less — will be 0 g';
+    expect(field('Carrots, g').value).toBe('400');
+    expect(row(/^Carrots/).textContent).toContain(warn);
+    type('Carrots, g', '250');
+    expect(row(/^Carrots/).textContent).not.toContain(warn);
+    type('Carrots, g', '350');
+    expect(row(/^Carrots/).textContent).toContain(warn);
+    type('Carrots, g', '250');
+    type('Onion, pcs', '1,5');
+    fireEvent.click(screen.getByRole('button', { name: 'Use up 3 items' }));
+    await waitFor(() =>
+      expect(onCook).toHaveBeenCalledWith({
+        recipeId: PILAF.id,
+        times: 1,
+        writeoffs: [
+          { fridgeItemId: 1, qty: 400 },
+          { fridgeItemId: 2, qty: 250 },
+          { fridgeItemId: 3, qty: 1.5 },
+        ],
+      }),
+    );
+    await screen.findByText('Fridge amounts went down');
+    fireEvent.click(document.querySelector('.list-row__action')!);
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+  });
+
+  it('empty or 0 shows the error and blocks «Use up», Enter too', async () => {
+    const { onCook } = await fridgeSheet();
+    const submit = await openWriteOff();
+    const error = 'Enter an amount above 0';
+    for (const value of ['', '0']) {
+      type('Long-grain rice, g', value);
+      expect(row(/^Long-grain rice/).textContent).toContain(error);
+      expect(field('Long-grain rice, g').getAttribute('aria-invalid')).toBe(
+        'true',
+      );
+      expect(submit.hasAttribute('disabled')).toBe(true);
+      fireEvent.submit(document.getElementById('writeoff-form')!);
+    }
+    type('Long-grain rice, g', '100');
+    expect(row(/^Long-grain rice/).textContent).not.toContain(error);
+    expect(submit.hasAttribute('disabled')).toBe(false);
+    expect(onCook).not.toHaveBeenCalled();
+  });
+
+  it('× ½ resets every typed amount, a new match resets its row', async () => {
+    await fridgeSheet();
+    await openWriteOff();
+    type('Carrots, g', '250');
+    type('Onion, pcs', '1');
+    fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
+    expect(field('Carrots, g').value).toBe('600');
+    expect(field('Onion, pcs').value).toBe('3');
+    type('Carrots, g', '250');
+    type('Onion, pcs', '1');
+    fireEvent.click(row(/^Carrots/));
+    fireEvent.click(await screen.findByRole('button', { name: /^Carrots/ }));
+    await screen.findByRole('button', { name: /^Use up \d/ });
+    expect(field('Carrots, g').value).toBe('600');
+    expect(field('Onion, pcs').value).toBe('1');
+  });
+
+  it('a pinch the rounding makes 0 is the smallest amount, not an error', () => {
+    const rice = PILAF.ingredients.find((i) => i.name === 'Long-grain rice')!;
+    const plan = planWithPicks(
+      { ingredients: [{ ...rice, grams: 0.3 }] },
+      1,
+      FRIDGE,
+      new Map(),
+    );
+    expect(plan.invalid).toBe(false);
+    expect(plan.writeoffs).toEqual([{ fridgeItemId: 1, qty: 1 }]);
   });
 });

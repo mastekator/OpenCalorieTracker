@@ -19,6 +19,19 @@
   color: var(--color-warning);
 }
 
+.writeoff__match--error {
+  color: var(--color-danger);
+}
+
+/* The amount field next to the row's button: never squeezed, a long name wraps instead. */
+.writeoff__qty {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-inline-end: var(--space-4);
+  cursor: text;
+}
+
 .writeoff__skip {
   color: var(--color-text-secondary);
 }

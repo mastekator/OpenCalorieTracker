@@ -60,6 +60,10 @@ type NumberProps = {
   unit?: string;
   /** Digits after the separator when shown; 0 accepts whole numbers only. */
   decimals?: number;
+  /** Fewest digits shown after the separator: 0 shows «8» instead of «8,0». Defaults to `decimals`. */
+  minDecimals?: number;
+  /** Show the unit even while the field is empty (rows read alike, OCT-875). */
+  unitAlways?: boolean;
   /** Shown in accent while empty (8.1), e.g. «Add» or «optional». */
   placeholder?: string;
   error?: boolean;
@@ -73,6 +77,8 @@ export function InlineNumber({
   onChange,
   unit,
   decimals = 0,
+  minDecimals = decimals,
+  unitAlways = false,
   placeholder,
   error = false,
   readOnly = false,
@@ -86,7 +92,7 @@ export function InlineNumber({
     (value === null
       ? ''
       : new Intl.NumberFormat(locale, {
-          minimumFractionDigits: decimals,
+          minimumFractionDigits: minDecimals,
           maximumFractionDigits: decimals,
           useGrouping: false,
         }).format(value));
@@ -118,7 +124,7 @@ export function InlineNumber({
           onChange(parseDecimal(next));
         }}
       />
-      {unit && (shown !== '' || typing !== null) && (
+      {unit && (unitAlways || shown !== '' || typing !== null) && (
         <span id={unitId} className="inline-field__unit">
           {unit}
         </span>
