@@ -13,6 +13,7 @@ import {
 } from './status.js';
 
 const opts = { op: 't', promptVersion: 1, timeoutMs: 1000, logExtra: () => '' };
+const photo = { ...opts, mapError: noVisionError };
 const primary = mockModel();
 const spare = mockModel();
 let log: ReturnType<typeof vi.spyOn>;
@@ -31,7 +32,7 @@ afterEach(() => {
 const run = (err: unknown, signal?: AbortSignal) => {
   const ai: AiCall = { model: primary, fallback: spare };
   const seen: unknown[] = [];
-  const result = callModel(ai, { ...opts, signal }, async (_, model) => {
+  const result = callModel(ai, { ...photo, signal }, async (_, model) => {
     seen.push(model);
     if (model === primary) throw err;
     return 'spare';
@@ -102,7 +103,6 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
   it.each([
     ['401', apiError(401)],
     ['a schema mismatch', new TypeValidationError({ value: 1, cause: 'x' })],
-    ['no vision', apiError(400, 'image input is not supported')],
     ['a bug of our own', new TypeError('x is undefined')],
   ])('%s does not call the fallback', async (_, err) => {
     const ai: AiCall = { model: primary, fallback: spare };
@@ -147,6 +147,58 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     const back = run('unused');
     back.result.catch(() => {});
     expect(back.seen[0]).toBe(primary);
+  });
+
+  it('a paused primary: a photo the fallback refuses goes to the primary once', async () => {
+    const before = fallbackStats().switches24h;
+    await run(apiError(503)).result;
+    const ai: AiCall = { model: primary, fallback: spare };
+    const seen: unknown[] = [];
+    const refused = apiError(400, 'image input is not supported');
+    const result = callModel(ai, photo, async (_, model) => {
+      seen.push(model);
+      if (model === spare) throw refused;
+      return 'primary';
+    });
+    await expect(result).resolves.toBe('primary');
+    expect(seen).toEqual([spare, primary]);
+    expect(ai.answered).toBe(primary);
+    expect(log).toHaveBeenCalledWith(
+      'ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=no_vision',
+    );
+    // The primary answered, so the pause is lifted; both refusing ends after two attempts.
+    const both = callModel(ai, photo, async (_, model) => {
+      seen.push(model);
+      throw refused;
+    });
+    await expect(both).rejects.toMatchObject({ code: 'ai_no_vision' });
+    expect(seen).toEqual([spare, primary, primary, spare]);
+    expect(fallbackStats().switches24h).toBe(before + 2);
+  });
+
+  it('a primary that refuses a photo goes to the fallback without a pause or a switch', async () => {
+    const before = fallbackStats().switches24h;
+    const { seen, result } = run(apiError(400, 'image input is not supported'));
+    await expect(result).resolves.toBe('spare');
+    expect(seen).toEqual([primary, spare]);
+    expect(log).toHaveBeenCalledWith(
+      'ai.fallback op=t from=mock/vision-1 to=mock/vision-1 reason=no_vision',
+    );
+    expect(fallbackStats()).toMatchObject({
+      switches24h: before,
+      primaryPausedUntil: null,
+    });
+  });
+
+  it('an aborted photo call does not try the other model', async () => {
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const { seen, result } = run(
+      apiError(400, 'image input is not supported'),
+      ctrl.signal,
+    );
+    await expect(result).rejects.toBeDefined();
+    expect(seen).toEqual([primary]);
   });
 
   it('without a fallback nothing changes', async () => {

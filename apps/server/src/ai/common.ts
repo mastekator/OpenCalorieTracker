@@ -144,21 +144,38 @@ export async function callModel<T>(
   opts: CallOptions<T>,
   call: (abortSignal: AbortSignal, model: AiModel) => Promise<T>,
 ): Promise<T> {
-  const toFallback = (reason: FallbackReason) => {
+  // 'no_vision' is not a provider failure: logged, never counted as a switch (ADR-0052 §3).
+  const toFallback = (reason: FallbackReason | 'no_vision') => {
     console.log(
       `ai.fallback op=${opts.op} from=${ai.model.provider}/${ai.model.modelId} to=${ai.fallback!.provider}/${ai.fallback!.modelId} reason=${reason}`,
     );
     if (ai.ownToServer) {
       ai.ownToServer();
       recordOwnViaServer();
-    } else recordSwitch(reason);
+    } else if (reason !== 'no_vision') recordSwitch(reason);
     return attempt(ai, ai.fallback!, opts, call);
   };
+  const noVision = (err: unknown) =>
+    err instanceof ApiError &&
+    err.code === 'ai_no_vision' &&
+    !opts.signal?.aborted;
   const paused = ai.fallback && primaryPause(ai.model);
-  if (paused) return toFallback(paused);
+  if (paused) {
+    try {
+      return await toFallback(paused);
+    } catch (err) {
+      // An env fallback is not checked for vision: a photo it refuses tries the paused primary once.
+      if (!noVision(err)) throw err;
+      console.log(
+        `ai.fallback op=${opts.op} from=${ai.fallback!.provider}/${ai.fallback!.modelId} to=${ai.model.provider}/${ai.model.modelId} reason=no_vision`,
+      );
+      return attempt(ai, ai.model, opts, call);
+    }
+  }
   try {
     return await attempt(ai, ai.model, opts, call);
   } catch (err) {
+    if (ai.fallback && noVision(err)) return toFallback('no_vision');
     const reason =
       err instanceof ApiError && !opts.signal?.aborted
         ? isTransient(err.cause, !!err.timedOut)

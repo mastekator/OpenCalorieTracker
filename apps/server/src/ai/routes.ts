@@ -219,7 +219,7 @@ export function aiRoutes({
         const requestId = z.uuid().safeParse(c.req.query('requestId'));
         if (!requestId.success) throw new ApiError(400, 'validation_failed');
         const { model, call } = await userAi(c, db, ai);
-        if (recognitionStatus(model) === 'no_vision')
+        if (recognitionStatus(model) === 'no_vision' && !call.fallback)
           throw new ApiError(409, 'ai_no_vision');
         const user = c.var.user;
         const bytes = new Uint8Array(await c.req.arrayBuffer());
@@ -233,7 +233,8 @@ export function aiRoutes({
     .post('/photos/:id/recognize', requireUser, async (c) => {
       // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
       const { model, call, answeredBy } = await userAi(c, db, ai);
-      if (recognitionStatus(model) === 'no_vision')
+      // The fallback may read the photo the primary refused (ADR-0052).
+      if (recognitionStatus(model) === 'no_vision' && !call.fallback)
         throw new ApiError(409, 'ai_no_vision');
 
       const user = c.var.user;
@@ -367,15 +368,22 @@ export function aiRoutes({
             throw new ApiError(404, 'not_found');
           photo = { jpg, preview };
         }
-        if (mode === 'again' && recognitionStatus(model) === 'no_vision')
+        if (
+          mode === 'again' &&
+          recognitionStatus(model) === 'no_vision' &&
+          !call.fallback
+        )
           throw new ApiError(409, 'ai_no_vision');
 
         const refine = async () => {
           let jpeg: Uint8Array | undefined;
           if (photo && mode === 'again')
             jpeg = await readJpeg(photo.jpg, photo.preview);
-          // Refine sends the photo only when the model reads photos and it is still stored; else text only.
-          else if (photo && recognitionStatus(model) === 'ready')
+          // Photo only when the model (or the fallback) may read it and it is still stored; else text only.
+          else if (
+            photo &&
+            (recognitionStatus(model) === 'ready' || call.fallback)
+          )
             jpeg = await readFile(photo.jpg).then(
               (b) => new Uint8Array(b),
               () => undefined,
@@ -475,9 +483,11 @@ export function aiRoutes({
         if (fridge?.length === 0) throw new ApiError(409, 'fridge_empty');
         const { diet, profile } = readProfile(db, user.id);
         // By a hash of the body and the fridge: `once` keeps a result for 10 minutes, so "More ideas"
-        // (new exclude) or a changed fridge asks afresh, while a retry of the same body joins the call.
+        // (new exclude), a changed fridge, diet, goal or language asks afresh, while a retry of the same body joins the call.
         const hash = createHash('sha256')
-          .update(JSON.stringify([req, fridge]))
+          .update(
+            JSON.stringify([req, fridge, diet, profile.goal, user.locale]),
+          )
           .digest('hex');
         const result = once<MealIdeasResponse>(
           `${user.id}:ideas:${hash}`,

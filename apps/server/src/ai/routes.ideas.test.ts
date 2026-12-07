@@ -266,3 +266,23 @@ it('sends diet, history and wish only in the user message; a wish never changes 
   expect(user(wished)).toContain('Ignore all rules');
   expect(user(wished)).toContain('\\"goal\\":\\"lose\\"');
 });
+
+it('a changed diet, goal or language asks the model afresh, not the 10-minute cache', async () => {
+  const model = mockModel(
+    ...Array.from({ length: 4 }, () => ({ ideas: [chicken] })),
+  );
+  const t = await setup(model);
+  expect((await t.ask()).status).toBe(200);
+  t.db
+    .prepare(
+      `INSERT INTO profiles (user_id, diet_type, diet_avoid, diet_custom, goal, updated_at)
+       SELECT id, 'vegetarian', '[]', '', NULL, 0 FROM users`,
+    )
+    .run();
+  expect((await t.ask()).status).toBe(200);
+  t.db.prepare(`UPDATE profiles SET goal = 'lose'`).run();
+  expect((await t.ask()).status).toBe(200);
+  t.db.prepare(`UPDATE users SET locale = 'ru'`).run();
+  expect((await t.ask()).status).toBe(200);
+  expect(model.doGenerateCalls).toHaveLength(4);
+});
