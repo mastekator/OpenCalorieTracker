@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, userEvent, waitFor } from 'storybook/test';
+import { fn, screen, userEvent, waitFor } from 'storybook/test';
 import type { RecognizedIngredient } from '@oct/shared';
 import { FRIDGE } from './fixtures';
 import { IngredientPhotoSheet } from './IngredientPhotoSheet';
@@ -208,6 +208,20 @@ const fridgePiecesEmpty: Story = {
 export const FridgePiecesEmpty: Story = fridgePiecesEmpty;
 export const FridgePiecesEmptyDark: Story = {
   ...fridgePiecesEmpty,
+  globals: dark,
+};
+/** OCT-873: «Add» with the count still empty — the hint under it and focus on the field, nothing sent. */
+const fridgePiecesTried: Story = {
+  ...fridgePiecesEmpty,
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^(Add|Добавить) \d/ }),
+    );
+  },
+};
+export const FridgePiecesTried: Story = fridgePiecesTried;
+export const FridgePiecesTriedDark: Story = {
+  ...fridgePiecesTried,
   globals: dark,
 };
 export const FridgeFailed: Story = {

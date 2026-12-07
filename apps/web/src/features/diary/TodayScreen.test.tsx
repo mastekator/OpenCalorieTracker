@@ -25,6 +25,9 @@ import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { renderLoaded } from '../../test-utils';
+import { FRIDGE, RECIPES } from '../kitchen/fixtures';
+import { KitchenView } from '../kitchen/KitchenScreen';
 import { TodayScreen } from './TodayScreen';
 import { UndoDeleteProvider } from './undoDelete';
 import { useToday } from './useToday';
@@ -87,11 +90,12 @@ async function seed(...meals: Meal[]) {
   db.close();
 }
 
-function renderToday() {
+/** `browser`: wouter's own location on `window.history`, to check what lands in `history.state`. */
+function renderToday(browser = false) {
   const location = memoryLocation({ path: '/', record: true });
   render(
     <I18nProvider>
-      <Router hook={location.hook}>
+      <Router {...(browser ? {} : { hook: location.hook })}>
         <SessionContext
           value={{
             user: USER,
@@ -369,6 +373,44 @@ describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
     fireEvent.click(ask()!);
     expect(await screen.findByRole('textbox', { name: 'Wish' })).toBeTruthy();
     expect(screen.queryByText('From your dishes')).toBeNull();
+  });
+
+  it('«fridge_empty»: «Add foods» instead of «Try again» opens Kitchen › Fridge in place of «?ideas» (OCT-873)', async () => {
+    const fetch = serve(profile(2000));
+    const answer = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (path: string) =>
+      path === '/api/ai/meal-ideas'
+        ? Response.json({ error: { code: 'fridge_empty' } }, { status: 422 })
+        : answer(path),
+    );
+    await seedAi(READY);
+    history.replaceState(null, '', '/?ideas');
+    renderToday(true);
+    const add = await screen.findByRole('button', { name: 'Add foods' });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    const entries = history.length;
+    fireEvent.click(add);
+    expect(location.pathname + location.search).toBe('/kitchen');
+    expect(history.length).toBe(entries);
+    cleanup();
+    await renderLoaded(
+      <I18nProvider>
+        <KitchenView
+          recipes={RECIPES}
+          fridge={{
+            items: FRIDGE,
+            online: true,
+            search: async () => [],
+            units: 'metric',
+            onSave: vi.fn(),
+            onAddMany: vi.fn(),
+            onDelete: vi.fn(),
+          }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByText('At home · 9')).toBeTruthy();
+    history.replaceState(null, '', '/');
   });
 
   it('AI not set up: no button', async () => {

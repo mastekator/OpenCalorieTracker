@@ -120,7 +120,15 @@ describe('Photograph the groceries (OCT-829)', () => {
     expect(screen.getByText(/^At home 1,000\sml$/)).toBeTruthy();
     fireEvent.change(milk, { target: { value: '930' } });
     const add = () => screen.getByRole('button', { name: /^Add \d items$/ });
-    expect((add() as HTMLButtonElement).disabled).toBe(true);
+    // Empty «pcs» does not grey the button out: the hint and focus on the field, nothing sent (OCT-873).
+    expect(screen.queryByText('Enter how many pieces')).toBeNull();
+    expect((add() as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(add());
+    const eggs = screen.getByRole('textbox', { name: 'Eggs, pcs' });
+    expect(document.activeElement).toBe(eggs);
+    expect(eggs.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter how many pieces')).toBeTruthy();
+    expect(data.onAddMany).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Eggs, pcs' }), {
       target: { value: '10' },
     });
