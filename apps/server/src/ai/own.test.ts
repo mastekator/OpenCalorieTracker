@@ -458,6 +458,7 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     ['429', apiError(429)],
     ['5xx', apiError(503)],
     ['a network error', new TypeError('fetch failed')],
+    ['no vision', apiError(400, 'image input is not supported')],
   ])(
     '%s of the own key: the server answers, counted, nothing paused',
     async (_, err) => {
@@ -479,7 +480,6 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     ['401', apiError(401)],
     ['403', apiError(403)],
     ['404', apiError(404)],
-    ['no vision', apiError(400, 'image input is not supported')],
   ])('%s of the own key: no switch, its own error', async (_, err) => {
     const t = await withOwnKey({ dishes: [egg] });
     const res = await t.recognize(err);
