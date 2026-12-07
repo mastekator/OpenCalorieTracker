@@ -88,6 +88,8 @@ export const matchIngredient = (
   ing: FridgeMatchable,
   items: readonly FridgeItem[],
   empty = false,
+  /** `nameKeys(items)` computed once by a caller matching many ingredients. */
+  keys?: ReadonlyMap<FridgeItem, string>,
 ): { item: FridgeItem; by: MatchBy } | null => {
   if (ing.grams <= 0) return null;
   const live = items.filter(
@@ -98,7 +100,7 @@ export const matchIngredient = (
     ['link', (i) => ing.fridgeItemId != null && i.id === ing.fridgeItemId],
     ['db', (i) => ing.foodId != null && i.foodId === ing.foodId],
     ['db', (i) => ing.barcode != null && i.barcode === ing.barcode],
-    ['name', (i) => nameKey(i.name) === key],
+    ['name', (i) => (keys?.get(i) ?? nameKey(i.name)) === key],
   ];
   for (const [by, ok] of steps) {
     const item = live.find(ok);
@@ -106,6 +108,9 @@ export const matchIngredient = (
   }
   return null;
 };
+
+export const nameKeys = (items: readonly FridgeItem[]) =>
+  new Map(items.map((i) => [i, nameKey(i.name)]));
 
 /** A row of «Photograph the groceries» (OCT-791 G) on its way into the fridge. */
 export interface PhotoFridgeRow {
@@ -198,18 +203,23 @@ export const writeOffPlan = (
   recipe: Ingredients,
   times: number,
   items: readonly FridgeItem[],
+  keys = nameKeys(items),
 ) => {
   const rows: WriteOffRow[] = [];
+  // Two ingredients from one item share what is left of it (OCT-878).
+  const left = new Map<number, number>();
   recipe.ingredients.forEach((ing, index) => {
     if (ing.grams <= 0) return;
-    const m = matchIngredient(ing, items);
+    const m = matchIngredient(ing, items, false, keys);
     const qty = m && toItemQty(ing.grams * times, m.item);
+    const have = m ? (left.get(m.item.id) ?? m.item.qty) : 0;
+    if (m && qty !== null) left.set(m.item.id, Math.max(0, have - qty));
     rows.push({
       index,
       item: m?.item ?? null,
       by: m?.by ?? null,
       qty,
-      less: m !== null && qty !== null && qty > m.item.qty + 1e-9,
+      less: m !== null && qty !== null && qty > have + 1e-9,
       unmatched: m === null,
     });
   });
@@ -232,9 +242,10 @@ export const canCook = <R extends Cookable>(
 ) => {
   const all: R[] = [];
   const almost: { recipe: R; missing: R['ingredients'][number][] }[] = [];
+  const keys = nameKeys(items);
   for (const recipe of recipes) {
     if (recipe.per100 !== null || recipe.ingredients.length === 0) continue;
-    const missing = writeOffPlan(recipe, 1, items)
+    const missing = writeOffPlan(recipe, 1, items, keys)
       .rows.filter((r) => r.unmatched || r.less)
       .map((r) => recipe.ingredients[r.index]!);
     if (missing.length === 0) all.push(recipe);
