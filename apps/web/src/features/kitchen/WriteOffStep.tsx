@@ -139,7 +139,13 @@ export function WriteOffStep({
           {t('fridge.writeoff.cooked', { n: num(times) })}
         </ListRow>
       </List>
-      <List footer={t('fridge.writeoff.foot')}>
+      <List
+        footer={
+          recipe.ingredients.some((i) => i.grams === 0)
+            ? `${t('fridge.writeoff.foot')} ${t('fridge.writeoff.foot_zero')}`
+            : t('fridge.writeoff.foot')
+        }
+      >
         {rows.map((r) => {
           const ing = recipe.ingredients[r.index]!;
           const u = unitText(ing.unit === 'ml' ? 'ml' : 'g');

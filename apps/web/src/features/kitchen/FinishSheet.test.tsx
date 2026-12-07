@@ -271,6 +271,27 @@ describe('FinishSheet «Use up ingredients»', () => {
     expect(onDiscard).not.toHaveBeenCalled();
   });
 
+  it('the salt-and-spices hint shows only with 0 g ingredients', async () => {
+    const zero = 'Salt and spices without a weight aren’t used up.';
+    await fridgeSheet();
+    await openWriteOff();
+    expect(document.querySelector('.list__footer')?.textContent).toContain(
+      zero,
+    );
+    cleanup();
+    await fridgeSheet({
+      recipe: {
+        ...PILAF,
+        ingredients: PILAF.ingredients.filter((i) => i.grams > 0),
+      },
+    });
+    await openWriteOff();
+    expect(document.body.textContent).toContain(
+      'Tap an item to change it or skip.',
+    );
+    expect(document.body.textContent).not.toContain(zero);
+  });
+
   it('a changed match goes with its ingredient index, «Don’t use up» drops the row', async () => {
     const { onCook } = await fridgeSheet();
     await openWriteOff();
