@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { SLOW_MS } from './RecognitionScreen';
+import { SLOW_MS, TIMEOUT_MS } from './RecognitionScreen';
 import { useRefine } from './useRefine';
 
 const answer = {
@@ -158,5 +158,50 @@ describe('useRefine', () => {
     act(() => void result.current.run(input, 'b'));
     expect(calls[1]!.body.requestId).not.toBe(calls[0]!.body.requestId);
     expect(calls[1]!.body.sessionId).toBe(calls[0]!.body.sessionId);
+  });
+
+  it('waits for the fallback: an answer at 120 s is shown, not an error', async () => {
+    const calls = manualFetch();
+    const { result } = renderHook(() => useRefine<string>());
+    vi.useFakeTimers();
+    let done!: Promise<unknown>;
+    act(() => {
+      done = result.current.run(input, 'before');
+    });
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(result.current.state).toEqual({ status: 'slow' });
+    await act(async () => calls[0]!.settle(ok()));
+    expect(await done).toMatchObject({ dishes: answer.dishes });
+  });
+
+  it('after a client timeout the same input asks again with the same requestId', async () => {
+    const calls = manualFetch();
+    const { result } = renderHook(() => useRefine<string>());
+    vi.useFakeTimers();
+    let done!: Promise<unknown>;
+    act(() => {
+      done = result.current.run(input, 'a');
+    });
+    await act(() => vi.advanceTimersByTimeAsync(TIMEOUT_MS));
+    expect(await done).toBeNull();
+    expect(result.current.state).toMatchObject({ status: 'error' });
+
+    act(() => void result.current.run(input, 'a'));
+    expect(calls[1]!.body.requestId).toBe(calls[0]!.body.requestId);
+    await act(async () => calls[1]!.settle(ok()));
+
+    // Answered: the next request, even with the same input, is a new one.
+    act(() => void result.current.run(input, 'a'));
+    expect(calls[2]!.body.requestId).not.toBe(calls[0]!.body.requestId);
+  });
+
+  it('after a client timeout a changed input gets a new requestId', async () => {
+    const calls = manualFetch();
+    const { result } = renderHook(() => useRefine<string>());
+    vi.useFakeTimers();
+    act(() => void result.current.run(input, 'a'));
+    await act(() => vi.advanceTimersByTimeAsync(TIMEOUT_MS));
+    act(() => void result.current.run({ ...input, text: 'with milk' }, 'a'));
+    expect(calls[1]!.body.requestId).not.toBe(calls[0]!.body.requestId);
   });
 });
