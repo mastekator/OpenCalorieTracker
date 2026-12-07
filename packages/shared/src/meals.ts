@@ -6,7 +6,11 @@ import {
 import { normalizeGtin } from './barcodes/barcodes.js';
 import { unitSchema, type DishUnit } from './units.js';
 import { mayContainSchema, type MayContain } from './norm/may-contain.js';
-import { microsSchema, type Micros } from './micros/micros.js';
+import {
+  checkMicrosGrams,
+  microsSchema,
+  type Micros,
+} from './micros/micros.js';
 import type { AnsweredSource } from './ai-consent.js';
 
 /** Key for matching dishes by name (ADR-0009): history lookups and remembered illustrations. */
@@ -141,7 +145,8 @@ export const dishItemInputSchema = z
   .refine((i) => i.pack === undefined || i.barcode !== undefined, {
     path: ['pack'],
   })
-  .refine(foodIdOk, { path: ['foodId'] });
+  .refine(foodIdOk, { path: ['foodId'] })
+  .superRefine(checkMicrosGrams);
 export type DishItemInput = z.infer<typeof dishItemInputSchema>;
 
 /** Only kcal, macros default to 0, no amount, barcode, recipe or AI fields (ADR-0044 §1). */

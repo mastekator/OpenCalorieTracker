@@ -224,11 +224,36 @@ describe('micros (ADR-0053 §3)', () => {
     );
   });
 
+  it('drops per-100 micros a tiny cooked weight pushes past the cap (OCT-856)', () => {
+    const r = {
+      ...recipe([m(400, { fiberG: 80, sodiumMg: 400 })], 40),
+      id: 1,
+    };
+    // 80 g fiber in 40 g cooked would be 200 g per 100 g.
+    expect(per100(r).micros).toEqual({ sodiumMg: 1000 });
+    expect(mealItemInputSchema.safeParse(recipePortion(r, 20)).success).toBe(
+      true,
+    );
+  });
+
   it('the input schema takes micros on an ingredient', () => {
     const r = recipe([m(100, { fiberG: 2 })]);
     expect(recipeInputSchema.parse(r).ingredients[0]!.micros).toEqual({
       fiberG: 2,
     });
+  });
+
+  it('rejects ingredient micros above what its grams can hold (OCT-856)', () => {
+    expect(
+      recipeInputSchema.safeParse(recipe([m(10, { fiberG: 10 })])).success,
+    ).toBe(true);
+    const bad = recipeInputSchema.safeParse(recipe([m(10, { fiberG: 50 })]));
+    expect(bad.error?.issues[0]?.path).toEqual([
+      'ingredients',
+      0,
+      'micros',
+      'fiberG',
+    ]);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   mealTypeSchema,
 } from '../meals.js';
 import { illustrationIdSchema } from '../illustrations/dictionary.js';
-import { microsSchema } from '../micros/micros.js';
+import { microOverGrams, microsSchema } from '../micros/micros.js';
 import {
   builtinDrinkKeySchema,
   drinkInputSchema,
@@ -57,9 +57,11 @@ export const octExportDishSchema = z
       ? d.grams === null && d.unit === null
       : d.grams !== null && d.unit !== null && d.name !== '',
   )
-  // A bad link or one on another source (an older or foreign file) is dropped, not the file.
-  .transform(({ foodId, ...d }) => ({
+  // A bad link or one on another source (an older or foreign file) is dropped, not the file;
+  // so are micros above what the dish's amount can hold (OCT-856).
+  .transform(({ foodId, micros, ...d }) => ({
     ...d,
+    ...(micros && !microOverGrams(micros, d.grams ?? 0) && { micros }),
     ...(foodId && (d.source === 'food' || d.source === 'import') && { foodId }),
   }));
 export type OctExportDish = z.infer<typeof octExportDishSchema>;

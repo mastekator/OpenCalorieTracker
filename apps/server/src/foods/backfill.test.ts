@@ -96,4 +96,17 @@ describe('backfillFoodMicros', () => {
     const noMicros = foods.map((f) => ({ ...f, micros: undefined }));
     expect(backfillFoodMicros(t.db, noMicros)).toBe(0);
   });
+
+  it('scans once per food database (OCT-856)', async () => {
+    const t = await setup();
+    const noMicros = foods.map((f) => ({ ...f, micros: undefined }));
+    expect(backfillFoodMicros(t.db, noMicros)).toBe(0);
+    const meal = await t.addMeal([dish({})]);
+    // Same database: the new dish is not looked at.
+    expect(backfillFoodMicros(t.db, noMicros)).toBe(0);
+    // A database that gained micros runs once more and fills it.
+    expect(backfillFoodMicros(t.db, foods)).toBe(1);
+    const read = (await t.call(`/meals/${meal.id}`)) as Meal;
+    expect(read.items[0]!.micros?.fiberG).toBeGreaterThan(0);
+  });
 });
