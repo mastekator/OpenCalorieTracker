@@ -15,6 +15,7 @@ import {
   type FridgeItemInput,
   type Meal,
   photoToFridge,
+  type Cook,
   type Recipe,
   type Units,
 } from '@oct/shared';
@@ -22,8 +23,10 @@ import {
   addFridgeItems,
   deleteFridgeItem,
   findHistoryDishes,
+  listCooks,
   saveFridgeItem,
   saveReadyDish,
+  undoCook,
   useAiStatus,
   useDb,
   useFridge,
@@ -63,6 +66,7 @@ import {
   fromProduct,
   type FridgeDraft,
 } from './FridgeItemSheet';
+import { CookHistory } from './CookHistory';
 import { FridgeList } from './FridgeList';
 import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
@@ -104,6 +108,8 @@ export function KitchenScreen() {
           deleteFridgeItem(db, id).catch(() =>
             toast({ text: t('fridge.delete_error') }),
           ),
+        cooks: () => listCooks(),
+        onUndoCook: (id) => undoCook(db, id),
       }}
       ready={
         !!ready?.length && (
@@ -149,6 +155,9 @@ export type FridgeData = {
     updates: { id: number; input: FridgeItemInput }[],
   ) => Promise<unknown>;
   onDelete: (id: number) => Promise<unknown>;
+  /** «Cooking, last 7 days» (OCT-791 M); none: no row. */
+  cooks?: () => Promise<Cook[]>;
+  onUndoCook?: (id: number) => Promise<Cook>;
 };
 
 type Tab = 'recipes' | 'fridge';
@@ -191,6 +200,7 @@ export function KitchenView({
   const photoInput = useRef<HTMLInputElement>(null);
   const pickPhoto = () => photoInput.current?.click();
   const [pick, setPick] = useState(false);
+  const [cooks, setCooks] = useState(false);
   const [tab, setTab] = useState(savedTab);
   const [picker, setPicker] = useState(false);
   const [edit, setEdit] = useState<{
@@ -272,6 +282,7 @@ export function KitchenView({
               onPhoto={ai ? pickPhoto : undefined}
               onOpen={(item) => setEdit({ item })}
               onDelete={(item) => void fridge.onDelete(item.id)}
+              onHistory={fridge.cooks && (() => setCooks(true))}
             />
           )
         ) : (
@@ -490,6 +501,14 @@ export function KitchenView({
             setEdit({ draft: { name: '', source: 'manual' } });
           }}
           onClose={() => setPhoto(null)}
+        />
+      )}
+      {fridge?.cooks && fridge.onUndoCook && (
+        <CookHistory
+          open={cooks}
+          onClose={() => setCooks(false)}
+          load={fridge.cooks}
+          onUndo={fridge.onUndoCook}
         />
       )}
       {edit && fridge && (

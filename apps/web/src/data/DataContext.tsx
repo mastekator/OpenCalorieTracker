@@ -802,6 +802,11 @@ export async function cook(db: Db, input: CookInput) {
   return done;
 }
 
+/** «Cooking, last 7 days» (OCT-791 M): online only, newest first. */
+export function listCooks(days = 7) {
+  return api(`/api/cooks?days=${days}`, z.array(cookSchema));
+}
+
 /** Undo of a cook: the amounts come back through sync; the kept dish isn't touched. */
 export async function undoCook(db: Db, id: number) {
   const done = await api(`/api/cooks/${id}/undo`, cookSchema, {

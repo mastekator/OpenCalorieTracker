@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Camera, Ellipsis, Refrigerator, Trash2, WifiOff } from 'lucide-react';
+import {
+  Camera,
+  Ellipsis,
+  History,
+  Refrigerator,
+  Trash2,
+  WifiOff,
+} from 'lucide-react';
 import type { FridgeItem } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -22,6 +29,8 @@ type Props = {
   onPhoto?: () => void;
   onOpen: (item: FridgeItem) => void;
   onDelete: (item: FridgeItem) => void;
+  /** «Cooking, last 7 days» at the bottom (OCT-791 M); none: no row. */
+  onHistory?: () => void;
 };
 
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
@@ -32,6 +41,7 @@ export function FridgeList({
   onPhoto,
   onOpen,
   onDelete,
+  onHistory,
 }: Props) {
   const { t } = useT();
   const [all, setAll] = useState(false);
@@ -111,6 +121,18 @@ export function FridgeList({
         >
           {out.map(row)}
         </List>
+        {onHistory && (
+          <List>
+            <ListRow
+              icon={<History />}
+              disabled={!online}
+              // Offline: greyed, the banner above says why.
+              onClick={online ? onHistory : undefined}
+            >
+              {t('fridge.history.row')}
+            </ListRow>
+          </List>
+        )}
       </div>
       <Sheet
         open={!!menu}

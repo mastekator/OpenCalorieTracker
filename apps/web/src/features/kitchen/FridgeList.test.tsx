@@ -8,7 +8,12 @@ import { FridgeList } from './FridgeList';
 afterEach(cleanup);
 
 const show = async (online = true, items = FRIDGE) => {
-  const props = { onAdd: vi.fn(), onOpen: vi.fn(), onDelete: vi.fn() };
+  const props = {
+    onAdd: vi.fn(),
+    onOpen: vi.fn(),
+    onDelete: vi.fn(),
+    onHistory: vi.fn(),
+  };
   await renderLoaded(
     <I18nProvider>
       <FridgeList items={items} online={online} {...props} />
@@ -67,5 +72,19 @@ describe('FridgeList (OCT-791 B–D)', () => {
       (screen.getByRole('button', { name: 'Add an item' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it('«Cooking, last 7 days» opens the history; offline it is inactive', async () => {
+    const { onHistory } = await show();
+    fireEvent.click(screen.getByText('Cooking, last 7 days'));
+    expect(onHistory).toHaveBeenCalledTimes(1);
+    cleanup();
+    const off = await show(false);
+    const row = screen
+      .getByText('Cooking, last 7 days')
+      .closest('[aria-disabled]');
+    expect(row?.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByText('Cooking, last 7 days'));
+    expect(off.onHistory).not.toHaveBeenCalled();
   });
 });
