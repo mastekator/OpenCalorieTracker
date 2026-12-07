@@ -379,11 +379,8 @@ export function aiRoutes({
           let jpeg: Uint8Array | undefined;
           if (photo && mode === 'again')
             jpeg = await readJpeg(photo.jpg, photo.preview);
-          // Photo only when the model (or the fallback) may read it and it is still stored; else text only.
-          else if (
-            photo &&
-            (recognitionStatus(model) === 'ready' || call.fallback)
-          )
+          // Optional photo only when the primary reads photos: a text refine must not fail on a fallback without vision.
+          else if (photo && recognitionStatus(model) === 'ready')
             jpeg = await readFile(photo.jpg).then(
               (b) => new Uint8Array(b),
               () => undefined,
