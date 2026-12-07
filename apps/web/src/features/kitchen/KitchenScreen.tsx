@@ -132,7 +132,7 @@ export function KitchenScreen() {
         off: settings?.offEnabled ? searchOff : undefined,
         lookup: (code) => lookupProduct(db, code),
         onSave: (input, id) => saveFridgeItem(db, input, id),
-        onAddMany: (creates, updates) => addFridgeItems(db, creates, updates),
+        onAddMany: (creates, adds) => addFridgeItems(db, creates, adds),
         onDelete: (id) =>
           deleteFridgeItem(db, id).catch(() =>
             toast({ text: t('fridge.delete_error') }),
@@ -184,7 +184,7 @@ export type FridgeData = {
   /** «Add N items» from a photo (addFridgeItems). */
   onAddMany: (
     creates: FridgeItemInput[],
-    updates: { id: number; input: FridgeItemInput }[],
+    adds: { id: number; qty: number }[],
   ) => Promise<unknown>;
   onDelete: (id: number) => Promise<unknown>;
   /** «Cooking, last 7 days» (OCT-791 M); none: no row. */
@@ -540,13 +540,10 @@ export function KitchenView({
             items: fridge.items ?? [],
             onAdd: (rows) => {
               setPhoto(null);
-              const { creates, updates } = photoToFridge(
-                rows,
-                fridge.items ?? [],
-              );
+              const { creates, adds } = photoToFridge(rows, fridge.items ?? []);
               const count = rows.filter((r) => !r.skip).length;
               // Saved rows land in the list as they go; a failure leaves them (ADR-0055 §4).
-              fridge.onAddMany(creates, updates).then(
+              fridge.onAddMany(creates, adds).then(
                 () => toast({ text: t('fridge.photo.added', { count }) }),
                 () => toast({ text: t('fridge.photo.error') }),
               );

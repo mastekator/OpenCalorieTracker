@@ -219,7 +219,7 @@ describe('photoToFridge', () => {
   });
 
   it('adds grams and ml up 1:1 and pieces through pieceG', () => {
-    const { creates, updates } = photoToFridge(
+    const { creates, adds } = photoToFridge(
       [
         row('milk 2.5%', 930, { unit: 'ml' }),
         row('Apples', 450),
@@ -228,27 +228,22 @@ describe('photoToFridge', () => {
       [milk, eggs, apples, cheese],
     );
     expect(creates).toEqual([]);
-    expect(updates.map((u) => [u.id, u.input.qty])).toEqual([
-      [1, 1930],
-      [3, 5],
-      [4, 300],
+    // Only what is added: the server sums with what it has (OCT-876).
+    expect(adds).toEqual([
+      { id: 1, qty: 930 },
+      { id: 3, qty: 3 },
+      { id: 4, qty: 200 },
     ]);
-    expect(updates[0]!.input).toMatchObject({ name: 'Milk 2.5%', unit: 'ml' });
   });
 
   it('pieces without pieceG take the typed count', () => {
     expect(photoMatch({ name: 'Eggs' }, [eggs])).toMatchObject({ pcs: true });
-    const { updates } = photoToFridge(
-      [row('Eggs', 550, { pieces: 10 })],
-      [eggs],
-    );
-    expect(updates).toEqual([
-      { id: 2, input: expect.objectContaining({ qty: 14 }) },
-    ]);
+    const { adds } = photoToFridge([row('Eggs', 550, { pieces: 10 })], [eggs]);
+    expect(adds).toEqual([{ id: 2, qty: 10 }]);
   });
 
   it('new rows go in one POST, a skipped row goes nowhere', () => {
-    const { creates, updates } = photoToFridge(
+    const { creates, adds } = photoToFridge(
       [
         row('Tomatoes', 500),
         row('Juice', 1000, { unit: 'ml', per100: { ...per100, kcal: 9999 } }),
@@ -256,7 +251,7 @@ describe('photoToFridge', () => {
       ],
       [milk],
     );
-    expect(updates).toEqual([]);
+    expect(adds).toEqual([]);
     expect(creates).toEqual([
       {
         name: 'Tomatoes',
@@ -281,13 +276,27 @@ describe('photoToFridge', () => {
   });
 
   it('two rows on one item add up', () => {
-    const { updates } = photoToFridge(
+    const { adds } = photoToFridge(
       [
         row('Milk 2.5%', 500, { unit: 'ml' }),
         row('Milk 2.5%', 500, { unit: 'ml' }),
       ],
       [milk],
     );
-    expect(updates.map((u) => u.input.qty)).toEqual([2000]);
+    expect(adds).toEqual([{ id: 1, qty: 1000 }]);
+  });
+
+  it('restocks a run-out item instead of adding a twin (OCT-876)', () => {
+    const empty = { ...milk, qty: 0 };
+    expect(
+      photoToFridge([row('Milk 2.5%', 1000, { unit: 'ml' })], [empty]),
+    ).toEqual({
+      creates: [],
+      adds: [{ id: 1, qty: 1000 }],
+    });
+    // Writing off still skips it.
+    expect(matchIngredient({ name: 'Milk 2.5%', grams: 100 }, [empty])).toBe(
+      null,
+    );
   });
 });

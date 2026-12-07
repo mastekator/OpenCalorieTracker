@@ -38,6 +38,11 @@ export const fridgeItemInputSchema = z
   .refine(foodIdOk, { path: ['foodId'] });
 export type FridgeItemInput = z.infer<typeof fridgeItemInputSchema>;
 
+/** `POST /fridge/items/:id/add` (OCT-876): an amount in the item's unit, added on the server. */
+export const fridgeAddSchema = z.object({
+  qty: z.number().positive().max(100000),
+});
+
 /** A fridge item in API responses and sync; deleted ones come with `deletedAt`. */
 export const fridgeItemSchema = z.object({
   id: z.number().int().positive(),
@@ -77,14 +82,17 @@ export interface FridgeMatchable {
 
 /**
  * The fridge item for an ingredient (AC-8.5): its linked item → same `foodId` → same barcode → same name.
- * Within a step the first item in list order wins. 0 g, empty and deleted items don't match.
+ * Within a step the first item in list order wins. 0 g, empty (unless `empty`) and deleted items don't match.
  */
 export const matchIngredient = (
   ing: FridgeMatchable,
   items: readonly FridgeItem[],
+  empty = false,
 ): { item: FridgeItem; by: MatchBy } | null => {
   if (ing.grams <= 0) return null;
-  const live = items.filter((i) => i.deletedAt === null && i.qty > 0);
+  const live = items.filter(
+    (i) => i.deletedAt === null && (empty || i.qty > 0),
+  );
   const key = nameKey(ing.name);
   const steps: [MatchBy, (i: FridgeItem) => boolean][] = [
     ['link', (i) => ing.fridgeItemId != null && i.id === ing.fridgeItemId],
@@ -119,10 +127,11 @@ export const photoMatch = (
   row: Pick<PhotoFridgeRow, 'name' | 'barcode'>,
   items: readonly FridgeItem[],
 ) => {
-  // The amount takes no part in matching a photo row: any positive grams.
+  // The amount takes no part in matching a photo row: any positive grams; a run-out item restocks.
   const m = matchIngredient(
     { name: row.name, barcode: row.barcode, grams: 1 },
     items,
+    true,
   );
   return m && { item: m.item, pcs: m.item.unit === 'pcs' && !m.item.pieceG };
 };
@@ -134,15 +143,15 @@ export const photoAdd = (
 ) => (match.pcs ? (row.pieces ?? 0) : toItemQty(row.grams, match.item)!);
 
 /**
- * «Add N items» (OCT-829): new rows go in one `POST`, matches add up with what is at home
- * and go as `PUT`s (two rows on one item add up too); skipped rows go nowhere.
+ * «Add N items» (OCT-829): new rows go in one `POST`, matches go as amounts to add on the server
+ * (`POST /fridge/items/:id/add`, two rows on one item add up); skipped rows go nowhere.
  */
 export const photoToFridge = (
   rows: readonly PhotoFridgeRow[],
   items: readonly FridgeItem[],
 ) => {
   const creates: FridgeItemInput[] = [];
-  const merged = new Map<number, FridgeItem>();
+  const merged = new Map<number, number>();
   for (const r of rows) {
     if (r.skip) continue;
     const m = photoMatch(r, items);
@@ -158,23 +167,13 @@ export const photoToFridge = (
       });
       continue;
     }
-    const cur = merged.get(m.item.id) ?? m.item;
-    merged.set(m.item.id, { ...cur, qty: round1(cur.qty + photoAdd(r, m)) });
+    merged.set(
+      m.item.id,
+      round1((merged.get(m.item.id) ?? 0) + photoAdd(r, m)),
+    );
   }
-  const updates = [...merged.values()].map((i) => ({
-    id: i.id,
-    input: {
-      name: i.name,
-      qty: i.qty,
-      unit: i.unit,
-      pieceG: i.pieceG,
-      per100: i.per100,
-      source: i.source,
-      foodId: i.foodId,
-      barcode: i.barcode,
-    } satisfies FridgeItemInput,
-  }));
-  return { creates, updates };
+  const adds = [...merged].map(([id, qty]) => ({ id, qty }));
+  return { creates, adds };
 };
 
 export interface WriteOffRow {
