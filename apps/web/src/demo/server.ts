@@ -85,7 +85,7 @@ type Rows<T> = Record<string, T & { rev: number }>;
 
 /** A cook with what it wrote off from each item, for the undo. */
 type StoredCook = Omit<Cook, 'writeoffs'> & {
-  writeoffs: { fridgeItemId: number; qty: number }[];
+  writeoffs: { fridgeItemId: number; qty: number; unit?: FridgeItem['unit'] }[];
 };
 
 type Kv = {
@@ -570,7 +570,11 @@ async function cook(db: ServerDb, body: unknown): Promise<Cook> {
       qty: item.qty - off,
       rev: await bump(db),
     };
-    stored.writeoffs.push({ fridgeItemId: w.fridgeItemId, qty: off });
+    stored.writeoffs.push({
+      fridgeItemId: w.fridgeItemId,
+      qty: off,
+      unit: item.unit,
+    });
     const ing =
       w.ingredientIndex === undefined
         ? undefined
@@ -601,8 +605,8 @@ async function undoCook(db: ServerDb, id: string): Promise<Cook> {
     const items = await get(db, 'fridgeItems');
     for (const w of stored.writeoffs) {
       const item = items[w.fridgeItemId]!;
-      // Deleted items are skipped: the write-off isn't returned to them.
-      if (!item.deletedAt)
+      // Deleted items and ones whose unit changed since are skipped: the write-off isn't returned to them.
+      if (!item.deletedAt && (w.unit === undefined || w.unit === item.unit))
         items[w.fridgeItemId] = {
           ...item,
           qty: item.qty + w.qty,

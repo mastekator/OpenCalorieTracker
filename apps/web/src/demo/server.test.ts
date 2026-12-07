@@ -576,6 +576,25 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     expect(await demoApi('/api/cooks?days=7', any, {})).toEqual([undone]);
   });
 
+  it('undo skips an item whose unit changed since', async () => {
+    const page = await sync(0);
+    const [a] = (await post('/api/fridge/items', {
+      items: [item('Chicken', 300)],
+    })) as FridgeItem[];
+    const cooked = (await post('/api/cooks', {
+      recipeId: page.recipes![0]!.id,
+      times: 1,
+      writeoffs: [{ fridgeItemId: a!.id, qty: 200 }],
+    })) as Cook;
+    await put(`/api/fridge/items/${a!.id}`, {
+      ...item('Chicken', 2),
+      unit: 'pcs',
+    });
+    await post(`/api/cooks/${cooked.id}/undo`);
+    const back = await sync(page.rev);
+    expect(back.fridgeItems!.find((i) => i.id === a!.id)?.qty).toBe(2);
+  });
+
   it('refuses an unknown item, and an undo after 7 days', async () => {
     const recipe = (await sync(0)).recipes![0]!;
     const [a] = (await post('/api/fridge/items', {

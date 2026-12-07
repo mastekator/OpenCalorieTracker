@@ -1403,6 +1403,33 @@ describe('cooks (ADR-0055)', () => {
     expect([qty(t, rice.id), qty(t, milk.id)]).toEqual([200, 1000]);
   });
 
+  it('skips an item whose unit changed on undo; rows from before the unit column return as before', async () => {
+    const t = await setup();
+    const { recipe, rice, milk } = await kitchen(t);
+    const a = (
+      await cook(t, {
+        recipeId: recipe.id,
+        times: 1,
+        writeoffs: [
+          { fridgeItemId: rice.id, qty: 200 },
+          { fridgeItemId: milk.id, qty: 100 },
+        ],
+      })
+    ).body as Cook;
+    await t.call('PUT', `/fridge/items/${rice.id}`, {
+      name: 'Рис',
+      qty: 2,
+      unit: 'pcs',
+      source: 'manual',
+    });
+    // A pre-migration row carries no unit.
+    t.db
+      .prepare('UPDATE cook_writeoffs SET unit = NULL WHERE fridge_item_id = ?')
+      .run(milk.id);
+    expect((await t.call('POST', `/cooks/${a.id}/undo`)).status).toBe(200);
+    expect([qty(t, rice.id), qty(t, milk.id)]).toEqual([2, 1000]);
+  });
+
   it("404s on someone else's or deleted recipe, item and cook, writing nothing", async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');

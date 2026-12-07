@@ -64,21 +64,22 @@ export function cookRoutes({ db }: AppDeps) {
         let linked = false;
         for (const w of writeoffs) {
           // Read per row: the same item twice writes off from what the first row left.
-          const left = db
+          const item = db
             .prepare(
-              'SELECT qty FROM fridge_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+              'SELECT qty, unit FROM fridge_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
             )
-            .pluck()
-            .get(w.fridgeItemId, userId) as number | undefined;
+            .get(w.fridgeItemId, userId) as
+            { qty: number; unit: string } | undefined;
           // Throwing rolls the whole cook back.
-          if (left === undefined) throw new ApiError(404, 'not_found');
+          if (item === undefined) throw new ApiError(404, 'not_found');
+          const left = item.qty;
           const off = Math.min(w.qty, left);
           db.prepare(
             'UPDATE fridge_items SET qty = ?, rev = ? WHERE id = ?',
           ).run(left - off, bumpRev(db, userId), w.fridgeItemId);
           db.prepare(
-            'INSERT INTO cook_writeoffs (cook_id, fridge_item_id, qty) VALUES (?, ?, ?)',
-          ).run(cookId, w.fridgeItemId, off);
+            'INSERT INTO cook_writeoffs (cook_id, fridge_item_id, qty, unit) VALUES (?, ?, ?, ?)',
+          ).run(cookId, w.fridgeItemId, off, item.unit);
           const ingredient =
             w.ingredientIndex === undefined
               ? undefined
@@ -117,11 +118,12 @@ export function cookRoutes({ db }: AppDeps) {
         if (Date.now() - cook.cooked_at > COOK_UNDO_MS)
           throw new ApiError(409, 'cook_undo_expired');
         db.transaction(() => {
-          // Deleted items are skipped: the write-off isn't returned to them.
+          // Deleted items and ones whose unit changed since are skipped: the write-off isn't returned to them.
           const back = db
             .prepare(
               `SELECT w.fridge_item_id AS id, w.qty FROM cook_writeoffs w
                  JOIN fridge_items f ON f.id = w.fridge_item_id AND f.deleted_at IS NULL
+                   AND (w.unit IS NULL OR w.unit = f.unit)
                WHERE w.cook_id = ?`,
             )
             .all(cook.id) as { id: number; qty: number }[];
