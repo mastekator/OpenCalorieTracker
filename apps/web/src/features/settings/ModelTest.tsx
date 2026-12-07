@@ -218,7 +218,9 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
             />
           )
         }
-        target={`${providerName(tested.provider)} · ${tested.model.trim()}`}
+        target={[providerName(tested.provider), tested.model.trim()]
+          .filter(Boolean)
+          .join(' · ')}
         targetNote={
           fallback
             ? undefined

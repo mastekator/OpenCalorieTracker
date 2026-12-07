@@ -94,15 +94,15 @@ function serve(
   return fetch;
 }
 
-async function mount(onFinished?: () => void) {
+async function mount(onFinished?: () => void, d = draft, dirty = false) {
   render(
     <I18nProvider>
       <ToastProvider>
         <div data-testid="ready">
           <ModelTest
             status={status}
-            draft={draft}
-            dirty={false}
+            draft={d}
+            dirty={dirty}
             onFinished={onFinished}
           />
         </div>
@@ -121,6 +121,18 @@ afterEach(() => {
 });
 
 describe('Model test', () => {
+  it.each(['', '   '])(
+    'no model (%j): the target has no empty segment',
+    async (model) => {
+      serve({ 'GET /api/admin/ai/tests': [] });
+      await mount(undefined, { ...draft, model }, true);
+      const target =
+        screen.getByText(/Google Gemini/).parentElement!.textContent!;
+      expect(target).toMatch(/Google Gemini\u00a0· not saved$/);
+      expect(target).not.toMatch(/·\s*·/);
+    },
+  );
+
   it('a complete run offers both copy buttons', async () => {
     serve({
       'GET /api/admin/ai/tests': [runOf({})],
