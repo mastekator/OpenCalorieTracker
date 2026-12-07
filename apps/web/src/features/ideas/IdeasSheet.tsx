@@ -66,6 +66,8 @@ type Props = {
   /** The form changed since the ideas came: they dim, the footer offers «Update ideas». */
   stale: boolean;
   onRetry: () => void;
+  /** `fridge_empty`: «Add foods» opens Kitchen › Fridge instead of «Try again» (OCT-873). */
+  onAddFood: () => void;
   onMore: () => void;
   onUpdate: () => void;
 };
@@ -86,6 +88,7 @@ export function IdeasSheet({
   ai,
   stale,
   onRetry,
+  onAddFood,
   onMore,
   onUpdate,
 }: Props) {
@@ -157,7 +160,15 @@ export function IdeasSheet({
                 ? (`errors.${ai.code}` as Key)
                 : 'errors.internal',
             )}
-            actions={retry}
+            actions={
+              ai.code === 'fridge_empty' ? (
+                <button type="button" onClick={onAddFood}>
+                  {t('ideas.add_food')}
+                </button>
+              ) : (
+                retry
+              )
+            }
           />
         );
     }
