@@ -3864,6 +3864,8 @@ export const en = {
     enter_manually: 'Enter “{q}” manually',
     picker_note:
       'Then set the grams. Entering manually has the same fields as a dish entered by hand.',
+    scan_row: 'Scan a barcode',
+    search_by_name: 'Search by name',
     photo_row: 'Photograph the ingredients',
     photo_row_sub:
       'AI finds the products and weights — from a scale, a package or by eye',

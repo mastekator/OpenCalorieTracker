@@ -340,6 +340,67 @@ describe('RecipeEditor', () => {
     });
   });
 
+  it('«+ Ingredient» → «Product database» and «Scan a barcode»: the amount sheet, then a linked row (OCT-837)', async () => {
+    const { onSave } = await view({
+      recipe: SALAD,
+      foods: async () => ({
+        foods: [
+          {
+            id: 'usda:1',
+            name: 'Apple, raw',
+            kcal100: 52,
+            protein100: 0.3,
+            fat100: 0.2,
+            carbs100: 14,
+            per: 'g',
+            portions: [],
+            last: null,
+          },
+        ],
+        more: false,
+      }),
+      lookup: async (code) => ({
+        product: {
+          code,
+          name: 'Oat bar',
+          brand: null,
+          kcal100: 400,
+          protein100: 10,
+          fat100: 12,
+          carbs100: 60,
+          per: 'g',
+          servingG: null,
+          servingText: null,
+        },
+        from: 'off',
+        off: 'found',
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'apple' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Apple, raw/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(grams('Apple, raw')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.click(await screen.findByText('Scan a barcode'));
+    const code = await screen.findByLabelText('Barcode');
+    fireEvent.change(code, { target: { value: '4006381333931' } });
+    fireEvent.keyDown(code, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(grams('Oat bar')).toBeTruthy());
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const rows = onSave.mock.calls[0]![0].ingredients;
+    expect(rows.at(-2)).toMatchObject({
+      name: 'Apple, raw',
+      source: 'food',
+      foodId: 'usda:1',
+    });
+    expect(rows.at(-1)).toMatchObject({ name: 'Oat bar', source: 'barcode' });
+  });
+
   it('a fridge item without kcal opens «Enter manually» with its name; the link is kept', async () => {
     const { onSave } = await view({ recipe: SALAD, fridge: FRIDGE });
     fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));

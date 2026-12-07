@@ -170,6 +170,8 @@ type Props = {
   onManual?: () => void;
   /** Set: calories are shown for this weight, not per 100 (OCT-587 4.2). */
   grams?: number;
+  /** False: nothing under an empty query, not «type a name» (the ingredient picker). */
+  hint?: boolean;
 };
 
 /**
@@ -191,6 +193,7 @@ export function FoodSearch({
   onFood,
   onManual,
   grams,
+  hint = true,
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units);
@@ -220,10 +223,12 @@ export function FoodSearch({
 
   if (!active && !code)
     return (
-      <p className="food-search__note">
-        <Info aria-hidden="true" />
-        {t('manual_dish.search.hint')}
-      </p>
+      hint && (
+        <p className="food-search__note">
+          <Info aria-hidden="true" />
+          {t('manual_dish.search.hint')}
+        </p>
+      )
     );
 
   const kcal = (n: number, per: ReactNode) => (

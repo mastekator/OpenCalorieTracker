@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { WifiOff } from 'lucide-react';
-import type { FridgeItem, FridgeItemInput, FridgeUnit } from '@oct/shared';
+import type {
+  FoodHit,
+  FridgeItem,
+  FridgeItemInput,
+  FridgeUnit,
+  Product,
+} from '@oct/shared';
 import type { HistoryDish } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -251,4 +257,38 @@ export const fromHistory = (d: HistoryDish): FridgeDraft => ({
           carbsG: r1((d.carbsG * 100) / d.grams),
         }
       : null,
+});
+
+/** An item from the food database, linked by `foodId` (ADR-0055 §4). */
+export const fromFood = (f: FoodHit): FridgeDraft => ({
+  name: f.name,
+  source: 'food',
+  foodId: f.id,
+  unit: f.per,
+  per100: {
+    kcal: r1(f.kcal100),
+    proteinG: r1(f.protein100),
+    fatG: r1(f.fat100),
+    carbsG: r1(f.carbs100),
+  },
+});
+
+/**
+ * An item from a product found by its barcode, or by name in Open Food Facts: then the source
+ * is the database, the barcode is kept. No kcal: no per 100 g.
+ */
+export const fromProduct = (p: Product, scanned: boolean): FridgeDraft => ({
+  name: p.name ?? p.brand ?? '',
+  source: scanned ? 'barcode' : 'food',
+  barcode: p.code,
+  unit: p.per,
+  per100:
+    p.kcal100 == null
+      ? null
+      : {
+          kcal: r1(p.kcal100),
+          proteinG: r1(p.protein100 ?? 0),
+          fatG: r1(p.fat100 ?? 0),
+          carbsG: r1(p.carbs100 ?? 0),
+        },
 });

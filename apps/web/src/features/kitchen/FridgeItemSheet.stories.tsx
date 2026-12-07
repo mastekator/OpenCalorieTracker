@@ -35,6 +35,30 @@ export const FromHistory: Story = {
     },
   },
 };
+const fromDb = {
+  draft: {
+    name: 'Oat flakes',
+    source: 'food',
+    foodId: 'usda:173904',
+    unit: 'g',
+    per100: { kcal: 379, proteinG: 13.2, fatG: 6.5, carbsG: 67.7 },
+  },
+} as const;
+const scanned = {
+  draft: {
+    name: 'Greek yogurt 2%',
+    source: 'barcode',
+    barcode: '4607001234567',
+    unit: 'g',
+    per100: { kcal: 73, proteinG: 8, fatG: 2, carbsG: 4.5 },
+  },
+} as const;
+/** OCT-837: picked from the food database — the source row «Food database · … kcal/100 g». */
+export const FromDatabase: Story = { args: fromDb };
+export const FromDatabaseDark: Story = { args: fromDb, globals: dark };
+/** OCT-837: found by its barcode — «Barcode · … kcal/100 g». */
+export const FromBarcode: Story = { args: scanned };
+export const FromBarcodeDark: Story = { args: scanned, globals: dark };
 /** Editing: the source row and «Delete item». */
 export const Edit: Story = { args: { item: FRIDGE[0] } };
 export const EditDark: Story = { args: { item: FRIDGE[0] }, globals: dark };

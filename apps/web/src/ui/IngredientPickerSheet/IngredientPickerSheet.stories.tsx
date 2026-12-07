@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn, within } from 'storybook/test';
+import type { FoodHit, Product } from '@oct/shared';
 import type { HistoryDish } from '../../data/DataContext';
 import { FRIDGE } from '../../features/kitchen/fixtures';
 import { IngredientPickerSheet } from './IngredientPickerSheet';
@@ -94,4 +95,79 @@ export const FromFridgeFoundDark: Story = {
   args: { fridge: FRIDGE, onPickFridge: fn() },
   play: type('car'),
   globals: dark,
+};
+
+const CARROT: FoodHit = {
+  id: 'usda:170393',
+  name: 'Carrots, raw',
+  kcal100: 41,
+  protein100: 0.9,
+  fat100: 0.2,
+  carbs100: 9.6,
+  per: 'g',
+  portions: [],
+  last: null,
+};
+const JUICE: Product = {
+  code: '4600000000017',
+  name: 'Carrot juice',
+  brand: 'Sady',
+  kcal100: 42,
+  protein100: 0.6,
+  fat100: 0.1,
+  carbs100: 9.5,
+  per: 'ml',
+  servingG: null,
+  servingText: null,
+};
+/** The fridge and the recipe editor: «Product database», Open Food Facts and «Scan a barcode» (OCT-837). */
+const base = {
+  foods: async () => ({ foods: [CARROT], more: false }),
+  off: async () => ({ products: [JUICE], off: 'found' as const }),
+  lookup: async () => ({
+    product: JUICE,
+    from: 'off' as const,
+    off: 'found' as const,
+  }),
+  onFood: fn(),
+  onProduct: fn(),
+};
+const scan = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  fireEvent.click(
+    await within(canvasElement.ownerDocument.body).findByText(
+      /Scan a barcode|Сканировать штрихкод/,
+    ),
+  );
+};
+export const Base: Story = { args: base };
+export const BaseDark: Story = { args: base, globals: dark };
+/** «car»: history, the database, then Open Food Facts. */
+export const BaseFound: Story = { args: base, play: type('car') };
+export const BaseFoundDark: Story = {
+  args: base,
+  play: type('car'),
+  globals: dark,
+};
+export const BaseFoundDesktop: Story = {
+  args: base,
+  play: type('car'),
+  globals: { viewport: { value: 'desktop' } },
+};
+export const BaseFoundDesktopDark: Story = {
+  args: base,
+  play: type('car'),
+  globals: { ...dark, viewport: { value: 'desktop' } },
+};
+/** «Scan a barcode»: the code field with «Find». */
+export const Barcode: Story = { args: base, play: scan };
+export const BarcodeDark: Story = { args: base, play: scan, globals: dark };
+export const BarcodeDesktop: Story = {
+  args: base,
+  play: scan,
+  globals: { viewport: { value: 'desktop' } },
+};
+export const BarcodeDesktopDark: Story = {
+  args: base,
+  play: scan,
+  globals: { ...dark, viewport: { value: 'desktop' } },
 };
