@@ -17,6 +17,7 @@ import { parseDecimal } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { cacheTime } from './FridgeList';
 import './FridgeItemSheet.css';
 
 const UNITS = ['g', 'ml', 'pcs'] as const;
@@ -38,6 +39,8 @@ type Props = {
   item?: FridgeItem;
   draft?: FridgeDraft;
   online: boolean;
+  /** Last successful sync, shown in the offline banner (OCT-872). */
+  syncedAt?: number;
   /** Resolves when saved; a rejection keeps the sheet open with an error. */
   onSave: (input: FridgeItemInput) => Promise<unknown>;
   onDelete?: () => void;
@@ -53,6 +56,7 @@ export function FridgeItemSheet({
   item,
   draft,
   online,
+  syncedAt,
   onSave,
   onDelete,
   onClose,
@@ -166,7 +170,9 @@ export function FridgeItemSheet({
       <div className="fridge-item">
         {!online && (
           <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
-            {t('fridge.offline')}
+            {syncedAt
+              ? t('fridge.offline_at', { time: cacheTime(locale, syncedAt) })
+              : t('fridge.offline')}
           </Banner>
         )}
         {failed && <Banner tone="danger">{t('fridge.item.error')}</Banner>}

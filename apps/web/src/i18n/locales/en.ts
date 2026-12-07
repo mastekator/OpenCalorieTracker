@@ -3503,6 +3503,8 @@ export const en = {
       note: 'Undo returns the exact amounts to the fridge. The cooked dish and diary entries don’t change. Older than 7 days can’t be undone. If you skipped using up — adjust the fridge amounts by hand.',
     },
     offline: 'Offline · editing when you’re back online',
+    offline_at:
+      'Offline · fridge as of {time}, editing when you’re back online',
     empty: {
       title: 'Your fridge is empty',
       body: 'Add what you have at home: we’ll show what you can cook, and “I cooked it” will use up ingredients for you.',
