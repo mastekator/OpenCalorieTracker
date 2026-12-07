@@ -33,6 +33,8 @@ export function planWithPicks(
   picks: Picks,
   edits: Edits = new Map(),
 ) {
+  // Rows of one item share what is left of it, after picks and typed amounts (OCT-879).
+  const left = new Map<number, number>();
   const rows = writeOffPlan(recipe, times, fridge).rows.map((r) => {
     const picked = picks.has(r.index);
     const item = picked ? picks.get(r.index)! : r.item;
@@ -48,14 +50,18 @@ export function planWithPicks(
     let qty = raw === null ? null : step < 1 ? round1(raw) : Math.round(raw);
     // A pinch the rounding makes 0 still goes as the smallest step, not as an error.
     if (!edited && raw !== null && raw > 0 && qty === 0) qty = step;
+    /** Empty, 0 or less: «Use up» waits for a fix (OCT-874 AC-3). */
+    const invalid = !!item && (qty === null ? edited : qty <= 0);
+    const have = item ? (left.get(item.id) ?? item.qty) : 0;
+    if (item && qty !== null && !invalid)
+      left.set(item.id, Math.max(0, have - qty));
     return {
       ...(picked ? { index: r.index, by: null, unmatched: !item } : r),
       item,
       qty,
       picked,
-      less: !!item && qty !== null && qty > item.qty + 1e-9,
-      /** Empty, 0 or less: «Use up» waits for a fix (OCT-874 AC-3). */
-      invalid: !!item && (qty === null ? edited : qty <= 0),
+      less: !!item && qty !== null && qty > have + 1e-9,
+      invalid,
     };
   });
   const writeoffs: CookInput['writeoffs'] = rows.flatMap((r) =>

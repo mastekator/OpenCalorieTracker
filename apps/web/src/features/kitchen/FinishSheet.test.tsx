@@ -423,4 +423,31 @@ describe('FinishSheet «Use up ingredients»', () => {
     expect(plan.invalid).toBe(false);
     expect(plan.writeoffs).toEqual([{ fridgeItemId: 1, qty: 1 }]);
   });
+
+  it('two rows of one item share what is left of it', () => {
+    const eggs = item(5, 'Eggs', 2, 'pcs');
+    const ing = (grams: number) => ({
+      ...PILAF.ingredients[0]!,
+      name: 'Eggs',
+      grams,
+      fridgeItemId: 5,
+    });
+    const recipe = { ingredients: [ing(200), ing(100)] };
+    const fridge = [...FRIDGE, eggs];
+    const base = planWithPicks(recipe, 1, fridge, new Map());
+    expect(base.rows.map((r) => [r.item?.id, r.qty, r.less])).toEqual([
+      [5, 2, false],
+      [5, 1, true],
+    ]);
+    const picked = planWithPicks(recipe, 1, fridge, new Map([[1, FRIDGE[2]!]]));
+    expect(picked.rows.map((r) => r.less)).toEqual([false, false]);
+    const edited = planWithPicks(
+      recipe,
+      1,
+      fridge,
+      new Map(),
+      new Map([[0, 1]]),
+    );
+    expect(edited.rows.map((r) => r.less)).toEqual([false, false]);
+  });
 });
