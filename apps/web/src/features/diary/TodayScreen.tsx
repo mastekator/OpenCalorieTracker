@@ -511,7 +511,7 @@ export function TodayScreen() {
         <QuickKcalSheet onSave={saveQuick} onClose={() => setQuick(false)} />
       )}
       {editDrink.sheet}
-      {ideas.sheet}
+      {ideas.sheet?.()}
       {micros.sheet}
     </>
   );

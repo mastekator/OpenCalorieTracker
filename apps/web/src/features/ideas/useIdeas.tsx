@@ -1,4 +1,5 @@
 import {
+  canCook,
   mealTypeAt,
   remainingOf,
   type IdeaRemaining,
@@ -25,15 +26,19 @@ import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
 /** Today with the sheet open: «Back» from a draft lands here and opens it again (OCT-783 K). */
 export const IDEAS_PATH = '/?ideas';
+/** Where the sheet opens from: Today, or the Kitchen's «Ideas from what I have» (OCT-791 P). */
+export type IdeasFrom = 'today' | 'kitchen';
+const HOME = { today: '/', kitchen: '/kitchen' };
 
-// The request of the sheet a draft left from; outlives Today's unmount, not a reload.
+// The request of the sheet a draft left from; outlives the screen's unmount, not a reload.
 let kept: IdeasForm | null = null;
-const fresh = (): IdeasForm => ({
+// From the Kitchen: the fridge on, the budget off (OCT-791 P).
+const fresh = (from: IdeasFrom): IdeasForm => ({
   mealType: mealTypeAt(new Date().getHours()),
   chips: [],
   wish: '',
-  fridge: false,
-  rest: true,
+  fridge: from === 'kitchen',
+  rest: from === 'today',
 });
 
 /** The draft row of one of the user's dishes, as the edit screen adds it from its sheets. */
@@ -49,23 +54,28 @@ const rowOf = (o: OwnDish): Row => {
 };
 
 /**
- * «What to eat?» on Today (ADR-0054 §3): the card's button, for today with a norm and AI set
- * up, and the sheet. `eaten`: today's totals; undefined while loading.
+ * «What to eat?» (ADR-0054 §3): the button, with AI set up (from Today also a norm), and the
+ * sheet. `eaten`: today's totals; undefined while loading. From the Kitchen the sheet offers
+ * the recipes cookable from the fridge, `onCanCook` opens that filter.
  */
-export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
+export function useIdeas(
+  norm: Macros | null | undefined,
+  eaten?: Macros,
+  from: IdeasFrom = 'today',
+) {
   // No request from Today (one per mount breaks the sign-in flow): the last stored answer.
   const { status } = useAiStatus(false);
   const online = useOnline();
   const [, navigate] = useLocation();
   const open = new URLSearchParams(useSearch()).has('ideas');
-  const [form, setForm] = useState(() => kept ?? fresh());
+  const [form, setForm] = useState(() => kept ?? fresh(from));
   const dishes = useFrequentDishes();
   const recipes = useRecipes();
   // ADR-0055 §5: no chip while nothing was ever put in the fridge; N counts what is left at home.
   const fridgeRows = useFridge()?.filter((i) => !i.deletedAt);
-  const fridge = fridgeRows?.length
-    ? fridgeRows.filter((i) => i.qty > 0).length
-    : undefined;
+  const home = fridgeRows?.filter((i) => i.qty > 0);
+  const fridge = fridgeRows?.length ? home!.length : undefined;
+  const kitchen = from === 'kitchen';
 
   const left = norm && eaten && remainingOf(norm, eaten);
   const kcalOnly = norm && !norm.proteinG && !norm.fatG && !norm.carbsG;
@@ -82,17 +92,24 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         };
   const aiOn = !!status && status.recognition !== 'not_configured';
   // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
+  // From the Kitchen a missing norm is fine: the fridge alone is the input.
+  const loaded = !!remaining || (kitchen && norm === null);
   const { ai, stale, retry, more, update, keep } = useAiIdeas(
-    open && aiOn,
+    open && aiOn && loaded,
     form,
     remaining,
     dishes,
   );
-  if (!remaining || !aiOn) return {};
+  if (!aiOn || (!kitchen && !remaining)) return {};
+  const ideasPath = `${HOME[from]}?ideas`;
   const close = () => {
     forgetIdeas();
-    navigate('/', { replace: true });
+    navigate(HOME[from], { replace: true });
   };
+  const cookable =
+    kitchen && open && recipes && home?.length
+      ? canCook(recipes, home).all
+      : [];
   const toDraft = (draft: Row[], idea?: string) => {
     kept = form;
     keep();
@@ -101,7 +118,7 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         dishes: [],
         draft,
         mealType: form.mealType,
-        back: IDEAS_PATH,
+        back: ideasPath,
         idea,
       } satisfies MealDraftState,
     });
@@ -112,19 +129,33 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
       onOpen: () => {
         kept = null;
         forgetIdeas();
-        setForm(fresh());
-        navigate(IDEAS_PATH, { replace: true });
+        setForm(fresh(from));
+        navigate(ideasPath, { replace: true });
       },
       offline: !online,
     },
-    sheet: (
+    /** `onCanCook`: from the Kitchen, «Your recipes: everything at home» opens «Can cook». */
+    sheet: (onCanCook?: () => void) => (
       <IdeasSheet
         open={open}
         onClose={close}
         remaining={remaining}
         fridge={fridge}
         own={
-          open && dishes && recipes ? ownIdeas(dishes, recipes, remaining) : []
+          !kitchen && open && dishes && recipes && remaining
+            ? ownIdeas(dishes, recipes, remaining)
+            : []
+        }
+        canCook={
+          cookable.length && onCanCook
+            ? {
+                names: cookable.map((r) => r.name),
+                onOpen: () => {
+                  close();
+                  onCanCook();
+                },
+              }
+            : undefined
         }
         form={form}
         onForm={(next) => {

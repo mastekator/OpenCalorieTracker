@@ -27,6 +27,16 @@ const meta = {
   title: 'Screens/Kitchen/KitchenScreen',
   component: KitchenView,
   parameters: { layout: 'fullscreen' },
+  // The shell's classes, so «mobileOnly» bar buttons hide on desktop as in the app (layout.css).
+  decorators: [
+    (Story) => (
+      <div className="app-shell">
+        <div className="app-shell__content">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
   args: { recipes: RECIPES, meals: MEALS, fridge: fridge() },
   // The tab and the filter live in history.state: each story starts on «Recipes · All».
   beforeEach: () => history.replaceState(null, ''),
@@ -175,6 +185,28 @@ export const FridgeOfflineDark: Story = { ...FRIDGE_OFFLINE, globals: dark };
 export const FridgeOfflineDesktop: Story = {
   ...FRIDGE_OFFLINE,
   globals: desktop,
+};
+
+/** OCT-791 B: with AI, «Ideas from what I have» above the list; offline (D) it is greyed with the reason. */
+const FRIDGE_IDEAS: Story = {
+  ...FRIDGE_TAB,
+  args: { ai: true, ideas: { card: { onOpen: fn(), offline: false } } },
+};
+export const FridgeIdeas: Story = FRIDGE_IDEAS;
+export const FridgeIdeasDark: Story = { ...FRIDGE_IDEAS, globals: dark };
+export const FridgeIdeasDesktop: Story = { ...FRIDGE_IDEAS, globals: desktop };
+const FRIDGE_IDEAS_OFFLINE: Story = {
+  ...FRIDGE_TAB,
+  args: {
+    ai: true,
+    fridge: fridge({ online: false }),
+    ideas: { card: { onOpen: fn(), offline: true } },
+  },
+};
+export const FridgeIdeasOffline: Story = FRIDGE_IDEAS_OFFLINE;
+export const FridgeIdeasOfflineDark: Story = {
+  ...FRIDGE_IDEAS_OFFLINE,
+  globals: dark,
 };
 
 /** OCT-791 N (OCT-830): «Can cook» — everything at home first, then «almost» with what is missing. */

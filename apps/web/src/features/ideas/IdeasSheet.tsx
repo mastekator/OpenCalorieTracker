@@ -9,7 +9,7 @@ import {
   type MealType,
   type Ranked,
 } from '@oct/shared';
-import { ChevronDown, Lock } from 'lucide-react';
+import { ChevronDown, CircleCheck, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
@@ -45,12 +45,14 @@ type Chip = IdeaChip | 'rest' | 'fridge';
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** What is left today, clamped at 0; no macros: the norm is kcal only (E-3). */
-  remaining: IdeaRemaining;
+  /** What is left today, clamped at 0; no macros: the norm is kcal only (E-3). None: no norm (from the Kitchen). */
+  remaining?: IdeaRemaining;
   /** Items at home for «From fridge · N»; 0 disables it; undefined: no fridge, no chip (OCT-791 P3–P4). */
   fridge?: number;
   /** «From your dishes», ranked; empty: no block. */
   own: readonly Ranked<OwnDish>[];
+  /** From the Kitchen, instead of `own`: «Your recipes: everything at home · N», opens «Can cook» (OCT-791 P). */
+  canCook?: { names: string[]; onOpen: () => void };
   form: IdeasForm;
   onForm: (form: IdeasForm) => void;
   /** «Log» on one of the user's dishes: a meal draft with it. */
@@ -75,6 +77,7 @@ export function IdeasSheet({
   remaining,
   fridge,
   own,
+  canCook,
   form,
   onForm,
   onLog,
@@ -91,7 +94,9 @@ export function IdeasSheet({
   const chipsId = useId();
   // The phone keyboard takes half the screen: the own dishes fold while typing (OCT-783 F).
   const [typing, setTyping] = useState(false);
-  const kcalOnly = remaining.proteinG === undefined;
+  const kcalOnly = !!remaining && remaining.proteinG === undefined;
+  // «Fit today's budget» needs a norm and enough left (OCT-791 P).
+  const restOk = !!remaining && remaining.kcal >= IDEA_MIN_KCAL;
   const r = (n: number) => num(Math.round(n));
   const retry = (
     <button type="button" onClick={onRetry}>
@@ -188,16 +193,18 @@ export function IdeasSheet({
       footer={footer}
     >
       <div className="ideas">
-        <p className="ideas__left">
-          {kcalOnly
-            ? t('ideas.left_kcal', { kcal: r(remaining.kcal) })
-            : t('ideas.left', {
-                kcal: r(remaining.kcal),
-                p: r(remaining.proteinG ?? 0),
-                f: r(remaining.fatG ?? 0),
-                c: r(remaining.carbsG ?? 0),
-              })}
-        </p>
+        {remaining && (
+          <p className="ideas__left">
+            {kcalOnly
+              ? t('ideas.left_kcal', { kcal: r(remaining.kcal) })
+              : t('ideas.left', {
+                  kcal: r(remaining.kcal),
+                  p: r(remaining.proteinG ?? 0),
+                  f: r(remaining.fatG ?? 0),
+                  c: r(remaining.carbsG ?? 0),
+                })}
+          </p>
+        )}
         <div className="ideas__filters">
           {/* A chip with the system menu keeps the filters in one row on a phone (OCT-783). */}
           <span className="ideas__meal">
@@ -231,12 +238,19 @@ export function IdeasSheet({
                     {
                       value: 'fridge' as const,
                       label: t('ideas.chip_fridge', { n: num(fridge) }),
-                      disabled: !fridge && !form.fridge,
+                      // Without a norm the fridge is the only input: it stays on.
+                      disabled: form.fridge ? !remaining : !fridge,
                     },
                   ]),
               // Without the fridge, what is left today is the only input: no chip to turn it off.
               ...(form.fridge
-                ? [{ value: 'rest' as const, label: t('ideas.chip_rest') }]
+                ? [
+                    {
+                      value: 'rest' as const,
+                      label: t('ideas.chip_rest'),
+                      disabled: !form.rest && !restOk,
+                    },
+                  ]
                 : []),
               { value: 'noCook', label: t('ideas.no_cook') },
               { value: 'quick', label: t('ideas.quick') },
@@ -275,10 +289,21 @@ export function IdeasSheet({
             onBlur={() => setTyping(false)}
           />
         </div>
-        {remaining.kcal > IDEA_KCAL_CAP && (
+        {remaining && remaining.kcal > IDEA_KCAL_CAP && (
           <p className="ideas__hint">
             {t('ideas.one_meal', { max: num(IDEA_KCAL_CAP) })}
           </p>
+        )}
+        {canCook && !(typing && !desktop) && (
+          <List>
+            <ListRow
+              icon={<CircleCheck />}
+              description={canCook.names.join(', ')}
+              onClick={canCook.onOpen}
+            >
+              {t('ideas.can_cook', { n: num(canCook.names.length) })}
+            </ListRow>
+          </List>
         )}
         {own.length > 0 && !(typing && !desktop) && (
           <List title={t('ideas.mine')}>

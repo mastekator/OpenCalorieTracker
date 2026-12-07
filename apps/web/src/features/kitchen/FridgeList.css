@@ -89,8 +89,19 @@
   display: none;
 }
 
+.fridge__ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fridge__ideas > .fridge__touch {
+  display: grid;
+}
+
 @media (min-width: 1024px) {
-  .fridge__touch {
+  .fridge__touch,
+  .fridge__ideas > .fridge__touch {
     display: none;
   }
 

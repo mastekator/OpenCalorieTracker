@@ -56,7 +56,7 @@ const sameForm = (a: IdeasForm, b: IdeasForm) =>
   [...a.chips].sort().join() === [...b.chips].sort().join();
 
 /**
- * Asks the AI once the sheet opens with `remaining` known; closing cancels the request and drops
+ * Asks the AI once `open` (with what it needs loaded); closing cancels the request and drops
  * the ideas. `stale`: the form changed since the ideas came, «Update ideas» asks again.
  */
 export function useAiIdeas(
@@ -75,18 +75,19 @@ export function useAiIdeas(
   const last = useRef<string[]>(kept?.last ?? []);
 
   const run = (f: IdeasForm, exclude: string[]) => {
-    if (!remaining) return;
     ctrl.current?.abort();
     setSent(f);
     last.current = exclude;
     // Without «Fit today's budget» the fridge alone is the input (ADR-0055 §5).
     const rest = f.rest || !f.fridge;
-    if (rest && remaining.kcal < IDEA_MIN_KCAL) return setAi({ state: 'low' });
+    // No norm (from the Kitchen) counts as nothing left: the fridge chip can't be turned off then.
+    if (rest && (!remaining || remaining.kcal < IDEA_MIN_KCAL))
+      return setAi({ state: 'low' });
     if (!online) return setAi({ state: 'offline' });
     const c = (ctrl.current = new AbortController());
     const wish = f.wish.trim();
     const body: MealIdeasRequest = {
-      ...(rest && { remaining }),
+      ...(rest && remaining && { remaining }),
       ...(f.fridge && { fromFridge: true as const }),
       mealType: f.mealType,
       chips: f.chips,
@@ -126,9 +127,8 @@ export function useAiIdeas(
     );
   };
 
-  const ready = open && !!remaining;
   useEffect(() => {
-    if (!ready) return;
+    if (!open) return;
     if (kept) kept = null;
     else run(form, []);
     return () => {
@@ -138,7 +138,7 @@ export function useAiIdeas(
       setSent(null);
     };
     // Once per opening: later form edits wait for «Update ideas».
-  }, [ready]);
+  }, [open]);
 
   return {
     ai,
