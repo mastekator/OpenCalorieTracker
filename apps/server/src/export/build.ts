@@ -20,6 +20,7 @@ import {
   type DrinkRow,
   type EntryRow,
 } from '../drinks/routes.js';
+import { toItem, type FridgeRow } from '../fridge/routes.js';
 import { photoPath, type PhotoSize } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import {
@@ -28,6 +29,7 @@ import {
   type DoseRow,
   type SupplementRow,
 } from '../supplements/routes.js';
+import { toDish, type ReadyDishRow } from '../recipes/ready.js';
 import { appVersion } from '../version.js';
 import { zipSize, type ZipEntry } from './zip.js';
 
@@ -206,6 +208,20 @@ export async function planExport(
   ).map((r) => ({ ...toDose(r), clientId: undefined, deleted: undefined }));
   const { profile, manual, diet } = readProfile(db, userId);
   const settings = readSettings(db, userId);
+  // Kitchen state as of now, not by period. Cooks are left out: without recipes they mean
+  // nothing, and a dish's leftovers follow from initialG + adjustG and the meals (OCT-886).
+  const fridgeItems = (
+    db
+      .prepare(
+        'SELECT * FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL ORDER BY id',
+      )
+      .all(userId) as FridgeRow[]
+  ).map((r) => ({ ...toItem(r), deletedAt: undefined }));
+  const readyDishes = (
+    db
+      .prepare('SELECT * FROM ready_dishes WHERE user_id = ? ORDER BY id')
+      .all(userId) as ReadyDishRow[]
+  ).map(toDish);
 
   // Counted even without photos=1, so the screen can warn before the switch is on.
   const photos: ZipEntry[] = [];
@@ -244,6 +260,9 @@ export async function planExport(
         offEnabled: settings.offEnabled,
         waterEnabled: settings.waterEnabled,
         hiddenDrinks: settings.hiddenDrinks,
+        microsEnabled: settings.microsEnabled,
+        supplementsEnabled: settings.supplementsEnabled,
+        favoriteDrinks: settings.favoriteDrinks,
       },
       meals,
       weighings,
@@ -252,6 +271,8 @@ export async function planExport(
       waterGoals,
       supplements,
       supplementDoses,
+      fridgeItems,
+      readyDishes,
     };
     text.push({
       name: 'oct-export.json',
