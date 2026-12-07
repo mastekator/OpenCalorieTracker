@@ -2189,6 +2189,9 @@ export const en = {
       what_ideas:
         'Today’s kcal and macros left, your goal, dietary limits, your wish and names of your usual dishes',
       what_ideas_sub: 'No photos, dates or amounts',
+      what_fridge:
+        'The list of your fridge items, dietary restrictions and your wish',
+      what_fridge_sub: 'No photos, dates or diary',
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
@@ -2303,6 +2306,17 @@ export const en = {
       'Needs internet. Your wish is kept — try again once you’re online.',
     declined: 'AI ideas need your permission to send the request.',
     low: 'Too little left for a meal — under {min}\u00a0kcal.',
+    chip_rest: 'Fit today’s budget',
+    chip_fridge: 'From fridge · {n}',
+    fridge_empty: 'From fridge — add items in the Kitchen',
+    lock: 'The provider gets the names and amounts of your fridge items, your wish and dietary restrictions. No photos, dates or diary.',
+    servings: {
+      one: '{count} serving · {kcal}\u00a0kcal in total',
+      other: '{count} servings · {kcal}\u00a0kcal in total',
+    },
+    at_home: 'At home',
+    missing: 'not at home',
+    log_serving: 'Log a serving',
   },
   today: {
     ideas: 'What to eat?',

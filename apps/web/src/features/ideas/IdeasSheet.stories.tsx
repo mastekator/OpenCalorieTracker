@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn, userEvent, within } from 'storybook/test';
-import { FORM, IDEAS, LEFT, own } from './fixtures';
+import { FORM, FRIDGE_IDEA, IDEAS, LEFT, own } from './fixtures';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 
 const meta = {
@@ -54,7 +54,13 @@ export const IdeasDesktopDark: Story = { globals: { ...dark, ...desktop } };
 export const Stale: Story = {
   args: {
     stale: true,
-    form: { mealType: 'dinner', chips: ['noCook'], wish: 'chicken and rice' },
+    form: {
+      mealType: 'dinner',
+      chips: ['noCook'],
+      wish: 'chicken and rice',
+      fridge: false,
+      rest: true,
+    },
   },
 };
 export const StaleDark: Story = { ...Stale, globals: dark };
@@ -135,7 +141,13 @@ export const KcalOnlyDark: Story = { ...KcalOnly, globals: dark };
 /** F: typing a wish on the phone folds «From your dishes». */
 export const Typing: Story = {
   args: {
-    form: { mealType: 'dinner', chips: ['noCook'], wish: 'chicken and rice' },
+    form: {
+      mealType: 'dinner',
+      chips: ['noCook'],
+      wish: 'chicken and rice',
+      fridge: false,
+      rest: true,
+    },
     ai: { state: 'idle' },
   },
   play: async ({ canvasElement }) => {
@@ -146,3 +158,35 @@ export const Typing: Story = {
   },
 };
 export const TypingDark: Story = { ...Typing, globals: dark };
+
+/** P3: from Today with 9 items at home — «From fridge · 9», off by default. */
+export const FridgeChip: Story = { args: { fridge: 9 } };
+export const FridgeChipDark: Story = { ...FridgeChip, globals: dark };
+
+/** P2: both inputs on — the fridge ideas per serving, the lock line above. */
+export const FromFridge: Story = {
+  args: {
+    fridge: 9,
+    form: { ...FORM, fridge: true },
+    ai: { state: 'ok', ideas: [{ ...FRIDGE_IDEA, left: IDEAS[0]!.left }] },
+  },
+};
+export const FromFridgeDark: Story = { ...FromFridge, globals: dark };
+export const FromFridgeDesktop: Story = { ...FromFridge, globals: desktop };
+
+/** P4: everything ran out — the chip is off with a hint. */
+export const FridgeEmpty: Story = { args: { fridge: 0 } };
+export const FridgeEmptyDark: Story = { ...FridgeEmpty, globals: dark };
+
+/** The server found nothing at home after all. */
+export const FridgeEmptyError: Story = {
+  args: {
+    fridge: 9,
+    form: { ...FORM, fridge: true },
+    ai: { state: 'error', code: 'fridge_empty' },
+  },
+};
+export const FridgeEmptyErrorDark: Story = {
+  ...FridgeEmptyError,
+  globals: dark,
+};
