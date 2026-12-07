@@ -12,7 +12,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
-import { microsDay, type MicrosProfile } from './day';
+import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
 import { Spoken } from './MicrosLine';
 import { coverageOf, microNum, microPct, microShare, microUnit } from './share';
 import './MicrosSheet.css';
@@ -24,6 +24,8 @@ type Props = {
   day: string | null;
   date: string;
   meals: readonly Meal[];
+  /** The day's drinks: their kcal lower the coverage; they are not dishes. */
+  drinks?: readonly MicrosDrink[];
   profile: MicrosProfile;
   onProfile: () => void;
   /** A dish in «Top sources»: the screen closes the sheet and opens its meal. */
@@ -37,13 +39,14 @@ export function MicrosSheet({
   day: pastDay,
   date,
   meals,
+  drinks,
   profile,
   onProfile,
   onMeal,
 }: Props) {
   const { t, num, locale } = useT();
   const [key, setKey] = useState<MicroKey | null>(null);
-  const { dishes, day, refOf } = microsDay(meals, profile, date);
+  const { dishes, day, refOf } = microsDay(meals, profile, date, drinks);
   const unit = (k: MicroKey) => t(`micros.unit.${microUnit(k)}`);
   const amount = (k: MicroKey, v: number) =>
     `${microNum(locale, v)}\u00a0${unit(k)}`;

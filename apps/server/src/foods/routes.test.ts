@@ -27,8 +27,28 @@ async function setup() {
       body: (await res.json()) as FoodSearchResponse,
     };
   };
-  return { ...t, userId, search };
+  return { ...t, cookie, userId, search };
 }
+
+describe('GET /api/foods/:id', () => {
+  it('answers one food with its micronutrients, 404 for an unknown id', async () => {
+    const t = await setup();
+    const get = (id: string, as = t.cookie) =>
+      t.app.request(`/api/foods/${encodeURIComponent(id)}`, {
+        headers: { cookie: as },
+      });
+    const res = await get('usda:171688');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      id: 'usda:171688',
+      name: 'Apple',
+      kcal100: 52,
+      micros100: { potassiumMg: 107, vitCMg: 4.6 },
+    });
+    expect((await get('usda:0')).status).toBe(404);
+    expect((await get('usda:171688', '')).status).toBe(401);
+  });
+});
 
 describe('GET /api/foods/search', () => {
   it('needs a session', async () => {

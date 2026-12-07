@@ -33,6 +33,7 @@ import {
   type Recipe,
   type RecipeInput,
   type Units,
+  scaleMicros,
 } from '@oct/shared';
 import { api, ApiError } from '../../api/client';
 import { useDirty } from '../../app/dirty';
@@ -63,7 +64,7 @@ import type {
   SearchFoods,
   SearchOff,
 } from '../../ui/ManualDishSheet/FoodSearch';
-import { searchFoods, searchOff } from '../../api/foods';
+import { getFood, searchFoods, searchOff } from '../../api/foods';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
@@ -127,6 +128,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
     <RecipeEditor
       products={products && [...products.values()]}
       foods={searchFoods}
+      food={getFood}
       off={settings?.offEnabled ? searchOff : undefined}
       recipe={recipe ?? undefined}
       draft={state?.draft}
@@ -190,6 +192,8 @@ type Props = {
   products?: Product[];
   /** Set: the manual sheet opens as a search with «Product database» (OCT-601). */
   foods?: SearchFoods;
+  /** A database food by id: a fridge item from the database brings its micronutrients (OCT-890). */
+  food?: (id: string) => Promise<FoodHit>;
   /** Set: Open Food Facts by name under the database (OCT-603); only when the user turned OFF on. */
   off?: SearchOff;
   /** Editing a saved recipe; none: a new one. */
@@ -287,6 +291,7 @@ export function RecipeEditor({
   onSaved,
   products,
   foods,
+  food,
   off,
 }: Props) {
   const { t, num, locale } = useT();
@@ -641,12 +646,20 @@ export function RecipeEditor({
     setSheet(null);
   };
   // 100 g, or one piece; no kcal at home: the manual sheet with the name, the link kept.
-  const pickFridge = (f: FridgeItem) => {
+  const pickFridge = async (f: FridgeItem) => {
     if (!f.per100)
       return setSheet({ kind: 'manual', name: f.name, fridgeItemId: f.id });
     const grams = f.unit === 'pcs' ? (f.pieceG ?? 100) : 100;
     const k = grams / 100;
+    setSheet(null);
+    // Only database ids are ours to look up; offline or a gone food: no micronutrients, as before.
+    const hit =
+      f.source === 'food' && f.foodId && online && food
+        ? await food(f.foodId).catch(() => null)
+        : null;
+    const micros = scaleMicros(hit?.micros100, (v) => v * k);
     addRow({
+      ...(micros && { micros }),
       name: f.name,
       grams,
       unit: f.unit === 'ml' ? 'ml' : 'g',
