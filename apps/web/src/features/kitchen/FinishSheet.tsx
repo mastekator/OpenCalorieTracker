@@ -453,7 +453,9 @@ export function FinishSheet({
         </FormRow>
       </List>
       {withFridge && (
-        <List title={t('fridge.writeoff.group')}>{writeOffRow}</List>
+        <div className="writeoff__group">
+          <List title={t('fridge.writeoff.group')}>{writeOffRow}</List>
+        </div>
       )}
       {onKeep && (
         <List>

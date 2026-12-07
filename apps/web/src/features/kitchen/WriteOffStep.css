@@ -28,3 +28,13 @@
   padding-inline: var(--space-4);
   color: var(--color-text-secondary);
 }
+
+/* «Fridge» in the «Done!» sheet: the gap between groups (OCT-791 H). */
+.writeoff__group {
+  margin-block-start: var(--space-6);
+}
+
+/* The only hint that the row opens matching (OCT-791 I). */
+.writeoff__choose {
+  color: var(--color-accent);
+}

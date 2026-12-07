@@ -132,6 +132,10 @@ export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
                   ) : (
                     <span className="writeoff__match">
                       {t('fridge.writeoff.not_found')}
+                      {' · '}
+                      <span className="writeoff__choose">
+                        {t('fridge.writeoff.choose')}
+                      </span>
                     </span>
                   )}
                   {r.item?.unit === 'pcs' &&
@@ -142,6 +146,10 @@ export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
                     ) : (
                       <span className="writeoff__match">
                         {t('fridge.writeoff.no_piece')}
+                        {' · '}
+                        <span className="writeoff__choose">
+                          {t('fridge.writeoff.choose')}
+                        </span>
                       </span>
                     ))}
                   {r.less && r.item && (
