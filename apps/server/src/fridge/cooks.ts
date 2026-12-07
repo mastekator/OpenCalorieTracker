@@ -129,7 +129,7 @@ export function cookRoutes({ db }: AppDeps) {
             .all(cook.id) as { id: number; qty: number }[];
           for (const b of back)
             db.prepare(
-              'UPDATE fridge_items SET qty = qty + ?, rev = ? WHERE id = ?',
+              'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ? WHERE id = ?',
             ).run(b.qty, bumpRev(db, userId), b.id);
           db.prepare('UPDATE cooks SET undone_at = ? WHERE id = ?').run(
             Date.now(),

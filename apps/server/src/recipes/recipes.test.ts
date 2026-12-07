@@ -1138,6 +1138,31 @@ describe('fridge items (ADR-0055)', () => {
     ).toBe(404);
   });
 
+  it('keeps at most 1000 live items, deleted ones do not count (OCT-889)', async () => {
+    const t = await setup();
+    const [first] = await add(t, [item()]);
+    t.db
+      .prepare(
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 998)
+       INSERT INTO fridge_items (user_id, name, name_key, qty, unit, source, created_at, rev)
+       SELECT user_id, 'x' || i, 'x' || i, 1, 'g', 'manual', 0, 0 FROM n, fridge_items WHERE id = ?`,
+      )
+      .run(first!.id);
+    // 999 live: a batch of two would make 1001.
+    const two = await t.call('POST', '/fridge/items', {
+      items: [item({ name: 'a' }), item({ name: 'b' })],
+    });
+    expect(two.status).toBe(409);
+    expect(two.body).toEqual({ error: { code: 'limit_reached' } });
+    await add(t, [item({ name: 'a' })]);
+    expect(
+      (await t.call('POST', '/fridge/items', { items: [item({ name: 'b' })] }))
+        .status,
+    ).toBe(409);
+    await t.call('DELETE', `/fridge/items/${first!.id}`);
+    await add(t, [item({ name: 'b' })]);
+  });
+
   it('adds to what the server has, not to what the client saw (OCT-876)', async () => {
     const t = await setup();
     const [milk] = await add(t, [item({ qty: 300 })]);
@@ -1404,6 +1429,21 @@ describe('cooks (ADR-0055)', () => {
     expect(late.status).toBe(409);
     expect(late.body).toEqual({ error: { code: 'cook_undo_expired' } });
     expect([qty(t, rice.id), qty(t, milk.id)]).toEqual([0, 800]);
+  });
+
+  it('caps an undone write-off at the item maximum (OCT-889)', async () => {
+    const t = await setup();
+    const { recipe, rice } = await kitchen(t);
+    const a = (
+      await cook(t, {
+        recipeId: recipe.id,
+        times: 1,
+        writeoffs: [{ fridgeItemId: rice.id, qty: 200 }],
+      })
+    ).body as Cook;
+    await t.call('POST', `/fridge/items/${rice.id}/add`, { qty: 100000 });
+    expect((await t.call('POST', `/cooks/${a.id}/undo`)).status).toBe(200);
+    expect(qty(t, rice.id)).toBe(100000);
   });
 
   it('skips a deleted item on undo', async () => {

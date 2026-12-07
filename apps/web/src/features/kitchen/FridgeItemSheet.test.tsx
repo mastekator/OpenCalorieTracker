@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { ApiError } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { FRIDGE } from './fixtures';
@@ -127,6 +128,17 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
     save();
     expect(
       await screen.findByText('Couldn’t save the item. Try again.'),
+    ).toBeTruthy();
+  });
+
+  it('409 limit_reached: says the fridge is full (OCT-889)', async () => {
+    const { onSave } = await open({ item: CHICKEN });
+    onSave.mockRejectedValueOnce(new ApiError(409, 'limit_reached'));
+    save();
+    expect(
+      await screen.findByText(
+        'The fridge already holds 1000 items. Delete the ones you no longer need.',
+      ),
     ).toBeTruthy();
   });
 

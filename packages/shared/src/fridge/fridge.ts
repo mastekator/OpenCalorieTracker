@@ -20,6 +20,10 @@ const per100Schema = z.object({
   carbsG: z.number().min(0).max(100),
 });
 
+/** Live (not deleted) fridge items per user; the server answers 409 limit_reached past it.
+ * shortcut: ready dishes and cooks have no limit, they are never deleted (eaten dishes stay live) and grow only with real cooking; revisit if they ever get a cleanup. */
+export const FRIDGE_ITEMS_LIMIT = 1000;
+
 const fridgeItemBase = z.object({
   name: z.string().trim().min(1).max(120),
   /** 0 = "ran out", the row stays. */
