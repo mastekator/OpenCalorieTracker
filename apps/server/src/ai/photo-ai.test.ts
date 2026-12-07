@@ -142,6 +142,65 @@ describe('the model that recognized the photo (ADR-0052 §5)', () => {
     ]);
   });
 
+  it('an edit after a refine by the fallback is the fallback; a recalculation is the current model', async () => {
+    const t = await setup(
+      [{ dishes: [egg] }, apiError(429)],
+      [{ dishes: [egg] }],
+    );
+    const photoId = await t.upload();
+    await t.recognize(photoId);
+    const meal = await t.save(photoId);
+    expect(t.model(meal.id)).toBe('vision-1');
+    await t.call('POST', '/ai/refine', {
+      mode: 'again',
+      requestId: randomUUID(),
+      sessionId: randomUUID(),
+      photoId,
+      text: '',
+      dishes: [],
+    });
+    const edit = async (body: object) =>
+      (await (
+        await t.call('PATCH', `/meals/${meal.id}`, {
+          items: [{ ...egg, source: 'ai' }],
+          ...body,
+        })
+      ).json()) as Meal;
+    const edited = await edit({});
+    expect(edited.aiSource).toBe('server_fallback');
+    expect(t.model(meal.id)).toBe('v2');
+
+    // A new fallback lifts the primary's pause, so the primary is current again.
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'v2',
+        apiKey: 'k',
+        baseUrl: 'https://llm.example.com/v1',
+        source: 'admin',
+      },
+      mockModel(),
+    );
+    const recalculated = await edit({ recalcOffer: false });
+    expect(recalculated.aiSource).toBe('server');
+    expect(t.model(meal.id)).toBe('vision-1');
+  });
+
+  it('a label read by the fallback: the answer and the saved meal say so', async () => {
+    const t = await setup([apiError(429)], [{ dishes: [egg] }]);
+    const photoId = await t.upload();
+    const res = await t.call(
+      'POST',
+      `/photos/${photoId}/recognize?mode=label&barcode=4006381333931`,
+    );
+    expect(await res.json()).toMatchObject({
+      answeredBy: { model: 'v2', source: 'server_fallback' },
+    });
+    const meal = await t.save(photoId);
+    expect(meal.aiSource).toBe('server_fallback');
+    expect(t.model(meal.id)).toBe('v2');
+  });
+
   it('a meal without a photo or a row is the current model, as before', async () => {
     const t = await setup([]);
     const plain = await t.save();

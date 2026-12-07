@@ -252,7 +252,11 @@ export function aiRoutes({
         ? once(`${photoKey}:label:${code}`, user.id, () =>
             readJpeg(jpg, preview)
               .then((bytes) => readLabel(call, bytes, user.locale, code))
-              .then((r) => ({ ...r, answeredBy: answeredBy() })),
+              .then((r) => {
+                const by = answeredBy();
+                rememberPhotoAi(user.id, photoId, by);
+                return { ...r, answeredBy: by };
+              }),
           )
         : once(photoKey, user.id, async () => {
             const bytes = await readJpeg(jpg, preview);
