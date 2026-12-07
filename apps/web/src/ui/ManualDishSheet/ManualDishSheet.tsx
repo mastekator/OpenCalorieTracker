@@ -129,6 +129,10 @@ type Props = {
   cooked?: (name: string) => ReactNode;
   /** The micros module is on: the optional «Fiber» field shows (ADR-0053 §3). */
   microsEnabled?: boolean;
+  /** Picked before the sheet opened (the ingredient picker): it opens on the amount. */
+  food?: FoodHit;
+  /** Found before the sheet opened; pass its code as `barcode` too. */
+  product?: Product;
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -151,6 +155,8 @@ export function ManualDishSheet({
   onQuick,
   cooked,
   microsEnabled = false,
+  food: pickedFood,
+  product: pickedProduct,
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -194,7 +200,7 @@ export function ManualDishSheet({
   const merged = prod ? { ...prod, ...pack } : food && foodProduct(food, kind);
   // Search first, unless a barcode came with the sheet (OCT-587 §1).
   const [searching, setSearching] = useState(
-    !!foods && !initialBarcode && !photoNotFound,
+    !!foods && !initialBarcode && !photoNotFound && !pickedFood,
   );
   // Typed kcal or macros make it the user's own numbers: the link goes (OCT-601).
   const [foodId, setFoodId] = useState<string | null>(null);
@@ -493,6 +499,11 @@ export function ManualDishSheet({
     latest.current = { ...latest.current, barcode: p.code, name: '' };
     fillFrom({ product: p });
   };
+  useEffect(() => {
+    if (pickedFood) pickFood(pickedFood);
+    else if (pickedProduct) fillFrom({ product: pickedProduct });
+    // Once, on open.
+  }, []);
   const toForm = () => {
     flushSync(() => setSearching(false));
     refs.current.weight?.focus();

@@ -5,7 +5,9 @@ import { renderLoaded } from '../../test-utils';
 import { FRIDGE } from './fixtures';
 import {
   FridgeItemSheet,
+  fromFood,
   fromHistory,
+  fromProduct,
   type FridgeDraft,
 } from './FridgeItemSheet';
 
@@ -141,5 +143,53 @@ describe('fromHistory', () => {
   });
   it('0 g: no per 100 g', () => {
     expect(fromHistory({ ...dish, grams: 0 }).per100).toBeNull();
+  });
+});
+
+describe('fromFood, fromProduct (OCT-837)', () => {
+  it('a database food keeps its id and per 100', () => {
+    expect(
+      fromFood({
+        id: 'usda:1',
+        name: 'Milk',
+        kcal100: 52.04,
+        protein100: 3.2,
+        fat100: 2.5,
+        carbs100: 4.7,
+        per: 'ml',
+        portions: [],
+        last: null,
+      }),
+    ).toEqual({
+      name: 'Milk',
+      source: 'food',
+      foodId: 'usda:1',
+      unit: 'ml',
+      per100: { kcal: 52, proteinG: 3.2, fatG: 2.5, carbsG: 4.7 },
+    });
+  });
+  const bar = {
+    code: '4006381333931',
+    name: null,
+    brand: 'Acme',
+    kcal100: 400,
+    protein100: null,
+    fat100: 12,
+    carbs100: 60,
+    per: 'g' as const,
+    servingG: null,
+    servingText: null,
+  };
+  it('a product keeps its barcode; a missing macro is 0, the brand names it', () => {
+    expect(fromProduct(bar)).toEqual({
+      name: 'Acme',
+      source: 'barcode',
+      barcode: bar.code,
+      unit: 'g',
+      per100: { kcal: 400, proteinG: 0, fatG: 12, carbsG: 60 },
+    });
+  });
+  it('no kcal: no per 100', () => {
+    expect(fromProduct({ ...bar, kcal100: null }).per100).toBeNull();
   });
 });

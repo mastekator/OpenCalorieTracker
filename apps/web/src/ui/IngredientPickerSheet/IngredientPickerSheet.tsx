@@ -1,11 +1,31 @@
 import { useEffect, useState } from 'react';
-import type { FridgeItem } from '@oct/shared';
-import { Camera, History, Pencil, Refrigerator } from 'lucide-react';
+import {
+  normalizeGtin,
+  type FoodHit,
+  type FridgeItem,
+  type Product,
+  type Units,
+} from '@oct/shared';
+import {
+  Camera,
+  History,
+  Pencil,
+  Refrigerator,
+  ScanBarcode,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
+import type { BarcodeResult } from '../../data/products';
+import { BarcodeField } from '../BarcodeField/BarcodeField';
 import { Field } from '../Field/Field';
 import { List, ListRow } from '../List/List';
+import {
+  FoodSearch,
+  type SearchFoods,
+  type SearchOff,
+} from '../ManualDishSheet/FoodSearch';
 import { Sheet } from '../Sheet/Sheet';
+import '../ManualDishSheet/ManualDishSheet.css';
 import './IngredientPickerSheet.css';
 
 type Props = {
@@ -20,6 +40,16 @@ type Props = {
   /** What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group. */
   fridge?: readonly FridgeItem[];
   onPickFridge?: (item: FridgeItem) => void;
+  /** «Product database» (ADR-0055 §4); none: no group. */
+  foods?: SearchFoods;
+  /** Open Food Facts under the database; only when the user turned OFF on. */
+  off?: SearchOff;
+  onFood?: (food: FoodHit) => void;
+  /** Set: «Scan a barcode» — a code typed and found, as in the meal sheet. */
+  lookup?: (code: string) => Promise<BarcodeResult>;
+  /** A product from Open Food Facts or found by its barcode. */
+  onProduct?: (product: Product) => void;
+  units?: Units;
 };
 
 /**
@@ -34,9 +64,19 @@ export function IngredientPickerSheet({
   onClose,
   fridge,
   onPickFridge,
+  foods,
+  off,
+  onFood,
+  lookup,
+  onProduct,
+  units = 'metric',
 }: Props) {
   const { t, num, locale } = useT();
   const [query, setQuery] = useState('');
+  // Set: the barcode step instead of the search; `find` looks it up at once (digits typed in the search).
+  const [scan, setScan] = useState<{ code: string; find: boolean } | null>(
+    null,
+  );
   const [found, setFound] = useState<HistoryDish[]>([]);
   const q = query.trim();
   useEffect(() => {
@@ -58,6 +98,22 @@ export function IngredientPickerSheet({
       i.qty > 0 &&
       i.name.toLocaleLowerCase(locale).includes(key),
   );
+
+  if (scan && lookup && onProduct)
+    return (
+      <Sheet open onClose={onClose} title={t('editor.ingredient')}>
+        <div className="ingredient-picker">
+          <BarcodeField
+            value={scan.code}
+            onChange={(code) => setScan({ code, find: false })}
+            lookup={lookup}
+            autoFind={scan.find}
+            // Not found: the field says why; «Enter manually» stays in the search.
+            onResult={(r) => r.product && onProduct(r.product)}
+          />
+        </div>
+      </Sheet>
+    );
 
   return (
     <Sheet open onClose={onClose} title={t('editor.ingredient')}>
@@ -124,7 +180,32 @@ export function IngredientPickerSheet({
             ))}
           </List>
         )}
+        {foods && onFood && onProduct && (
+          <FoodSearch
+            query={query}
+            units={units}
+            recipes={[]}
+            products={[]}
+            foods={foods}
+            off={off}
+            onBarcode={lookup && ((code) => setScan({ code, find: true }))}
+            onHistory={() => {}}
+            onFood={onFood}
+            onProduct={onProduct}
+            hint={false}
+          />
+        )}
         <List footer={t('editor.picker_note')}>
+          {lookup && onProduct && (
+            <ListRow
+              icon={<ScanBarcode />}
+              onClick={() =>
+                setScan({ code: normalizeGtin(q) ?? '', find: false })
+              }
+            >
+              {t('editor.scan_row')}
+            </ListRow>
+          )}
           {photo && (
             <ListRow
               accent={photo.online}

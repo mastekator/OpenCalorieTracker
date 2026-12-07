@@ -149,6 +149,86 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
     history.replaceState(null, '', '/kitchen');
   });
 
+  it('«+» on the fridge: from the database and by barcode, with the source (OCT-837)', async () => {
+    history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
+    const apple = {
+      id: 'usda:1',
+      name: 'Apple, raw',
+      kcal100: 52,
+      protein100: 0.3,
+      fat100: 0.2,
+      carbs100: 14,
+      per: 'g' as const,
+      portions: [],
+      last: null,
+    };
+    const data = await show({
+      items: [],
+      foods: async () => ({ foods: [apple], more: false }),
+      lookup: async (code) => ({
+        product: {
+          code,
+          name: 'Oat milk',
+          brand: null,
+          kcal100: 45,
+          protein100: 1,
+          fat100: 1.5,
+          carbs100: 6.5,
+          per: 'ml',
+          servingG: null,
+          servingText: null,
+        },
+        from: 'off',
+        off: 'found',
+      }),
+    });
+    const add = () =>
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Add an item' })[0]!,
+      );
+    add();
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'apple' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Apple, raw/ }));
+    expect(await screen.findByText(/^Food database · 52/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('How much you have'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(data.onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'food', foodId: 'usda:1', qty: 3 }),
+        undefined,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByText('How much you have')).toBeNull(),
+    );
+    add();
+    fireEvent.click(await screen.findByText('Scan a barcode'));
+    const code = await screen.findByLabelText('Barcode');
+    fireEvent.change(code, { target: { value: '4006381333931' } });
+    fireEvent.keyDown(code, { key: 'Enter' });
+    expect(await screen.findByText(/^Barcode · 45/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('How much you have'), {
+      target: { value: '1000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(data.onSave).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          name: 'Oat milk',
+          unit: 'ml',
+          source: 'barcode',
+          barcode: '4006381333931',
+        }),
+        undefined,
+      ),
+    );
+    history.replaceState(null, '', '/kitchen');
+  });
+
   it('offline: «+» is disabled on the fridge', async () => {
     history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
     await show({ online: false });

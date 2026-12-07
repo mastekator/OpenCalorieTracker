@@ -34,6 +34,12 @@ import {
   type HistoryDish,
 } from '../../data/DataContext';
 import { deleteMeal } from '../../data/outbox';
+import { lookupProduct, type BarcodeResult } from '../../data/products';
+import { searchFoods, searchOff } from '../../api/foods';
+import type {
+  SearchFoods,
+  SearchOff,
+} from '../../ui/ManualDishSheet/FoodSearch';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
@@ -52,7 +58,9 @@ import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
 import {
   FridgeItemSheet,
+  fromFood,
   fromHistory,
+  fromProduct,
   type FridgeDraft,
 } from './FridgeItemSheet';
 import { FridgeList } from './FridgeList';
@@ -73,7 +81,8 @@ export function KitchenScreen() {
   const online = useOnline();
   const recipes = useRecipes();
   const ready = useReadyDishes();
-  const units = useSettings()?.units;
+  const settings = useSettings();
+  const units = settings?.units;
   const fridgeItems = useFridge();
   const toast = useToast();
   const { t } = useT();
@@ -86,6 +95,9 @@ export function KitchenScreen() {
         online,
         units: units ?? 'metric',
         search,
+        foods: searchFoods,
+        off: settings?.offEnabled ? searchOff : undefined,
+        lookup: (code) => lookupProduct(db, code),
         onSave: (input, id) => saveFridgeItem(db, input, id),
         onAddMany: (creates, updates) => addFridgeItems(db, creates, updates),
         onDelete: (id) =>
@@ -125,6 +137,10 @@ export type FridgeData = {
   units: Units;
   /** History dishes for the item picker (findHistoryDishes). */
   search: (query: string) => Promise<HistoryDish[]>;
+  /** «Product database», Open Food Facts (only when on) and «Scan a barcode» in the picker. */
+  foods?: SearchFoods;
+  off?: SearchOff;
+  lookup?: (code: string) => Promise<BarcodeResult>;
   /** Resolves when saved; a rejection keeps the item sheet open with an error. */
   onSave: (input: FridgeItemInput, id?: number) => Promise<unknown>;
   /** «Add N items» from a photo (addFridgeItems). */
@@ -414,6 +430,18 @@ export function KitchenView({
           onPick={(d) => {
             setPicker(false);
             setEdit({ draft: fromHistory(d) });
+          }}
+          units={fridge.units}
+          foods={fridge.foods}
+          off={fridge.off}
+          lookup={fridge.lookup}
+          onFood={(f) => {
+            setPicker(false);
+            setEdit({ draft: fromFood(f) });
+          }}
+          onProduct={(p) => {
+            setPicker(false);
+            setEdit({ draft: fromProduct(p) });
           }}
           onManual={(name) => {
             setPicker(false);

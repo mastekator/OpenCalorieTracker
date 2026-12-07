@@ -28,6 +28,7 @@ import {
   type IngredientSource,
   type Meal,
   type Nutrients,
+  type FoodHit,
   type Product,
   type Recipe,
   type RecipeInput,
@@ -337,7 +338,13 @@ export function RecipeEditor({
   }>({});
   const [sheet, setSheet] = useState<
     | { kind: 'picker' }
-    | { kind: 'manual'; name: string; fridgeItemId?: number }
+    | {
+        kind: 'manual';
+        name: string;
+        fridgeItemId?: number;
+        food?: FoodHit;
+        product?: Product;
+      }
     | { kind: 'photo'; file: File; n: number }
     | { kind: 'edit'; key: number }
     | { kind: 'step'; key: number }
@@ -1137,6 +1144,15 @@ export function RecipeEditor({
           fridge={fridge}
           onPickFridge={pickFridge}
           onManual={(q) => setSheet({ kind: 'manual', name: q })}
+          units={units ?? 'metric'}
+          foods={foods}
+          off={off}
+          lookup={lookup}
+          // The amount sheet opens with the product picked, as from its own search.
+          onFood={(food) => setSheet({ kind: 'manual', name: '', food })}
+          onProduct={(product) =>
+            setSheet({ kind: 'manual', name: '', product })
+          }
           photo={
             photo
               ? { online, onPick: () => productsInput.current?.click() }
@@ -1187,6 +1203,9 @@ export function RecipeEditor({
           units={units ?? 'metric'}
           title={t('editor.manual_title')}
           name={sheet.name}
+          food={sheet.food}
+          product={sheet.product}
+          barcode={sheet.product?.code}
           lookup={lookup}
           amountTitle={t('editor.used')}
           // A found product comes with its share (ADR-0040 §1); a code not found: the user's own product.
