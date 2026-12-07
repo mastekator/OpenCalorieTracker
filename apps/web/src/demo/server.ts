@@ -13,6 +13,8 @@ import {
   drinkEntryInputSchema,
   drinkEntryPatchSchema,
   editEntry,
+  fridgeAddSchema,
+  fridgeItemSchema,
   fridgeItemInputSchema,
   entryDay,
   entryFrom,
@@ -671,6 +673,7 @@ async function route(
       '/$1/:id',
     )
     .replace(/^\/cooks\/[^/]+\/undo$/, '/cooks/:id/undo')
+    .replace(/^\/fridge\/items\/[^/]+\/add$/, '/fridge/items/:id/add')
     .replace(/^\/photos\/[^/]+\/(recognize|barcodes)$/, '/photos/:id/$1')}`;
   const id = path.split('/').pop()!;
   switch (key) {
@@ -903,6 +906,20 @@ async function route(
       items[id] = { ...item, rev: await bump(db) };
       await put(db, 'fridgeItems', items);
       return item;
+    }
+    case 'POST /fridge/items/:id/add': {
+      const { qty } = valid(fridgeAddSchema, body);
+      const itemId = path.split('/')[3]!;
+      const items = await get(db, 'fridgeItems');
+      const old = items[itemId];
+      if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
+      items[itemId] = {
+        ...old,
+        qty: Math.min(old.qty + qty, 100000),
+        rev: await bump(db),
+      };
+      await put(db, 'fridgeItems', items);
+      return fridgeItemSchema.parse(items[itemId]);
     }
     case 'DELETE /fridge/items/:id': {
       const items = await get(db, 'fridgeItems');

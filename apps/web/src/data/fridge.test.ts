@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SyncResponse } from '@oct/shared';
 import { FRIDGE } from '../features/kitchen/fixtures';
-import { deleteFridgeItem, saveFridgeItem } from './DataContext';
+import {
+  addFridgeItems,
+  deleteFridgeItem,
+  saveFridgeItem,
+} from './DataContext';
 import { openUserDb, type Db } from './db';
 import { pull } from './sync';
 import { clearLocal } from './user';
@@ -71,6 +75,21 @@ describe('fridge on the device (ADR-0055 §4)', () => {
     await deleteFridgeItem(db, CHICKEN.id);
     expect(fetch.mock.calls[2]![1]!.method).toBe('DELETE');
     expect(await db.get('fridgeItems', CHICKEN.id)).toBeUndefined();
+  });
+
+  it('a photo match sends only the amount to add (OCT-876)', async () => {
+    db = await openUserDb(7);
+    await db.put('fridgeItems', CHICKEN);
+    const fetch = vi.fn(async () => Response.json({ ...CHICKEN, qty: 900 }));
+    vi.stubGlobal('fetch', fetch);
+    await addFridgeItems(db, [], [{ id: CHICKEN.id, qty: 300 }]);
+    expect(fetch.mock.calls).toEqual([
+      [
+        `/api/fridge/items/${CHICKEN.id}/add`,
+        expect.objectContaining({ method: 'POST', body: '{"qty":300}' }),
+      ],
+    ]);
+    expect((await db.get('fridgeItems', CHICKEN.id))?.qty).toBe(900);
   });
 
   it('a failed save throws and leaves the copy as it is', async () => {

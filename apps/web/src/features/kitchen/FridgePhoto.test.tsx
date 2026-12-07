@@ -135,13 +135,13 @@ describe('Photograph the groceries (OCT-829)', () => {
     fireEvent.click(add());
 
     await waitFor(() => expect(data.onAddMany).toHaveBeenCalled());
-    const [creates, updates] = vi.mocked(data.onAddMany).mock.calls[0]!;
+    const [creates, adds] = vi.mocked(data.onAddMany).mock.calls[0]!;
     expect(creates).toEqual([
       expect.objectContaining({ name: 'Tomatoes', qty: 500, unit: 'g' }),
     ]);
-    expect(updates.map((u) => [u.id, u.input.qty])).toEqual([
-      [MILK.id, 1930],
-      [EGGS.id, 14],
+    expect(adds).toEqual([
+      { id: MILK.id, qty: 930 },
+      { id: EGGS.id, qty: 10 },
     ]);
     expect(await screen.findByText('Added 3 items')).toBeTruthy();
   });

@@ -1137,6 +1137,32 @@ describe('fridge items (ADR-0055)', () => {
     ).toBe(404);
   });
 
+  it('adds to what the server has, not to what the client saw (OCT-876)', async () => {
+    const t = await setup();
+    const [milk] = await add(t, [item({ qty: 300 })]);
+    // Another device ran it out after this one last synced.
+    await t.call('PUT', `/fridge/items/${milk!.id}`, item({ qty: 0 }));
+    const rev = (await t.sync(0)).rev;
+    const res = await t.call('POST', `/fridge/items/${milk!.id}/add`, {
+      qty: 500,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...milk, qty: 500 });
+    expect((await t.sync(0)).rev).toBeGreaterThan(rev);
+    // Capped at the item's maximum.
+    await t.call('POST', `/fridge/items/${milk!.id}/add`, { qty: 99999 });
+    expect((await t.sync(0)).fridgeItems!.at(-1)!.qty).toBe(100000);
+    for (const qty of [0, -1, 100001])
+      expect(
+        (await t.call('POST', `/fridge/items/${milk!.id}/add`, { qty })).status,
+      ).toBe(400);
+    await t.call('DELETE', `/fridge/items/${milk!.id}`);
+    expect(
+      (await t.call('POST', `/fridge/items/${milk!.id}/add`, { qty: 1 }))
+        .status,
+    ).toBe(404);
+  });
+
   it("answers 404 for another user's or a missing item", async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');
@@ -1146,6 +1172,9 @@ describe('fridge items (ADR-0055)', () => {
         404,
       );
       expect((await t.call('DELETE', `/fridge/items/${id}`)).status).toBe(404);
+      expect(
+        (await t.call('POST', `/fridge/items/${id}/add`, { qty: 1 })).status,
+      ).toBe(404);
     }
     expect(
       t.db.prepare('SELECT deleted_at FROM fridge_items').pluck().get(),
