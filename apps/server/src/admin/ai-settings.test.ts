@@ -208,6 +208,33 @@ describe('PUT /api/admin/ai/settings', () => {
     expect(t.ai.current()?.model).toBe(model);
   });
 
+  it('is 409 when it is the fallback, with or without a check', async () => {
+    const t = await setup();
+    vi.mocked(createModel).mockResolvedValue(mockModel());
+    const first = { ...draft, model: 'gpt-y', force: true, rev: null };
+    expect((await t.put(first)).status).toBe(200);
+    await t.ai.applyFallback(
+      {
+        provider: 'openai',
+        model: 'gpt-x',
+        apiKey: KEY,
+        baseUrl: undefined,
+        source: 'admin',
+      },
+      mockModel(),
+    );
+    vi.mocked(createModel).mockClear();
+    for (const force of [false, true]) {
+      const res = await t.put({ ...draft, force, rev: 1 });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: { code: 'ai_fallback_same' },
+      });
+    }
+    expect(createModel).not.toHaveBeenCalled();
+    expect(t.row()).toMatchObject({ model: 'gpt-y', rev: 1 });
+  });
+
   it('is 409 on a stale rev', async () => {
     const t = await setup();
     vi.mocked(createModel).mockResolvedValue(mockModel());

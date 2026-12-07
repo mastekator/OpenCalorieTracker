@@ -273,6 +273,9 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
           };
           staleRev();
           const settings = draftSettings(draft);
+          const fallback = ai.fallback()?.settings;
+          if (fallback && sameAi(settings, fallback))
+            throw new ApiError(409, 'ai_fallback_same');
           let checked: AiModel | undefined;
           if (!force) {
             throttleSave();
