@@ -5,6 +5,7 @@ import type {
   FoodHit,
   FridgeItem,
   FridgeItemInput,
+  FridgeItemUpdate,
   FridgeUnit,
   Product,
 } from '@oct/shared';
@@ -42,10 +43,15 @@ type Props = {
   /** Last successful sync, shown in the offline banner (OCT-872). */
   syncedAt?: number;
   /** Resolves when saved; a rejection keeps the sheet open with an error. */
-  onSave: (input: FridgeItemInput) => Promise<unknown>;
+  onSave: SaveFridgeItem;
   onDelete?: () => void;
   onClose: () => void;
 };
+
+/** A new item with its amount, or an edit of `id` that sends `qty` only when the user changed it (OCT-885). */
+export type SaveFridgeItem = (
+  ...a: [FridgeItemInput] | [FridgeItemUpdate, number]
+) => Promise<unknown>;
 
 // The decimal separator follows the interface language; the parser takes both.
 const show = (n: number | null | undefined, locale: string) =>
@@ -73,6 +79,8 @@ export function FridgeItemSheet({
     fatG: show(from?.per100?.fatG, locale),
     carbsG: show(from?.per100?.carbsG, locale),
   });
+  // The amount as opened, not as synced since: a cook elsewhere isn't the user's change.
+  const [opened] = useState({ unit, qty: item?.qty });
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [saving, setSaving] = useState(false);
@@ -131,7 +139,7 @@ export function FridgeItemSheet({
     setSaving(true);
     setFailed(false);
     try {
-      await onSave({
+      const input = {
         name,
         qty: qty!,
         unit,
@@ -140,7 +148,11 @@ export function FridgeItemSheet({
         source: from?.source ?? 'manual',
         foodId: from?.foodId ?? null,
         barcode: from?.barcode ?? null,
-      });
+      };
+      if (!item) await onSave(input);
+      else if (qty === opened.qty && unit === opened.unit)
+        await onSave({ ...input, qty: undefined }, item.id);
+      else await onSave(input, item.id);
     } catch {
       setFailed(true);
       setSaving(false);

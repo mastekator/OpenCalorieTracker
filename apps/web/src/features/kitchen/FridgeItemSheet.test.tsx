@@ -84,6 +84,25 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
     });
   });
 
+  it('edit: qty is sent only when the amount or unit changed (OCT-885)', async () => {
+    const { onSave } = await open({ item: CHICKEN });
+    type('Name', 'Chicken thigh');
+    save();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ name: 'Chicken thigh' });
+    expect(onSave.mock.calls[0]![0].qty).toBeUndefined();
+    expect(onSave.mock.calls[0]![1]).toBe(CHICKEN.id);
+    cleanup();
+    const unit = await open({ item: CHICKEN });
+    fireEvent.click(screen.getByRole('radio', { name: 'pcs' }));
+    save();
+    await vi.waitFor(() => expect(unit.onSave).toHaveBeenCalled());
+    expect(unit.onSave.mock.calls[0]![0]).toMatchObject({
+      unit: 'pcs',
+      qty: CHICKEN.qty,
+    });
+  });
+
   it('edit: «Delete item»', async () => {
     const { onDelete } = await open({ item: CHICKEN });
     fireEvent.click(screen.getByRole('button', { name: 'Delete item' }));

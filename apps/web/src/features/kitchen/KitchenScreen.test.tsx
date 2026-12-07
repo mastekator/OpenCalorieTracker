@@ -140,7 +140,6 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
     await vi.waitFor(() =>
       expect(data.onSave).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Kefir', qty: 900, source: 'manual' }),
-        undefined,
       ),
     );
     await vi.waitFor(() =>
@@ -199,7 +198,6 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
     await vi.waitFor(() =>
       expect(data.onSave).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'food', foodId: 'usda:1', qty: 3 }),
-        undefined,
       ),
     );
     await vi.waitFor(() =>
@@ -223,7 +221,6 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
           source: 'barcode',
           barcode: '4006381333931',
         }),
-        undefined,
       ),
     );
     history.replaceState(null, '', '/kitchen');
