@@ -2295,6 +2295,7 @@ export const en = {
       'A draft from the idea “{name}”. Adjust the grams to what you actually made — nothing is logged until Save.',
     recipe_note: 'A draft from an idea. Save it to add it to the Kitchen.',
     ai: 'AI ideas',
+    ai_demo: 'AI ideas — in your own copy',
     ai_taste: 'AI ideas · new dishes you’d like',
     ai_fridge: 'AI ideas · from your foods',
     ai_both: 'AI ideas · one meal, from your foods',

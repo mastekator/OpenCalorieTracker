@@ -18,6 +18,7 @@ import { useDesktop } from '../../styles/breakpoints';
 import { Badge } from '../../ui/Badge/Badge';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
+import { DemoInstall } from '../../ui/DemoBar/DemoBar';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { Field } from '../../ui/Field/Field';
 import { List, ListRow } from '../../ui/List/List';
@@ -110,6 +111,23 @@ export function IdeasSheet({
     switch (ai.state) {
       case 'idle':
         return null;
+      case 'demo':
+        return (
+          <List>
+            <ListRow
+              value={
+                <DemoInstall
+                  // The demo lives at <site>/demo/ (ADR-0043 §2), as in demo/DemoTop.
+                  framed={window.parent !== window}
+                  siteUrl={`${import.meta.env.BASE_URL}../`}
+                  className="button button--tonal button--small"
+                />
+              }
+            >
+              {t('ideas.ai_demo')}
+            </ListRow>
+          </List>
+        );
       case 'busy':
         return (
           <>
@@ -173,7 +191,8 @@ export function IdeasSheet({
         );
     }
   };
-  const lock = form.fridge && (
+  // The demo sends nothing: no line about what the provider gets.
+  const lock = form.fridge && ai.state !== 'demo' && (
     <p className="ideas__hint ideas__lock">
       <Lock aria-hidden="true" />
       {t('ideas.lock')}
@@ -363,17 +382,20 @@ export function IdeasSheet({
         )}
         {ai.state !== 'idle' && (
           <section className="ideas__block" aria-label={t('ideas.ai')}>
-            <p className="list__title">
-              {t(
-                ai.state !== 'ok'
-                  ? 'ideas.ai'
-                  : !form.fridge
-                    ? 'ideas.ai_taste'
-                    : form.rest
-                      ? 'ideas.ai_both'
-                      : 'ideas.ai_fridge',
-              )}
-            </p>
+            {/* The demo row names the AI ideas itself. */}
+            {ai.state !== 'demo' && (
+              <p className="list__title">
+                {t(
+                  ai.state !== 'ok'
+                    ? 'ideas.ai'
+                    : !form.fridge
+                      ? 'ideas.ai_taste'
+                      : form.rest
+                        ? 'ideas.ai_both'
+                        : 'ideas.ai_fridge',
+                )}
+              </p>
+            )}
             {lock}
             {aiBlock()}
           </section>

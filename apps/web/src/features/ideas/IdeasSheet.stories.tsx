@@ -100,6 +100,11 @@ export const OfflineDark: Story = { ...Offline, globals: dark };
 export const Declined: Story = { args: { ai: { state: 'declined' } } };
 export const DeclinedDark: Story = { ...Declined, globals: dark };
 
+/** The demo (OCT-882): no AI request, a quiet row that points to an own copy. */
+export const Demo: Story = { args: { ai: { state: 'demo' } } };
+export const DemoDark: Story = { ...Demo, globals: dark };
+export const DemoDesktop: Story = { ...Demo, globals: desktop };
+
 /** Under 100 kcal left: nothing to ask the AI for. */
 export const Low: Story = {
   args: {

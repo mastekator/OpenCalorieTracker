@@ -426,7 +426,8 @@ export function useAiStatus(ask = true) {
       (s) => {
         if (!live) return;
         setFresh(s);
-        db.put('kv', s, 'aiStatus').catch(() => {}); // closed by a user switch
+        // Hooks that only read the stored answer (useIdeas) show their way in now, not on the next mount.
+        db.put('kv', s, 'aiStatus').then(emitChange, () => {}); // closed by a user switch
       },
       () => live && setFresh(null),
     );

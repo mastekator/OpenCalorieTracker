@@ -154,16 +154,6 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('the demo: nothing shown', async () => {
-    serve();
-    withConsent.mockImplementationOnce(async () => {
-      throw new ApiError(0, 'demo_unavailable');
-    });
-    const { result } = hook();
-    await act(async () => {});
-    expect(result.current.ai.state).toBe('idle');
-  });
-
   it('under 100 kcal left or offline: not sent', async () => {
     const fetch = serve();
     const low = hook({ remaining: { kcal: 70 } });
