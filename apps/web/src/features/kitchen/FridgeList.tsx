@@ -34,10 +34,23 @@ type Props = {
   onHistory?: () => void;
   /** «Ideas from what I have» → the ideas sheet; none: no AI, no button (OCT-791 B, D). */
   ideas?: { onOpen: () => void; offline: boolean };
+  /** Last successful sync (kv `pulledAt`): the offline banner says how fresh the copy is. */
+  syncedAt?: number;
 };
 
 /** «Needs internet» under «Ideas from what I have»: one fridge list per screen. */
 export const IDEAS_WHY_ID = 'fridge-ideas-why';
+
+/** «12:40», or «6 Dec, 12:40» when the copy is not from today (OCT-872). */
+export function cacheTime(locale: string, at: number) {
+  const d = new Date(at);
+  const today = d.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(locale, {
+    ...(today ? {} : { day: 'numeric', month: 'short' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
 
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
 export function FridgeList({
@@ -49,8 +62,9 @@ export function FridgeList({
   onDelete,
   onHistory,
   ideas,
+  syncedAt,
 }: Props) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [all, setAll] = useState(false);
   const [menu, setMenu] = useState<FridgeItem | null>(null);
   const home = items.filter((i) => i.qty > 0);
@@ -58,7 +72,9 @@ export function FridgeList({
   const shown = all || home.length <= SHORT + 1 ? home : home.slice(0, SHORT);
   const offline = !online && (
     <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
-      {t('fridge.offline')}
+      {syncedAt
+        ? t('fridge.offline_at', { time: cacheTime(locale, syncedAt) })
+        : t('fridge.offline')}
     </Banner>
   );
   const row = (item: FridgeItem) => (
@@ -222,7 +238,7 @@ function FridgeRow({
   return (
     <li className="list__item">
       <div
-        className={`fridge-row${item.qty ? '' : ' fridge-row--out'}${dragging ? ' fridge-row--dragging' : ''}${offset ? ' fridge-row--shifted' : ''}`}
+        className={`fridge-row${item.qty ? '' : ' fridge-row--out'}${dragging ? ' fridge-row--dragging' : ''}${offset ? ' fridge-row--shifted' : ''}${online ? '' : ' fridge-row--offline'}`}
         {...bind}
       >
         <div className="fridge-row__front">

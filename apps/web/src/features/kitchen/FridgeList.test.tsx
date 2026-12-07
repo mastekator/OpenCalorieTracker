@@ -7,7 +7,7 @@ import { FridgeList } from './FridgeList';
 
 afterEach(cleanup);
 
-const show = async (online = true, items = FRIDGE) => {
+const show = async (online = true, items = FRIDGE, syncedAt?: number) => {
   const props = {
     onAdd: vi.fn(),
     onOpen: vi.fn(),
@@ -16,7 +16,12 @@ const show = async (online = true, items = FRIDGE) => {
   };
   await renderLoaded(
     <I18nProvider>
-      <FridgeList items={items} online={online} {...props} />
+      <FridgeList
+        items={items}
+        online={online}
+        syncedAt={syncedAt}
+        {...props}
+      />
     </I18nProvider>,
   );
   return props;
@@ -61,9 +66,24 @@ describe('FridgeList (OCT-791 B–D)', () => {
     ).toBeTruthy();
     const chicken = row(/^Chicken breast/);
     expect(chicken.getAttribute('aria-disabled')).toBe('true');
+    // Not greyed like «Ran out»: the offline modifier keeps its colours (OCT-872).
+    const wrap = chicken.closest('.fridge-row')!;
+    expect(wrap.classList.contains('fridge-row--offline')).toBe(true);
+    expect(wrap.classList.contains('fridge-row--out')).toBe(false);
     fireEvent.click(chicken);
     expect(onOpen).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /^Actions:/ })).toBeNull();
+  });
+
+  it('offline: the banner says when the copy was synced (OCT-872)', async () => {
+    const at = new Date();
+    at.setHours(12, 40, 0, 0);
+    await show(false, FRIDGE, at.getTime());
+    expect(
+      screen.getByText(
+        'Offline · fridge as of 12:40 PM, editing when you’re back online',
+      ),
+    ).toBeTruthy();
   });
 
   it('offline and empty: «Add an item» is disabled', async () => {

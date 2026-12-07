@@ -31,7 +31,13 @@ describe('CookHistory (OCT-791 M)', () => {
     await show();
     expect(await screen.findByText('Chicken pilaf')).toBeTruthy();
     expect(screen.getByText(/^× 1\.5 · .* · 5 items$/)).toBeTruthy();
-    expect(screen.getByText('Cheese omelette')).toBeTruthy();
+    // An undone cook is greyed as a whole, the name too (OCT-872).
+    expect(screen.getByText('Cheese omelette').className).toBe(
+      'fridge-history__undone',
+    );
+    expect(screen.getByText('Chicken pilaf').className).not.toBe(
+      'fridge-history__undone',
+    );
     expect(screen.getByText('Undone')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
     expect(
