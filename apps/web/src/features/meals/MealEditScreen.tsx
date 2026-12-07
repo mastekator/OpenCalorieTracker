@@ -1084,7 +1084,10 @@ export function MealEditScreen({
       ...(changed.mealType && { mealType }),
       ...(changed.items && { items }),
       // The server then records the current model on the AI dishes (AC-10.10).
-      ...(recalced && { recalcOffer: false }),
+      ...(recalced && {
+        recalcOffer: false,
+        refineSessionId: refine.sessionId,
+      }),
       ...(changed.photoId && { photoId: changed.photoId }),
       ...(changed.when && {
         eatenAt: at.toISOString(),
@@ -1122,6 +1125,8 @@ export function MealEditScreen({
             manual !== 'user' &&
             manual !== 'demo' &&
             kept && { recalcOffer: true }),
+          // The server records the model that answered the refine (a fallback, say).
+          ...(recalced && { refineSessionId: refine.sessionId }),
           // The moment of «Save»; the queue sends this very value later (ADR-0032 §2).
           loggedAt: now().toISOString(),
           items: food,

@@ -192,6 +192,8 @@ export const mealInputSchema = z.object({
   mealType: mealTypeSchema,
   photoId: z.string().optional(),
   recalcOffer: z.boolean().optional(),
+  /** The «Refine» session whose answer the dishes hold; the server records the model that answered it. */
+  refineSessionId: z.uuid().optional(),
   /** When "Save" was pressed on the device; the server keeps it, never later than its now (ADR-0032 §2). */
   loggedAt: z.iso.datetime({ offset: true }).optional(),
   items,
@@ -201,6 +203,7 @@ export type MealInput = z.infer<typeof mealInputSchema>;
 const patch = {
   mealType: mealTypeSchema.optional(),
   recalcOffer: z.boolean().optional(),
+  refineSessionId: z.uuid().optional(),
   items: items.optional(),
   /** Attach a photo to a saved meal that has none (ADR-0009); online only. */
   photoId: z.string().optional(),
