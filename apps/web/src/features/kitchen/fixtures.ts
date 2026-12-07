@@ -1,5 +1,6 @@
 import type { ReadyLeft } from '../../data/DataContext';
 import type {
+  Cook,
   FridgeItem,
   Meal,
   MealType,
@@ -278,4 +279,26 @@ export const FRIDGE_COOK: FridgeItem[] = [
   fridgeItem(15, 'Sunflower oil', 900, 'ml', 899),
   fridgeItem(16, 'Cucumbers', 600, 'g', 15),
   fridgeItem(17, 'Olive oil', 500, 'ml', 884),
+];
+
+/** «Cooking, last 7 days» (OCT-791 M): one live, one undone. */
+export const COOKS: Cook[] = [
+  {
+    id: 12,
+    recipeId: 3,
+    name: 'Chicken pilaf',
+    times: 1.5,
+    cookedAt: '2026-12-07T07:10:00.000Z',
+    undoneAt: null,
+    writeoffs: 5,
+  },
+  {
+    id: 9,
+    recipeId: null,
+    name: 'Cheese omelette',
+    times: 2,
+    cookedAt: '2026-12-03T01:05:00.000Z',
+    undoneAt: '2026-12-03T02:00:00.000Z',
+    writeoffs: 3,
+  },
 ];

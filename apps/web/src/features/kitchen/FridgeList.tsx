@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Camera,
   Ellipsis,
+  History,
   Refrigerator,
   Sparkles,
   Trash2,
@@ -29,6 +30,8 @@ type Props = {
   onPhoto?: () => void;
   onOpen: (item: FridgeItem) => void;
   onDelete: (item: FridgeItem) => void;
+  /** «Cooking, last 7 days» at the bottom (OCT-791 M); none: no row. */
+  onHistory?: () => void;
   /** «Ideas from what I have» → the ideas sheet; none: no AI, no button (OCT-791 B, D). */
   ideas?: { onOpen: () => void; offline: boolean };
 };
@@ -44,6 +47,7 @@ export function FridgeList({
   onPhoto,
   onOpen,
   onDelete,
+  onHistory,
   ideas,
 }: Props) {
   const { t } = useT();
@@ -145,6 +149,18 @@ export function FridgeList({
         >
           {out.map(row)}
         </List>
+        {onHistory && (
+          <List>
+            <ListRow
+              icon={<History />}
+              disabled={!online}
+              // Offline: greyed, the banner above says why.
+              onClick={online ? onHistory : undefined}
+            >
+              {t('fridge.history.row')}
+            </ListRow>
+          </List>
+        )}
       </div>
       <Sheet
         open={!!menu}
