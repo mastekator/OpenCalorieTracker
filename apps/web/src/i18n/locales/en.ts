@@ -2199,7 +2199,7 @@ export const en = {
       both_note: '“Allow” covers both. Revoke in Settings → AI.',
       fb_title: 'Allow the fallback, {provider}?',
       fb_lead:
-        'The admin added a fallback AI. When {main} is overloaded, the server sends the request there, so you don’t fall back to manual entry.',
+        'The admin added a fallback AI. When {main} is overloaded, the server sends the request there, so you don’t have to enter food by hand.',
       when: 'When',
       fb_when: 'Only when {main} is down',
       fb_what: 'The same as to the main one',
