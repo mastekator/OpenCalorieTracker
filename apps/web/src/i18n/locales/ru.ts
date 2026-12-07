@@ -3885,6 +3885,7 @@ const ru: DeepPartial<typeof en> = {
       piece: '1 шт = {g}\u00a0г',
       no_piece: 'Вес штуки не указан',
       was_less: 'Было меньше\u00a0— останется 0 {u}',
+      qty_error: 'Введите количество больше 0',
       not_found: 'Нет в холодильнике',
       choose: 'выбрать',
       skip: 'не списываем',

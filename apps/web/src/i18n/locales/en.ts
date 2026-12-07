@@ -3580,6 +3580,7 @@ export const en = {
       piece: '1 pc = {g}\u00a0g',
       no_piece: 'Piece weight not set',
       was_less: 'You had less — will be 0 {u}',
+      qty_error: 'Enter an amount above 0',
       not_found: 'Not in fridge',
       choose: 'choose',
       skip: 'skip',

@@ -9,6 +9,7 @@ import {
   type Recipe,
 } from '@oct/shared';
 import { useT } from '../../i18n';
+import { InlineNumber } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { useQtyText } from './FridgeList';
 import '../../ui/WeightStepper/WeightStepper.css';
@@ -17,43 +18,60 @@ import './WriteOffStep.css';
 /** The user's choice for an ingredient: another fridge item, or null for «Don't use up». */
 export type Picks = ReadonlyMap<number, FridgeItem | null>;
 
+/** Amounts typed in a row (OCT-875), by ingredient index; null while the field is empty. */
+export type Edits = ReadonlyMap<number, number | null>;
+
 /**
- * `writeOffPlan` with the user's picks on top, and the `writeoffs` it sends (ADR-0055 §3):
- * rows with an item and a known amount; a changed item goes with its `ingredientIndex`.
+ * `writeOffPlan` with the user's picks and typed amounts on top, and the `writeoffs` it sends
+ * (ADR-0055 §3): rows with an item and a valid amount; a changed item goes with its `ingredientIndex`.
+ * Amounts are what the field shows: whole g and ml, pieces to 0.1.
  */
 export function planWithPicks(
   recipe: Pick<Recipe, 'ingredients'>,
   times: number,
   fridge: readonly FridgeItem[],
   picks: Picks,
+  edits: Edits = new Map(),
 ) {
   const rows = writeOffPlan(recipe, times, fridge).rows.map((r) => {
-    if (!picks.has(r.index)) return { ...r, picked: false };
-    const item = picks.get(r.index)!;
+    const picked = picks.has(r.index);
+    const item = picked ? picks.get(r.index)! : r.item;
+    const edited = edits.has(r.index);
+    let raw: number | null = null;
+    if (item)
+      raw = edited
+        ? edits.get(r.index)!
+        : picked
+          ? toItemQty(recipe.ingredients[r.index]!.grams * times, item)
+          : r.qty;
     const qty =
-      item && toItemQty(recipe.ingredients[r.index]!.grams * times, item);
+      raw === null
+        ? null
+        : item!.unit === 'pcs'
+          ? round1(raw)
+          : Math.round(raw);
     return {
-      index: r.index,
+      ...(picked ? { index: r.index, by: null, unmatched: !item } : r),
       item,
-      by: null,
       qty,
+      picked,
       less: !!item && qty !== null && qty > item.qty + 1e-9,
-      unmatched: !item,
-      picked: true,
+      /** Empty, 0 or less: «Use up» waits for a fix (OCT-874 AC-3). */
+      invalid: !!item && (qty === null ? edited : qty <= 0),
     };
   });
   const writeoffs: CookInput['writeoffs'] = rows.flatMap((r) =>
-    r.item && r.qty !== null
+    r.item && r.qty !== null && !r.invalid
       ? [
           {
             fridgeItemId: r.item.id,
-            qty: round1(r.qty),
+            qty: r.qty,
             ...(r.picked && { ingredientIndex: r.index }),
           },
         ]
       : [],
   );
-  return { rows, writeoffs };
+  return { rows, writeoffs, invalid: rows.some((r) => r.invalid) };
 }
 
 export type WriteOffRows = ReturnType<typeof planWithPicks>['rows'];
@@ -65,10 +83,19 @@ type Props = {
   rows: WriteOffRows;
   /** A tap on a row: change its item. */
   onRow: (index: number) => void;
+  /** A typed amount, in the item's unit. */
+  onQty: (index: number, qty: number | null) => void;
 };
 
 /** «Use up ingredients», the second step of «Done!» (OCT-791 I): × recipe, then a row per ingredient. */
-export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
+export function WriteOffStep({
+  recipe,
+  times,
+  onTimes,
+  rows,
+  onRow,
+  onQty,
+}: Props) {
   const { t, locale } = useT();
   // × ½ and pieces need a decimal.
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
@@ -112,7 +139,7 @@ export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
         {rows.map((r) => {
           const ing = recipe.ingredients[r.index]!;
           const u = unitText(ing.unit === 'ml' ? 'ml' : 'g');
-          const skip = !r.item || r.qty === null;
+          const skip = !r.item || (r.qty === null && !r.invalid);
           return (
             <ListRow
               key={r.index}
@@ -152,6 +179,11 @@ export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
                         </span>
                       </span>
                     ))}
+                  {r.invalid && (
+                    <span className="writeoff__match writeoff__match--error">
+                      {t('fridge.writeoff.qty_error')}
+                    </span>
+                  )}
                   {r.less && r.item && (
                     <span className="writeoff__match writeoff__match--warn">
                       {t('fridge.writeoff.was_less', {
@@ -166,8 +198,22 @@ export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
                   <span className="writeoff__skip">
                     {t('fridge.writeoff.skip')}
                   </span>
-                ) : (
-                  `${num(round1(r.qty!))}\u00a0${unitText(r.item!.unit)}`
+                ) : undefined
+              }
+              action={
+                !skip && (
+                  // Its own tap zone: the row's button still opens matching (OCT-875).
+                  <label className="writeoff__qty">
+                    <InlineNumber
+                      label={`${r.item!.name}, ${unitText(r.item!.unit)}`}
+                      value={r.qty}
+                      onChange={(q) => onQty(r.index, q)}
+                      unit={unitText(r.item!.unit)}
+                      decimals={r.item!.unit === 'pcs' ? 1 : 0}
+                      placeholder="0"
+                      error={r.invalid}
+                    />
+                  </label>
                 )
               }
             >
