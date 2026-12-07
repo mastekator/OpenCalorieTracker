@@ -45,6 +45,36 @@ describe('InlineNumber', () => {
     expect((input as HTMLInputElement).value).toBe('80.5');
   });
 
+  it('drops trailing zeros with minDecimals 0 and keeps the unit when empty', async () => {
+    const { rerender } = render(
+      <InlineNumber
+        label="Eggs"
+        value={8}
+        onChange={() => {}}
+        unit="pcs"
+        decimals={1}
+        minDecimals={0}
+        unitAlways
+      />,
+      { wrapper: I18nProvider },
+    );
+    const input = await screen.findByRole('textbox', { name: 'Eggs' });
+    expect((input as HTMLInputElement).value).toBe('8');
+    rerender(
+      <InlineNumber
+        label="Eggs"
+        value={null}
+        onChange={() => {}}
+        unit="pcs"
+        decimals={1}
+        minDecimals={0}
+        unitAlways
+      />,
+    );
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(screen.getByText('pcs')).toBeTruthy();
+  });
+
   it('shows the value with its decimals when not focused', async () => {
     render(
       <InlineNumber

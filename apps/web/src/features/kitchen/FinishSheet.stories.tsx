@@ -109,6 +109,32 @@ export const WriteOffRussian: Story = {
   ...WriteOff,
   globals: { locale: 'ru' },
 };
+/** Typed amounts (OCT-875): rice 350 g and carrots 250 g are ok, 8 onions of 6 warn. */
+const typeAmounts =
+  (values: string[]): Story['play'] =>
+  async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await openWriteOff(canvasElement));
+    // Rice, carrots, onion; by role, the labels follow the toolbar locale.
+    const fields = await body.findAllByRole('textbox');
+    for (const [i, v] of values.entries()) {
+      await userEvent.clear(fields[i]!);
+      if (v) await userEvent.type(fields[i]!, v);
+    }
+    await userEvent.tab();
+  };
+export const WriteOffEdited: Story = {
+  ...fridge,
+  play: typeAmounts(['350', '250', '8']),
+};
+export const WriteOffEditedDark: Story = { ...WriteOffEdited, globals: dark };
+export const WriteOffEditedRussian: Story = {
+  ...WriteOffEdited,
+  globals: { locale: 'ru' },
+};
+/** An empty amount: the error under the row, «Use up» disabled. */
+export const WriteOffEmpty: Story = { ...fridge, play: typeAmounts(['']) };
+export const WriteOffEmptyDark: Story = { ...WriteOffEmpty, globals: dark };
 /** J: a tap on «Pork shoulder»: similar items, all items, «Don't use up». */
 export const Match: Story = {
   ...fridge,

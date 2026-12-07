@@ -119,6 +119,9 @@ export function FinishSheet({
   const [picks, setPicks] = useState<Map<number, FridgeItem | null>>(
     () => new Map(),
   );
+  const [edits, setEdits] = useState<Map<number, number | null>>(
+    () => new Map(),
+  );
   /** The write-off done in this opening: «Used up N items · Undo». */
   const [done, setDone] = useState<{ id: number; n: number } | null>(null);
   const undone = useRef(new Set<number>());
@@ -129,6 +132,7 @@ export function FinishSheet({
     setStep('main');
     setTimes(1);
     setPicks(new Map());
+    setEdits(new Map());
     setDone(null);
   }, [open]);
   const valid =
@@ -201,7 +205,7 @@ export function FinishSheet({
     onExit();
   };
 
-  const plan = planWithPicks(recipe, times, fridge, picks);
+  const plan = planWithPicks(recipe, times, fridge, picks, edits);
   const n = plan.writeoffs.length;
   const withFridge = !!onCook && fridge.length > 0;
 
@@ -219,7 +223,7 @@ export function FinishSheet({
   };
 
   const writeOff = async () => {
-    if (!onCook || !n || busy) return;
+    if (!onCook || !n || plan.invalid || busy) return;
     setBusy(true);
     try {
       const cook = await onCook({
@@ -264,7 +268,7 @@ export function FinishSheet({
             <Button
               type="submit"
               form="writeoff-form"
-              disabled={!n || !online}
+              disabled={!n || plan.invalid || !online}
               loading={busy}
             >
               {t('fridge.writeoff.button', { count: n })}
@@ -281,6 +285,12 @@ export function FinishSheet({
             current={row?.item ?? null}
             onPick={(item) => {
               setPicks((p) => new Map(p).set(step, item));
+              // Another item: the amount goes back to the recipe's (OCT-874 AC-6).
+              setEdits((e) => {
+                const next = new Map(e);
+                next.delete(step);
+                return next;
+              });
               setStep('writeoff');
             }}
           />
@@ -296,9 +306,14 @@ export function FinishSheet({
             <WriteOffStep
               recipe={recipe}
               times={times}
-              onTimes={setTimes}
+              onTimes={(x) => {
+                // × ½ recounts every row, typed amounts too (OCT-874 AC-6).
+                setTimes(x);
+                setEdits(new Map());
+              }}
               rows={plan.rows}
               onRow={setStep}
+              onQty={(i, q) => setEdits((e) => new Map(e).set(i, q))}
             />
           </form>
         )}
