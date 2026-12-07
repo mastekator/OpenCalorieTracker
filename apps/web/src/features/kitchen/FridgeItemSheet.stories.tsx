@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
+import { ApiError } from '../../api/client';
 import { FridgeItemSheet } from './FridgeItemSheet';
 import { FRIDGE } from './fixtures';
 
@@ -71,3 +72,21 @@ export const OfflineDark: Story = {
   args: { item: FRIDGE[0], online: false },
   globals: dark,
 };
+
+/** OCT-889: the server keeps at most 1000 live items; a new one past it shows why. */
+const limit: Story = {
+  args: {
+    item: FRIDGE[0],
+    onSave: fn(async () => {
+      throw new ApiError(409, 'limit_reached');
+    }),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^(Save|Сохранить)$/ }),
+    );
+    await canvas.findByText(/1000/);
+  },
+};
+export const Limit: Story = limit;
+export const LimitDark: Story = { ...limit, globals: dark };

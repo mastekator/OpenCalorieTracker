@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FRIDGE_ITEMS_LIMIT } from '@oct/shared';
 import { flushSync } from 'react-dom';
 import { WifiOff } from 'lucide-react';
 import type {
@@ -18,6 +19,7 @@ import { parseDecimal } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { isLimitError } from '../supplements/LimitBanner';
 import { cacheTime } from './FridgeList';
 import './FridgeItemSheet.css';
 
@@ -84,7 +86,7 @@ export function FridgeItemSheet({
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | 'limit' | 'error'>(false);
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
 
   const errors: Partial<Record<Fields, string>> = {};
@@ -153,8 +155,8 @@ export function FridgeItemSheet({
       else if (qty === opened.qty && unit === opened.unit)
         await onSave({ ...input, qty: undefined }, item.id);
       else await onSave(input, item.id);
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      setFailed(isLimitError(err) ? 'limit' : 'error');
       setSaving(false);
     }
   };
@@ -187,7 +189,13 @@ export function FridgeItemSheet({
               : t('fridge.offline')}
           </Banner>
         )}
-        {failed && <Banner tone="danger">{t('fridge.item.error')}</Banner>}
+        {failed && (
+          <Banner tone="danger">
+            {failed === 'limit'
+              ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+              : t('fridge.item.error')}
+          </Banner>
+        )}
         <Field
           {...field('name')}
           label={t('fridge.item.name')}

@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
+  FRIDGE_ITEMS_LIMIT,
   fridgeAddSchema,
   fridgeItemInputSchema,
   fridgeItemUpdateSchema,
@@ -128,15 +129,22 @@ export function fridgeRoutes({ db }: AppDeps) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       );
       const ids = db.transaction(() => {
+        const items = c.req.valid('json').items;
+        const live = db
+          .prepare(
+            'SELECT COUNT(*) FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL',
+          )
+          .pluck()
+          .get(userId) as number;
+        if (live + items.length > FRIDGE_ITEMS_LIMIT)
+          throw new ApiError(409, 'limit_reached');
         const now = Date.now();
-        return c.req
-          .valid('json')
-          .items.map(
-            (i) =>
-              insert
-                .pluck()
-                .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
-          );
+        return items.map(
+          (i) =>
+            insert
+              .pluck()
+              .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
+        );
       })();
       return c.json(ids.map(read), 201);
     })

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
+  FRIDGE_ITEMS_LIMIT,
   canCook,
   addDays,
   sumDay,
@@ -56,6 +57,7 @@ import type {
   SearchOff,
 } from '../../ui/ManualDishSheet/FoodSearch';
 import { useT } from '../../i18n';
+import { isLimitError } from '../supplements/LimitBanner';
 import { Button } from '../../ui/Button/Button';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { IngredientPickerSheet } from '../../ui/IngredientPickerSheet/IngredientPickerSheet';
@@ -554,7 +556,12 @@ export function KitchenView({
               // Saved rows land in the list as they go; a failure leaves them (ADR-0055 §4).
               fridge.onAddMany(creates, adds).then(
                 () => toast({ text: t('fridge.photo.added', { count }) }),
-                () => toast({ text: t('fridge.photo.error') }),
+                (err) =>
+                  toast({
+                    text: isLimitError(err)
+                      ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+                      : t('fridge.photo.error'),
+                  }),
               );
             },
           }}

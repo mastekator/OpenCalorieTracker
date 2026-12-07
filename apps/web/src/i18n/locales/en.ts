@@ -3558,6 +3558,8 @@ export const en = {
       err_max: 'No more than {max}',
       save: 'Save',
       error: 'Couldn’t save the item. Try again.',
+      limit:
+        'The fridge already holds {max} items. Delete the ones you no longer need.',
       delete: 'Delete item',
     },
     writeoff: {
