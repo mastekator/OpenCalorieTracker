@@ -110,6 +110,18 @@ describe('octExportSchema', () => {
     ).toEqual(['usda:1', 'usda:2', undefined, undefined]);
   });
 
+  it('drops micros above what the dish amount can hold, keeps the dish (OCT-856)', () => {
+    const file = structuredClone(valid);
+    const dish = valid.meals[0]!.dishes[0]!;
+    file.meals[0]!.dishes = [
+      { ...dish, grams: 10, micros: { fiberG: 10 } },
+      { ...dish, grams: 10, micros: { fiberG: 5000 } },
+    ] as never;
+    expect(
+      octExportSchema.parse(file).meals[0]!.dishes.map((d) => d.micros),
+    ).toEqual([{ fiberG: 10 }, undefined]);
+  });
+
   it('takes null grams and unit, and an empty name, only on a quick dish (ADR-0044 §1)', () => {
     const ok = (patch: object) => {
       const file = structuredClone(valid);
