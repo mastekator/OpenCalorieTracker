@@ -51,7 +51,13 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
   it('asks once on opening: remaining, form, up to 20 history names, no exclude; with the ideas consent', async () => {
     const fetch = serve(() => json(200, { ideas: IDEAS }));
     const { result } = hook({
-      form: { mealType: 'lunch', chips: ['quick'], wish: '  rice ' },
+      form: {
+        mealType: 'lunch',
+        chips: ['quick'],
+        wish: '  rice ',
+        fridge: false,
+        rest: true,
+      },
     });
     await waitFor(() => expect(result.current.ai.state).toBe('ok'));
     expect(fetch.mock.calls[0]![0]).toBe('/api/ai/meal-ideas');
@@ -94,6 +100,23 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
     expect(bodyOf(fetch, 3)).toMatchObject({ wish: 'fish', exclude: [] });
     await waitFor(() => expect(result.current.stale).toBe(false));
+  });
+
+  it('from the fridge: fromFridge, no remaining without «Fit today’s budget», the fridge consent; no «low» check', async () => {
+    const fetch = serve(() => json(200, { ideas: IDEAS }));
+    const { result } = hook({
+      form: { ...FORM, fridge: true, rest: false },
+      remaining: { kcal: 50 },
+    });
+    // With the budget on again, under 100 kcal is «low»: nothing sent.
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    expect(withConsent.mock.calls[0]![0]).toBe('fridge');
+    expect(bodyOf(fetch).fromFridge).toBe(true);
+    expect(bodyOf(fetch)).not.toHaveProperty('remaining');
+    act(() => result.current.update({ ...FORM, fridge: true, rest: true }));
+    expect(result.current.ai.state).toBe('low');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // With the budget on again, under 100 kcal is «low»: nothing sent.
   });
 
   it('kcal-only remaining goes without macros', async () => {

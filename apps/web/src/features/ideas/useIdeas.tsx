@@ -9,6 +9,7 @@ import { useLocation, useSearch } from 'wouter';
 import {
   useAiStatus,
   useFrequentDishes,
+  useFridge,
   useRecipes,
 } from '../../data/DataContext';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -31,6 +32,8 @@ const fresh = (): IdeasForm => ({
   mealType: mealTypeAt(new Date().getHours()),
   chips: [],
   wish: '',
+  fridge: false,
+  rest: true,
 });
 
 /** The draft row of one of the user's dishes, as the edit screen adds it from its sheets. */
@@ -58,6 +61,11 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
   const [form, setForm] = useState(() => kept ?? fresh());
   const dishes = useFrequentDishes();
   const recipes = useRecipes();
+  // ADR-0055 §5: no chip while nothing was ever put in the fridge; N counts what is left at home.
+  const fridgeRows = useFridge()?.filter((i) => !i.deletedAt);
+  const fridge = fridgeRows?.length
+    ? fridgeRows.filter((i) => i.qty > 0).length
+    : undefined;
 
   const left = norm && eaten && remainingOf(norm, eaten);
   const kcalOnly = norm && !norm.proteinG && !norm.fatG && !norm.carbsG;
@@ -114,11 +122,17 @@ export function useIdeas(norm: Macros | null | undefined, eaten?: Macros) {
         open={open}
         onClose={close}
         remaining={remaining}
+        fridge={fridge}
         own={
           open && dishes && recipes ? ownIdeas(dishes, recipes, remaining) : []
         }
         form={form}
-        onForm={setForm}
+        onForm={(next) => {
+          setForm(next);
+          // A source chip asks at once (OCT-791 P3); the other edits wait for «Update ideas».
+          if (next.fridge !== form.fridge || next.rest !== form.rest)
+            update(next);
+        }}
         ai={ai}
         stale={stale}
         onRetry={retry}

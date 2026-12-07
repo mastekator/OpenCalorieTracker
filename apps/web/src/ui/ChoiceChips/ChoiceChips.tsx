@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import { Check } from 'lucide-react';
 import './ChoiceChips.css';
 
-type Option<T extends string> = { value: T; label: string };
+type Option<T extends string> = { value: T; label: string; disabled?: boolean };
 
 type Props<T extends string> = {
   /** Id of the visible label of the group. */
@@ -71,6 +71,7 @@ export function ChoiceChips<T extends string>(props: Props<T>) {
             role={props.multiple ? 'checkbox' : 'radio'}
             aria-checked={on}
             tabIndex={tabbable ? 0 : -1}
+            disabled={o.disabled}
             onClick={() => pick(o.value)}
           >
             {on && <Check aria-hidden="true" />}

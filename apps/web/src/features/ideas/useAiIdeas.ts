@@ -50,6 +50,8 @@ export const forgetIdeas = () => {
 
 const sameForm = (a: IdeasForm, b: IdeasForm) =>
   a.mealType === b.mealType &&
+  a.fridge === b.fridge &&
+  a.rest === b.rest &&
   a.wish.trim() === b.wish.trim() &&
   [...a.chips].sort().join() === [...b.chips].sort().join();
 
@@ -77,12 +79,15 @@ export function useAiIdeas(
     ctrl.current?.abort();
     setSent(f);
     last.current = exclude;
-    if (remaining.kcal < IDEA_MIN_KCAL) return setAi({ state: 'low' });
+    // Without «Fit today's budget» the fridge alone is the input (ADR-0055 §5).
+    const rest = f.rest || !f.fridge;
+    if (rest && remaining.kcal < IDEA_MIN_KCAL) return setAi({ state: 'low' });
     if (!online) return setAi({ state: 'offline' });
     const c = (ctrl.current = new AbortController());
     const wish = f.wish.trim();
     const body: MealIdeasRequest = {
-      remaining,
+      ...(rest && { remaining }),
+      ...(f.fridge && { fromFridge: true as const }),
       mealType: f.mealType,
       chips: f.chips,
       ...(wish && { wish }),
@@ -92,7 +97,7 @@ export function useAiIdeas(
       exclude: exclude.slice(-EXCLUDE_MAX),
     };
     setAi({ state: 'busy' });
-    withConsent('ideas', () =>
+    withConsent(f.fridge ? 'fridge' : 'ideas', () =>
       api('/api/ai/meal-ideas', responseSchema, {
         method: 'POST',
         body,
@@ -146,10 +151,10 @@ export function useAiIdeas(
     retry: () => run(form, last.current),
     /** New ideas, none of the shown ones. */
     more: () => run(sent ?? form, [...shown.current]),
-    /** The edited form, from scratch. */
-    update: () => {
+    /** The edited form, from scratch; `next`: a chip just switched, before `form` catches up. */
+    update: (next = form) => {
       shown.current = [];
-      run(form, []);
+      run(next, []);
     },
   };
 }

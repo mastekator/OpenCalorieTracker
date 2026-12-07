@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { IDEAS } from './fixtures';
+import { FRIDGE_IDEA, IDEAS } from './fixtures';
 import { IdeaCard } from './IdeaCard';
 
 const meta = {
@@ -32,3 +32,7 @@ export const KcalOnlyDark: Story = { ...KcalOnly, globals: dark };
 /** The form changed since: dimmed. */
 export const Dim: Story = { args: { dim: true } };
 export const DimDark: Story = { ...Dim, globals: dark };
+
+/** From the fridge: per serving, «2 servings · K kcal in total», fridge icons, «not at home». */
+export const Fridge: Story = { args: { idea: FRIDGE_IDEA } };
+export const FridgeDark: Story = { ...Fridge, globals: dark };

@@ -61,7 +61,24 @@
 }
 
 .idea__act {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Content-wide buttons stay on one line at 390 px (OCT-864). */
+.idea__act .button {
+  white-space: nowrap;
+}
+
+.idea__ing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.idea__ing svg {
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  color: var(--color-text-secondary);
 }
