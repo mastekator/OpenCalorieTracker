@@ -1,0 +1,40 @@
+.writeoff__stepper {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.writeoff__match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.writeoff__match .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.writeoff__match--warn {
+  color: var(--color-warning);
+}
+
+.writeoff__skip {
+  color: var(--color-text-secondary);
+}
+
+.writeoff__intro {
+  margin: 0;
+  padding-inline: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+/* «Fridge» in the «Done!» sheet: the gap between groups (OCT-791 H). */
+.writeoff__group {
+  margin-block-start: var(--space-6);
+}
+
+/* The only hint that the row opens matching (OCT-791 I). */
+.writeoff__choose {
+  color: var(--color-accent);
+}

@@ -19,8 +19,10 @@ import {
   integrationsSchema,
   nameKey,
   readyDishSchema,
+  cookSchema,
   fridgeItemSchema,
   type FridgeItem,
+  type CookInput,
   type FridgeItemInput,
   readyLeftG,
   readyVisible,
@@ -785,6 +787,28 @@ export async function addFridgeItems(
     await pull(db).catch(() => {});
     throw err;
   }
+}
+
+/**
+ * «Use up ingredients» (ADR-0055 §3): POST /api/cooks, online only, throws on failure.
+ * The new amounts come with the next sync, pulled right away.
+ */
+export async function cook(db: Db, input: CookInput) {
+  const done = await api('/api/cooks', cookSchema, {
+    method: 'POST',
+    body: input,
+  });
+  void pull(db).catch(() => {});
+  return done;
+}
+
+/** Undo of a cook: the amounts come back through sync; the kept dish isn't touched. */
+export async function undoCook(db: Db, id: number) {
+  const done = await api(`/api/cooks/${id}/undo`, cookSchema, {
+    method: 'POST',
+  });
+  void pull(db).catch(() => {});
+  return done;
 }
 
 /** DELETE /api/fridge/items/:id, then out of the local copy; 404 is already gone. */
