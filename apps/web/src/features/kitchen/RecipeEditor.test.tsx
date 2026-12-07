@@ -340,6 +340,45 @@ describe('RecipeEditor', () => {
     });
   });
 
+  it('a fridge item from the database brings its micronutrients; others are not looked up (OCT-890)', async () => {
+    const food = vi.fn(async (id: string) => ({
+      id,
+      name: 'Carrot',
+      kcal100: 35,
+      protein100: 1,
+      fat100: 0,
+      carbs100: 8,
+      per: 'g' as const,
+      portions: [],
+      micros100: { fiberG: 2.8, vitCMg: 6 },
+      last: null,
+    }));
+    const fridge = FRIDGE.map((f) =>
+      f.id === 5
+        ? { ...f, foodId: 'usda:1' }
+        : f.id === 6
+          ? { ...f, source: 'barcode' as const, foodId: 'usda:2' }
+          : f,
+    );
+    const { onSave } = await view({ recipe: SALAD, fridge, food });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.click(await screen.findByText('Carrots'));
+    await screen.findByLabelText('Carrots, grams');
+    fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
+    fireEvent.click(await screen.findByText('Onions'));
+    await screen.findByLabelText('Onions, grams');
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = onSave.mock.calls[0]![0].ingredients;
+    expect(sent.at(-2)).toMatchObject({
+      name: 'Carrots',
+      micros: { fiberG: 2.8, vitCMg: 6 },
+    });
+    expect(sent.at(-1)).not.toHaveProperty('micros');
+    expect(food).toHaveBeenCalledTimes(1);
+    expect(food).toHaveBeenCalledWith('usda:1');
+  });
+
   it('«+ Ingredient» → «Product database» and «Scan a barcode»: the amount sheet, then a linked row (OCT-837)', async () => {
     const { onSave } = await view({
       recipe: SALAD,

@@ -381,7 +381,7 @@ export function TodayScreen() {
     norm,
     meals && drinks && sumDay([...meals, ...drinks]),
   );
-  const micros = useMicros(today, meals, true, (meal) =>
+  const micros = useMicros(today, meals, drinks, true, (meal) =>
     navigate(mealPath(meal.clientId)),
   );
 

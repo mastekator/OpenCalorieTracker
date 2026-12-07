@@ -1,12 +1,13 @@
 import type { Meal } from '@oct/shared';
 import { ChevronRight } from 'lucide-react';
 import { useT } from '../../i18n';
-import { microsDay, type MicrosProfile } from './day';
+import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
 import { microNum, microPct, microShare } from './share';
 import './MicrosLine.css';
 
 type Props = {
   meals: readonly Meal[];
+  drinks?: readonly MicrosDrink[];
   profile: MicrosProfile;
   date: string;
   onOpen: () => void;
@@ -24,9 +25,9 @@ export function Spoken({ shown, spoken }: { shown: string; spoken: string }) {
 }
 
 /** The module's entry at the bottom of the day card: fiber and a way into the sheet (OCT-786 B, C). */
-export function MicrosLine({ meals, profile, date, onOpen }: Props) {
+export function MicrosLine({ meals, drinks, profile, date, onOpen }: Props) {
   const { t, locale } = useT();
-  const { day, refOf } = microsDay(meals, profile, date);
+  const { day, refOf } = microsDay(meals, profile, date, drinks);
   const fiber = day.totals.fiberG;
   let sub;
   if (!meals.length) sub = t('micros.line_empty');

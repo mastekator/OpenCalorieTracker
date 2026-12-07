@@ -62,7 +62,7 @@ function Diary({ date, today }: { date: string; today: string }) {
     settings?.supplementsEnabled && supp?.progress.items.size ? supp : null;
   const [copyDay, setCopyDay] = useState(false);
   const shown = meals?.filter((m) => !hidden.has(m.clientId));
-  const micros = useMicros(date, shown, date === today, (meal) =>
+  const micros = useMicros(date, shown, drinks, date === today, (meal) =>
     navigate(mealPath(meal.clientId)),
   );
   // As on Today: read once, so a reload doesn't flash again.
