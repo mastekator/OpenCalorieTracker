@@ -2,13 +2,14 @@ import {
   IDEA_KCAL_CAP,
   IDEA_MIN_KCAL,
   IDEA_WISH_MAX,
+  mealTypeSchema,
   type IdeaRemaining,
   type MealIdea,
   type MealIdeasRequest,
   type MealType,
   type Ranked,
 } from '@oct/shared';
-import { Lock } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
@@ -20,7 +21,6 @@ import { Button } from '../../ui/Button/Button';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { Field } from '../../ui/Field/Field';
 import { List, ListRow } from '../../ui/List/List';
-import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
 import { IdeaCard, LeftAfter, MACROS } from './IdeaCard';
@@ -199,11 +199,25 @@ export function IdeasSheet({
               })}
         </p>
         <div className="ideas__filters">
-          <MealTypeSegment
-            value={form.mealType}
-            onChange={(mealType) => onForm({ ...form, mealType })}
-          />
-          <span id={chipsId} className="ideas__sr">
+          {/* A chip with the system menu keeps the filters in one row on a phone (OCT-783). */}
+          <span className="ideas__meal">
+            <select
+              className="ideas__meal-select"
+              aria-label={t('edit.meal_label')}
+              value={form.mealType}
+              onChange={(e) =>
+                onForm({ ...form, mealType: e.target.value as MealType })
+              }
+            >
+              {mealTypeSchema.options.map((type) => (
+                <option key={type} value={type}>
+                  {t(`meal.type.${type}`)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </span>
+          <span id={chipsId} className="sr-only">
             {t('ideas.options')}
           </span>
           <ChoiceChips
@@ -247,6 +261,7 @@ export function IdeasSheet({
           )}
           <Field
             label={t('ideas.wish')}
+            hideLabel
             placeholder={t('ideas.wish_placeholder')}
             maxLength={IDEA_WISH_MAX}
             value={form.wish}

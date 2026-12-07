@@ -49,6 +49,20 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(onLog.mock.calls[0]![0].name).toBe('Cheese omelette');
   });
 
+  it('one row of filters: the meal chip opens the meal menu; the wish has no visible label', async () => {
+    const onForm = vi.fn();
+    show({ onForm });
+    const meal = (await screen.findByRole('combobox', {
+      name: 'Meal',
+    })) as HTMLSelectElement;
+    expect(meal.value).toBe('dinner');
+    fireEvent.change(meal, { target: { value: 'lunch' } });
+    expect(onForm).toHaveBeenCalledWith({ ...FORM, mealType: 'lunch' });
+    const wish = screen.getByRole('textbox', { name: 'Wish' });
+    expect(wish.getAttribute('placeholder')).toMatch(/^A wish: /);
+    expect(screen.getByText('Wish').className).toContain('sr-only');
+  });
+
   it('AI idea: «Log» and «To recipes» pass the idea (ADR-0054 §4)', async () => {
     const onLogIdea = vi.fn();
     const onRecipe = vi.fn();
