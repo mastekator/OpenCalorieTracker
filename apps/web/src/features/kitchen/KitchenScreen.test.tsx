@@ -238,6 +238,73 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
   });
 });
 
+describe('KitchenView «Ideas from what I have» (OCT-791 B, D, P)', () => {
+  const show = async (ideas?: Parameters<typeof KitchenView>[0]['ideas']) => {
+    history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
+    await renderLoaded(
+      <I18nProvider>
+        <KitchenView
+          recipes={RECIPES}
+          ideas={ideas}
+          fridge={{
+            items: FRIDGE,
+            online: true,
+            search: async () => [],
+            units: 'metric',
+            onSave: vi.fn(),
+            onAddMany: vi.fn(),
+            onDelete: vi.fn(),
+          }}
+        />
+      </I18nProvider>,
+    );
+  };
+  const button = () =>
+    screen.queryByRole('button', {
+      name: 'Ideas from what I have',
+    }) as HTMLButtonElement | null;
+  afterEach(() => history.replaceState(null, '', '/kitchen'));
+
+  it('without AI: no button', async () => {
+    await show();
+    expect(screen.getByText('At home · 9')).toBeTruthy();
+    expect(button()).toBeNull();
+  });
+
+  it('with AI: opens the sheet', async () => {
+    const onOpen = vi.fn();
+    await show({ card: { onOpen, offline: false } });
+    fireEvent.click(button()!);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Needs internet')).toBeNull();
+  });
+
+  it('offline: disabled with «Needs internet»', async () => {
+    await show({ card: { onOpen: vi.fn(), offline: true } });
+    expect(button()!.disabled).toBe(true);
+    expect(button()!.getAttribute('aria-describedby')).toBe(
+      screen.getByText('Needs internet').id,
+    );
+  });
+
+  it('«Your recipes: everything at home» in the sheet opens «Can cook» on the recipes tab', async () => {
+    await show({
+      card: { onOpen: vi.fn(), offline: false },
+      sheet: (onCanCook) => (
+        <button type="button" onClick={onCanCook}>
+          can
+        </button>
+      ),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'can' }));
+    expect(screen.queryByText('At home · 9')).toBeNull();
+    expect(history.state).toMatchObject({
+      kitchenTab: 'recipes',
+      kitchenFilter: 'can',
+    });
+  });
+});
+
 describe('KitchenView «Can cook» (OCT-830)', () => {
   const at = (id: number, name: string) => ({ ...FRIDGE[7]!, id, name });
   const TOMATO = {

@@ -2457,6 +2457,7 @@ const ru: DeepPartial<typeof en> = {
     at_home: 'Есть дома',
     missing: 'нет дома',
     log_serving: 'Записать порцию',
+    can_cook: 'Ваши рецепты: всё есть дома · {n}',
   },
   today: {
     ideas: 'Что съесть?',
@@ -3762,6 +3763,7 @@ const ru: DeepPartial<typeof en> = {
   },
   fridge: {
     add: 'Добавить продукт',
+    invent: 'Придумать из того, что есть',
     at_home: 'Дома · {n}',
     out: 'Закончились · напоминание, что купить',
     more: {

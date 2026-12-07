@@ -11,6 +11,7 @@ import { useLocation } from 'wouter';
 import {
   canCook,
   addDays,
+  sumDay,
   type FridgeItem,
   type FridgeItemInput,
   type Meal,
@@ -26,7 +27,9 @@ import {
   saveReadyDish,
   useAiStatus,
   useDb,
+  useDrinkEntries,
   useFridge,
+  useNorm,
   usePeriod,
   useReadyDishes,
   useRecipes,
@@ -56,6 +59,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
+import { useIdeas } from '../ideas/useIdeas';
 import {
   FridgeItemSheet,
   fromFood,
@@ -86,6 +90,14 @@ export function KitchenScreen() {
   const fridgeItems = useFridge();
   const toast = useToast();
   const { t } = useT();
+  // «Fit today's budget» in the ideas sheet: today's totals from the local copy, no request.
+  const drinks = useDrinkEntries(today, today);
+  const meals = period?.filter((m) => m.localDate === today);
+  const ideas = useIdeas(
+    useNorm(today),
+    meals && drinks && sumDay([...meals, ...drinks]),
+    'kitchen',
+  );
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   return (
     <KitchenView
@@ -121,6 +133,7 @@ export function KitchenScreen() {
         )
       }
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
+      ideas={ideas}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
         ?.filter((m) => m.items.length)
@@ -172,6 +185,7 @@ export function KitchenView({
   meals = [],
   ready,
   fridge,
+  ideas,
 }: {
   recipes: Recipe[] | undefined;
   /** None: no «Recipes / Fridge» segment. */
@@ -182,6 +196,11 @@ export function KitchenView({
   ai?: boolean;
   /** Recent meals for «From a meal», newest first. */
   meals?: Meal[];
+  /** «Ideas from what I have» on the fridge tab and its sheet (useIdeas); none: no AI. */
+  ideas?: {
+    card?: { onOpen: () => void; offline: boolean };
+    sheet?: (onCanCook: () => void) => ReactNode;
+  };
 }) {
   const { t } = useT();
   const toast = useToast();
@@ -272,6 +291,7 @@ export function KitchenView({
               onPhoto={ai ? pickPhoto : undefined}
               onOpen={(item) => setEdit({ item })}
               onDelete={(item) => void fridge.onDelete(item.id)}
+              ideas={ideas?.card}
             />
           )
         ) : (
@@ -517,6 +537,11 @@ export function KitchenView({
         onClose={() => setPick(false)}
         onPick={(m) => navigate(NEW_RECIPE_PATH, { state: recipeFromMeal(m) })}
       />
+      {ideas?.sheet?.(() => {
+        changeTab('recipes');
+        setFilter('can');
+        remember({ kitchenFilter: 'can' });
+      })}
     </div>
   );
 }

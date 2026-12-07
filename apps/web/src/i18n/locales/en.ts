@@ -2319,6 +2319,7 @@ export const en = {
     at_home: 'At home',
     missing: 'not at home',
     log_serving: 'Log a serving',
+    can_cook: 'Your recipes: everything at home · {n}',
   },
   today: {
     ideas: 'What to eat?',
@@ -3484,6 +3485,7 @@ export const en = {
   },
   fridge: {
     add: 'Add an item',
+    invent: 'Ideas from what I have',
     at_home: 'At home · {n}',
     out: 'Ran out · reminder to buy',
     more: { one: '{count} more item', other: '{count} more items' },

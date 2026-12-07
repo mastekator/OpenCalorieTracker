@@ -89,6 +89,12 @@
   display: none;
 }
 
+.fridge__ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 @media (min-width: 1024px) {
   .fridge__touch {
     display: none;

@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { Camera, Ellipsis, Refrigerator, Trash2, WifiOff } from 'lucide-react';
+import { useId, useState } from 'react';
+import {
+  Camera,
+  Ellipsis,
+  Refrigerator,
+  Sparkles,
+  Trash2,
+  WifiOff,
+} from 'lucide-react';
 import type { FridgeItem } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -22,6 +29,8 @@ type Props = {
   onPhoto?: () => void;
   onOpen: (item: FridgeItem) => void;
   onDelete: (item: FridgeItem) => void;
+  /** «Ideas from what I have» → the ideas sheet; none: no AI, no button (OCT-791 B, D). */
+  ideas?: { onOpen: () => void; offline: boolean };
 };
 
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
@@ -32,8 +41,10 @@ export function FridgeList({
   onPhoto,
   onOpen,
   onDelete,
+  ideas,
 }: Props) {
   const { t } = useT();
+  const whyId = useId();
   const [all, setAll] = useState(false);
   const [menu, setMenu] = useState<FridgeItem | null>(null);
   const home = items.filter((i) => i.qty > 0);
@@ -84,6 +95,24 @@ export function FridgeList({
   return (
     <>
       {offline}
+      {ideas && (
+        <div className="fridge__ideas">
+          <Button
+            variant="tonal"
+            disabled={ideas.offline}
+            aria-describedby={ideas.offline ? whyId : undefined}
+            onClick={ideas.onOpen}
+          >
+            <Sparkles aria-hidden="true" />
+            {t('fridge.invent')}
+          </Button>
+          {ideas.offline && (
+            <p id={whyId} className="fridge__note">
+              {t('today.ideas_offline')}
+            </p>
+          )}
+        </div>
+      )}
       <div className="fridge">
         {!!home.length && (
           <List title={t('fridge.at_home', { n: home.length })}>
