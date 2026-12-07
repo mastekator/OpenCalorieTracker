@@ -1,0 +1,53 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { FORM, LEFT, own } from './fixtures';
+import { IdeasSheet } from './IdeasSheet';
+import { useAiIdeas } from './useAiIdeas';
+
+vi.mock('../../demo/flag', () => ({ DEMO: true }));
+
+beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('«What to eat?» in the demo (OCT-882)', () => {
+  it('sends no AI request: «Not in the demo» would pop over the sheet', () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderHook(() => useAiIdeas(true, FORM, LEFT, []));
+    expect(result.current.ai).toEqual({ state: 'demo' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('the AI block is a quiet row with «Get your own»; own dishes stay', async () => {
+    render(
+      <I18nProvider>
+        <IdeasSheet
+          open
+          onClose={() => {}}
+          remaining={LEFT}
+          own={own()}
+          form={FORM}
+          onForm={() => {}}
+          onLog={() => {}}
+          onLogIdea={() => {}}
+          onRecipe={() => {}}
+          ai={{ state: 'demo' }}
+          stale={false}
+          onRetry={() => {}}
+          onAddFood={() => {}}
+          onMore={() => {}}
+          onUpdate={() => {}}
+        />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText('AI ideas — in your own copy')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Get your own' }).getAttribute('href'),
+    ).toMatch(/\.\.\/#install$/);
+    expect(screen.getByText('Your recipe')).toBeTruthy();
+  });
+});
