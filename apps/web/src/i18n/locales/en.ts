@@ -3492,6 +3492,16 @@ export const en = {
     swipe_note:
       'Swipe left to delete. The fridge doesn’t affect your diary or target.',
     no_effect: 'The fridge doesn’t affect your diary or target.',
+    history: {
+      row: 'Cooking, last 7 days',
+      title: 'Cooking, last 7 days',
+      sub: '× {n} · {when} · {items}',
+      items: { one: '{count} item', other: '{count} items' },
+      undone: 'Undone',
+      empty: 'Nothing used up in the last 7 days',
+      error: 'Couldn’t load the cooking history',
+      note: 'Undo returns the exact amounts to the fridge. The cooked dish and diary entries don’t change. Older than 7 days can’t be undone. If you skipped using up — adjust the fridge amounts by hand.',
+    },
     offline: 'Offline · editing when you’re back online',
     empty: {
       title: 'Your fridge is empty',
