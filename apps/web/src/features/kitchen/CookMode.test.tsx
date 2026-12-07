@@ -12,7 +12,7 @@ import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { CookMode, useWakeLock, withCookedG } from './CookMode';
 import { FinishSheet } from './FinishSheet';
-import { PILAF } from './fixtures';
+import { FRIDGE, PILAF } from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
 afterEach(() => {
@@ -149,6 +149,24 @@ describe('CookMode «Done!»', () => {
     });
     return { ...spies, field };
   };
+
+  it('passes the fridge: «Use up ingredients» goes out through onCook', async () => {
+    const onCook = vi.fn(async () => ({
+      id: 1,
+      recipeId: PILAF.id,
+      name: PILAF.name,
+      times: 1,
+      cookedAt: '2026-12-07T08:00:00.000Z',
+      undoneAt: null,
+      writeoffs: 2,
+    }));
+    await done({ fridge: FRIDGE, onCook, onUndoCook: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: /Use up ingredients/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use up 2 items' }),
+    );
+    await waitFor(() => expect(onCook).toHaveBeenCalledOnce());
+  });
 
   it('saves a refined cooked weight; Just close exits', async () => {
     const { field, onSaveWeight, onExit } = await done();

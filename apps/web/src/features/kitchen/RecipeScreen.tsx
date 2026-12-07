@@ -24,11 +24,14 @@ import {
 } from '@oct/shared';
 import {
   deleteRecipe,
+  cook,
   saveReadyDish,
+  undoCook,
   saveRecipe,
   useAiStatus,
   useDb,
   useDrinkEntries,
+  useFridge,
   useReadyDishes,
   useRecipe,
   useSettings,
@@ -82,6 +85,7 @@ export function RecipeScreen({ id }: { id: string }) {
   const settings = useSettings();
   const entries = useDrinkEntries(addDays(today, -29), today);
   const ready = useReadyDishes(Number(id));
+  const fridge = useFridge();
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
   const key = `recipe:${recipe.id}`;
@@ -138,6 +142,9 @@ export function RecipeScreen({ id }: { id: string }) {
       }}
       onKeep={(cookedG) => saveReadyDish(db, { recipeId: recipe.id, cookedG })}
       onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
+      fridge={fridge}
+      onCook={(input) => cook(db, input)}
+      onUndoCook={(cookId) => undoCook(db, cookId)}
       onDelete={async () => {
         try {
           await deleteRecipe(db, recipe.id);
@@ -183,6 +190,9 @@ type Props = {
   onSaveWeight?: (cookedG: number) => Promise<void>;
   onKeep?: ComponentProps<typeof FinishSheet>['onKeep'];
   onDiscard?: ComponentProps<typeof FinishSheet>['onDiscard'];
+  fridge?: ComponentProps<typeof FinishSheet>['fridge'];
+  onCook?: ComponentProps<typeof FinishSheet>['onCook'];
+  onUndoCook?: ComponentProps<typeof FinishSheet>['onUndoCook'];
 };
 
 /** The recipe card (OCT-160 2.1, 2.2, 2.7); desktop: three columns (§10). */
@@ -204,6 +214,9 @@ export function RecipeView({
   onSaveWeight,
   onKeep,
   onDiscard,
+  fridge,
+  onCook,
+  onUndoCook,
 }: Props) {
   const { t, num } = useT();
   const isDrink = !!recipe.isDrink;
@@ -621,6 +634,9 @@ export function RecipeView({
           }}
           onKeep={onKeep}
           onDiscard={onDiscard}
+          fridge={fridge}
+          onCook={onCook}
+          onUndoCook={onUndoCook}
         />
       )}
       {portion !== false && (

@@ -260,6 +260,15 @@ export const FRIDGE: FridgeItem[] = [
   fridgeItem(11, 'Sour cream', 0, 'g', 206),
 ];
 
+/** Use up for the pilaf (OCT-791 I): rice is enough, carrots short, onions in pieces, pork under another name. */
+export const FRIDGE_PILAF: FridgeItem[] = [
+  fridgeItem(1, 'Long-grain rice', 1000, 'g', 344),
+  fridgeItem(2, 'Carrots', 300, 'g', 35),
+  fridgeItem(3, 'Onion', 6, 'pcs', 41),
+  fridgeItem(4, 'Pork neck', 800, 'g', 260),
+  fridgeItem(5, 'Tomatoes', 500, 'g', 20),
+];
+
 /** «Can cook» (OCT-791 N): the pilaf is all at home, the salads lack only feta. */
 export const FRIDGE_COOK: FridgeItem[] = [
   ...FRIDGE,

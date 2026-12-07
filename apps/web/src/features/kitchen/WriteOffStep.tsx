@@ -1,0 +1,268 @@
+import { Check, Minus, Plus, Refrigerator } from 'lucide-react';
+import {
+  nameKey,
+  round1,
+  toItemQty,
+  writeOffPlan,
+  type CookInput,
+  type FridgeItem,
+  type Recipe,
+} from '@oct/shared';
+import { useT } from '../../i18n';
+import { List, ListRow } from '../../ui/List/List';
+import { useQtyText } from './FridgeList';
+import '../../ui/WeightStepper/WeightStepper.css';
+import './WriteOffStep.css';
+
+/** The user's choice for an ingredient: another fridge item, or null for «Don't use up». */
+export type Picks = ReadonlyMap<number, FridgeItem | null>;
+
+/**
+ * `writeOffPlan` with the user's picks on top, and the `writeoffs` it sends (ADR-0055 §3):
+ * rows with an item and a known amount; a changed item goes with its `ingredientIndex`.
+ */
+export function planWithPicks(
+  recipe: Pick<Recipe, 'ingredients'>,
+  times: number,
+  fridge: readonly FridgeItem[],
+  picks: Picks,
+) {
+  const rows = writeOffPlan(recipe, times, fridge).rows.map((r) => {
+    if (!picks.has(r.index)) return { ...r, picked: false };
+    const item = picks.get(r.index)!;
+    const qty =
+      item && toItemQty(recipe.ingredients[r.index]!.grams * times, item);
+    return {
+      index: r.index,
+      item,
+      by: null,
+      qty,
+      less: !!item && qty !== null && qty > item.qty + 1e-9,
+      unmatched: !item,
+      picked: true,
+    };
+  });
+  const writeoffs: CookInput['writeoffs'] = rows.flatMap((r) =>
+    r.item && r.qty !== null
+      ? [
+          {
+            fridgeItemId: r.item.id,
+            qty: round1(r.qty),
+            ...(r.picked && { ingredientIndex: r.index }),
+          },
+        ]
+      : [],
+  );
+  return { rows, writeoffs };
+}
+
+export type WriteOffRows = ReturnType<typeof planWithPicks>['rows'];
+
+type Props = {
+  recipe: Recipe;
+  times: number;
+  onTimes: (times: number) => void;
+  rows: WriteOffRows;
+  /** A tap on a row: change its item. */
+  onRow: (index: number) => void;
+};
+
+/** «Use up ingredients», the second step of «Done!» (OCT-791 I): × recipe, then a row per ingredient. */
+export function WriteOffStep({ recipe, times, onTimes, rows, onRow }: Props) {
+  const { t, locale } = useT();
+  // × ½ and pieces need a decimal.
+  const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+    .format;
+  const qtyText = useQtyText();
+  const unitText = (u: FridgeItem['unit']) => t(`fridge.unit.${u}`);
+  const stepButton = (dir: 1 | -1) => (
+    <button
+      type="button"
+      className="stepper__button"
+      aria-label={t(dir < 0 ? 'fridge.writeoff.less' : 'fridge.writeoff.more')}
+      disabled={dir < 0 ? times <= 0.5 : times >= 20}
+      onClick={() => onTimes(times + dir / 2)}
+    >
+      {dir < 0 ? <Minus aria-hidden="true" /> : <Plus aria-hidden="true" />}
+    </button>
+  );
+  return (
+    <>
+      <List>
+        <ListRow
+          description={
+            recipe.servings
+              ? t('fridge.writeoff.servings', {
+                  count: recipe.servings * times,
+                  n: num(recipe.servings * times),
+                })
+              : undefined
+          }
+          value={
+            <span className="writeoff__stepper">
+              {stepButton(-1)}
+              {stepButton(1)}
+            </span>
+          }
+        >
+          {t('fridge.writeoff.cooked', { n: num(times) })}
+        </ListRow>
+      </List>
+      <List footer={t('fridge.writeoff.foot')}>
+        {rows.map((r) => {
+          const ing = recipe.ingredients[r.index]!;
+          const u = unitText(ing.unit === 'ml' ? 'ml' : 'g');
+          const skip = !r.item || r.qty === null;
+          return (
+            <ListRow
+              key={r.index}
+              onClick={() => onRow(r.index)}
+              chevron={false}
+              description={
+                <>
+                  {r.item ? (
+                    <span className="writeoff__match">
+                      <Refrigerator aria-hidden="true" />
+                      {t('fridge.writeoff.have', {
+                        name: r.item.name,
+                        q: qtyText(r.item),
+                      })}
+                      {r.by === 'db' && ` · ${t('fridge.writeoff.by_db')}`}
+                    </span>
+                  ) : (
+                    <span className="writeoff__match">
+                      {t('fridge.writeoff.not_found')}
+                      {' · '}
+                      <span className="writeoff__choose">
+                        {t('fridge.writeoff.choose')}
+                      </span>
+                    </span>
+                  )}
+                  {r.item?.unit === 'pcs' &&
+                    (r.item.pieceG ? (
+                      <span className="writeoff__match">
+                        {t('fridge.writeoff.piece', { g: num(r.item.pieceG) })}
+                      </span>
+                    ) : (
+                      <span className="writeoff__match">
+                        {t('fridge.writeoff.no_piece')}
+                        {' · '}
+                        <span className="writeoff__choose">
+                          {t('fridge.writeoff.choose')}
+                        </span>
+                      </span>
+                    ))}
+                  {r.less && r.item && (
+                    <span className="writeoff__match writeoff__match--warn">
+                      {t('fridge.writeoff.was_less', {
+                        u: unitText(r.item.unit),
+                      })}
+                    </span>
+                  )}
+                </>
+              }
+              value={
+                skip ? (
+                  <span className="writeoff__skip">
+                    {t('fridge.writeoff.skip')}
+                  </span>
+                ) : (
+                  `${num(round1(r.qty!))}\u00a0${unitText(r.item!.unit)}`
+                )
+              }
+            >
+              {`${ing.name} · ${num(round1(ing.grams * times))}\u00a0${u}`}
+            </ListRow>
+          );
+        })}
+      </List>
+    </>
+  );
+}
+
+/**
+ * «Match» (OCT-791 J): similar items first (same food or a shared word), then all the rest at home,
+ * «Don't use up» last.
+ */
+export function MatchStep({
+  recipe,
+  times,
+  fridge,
+  index,
+  current,
+  onPick,
+}: {
+  recipe: Recipe;
+  times: number;
+  fridge: readonly FridgeItem[];
+  index: number;
+  current: FridgeItem | null;
+  onPick: (item: FridgeItem | null) => void;
+}) {
+  const { t, num } = useT();
+  const qtyText = useQtyText();
+  const ing = recipe.ingredients[index]!;
+  const words = nameKey(ing.name)
+    .split(' ')
+    .filter((w) => w.length >= 3);
+  const live = fridge.filter((i) => i.deletedAt === null && i.qty > 0);
+  const similar = live.filter(
+    (i) =>
+      i.id === current?.id ||
+      (ing.foodId != null && i.foodId === ing.foodId) ||
+      words.some((w) => nameKey(i.name).includes(w)),
+  );
+  const rest = live.filter((i) => !similar.includes(i));
+  const row = (i: FridgeItem) => (
+    <ListRow
+      key={i.id}
+      icon={<Refrigerator aria-hidden="true" />}
+      description={t('fridge.writeoff.have_short', { q: qtyText(i) })}
+      value={
+        i.id === current?.id ? (
+          <Check aria-label={t('fridge.writeoff.match.current')} />
+        ) : undefined
+      }
+      chevron={false}
+      onClick={() => onPick(i)}
+    >
+      {i.name}
+    </ListRow>
+  );
+  return (
+    <>
+      <p className="writeoff__intro">
+        {t('fridge.writeoff.match.in_recipe', {
+          name: ing.name,
+          q: `${num(round1(ing.grams * times))}\u00a0${t(`fridge.unit.${ing.unit === 'ml' ? 'ml' : 'g'}`)}`,
+        })}
+      </p>
+      {similar.length > 0 && (
+        <List title={t('fridge.writeoff.match.similar')}>
+          {similar.map(row)}
+        </List>
+      )}
+      {rest.length > 0 && (
+        <List title={t('fridge.writeoff.match.all')}>{rest.map(row)}</List>
+      )}
+      <List
+        footer={
+          current
+            ? t('fridge.writeoff.match.remember', {
+                a: ing.name,
+                b: current.name,
+              })
+            : undefined
+        }
+      >
+        <ListRow
+          icon={<Minus aria-hidden="true" />}
+          chevron={false}
+          onClick={() => onPick(null)}
+        >
+          {t('fridge.writeoff.match.skip')}
+        </ListRow>
+      </List>
+    </>
+  );
+}

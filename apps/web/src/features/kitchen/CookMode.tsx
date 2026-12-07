@@ -9,9 +9,12 @@ import { ChevronLeft, ChevronRight, ListOrdered, Sun, X } from 'lucide-react';
 import { Redirect, useLocation } from 'wouter';
 import { recipeInputSchema, type Recipe, type Units } from '@oct/shared';
 import {
+  cook,
   saveReadyDish,
+  undoCook,
   saveRecipe,
   useDb,
+  useFridge,
   useReadyDishes,
   useRecipe,
 } from '../../data/DataContext';
@@ -104,6 +107,7 @@ export function CookScreen({ id }: { id: string }) {
   const { t } = useT();
   const toast = useToast();
   const ready = useReadyDishes(Number(id));
+  const fridge = useFridge();
   // The kept dish the serving comes from, or true for a plain serving.
   const [portion, setPortion] = useState<number | boolean>(false);
   const card = `/kitchen/${id}`;
@@ -127,6 +131,9 @@ export function CookScreen({ id }: { id: string }) {
         }
         onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
         ready={ready}
+        fridge={fridge}
+        onCook={(input) => cook(db, input)}
+        onUndoCook={(cookId) => undoCook(db, cookId)}
       />
       {portion && (
         // Over «Done!»: logged, the cooking is over — back to the card.
@@ -195,7 +202,13 @@ type Props = {
   onSaveWeight: (cookedG: number) => Promise<void>;
 } & Pick<
   ComponentProps<typeof FinishSheet>,
-  'onLog' | 'onKeep' | 'onDiscard' | 'ready'
+  | 'onLog'
+  | 'onKeep'
+  | 'onDiscard'
+  | 'ready'
+  | 'fridge'
+  | 'onCook'
+  | 'onUndoCook'
 >;
 
 /** Full screen, one step at a time (OCT-160 4.1, 4.2); desktop: the whole main area, ← / → page. */
@@ -210,6 +223,9 @@ export function CookMode({
   onKeep,
   onDiscard,
   ready,
+  fridge,
+  onCook,
+  onUndoCook,
 }: Props) {
   const { t } = useT();
   const [i, setI] = useState(0);
@@ -378,6 +394,9 @@ export function CookMode({
         onKeep={onKeep}
         onDiscard={onDiscard}
         ready={ready}
+        fridge={fridge}
+        onCook={onCook}
+        onUndoCook={onUndoCook}
       />
     </div>
   );

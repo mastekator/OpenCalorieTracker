@@ -10,7 +10,14 @@ import {
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
+import {
+  CHEESECAKE,
+  FRIDGE,
+  PILAF,
+  PILAF_READY,
+  SALAD,
+  SHAKE,
+} from './fixtures';
 import { RecipeView } from './RecipeScreen';
 
 afterEach(cleanup);
@@ -263,6 +270,19 @@ describe('RecipeView', () => {
     expect(document.querySelector('.recipe__head')!.textContent).toContain(
       'Left ≈\u00a02 servings · 700\u00a0ml',
     );
+  });
+
+  it('«Cooked» gets the fridge: the «Use up ingredients» row', async () => {
+    const { result } = view({
+      onSaveWeight: async () => {},
+      fridge: FRIDGE,
+      onCook: vi.fn(),
+    });
+    await result;
+    fireEvent.click(screen.getByRole('button', { name: 'Cooked' }));
+    expect(
+      await screen.findByText('2 of 6 at home · check and use up'),
+    ).toBeTruthy();
   });
 
   it('no leftovers: no «Left ≈» row', async () => {
