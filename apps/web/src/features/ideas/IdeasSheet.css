@@ -42,3 +42,53 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+.ideas__filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Desktop wide dialog (OCT-783 §5): filters and the wish in one row, own dishes in two columns,
+   AI ideas in three, so the first row of ideas fits at 1280×800. */
+@media (min-width: 1024px) {
+  .ideas {
+    gap: var(--space-3);
+  }
+
+  .ideas__filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .ideas__filters > * {
+    flex: none;
+  }
+
+  /* Equal-width options clip «Snack» when the segment sizes to its content. */
+  .ideas__filters .segment__option {
+    flex-basis: auto;
+  }
+
+  .ideas__filters > :last-child {
+    flex: 1 1 calc(var(--space-6) * 8);
+  }
+
+  .ideas .list__rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Rows sit side by side: the inset separator would cut the second column's top. */
+  .ideas .list__item + .list__item::before,
+  .ideas .list__item + .list__item .list-row::before {
+    display: none;
+  }
+
+  .ideas__ai {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
