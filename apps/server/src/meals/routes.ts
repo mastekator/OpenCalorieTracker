@@ -265,14 +265,29 @@ export function mealStore({
     return { meal: readMeal(db, result.id), created: result.created };
   };
 
-  return { findMeal, insertItems, touchRecipes, photoTerms, createMeal };
+  return {
+    findMeal,
+    insertItems,
+    touchRecipes,
+    photoTerms,
+    createMeal,
+    currentAi,
+    photoAi,
+  };
 }
 
 /** Create, read, edit and delete one's own meals (ADR-0009 "API", ADR-0010 for deletion). */
 export function mealRoutes(deps: AppDeps) {
   const { config, db } = deps;
-  const { findMeal, insertItems, touchRecipes, photoTerms, createMeal } =
-    mealStore(deps);
+  const {
+    findMeal,
+    insertItems,
+    touchRecipes,
+    photoTerms,
+    createMeal,
+    currentAi,
+    photoAi,
+  } = mealStore(deps);
 
   return new Hono<AuthEnv>()
     .post(
@@ -371,12 +386,13 @@ export function mealRoutes(deps: AppDeps) {
             meal.id,
           );
           if (patch.items) {
-            // An edit keeps the model that recognized the photo, even if the server's AI changed
-            // since; a recalculation (items with the offer cleared) is the current model's (AC-10.10).
+            // A recalculation (items with the offer cleared) is the current model's; an edit keeps the
+            // model that last answered for the photo (a refine may have changed it), else the old AI items' (AC-10.10).
             const recognizedBy =
               patch.recalcOffer === false
-                ? undefined
-                : (db
+                ? currentAi(userId)
+                : (photoAi(meal.id) ??
+                  (db
                     .prepare(
                       `SELECT i.ai_provider AS provider, i.ai_model AS model, m.ai_source AS source
                  FROM meal_items i JOIN meals m ON m.id = i.meal_id
@@ -388,7 +404,7 @@ export function mealRoutes(deps: AppDeps) {
                         model: string | null;
                         source: string | null;
                       }
-                    | undefined);
+                    | undefined));
             db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
             insertItems(userId, meal.id, patch.items, recognizedBy);
           }
