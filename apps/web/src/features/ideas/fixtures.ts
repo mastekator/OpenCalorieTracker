@@ -8,7 +8,13 @@ export const LEFT: IdeaRemaining = {
   fatG: 12,
   carbsG: 60,
 };
-export const FORM: IdeasForm = { mealType: 'dinner', chips: [], wish: '' };
+export const FORM: IdeasForm = {
+  mealType: 'dinner',
+  chips: [],
+  wish: '',
+  fridge: false,
+  rest: true,
+};
 
 const OWN: OwnDish[] = [
   {
@@ -93,3 +99,17 @@ export const IDEAS: MealIdea[] = [
     ],
   },
 ];
+
+/** A fridge idea (ADR-0055 §5): 2 servings, grams for both, totals per one; the lemon is not at home. */
+export const FRIDGE_IDEA: MealIdea = {
+  name: 'Chicken and buckwheat with lemon',
+  servings: 2,
+  topProtein: false,
+  totals: { kcal: 377, proteinG: 39, fatG: 6, carbsG: 41 },
+  ingredients: [
+    { ...ing('Chicken breast', 300, [120, 22.5, 2.6, 0]), fridgeItemId: 4 },
+    { ...ing('Buckwheat', 120, [343, 13.3, 3.4, 71.5]), fridgeItemId: 9 },
+    { ...ing('Lemon', 50, [29, 1.1, 0.3, 9.3]), missing: true },
+  ],
+  steps: ['Boil the buckwheat.', 'Bake the chicken with lemon for 25 minutes.'],
+};

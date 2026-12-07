@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { FORM, IDEAS, LEFT, own } from './fixtures';
+import { FORM, FRIDGE_IDEA, IDEAS, LEFT, own } from './fixtures';
 import { IdeasSheet } from './IdeasSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -126,6 +126,70 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     );
     expect(screen.queryByText('Most protein')).toBeNull();
     expect(screen.queryByText(/P\u00a0/)).toBeNull();
+  });
+
+  it('fridge chip: none without a fridge, off with a hint when empty; on asks with the budget kept, «Fit today’s budget» only then', async () => {
+    show();
+    await screen.findByText(/^Left 540/);
+    expect(screen.queryByRole('checkbox', { name: /From fridge/ })).toBeNull();
+    cleanup();
+
+    show({ fridge: 0 });
+    const off = await screen.findByRole('checkbox', {
+      name: 'From fridge · 0',
+    });
+    expect((off as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText('From fridge — add items in the Kitchen'),
+    ).toBeTruthy();
+    cleanup();
+
+    const onForm = vi.fn();
+    show({ fridge: 9, onForm });
+    expect(
+      screen.queryByRole('checkbox', { name: 'Fit today’s budget' }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'From fridge · 9' }),
+    );
+    expect(onForm.mock.calls[0]![0]).toMatchObject({
+      fridge: true,
+      rest: true,
+      chips: [],
+    });
+    cleanup();
+
+    show({ fridge: 9, onForm, form: { ...FORM, fridge: true } });
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Fit today’s budget' }),
+    );
+    expect(onForm.mock.calls[1]![0]).toMatchObject({
+      fridge: true,
+      rest: false,
+    });
+  });
+
+  it('fridge idea: per serving, servings in total, fridge icon, «not at home», «Log a serving», the lock line', async () => {
+    const onLogIdea = vi.fn();
+    show({
+      form: { ...FORM, fridge: true },
+      ai: { state: 'ok', ideas: [FRIDGE_IDEA] },
+      onLogIdea,
+    });
+    expect((await screen.findByText(/^2 servings · 754/)).textContent).toBe(
+      '2 servings · 754\u00a0kcal in total',
+    );
+    expect(screen.getAllByRole('img', { name: 'At home' })).toHaveLength(2);
+    expect(screen.getByText('not at home')).toBeTruthy();
+    expect(screen.getByText(/^The provider gets the names/)).toBeTruthy();
+    expect(
+      screen.getByText('AI ideas · one meal, from your foods'),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Log: ${FRIDGE_IDEA.name}` }),
+    );
+    expect(screen.getByText('Log a serving')).toBeTruthy();
+    expect(onLogIdea).toHaveBeenCalledWith(FRIDGE_IDEA);
   });
 
   it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {

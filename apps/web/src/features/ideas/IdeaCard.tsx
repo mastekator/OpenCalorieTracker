@@ -1,6 +1,6 @@
 import type { IdeaRemaining, MealIdea } from '@oct/shared';
 import type { ReactNode } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Refrigerator } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import { Button } from '../../ui/Button/Button';
@@ -78,6 +78,14 @@ export function IdeaCard({
         {!kcalOnly &&
           ` · ${MACROS.map(([k, key]) => t(`ideas.${k}`, { n: r(idea.totals[key]) })).join(' · ')}\u00a0${t('ideas.g')}`}
       </p>
+      {idea.servings > 1 && (
+        <p className="idea__left">
+          {t('ideas.servings', {
+            count: idea.servings,
+            kcal: r(idea.totals.kcal * idea.servings),
+          })}
+        </p>
+      )}
       {idea.left && (
         <p className="idea__left">
           <LeftAfter left={idea.left} kcalOnly={kcalOnly} />
@@ -86,7 +94,11 @@ export function IdeaCard({
       <ul className="idea__ings">
         {idea.ingredients.map((i, n) => (
           <li key={n} className="idea__ing">
+            {i.fridgeItemId && (
+              <Refrigerator aria-label={t('ideas.at_home')} role="img" />
+            )}
             {i.name} {t('ideas.grams', { n: r(i.grams) })}
+            {i.missing && <Badge tone="warn">{t('ideas.missing')}</Badge>}
           </li>
         ))}
       </ul>
@@ -98,7 +110,7 @@ export function IdeaCard({
           aria-label={t('ideas.log_label', { name: idea.name })}
           onClick={onLog}
         >
-          {t('ideas.log')}
+          {t(idea.servings > 1 ? 'ideas.log_serving' : 'ideas.log')}
         </Button>
         <Button
           variant="plain"

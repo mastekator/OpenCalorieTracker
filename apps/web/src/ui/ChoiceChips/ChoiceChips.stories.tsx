@@ -5,7 +5,14 @@ import { useT } from '../../i18n';
 import { ChoiceChips } from './ChoiceChips';
 
 // The two groups of the diet block (OCT-150 P.2); `disabled` stands for the offline fieldset (P.7).
-function Demo({ disabled = false }: { disabled?: boolean }) {
+function Demo({
+  disabled = false,
+  optionOff = false,
+}: {
+  disabled?: boolean;
+  /** One chip off on its own (the empty fridge, OCT-791 P4). */
+  optionOff?: boolean;
+}) {
   const { t } = useT();
   const [type, setType] = useState<(typeof DIET_TYPES)[number]>('vegetarian');
   const [avoid, setAvoid] = useState<(typeof DIET_AVOIDS)[number][]>([
@@ -27,9 +34,10 @@ function Demo({ disabled = false }: { disabled?: boolean }) {
       <ChoiceChips
         multiple
         labelledBy="extra"
-        options={DIET_AVOIDS.map((v) => ({
+        options={DIET_AVOIDS.map((v, i) => ({
           value: v,
           label: t(`profile.diet.avoids.${v}`),
+          disabled: optionOff && i === DIET_AVOIDS.length - 1,
         }))}
         value={avoid}
         onChange={setAvoid}
@@ -57,3 +65,8 @@ export const FocusVisible: Story = {
   parameters: { pseudo: { focusVisible: true } },
 };
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
+export const OptionOff: Story = { args: { optionOff: true } };
+export const OptionOffDark: Story = {
+  args: { optionOff: true },
+  globals: { theme: 'dark' },
+};

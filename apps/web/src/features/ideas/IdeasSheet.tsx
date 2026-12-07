@@ -9,7 +9,7 @@ import {
   type MealType,
   type Ranked,
 } from '@oct/shared';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
@@ -29,14 +29,26 @@ import type { AiIdeas } from './useAiIdeas';
 import './IdeasSheet.css';
 
 export type IdeaChip = MealIdeasRequest['chips'][number];
-/** What the user asks for; kept by the caller, so «Back» from a draft brings it back. */
-export type IdeasForm = { mealType: MealType; chips: IdeaChip[]; wish: string };
+/**
+ * What the user asks for; kept by the caller, so «Back» from a draft brings it back.
+ * `fridge`: from what is at home (ADR-0055 §5); `rest`: fit what is left today, only off with `fridge`.
+ */
+export type IdeasForm = {
+  mealType: MealType;
+  chips: IdeaChip[];
+  wish: string;
+  fridge: boolean;
+  rest: boolean;
+};
+type Chip = IdeaChip | 'rest' | 'fridge';
 
 type Props = {
   open: boolean;
   onClose: () => void;
   /** What is left today, clamped at 0; no macros: the norm is kcal only (E-3). */
   remaining: IdeaRemaining;
+  /** Items at home for «From fridge · N»; 0 disables it; undefined: no fridge, no chip (OCT-791 P3–P4). */
+  fridge?: number;
   /** «From your dishes», ranked; empty: no block. */
   own: readonly Ranked<OwnDish>[];
   form: IdeasForm;
@@ -61,6 +73,7 @@ export function IdeasSheet({
   open,
   onClose,
   remaining,
+  fridge,
   own,
   form,
   onForm,
@@ -144,6 +157,17 @@ export function IdeasSheet({
         );
     }
   };
+  const lock = form.fridge && (
+    <p className="ideas__hint ideas__lock">
+      <Lock aria-hidden="true" />
+      {t('ideas.lock')}
+    </p>
+  );
+  const chips: Chip[] = [
+    ...form.chips,
+    ...(form.fridge && form.rest ? (['rest'] as const) : []),
+    ...(form.fridge ? (['fridge'] as const) : []),
+  ];
   const footer =
     ai.state !== 'ok' ? undefined : stale ? (
       <Button onClick={onUpdate}>{t('ideas.update')}</Button>
@@ -200,12 +224,42 @@ export function IdeasSheet({
             multiple
             labelledBy={chipsId}
             options={[
+              // OCT-791 P–P3: the fridge first, then the budget, then the dish filters.
+              ...(fridge === undefined
+                ? []
+                : [
+                    {
+                      value: 'fridge' as const,
+                      label: t('ideas.chip_fridge', { n: num(fridge) }),
+                      disabled: !fridge && !form.fridge,
+                    },
+                  ]),
+              // Without the fridge, what is left today is the only input: no chip to turn it off.
+              ...(form.fridge
+                ? [{ value: 'rest' as const, label: t('ideas.chip_rest') }]
+                : []),
               { value: 'noCook', label: t('ideas.no_cook') },
               { value: 'quick', label: t('ideas.quick') },
             ]}
-            value={form.chips}
-            onChange={(chips) => onForm({ ...form, chips })}
+            value={chips}
+            onChange={(next: Chip[]) =>
+              onForm({
+                ...form,
+                chips: next.filter(
+                  (c): c is IdeaChip => c !== 'rest' && c !== 'fridge',
+                ),
+                fridge: next.includes('fridge'),
+                // Turning the fridge on keeps the budget; with it off, the budget is back on.
+                rest:
+                  !next.includes('fridge') ||
+                  !form.fridge ||
+                  next.includes('rest'),
+              })
+            }
           />
+          {fridge === 0 && (
+            <p className="ideas__hint">{t('ideas.fridge_empty')}</p>
+          )}
           <Field
             label={t('ideas.wish')}
             hideLabel
@@ -274,8 +328,17 @@ export function IdeasSheet({
         {ai.state !== 'idle' && (
           <section className="ideas__block" aria-label={t('ideas.ai')}>
             <p className="list__title">
-              {t(ai.state === 'ok' ? 'ideas.ai_taste' : 'ideas.ai')}
+              {t(
+                ai.state !== 'ok'
+                  ? 'ideas.ai'
+                  : !form.fridge
+                    ? 'ideas.ai_taste'
+                    : form.rest
+                      ? 'ideas.ai_both'
+                      : 'ideas.ai_fridge',
+              )}
             </p>
+            {lock}
             {aiBlock()}
           </section>
         )}
