@@ -7,15 +7,18 @@ import {
 } from '@oct/shared';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import { api, ApiError, isDemoOff } from '../../api/client';
+import { api, ApiError } from '../../api/client';
+import { DEMO } from '../../demo/flag';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useAiConsent } from '../ai/AiConsent';
 import type { IdeasForm } from './IdeasSheet';
 
 /** The AI block of «What to eat?» (ADR-0054 §3, OCT-783 D–F). */
 export type AiIdeas =
-  /** Nothing to show: not asked yet, or the demo (its sheet explains). */
+  /** Nothing to show: not asked yet. */
   | { state: 'idle' }
+  /** The demo has no AI: not asked, the sheet points to an own copy (OCT-882). */
+  | { state: 'demo' }
   | { state: 'busy' }
   | { state: 'ok'; ideas: MealIdea[] }
   /** Fewer than IDEA_MIN_KCAL left: not asked, the server would refuse. */
@@ -75,6 +78,8 @@ export function useAiIdeas(
   const last = useRef<string[]>(kept?.last ?? []);
 
   const run = (f: IdeasForm, exclude: string[]) => {
+    // A demo request would pop «Not in the demo» over the sheet.
+    if (DEMO) return setAi({ state: 'demo' });
     ctrl.current?.abort();
     setSent(f);
     last.current = exclude;
@@ -116,7 +121,6 @@ export function useAiIdeas(
       },
       (err: unknown) => {
         if (c.signal.aborted) return;
-        if (isDemoOff(err)) return setAi({ state: 'idle' });
         const code = err instanceof ApiError ? err.code : 'internal';
         setAi(
           code === 'ai_consent_required'
