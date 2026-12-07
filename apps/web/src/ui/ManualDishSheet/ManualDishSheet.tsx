@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { ChefHat, X, Zap } from 'lucide-react';
 import {
@@ -499,7 +505,8 @@ export function ManualDishSheet({
     latest.current = { ...latest.current, barcode: p.code, name: '' };
     fillFrom({ product: p });
   };
-  useEffect(() => {
+  // Before paint and before any tap: «Add» must never see the sheet without the pick.
+  useLayoutEffect(() => {
     if (pickedFood) pickFood(pickedFood);
     else if (pickedProduct) fillFrom({ product: pickedProduct });
     // Once, on open.
