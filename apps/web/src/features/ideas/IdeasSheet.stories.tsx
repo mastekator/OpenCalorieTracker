@@ -65,6 +65,10 @@ export const Failed: Story = {
 };
 export const FailedDark: Story = { ...Failed, globals: dark };
 export const FailedDesktop: Story = { ...Failed, globals: desktop };
+export const FailedDesktopDark: Story = {
+  ...Failed,
+  globals: { ...dark, ...desktop },
+};
 
 /** The model's answer was unreadable. */
 export const Invalid: Story = {
