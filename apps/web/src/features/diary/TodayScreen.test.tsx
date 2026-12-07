@@ -295,8 +295,12 @@ describe('TodayScreen', () => {
     db.close();
     expect(await screen.findByText('1,800')).toBeTruthy();
     // Only the pull after a profile save (OCT-225), no profile request.
+    // The start-up product download may land in either window, so it is left out.
     expect(
-      fetch.mock.calls.slice(calls).map(([url]) => String(url).split('?')[0]),
+      fetch.mock.calls
+        .slice(calls)
+        .map(([url]) => String(url).split('?')[0])
+        .filter((url) => url !== '/api/products/mine'),
     ).toEqual(['/api/sync']);
   });
 
