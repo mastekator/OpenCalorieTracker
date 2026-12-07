@@ -197,6 +197,21 @@ describe('canCook', () => {
       ['two', ['Flour', 'Butter']],
     ]);
   });
+
+  it('counts two ingredients from one item against what is left (OCT-878)', () => {
+    const over = r('over', [ing('Flour', 200), ing('Flour', 150)]);
+    const fits = r('fits', [ing('Flour', 200), ing('Flour', 100)]);
+    expect(
+      writeOffPlan(over, 1, items).rows.map((x) => [x.qty, x.less]),
+    ).toEqual([
+      [200, false],
+      [150, true],
+    ]);
+    expect(writeOffPlan(fits, 1, items).rows.every((x) => !x.less)).toBe(true);
+    const res = canCook([over, fits], items);
+    expect(res.all.map((x) => x.name)).toEqual(['fits']);
+    expect(res.almost.map((x) => x.recipe.name)).toEqual(['over']);
+  });
 });
 
 describe('photoToFridge', () => {

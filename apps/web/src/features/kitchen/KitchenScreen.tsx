@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useId,
   useRef,
   useState,
@@ -255,10 +256,17 @@ export function KitchenView({
   };
   const [filter, setFilter] = useState(savedFilter);
   const filterId = useId();
-  const home = fridge?.items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [];
+  const items = fridge?.items;
+  const home = useMemo(
+    () => items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [],
+    [items],
+  );
   // «Can cook» only with something at home (ADR-0055 §4); ready dishes canCook skips.
-  const found =
-    recipes?.length && home.length ? canCook(recipes, home) : undefined;
+  // Memoized: the recipe filter re-renders on every keystroke.
+  const found = useMemo(
+    () => (recipes?.length && home.length ? canCook(recipes, home) : undefined),
+    [recipes, home],
+  );
   const canCount = found ? found.all.length + found.almost.length : 0;
   // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
   const cook = canCount ? found : undefined;

@@ -5,7 +5,7 @@ import {
   type IdeaRemaining,
   type Macros,
 } from '@oct/shared';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import {
   useAiStatus,
@@ -72,8 +72,15 @@ export function useIdeas(
   const dishes = useFrequentDishes();
   const recipes = useRecipes();
   // ADR-0055 §5: no chip while nothing was ever put in the fridge; N counts what is left at home.
-  const fridgeRows = useFridge()?.filter((i) => !i.deletedAt);
-  const home = fridgeRows?.filter((i) => i.qty > 0);
+  const stored = useFridge();
+  const fridgeRows = useMemo(
+    () => stored?.filter((i) => !i.deletedAt),
+    [stored],
+  );
+  const home = useMemo(
+    () => fridgeRows?.filter((i) => i.qty > 0),
+    [fridgeRows],
+  );
   const fridge = fridgeRows?.length ? home!.length : undefined;
   const kitchen = from === 'kitchen';
 
@@ -90,6 +97,13 @@ export function useIdeas(
           fatG: pos(left.fatG),
           carbsG: pos(left.carbsG),
         };
+  const cookable = useMemo(
+    () =>
+      kitchen && open && recipes && home?.length
+        ? canCook(recipes, home).all
+        : [],
+    [kitchen, open, recipes, home],
+  );
   const aiOn = !!status && status.recognition !== 'not_configured';
   // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
   // From the Kitchen a missing norm is fine: the fridge alone is the input.
@@ -106,10 +120,6 @@ export function useIdeas(
     forgetIdeas();
     navigate(HOME[from], { replace: true });
   };
-  const cookable =
-    kitchen && open && recipes && home?.length
-      ? canCook(recipes, home).all
-      : [];
   const toDraft = (draft: Row[], idea?: string) => {
     kept = form;
     keep();
