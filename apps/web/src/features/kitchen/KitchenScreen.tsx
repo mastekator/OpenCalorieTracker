@@ -439,9 +439,9 @@ export function KitchenView({
             setPicker(false);
             setEdit({ draft: fromFood(f) });
           }}
-          onProduct={(p) => {
+          onProduct={(p, scanned) => {
             setPicker(false);
-            setEdit({ draft: fromProduct(p) });
+            setEdit({ draft: fromProduct(p, scanned) });
           }}
           onManual={(name) => {
             setPicker(false);

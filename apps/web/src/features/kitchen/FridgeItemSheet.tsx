@@ -273,10 +273,13 @@ export const fromFood = (f: FoodHit): FridgeDraft => ({
   },
 });
 
-/** An item from a product found by its barcode or in Open Food Facts; no kcal: no per 100 g. */
-export const fromProduct = (p: Product): FridgeDraft => ({
+/**
+ * An item from a product found by its barcode, or by name in Open Food Facts: then the source
+ * is the database, the barcode is kept. No kcal: no per 100 g.
+ */
+export const fromProduct = (p: Product, scanned: boolean): FridgeDraft => ({
   name: p.name ?? p.brand ?? '',
-  source: 'barcode',
+  source: scanned ? 'barcode' : 'food',
   barcode: p.code,
   unit: p.per,
   per100:

@@ -83,7 +83,7 @@ const BAR: Product = {
 describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT-837)', () => {
   const open = async () => {
     const onFood = vi.fn<(f: FoodHit) => void>();
-    const onProduct = vi.fn<(p: Product) => void>();
+    const onProduct = vi.fn<(p: Product, scanned: boolean) => void>();
     const lookup = vi.fn<(code: string) => Promise<BarcodeResult>>(
       async () => ({ product: BAR, from: 'off', off: 'found' }),
     );
@@ -124,7 +124,7 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
     fireEvent.click(await screen.findByRole('button', { name: /Apple, raw/ }));
     expect(onFood).toHaveBeenCalledWith(APPLE);
     fireEvent.click(await screen.findByRole('button', { name: /Apple bar/ }));
-    expect(onProduct).toHaveBeenCalledWith(BAR);
+    expect(onProduct).toHaveBeenCalledWith(BAR, false);
   });
 
   it('«Scan a barcode» finds a typed code', async () => {
@@ -133,7 +133,7 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
     const field = await screen.findByRole('textbox');
     fireEvent.change(field, { target: { value: BAR.code } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    await waitFor(() => expect(onProduct).toHaveBeenCalledWith(BAR));
+    await waitFor(() => expect(onProduct).toHaveBeenCalledWith(BAR, true));
     expect(lookup).toHaveBeenCalledWith(BAR.code, expect.anything());
   });
 
@@ -143,7 +143,17 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
     fireEvent.click(
       await screen.findByRole('button', { name: /Look up barcode/ }),
     );
-    await waitFor(() => expect(onProduct).toHaveBeenCalledWith(BAR));
+    await waitFor(() => expect(onProduct).toHaveBeenCalledWith(BAR, true));
     expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Search by name» leads back to the search with the query, focused', async () => {
+    const { box } = await open();
+    fireEvent.change(box, { target: { value: 'apple' } });
+    fireEvent.click(screen.getByText('Scan a barcode'));
+    fireEvent.click(await screen.findByText('Search by name'));
+    const back = await screen.findByRole('searchbox');
+    expect((back as HTMLInputElement).value).toBe('apple');
+    expect(document.activeElement).toBe(back);
   });
 });

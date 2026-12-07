@@ -12,6 +12,7 @@ import {
   Pencil,
   Refrigerator,
   ScanBarcode,
+  Search,
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
@@ -47,8 +48,8 @@ type Props = {
   onFood?: (food: FoodHit) => void;
   /** Set: «Scan a barcode» — a code typed and found, as in the meal sheet. */
   lookup?: (code: string) => Promise<BarcodeResult>;
-  /** A product from Open Food Facts or found by its barcode. */
-  onProduct?: (product: Product) => void;
+  /** A product from Open Food Facts (`scanned` false) or found by its barcode (true). */
+  onProduct?: (product: Product, scanned: boolean) => void;
   units?: Units;
 };
 
@@ -109,8 +110,14 @@ export function IngredientPickerSheet({
             lookup={lookup}
             autoFind={scan.find}
             // Not found: the field says why; «Enter manually» stays in the search.
-            onResult={(r) => r.product && onProduct(r.product)}
+            onResult={(r) => r.product && onProduct(r.product, true)}
           />
+          <List>
+            {/* Back to the search with the same query; its field takes the focus again. */}
+            <ListRow icon={<Search />} onClick={() => setScan(null)}>
+              {t('editor.search_by_name')}
+            </ListRow>
+          </List>
         </div>
       </Sheet>
     );
@@ -191,7 +198,7 @@ export function IngredientPickerSheet({
             onBarcode={lookup && ((code) => setScan({ code, find: true }))}
             onHistory={() => {}}
             onFood={onFood}
-            onProduct={onProduct}
+            onProduct={(p) => onProduct(p, false)}
             hint={false}
           />
         )}

@@ -181,7 +181,7 @@ describe('fromFood, fromProduct (OCT-837)', () => {
     servingText: null,
   };
   it('a product keeps its barcode; a missing macro is 0, the brand names it', () => {
-    expect(fromProduct(bar)).toEqual({
+    expect(fromProduct(bar, true)).toEqual({
       name: 'Acme',
       source: 'barcode',
       barcode: bar.code,
@@ -190,6 +190,12 @@ describe('fromFood, fromProduct (OCT-837)', () => {
     });
   });
   it('no kcal: no per 100', () => {
-    expect(fromProduct({ ...bar, kcal100: null }).per100).toBeNull();
+    expect(fromProduct({ ...bar, kcal100: null }, true).per100).toBeNull();
+  });
+  it('found by name in Open Food Facts: the database is the source, the barcode stays', () => {
+    expect(fromProduct(bar, false)).toMatchObject({
+      source: 'food',
+      barcode: bar.code,
+    });
   });
 });
