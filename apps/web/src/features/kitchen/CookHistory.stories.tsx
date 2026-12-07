@@ -27,6 +27,7 @@ export const List: Story = {};
 export const ListDark: Story = { globals: dark };
 export const ListRussian: Story = { globals: { locale: 'ru' } };
 export const ListDesktop: Story = { globals: desktop };
+export const ListDesktopDark: Story = { globals: { ...desktop, ...dark } };
 export const Empty: Story = { args: { load: fn(async () => []) } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
 export const Loading: Story = {

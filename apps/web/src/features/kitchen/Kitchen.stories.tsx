@@ -178,13 +178,22 @@ export const FridgeEmptyWithAiOffline: Story = {
 /** OCT-791 D: offline — from the cache, «+» and rows greyed, the reason on top. */
 const FRIDGE_OFFLINE: Story = {
   ...FRIDGE_TAB,
-  args: { fridge: fridge({ online: false }) },
+  args: {
+    fridge: fridge({
+      online: false,
+      syncedAt: new Date(new Date().setHours(12, 40)).getTime(),
+    }),
+  },
 };
 export const FridgeOffline: Story = FRIDGE_OFFLINE;
 export const FridgeOfflineDark: Story = { ...FRIDGE_OFFLINE, globals: dark };
 export const FridgeOfflineDesktop: Story = {
   ...FRIDGE_OFFLINE,
   globals: desktop,
+};
+export const FridgeOfflineDesktopDark: Story = {
+  ...FRIDGE_OFFLINE,
+  globals: { ...desktop, ...dark },
 };
 
 /** OCT-791 B: with AI, «Ideas from what I have» above the list; offline (D) it is greyed with the reason. */

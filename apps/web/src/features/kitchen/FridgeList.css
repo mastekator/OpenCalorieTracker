@@ -24,9 +24,20 @@
   min-width: 0;
 }
 
-/* «Ran out»: greyed until deleted (OCT-791 B). */
+/* Offline: rows keep their colours, only «+» and the swipe are off (OCT-872). */
+.fridge-row--offline .list-row[aria-disabled] {
+  color: var(--color-text);
+}
+
+.fridge-row--offline .list-row[aria-disabled] .list-row__description,
+.fridge-row--offline .list-row[aria-disabled] .list-row__value {
+  color: var(--color-text-secondary);
+}
+
+/* «Ran out»: greyed until deleted (OCT-791 B); an undone cook in the history likewise (OCT-872). */
 .fridge-row--out .list-row__label,
-.fridge-row--out .list-row__value {
+.fridge-row--out .list-row__value,
+.fridge-history__undone {
   color: var(--color-text-secondary);
 }
 
@@ -77,6 +88,11 @@
   opacity: 1;
 }
 
+.fridge {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .fridge__note {
   margin: 0;
   color: var(--color-text-secondary);
@@ -110,9 +126,7 @@
   }
 
   .fridge {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
     align-items: start;
   }
 

@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
+import './FridgeList.css';
 
 type Props = {
   open: boolean;
@@ -96,7 +97,11 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
               )
             }
           >
-            {c.name}
+            {c.undoneAt ? (
+              <span className="fridge-history__undone">{c.name}</span>
+            ) : (
+              c.name
+            )}
           </ListRow>
         ))}
       </List>

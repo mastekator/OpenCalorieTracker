@@ -1,4 +1,11 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   CircleCheck,
   History,
@@ -93,6 +100,14 @@ export function KitchenScreen() {
   const settings = useSettings();
   const units = settings?.units;
   const fridgeItems = useFridge();
+  const [syncedAt, setSyncedAt] = useState<number>();
+  // Read when the connection drops: the offline banner says how fresh the copy is (OCT-872).
+  useEffect(() => {
+    if (!online)
+      void (db.get('kv', 'pulledAt') as Promise<number | undefined>).then(
+        setSyncedAt,
+      );
+  }, [db, online]);
   const toast = useToast();
   const { t } = useT();
   // «Fit today's budget» in the ideas sheet: today's totals from the local copy, no request.
@@ -110,6 +125,7 @@ export function KitchenScreen() {
       fridge={{
         items: fridgeItems,
         online,
+        syncedAt,
         units: units ?? 'metric',
         search,
         foods: searchFoods,
@@ -154,6 +170,8 @@ export function KitchenScreen() {
 export type FridgeData = {
   items: FridgeItem[] | undefined;
   online: boolean;
+  /** Last successful sync (kv `pulledAt`), shown in the offline banner. */
+  syncedAt?: number;
   units: Units;
   /** History dishes for the item picker (findHistoryDishes). */
   search: (query: string) => Promise<HistoryDish[]>;
@@ -321,6 +339,7 @@ export function KitchenView({
               onDelete={(item) => void fridge.onDelete(item.id)}
               onHistory={fridge.cooks && (() => setCooks(true))}
               ideas={ideas?.card}
+              syncedAt={fridge.syncedAt}
             />
           )
         ) : (
@@ -554,6 +573,7 @@ export function KitchenView({
           item={edit.item}
           draft={edit.draft}
           online={fridge.online}
+          syncedAt={fridge.syncedAt}
           onSave={async (input) => {
             await fridge.onSave(input, edit.item?.id);
             setEdit(null);
