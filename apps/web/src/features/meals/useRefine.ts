@@ -81,10 +81,7 @@ export function useRefine<S>() {
           api('/api/ai/refine', refineResponseSchema, {
             method: 'POST',
             body,
-            signal: AbortSignal.any([
-              ctrl.signal,
-              timeout.signal,
-            ]),
+            signal: AbortSignal.any([ctrl.signal, timeout.signal]),
           }),
         );
       } catch (err) {
