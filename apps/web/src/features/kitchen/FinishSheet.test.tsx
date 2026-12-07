@@ -6,6 +6,7 @@ import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { FinishSheet } from './FinishSheet';
 import { PILAF, PILAF_READY, SHAKE } from './fixtures';
+import { planWithPicks } from './WriteOffStep';
 
 afterEach(cleanup);
 
@@ -409,5 +410,17 @@ describe('FinishSheet «Use up ingredients»', () => {
     await screen.findByRole('button', { name: /^Use up \d/ });
     expect(field('Carrots, g').value).toBe('600');
     expect(field('Onion, pcs').value).toBe('1.0');
+  });
+
+  it('a pinch the rounding makes 0 is the smallest amount, not an error', () => {
+    const rice = PILAF.ingredients.find((i) => i.name === 'Long-grain rice')!;
+    const plan = planWithPicks(
+      { ingredients: [{ ...rice, grams: 0.3 }] },
+      1,
+      FRIDGE,
+      new Map(),
+    );
+    expect(plan.invalid).toBe(false);
+    expect(plan.writeoffs).toEqual([{ fridgeItemId: 1, qty: 1 }]);
   });
 });

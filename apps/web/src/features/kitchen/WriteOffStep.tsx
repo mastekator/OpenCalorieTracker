@@ -44,12 +44,10 @@ export function planWithPicks(
         : picked
           ? toItemQty(recipe.ingredients[r.index]!.grams * times, item)
           : r.qty;
-    const qty =
-      raw === null
-        ? null
-        : item!.unit === 'pcs'
-          ? round1(raw)
-          : Math.round(raw);
+    const step = item?.unit === 'pcs' ? 0.1 : 1;
+    let qty = raw === null ? null : step < 1 ? round1(raw) : Math.round(raw);
+    // A pinch the rounding makes 0 still goes as the smallest step, not as an error.
+    if (!edited && raw !== null && raw > 0 && qty === 0) qty = step;
     return {
       ...(picked ? { index: r.index, by: null, unmatched: !item } : r),
       item,
