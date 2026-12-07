@@ -172,7 +172,10 @@ export const photoToFridge = (
       round1((merged.get(m.item.id) ?? 0) + photoAdd(r, m)),
     );
   }
-  const adds = [...merged].map(([id, qty]) => ({ id, qty }));
+  // A typed 0 adds nothing; the server takes only positive amounts.
+  const adds = [...merged]
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => ({ id, qty }));
   return { creates, adds };
 };
 

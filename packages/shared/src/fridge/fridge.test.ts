@@ -286,6 +286,12 @@ describe('photoToFridge', () => {
     expect(adds).toEqual([{ id: 1, qty: 1000 }]);
   });
 
+  it('a match with 0 typed sends nothing', () => {
+    expect(
+      photoToFridge([row('Milk 2.5%', 0, { unit: 'ml' })], [milk]).adds,
+    ).toEqual([]);
+  });
+
   it('restocks a run-out item instead of adding a twin (OCT-876)', () => {
     const empty = { ...milk, qty: 0 };
     expect(
