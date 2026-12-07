@@ -25,13 +25,7 @@ export function Spoken({ shown, spoken }: { shown: string; spoken: string }) {
 }
 
 /** The module's entry at the bottom of the day card: fiber and a way into the sheet (OCT-786 B, C). */
-export function MicrosLine({
-  meals,
-  drinks,
-  profile,
-  date,
-  onOpen,
-}: Props) {
+export function MicrosLine({ meals, drinks, profile, date, onOpen }: Props) {
   const { t, locale } = useT();
   const { day, refOf } = microsDay(meals, profile, date, drinks);
   const fiber = day.totals.fiberG;
