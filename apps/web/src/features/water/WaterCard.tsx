@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -145,7 +145,8 @@ export function WaterCard({
   // D.1: the vertical wheel scrolls the row sideways until it hits an edge; the right edge fades while more is left.
   const row = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState(false);
-  useEffect(() => {
+  // Layout effect: listeners exist by the time the row is visible, so an early wheel or scroll is not lost.
+  useLayoutEffect(() => {
     const el = row.current!;
     const update = () => setMore(hasMore(el));
     const wheel = (e: WheelEvent) => {
