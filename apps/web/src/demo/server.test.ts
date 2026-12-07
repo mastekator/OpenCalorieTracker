@@ -5,8 +5,11 @@ import type {
   FridgeItem,
   Meal,
   MealInput,
+  ReadyDish,
+  Recipe,
   SyncResponse,
 } from '@oct/shared';
+import { recipeInputSchema } from '@oct/shared';
 import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
@@ -461,6 +464,18 @@ describe('demo reset and data version (OCT-626)', () => {
     }
   });
 
+  it('a demo of the previous version, without leftovers, is seeded afresh (OCT-884)', async () => {
+    await sync(0);
+    await kv('readyDishes');
+    await kv('version', DEMO_DATA_VERSION - 1);
+    const page = await sync(0);
+    expect(page.meals.length).toBeGreaterThan(0);
+    expect(page.readyDishes).toBeUndefined();
+    const db = await openDB(SERVER_DB);
+    expect(await db.get('kv', 'readyDishes')).toEqual({});
+    db.close();
+  });
+
   it('another tab deleting the base makes this one let go and reload (OCT-650)', async () => {
     await sync(0);
     const reload = vi.fn();
@@ -501,6 +516,8 @@ describe('demo reset and data version (OCT-626)', () => {
 describe('demoApi: the fridge and cooking (OCT-835)', () => {
   const post = (path: string, body?: unknown) =>
     demoApi(path, any, { method: 'POST', body });
+  const patch = (path: string, body: unknown) =>
+    demoApi(path, any, { method: 'PATCH', body });
   const item = (name: string, qty: number) => ({
     name,
     qty,
@@ -628,6 +645,48 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('«Done!» saves the cooked weight, keeps leftovers and edits them (OCT-884)', async () => {
+    const page = await sync(0);
+    const recipe = page.recipes![0]!;
+    // The body «Done!» sends: the saved recipe through the input schema.
+    const saved = (await put(`/api/recipes/${recipe.id}`, {
+      ...recipeInputSchema.parse({ ...recipe, cookedG: 800 }),
+      updatedAt: recipe.updatedAt,
+    })) as Recipe;
+    expect(saved.cookedG).toBe(800);
+    // Saved from the old version again: someone edited it since.
+    await expect(
+      put(`/api/recipes/${recipe.id}`, { ...recipe, cookedG: 900 }),
+    ).rejects.toMatchObject({ status: 409, code: 'recipe_changed' });
+
+    const dish = (await post('/api/ready-dishes', {
+      recipeId: recipe.id,
+      cookedG: 800,
+    })) as ReadyDish;
+    expect(dish).toMatchObject({
+      initialG: 800,
+      adjustG: 0,
+      discardedAt: null,
+    });
+    const portion = { ...input.items[0]!, grams: 300, source: 'recipe' };
+    await post('/api/meals', {
+      ...input,
+      items: [{ ...portion, recipeId: recipe.id, readyDishId: dish.id }],
+    });
+    const after = await sync(page.rev);
+    expect(after.recipes![0]!.cookedG).toBe(800);
+    expect(after.readyDishes).toEqual([dish]);
+
+    // 200 g left after the 300 g portion: the adjustment counts the logged grams back.
+    await patch(`/api/ready-dishes/${dish.id}`, { leftG: 200 });
+    const discarded = (await patch(`/api/ready-dishes/${dish.id}`, {
+      discarded: true,
+    })) as ReadyDish;
+    expect(discarded.adjustG).toBe(-300);
+    expect(discarded.discardedAt).not.toBeNull();
+    expect((await sync(after.rev)).readyDishes).toEqual([discarded]);
   });
 
   it('meal ideas are not in the demo', async () => {

@@ -2,7 +2,6 @@ import {
   addDays,
   fromPer100,
   MICRO_KEYS,
-  servingG,
   type FridgeItemInput,
   type Locale,
   type MealInput,
@@ -239,7 +238,7 @@ const recipe = (locale: Locale): Omit<Recipe, 'id' | 'updatedAt'> => {
     fridgeItemId: null,
     ...fromPer100(per100(food), grams),
   }));
-  const r = {
+  return {
     name: locale === 'ru' ? 'Курица с рисом' : 'Chicken with rice',
     cookedG: null,
     servings: 2,
@@ -248,10 +247,11 @@ const recipe = (locale: Locale): Omit<Recipe, 'id' | 'updatedAt'> => {
     ingredients,
     steps: [],
     per100: null,
+    // Set only on a recipe without ingredients (ADR-0035), or the edit schema refuses it.
+    servingG: null,
     isDrink: false,
     lastLoggedAt: null,
   };
-  return { ...r, servingG: servingG(r) };
 };
 
 /**

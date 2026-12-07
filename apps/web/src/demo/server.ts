@@ -24,9 +24,13 @@ import {
   mealInputSchema,
   mealPatchSchema,
   nameKey,
+  per100,
   photoRetentionSchema,
   previousDishesSchema,
   profileRequestSchema,
+  readyDishInputSchema,
+  readyDishPatchSchema,
+  recipeUpdateSchema,
   sumDay,
   waterGoalPutSchema,
   weighingDateError,
@@ -48,6 +52,7 @@ import {
   type MeResponse,
   type PreviousDishesResponse,
   type ProfileResponse,
+  type ReadyDish,
   type Recipe,
   type StoredAward,
   type SyncResponse,
@@ -60,7 +65,7 @@ import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
-export const DEMO_DATA_VERSION = 2;
+export const DEMO_DATA_VERSION = 3;
 /** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
 const DEMO_USER_ID = 1;
 
@@ -99,10 +104,11 @@ type Kv = {
   challengeMonths: Rows<ChallengeMonth>;
   drinkEntries: Rows<DrinkEntry>;
   waterGoals: Rows<WaterGoal>;
-  /** By id: the seed's recipe; the demo has no recipe editing (ADR-0055 §6). */
+  /** By id: the seed's recipe; only «Done!» edits it, to save the cooked weight (ADR-0055 §6). */
   recipes: Rows<Recipe>;
   fridgeItems: Rows<FridgeItem>;
   cooks: Record<string, StoredCook>;
+  readyDishes: Rows<ReadyDish>;
   /** Written last by the seed: a missing one is an interrupted seed. */
   version: number;
 };
@@ -256,6 +262,7 @@ async function seedAll(db: ServerDb) {
     'recipes',
     'fridgeItems',
     'cooks',
+    'readyDishes',
   ] as const)
     await put(db, key, {});
   for (const meal of data.meals) await createMeal(db, meal);
@@ -435,6 +442,7 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
     waterGoals: newer(await get(db, 'waterGoals'), since),
     recipes: newer(await get(db, 'recipes'), since),
     fridgeItems: newer(await get(db, 'fridgeItems'), since),
+    readyDishes: newer(await get(db, 'readyDishes'), since),
   };
 }
 
@@ -673,7 +681,7 @@ async function route(
   const path = url.pathname.replace(/^\/api/, '');
   const key = `${method} ${path
     .replace(
-      /^\/(meals|weighings|challenges|drink-entries|fridge\/items)\/[^/]+$/,
+      /^\/(meals|weighings|challenges|drink-entries|fridge\/items|recipes|ready-dishes)\/[^/]+$/,
       '/$1/:id',
     )
     .replace(/^\/cooks\/[^/]+\/undo$/, '/cooks/:id/undo')
@@ -939,6 +947,88 @@ async function route(
         await put(db, 'fridgeItems', items);
       }
       return null;
+    }
+    case 'PUT /recipes/:id': {
+      const { updatedAt, ingredients, ...input } = valid(
+        recipeUpdateSchema,
+        body,
+      );
+      const recipes = await get(db, 'recipes');
+      const old = recipes[id];
+      if (!old) throw new ApiError(404, 'not_found');
+      if (Date.parse(old.updatedAt) !== Date.parse(updatedAt))
+        throw new ApiError(409, 'recipe_changed');
+      const recipe: Recipe = {
+        ...old,
+        ...input,
+        note: input.note || null,
+        isDrink: input.isDrink ?? old.isDrink,
+        // Remembered with the food, not stored in the recipe, as on the server.
+        ingredients: ingredients.map(
+          ({ barcode, pack, edible, micros, unit, ...i }) => {
+            void [barcode, pack, edible];
+            return { ...i, unit: unit ?? 'g', ...(micros && { micros }) };
+          },
+        ),
+        // Strictly newer, so two saves in one millisecond still tell versions apart.
+        updatedAt: new Date(
+          Math.max(Date.now(), Date.parse(old.updatedAt) + 1),
+        ).toISOString(),
+      };
+      recipes[id] = { ...recipe, rev: await bump(db) };
+      await put(db, 'recipes', recipes);
+      return recipe;
+    }
+    // shortcut: ready dishes copy apps/server/src/recipes/ready.ts; move them to @oct/shared if they change.
+    case 'POST /ready-dishes': {
+      const { recipeId, cookedG } = valid(readyDishInputSchema, body);
+      const recipe = (await get(db, 'recipes'))[recipeId];
+      if (!recipe) throw new ApiError(404, 'not_found');
+      const { micros, ...n } = per100(recipe);
+      const dish: ReadyDish = {
+        id: await nextId(db),
+        recipeId,
+        name: recipe.name,
+        per100: {
+          ...n,
+          ...(micros && Object.keys(micros).length && { micros }),
+        },
+        // A recipe given per 100 g has no servings but may keep a serving weight (ADR-0035).
+        servingG: recipe.servings ? cookedG / recipe.servings : recipe.servingG,
+        initialG: cookedG,
+        adjustG: 0,
+        cookedAt: new Date().toISOString(),
+        discardedAt: null,
+      };
+      const dishes = await get(db, 'readyDishes');
+      dishes[dish.id] = { ...dish, rev: await bump(db) };
+      await put(db, 'readyDishes', dishes);
+      return dish;
+    }
+    case 'PATCH /ready-dishes/:id': {
+      const patch = valid(readyDishPatchSchema, body);
+      const dishes = await get(db, 'readyDishes');
+      const old = dishes[id];
+      if (!old) throw new ApiError(404, 'not_found');
+      const dish = strip<ReadyDish>(old);
+      if ('leftG' in patch) {
+        // Grams logged from it; the client counts its unsent ones itself (ADR-0047 §3).
+        const logged = (await db.getAll('meals'))
+          .filter((m) => !m.deleted)
+          .flatMap((m) => m.items)
+          .reduce(
+            (sum, i) =>
+              'readyDishId' in i && i.readyDishId === dish.id
+                ? sum + i.grams
+                : sum,
+            0,
+          );
+        dish.adjustG = patch.leftG - dish.initialG + logged;
+      } else
+        dish.discardedAt = patch.discarded ? new Date().toISOString() : null;
+      dishes[id] = { ...dish, rev: await bump(db) };
+      await put(db, 'readyDishes', dishes);
+      return dish;
     }
     case 'POST /cooks':
       return cook(db, body);
