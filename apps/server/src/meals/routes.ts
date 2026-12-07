@@ -82,6 +82,16 @@ export function mealStore({
       )
       .get(mealId) as
       { provider: string; model: string; source: string } | undefined;
+  /** The model that answered a text refine (no photo); photo_ai keys it as "session:<id>". */
+  const sessionAi = (userId: number, sessionId: string | undefined) =>
+    sessionId === undefined
+      ? undefined
+      : (db
+          .prepare(
+            'SELECT provider, model, source FROM photo_ai WHERE user_id = ? AND photo_id = ?',
+          )
+          .get(userId, `session:${sessionId}`) as
+          { provider: string; model: string; source: string } | undefined);
 
   const insertItems = (
     userId: number,
@@ -247,7 +257,14 @@ export function mealStore({
           now,
           now,
         ) as number;
-      insertItems(userId, id, input.items);
+      insertItems(
+        userId,
+        id,
+        input.items,
+        photoAi(id) ??
+          sessionAi(userId, input.refineSessionId) ??
+          currentAi(userId),
+      );
       touchRecipes(userId, id, eatenAt);
       enqueueMealSaved(db, config, userId, 'created', () => readMeal(db, id));
       // Re-created after a delete: the newer rev of the meal must not sit next to a tombstone.
@@ -273,6 +290,7 @@ export function mealStore({
     createMeal,
     currentAi,
     photoAi,
+    sessionAi,
   };
 }
 
@@ -287,6 +305,7 @@ export function mealRoutes(deps: AppDeps) {
     createMeal,
     currentAi,
     photoAi,
+    sessionAi,
   } = mealStore(deps);
 
   return new Hono<AuthEnv>()
@@ -390,8 +409,10 @@ export function mealRoutes(deps: AppDeps) {
             // model that last answered for the photo (a refine may have changed it), else the old AI items' (AC-10.10).
             const recognizedBy =
               patch.recalcOffer === false
-                ? currentAi(userId)
+                ? (sessionAi(userId, patch.refineSessionId) ??
+                  currentAi(userId))
                 : (photoAi(meal.id) ??
+                  sessionAi(userId, patch.refineSessionId) ??
                   (db
                     .prepare(
                       `SELECT i.ai_provider AS provider, i.ai_model AS model, m.ai_source AS source

@@ -186,6 +186,54 @@ describe('the model that recognized the photo (ADR-0052 §5)', () => {
     expect(t.model(meal.id)).toBe('vision-1');
   });
 
+  it('a text refine answered by the fallback: the meal saved or recalculated after it says so', async () => {
+    const t = await setup(
+      [apiError(429)],
+      [{ dishes: [egg] }, { dishes: [egg] }],
+    );
+    const sessionId = randomUUID();
+    const refine = async () =>
+      (
+        await t.call('POST', '/ai/refine', {
+          mode: 'refine',
+          requestId: randomUUID(),
+          sessionId,
+          text: 'one egg',
+          dishes: [],
+        })
+      ).json();
+    expect(await refine()).toMatchObject({
+      answeredBy: { model: 'v2', source: 'server_fallback' },
+    });
+    const res = await t.call('POST', '/meals', {
+      clientId: randomUUID(),
+      eatenAt: '2026-01-10T09:00:00.000Z',
+      tzOffsetMin: 0,
+      localDate: '2026-01-10',
+      mealType: 'lunch',
+      refineSessionId: sessionId,
+      items: [{ ...egg, source: 'ai' }],
+    });
+    const meal = (await res.json()) as Meal;
+    expect(meal.aiSource).toBe('server_fallback');
+    expect(t.model(meal.id)).toBe('v2');
+
+    // Another session's refine was never answered: a recalculation with it is the current model.
+    const patch = async (refineSessionId: string) =>
+      (await (
+        await t.call('PATCH', `/meals/${meal.id}`, {
+          items: [{ ...egg, source: 'ai' }],
+          recalcOffer: false,
+          refineSessionId,
+        })
+      ).json()) as Meal;
+    expect((await patch(randomUUID())).aiSource).toBe('server');
+    expect(t.model(meal.id)).toBe('vision-1');
+    await refine();
+    expect((await patch(sessionId)).aiSource).toBe('server_fallback');
+    expect(t.model(meal.id)).toBe('v2');
+  });
+
   it('a label read by the fallback: the answer and the saved meal say so', async () => {
     const t = await setup([apiError(429)], [{ dishes: [egg] }]);
     const photoId = await t.upload();

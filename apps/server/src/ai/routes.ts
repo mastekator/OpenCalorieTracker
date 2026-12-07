@@ -78,7 +78,8 @@ export function aiRoutes({
   running,
 }: RouteDeps) {
   const askOff = offClient(fetch);
-  /** The model that answered for the photo; a meal saved with it takes this one (ADR-0052 §5). */
+  /** The model that answered for the photo; a meal saved with it takes this one (ADR-0052 §5).
+   * photo_ai also holds text refines (no photo) keyed "session:<sessionId>". */
   const rememberPhotoAi = (userId: number, photoId: string, by: AnsweredBy) =>
     db
       .prepare(
@@ -398,7 +399,8 @@ export function aiRoutes({
           if (!refined.dishes.length)
             throw new ApiError(422, 'ai_empty_result');
           const by = answeredBy();
-          if (photoId) rememberPhotoAi(user.id, photoId, by);
+          // A text refine has no photo to key on: the session stands in for it.
+          rememberPhotoAi(user.id, photoId ?? `session:${sessionId}`, by);
           return { ...refined, answeredBy: by };
         };
         const result = once<Refined & { answeredBy: AnsweredBy }>(

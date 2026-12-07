@@ -470,7 +470,7 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
     expect(calls[1]!.body).toMatchObject({ mode: 'again', dishes: [] });
   });
 
-  it('Save after «Refine»: the changed dish goes as AI, the text never goes', async () => {
+  it('Save after «Refine»: the changed dish goes as AI with the refine session, the text never goes', async () => {
     const { onSave } = await setup();
     await refine(
       'there is chicken',
@@ -488,6 +488,8 @@ describe('«What should I fix?» on the edit screen (OCT-261)', () => {
       ['Fried egg', 50, 'ai'],
     ]);
     expect(JSON.stringify(input)).not.toContain('chicken');
+    // The server records the model that answered this session (OCT-888).
+    expect(input.refineSessionId).toBe(calls[0]!.body.sessionId);
   });
 
   it('E-6.1: leaving while refining, «Save and leave» saves the list before the refinement', async () => {
