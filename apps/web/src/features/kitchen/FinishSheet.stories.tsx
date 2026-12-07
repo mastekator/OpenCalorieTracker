@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, within } from 'storybook/test';
 import { FinishSheet } from './FinishSheet';
-import { PILAF, PILAF_READY, SHAKE } from './fixtures';
+import { FRIDGE_PILAF, PILAF, PILAF_READY, SHAKE } from './fixtures';
 
 const meta = {
   title: 'Screens/Kitchen/FinishSheet',
@@ -67,3 +67,69 @@ export const DrinkCookedRussian: Story = {
 /** 1.3: offline the switch is off and disabled, the reason under it; a serving still logs. */
 export const Offline: Story = { args: { online: false } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
+
+/** OCT-791 H: a fridge at home: the «Fridge» group with «Use up ingredients». */
+const fridge = {
+  args: {
+    fridge: FRIDGE_PILAF,
+    onCook: fn(async () => ({
+      id: 1,
+      recipeId: PILAF.id,
+      name: PILAF.name,
+      times: 1,
+      cookedAt: '2026-12-07T08:00:00.000Z',
+      undoneAt: null,
+      writeoffs: 3,
+    })),
+    onUndoCook: fn(async () => {}),
+  },
+};
+export const Fridge: Story = fridge;
+export const FridgeDark: Story = { ...fridge, globals: dark };
+export const FridgeRussian: Story = { ...fridge, globals: { locale: 'ru' } };
+/** L: offline the row is disabled with the reason. */
+export const FridgeOffline: Story = {
+  args: { ...fridge.args, online: false },
+};
+export const FridgeOfflineDark: Story = { ...FridgeOffline, globals: dark };
+
+const openWriteOff = async (canvasElement: HTMLElement) =>
+  within(canvasElement.ownerDocument.body).findByRole('button', {
+    name: /Use up ingredients|Списать продукты/,
+  });
+/** I: the second step: ok, «you had less» (carrots), pieces (onion) and «skip» rows. */
+export const WriteOff: Story = {
+  ...fridge,
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await openWriteOff(canvasElement));
+  },
+};
+export const WriteOffDark: Story = { ...WriteOff, globals: dark };
+export const WriteOffRussian: Story = {
+  ...WriteOff,
+  globals: { locale: 'ru' },
+};
+/** J: a tap on «Pork shoulder»: similar items, all items, «Don't use up». */
+export const Match: Story = {
+  ...fridge,
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await openWriteOff(canvasElement));
+    await userEvent.click(
+      await body.findByRole('button', { name: /^Pork shoulder/ }),
+    );
+  },
+};
+export const MatchDark: Story = { ...Match, globals: dark };
+/** K: used up: «Used up N items · Undo» and the 6 s toast. */
+export const UsedUp: Story = {
+  ...fridge,
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await openWriteOff(canvasElement));
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(Use up|Списать) \d/ }),
+    );
+  },
+};
+export const UsedUpDark: Story = { ...UsedUp, globals: dark };

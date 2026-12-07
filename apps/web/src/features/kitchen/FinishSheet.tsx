@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   readyServings,
   recipeInputSchema,
   recipeTotals,
   servingG,
   weightWarning,
+  writeOffPlan,
+  type Cook,
+  type CookInput,
   type DishUnit,
+  type FridgeItem,
   type ReadyDish,
   type Recipe,
   type Units,
 } from '@oct/shared';
 import type { ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
-import { CookingPot } from 'lucide-react';
+import { Check, ChevronLeft, CookingPot, Package } from 'lucide-react';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
@@ -23,6 +27,7 @@ import { useToast } from '../../ui/Toast/Toast';
 import { useWeight } from '../../ui/weightUnits';
 import { useToday } from '../diary/useToday';
 import { useWeightFormat } from '../weight/format';
+import { MatchStep, planWithPicks, WriteOffStep } from './WriteOffStep';
 
 /** «≈ 6 servings · 2 100 g», «< ½ serving · 120 g» or just the weight without servings (ADR-0047 §5). */
 export function useLeftText(units?: Units, unit: DishUnit = 'g') {
@@ -63,11 +68,18 @@ type Props = {
   onKeep?: (cookedG: number) => Promise<ReadyDish>;
   /** «Undo» on «kept»: PATCH discarded. */
   onDiscard?: (id: number) => Promise<unknown>;
+  /** What is at home; the «Fridge» group shows when it isn't empty and `onCook` is there. */
+  fridge?: readonly FridgeItem[];
+  /** POST /api/cooks; throws on failure. */
+  onCook?: (input: CookInput) => Promise<Cook>;
+  /** «Undo» of a write-off; never touches the kept dish. */
+  onUndoCook?: (id: number) => Promise<unknown>;
 };
 
 /**
  * «Done!» (OCT-160 4.2, OCT-629 1.1–1.3): refine the cooked weight, keep the leftovers
- * (online only), log a serving or just close. No write-off.
+ * (online only), log a serving or just close. With a fridge: «Use up ingredients» as a second step
+ * (OCT-791 H–L), independent of the kept dish.
  */
 export function FinishSheet({
   open,
@@ -82,6 +94,9 @@ export function FinishSheet({
   onLog,
   onKeep,
   onDiscard,
+  fridge = [],
+  onCook,
+  onUndoCook,
 }: Props) {
   const { t, num } = useT();
   // A drink recipe counts its yield in ml (1 ml = 1 g, ADR-0038).
@@ -98,9 +113,23 @@ export function FinishSheet({
   const [busy, setBusy] = useState(false);
   // The local copy changed (saved here or synced): start from the new weight.
   useEffect(() => setCookedG(recipe.cookedG), [recipe.cookedG]);
-  // Each opening starts with «Keep leftovers» on (OCT-629 1.1).
+  /** 'main', 'writeoff' or the ingredient index being matched. */
+  const [step, setStep] = useState<'main' | 'writeoff' | number>('main');
+  const [times, setTimes] = useState(1);
+  const [picks, setPicks] = useState<Map<number, FridgeItem | null>>(
+    () => new Map(),
+  );
+  /** The write-off done in this opening: «Used up N items · Undo». */
+  const [done, setDone] = useState<{ id: number; n: number } | null>(null);
+  const undone = useRef(new Set<number>());
+  // Each opening starts with «Keep leftovers» on (OCT-629 1.1) and on the first step.
   useEffect(() => {
-    if (open) setKeep(true);
+    if (!open) return;
+    setKeep(true);
+    setStep('main');
+    setTimes(1);
+    setPicks(new Map());
+    setDone(null);
   }, [open]);
   const valid =
     cookedG !== null &&
@@ -171,6 +200,154 @@ export function FinishSheet({
     });
     onExit();
   };
+
+  const plan = planWithPicks(recipe, times, fridge, picks);
+  const n = plan.writeoffs.length;
+  const withFridge = !!onCook && fridge.length > 0;
+
+  const undoCook = (id: number) => {
+    // The toast and the row both undo: only the first one goes out.
+    if (undone.current.has(id)) return;
+    undone.current.add(id);
+    setDone((d) => (d?.id === id ? null : d));
+    void Promise.resolve(onUndoCook?.(id)).catch(() => {
+      undone.current.delete(id);
+      toast({ text: t('fridge.writeoff.undo_error') });
+    });
+  };
+
+  const writeOff = async () => {
+    if (!onCook || !n || busy) return;
+    setBusy(true);
+    try {
+      const cook = await onCook({
+        recipeId: recipe.id,
+        times,
+        writeoffs: plan.writeoffs,
+      });
+      setDone({ id: cook.id, n });
+      setStep('main');
+      toast({
+        text: t('fridge.writeoff.done', { count: n }),
+        ms: 6000,
+        action: {
+          label: t('fridge.writeoff.undo'),
+          onClick: () => undoCook(cook.id),
+        },
+      });
+    } catch {
+      toast({ text: t('fridge.writeoff.error') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (step !== 'main') {
+    const matching = typeof step === 'number';
+    const row = matching ? plan.rows.find((r) => r.index === step) : null;
+    return (
+      <Sheet
+        open={open}
+        title={t(
+          matching ? 'fridge.writeoff.match.title' : 'fridge.writeoff.row',
+        )}
+        onClose={onClose}
+        action={{
+          label: t('fridge.writeoff.back'),
+          icon: ChevronLeft,
+          onClick: () => setStep(matching ? 'writeoff' : 'main'),
+        }}
+        footer={
+          !matching && (
+            <Button
+              type="submit"
+              form="writeoff-form"
+              disabled={!n || !online}
+              loading={busy}
+            >
+              {t('fridge.writeoff.button', { count: n })}
+            </Button>
+          )
+        }
+      >
+        {matching ? (
+          <MatchStep
+            recipe={recipe}
+            times={times}
+            fridge={fridge}
+            index={step}
+            current={row?.item ?? null}
+            onPick={(item) => {
+              setPicks((p) => new Map(p).set(step, item));
+              setStep('writeoff');
+            }}
+          />
+        ) : (
+          // A form: Enter on the desktop is «Use up» (OCT-791 6).
+          <form
+            id="writeoff-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void writeOff();
+            }}
+          >
+            <WriteOffStep
+              recipe={recipe}
+              times={times}
+              onTimes={setTimes}
+              rows={plan.rows}
+              onRow={setStep}
+            />
+          </form>
+        )}
+      </Sheet>
+    );
+  }
+
+  let writeOffRow;
+  if (done)
+    writeOffRow = (
+      <ListRow
+        icon={<Check aria-hidden="true" />}
+        description={t('fridge.writeoff.done_sub')}
+        action={
+          <button
+            type="button"
+            className="list-row__action"
+            onClick={() => undoCook(done.id)}
+          >
+            {t('fridge.writeoff.undo')}
+          </button>
+        }
+      >
+        {t('fridge.writeoff.done', { count: done.n })}
+      </ListRow>
+    );
+  else if (!online)
+    writeOffRow = (
+      <ListRow
+        icon={<Package aria-hidden="true" />}
+        description={t('fridge.writeoff.offline')}
+        disabled
+      >
+        {t('fridge.writeoff.row')}
+      </ListRow>
+    );
+  else {
+    const all = writeOffPlan(recipe, 1, fridge);
+    writeOffRow = (
+      <ListRow
+        icon={<Package aria-hidden="true" />}
+        description={t('fridge.writeoff.sub', {
+          a: num(all.have),
+          b: num(all.total),
+        })}
+        onClick={() => setStep('writeoff')}
+      >
+        {t('fridge.writeoff.row')}
+      </ListRow>
+    );
+  }
 
   let note = t(drink ? 'cook.finish.measure' : 'cook.finish.weigh');
   if (!online)
@@ -273,6 +450,9 @@ export function FinishSheet({
           />
         </FormRow>
       </List>
+      {withFridge && (
+        <List title={t('fridge.writeoff.group')}>{writeOffRow}</List>
+      )}
       {onKeep && (
         <List>
           <ListRow

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { Cook, FridgeItem } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -167,5 +168,157 @@ describe('FinishSheet «Keep leftovers»', () => {
     );
     await screen.findByRole('textbox', { name: 'Cooked weight' });
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
+const item = (
+  id: number,
+  name: string,
+  qty: number,
+  unit: FridgeItem['unit'] = 'g',
+): FridgeItem => ({
+  id,
+  name,
+  qty,
+  unit,
+  pieceG: unit === 'pcs' ? 100 : null,
+  per100: null,
+  source: 'manual',
+  foodId: null,
+  barcode: null,
+  createdAt: '2026-12-01T08:00:00.000Z',
+  deletedAt: null,
+});
+
+/** Rice is enough, carrots short, onions in pieces; pork, oil and garlic aren't at home. */
+const FRIDGE = [
+  item(1, 'Long-grain rice', 1000),
+  item(2, 'Carrots', 300),
+  item(3, 'Onion', 3, 'pcs'),
+  item(4, 'Pork neck', 800),
+];
+const COOK: Cook = {
+  id: 7,
+  recipeId: PILAF.id,
+  name: PILAF.name,
+  times: 1,
+  cookedAt: '2026-12-07T08:00:00.000Z',
+  undoneAt: null,
+  writeoffs: 3,
+};
+
+const fridgeSheet = async (props: Parameters<typeof sheet>[0] = {}) => {
+  const onCook = vi.fn(async () => COOK);
+  const onUndoCook = vi.fn(async () => COOK);
+  const spies = await sheet({ fridge: FRIDGE, onCook, onUndoCook, ...props });
+  return { ...spies, onCook, onUndoCook };
+};
+const openWriteOff = async () => {
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Use up ingredients/ }),
+  );
+  return screen.findByRole('button', { name: /^Use up \d+ items?$/ });
+};
+const row = (name: RegExp) => screen.getByRole('button', { name });
+
+describe('FinishSheet «Use up ingredients»', () => {
+  it('«you had less»: the full amount goes, the row warns; the kept dish is not touched', async () => {
+    const { onCook, onKeep, onDiscard, onUndoCook } = await fridgeSheet();
+    expect(document.body.textContent).toContain(
+      '3 of 6 at home · check and use up',
+    );
+    const submit = await openWriteOff();
+    expect(submit.textContent).toBe('Use up 3 items');
+    expect(row(/^Carrots · 400/).textContent).toContain(
+      'You had less — will be 0 g',
+    );
+    expect(row(/^Onion · 200/).textContent).toContain('1 pc = 100\u00a0g');
+    // × 1.5: amounts follow, the plan is sent as is (the server cuts to 0).
+    fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
+    expect(document.body.textContent).toContain('You cooked × 1.5');
+    expect(row(/^Onion · 300/).textContent).toContain('3\u00a0pcs');
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(onCook).toHaveBeenCalledWith({
+        recipeId: PILAF.id,
+        times: 1.5,
+        writeoffs: [
+          { fridgeItemId: 1, qty: 600 },
+          { fridgeItemId: 2, qty: 600 },
+          { fridgeItemId: 3, qty: 3 },
+        ],
+      }),
+    );
+    // Back on the first step: «Used up» with Undo; undo leaves the dish alone.
+    await screen.findByText('Fridge amounts went down');
+    await waitFor(() =>
+      expect(document.querySelector('.toast__text')?.textContent).toBe(
+        'Used up 3 items',
+      ),
+    );
+    fireEvent.click(document.querySelector('.list-row__action')!);
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledWith(COOK.id));
+    expect(await screen.findByText(/Use up ingredients/)).toBeTruthy();
+    expect(onKeep).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
+  });
+
+  it('a changed match goes with its ingredient index, «Don’t use up» drops the row', async () => {
+    const { onCook } = await fridgeSheet();
+    await openWriteOff();
+    fireEvent.click(row(/^Pork shoulder/));
+    await screen.findByText('Similar in the fridge');
+    fireEvent.click(screen.getByRole('button', { name: /Pork neck/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Carrots/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Don’t use up' }),
+    );
+    const submit = await screen.findByRole('button', {
+      name: 'Use up 3 items',
+    });
+    expect(row(/^Carrots/).textContent).toContain('skip');
+    fireEvent.click(submit);
+    await waitFor(() => expect(onCook).toHaveBeenCalled());
+    expect(onCook.mock.calls[0]).toEqual([
+      {
+        recipeId: PILAF.id,
+        times: 1,
+        writeoffs: [
+          { fridgeItemId: 1, qty: 400 },
+          { fridgeItemId: 4, qty: 500, ingredientIndex: 1 },
+          { fridgeItemId: 3, qty: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it('undo from the toast; a second tap doesn’t go out', async () => {
+    const { onUndoCook } = await fridgeSheet();
+    fireEvent.click(await openWriteOff());
+    await screen.findByText('Fridge amounts went down');
+    const toastUndo = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.toast__action');
+      if (!el) throw new Error('no toast');
+      return el;
+    });
+    fireEvent.click(toastUndo);
+    fireEvent.click(toastUndo);
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Fridge amounts went down')).toBeNull();
+  });
+
+  it('offline: the row is disabled with the reason', async () => {
+    const { onCook } = await fridgeSheet({ online: false });
+    const off = await screen.findByText(
+      'Needs a connection — do it from the recipe when you’re back online',
+    );
+    fireEvent.click(off);
+    expect(screen.queryByRole('button', { name: /^Use up \d/ })).toBeNull();
+    expect(onCook).not.toHaveBeenCalled();
+  });
+
+  it('an empty fridge: no «Fridge» group', async () => {
+    await fridgeSheet({ fridge: [] });
+    expect(screen.queryByText(/Use up ingredients/)).toBeNull();
   });
 });
