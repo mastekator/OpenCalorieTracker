@@ -33,6 +33,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+export const HiddenLabel: Story = { args: { hideLabel: true } };
 export const WithHint: Story = { args: { hint: 'hint' } };
 export const WithValue: Story = { args: { defaultValue: 'me@example.com' } };
 export const Focused: Story = {

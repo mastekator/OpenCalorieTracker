@@ -14,6 +14,8 @@ type Props = Omit<
   'className' | 'style' | 'id' | 'readOnly'
 > & {
   label: string;
+  /** Keeps the label for screen readers only; the placeholder carries it on screen. */
+  hideLabel?: boolean;
   /** Footnote under the field; hidden while an error is shown. */
   hint?: string;
   /** Error text under the field; also marks the input aria-invalid. */
@@ -35,6 +37,7 @@ type Props = Omit<
 
 export function Field({
   label,
+  hideLabel = false,
   hint,
   error,
   invalid = false,
@@ -54,7 +57,10 @@ export function Field({
 
   return (
     <div className={`field${error || invalid ? ' field--error' : ''}`}>
-      <label className="field__label" htmlFor={id}>
+      <label
+        className={`field__label${hideLabel ? ' sr-only' : ''}`}
+        htmlFor={id}
+      >
         {label}
         {tag && (
           <>
