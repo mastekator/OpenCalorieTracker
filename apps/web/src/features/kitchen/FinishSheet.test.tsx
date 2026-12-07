@@ -307,6 +307,24 @@ describe('FinishSheet «Use up ingredients»', () => {
     expect(screen.queryByText('Fridge amounts went down')).toBeNull();
   });
 
+  it('a failed undo brings the row back to try again', async () => {
+    const onUndoCook = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    await fridgeSheet({ onUndoCook });
+    fireEvent.click(await openWriteOff());
+    await screen.findByText('Fridge amounts went down');
+    const undo = () =>
+      screen
+        .getAllByRole('button', { name: 'Undo' })
+        .find((b) => !b.classList.contains('toast__action'))!;
+    fireEvent.click(undo());
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledTimes(1));
+    await screen.findByText('Fridge amounts went down');
+    fireEvent.click(undo());
+    await waitFor(() => expect(onUndoCook).toHaveBeenCalledTimes(2));
+  });
+
   it('offline: the row is disabled with the reason', async () => {
     const { onCook } = await fridgeSheet({ online: false });
     const off = await screen.findByText(

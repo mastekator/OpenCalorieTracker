@@ -205,13 +205,15 @@ export function FinishSheet({
   const n = plan.writeoffs.length;
   const withFridge = !!onCook && fridge.length > 0;
 
-  const undoCook = (id: number) => {
+  const undoCook = (id: number, count: number) => {
     // The toast and the row both undo: only the first one goes out.
     if (undone.current.has(id)) return;
     undone.current.add(id);
     setDone((d) => (d?.id === id ? null : d));
     void Promise.resolve(onUndoCook?.(id)).catch(() => {
       undone.current.delete(id);
+      // Failed: bring the row back so the undo can be tried again.
+      setDone((d) => d ?? { id, n: count });
       toast({ text: t('fridge.writeoff.undo_error') });
     });
   };
@@ -232,7 +234,7 @@ export function FinishSheet({
         ms: 6000,
         action: {
           label: t('fridge.writeoff.undo'),
-          onClick: () => undoCook(cook.id),
+          onClick: () => undoCook(cook.id, n),
         },
       });
     } catch {
@@ -314,7 +316,7 @@ export function FinishSheet({
           <button
             type="button"
             className="list-row__action"
-            onClick={() => undoCook(done.id)}
+            onClick={() => undoCook(done.id, done.n)}
           >
             {t('fridge.writeoff.undo')}
           </button>
