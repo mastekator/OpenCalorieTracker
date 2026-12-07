@@ -167,6 +167,14 @@ export function useIdeas(
         ai={ai}
         stale={stale}
         onRetry={retry}
+        onAddFood={() => {
+          forgetIdeas();
+          // Replace «?ideas», or «Back» reopens the sheet with the error; the Kitchen reads the tab from history.state.
+          navigate(HOME.kitchen, {
+            replace: true,
+            state: { kitchenTab: 'fridge' },
+          });
+        }}
         onMore={more}
         onUpdate={update}
         onLog={(o) => toDraft([rowOf(o)])}

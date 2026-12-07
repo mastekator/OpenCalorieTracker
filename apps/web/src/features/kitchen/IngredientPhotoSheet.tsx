@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Camera, CircleAlert, SearchX, Sparkle } from 'lucide-react';
 import { z } from 'zod';
 import {
@@ -137,6 +138,8 @@ export function IngredientPhotoSheet({
     { key: nextKey++, file, url: '', state: 'wait' },
   ]);
   const [editing, setEditing] = useState<number | null>(null);
+  // Field hints after the first «Add», as in the other forms (OCT-873).
+  const [tried, setTried] = useState(false);
   const moreInput = useRef<HTMLInputElement>(null);
   // Prepared once per photo: «Retry» uploads the same JPEG again, the server deleted the failed one (AC-B9).
   const blobs = useRef(new Map<number, Promise<Blob>>());
@@ -248,9 +251,21 @@ export function IngredientPhotoSheet({
   const fit = Math.min(rows.length, Math.max(free, 0));
   const fits = rows.slice(0, fit);
   const adding = fits.filter((r) => !r.skip).length;
-  const valid = adding > 0 && fits.every(okRow);
+  const valid = fits.every(okRow);
 
-  const add = () =>
+  const add = () => {
+    if (!valid) {
+      flushSync(() => setTried(true));
+      document
+        .querySelector<HTMLInputElement>(
+          '.photo-ingredients [aria-invalid="true"]',
+        )
+        ?.focus();
+      return;
+    }
+    send();
+  };
+  const send = () =>
     fridge
       ? fridge.onAdd(
           fits.map((r) => ({
@@ -526,16 +541,18 @@ export function IngredientPhotoSheet({
                         units={units}
                         unit={r.item.unit}
                         error={
-                          pcs
-                            ? piecesOf(r) === null && !r.skip
-                              ? t('fridge.photo.pieces_err')
-                              : undefined
-                            : g === null && !r.skip
-                              ? t('editor.grams_err', {
-                                  max: wu.fmt(MAX_G),
-                                  u: wu.u,
-                                })
-                              : undefined
+                          !tried
+                            ? undefined
+                            : pcs
+                              ? piecesOf(r) === null && !r.skip
+                                ? t('fridge.photo.pieces_err')
+                                : undefined
+                              : g === null && !r.skip
+                                ? t('editor.grams_err', {
+                                    max: wu.fmt(MAX_G),
+                                    u: wu.u,
+                                  })
+                                : undefined
                         }
                         estimate={tag === 'estimate'}
                         barcode={r.item.weight === 'barcode'}
@@ -595,7 +612,7 @@ export function IngredientPhotoSheet({
           })}
         </Banner>
       )}
-      <Button disabled={!valid} onClick={add}>
+      <Button disabled={!adding} onClick={add}>
         {fridge
           ? t('fridge.photo.add', { count: adding })
           : over

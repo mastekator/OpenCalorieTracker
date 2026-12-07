@@ -2311,6 +2311,7 @@ export const en = {
     chip_rest: 'Fit today’s budget',
     chip_fridge: 'From fridge · {n}',
     fridge_empty: 'From fridge — add items in the Kitchen',
+    add_food: 'Add foods',
     lock: 'The provider gets the names and amounts of your fridge items, your wish and dietary restrictions. No photos, dates or diary.',
     servings: {
       one: '{count} serving · {kcal}\u00a0kcal in total',

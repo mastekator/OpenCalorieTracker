@@ -25,6 +25,7 @@ const show = (props: Partial<ComponentProps<typeof IdeasSheet>> = {}) => {
         ai={{ state: 'idle' }}
         stale={false}
         onRetry={() => {}}
+        onAddFood={() => {}}
         onMore={() => {}}
         onUpdate={() => {}}
         {...props}
@@ -260,6 +261,11 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       true,
     ],
     [{ state: 'error', code: 'empty' }, /^Couldn’t fit the budget/, false],
+    [
+      { state: 'error', code: 'fridge_empty' },
+      'The fridge is empty — add some foods first',
+      false,
+    ],
     [{ state: 'offline' }, /^Needs internet/, true],
     [{ state: 'declined' }, /permission/, true],
     [{ state: 'low' }, /^Too little left for a meal — under 100/, false],
@@ -277,4 +283,11 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       expect(onRetry).toHaveBeenCalledTimes(retry ? 1 : 0);
     },
   );
+
+  it('«fridge_empty»: «Add foods» instead of «Try again» (OCT-873)', async () => {
+    const onAddFood = vi.fn();
+    show({ ai: { state: 'error', code: 'fridge_empty' }, onAddFood });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add foods' }));
+    expect(onAddFood).toHaveBeenCalledOnce();
+  });
 });

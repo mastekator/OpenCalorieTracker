@@ -20,6 +20,7 @@ const meta = {
     ai: { state: 'ok', ideas: IDEAS },
     stale: false,
     onRetry: fn(),
+    onAddFood: fn(),
     onMore: fn(),
     onUpdate: fn(),
   },
