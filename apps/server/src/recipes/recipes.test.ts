@@ -1164,6 +1164,26 @@ describe('fridge items (ADR-0055)', () => {
     ).toBe(404);
   });
 
+  it('a PUT without qty keeps the amount the server has (OCT-885)', async () => {
+    const t = await setup();
+    const [milk] = await add(t, [item({ qty: 1000 })]);
+    // Another device changed the amount while this one edited the name.
+    await t.call('POST', `/fridge/items/${milk!.id}/add`, { qty: 200 });
+    const res = await t.call('PUT', `/fridge/items/${milk!.id}`, {
+      ...item({ name: 'Кефир' }),
+      qty: undefined,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: 'Кефир', qty: 1200 });
+    // An explicit amount still replaces it.
+    const set = await t.call(
+      'PUT',
+      `/fridge/items/${milk!.id}`,
+      item({ qty: 5 }),
+    );
+    expect(set.body).toMatchObject({ qty: 5 });
+  });
+
   it("answers 404 for another user's or a missing item", async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');

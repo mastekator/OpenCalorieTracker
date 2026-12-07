@@ -4,9 +4,10 @@ import { z } from 'zod';
 import {
   fridgeAddSchema,
   fridgeItemInputSchema,
+  fridgeItemUpdateSchema,
   nameKey,
   type FridgeItem,
-  type FridgeItemInput,
+  type FridgeItemUpdate,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -82,10 +83,10 @@ export const readFridgeForIdeas = (db: Database, userId: number) =>
 /** The columns a create or a replace writes, in `COLS` order. */
 const COLS =
   'name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, food_id, barcode';
-const values = (i: FridgeItemInput) => [
+const values = (i: FridgeItemUpdate) => [
   i.name,
   nameKey(i.name),
-  i.qty,
+  i.qty ?? null,
   i.unit,
   i.pieceG ?? null,
   i.per100?.kcal ?? null,
@@ -140,7 +141,7 @@ export function fridgeRoutes({ db }: AppDeps) {
     .put(
       '/fridge/items/:id',
       requireUser,
-      validate('json', fridgeItemInputSchema),
+      validate('json', fridgeItemUpdateSchema),
       (c) => {
         const userId = c.var.user.id;
         const item = find(userId, c.req.param('id'));
@@ -149,7 +150,8 @@ export function fridgeRoutes({ db }: AppDeps) {
         db.transaction(() =>
           db
             .prepare(
-              `UPDATE fridge_items SET (${COLS}, rev) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              // Without qty the row keeps its own, so a cook since the sheet opened isn't lost (OCT-885).
+              `UPDATE fridge_items SET (${COLS}, rev) = (?, ?, COALESCE(?, qty), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                WHERE id = ?`,
             )
             .run(...values(c.req.valid('json')), bumpRev(db, userId), item.id),

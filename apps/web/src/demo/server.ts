@@ -16,6 +16,7 @@ import {
   fridgeAddSchema,
   fridgeItemSchema,
   fridgeItemInputSchema,
+  fridgeItemUpdateSchema,
   entryDay,
   entryFrom,
   illustrationChoiceInputSchema,
@@ -910,11 +911,15 @@ async function route(
         ).items,
       );
     case 'PUT /fridge/items/:id': {
-      const input = valid(fridgeItemInputSchema, body);
+      const input = valid(fridgeItemUpdateSchema, body);
       const items = await get(db, 'fridgeItems');
       const old = items[id];
       if (!old || old.deletedAt) throw new ApiError(404, 'not_found');
-      const item = fridgeItem(input, old.id, old.createdAt);
+      const item = fridgeItem(
+        { ...input, qty: input.qty ?? old.qty },
+        old.id,
+        old.createdAt,
+      );
       items[id] = { ...item, rev: await bump(db) };
       await put(db, 'fridgeItems', items);
       return item;

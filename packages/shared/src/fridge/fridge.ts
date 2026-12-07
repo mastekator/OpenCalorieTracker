@@ -20,23 +20,32 @@ const per100Schema = z.object({
   carbsG: z.number().min(0).max(100),
 });
 
-/** `POST`/`PUT` of a fridge item (ADR-0055 §2): `per100` is all four values or none. */
-export const fridgeItemInputSchema = z
-  .object({
-    name: z.string().trim().min(1).max(120),
-    /** 0 = "ran out", the row stays. */
-    qty: z.number().min(0).max(100000),
-    unit: fridgeUnitSchema,
-    /** Grams in one piece; only for `pcs`. */
-    pieceG: z.number().positive().max(5000).nullish(),
-    per100: per100Schema.nullish(),
-    source: ingredientSourceSchema,
-    foodId: foodIdSchema.nullish(),
-    barcode: barcodeSchema.nullish(),
-  })
+const fridgeItemBase = z.object({
+  name: z.string().trim().min(1).max(120),
+  /** 0 = "ran out", the row stays. */
+  qty: z.number().min(0).max(100000),
+  unit: fridgeUnitSchema,
+  /** Grams in one piece; only for `pcs`. */
+  pieceG: z.number().positive().max(5000).nullish(),
+  per100: per100Schema.nullish(),
+  source: ingredientSourceSchema,
+  foodId: foodIdSchema.nullish(),
+  barcode: barcodeSchema.nullish(),
+});
+const fridgeItemUpdateBase = fridgeItemBase.extend({
+  qty: fridgeItemBase.shape.qty.optional(),
+});
+
+/** `POST` of a fridge item (ADR-0055 §2): `per100` is all four values or none. */
+export const fridgeItemInputSchema = fridgeItemBase
   .refine((i) => i.pieceG == null || i.unit === 'pcs', { path: ['pieceG'] })
   .refine(foodIdOk, { path: ['foodId'] });
 export type FridgeItemInput = z.infer<typeof fridgeItemInputSchema>;
+/** `PUT` of a fridge item: without `qty` the server keeps its current amount, so a cook elsewhere isn't overwritten (OCT-885). */
+export const fridgeItemUpdateSchema = fridgeItemUpdateBase
+  .refine((i) => i.pieceG == null || i.unit === 'pcs', { path: ['pieceG'] })
+  .refine(foodIdOk, { path: ['foodId'] });
+export type FridgeItemUpdate = z.infer<typeof fridgeItemUpdateSchema>;
 
 /** `POST /fridge/items/:id/add` (OCT-876): an amount in the item's unit, added on the server. */
 export const fridgeAddSchema = z.object({

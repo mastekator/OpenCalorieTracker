@@ -24,6 +24,7 @@ import {
   type FridgeItem,
   type CookInput,
   type FridgeItemInput,
+  type FridgeItemUpdate,
   readyLeftG,
   readyVisible,
   searchKey,
@@ -745,8 +746,8 @@ export async function saveReadyDish(
  */
 export async function saveFridgeItem(
   db: Db,
-  input: FridgeItemInput,
-  id?: number,
+  // A new item needs its amount; an edit sends it only when changed (OCT-885).
+  ...[input, id]: [FridgeItemInput] | [FridgeItemUpdate, number]
 ) {
   const item: FridgeItem = id
     ? await api(`/api/fridge/items/${id}`, fridgeItemSchema, {

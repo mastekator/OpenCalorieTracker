@@ -74,6 +74,7 @@ import { useToday } from '../diary/useToday';
 import { useIdeas } from '../ideas/useIdeas';
 import {
   FridgeItemSheet,
+  type SaveFridgeItem,
   fromFood,
   fromHistory,
   fromProduct,
@@ -132,7 +133,7 @@ export function KitchenScreen() {
         foods: searchFoods,
         off: settings?.offEnabled ? searchOff : undefined,
         lookup: (code) => lookupProduct(db, code),
-        onSave: (input, id) => saveFridgeItem(db, input, id),
+        onSave: (...a) => saveFridgeItem(db, ...a),
         onAddMany: (creates, adds) => addFridgeItems(db, creates, adds),
         onDelete: (id) =>
           deleteFridgeItem(db, id).catch(() =>
@@ -181,7 +182,7 @@ export type FridgeData = {
   off?: SearchOff;
   lookup?: (code: string) => Promise<BarcodeResult>;
   /** Resolves when saved; a rejection keeps the item sheet open with an error. */
-  onSave: (input: FridgeItemInput, id?: number) => Promise<unknown>;
+  onSave: SaveFridgeItem;
   /** «Add N items» from a photo (addFridgeItems). */
   onAddMany: (
     creates: FridgeItemInput[],
@@ -579,8 +580,8 @@ export function KitchenView({
           draft={edit.draft}
           online={fridge.online}
           syncedAt={fridge.syncedAt}
-          onSave={async (input) => {
-            await fridge.onSave(input, edit.item?.id);
+          onSave={async (...a) => {
+            await fridge.onSave(...a);
             setEdit(null);
           }}
           onDelete={
