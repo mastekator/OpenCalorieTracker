@@ -171,9 +171,43 @@ describe('POST /api/imports (ADR-0026 §5)', () => {
 
   it('answers an OCT file with its preview at once, drinks with a photo and a recipe key aside', async () => {
     const t = await setup();
-    // Drinks are not imported (ADR-0046 §6); their new fields must not break the meals.
+    // Drinks, the fridge and ready dishes are not imported (ADR-0046 §6, OCT-886); they must not break the meals.
+    const base = JSON.parse(octFile()) as { settings: object };
     const file = {
-      ...(JSON.parse(octFile()) as object),
+      ...base,
+      settings: {
+        ...base.settings,
+        microsEnabled: true,
+        supplementsEnabled: false,
+        favoriteDrinks: ['coffee'],
+      },
+      fridgeItems: [
+        {
+          id: 1,
+          name: 'Eggs',
+          qty: 6,
+          unit: 'pcs',
+          pieceG: 60,
+          per100: null,
+          source: 'manual',
+          foodId: null,
+          barcode: null,
+          createdAt: '2026-11-20T06:00:00.000Z',
+        },
+      ],
+      readyDishes: [
+        {
+          id: 2,
+          recipeId: null,
+          name: 'Borscht',
+          per100: { kcal: 120, proteinG: 5, fatG: 4, carbsG: 15 },
+          servingG: null,
+          initialG: 900,
+          adjustG: 0,
+          cookedAt: '2026-11-20T06:00:00.000Z',
+          discardedAt: null,
+        },
+      ],
       drinks: [
         {
           key: 'custom:3',

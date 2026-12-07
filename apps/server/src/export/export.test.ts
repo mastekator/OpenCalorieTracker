@@ -586,6 +586,104 @@ describe('GET /api/export', () => {
     expect(plain.body.toString()).not.toContain('photos/');
   });
 
+  it('exports live fridge items, ready dishes and module settings, only own (OCT-886)', async () => {
+    const t = await setup();
+    await t.signIn('b@example.com');
+    const id = (email: string) =>
+      (
+        t.db.prepare('SELECT id FROM users WHERE email = ?').get(email) as {
+          id: number;
+        }
+      ).id;
+    const me = id('admin@example.com');
+    const them = id('b@example.com');
+    t.db
+      .prepare(
+        `UPDATE users SET micros_enabled = 1, supplements_enabled = 1, favorite_drinks = '["coffee"]' WHERE id = ?`,
+      )
+      .run(me);
+    const addItem = t.db.prepare(
+      `INSERT INTO fridge_items (user_id, name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, created_at, deleted_at, rev)
+       VALUES (?, ?, ?, ?, 'pcs', 60, 155, 13, 11, 1, 'manual', 1764600000000, ?, 1)`,
+    );
+    addItem.run(me, 'Eggs', 'eggs', 6, null);
+    addItem.run(me, 'Gone', 'gone', 1, 1764600000000);
+    addItem.run(them, 'Theirs', 'theirs', 1, null);
+    const addDish = t.db.prepare(
+      `INSERT INTO ready_dishes (user_id, name, kcal_100, protein_100, fat_100, carbs_100, initial_g, adjust_g, cooked_at, discarded_at, rev)
+       VALUES (?, ?, 120, 5, 4, 15, 900, -100, 1764600000000, ?, 1)`,
+    );
+    addDish.run(me, 'Borscht', null);
+    addDish.run(me, 'Old stew', 1764700000000);
+    addDish.run(them, 'Their soup', null);
+
+    const file = octExportSchema.parse(
+      JSON.parse((await t.download('/export')).body.toString()),
+    );
+    expect(file.settings).toMatchObject({
+      microsEnabled: true,
+      supplementsEnabled: true,
+      favoriteDrinks: ['coffee'],
+    });
+    expect(file.fridgeItems).toEqual([
+      {
+        id: expect.any(Number),
+        name: 'Eggs',
+        qty: 6,
+        unit: 'pcs',
+        pieceG: 60,
+        per100: { kcal: 155, proteinG: 13, fatG: 11, carbsG: 1 },
+        source: 'manual',
+        foodId: null,
+        barcode: null,
+        createdAt: '2025-12-01T14:40:00.000Z',
+      },
+    ]);
+    expect(file.readyDishes).toEqual([
+      expect.objectContaining({
+        name: 'Borscht',
+        recipeId: null,
+        initialG: 900,
+        adjustG: -100,
+        discardedAt: null,
+      }),
+      expect.objectContaining({
+        name: 'Old stew',
+        discardedAt: '2025-12-02T18:26:40.000Z',
+      }),
+    ]);
+  });
+
+  it('still reads a file from before the fridge and module settings', () => {
+    const old = {
+      format: 'oct-export',
+      version: 1,
+      exportedAt: '2026-11-21T10:00:00.000Z',
+      app: '0.6.1',
+      period: null,
+      profile: {
+        sex: null,
+        birthDate: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
+        goal: null,
+        targetWeightKg: null,
+        deadline: null,
+      },
+      norm: null,
+      settings: {
+        locale: 'en',
+        theme: 'system',
+        units: 'metric',
+        offEnabled: false,
+      },
+      meals: [],
+      weighings: [],
+    };
+    expect(octExportSchema.safeParse(old).success).toBe(true);
+  });
+
   it('rejects a half-open or reversed period and a request without a session', async () => {
     const t = await setup();
     expect((await t.get('/export?from=2026-11-01')).status).toBe(400);

@@ -6,10 +6,12 @@ import {
   macroSchema,
   mealTypeSchema,
 } from '../meals.js';
+import { fridgeItemSchema } from '../fridge/fridge.js';
 import { illustrationIdSchema } from '../illustrations/dictionary.js';
 import { microOverGrams, microsSchema } from '../micros/micros.js';
 import {
   builtinDrinkKeySchema,
+  favoriteDrinksSchema,
   drinkInputSchema,
   drinkKeySchema,
   waterGoalSchema,
@@ -19,6 +21,7 @@ import {
   manualNormSchema,
   profileSchema,
 } from '../norm/schemas.js';
+import { readyDishSchema } from '../recipes/ready.js';
 import { localeSchema, themeSchema } from '../settings.js';
 import { supplementUnitSchema } from '../supplements/supplements.js';
 import { unitSchema, unitsSchema } from '../units.js';
@@ -146,6 +149,9 @@ export const octExportSchema = z.object({
     waterEnabled: z.boolean().optional(),
     /** Built-in drinks the user hid. */
     hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
+    microsEnabled: z.boolean().optional(),
+    supplementsEnabled: z.boolean().optional(),
+    favoriteDrinks: favoriteDrinksSchema.optional(),
   }),
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
@@ -168,6 +174,10 @@ export const octExportSchema = z.object({
   supplements: z.array(octExportSupplementSchema).optional(),
   /** Marks of the period. */
   supplementDoses: z.array(octExportSupplementDoseSchema).optional(),
+  /** Live fridge items. Import does not restore the fridge. */
+  fridgeItems: z.array(fridgeItemSchema.omit({ deletedAt: true })).optional(),
+  /** Ready dishes, discarded ones too. Import does not restore them. */
+  readyDishes: z.array(readyDishSchema).optional(),
 });
 export type OctExport = z.infer<typeof octExportSchema>;
 

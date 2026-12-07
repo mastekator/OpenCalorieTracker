@@ -14,7 +14,7 @@ import { parseMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
 import { readRecipe } from './read.js';
 
-interface Row {
+export interface ReadyDishRow {
   id: number;
   recipe_id: number | null;
   name: string;
@@ -30,7 +30,7 @@ interface Row {
   discarded_at: number | null;
 }
 
-const toDish = (r: Row): ReadyDish => {
+export const toDish = (r: ReadyDishRow): ReadyDish => {
   const micros = parseMicros(r.micros_100);
   return {
     id: r.id,
@@ -53,7 +53,11 @@ const toDish = (r: Row): ReadyDish => {
 };
 
 const readReadyDish = (db: Database, id: number) =>
-  toDish(db.prepare('SELECT * FROM ready_dishes WHERE id = ?').get(id) as Row);
+  toDish(
+    db
+      .prepare('SELECT * FROM ready_dishes WHERE id = ?')
+      .get(id) as ReadyDishRow,
+  );
 
 /** Ready dishes changed in `(since, upTo]`, for `/api/sync` (ADR-0047 §5). */
 export const readReadyDishesByRev = (
@@ -67,7 +71,7 @@ export const readReadyDishesByRev = (
       .prepare(
         'SELECT * FROM ready_dishes WHERE user_id = ? AND rev > ? AND rev <= ? ORDER BY rev',
       )
-      .all(userId, since, upTo) as Row[]
+      .all(userId, since, upTo) as ReadyDishRow[]
   ).map(toDish);
 
 /** Keep a cooked recipe as leftovers and edit or discard them, online only (ADR-0047 §3). */

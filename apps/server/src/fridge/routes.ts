@@ -15,7 +15,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { bumpRev } from '../sync/rev.js';
 
-interface Row {
+export interface FridgeRow {
   id: number;
   name: string;
   qty: number;
@@ -32,7 +32,7 @@ interface Row {
   deleted_at: number | null;
 }
 
-const toItem = (r: Row): FridgeItem => ({
+export const toItem = (r: FridgeRow): FridgeItem => ({
   id: r.id,
   name: r.name,
   qty: r.qty,
@@ -67,7 +67,7 @@ export const readFridgeItemsByRev = (
       .prepare(
         'SELECT * FROM fridge_items WHERE user_id = ? AND rev > ? AND rev <= ? ORDER BY rev',
       )
-      .all(userId, since, upTo) as Row[]
+      .all(userId, since, upTo) as FridgeRow[]
   ).map(toItem);
 
 /** What «Ideas from the fridge» builds from (ADR-0055 §5): live items with qty > 0, at most 100, latest added first. */
@@ -77,7 +77,7 @@ export const readFridgeForIdeas = (db: Database, userId: number) =>
       .prepare(
         'SELECT * FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL AND qty > 0 ORDER BY created_at DESC, id DESC LIMIT 100',
       )
-      .all(userId) as Row[]
+      .all(userId) as FridgeRow[]
   ).map(toItem);
 
 /** The columns a create or a replace writes, in `COLS` order. */
@@ -106,7 +106,9 @@ const createSchema = z.object({
 export function fridgeRoutes({ db }: AppDeps) {
   const read = (id: number) =>
     toItem(
-      db.prepare('SELECT * FROM fridge_items WHERE id = ?').get(id) as Row,
+      db
+        .prepare('SELECT * FROM fridge_items WHERE id = ?')
+        .get(id) as FridgeRow,
     );
   /** The user's item id from the path, deleted ones included; undefined if not theirs. */
   const find = (userId: number, param: string) =>
