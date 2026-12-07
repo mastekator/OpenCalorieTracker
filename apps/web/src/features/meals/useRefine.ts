@@ -38,12 +38,16 @@ export function useRefine<S>() {
   // Refinements left in this session from the last answer; null: no limit or not known yet (ADR-0020 §6).
   const [left, setLeft] = useState<number | null>(null);
   const current = useRef<AbortController | null>(null);
+  // A request the client gave up on by its timeout: the same input asks again with its requestId,
+  // so the server answers from its cache instead of a second paid call (OCT-883).
+  const timedOut = useRef<{ key: string; requestId: string } | null>(null);
 
   useEffect(() => () => current.current?.abort(), []);
 
   const cancel = () => {
     current.current?.abort();
     current.current = null;
+    timedOut.current = null;
     setState(IDLE);
   };
 
@@ -52,7 +56,11 @@ export function useRefine<S>() {
     current.current?.abort();
     const ctrl = new AbortController();
     current.current = ctrl;
-    const body: RefineRequest = { ...input, requestId: uuid(), sessionId };
+    const key = JSON.stringify(input);
+    const requestId =
+      timedOut.current?.key === key ? timedOut.current.requestId : uuid();
+    timedOut.current = null;
+    const body: RefineRequest = { ...input, requestId, sessionId };
     setState({ status: 'busy' });
     const slow = setTimeout(
       () => setState((s) => (s.status === 'busy' ? { status: 'slow' } : s)),
@@ -62,15 +70,18 @@ export function useRefine<S>() {
     let resumed = false;
 
     const call = async (): Promise<RefineResponse> => {
+      // setTimeout, not AbortSignal.timeout: fake timers drive it in tests.
+      const timeout = new AbortController();
+      const timer = setTimeout(
+        () => timeout.abort(new DOMException('Timed out', 'TimeoutError')),
+        TIMEOUT_MS,
+      );
       try {
         return await withConsent('text', () =>
           api('/api/ai/refine', refineResponseSchema, {
             method: 'POST',
             body,
-            signal: AbortSignal.any([
-              ctrl.signal,
-              AbortSignal.timeout(TIMEOUT_MS),
-            ]),
+            signal: AbortSignal.any([ctrl.signal, timeout.signal]),
           }),
         );
       } catch (err) {
@@ -85,6 +96,8 @@ export function useRefine<S>() {
           return call();
         }
         throw err;
+      } finally {
+        clearTimeout(timer);
       }
     };
 
@@ -97,6 +110,8 @@ export function useRefine<S>() {
       return res;
     } catch (err) {
       if (ctrl.signal.aborted) return null;
+      if (err instanceof DOMException && err.name === 'TimeoutError')
+        timedOut.current = { key, requestId };
       // Not an error to show: the screen says so under the field instead.
       if (err instanceof ApiError && err.code === 'refine_limit_reached') {
         setLeft(0);

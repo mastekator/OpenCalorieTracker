@@ -5,6 +5,7 @@ import {
   type LanguageModelUsage,
 } from 'ai';
 import {
+  AI_ATTEMPT_TIMEOUT_MS,
   NO_DIET,
   normalizeGtin,
   packageModelDietSchema,
@@ -51,7 +52,7 @@ export const UNIT_RULE =
 /** Same rule in the photo and refine prompts (ADR-0028 §6). */
 export const DRINK_RULE =
   'Set "drink" to true for anything people drink rather than eat with a spoon, from any cuisine: water, coffee, tea, juice, milk, plant milk, soda, beer, coconut water, kombucha, jamu, kvass, kefir, ayran, lassi, energy drink; when in doubt about a liquid in a glass, cup or bottle with "unit" "ml" and a drink\'s name, set true. Soup, smoothie, yogurt and other liquid food are food, set "drink" to false. Set "alcohol" to true only for a drink with alcohol: beer, cider, wine, spirits, a cocktail with alcohol; non-alcoholic beer or wine, kvass, kefir and anything you are not sure about: false.';
-export const RECOGNIZE_TIMEOUT_MS = 60_000;
+export const RECOGNIZE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 /** A sanitized dish before the server looks up its printed code (ADR-0036 §3). */
 export type SanitizedPackageDish = PackageDish & { printedBarcode?: string };

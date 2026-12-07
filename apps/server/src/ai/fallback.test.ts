@@ -1,7 +1,10 @@
 import { APICallError, TypeValidationError } from 'ai';
+import { AI_ATTEMPT_TIMEOUT_MS, AI_CLIENT_TIMEOUT_MS } from '@oct/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, mockModel } from '../test/ai.js';
 import { callModel, noVisionError, type AiCall } from './common.js';
+import { RECOGNIZE_TIMEOUT_MS } from './recognize.js';
+import { REFINE_TIMEOUT_MS } from './refine.js';
 import {
   FALLBACK_PAUSE_MS,
   fallbackStats,
@@ -74,6 +77,26 @@ describe('callModel fallback (ADR-0052 §2–3)', () => {
     );
     await vi.advanceTimersByTimeAsync(1000 + 900);
     await expect(result).resolves.toBe('spare');
+  });
+
+  it('primary timing out, then a slow fallback, still answers within the client timeout', async () => {
+    vi.useFakeTimers();
+    const ai: AiCall = { model: primary, fallback: spare };
+    const timeoutMs = AI_ATTEMPT_TIMEOUT_MS;
+    const result = callModel(ai, { ...opts, timeoutMs }, (signal, model) =>
+      model === primary
+        ? new Promise((_, reject) =>
+            signal.addEventListener('abort', () => reject(signal.reason)),
+          )
+        : new Promise((resolve) =>
+            setTimeout(() => resolve('spare'), timeoutMs - 1000),
+          ),
+    );
+    await vi.advanceTimersByTimeAsync(2 * timeoutMs - 1000);
+    await expect(result).resolves.toBe('spare');
+    expect(2 * timeoutMs).toBeLessThan(AI_CLIENT_TIMEOUT_MS);
+    expect(RECOGNIZE_TIMEOUT_MS).toBe(AI_ATTEMPT_TIMEOUT_MS);
+    expect(REFINE_TIMEOUT_MS).toBe(AI_ATTEMPT_TIMEOUT_MS);
   });
 
   it.each([

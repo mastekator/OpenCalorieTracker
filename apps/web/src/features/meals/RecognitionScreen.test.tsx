@@ -293,7 +293,8 @@ describe('RecognitionScreen', () => {
     expect(screen.getByRole('button', { name: 'Enter manually' })).toBeTruthy();
   });
 
-  it('gives up after 65 s with «unavailable»', async () => {
+  it('gives up after both AI attempts (primary and fallback) with «unavailable»', async () => {
+    expect(TIMEOUT_MS).toBeGreaterThan(120_000);
     const timeout = new AbortController();
     const spy = vi
       .spyOn(AbortSignal, 'timeout')

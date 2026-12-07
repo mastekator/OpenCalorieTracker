@@ -1,4 +1,9 @@
 import { z } from 'zod';
+
+/** One model attempt of recognition and refinement on the server (ADR-0007). */
+export const AI_ATTEMPT_TIMEOUT_MS = 60_000;
+/** The client waits for both attempts, primary and fallback (ADR-0052 §2), plus a margin. */
+export const AI_CLIENT_TIMEOUT_MS = 2 * AI_ATTEMPT_TIMEOUT_MS + 5_000;
 import { answeredBySchema } from './ai-consent.js';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
 import { mayContainSchema } from './norm/may-contain.js';

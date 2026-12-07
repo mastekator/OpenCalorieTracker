@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { X } from 'lucide-react';
 import {
+  AI_CLIENT_TIMEOUT_MS,
   aiStatusSchema,
   mergePackages,
   packageRecognitionSchema,
@@ -58,8 +59,8 @@ export type MealEditState =
     };
 
 export const SLOW_MS = 10_000;
-/** Client safety net over the server's 60 s (ADR-0007). */
-export const TIMEOUT_MS = 65_000;
+/** Client safety net over the server's primary and fallback attempts (ADR-0007, ADR-0052). */
+export const TIMEOUT_MS = AI_CLIENT_TIMEOUT_MS;
 
 const hidden = () => document.visibilityState === 'hidden';
 
