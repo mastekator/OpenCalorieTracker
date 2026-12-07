@@ -2406,7 +2406,7 @@ const ru: DeepPartial<typeof en> = {
     no_cook: 'Без готовки',
     quick: 'Быстро',
     wish: 'Пожелание',
-    wish_placeholder: '«из курицы и риса», «без молочного»…',
+    wish_placeholder: 'Пожелание: «из курицы и риса», «без молочного»…',
     one_meal: 'Идеи на один приём\u00a0— до {max}\u00a0ккал',
     mine: 'Из ваших блюд',
     had: 'Вы ели',
