@@ -520,7 +520,10 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     expect(added).toMatchObject({ name: 'Milk', qty: 1000, deletedAt: null });
     expect((await sync(page.rev)).fridgeItems).toEqual([added]);
 
-    await put(`/api/fridge/items/${added!.id}`, item('Milk', 500));
+    await put(`/api/fridge/items/${added!.id}`, item('Milk', 300));
+    expect(
+      await post(`/api/fridge/items/${added!.id}/add`, { qty: 200 }),
+    ).toMatchObject({ id: added!.id, qty: 500 });
     await demoApi(`/api/fridge/items/${added!.id}`, any, { method: 'DELETE' });
     // Idempotent; an unknown item is 404, as is editing a deleted one.
     await demoApi(`/api/fridge/items/${added!.id}`, any, { method: 'DELETE' });
@@ -528,6 +531,9 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     expect(gone).toMatchObject({ qty: 500, deletedAt: expect.any(String) });
     await expect(
       put(`/api/fridge/items/${added!.id}`, item('Milk', 1)),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      post(`/api/fridge/items/${added!.id}/add`, { qty: 1 }),
     ).rejects.toMatchObject({ status: 404 });
     await expect(
       demoApi('/api/fridge/items/999', any, { method: 'DELETE' }),

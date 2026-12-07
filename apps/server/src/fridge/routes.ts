@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
+  fridgeAddSchema,
   fridgeItemInputSchema,
   nameKey,
   type FridgeItem,
@@ -152,6 +153,26 @@ export function fridgeRoutes({ db }: AppDeps) {
                WHERE id = ?`,
             )
             .run(...values(c.req.valid('json')), bumpRev(db, userId), item.id),
+        )();
+        return c.json(read(item.id));
+      },
+    )
+    .post(
+      '/fridge/items/:id/add',
+      requireUser,
+      validate('json', fridgeAddSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const item = find(userId, c.req.param('id'));
+        if (!item || item.deleted_at !== null)
+          throw new ApiError(404, 'not_found');
+        // Adds to what the server has, so a change not yet synced to the client isn't overwritten.
+        db.transaction(() =>
+          db
+            .prepare(
+              'UPDATE fridge_items SET qty = MIN(qty + ?, 100000), rev = ? WHERE id = ?',
+            )
+            .run(c.req.valid('json').qty, bumpRev(db, userId), item.id),
         )();
         return c.json(read(item.id));
       },

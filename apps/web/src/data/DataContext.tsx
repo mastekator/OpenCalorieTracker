@@ -764,13 +764,14 @@ export async function saveFridgeItem(
 }
 
 /**
- * «Add N items» from a photo (OCT-829): new items in one POST, then a PUT per match, each into the
- * local copy as it lands. A failure isn't rolled back: the copy is pulled again and the error thrown.
+ * «Add N items» from a photo (OCT-829): new items in one POST, then an add per match (OCT-876: the
+ * server sums, so an unsynced change there survives), each into the local copy as it lands.
+ * A failure isn't rolled back: the copy is pulled again and the error thrown.
  */
 export async function addFridgeItems(
   db: Db,
   creates: FridgeItemInput[],
-  updates: { id: number; input: FridgeItemInput }[],
+  adds: { id: number; qty: number }[],
 ) {
   try {
     if (creates.length) {
@@ -782,7 +783,18 @@ export async function addFridgeItems(
       for (const item of items) await db.put('fridgeItems', item);
       emitChange();
     }
-    for (const u of updates) await saveFridgeItem(db, u.input, u.id);
+    for (const a of adds) {
+      const item = await api(
+        `/api/fridge/items/${a.id}/add`,
+        fridgeItemSchema,
+        {
+          method: 'POST',
+          body: { qty: a.qty },
+        },
+      );
+      await db.put('fridgeItems', item);
+      emitChange();
+    }
   } catch (err) {
     await pull(db).catch(() => {});
     throw err;
