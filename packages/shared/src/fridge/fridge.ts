@@ -168,20 +168,35 @@ export const photoToFridge = (
   rows: readonly PhotoFridgeRow[],
   items: readonly FridgeItem[],
 ) => {
-  const creates: FridgeItemInput[] = [];
+  const news: { item: FridgeItemInput; key: string; grams: number }[] = [];
   const merged = new Map<number, number>();
   for (const r of rows) {
     if (r.skip) continue;
     const m = photoMatch(r, items);
     if (!m) {
-      creates.push({
-        name: r.name,
-        qty: round1(r.grams),
-        unit: r.unit,
-        // An AI value out of the item's range is left unset rather than refused.
-        per100: per100Schema.safeParse(r.per100).data ?? null,
-        source: r.source,
-        barcode: r.barcode ?? null,
+      // Two new rows of one product make one item, matched like the fridge: barcode, then name.
+      const key = nameKey(r.name);
+      const same = news.filter((n) => n.item.unit === r.unit);
+      const prev =
+        (r.barcode != null && same.find((n) => n.item.barcode === r.barcode)) ||
+        same.find((n) => n.key === key);
+      if (prev) {
+        prev.grams += r.grams;
+        prev.item.barcode ??= r.barcode ?? null;
+        continue;
+      }
+      news.push({
+        key,
+        grams: r.grams,
+        item: {
+          name: r.name,
+          qty: 0,
+          unit: r.unit,
+          // An AI value out of the item's range is left unset rather than refused.
+          per100: per100Schema.safeParse(r.per100).data ?? null,
+          source: r.source,
+          barcode: r.barcode ?? null,
+        },
       });
       continue;
     }
@@ -194,6 +209,7 @@ export const photoToFridge = (
   const adds = [...merged]
     .filter(([, qty]) => qty > 0)
     .map(([id, qty]) => ({ id, qty }));
+  const creates = news.map((n) => ({ ...n.item, qty: round1(n.grams) }));
   return { creates, adds };
 };
 

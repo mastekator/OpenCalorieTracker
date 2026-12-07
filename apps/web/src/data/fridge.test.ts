@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SyncResponse } from '@oct/shared';
+import { photoToFridge, type SyncResponse } from '@oct/shared';
 import { FRIDGE } from '../features/kitchen/fixtures';
 import {
   addFridgeItems,
@@ -90,6 +90,46 @@ describe('fridge on the device (ADR-0055 §4)', () => {
       ],
     ]);
     expect((await db.get('fridgeItems', CHICKEN.id))?.qty).toBe(900);
+  });
+
+  it('a photo save failing after the POST throws and pulls the copy (OCT-891)', async () => {
+    db = await openUserDb(7);
+    await db.put('fridgeItems', CHICKEN);
+    const tomatoes = {
+      ...CHICKEN,
+      id: 99,
+      name: 'Tomatoes',
+      qty: 500,
+      unit: 'g' as const,
+      pieceG: null,
+    };
+    const fetch = vi.fn(async (url: string) =>
+      url === '/api/fridge/items'
+        ? Response.json([tomatoes], { status: 201 })
+        : url.startsWith('/api/sync')
+          ? Response.json(page({ fridgeItems: [CHICKEN, tomatoes] }))
+          : Response.json({ error: { code: 'internal' } }, { status: 500 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const row = {
+      name: 'Tomatoes',
+      grams: 500,
+      unit: 'g' as const,
+      per100: { kcal: 20, proteinG: 1, fatG: 0, carbsG: 4 },
+      source: 'ai' as const,
+    };
+    const first = photoToFridge([row], [CHICKEN]);
+    await expect(
+      addFridgeItems(db, first.creates, [{ id: CHICKEN.id, qty: 300 }]),
+    ).rejects.toThrow();
+    // One POST, no retry inside; the copy is the server's: the new item is in, the match unchanged.
+    expect(
+      fetch.mock.calls.filter(([u]) => u === '/api/fridge/items'),
+    ).toHaveLength(1);
+    expect(await db.getAll('fridgeItems')).toEqual([CHICKEN, tomatoes]);
+    // Trying the same photo again matches the item it created instead of making a second one.
+    const again = photoToFridge([row], await db.getAll('fridgeItems'));
+    expect(again).toEqual({ creates: [], adds: [{ id: 99, qty: 500 }] });
   });
 
   it('a failed save throws and leaves the copy as it is', async () => {
