@@ -2296,6 +2296,8 @@ export const en = {
     recipe_note: 'A draft from an idea. Save it to add it to the Kitchen.',
     ai: 'AI ideas',
     ai_taste: 'AI ideas · new dishes you’d like',
+    ai_fridge: 'AI ideas · from your foods',
+    ai_both: 'AI ideas · one meal, from your foods',
     thinking: 'Coming up with 3 ideas…',
     most_protein: 'Most protein',
     more: 'More ideas',

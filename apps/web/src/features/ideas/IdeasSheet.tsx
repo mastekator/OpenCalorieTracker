@@ -224,12 +224,7 @@ export function IdeasSheet({
             multiple
             labelledBy={chipsId}
             options={[
-              { value: 'noCook', label: t('ideas.no_cook') },
-              { value: 'quick', label: t('ideas.quick') },
-              // Without the fridge, what is left today is the only input: no chip to turn it off.
-              ...(form.fridge
-                ? [{ value: 'rest' as const, label: t('ideas.chip_rest') }]
-                : []),
+              // OCT-791 P–P3: the fridge first, then the budget, then the dish filters.
               ...(fridge === undefined
                 ? []
                 : [
@@ -239,6 +234,12 @@ export function IdeasSheet({
                       disabled: !fridge && !form.fridge,
                     },
                   ]),
+              // Without the fridge, what is left today is the only input: no chip to turn it off.
+              ...(form.fridge
+                ? [{ value: 'rest' as const, label: t('ideas.chip_rest') }]
+                : []),
+              { value: 'noCook', label: t('ideas.no_cook') },
+              { value: 'quick', label: t('ideas.quick') },
             ]}
             value={chips}
             onChange={(next: Chip[]) =>
@@ -327,7 +328,15 @@ export function IdeasSheet({
         {ai.state !== 'idle' && (
           <section className="ideas__block" aria-label={t('ideas.ai')}>
             <p className="list__title">
-              {t(ai.state === 'ok' ? 'ideas.ai_taste' : 'ideas.ai')}
+              {t(
+                ai.state !== 'ok'
+                  ? 'ideas.ai'
+                  : !form.fridge
+                    ? 'ideas.ai_taste'
+                    : form.rest
+                      ? 'ideas.ai_both'
+                      : 'ideas.ai_fridge',
+              )}
             </p>
             {lock}
             {aiBlock()}

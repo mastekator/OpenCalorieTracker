@@ -182,6 +182,9 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(screen.getAllByRole('img', { name: 'At home' })).toHaveLength(2);
     expect(screen.getByText('not at home')).toBeTruthy();
     expect(screen.getByText(/^The provider gets the names/)).toBeTruthy();
+    expect(
+      screen.getByText('AI ideas · one meal, from your foods'),
+    ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: `Log: ${FRIDGE_IDEA.name}` }),
     );
