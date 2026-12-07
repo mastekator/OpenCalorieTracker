@@ -124,7 +124,7 @@ food.example.com {
 
 If Caddy runs in its own container, `127.0.0.1:3000` is not reachable from it: put both containers on one Docker network and use `reverse_proxy opencalorietracker:3000`.
 
-Other proxies: [nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html), [Traefik](https://doc.traefik.io/traefik/routing/providers/docker/), [Synology DSM reverse proxy](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/system_login_portal_advanced). Whatever you use, keep [`TRUST_PROXY_HOPS`](#trust_proxy_hops-the-real-client-ip) equal to the number of proxies.
+Other proxies: [nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html), [Traefik](https://doc.traefik.io/traefik/routing/providers/docker/), [Synology DSM reverse proxy](https://kb.synology.com/en-global/DSM/help/DSM/AdminCenter/system_login_portal_advanced). Whatever you use, keep [`TRUST_PROXY_HOPS`](#trust_proxy_hops-the-real-client-ip) equal to the number of proxies, and its read timeout at 125 seconds or more: photo recognition can wait for the primary model and then the fallback.
 
 ### Updating
 

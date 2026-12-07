@@ -1,5 +1,6 @@
 import { generateText, Output, type UserContent } from 'ai';
 import {
+  AI_ATTEMPT_TIMEOUT_MS,
   NO_DIET,
   refineModelDietSchema,
   refineModelSchema,
@@ -36,7 +37,7 @@ import {
 
 /** Bump on every prompt change; it is logged with each call. */
 export const REFINE_PROMPT_VERSION = 12;
-export const REFINE_TIMEOUT_MS = 60_000;
+export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {
   mode: RefineMode;
