@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   Camera,
   Ellipsis,
@@ -33,6 +33,9 @@ type Props = {
   ideas?: { onOpen: () => void; offline: boolean };
 };
 
+/** «Needs internet» under «Ideas from what I have»: one fridge list per screen. */
+export const IDEAS_WHY_ID = 'fridge-ideas-why';
+
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
 export function FridgeList({
   items,
@@ -44,7 +47,6 @@ export function FridgeList({
   ideas,
 }: Props) {
   const { t } = useT();
-  const whyId = useId();
   const [all, setAll] = useState(false);
   const [menu, setMenu] = useState<FridgeItem | null>(null);
   const home = items.filter((i) => i.qty > 0);
@@ -97,17 +99,20 @@ export function FridgeList({
       {offline}
       {ideas && (
         <div className="fridge__ideas">
-          <Button
-            variant="tonal"
-            disabled={ideas.offline}
-            aria-describedby={ideas.offline ? whyId : undefined}
-            onClick={ideas.onOpen}
-          >
-            <Sparkles aria-hidden="true" />
-            {t('fridge.invent')}
-          </Button>
+          {/* Desktop: a compact button right of the title instead (KitchenView, OCT-791 §6). */}
+          <div className="fridge__touch">
+            <Button
+              variant="tonal"
+              disabled={ideas.offline}
+              aria-describedby={ideas.offline ? IDEAS_WHY_ID : undefined}
+              onClick={ideas.onOpen}
+            >
+              <Sparkles aria-hidden="true" />
+              {t('fridge.invent')}
+            </Button>
+          </div>
           {ideas.offline && (
-            <p id={whyId} className="fridge__note">
+            <p id={IDEAS_WHY_ID} className="fridge__note">
               {t('today.ideas_offline')}
             </p>
           )}

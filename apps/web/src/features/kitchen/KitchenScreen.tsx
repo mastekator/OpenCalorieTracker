@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   Sparkle,
+  Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import { useLocation } from 'wouter';
@@ -67,7 +68,7 @@ import {
   fromProduct,
   type FridgeDraft,
 } from './FridgeItemSheet';
-import { FridgeList } from './FridgeList';
+import { FridgeList, IDEAS_WHY_ID } from './FridgeList';
 import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
@@ -264,6 +265,20 @@ export function KitchenView({
           // Desktop: a labelled button right of the title (OCT-791 §6).
           onFridge && (
             <span className="kitchen__desk">
+              {ideas?.card && !!fridge.items?.length && (
+                <Button
+                  small
+                  variant="tonal"
+                  disabled={ideas.card.offline}
+                  aria-describedby={
+                    ideas.card.offline ? IDEAS_WHY_ID : undefined
+                  }
+                  onClick={ideas.card.onOpen}
+                >
+                  <Sparkles aria-hidden="true" />
+                  {t('fridge.invent')}
+                </Button>
+              )}
               <Button small disabled={!fridge.online} onClick={addItem}>
                 <Plus aria-hidden="true" />
                 {t('fridge.add')}

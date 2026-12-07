@@ -263,10 +263,12 @@ describe('KitchenView «Ideas from what I have» (OCT-791 B, D, P)', () => {
       </I18nProvider>,
     );
   };
-  const button = () =>
-    screen.queryByRole('button', {
+  // Two in the DOM: by the list (phone) and right of the title (desktop), CSS shows one.
+  const buttons = () =>
+    screen.queryAllByRole('button', {
       name: 'Ideas from what I have',
-    }) as HTMLButtonElement | null;
+    }) as HTMLButtonElement[];
+  const button = () => buttons()[0] ?? null;
   afterEach(() => history.replaceState(null, '', '/kitchen'));
 
   it('without AI: no button', async () => {
@@ -294,10 +296,13 @@ describe('KitchenView «Ideas from what I have» (OCT-791 B, D, P)', () => {
 
   it('offline: disabled with «Needs internet»', async () => {
     await show({ card: { onOpen: vi.fn(), offline: true } });
-    expect(button()!.disabled).toBe(true);
-    expect(button()!.getAttribute('aria-describedby')).toBe(
-      screen.getByText('Needs internet').id,
-    );
+    expect(buttons()).toHaveLength(2);
+    for (const b of buttons()) {
+      expect(b.disabled).toBe(true);
+      expect(b.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Needs internet').id,
+      );
+    }
   });
 
   it('«Your recipes: everything at home» in the sheet opens «Can cook» on the recipes tab', async () => {

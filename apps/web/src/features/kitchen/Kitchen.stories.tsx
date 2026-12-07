@@ -27,6 +27,16 @@ const meta = {
   title: 'Screens/Kitchen/KitchenScreen',
   component: KitchenView,
   parameters: { layout: 'fullscreen' },
+  // The shell's classes, so «mobileOnly» bar buttons hide on desktop as in the app (layout.css).
+  decorators: [
+    (Story) => (
+      <div className="app-shell">
+        <div className="app-shell__content">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
   args: { recipes: RECIPES, meals: MEALS, fridge: fridge() },
   // The tab and the filter live in history.state: each story starts on «Recipes · All».
   beforeEach: () => history.replaceState(null, ''),
