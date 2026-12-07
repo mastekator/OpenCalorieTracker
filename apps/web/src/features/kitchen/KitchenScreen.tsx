@@ -168,7 +168,10 @@ type Tab = 'recipes' | 'fridge';
 type Filter = 'all' | 'can';
 type Saved = { kitchenTab?: Tab; kitchenFilter?: Filter } | null;
 // Kept in the history entry, so «Back» from a recipe returns to the same tab (no URL param).
-const savedTab = (): Tab => (history.state as Saved)?.kitchenTab ?? 'recipes';
+// «?ideas» is only opened from the fridge tab; the sheet's navigation drops the saved state.
+const savedTab = (): Tab =>
+  (history.state as Saved)?.kitchenTab ??
+  (new URLSearchParams(location.search).has('ideas') ? 'fridge' : 'recipes');
 const savedFilter = (): Filter =>
   (history.state as Saved)?.kitchenFilter ?? 'all';
 const remember = (patch: Saved) =>

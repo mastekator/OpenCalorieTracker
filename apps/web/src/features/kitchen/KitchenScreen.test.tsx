@@ -239,8 +239,12 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
 });
 
 describe('KitchenView «Ideas from what I have» (OCT-791 B, D, P)', () => {
-  const show = async (ideas?: Parameters<typeof KitchenView>[0]['ideas']) => {
-    history.replaceState({ kitchenTab: 'fridge' }, '', '/kitchen');
+  const show = async (
+    ideas?: Parameters<typeof KitchenView>[0]['ideas'],
+    saved: object | null = { kitchenTab: 'fridge' },
+    url = '/kitchen',
+  ) => {
+    history.replaceState(saved, '', url);
     await renderLoaded(
       <I18nProvider>
         <KitchenView
@@ -277,6 +281,15 @@ describe('KitchenView «Ideas from what I have» (OCT-791 B, D, P)', () => {
     fireEvent.click(button()!);
     expect(onOpen).toHaveBeenCalledOnce();
     expect(screen.queryByText('Needs internet')).toBeNull();
+  });
+
+  it('«Back» to «/kitchen?ideas» without saved state lands on the fridge tab', async () => {
+    await show(
+      { card: { onOpen: vi.fn(), offline: false } },
+      null,
+      '/kitchen?ideas',
+    );
+    expect(screen.getByText('At home · 9')).toBeTruthy();
   });
 
   it('offline: disabled with «Needs internet»', async () => {
