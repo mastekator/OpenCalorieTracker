@@ -208,6 +208,8 @@ export function WriteOffStep({
                       onChange={(q) => onQty(r.index, q)}
                       unit={unitText(r.item!.unit)}
                       decimals={r.item!.unit === 'pcs' ? 1 : 0}
+                      minDecimals={0}
+                      unitAlways
                       placeholder="0"
                       error={r.invalid}
                     />

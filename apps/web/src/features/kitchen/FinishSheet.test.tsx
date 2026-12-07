@@ -244,7 +244,7 @@ describe('FinishSheet «Use up ingredients»', () => {
     // × 1.5: amounts follow, the plan is sent as is (the server cuts to 0).
     fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
     expect(document.body.textContent).toContain('You cooked × 1.5');
-    expect(field('Onion, pcs').value).toBe('3.0');
+    expect(field('Onion, pcs').value).toBe('3');
     fireEvent.click(submit);
     await waitFor(() =>
       expect(onCook).toHaveBeenCalledWith({
@@ -402,14 +402,14 @@ describe('FinishSheet «Use up ingredients»', () => {
     type('Onion, pcs', '1');
     fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
     expect(field('Carrots, g').value).toBe('600');
-    expect(field('Onion, pcs').value).toBe('3.0');
+    expect(field('Onion, pcs').value).toBe('3');
     type('Carrots, g', '250');
     type('Onion, pcs', '1');
     fireEvent.click(row(/^Carrots/));
     fireEvent.click(await screen.findByRole('button', { name: /^Carrots/ }));
     await screen.findByRole('button', { name: /^Use up \d/ });
     expect(field('Carrots, g').value).toBe('600');
-    expect(field('Onion, pcs').value).toBe('1.0');
+    expect(field('Onion, pcs').value).toBe('1');
   });
 
   it('a pinch the rounding makes 0 is the smallest amount, not an error', () => {

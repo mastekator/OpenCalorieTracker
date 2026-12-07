@@ -79,6 +79,10 @@
   box-shadow: inset 0 0 0 1px var(--color-danger);
 }
 
+.inline-field--error .inline-field__input::placeholder {
+  color: var(--color-danger);
+}
+
 .inline-field--ro,
 .inline-field--ro .inline-field__unit {
   color: var(--color-text-secondary);
