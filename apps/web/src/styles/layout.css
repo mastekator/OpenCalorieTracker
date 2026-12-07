@@ -37,6 +37,14 @@
     border-radius: var(--radius-lg);
   }
 
+  /* After --full: same specificity, so the later rule wins the width. */
+  :root .sheet.sheet--wide {
+    /* As wide as the desktop app frame (sidebar + main area): three idea cards without cramped wraps. */
+    max-width: calc(var(--sidebar-width) + var(--content-max-width-wide));
+    /* Nearly the full screen: at 1280×800 the first row of ideas fits whole (OCT-860). */
+    max-height: calc(100dvh - 2 * var(--space-3));
+  }
+
   /* fit-content, not auto: a modal dialog spans its inset box, so auto fills the screen. */
   :root .sheet.sheet--full.sheet--fit {
     height: fit-content;

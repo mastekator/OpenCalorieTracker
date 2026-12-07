@@ -159,6 +159,7 @@ export function IdeasSheet({
       title={t('ideas.title')}
       full
       fit
+      wide
       footer={footer}
     >
       <div className="ideas">
@@ -172,36 +173,38 @@ export function IdeasSheet({
                 c: r(remaining.carbsG ?? 0),
               })}
         </p>
-        <MealTypeSegment
-          value={form.mealType}
-          onChange={(mealType) => onForm({ ...form, mealType })}
-        />
-        <span id={chipsId} className="ideas__sr">
-          {t('ideas.options')}
-        </span>
-        <ChoiceChips
-          multiple
-          labelledBy={chipsId}
-          options={[
-            { value: 'noCook', label: t('ideas.no_cook') },
-            { value: 'quick', label: t('ideas.quick') },
-          ]}
-          value={form.chips}
-          onChange={(chips) => onForm({ ...form, chips })}
-        />
-        <Field
-          label={t('ideas.wish')}
-          placeholder={t('ideas.wish_placeholder')}
-          maxLength={IDEA_WISH_MAX}
-          value={form.wish}
-          onChange={(e) => onForm({ ...form, wish: e.target.value })}
-          // Return on the keyboard = «Update ideas» (OCT-783 F).
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && stale) onUpdate();
-          }}
-          onFocus={() => setTyping(true)}
-          onBlur={() => setTyping(false)}
-        />
+        <div className="ideas__filters">
+          <MealTypeSegment
+            value={form.mealType}
+            onChange={(mealType) => onForm({ ...form, mealType })}
+          />
+          <span id={chipsId} className="ideas__sr">
+            {t('ideas.options')}
+          </span>
+          <ChoiceChips
+            multiple
+            labelledBy={chipsId}
+            options={[
+              { value: 'noCook', label: t('ideas.no_cook') },
+              { value: 'quick', label: t('ideas.quick') },
+            ]}
+            value={form.chips}
+            onChange={(chips) => onForm({ ...form, chips })}
+          />
+          <Field
+            label={t('ideas.wish')}
+            placeholder={t('ideas.wish_placeholder')}
+            maxLength={IDEA_WISH_MAX}
+            value={form.wish}
+            onChange={(e) => onForm({ ...form, wish: e.target.value })}
+            // Return on the keyboard = «Update ideas» (OCT-783 F).
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && stale) onUpdate();
+            }}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+          />
+        </div>
         {remaining.kcal > IDEA_KCAL_CAP && (
           <p className="ideas__hint">
             {t('ideas.one_meal', { max: num(IDEA_KCAL_CAP) })}

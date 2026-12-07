@@ -14,6 +14,7 @@ type Props = {
   toast?: boolean;
   full?: boolean;
   fit?: boolean;
+  wide?: boolean;
   action?: boolean;
 };
 
@@ -25,6 +26,7 @@ function Demo({
   toast = false,
   full = false,
   fit = false,
+  wide = false,
   action = false,
 }: Props) {
   const { t } = useT();
@@ -41,6 +43,7 @@ function Demo({
         open={open}
         full={full}
         fit={fit}
+        wide={wide}
         action={
           action
             ? { label: t('chat.more'), icon: Ellipsis, onClick: () => {} }
@@ -124,6 +127,15 @@ export const FitDesktop: Story = {
 };
 export const FitDesktopLongDark: Story = {
   args: { full: true, fit: true, long: true },
+  globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};
+/** `wide`: on desktop as wide as the main area, for multi-column content. */
+export const WideDesktop: Story = {
+  args: { full: true, fit: true, wide: true },
+  globals: { viewport: { value: 'desktop' } },
+};
+export const WideDesktopDark: Story = {
+  args: { full: true, fit: true, wide: true, long: true },
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
 };
 /** «More» left of × (chat menu, OCT-22 9.13). */
