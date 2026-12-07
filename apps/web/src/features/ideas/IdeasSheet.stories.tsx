@@ -190,3 +190,30 @@ export const FridgeEmptyErrorDark: Story = {
   ...FridgeEmptyError,
   globals: dark,
 };
+
+/** OCT-791 P: from the Kitchen — the fridge on, the budget off, «Your recipes: everything at home» instead of own dishes. */
+const FROM_KITCHEN: Story = {
+  args: {
+    fridge: 9,
+    form: { ...FORM, fridge: true, rest: false },
+    own: [],
+    canCook: { names: ['Homemade pilaf', 'Cheese omelette'], onOpen: fn() },
+    ai: { state: 'ok', ideas: [FRIDGE_IDEA] },
+  },
+};
+export const FromKitchen: Story = FROM_KITCHEN;
+export const FromKitchenDark: Story = { ...FROM_KITCHEN, globals: dark };
+export const FromKitchenDesktop: Story = {
+  ...FROM_KITCHEN,
+  globals: desktop,
+};
+
+/** From the Kitchen without a norm: no «Left» line, the budget can't be on, the fridge stays on. */
+const FROM_KITCHEN_NO_NORM: Story = {
+  args: { ...FROM_KITCHEN.args, remaining: undefined },
+};
+export const FromKitchenNoNorm: Story = FROM_KITCHEN_NO_NORM;
+export const FromKitchenNoNormDark: Story = {
+  ...FROM_KITCHEN_NO_NORM,
+  globals: dark,
+};

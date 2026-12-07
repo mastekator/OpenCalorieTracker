@@ -169,6 +169,42 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     });
   });
 
+  it('from the Kitchen: «Fit today’s budget» off, on only with a norm and 100 kcal left; no norm keeps the fridge on (OCT-791 P)', async () => {
+    const KITCHEN = { ...FORM, fridge: true, rest: false };
+    const chip = (name: string) =>
+      screen.findByRole('checkbox', { name }) as Promise<HTMLButtonElement>;
+    show({ fridge: 9, form: KITCHEN, remaining: { kcal: 99 } });
+    expect((await chip('Fit today’s budget')).disabled).toBe(true);
+    expect(
+      (await chip('Fit today’s budget')).getAttribute('aria-checked'),
+    ).toBe('false');
+    cleanup();
+
+    show({ fridge: 9, form: KITCHEN, remaining: { kcal: 100 } });
+    expect((await chip('Fit today’s budget')).disabled).toBe(false);
+    cleanup();
+
+    show({ fridge: 9, form: KITCHEN, remaining: undefined });
+    expect((await chip('Fit today’s budget')).disabled).toBe(true);
+    expect((await chip('From fridge · 9')).disabled).toBe(true);
+    expect(screen.queryByText(/^Left \d/)).toBeNull();
+  });
+
+  it('from the Kitchen: «Your recipes: everything at home · N» instead of own dishes, opens «Can cook»', async () => {
+    const onOpen = vi.fn();
+    show({
+      fridge: 9,
+      form: { ...FORM, fridge: true, rest: false },
+      own: [],
+      canCook: { names: ['Pilaf', 'Omelette'], onOpen },
+    });
+    const row = await screen.findByText('Your recipes: everything at home · 2');
+    expect(screen.getByText('Pilaf, Omelette')).toBeTruthy();
+    expect(screen.queryByText('From your dishes')).toBeNull();
+    fireEvent.click(row);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it('fridge idea: per serving, servings in total, fridge icon, «not at home», «Log a serving», the lock line', async () => {
     const onLogIdea = vi.fn();
     show({

@@ -5,12 +5,14 @@ import {
   Pencil,
   Plus,
   Sparkle,
+  Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
   canCook,
   addDays,
+  sumDay,
   type FridgeItem,
   type FridgeItemInput,
   type Meal,
@@ -29,7 +31,9 @@ import {
   undoCook,
   useAiStatus,
   useDb,
+  useDrinkEntries,
   useFridge,
+  useNorm,
   usePeriod,
   useReadyDishes,
   useRecipes,
@@ -59,6 +63,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { useToday } from '../diary/useToday';
+import { useIdeas } from '../ideas/useIdeas';
 import {
   FridgeItemSheet,
   fromFood,
@@ -67,7 +72,7 @@ import {
   type FridgeDraft,
 } from './FridgeItemSheet';
 import { CookHistory } from './CookHistory';
-import { FridgeList } from './FridgeList';
+import { FridgeList, IDEAS_WHY_ID } from './FridgeList';
 import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
@@ -90,6 +95,14 @@ export function KitchenScreen() {
   const fridgeItems = useFridge();
   const toast = useToast();
   const { t } = useT();
+  // «Fit today's budget» in the ideas sheet: today's totals from the local copy, no request.
+  const drinks = useDrinkEntries(today, today);
+  const meals = period?.filter((m) => m.localDate === today);
+  const ideas = useIdeas(
+    useNorm(today),
+    meals && drinks && sumDay([...meals, ...drinks]),
+    'kitchen',
+  );
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   return (
     <KitchenView
@@ -127,6 +140,7 @@ export function KitchenScreen() {
         )
       }
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
+      ideas={ideas}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
         ?.filter((m) => m.items.length)
@@ -164,7 +178,10 @@ type Tab = 'recipes' | 'fridge';
 type Filter = 'all' | 'can';
 type Saved = { kitchenTab?: Tab; kitchenFilter?: Filter } | null;
 // Kept in the history entry, so «Back» from a recipe returns to the same tab (no URL param).
-const savedTab = (): Tab => (history.state as Saved)?.kitchenTab ?? 'recipes';
+// «?ideas» is only opened from the fridge tab; the sheet's navigation drops the saved state.
+const savedTab = (): Tab =>
+  (history.state as Saved)?.kitchenTab ??
+  (new URLSearchParams(location.search).has('ideas') ? 'fridge' : 'recipes');
 const savedFilter = (): Filter =>
   (history.state as Saved)?.kitchenFilter ?? 'all';
 const remember = (patch: Saved) =>
@@ -181,6 +198,7 @@ export function KitchenView({
   meals = [],
   ready,
   fridge,
+  ideas,
 }: {
   recipes: Recipe[] | undefined;
   /** None: no «Recipes / Fridge» segment. */
@@ -191,6 +209,11 @@ export function KitchenView({
   ai?: boolean;
   /** Recent meals for «From a meal», newest first. */
   meals?: Meal[];
+  /** «Ideas from what I have» on the fridge tab and its sheet (useIdeas); none: no AI. */
+  ideas?: {
+    card?: { onOpen: () => void; offline: boolean };
+    sheet?: (onCanCook: () => void) => ReactNode;
+  };
 }) {
   const { t } = useT();
   const toast = useToast();
@@ -252,6 +275,20 @@ export function KitchenView({
           // Desktop: a labelled button right of the title (OCT-791 §6).
           onFridge && (
             <span className="kitchen__desk">
+              {ideas?.card && !!fridge.items?.length && (
+                <Button
+                  small
+                  variant="tonal"
+                  disabled={ideas.card.offline}
+                  aria-describedby={
+                    ideas.card.offline ? IDEAS_WHY_ID : undefined
+                  }
+                  onClick={ideas.card.onOpen}
+                >
+                  <Sparkles aria-hidden="true" />
+                  {t('fridge.invent')}
+                </Button>
+              )}
               <Button small disabled={!fridge.online} onClick={addItem}>
                 <Plus aria-hidden="true" />
                 {t('fridge.add')}
@@ -283,6 +320,7 @@ export function KitchenView({
               onOpen={(item) => setEdit({ item })}
               onDelete={(item) => void fridge.onDelete(item.id)}
               onHistory={fridge.cooks && (() => setCooks(true))}
+              ideas={ideas?.card}
             />
           )
         ) : (
@@ -536,6 +574,11 @@ export function KitchenView({
         onClose={() => setPick(false)}
         onPick={(m) => navigate(NEW_RECIPE_PATH, { state: recipeFromMeal(m) })}
       />
+      {ideas?.sheet?.(() => {
+        changeTab('recipes');
+        setFilter('can');
+        remember({ kitchenFilter: 'can' });
+      })}
     </div>
   );
 }
