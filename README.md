@@ -131,6 +131,8 @@ Yes. Send an invite link — each person gets their own diary and goal.
 
 [AGPL-3.0](LICENSE). If you run a modified version for others, offer them its source.
 
+The end of [LICENSE](LICENSE) adds one permission under section 7 of the AGPL: builds of the mobile app may be distributed through the Apple App Store and Google Play under the stores' terms, as long as the source of that exact version is public.
+
 ## Third-party data
 
 - **Built-in food database** — values from [USDA FoodData Central](https://fdc.nal.usda.gov/) (SR Legacy and Foundation Foods), public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Selection, shortened English names and Russian names are part of this project.

@@ -35,4 +35,4 @@ Thanks for helping! The flow is simple:
 
 Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in [SECURITY.md](SECURITY.md), not in a public issue. UI changes keep to [ACCESSIBILITY.md](ACCESSIBILITY.md): keyboard access, visible focus, labels and 44 px touch targets.
 
-By contributing you agree that your contributions are licensed under [AGPL-3.0](LICENSE).
+By contributing you agree that your contributions are licensed under [AGPL-3.0](LICENSE) together with the additional permission at the end of that file: it lets builds of the mobile app be distributed through the Apple App Store and Google Play, and it covers every contribution to this repository, yours included. There is no separate contributor agreement (CLA) to sign.
