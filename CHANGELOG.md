@@ -4,6 +4,79 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-08
+
+A fridge, meal ideas for what is left of the day, fiber and micronutrients, supplements, period reports, dietary restrictions and a fallback AI model.
+
+### Fridge
+
+- A Fridge tab in Kitchen: what you have at home, with amounts, an item sheet and an offline view
+- Photograph the groceries: a draft list that adds up with what is already at home and refills run-out items
+- «From the fridge» in the ingredient picker, «Can cook» chips on recipes and a row of recipes you can cook right now
+- «Use up ingredients» when you finish cooking, with editable amounts and a change of match; «Cooking, last 7 days» with undo
+- The ingredient picker also searches the food database and scans a barcode
+
+### Meal ideas
+
+- «What to eat?» on Today: ideas that fit the kcal, protein, fat and carbs left for the day
+- «From your dishes» works without AI; AI ideas come as cards with «More ideas», and respect your diet
+- «From the fridge»: ideas from what you have, per serving, with what is missing
+- «Log» opens a meal draft, «To recipes» opens a recipe draft; a wide layout on desktop and compact filters on a phone
+
+### Fiber and micronutrients
+
+- An optional module: a day line and a «Micronutrients today» sheet with coverage against EFSA references and top sources
+- Micros come from the food database (USDA), Open Food Facts, recipes and cooked batches; AI estimates fiber from a photo
+- Micros and a manual fiber field in the dish sheet; a total is shown only when every ingredient has the value
+- Drinks count towards the day's coverage
+
+### Supplements
+
+- An optional module: your list with schedules, a Today card with a one-tap dose and undo, and a «Supplements: N of M» line in the diary
+- Add a supplement by hand, by a photo of the label or by barcode; reorder the list by drag
+- Supplements and their taken marks are in the data export
+
+### Period reports
+
+- A report for a period: calendar, streaks, calories and macros, days above target, meal times, dishes and a weight block with pace and verdict
+- An AI summary with a daily limit, cancel and regenerate; a stale report is marked when the period's data changes
+- «My reports» with an offline cache; share a report as an image or text
+
+### Dietary restrictions
+
+- A diet block in the profile; the goal assistant asks about restrictions and keeps them
+- Photo recognition takes the diet into account and marks dishes that «May contain» something you avoid, with a disclaimer
+
+### Fallback AI model
+
+- A second model the server switches to when the main one hits a limit or does not answer; set it in Settings or with `AI_FALLBACK_*`
+- A person with their own key can fall back to the server's AI, after consent
+- A meal remembers which model recognized it; the status card shows both models and each can be tested
+
+### Cooked dishes and leftovers
+
+- «Keep leftovers» when you finish cooking: cooked dishes live in Kitchen and manual entry, and a serving is logged from what is left
+- Leftovers on Today and a from-cooked badge on dishes
+
+### Drinks
+
+- Your own drinks with a photo, drink recipes measured in ml, and starred favourites in the drinks row
+- Edit a drink entry: amount and time, from Water today, a past day or the Drinks row
+- Alcohol no longer counts as water
+
+### Fixed
+
+- Save asks before dropping text typed into Refine but not sent
+- A package from a photo offers servings, packages and pieces again
+- Quick follow-up questions after recognition appear for people with a diet too
+- «Same as last time» is hidden when it would change nothing
+- The profile names the source of an adjusted target under «Own goal»
+- The data export includes fridge items, cooked dishes and module settings
+
+### Upgrade from 0.6.1
+
+Set `image: ghcr.io/mastekator/opencalorietracker:0.7.0` in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Database migrations run on start; back up the data volume first. New optional variables: `AI_FALLBACK_PROVIDER`, `AI_FALLBACK_MODEL`, `AI_FALLBACK_API_KEY`, `AI_FALLBACK_BASE_URL` (see `.env.example`).
+
 ## 0.6.1 — 2026-12-02
 
 ### Fixed
