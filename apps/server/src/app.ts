@@ -1,9 +1,14 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
 import { csrf } from 'hono/csrf';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Database } from 'better-sqlite3';
-import { API_VERSION, type ConfigResponse } from '@oct/shared';
+import {
+  API_VERSION,
+  MIN_CLIENT_VERSION,
+  type ConfigResponse,
+} from '@oct/shared';
 import { accountRoutes } from './account/routes.js';
 import { adminRoutes } from './admin/routes.js';
 import { aiRoutes } from './ai/routes.js';
@@ -17,7 +22,7 @@ import { barcodeRoutes } from './barcodes/routes.js';
 import { device } from './auth/device.js';
 import { passkeyRoutes } from './auth/passkeys.js';
 import { dummyHash } from './auth/password.js';
-import { session } from './auth/session.js';
+import { isBearer, session } from './auth/session.js';
 import { diaryRoutes } from './diary/routes.js';
 import { drinkRoutes } from './drinks/routes.js';
 import { supplementRoutes } from './supplements/routes.js';
@@ -60,6 +65,9 @@ const jsonLimit = bodyLimit({
   },
 });
 
+/** The native app's web view origins: iOS and Android (ADR-0048 §3). */
+export const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+
 export interface AppDeps {
   config: Config;
   db: Database;
@@ -98,7 +106,23 @@ export function createApp(appDeps: AppDeps) {
   // Warm up now so the first unknown-email sign-in is not slower than the rest (AC-5.2).
   void dummyHash();
 
-  // First, so oversized anonymous bodies are cut before any DB work. Photo and import uploads have their own limits.
+  // First, so the app can read every answer, errors included. Its web view origins are fixed
+  // (ADR-0048 §3); no credentials: the app signs in by bearer, cookies never cross origins.
+  app.use(
+    '/api/*',
+    cors({
+      origin: APP_ORIGINS,
+      allowHeaders: [
+        'Authorization',
+        'Content-Type',
+        'X-Api-Version',
+        'X-Device-Id',
+      ],
+      allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      exposeHeaders: ['Retry-After'],
+    }),
+  );
+  // Then, so oversized anonymous bodies are cut before any DB work. Photo and import uploads have their own limits.
   app.use('/api/*', (c, next) =>
     c.req.method === 'POST' &&
     ['/api/photos', '/api/imports', '/api/ai/supplements/label'].includes(
@@ -108,10 +132,12 @@ export function createApp(appDeps: AppDeps) {
       : jsonLimit(c, next),
   );
   // Without a valid PUBLIC_URL no origin is trusted: mutating form-like requests get 403.
-  app.use(
-    '/api/*',
-    csrf({ origin: config.publicUrl ? [config.publicUrl] : [] }),
-  );
+  const csrfCheck = csrf({
+    origin: config.publicUrl ? [config.publicUrl] : [],
+  });
+  // A bearer request carries no ambient credentials (session ignores its cookies), and a foreign
+  // page cannot set the header, so there is nothing to forge.
+  app.use('/api/*', (c, next) => (isBearer(c) ? next() : csrfCheck(c, next)));
 
   app.use('/api/*', apiVersion);
   app.use('/api/*', device(config));
@@ -160,6 +186,7 @@ export function createApp(appDeps: AppDeps) {
     c.json({
       version,
       apiVersion: API_VERSION,
+      minClientVersion: MIN_CLIENT_VERSION,
       publicUrl: config.publicUrl,
       authMethods: config.authMethods,
       registration: config.registration,

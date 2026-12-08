@@ -13,6 +13,7 @@ import { ConfigProvider, useConfig } from './ConfigContext';
 const config = {
   version: '1.0.0',
   apiVersion: API_VERSION,
+  minClientVersion: '0.8.0',
   publicUrl: null,
   authMethods: ['password'],
   registration: 'invite',
