@@ -354,3 +354,49 @@ describe('POST /api/v1/meals (ADR-0027 §2)', () => {
       expect((await t.v1(write, '/meals', { dishes: [bad] })).status).toBe(400);
   });
 });
+
+it('a dish saved with a recognition `base` hint is stored and served without it (ADR-0056 §3)', async () => {
+  const t = await setup();
+  const saved = await t.call('POST', '/api/meals', {
+    clientId: randomUUID(),
+    eatenAt: '2026-11-12T09:00:00.000Z',
+    tzOffsetMin: 180,
+    localDate: '2026-11-12',
+    mealType: 'lunch',
+    items: [
+      {
+        name: 'Banana',
+        grams: 100,
+        kcal: 100,
+        proteinG: 1,
+        fatG: 0,
+        carbsG: 23,
+        source: 'ai',
+        aiGrams: 100,
+        confidence: 0.9,
+        food: 'banana, raw',
+        base: {
+          foodId: 'usda:173944',
+          name: 'Banana',
+          kcal100: 89,
+          auto: true,
+        },
+      },
+    ],
+  });
+  expect(saved.status).toBe(201);
+  const body = await saved.text();
+  const { id } = JSON.parse(body) as { id: number };
+  const texts = [
+    body,
+    await (await t.call('GET', `/api/meals/${id}`)).text(),
+    await (
+      await t.v1(await t.token('read'), '/meals?from=2026-11-12&to=2026-11-12')
+    ).text(),
+    await (await t.call('GET', '/api/export?format=json')).text(),
+  ];
+  for (const text of texts) {
+    expect(text).toContain('Banana');
+    expect(text).not.toMatch(/usda:173944|kcal100|"base"|banana, raw/);
+  }
+});

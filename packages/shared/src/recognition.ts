@@ -7,6 +7,7 @@ export const AI_CLIENT_TIMEOUT_MS = 2 * AI_ATTEMPT_TIMEOUT_MS + 5_000;
 import { answeredBySchema } from './ai-consent.js';
 import { barcodeLookupSchema } from './barcodes/barcodes.js';
 import { mayContainSchema } from './norm/may-contain.js';
+import { microsSchema } from './micros/micros.js';
 import { packPrefsSchema } from './meals.js';
 
 /** Gross weight → edible share the server applied, and where the share came from (ADR-0039 §3). */
@@ -24,6 +25,21 @@ export type Edible = z.infer<typeof edibleSchema>;
  * Numbers are not range-checked here so one odd dish cannot fail the whole recognition;
  * the server sanitizes them after the schema.
  */
+/** A built-in food matched to a recognized dish, values per 100 g or ml (ADR-0056 §3). Only in recognition answers, never saved. */
+export const baseHintSchema = z.object({
+  foodId: z.string(),
+  /** In the user's language. */
+  name: z.string(),
+  kcal100: z.number(),
+  protein100: z.number(),
+  fat100: z.number(),
+  carbs100: z.number(),
+  micros100: microsSchema.optional(),
+  /** The food's kcal per 100 is within BASE_MAX_DIFF of the model's estimate. */
+  auto: z.boolean(),
+});
+export type BaseHint = z.infer<typeof baseHintSchema>;
+
 export const recognizedDishSchema = z.object({
   name: z.string().min(1).max(80),
   grams: z.number(),
@@ -46,8 +62,12 @@ export const recognizedDishSchema = z.object({
   ediblePct: z.number().nullable().optional(),
   /** Fiber in grams for the whole portion (ADR-0053 §3); none: not estimated. */
   fiberG: z.number().nullable().optional(),
+  /** From the model (ADR-0056 §1): a plain food in English with its state, "buckwheat, boiled". Never leaves the server. */
+  food: z.string().nullable().optional(),
   /** From the server: the gross weight and the edible share `grams` was computed from. */
   edible: edibleSchema.optional(),
+  /** From the server (ADR-0056 §3): the built-in food this dish matches; the dish's own numbers stay the model's. */
+  base: baseHintSchema.optional(),
   /** From the server, only for a user with restrictions (ADR-0049 §2): what of them the dish may contain. */
   mayContain: mayContainSchema.optional(),
 });
@@ -156,6 +176,11 @@ const modelDish = {
   ediblePct: looseNumber,
   /** ADR-0053 §3: garbage becomes null, the server bounds it. */
   fiberG: looseNumber,
+  /** ADR-0056 §1: garbage becomes null, i.e. no match with the food database. */
+  food: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? v.trim() : null),
+    z.string().nullable(),
+  ),
 };
 
 const modelQuestionSchema = z.object({
