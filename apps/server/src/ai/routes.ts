@@ -28,6 +28,7 @@ import {
 import type { RouteDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { lookupBarcode } from '../barcodes/lookup.js';
+import { foodIndex } from '../foods/search.js';
 import { offClient } from '../barcodes/off.js';
 import { readBarcodes } from '../barcodes/read.js';
 import { ApiError } from '../http/errors.js';
@@ -47,6 +48,7 @@ import { lighterRecipe } from './lighter.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
 import { userAi } from './consents.js';
+import { withBase } from './base.js';
 import { applyEdible } from './edible.js';
 import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
 import type { AiCall } from './common.js';
@@ -301,10 +303,17 @@ export function aiRoutes({
           });
       // The user's shares go on after the cache, so a share saved meanwhile counts (ADR-0039 §4).
       const answer = await result;
+      const edible = applyEdible(
+        answer,
+        (keys) => readEdiblePrefs(db, user.id, keys),
+        user.locale,
+      );
       return c.json({
-        ...applyEdible(
-          answer,
-          (keys) => readEdiblePrefs(db, user.id, keys),
+        ...edible,
+        dishes: withBase(
+          edible.dishes,
+          answer.dishes,
+          foodIndex(),
           user.locale,
         ),
         answeredBy: answer.answeredBy,
@@ -430,6 +439,12 @@ export function aiRoutes({
         );
         return c.json({
           ...refined,
+          dishes: withBase(
+            refined.dishes,
+            answer.dishes,
+            foodIndex(),
+            user.locale,
+          ),
           answeredBy: answer.answeredBy,
           left:
             limit === null

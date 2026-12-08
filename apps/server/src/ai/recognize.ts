@@ -41,7 +41,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 17;
+export const RECOGNIZE_PROMPT_VERSION = 18;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -73,6 +73,10 @@ export interface TokenUsage {
 export const FIBER_RULE =
   'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates; null when you cannot tell.';
 
+/** ADR-0056 §1: the words matchFood compares with the built-in database, so English and a closed list of states. */
+export const FOOD_RULE =
+  'Set "food" only when the dish is one plain food, not a mix or a recipe: its common English name in the singular, a comma and its state, one of raw, boiled, fried, baked, grilled, dried, dry — "buckwheat, boiled", "banana, raw", "rice, dry". For a composite or home-made dish, a packaged product, or when unsure: null.';
+
 export function recognizePrompt(
   locale: string,
   hasRecipes = false,
@@ -85,6 +89,7 @@ ${FIBER_RULE}
 ${UNIT_RULE}
 ${DRINK_RULE}
 ${EDIBLE_PROMPT}
+${FOOD_RULE}
 Write dish names in ${languageName(locale)}.
 Confidence is 0..1:
 - 0.95 or higher only for countable, unambiguous single items (eggs, a banana, a slice of bread);
@@ -159,6 +164,11 @@ export function recognizeMeal(
         return {
           ...sanitizePackageDish(d, barcodes),
           ...edibleHints(d),
+          // A package, read by its label or code, is never matched with the food database (ADR-0056 §2).
+          ...(d.food &&
+            !d.barcode &&
+            !d.printedBarcode &&
+            d.label !== true && { food: d.food }),
           ...(mayContain && { mayContain }),
         };
       });

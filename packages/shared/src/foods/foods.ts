@@ -49,6 +49,9 @@ export const foodsFileSchema = z.array(foodSchema).superRefine((foods, ctx) => {
   }
 });
 
+/** How far a matched food's kcal per 100 may be from the model's estimate, as a share of the food's, to be applied on its own (ADR-0056 §3). */
+export const BASE_MAX_DIFF = 0.4;
+
 /** A search result: the name in the user's language, `last` = grams/ml logged last time (ADR-0042 §4). */
 export interface FoodHit {
   id: string;

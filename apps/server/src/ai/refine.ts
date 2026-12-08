@@ -30,13 +30,14 @@ import {
 import {
   DRINK_RULE,
   FIBER_RULE,
+  FOOD_RULE,
   modelUnit,
   sanitizeDish,
   UNIT_RULE,
 } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 12;
+export const REFINE_PROMPT_VERSION = 13;
 export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {
@@ -84,6 +85,7 @@ ${FIBER_RULE}
 ${UNIT_RULE}
 ${DRINK_RULE}
 ${EDIBLE_PROMPT}
+${FOOD_RULE}
 Write dish names in ${languageName(locale)}.
 Confidence is 0..1:
 - 0.95 or higher only for countable, unambiguous single items or exact amounts the user gave;
@@ -168,6 +170,7 @@ export async function refineMeal(
         const dish = {
           ...sanitizeDish(d),
           ...edibleHints(d),
+          ...(d.food && { food: d.food }),
           ...(mayContain && { mayContain }),
         };
         if (mode === 'again') return dish;
