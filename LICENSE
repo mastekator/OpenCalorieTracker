@@ -659,3 +659,22 @@ specific requirements.
 if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
+
+
+Additional permission under GNU AGPL version 3 section 7
+
+As an additional permission under section 7 of the GNU Affero General
+Public License, version 3, the copyright holders of OpenCalorieTracker
+give you permission to convey builds of the mobile application found in
+`apps/mobile` of this repository, together with all other code of this
+repository included in such builds, through the Apple App Store and
+Google Play under the terms that these stores require for distribution.
+The terms a store imposes on its users are not treated as "further
+restrictions" under section 10 of the License.
+
+This permission applies only if the complete Corresponding Source of the
+exact version conveyed is publicly available in a public source code
+repository under this License. It covers every contribution to this
+repository. In all other respects the License applies unchanged. If you
+modify this program, you may remove this additional permission from your
+version, as section 7 allows.
