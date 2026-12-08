@@ -26,6 +26,7 @@ describe('GET /api/config', () => {
     expect(await res.json()).toEqual({
       version: expect.any(String),
       apiVersion: API_VERSION,
+      minClientVersion: '0.8.0',
       publicUrl: 'http://localhost:3000',
       authMethods: ['password', 'passkey'],
       registration: 'open',

@@ -7,6 +7,7 @@ const ORIGIN = 'https://food.example.com';
 const config: ConfigResponse = {
   version: '0.1.0',
   apiVersion: 1,
+  minClientVersion: '0.8.0',
   publicUrl: ORIGIN,
   authMethods: ['passkey', 'password'],
   registration: 'invite',

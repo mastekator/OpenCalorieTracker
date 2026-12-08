@@ -59,6 +59,7 @@ function serve(blocked = false) {
         return Response.json({
           version: '1.0.0',
           apiVersion: API_VERSION,
+          minClientVersion: '0.8.0',
           publicUrl: PUBLIC_URL,
           authMethods: ['password'],
           registration: 'invite',

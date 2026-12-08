@@ -20,13 +20,20 @@ const setDevice = (c: Context, config: Config, id: string) =>
  */
 export const device = (config: Config) =>
   createMiddleware<AuthEnv>(async (c, next) => {
+    // The native app has no cookies and names its device in a header (ADR-0048 §3).
+    const header = c.req.header('x-device-id');
+    if (header && VALID.test(header)) {
+      c.set('deviceId', header);
+      return next();
+    }
     const id = getCookie(c, COOKIE);
     if (id && VALID.test(id)) c.set('deviceId', id);
     else setDevice(c, config, randomBytes(16).toString('base64url'));
     await next();
   });
 
-/** Extends the device cookie on sign-in. */
+/** Extends the device cookie on sign-in; a device named by header has none. */
 export function renewDevice(c: Context<AuthEnv>, config: Config) {
-  if (c.var.deviceId) setDevice(c, config, c.var.deviceId);
+  if (c.var.deviceId && c.var.deviceId === getCookie(c, COOKIE))
+    setDevice(c, config, c.var.deviceId);
 }

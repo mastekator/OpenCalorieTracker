@@ -10,6 +10,7 @@ import { RegisterScreen } from './RegisterScreen';
 const config: ConfigResponse = {
   version: '0.1.0',
   apiVersion: 1,
+  minClientVersion: '0.8.0',
   publicUrl: 'https://food.example.com',
   authMethods: ['passkey', 'password'],
   registration: 'invite',
