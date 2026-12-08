@@ -12,13 +12,12 @@ import { offClient } from '../barcodes/off.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { offNameSearch } from './off.js';
-import { loadFoods, searchFoods, type IndexedFood } from './search.js';
+import { foodIndex, searchFoods } from './search.js';
 
 export const PAGE = 10;
 const MAX_QUERY = 100;
 
-// Read once per process: every createApp in tests shares the parsed file.
-let foods: IndexedFood[] | undefined;
+// Built once per process: every createApp in tests shares it.
 let byId: Map<string, Food> | undefined;
 
 const hitOf = (food: Food, name: string, last: number | null): FoodHit => ({
@@ -36,8 +35,7 @@ const hitOf = (food: Food, name: string, last: number | null): FoodHit => ({
 
 /** ADR-0042 §4. `q` stays in the query string only: never logged, never stored. */
 export function foodRoutes({ db, config, fetch }: RouteDeps) {
-  foods ??= loadFoods();
-  const index = foods;
+  const index = foodIndex();
   byId ??= new Map(index.map(({ food }) => [food.id, food]));
   const food = byId;
   const lastOf = db.prepare(

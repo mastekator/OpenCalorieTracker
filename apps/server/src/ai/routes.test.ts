@@ -438,3 +438,97 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
     });
   });
 });
+
+describe('the base hint (ADR-0056 §3)', () => {
+  // Banana in the built-in database: 89 kcal per 100 g.
+  const banana = {
+    ...egg,
+    name: 'Банан',
+    grams: 100,
+    kcal: 100,
+    confidence: 0.9,
+  };
+  const base = {
+    foodId: 'usda:173944',
+    name: 'Banana',
+    kcal100: 89,
+    protein100: 1.1,
+    fat100: 0.3,
+    carbs100: 22.8,
+    micros100: expect.any(Object),
+  };
+  const dishes = async (...model: object[]) => {
+    const t = await setup(mockModel({ dishes: model }));
+    const res = await t.recognize(await t.upload());
+    return ((await res.json()) as { dishes: Record<string, unknown>[] }).dishes;
+  };
+
+  it('adds the matched food, keeps the model numbers and never sends `food`', async () => {
+    const model = mockModel({ dishes: [{ ...banana, food: 'banana, raw' }] });
+    const t = await setup(model);
+    const id = await t.upload();
+    const want = {
+      answeredBy: expect.any(Object),
+      dishes: [{ ...banana, base: { ...base, auto: true } }],
+      questions: [],
+    };
+    expect(await (await t.recognize(id)).json()).toEqual(want);
+    // Again from the cache: the same hint without another AI call.
+    expect(await (await t.recognize(id)).json()).toEqual(want);
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it('is auto within 40 % of the food and not beyond (AC-3.3)', async () => {
+    const [low, edge, high, none] = await dishes(
+      { ...banana, kcal: 53.4, food: 'banana, raw' },
+      { ...banana, kcal: 124.6, food: 'banana, raw' },
+      { ...banana, kcal: 125, food: 'banana, raw' },
+      { ...banana, kcal: 0, food: 'banana, raw' },
+    );
+    expect(low!.base).toMatchObject({ auto: true });
+    expect(edge!.base).toMatchObject({ auto: true });
+    expect(high!.base).toMatchObject({ foodId: base.foodId, auto: false });
+    expect(none!.base).toMatchObject({ auto: false });
+    expect(high!.kcal).toBe(125);
+  });
+
+  it('has no hint without `food`, with garbage in it or without a match (E-8.6)', async () => {
+    const got = await dishes(
+      banana,
+      { ...banana, food: 42 },
+      { ...banana, food: '  ' },
+      { ...banana, food: 'banana' },
+      { ...banana, food: 'dragon tail, raw' },
+      { ...banana, food: 'banana, raw', unit: 'ml' },
+    );
+    expect(got).toHaveLength(6);
+    for (const d of got) {
+      expect(d).not.toHaveProperty('base');
+      expect(d).not.toHaveProperty('food');
+    }
+  });
+
+  it('never matches a package: a label, a code or printed digits (AC-2.2)', async () => {
+    const got = await dishes(
+      { ...banana, food: 'banana, raw', label: true },
+      { ...banana, food: 'banana, raw', barcode: '4607001234567' },
+      { ...banana, food: 'banana, raw', printedBarcode: '12' },
+    );
+    for (const d of got) expect(d).not.toHaveProperty('base');
+  });
+
+  it('compares after the edible part (ADR-0039)', async () => {
+    // 200 g with the peel, 65 % edible: 130 g and 115.7 kcal, 89 per 100 g — exactly the food.
+    const [d] = await dishes({
+      ...banana,
+      grams: 200,
+      kcal: 178,
+      grossG: 200,
+      edibleRef: 'banana',
+      food: 'banana, raw',
+    });
+    expect(d).toMatchObject({ edible: expect.any(Object) });
+    expect((d!.kcal as number) / (d!.grams as number)).toBeCloseTo(0.89, 2);
+    expect(d!.base).toMatchObject({ auto: true });
+  });
+});

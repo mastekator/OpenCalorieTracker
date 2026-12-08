@@ -398,3 +398,25 @@ it('asks «How much is edible?» about a read weight, but not about a dish the u
   expect(set.dishes[0]!.grams).toBe(200);
   expect(set.questions).toEqual([]);
 });
+
+it("adds the base hint in the user's language and never sends `food` (ADR-0056 §3)", async () => {
+  const banana = { ...egg, name: 'Банан', grams: 100, kcal: 200 };
+  const t = await setup(
+    mockModel({
+      dishes: [
+        { ...banana, ref: 'd1', food: 'banana, raw' },
+        { ...egg, ref: null },
+      ],
+    }),
+  );
+  t.db.prepare("UPDATE users SET locale = 'ru'").run();
+  const { dishes } = (await (await t.refine()).json()) as {
+    dishes: Record<string, unknown>[];
+  };
+  expect(dishes[0]).toMatchObject({
+    kcal: 200,
+    base: { foodId: 'usda:173944', name: 'Банан', kcal100: 89, auto: false },
+  });
+  expect(dishes[0]).not.toHaveProperty('food');
+  expect(dishes[1]).not.toHaveProperty('base');
+});

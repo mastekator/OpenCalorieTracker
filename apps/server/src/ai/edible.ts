@@ -86,7 +86,7 @@ export function applyEdible<D extends RecognizedDish>(
 
   const out = dishes.map((dish, i) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stripped: the hints never leave the server
-    const { grossG, edibleRef, ediblePct, ...plain } = dish;
+    const { grossG, edibleRef, ediblePct, food, ...plain } = dish;
     if (!withGross.includes(dish)) return plain as D;
     const key = edibleKey(dish);
     const at = (pct: number, source: Edible['source']) => {

@@ -125,3 +125,112 @@ export function searchFoods(
     )
     .map(({ food, name }) => ({ food, name }));
 }
+
+/** The states the model may name (ADR-0056 §1) and the words of a food's name that mean each (§2). */
+const STATE_WORDS: Record<string, string[]> = {
+  raw: ['raw'],
+  boiled: ['boiled', 'hard-boiled'],
+  fried: ['fried', 'pan-fried', 'pan-broiled'],
+  grilled: ['grilled', 'broiled'],
+  baked: ['baked', 'roasted'],
+  dried: ['dried'],
+  dry: ['dry'],
+};
+const STATE_OF = new Map(
+  Object.entries(STATE_WORDS).flatMap(([state, words]) =>
+    words.map((w) => [w, state] as const),
+  ),
+);
+/** "cooked" alone is boiled; next to a method ("cooked, roasted") the method wins. */
+const COOKED = 'cooked';
+
+/**
+ * Processing words of the database's names outside the table: a food with one is not `raw` and is
+ * never matched ("tuna, raw" must not become canned tuna). Words that keep the calories (frozen,
+ * chopped, peeled, unsweetened) are not here.
+ */
+const PROCESSED = new Set(
+  `canned stewed braised simmered smoked pickled microwaved sauteed toasted breaded coated
+  caramel-coated browned pan-browned steamed poached scrambled blanched candied glazed creamed
+  mashed refried scalloped stir-fried air-popped oil-popped puffed kippered corned dehydrated
+  desiccated dried-frozen dry-roasted oven-roasted oven-heated heated parboiled sun-dried sulfured
+  condensed evaporated powdered prepared home-prepared homemade sweetened whipped extruded drained
+  instant concentrate rotisserie restaurant defatted diluted`.split(/\s+/),
+);
+
+/** Lower-case words, hyphenated ones whole. */
+const wordsOf = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? [];
+
+/** English plural → singular, applied to both sides, so an odd result still compares equal. */
+const singular = (w: string) =>
+  w.length > 3 && w.endsWith('ies')
+    ? `${w.slice(0, -3)}y`
+    : /(ch|sh|ss|x|o)es$/.test(w)
+      ? w.slice(0, -2)
+      : /[^su]s$/.test(w) && w.length > 2
+        ? w.slice(0, -1)
+        : w;
+
+/** The state of a database name and its other words, or null for a food that is never matched. */
+function stateAndWords(name: string) {
+  const states = new Set<string>();
+  const rest: string[] = [];
+  let cooked = false;
+  for (const w of wordsOf(name)) {
+    if (PROCESSED.has(w)) return null;
+    const state = STATE_OF.get(w);
+    if (state) states.add(state);
+    else if (w === COOKED) cooked = true;
+    else rest.push(singular(w));
+  }
+  if (states.size > 1) return null;
+  const [state] = states;
+  if (!state) return { state: cooked ? 'boiled' : 'raw', rest };
+  // "dried, cooked" or "raw, cooked" says two things at once.
+  if (cooked && ['raw', 'dried', 'dry'].includes(state)) return null;
+  return { state, rest };
+}
+
+/**
+ * The built-in food the model's `food` ("buckwheat, boiled") names, or null (ADR-0056 §2). Strict on
+ * purpose, unlike searchFoods: whole words of the English name only (case and plural aside), the same
+ * state, the same unit; the fewest other words wins, and equal candidates with different kcal are no match.
+ * shortcut: re-splits every name on each call, fine for ≤ 10 000 foods and 20 dishes; precompute in indexFoods beyond that.
+ */
+export function matchFood(
+  index: IndexedFood[],
+  food: string,
+  unit: 'g' | 'ml',
+): Food | null {
+  const comma = food.lastIndexOf(',');
+  if (comma < 0) return null;
+  const state = food
+    .slice(comma + 1)
+    .trim()
+    .toLowerCase();
+  const wanted = wordsOf(food.slice(0, comma)).map(singular);
+  if (!(state in STATE_WORDS) || !wanted.length) return null;
+  let best: Food[] = [];
+  let bestExtra = Infinity;
+  for (const { food: f } of index) {
+    if (f.per !== unit) continue;
+    const entry = stateAndWords(f.names.en);
+    if (!entry || entry.state !== state) continue;
+    if (!wanted.every((w) => entry.rest.includes(w))) continue;
+    const extra = entry.rest.filter((w) => !wanted.includes(w)).length;
+    if (extra < bestExtra) [best, bestExtra] = [[f], extra];
+    else if (extra === bestExtra) best.push(f);
+  }
+  const first = best[0];
+  if (!first || best.some((f) => f.kcal !== first.kcal)) return null;
+  return first;
+}
+
+// Read once per process: every createApp in tests shares the parsed file.
+let loaded: IndexedFood[] | undefined;
+export const foodIndex = () => (loaded ??= loadFoods());

@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=17 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=18 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -299,7 +299,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=17 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=18 /);
   });
 
   it('maps a no-image error to ai_no_vision and remembers it', async () => {
@@ -422,8 +422,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(17);
-    expect(REFINE_PROMPT_VERSION).toBe(12);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(18);
+    expect(REFINE_PROMPT_VERSION).toBe(13);
   });
 
   it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {
