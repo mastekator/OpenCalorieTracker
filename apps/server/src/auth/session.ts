@@ -61,15 +61,15 @@ export const cookieOptions = (config: Config) => ({
 });
 
 /**
- * The session token of `Authorization: Bearer`, the native app's way in (ADR-0048 §3). Other
- * schemes (a proxy's Basic auth) are not ours and leave the cookie in charge.
+ * The session token of `Authorization: Bearer`, the native app's way in (ADR-0048 §3). Only the
+ * shape startSession issues counts: other schemes and other bearers (a proxy's Basic auth or
+ * identity JWT, an `oct_…` API token) are not ours and leave the cookie in charge.
  */
 export const bearerToken = (c: Context) =>
-  /^Bearer (\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+  /^Bearer ([\w-]{43})$/i.exec(c.req.header('authorization') ?? '')?.[1];
 
 /** Whether the request names its session in the header; its cookies are then never read. */
-export const isBearer = (c: Context) =>
-  /^Bearer /i.test(c.req.header('authorization') ?? '');
+export const isBearer = (c: Context) => bearerToken(c) !== undefined;
 
 export function startSession(
   c: Context<AuthEnv>,

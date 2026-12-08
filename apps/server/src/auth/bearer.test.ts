@@ -88,9 +88,8 @@ describe('bearer session (ADR-0048 §3)', () => {
     const { session, me } = await setup();
     const cookie = `oct_session=${session()}`;
     expect((await me({ cookie })).status).toBe(200);
-    expect((await me({ cookie, authorization: 'Bearer nope' })).status).toBe(
-      401,
-    );
+    const wrong = `Bearer ${randomBytes(32).toString('base64url')}`;
+    expect((await me({ cookie, authorization: wrong })).status).toBe(401);
     // Another scheme is not a session: a proxy's Basic auth leaves the cookie in charge.
     expect((await me({ cookie, authorization: 'Basic eDp5' })).status).toBe(
       200,
@@ -108,6 +107,22 @@ describe('bearer session (ADR-0048 §3)', () => {
     const cookie = `oct_session=${session()}`;
     for (const origin of ['https://evil.example.com', APP])
       expect((await post({ cookie, origin })).status).toBe(403);
+    // A bearer that is not our session (a proxy's identity token) changes nothing: the cookie
+    // signs in and the CSRF check stays.
+    const authorization = 'Bearer eyJhbGciOiJSUzI1NiJ9.e30.c2ln';
+    expect(
+      (
+        await post({
+          cookie,
+          authorization,
+          origin: 'https://evil.example.com',
+        })
+      ).status,
+    ).toBe(403);
+    const me = await app.request('/api/auth/me', {
+      headers: { cookie, authorization },
+    });
+    expect(me.status).toBe(200);
     expect(db.prepare('SELECT count(*) AS n FROM sessions').get()).toEqual({
       n: 1,
     });
@@ -160,7 +175,11 @@ describe('CORS for the app (ADR-0048 §3)', () => {
     expect(unauthenticated.status).toBe(401);
     const outdated = await app.request('/api/auth/logout', {
       method: 'POST',
-      headers: { origin: APP, authorization: 'Bearer x', 'x-api-version': '0' },
+      headers: {
+        origin: APP,
+        authorization: `Bearer ${randomBytes(32).toString('base64url')}`,
+        'x-api-version': '0',
+      },
     });
     expect(outdated.status).toBe(409);
     const unknown = await app.request('/api/nothing-here', {
