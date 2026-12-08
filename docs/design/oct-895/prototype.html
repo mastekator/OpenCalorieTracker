@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-895 · Weekly check-in</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-895. Screen parts use tokens only (../oct-13/tokens.css).
+   The first part is the OCT-590 prototype base (stand-ins, BurnCard, OfferCard, sheet); OCT-895 parts follow. */
+:root {
+  --color-weight: #6B4FA0;
+  --weight-point-r: 3px; --weight-point-opacity: 0.45; --weight-trend-width: 2.5px;
+  --burn-bar-height: 8px;    /* OCT-590: the two comparison bars «expenditure / target» */
+  --burn-check-size: 20px;   /* OCT-590: the mark of a «not enough data» condition */
+}
+:root[data-theme="dark"] { --color-weight: #C2A8EE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-weight: #C2A8EE; } }
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1);
+  font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- shared controls ---- */
+.ibtn, .btn { font-family: var(--font-sans); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ---- stand-ins of existing parts (RemainingCard, WeightCard, list) ---- */
+.remain__k { margin: 0; font: 700 var(--text-display-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.remain__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.bar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.capture { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wbig { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 32px; border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.chart { height: var(--chart-height); }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* ---- NEW: «Actual expenditure» block (BurnCard) ---- */
+.burn { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.burn__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; }
+.burn__t { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.burn__how { white-space: nowrap; min-height: var(--tap-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: 500 var(--text-subhead-size) var(--font-sans);
+  display: inline-flex; align-items: center; gap: var(--space-1); }
+.burn__how svg { width: 16px; height: 16px; }
+.burn__v { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.burn__v b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); margin-right: var(--space-1); }
+.cmp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.cmp__l { color: var(--color-text-secondary); }
+.cmp__b { height: var(--burn-bar-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.cmp__b i { display: block; height: 100%; border-radius: inherit; background: var(--color-weight); }
+.cmp__b--t i { background: var(--color-accent); }
+.cmp__n { text-align: right; font-weight: 600; }
+.burn__vs { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.burn__foot { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-separator); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.burn__off { display: flex; align-items: center; gap: var(--space-2); }
+.burn__off svg { width: 16px; height: 16px; flex: none; }
+
+/* conditions of «not enough data» */
+.conds { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+.cond { display: grid; grid-template-columns: var(--burn-check-size) 1fr; gap: var(--space-3); align-items: start; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.cond__m { width: var(--burn-check-size); height: var(--burn-check-size); margin-top: 1px; border-radius: var(--radius-full); box-sizing: border-box; border: 2px solid var(--color-border-strong); display: grid; place-items: center; }
+.cond--ok .cond__m { border: 0; background: var(--color-accent); color: var(--color-on-accent); }
+.cond__m svg { width: 12px; height: 12px; }
+.cond__s { display: block; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.cond--ok > span:last-child { color: var(--color-text-secondary); }
+
+/* ---- NEW: target offer (OfferCard) — on Today and inside BurnCard ---- */
+.offer { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.offer__k { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.offer__old { font-size: var(--text-headline-size); color: var(--color-text-secondary); text-decoration: line-through; text-decoration-thickness: 1px; }
+.offer__arr { color: var(--color-text-secondary); }
+.offer__new { font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.offer__u { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.offer__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0; }
+.offer__cap { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--color-accent); }
+.offer__p { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.offer__note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.offer__note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.offer__acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-left: calc(-1 * var(--space-2)); }
+.offer__acts .btn--primary { margin-left: var(--space-2); }
+.offer__acts .push { margin-left: auto; }
+.offer__dis { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+.burn .offer { margin: 0 calc(-1 * var(--space-1)); }
+
+/* ---- «How it works» sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) 0; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 94%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.calc { margin: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); list-style: none; }
+.calc li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.calc li + li { border-top: 1px solid var(--color-separator); }
+.calc b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc small { grid-column: 1 / -1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.calc .sum { font-weight: 600; }
+.calc .sum b { font-size: var(--text-headline-size); }
+.sheet .note, .dialog .note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- toast ---- */
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast > span { flex: 1; }
+.toast > svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- profile ---- */
+.sec-t { margin: var(--space-2) 0 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.input--changed { border-color: var(--color-accent); }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg3 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg3 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.ask { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ask__acts .btn--primary { margin-left: var(--space-2); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+
+/* ================= OCT-895: weekly check-in. No new tokens. ================= */
+.piece { width: 343px; display: grid; gap: var(--space-4); }
+.piece + figcaption { width: 343px; }
+
+/* ---- CheckinCard on Today (replaces OfferCard) ---- */
+.ci { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.ci__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
+.ci__x { display: grid; place-items: center; width: var(--tap-min); height: var(--tap-min); border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; }
+.ci__x svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.ci__t { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.ci__t svg { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); margin-top: 1px; color: var(--color-accent); }
+.ci > .btn { justify-self: start; margin-top: var(--space-1); }
+
+/* ---- check-in screen: pushed screen, no tab bar ---- */
+.scroll--sub { padding-top: var(--space-10); padding-bottom: var(--space-6); }
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap-min); margin: 0 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); padding: 0 var(--space-2) 0 0; border: 0; background: none;
+  color: var(--color-accent); font: var(--text-body-size) var(--font-sans); cursor: pointer; justify-self: start; align-self: flex-start; }
+.back svg { width: var(--icon-size); height: var(--icon-size); }
+.sub__off { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.sub__off svg { width: 16px; height: 16px; flex: none; }
+
+/* the four fact rows: one grouped list, each row opens «How it works» */
+.wk { border-radius: var(--radius-lg); background: var(--color-surface); }
+.wk__row { display: flex; align-items: center; }
+.wk__row + .wk__row { border-top: 1px solid var(--color-separator); }
+.wk__main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: center; min-height: var(--tap-min); box-sizing: border-box;
+  padding: var(--space-3) var(--space-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.wk__main { cursor: pointer; }
+.wk__l { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.wk__v { grid-column: 1; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); font-variant-numeric: tabular-nums; }
+.wk__v--txt { font-weight: 400; font-size: var(--text-body-size); }
+.wk__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.wk__i { grid-column: 2; grid-row: 1 / span 3; display: grid; color: var(--color-text-secondary); }
+.wk__i svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.wk__act { flex: none; margin-right: var(--space-2); }
+
+/* conclusion = the existing OfferCard shell */
+.offer__acts--col { flex-direction: column; align-items: stretch; margin-left: 0; }
+.offer__acts--col .btn--primary { margin-left: 0; }
+.offer .conds { margin-top: var(--space-1); }
+.row--link { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--color-text); cursor: pointer; }
+.row--link svg, .burn__link svg { width: 16px; height: 16px; flex: none; color: var(--color-text-secondary); }
+.dis { margin: 0; text-align: center; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+
+/* link in BurnCard on Weight */
+.burn__link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); margin-bottom: calc(-1 * var(--space-3)); padding: 0; border: 0;
+  border-top: 1px solid var(--color-separator); background: none; font: 500 var(--text-subhead-size) var(--font-sans); color: var(--color-accent); text-align: left; cursor: pointer; }
+.burn__link span:last-child { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 400; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+.desk--ci .desk__main { grid-template-columns: minmax(0, 1fr); }
+.desk--ci .desk__cols > div { display: grid; gap: var(--space-4); }
+.desk .toast { left: auto; right: var(--desktop-gutter); bottom: var(--space-6); width: 360px; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const n1 = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const KG = () => L('кг', 'kg');
+const pl = (v, one, few, many) => { const a = v % 10, b = v % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const days = v => lang === 'en' ? `${v} day${v === 1 ? '' : 's'}` : `${v}${NB}${pl(v, 'день', 'дня', 'дней')}`;
+const times = v => lang === 'en' ? `${v} more time${v === 1 ? '' : 's'}` : `ещё ${v}${NB}${pl(v, 'раз', 'раза', 'раз')}`;
+// Today is Sun Nov 22, 2026; the window is the 21 days before it.
+const D = { win: L('1–21 нояб.', 'Nov 1–21'), today: L('22 нояб.', 'Nov 22'), applied: L('22 нояб.', 'Nov 22'), calc: L('21 нояб.', 'Nov 21'), ready: L('27 нояб.', 'Nov 27'), weigh: L('2 дек.', 'Dec 2') };
+
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  alert: sv('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>'),
+  stairs: sv('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  floor: sv('<path d="M12 3v14M5 10l7 7 7-7M4 21h16"/>'),
+};
+
+// ---- stand-ins of existing parts ----
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+  <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+const capture = () => `<div class="capture"><button class="btn btn--tonal">${I.image}${L('Из галереи', 'Gallery')}</button><button class="btn btn--tonal">${I.pencil}${L('Вручную', 'Manual')}</button></div>`;
+const meals = () => `<div class="list"><div class="row"><span>${L('Завтрак', 'Breakfast')}</span><span class="num muted">${kc(390)}</span></div><div class="row"><span>${L('Перекус', 'Snack')}</span><span class="num muted">${kc(250)}</span></div></div>`;
+const todayTop = () => `<p class="date">${L('Воскресенье, 22 ноября', 'Sunday, November 22')}</p>`;
+
+// Weight chart stand-in: 21 days of points and an EMA trend (83.1 → 82.5).
+function chart() {
+  const pts = [83.4, 83.0, 83.3, 82.9, 83.1, 82.7, 83.0, 82.6, 82.8, 82.4, 82.7, 82.5, 82.3];
+  const w = 340, h = 150, x = i => 8 + i * (w - 48) / (pts.length - 1), y = v => 10 + (83.6 - v) / 1.4 * (h - 30);
+  let t = 83.1; const tr = pts.map(p => (t = t + 0.18 * (p - t)));
+  const line = tr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const dots = pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="var(--color-weight)" opacity="0.45"/>`).join('');
+  const ax = [83.5, 83, 82.5].map(v => `<text x="${w - 2}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--color-text-secondary)">${n1(v)}</text><line x1="0" x2="${w - 38}" y1="${y(v)}" y2="${y(v)}" stroke="var(--color-separator)"/>`).join('');
+  return `<div class="chart" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}">${ax}${dots}<path d="${line}" fill="none" stroke="var(--color-weight)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
+}
+const weightCard = () => `<section class="card"><p class="wbig"><b>${n1(82.3)}</b>${KG()} · ${L('сегодня', 'today')}</p>
+  <div class="seg"><span class="on">${L('Месяц', 'Month')}</span><span>${L('3 мес', '3 mo')}</span><span>${L('Год', 'Year')}</span><span>${L('Всё', 'All')}</span></div>
+  ${chart()}<p class="muted">${L('Тренд за месяц', 'Trend this month')}: −${n1(0.7)}${NB}${KG()}</p></section>`;
+const addBtn = () => `<button class="btn btn--tonal btn--wide">${I.plus}${L('Добавить взвешивание', 'Add weigh-in')}</button>`;
+const wlist = () => `<div class="list"><div class="row"><span>${L('22 нояб.', 'Nov 22')}</span><span class="num">${n1(82.3)}${NB}${KG()}</span></div><div class="row"><span>${L('20 нояб.', 'Nov 20')}</span><span class="num">${n1(82.5)}${NB}${KG()}</span></div></div>`;
+
+// ---- NEW parts ----
+const DIS = () => L('Не медицинский совет. Нормы ориентировочные.', 'Not medical advice. Targets are approximate.');
+const howBtn = () => `<button class="burn__how">${L('Как считается', 'How it works')}${I.chev}</button>`;
+// The comparison bars; scale = the larger of the two numbers.
+const cmp = (burn, target) => { const m = Math.max(burn, target);
+  return `<div class="cmp" aria-hidden="true"><span class="cmp__l">${L('Расход', 'Burned')}</span><span class="cmp__b"><i style="width:${burn / m * 100}%"></i></span><span class="cmp__n">${n(burn)}</span>
+  <span class="cmp__l">${L('Норма', 'Target')}</span><span class="cmp__b cmp__b--t"><i style="width:${target / m * 100}%"></i></span><span class="cmp__n">${n(target)}</span></div>`; };
+const vs = (burn, target) => { const d = burn - target;
+  if (Math.abs(d) < 50) return L('Совпадает с вашей нормой', 'Matches your target');
+  return d > 0 ? L(`На ${kc(d)} выше вашей нормы`, `${kc(d)} above your target`) : L(`На ${kc(-d)} ниже вашей нормы`, `${kc(-d)} below your target`); };
+
+function offer(o) {
+  const { old, nw, burn, note = '', inBlock = false, desk = false } = o;
+  return `<section class="offer" aria-label="${L('Предложение поправить норму', 'Suggested target change')}">
+  ${inBlock ? '' : `<div class="offer__h"><p class="offer__cap">${L('Новая норма', 'New target')}</p>${howBtn()}</div>`}
+  <p class="offer__k" aria-label="${L(`Новая норма ${n(nw)} вместо ${n(old)} ккал`, `New target ${n(nw)} instead of ${n(old)} kcal`)}"><span class="offer__old num">${n(old)}</span><span class="offer__arr">→</span><span class="offer__new num">${n(nw)}</span><span class="offer__u">${L('ккал в день', 'kcal a day')}</span></p>
+  <p class="offer__p">${L(`По вашему весу и записям еды за 3 недели вы тратите ≈${NB}${kc(burn)} в день.`, `From your weight and food log over 3 weeks, you burn ≈${NB}${kc(burn)} a day.`)}</p>
+  ${note}
+  <div class="offer__acts"><button class="btn btn--primary btn--sm">${L('Применить', 'Apply')}</button><button class="btn btn--plain btn--sm">${L('Не сейчас', 'Not now')}</button></div>
+  ${inBlock ? '' : `<p class="offer__dis">${DIS()}</p>`}</section>`;
+}
+const stepNote = () => `<p class="offer__note">${I.stairs}<span>${L('За раз норма меняется не больше чем на 250 ккал. Через неделю предложим следующий шаг по свежим данным.', 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.')}</span></p>`;
+const floorNote = () => `<p class="offer__note">${I.floor}<span>${L('Это нижняя граница приложения: ниже 1 200 ккал норму не предлагаем.', 'This is the app’s lower limit: we never suggest less than 1,200 kcal.')}</span></p>`;
+
+function burn(o = {}) {
+  const { b = 2220, t = 1800, state = 'ok', off = false, offerHtml = '', noNorm = false } = o;
+  let body;
+  if (state === 'few') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds">${[
+      [false, L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), L('2 из 4 взвешиваний за 3 недели', '2 of 4 weigh-ins in 3 weeks')],
+      [false, L('Ещё 5 дней с записями еды', '5 more days with food entries'), L('12 из 17 дней записаны', '12 of 17 days logged')],
+      [false, L(`Расчёт появится ${D.ready}`, `Estimate available on ${D.ready}`), L('Нужно 2 недели с первого взвешивания', 'Needs 2 weeks since your first weigh-in')],
+    ].map(([ok, tt, s]) => `<li class="cond${ok ? ' cond--ok' : ''}"><span class="cond__m">${ok ? I.check : ''}</span><span>${tt}<span class="cond__s">${s}</span></span></li>`).join('')}</ul>`;
+  else if (state === 'few2') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds"><li class="cond cond--ok"><span class="cond__m">${I.check}</span><span>${L('Записи еды — 19 из 21 дня', 'Food entries — 19 of 21 days')}</span></li>
+    <li class="cond"><span class="cond__m"></span><span>${L(`Взвесьтесь ещё раз — не раньше ${D.weigh}`, `Weigh in once more — on ${D.weigh} or later`)}<span class="cond__s">${L('Первое и последнее взвешивание — хотя бы через 10 дней', 'First and last weigh-ins at least 10 days apart')}</span></span></li></ul>`;
+  else if (state === 'odd') body = `<p class="offer__note" style="font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);color:var(--color-text)"><span style="color:var(--color-warning)">${I.alert}</span><span>${L('Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'The data looks unusual — check your entries and weigh-ins for the last 3 weeks.')}<span class="cond__s">${L('Расход вышел меньше 1 000 ккал — так почти не бывает. Чаще всего часть еды не записана или взвешивание с опечаткой.', 'The estimate came out under 1,000 kcal, which is very unlikely. Usually some food wasn’t logged or a weigh-in has a typo.')}</span></span></p>`;
+  else body = `<p class="burn__v"><b>≈${NB}${n(b)}</b>${L('ккал в день · за 21 день', 'kcal a day · last 21 days')}</p>
+    ${noNorm ? '' : cmp(b, t)}
+    ${noNorm ? `<div class="row" style="border-top:1px solid var(--color-separator)"><span class="muted" style="font-size:var(--text-subhead-size)">${L('Задайте норму — сравним с расходом', 'Set a target to compare it with')}</span><button class="btn btn--plain btn--sm">${L('Задать', 'Set')}</button></div>` : `<p class="burn__vs">${vs(b, t)}</p>`}
+    ${offerHtml}`;
+  const foot = off ? `<p class="burn__foot burn__off">${I.wifiOff}<span>${L(`Без сети · посчитано ${D.calc}`, `Offline · calculated on ${D.calc}`)}</span></p>`
+    : `<p class="burn__foot">${state === 'ok' ? `${D.win} · ` : ''}${DIS()}</p>`;
+  return `<section class="burn" aria-label="${L('Фактический расход', 'Actual expenditure')}"><div class="burn__h"><h2 class="burn__t">${L('Фактический расход', 'Actual expenditure')}</h2>${state === 'odd' || state.startsWith('few') ? '' : howBtn()}</div>${body}${foot}</section>`;
+}
+
+// «How it works» body; `goal` adds the goal step when there is an offer.
+function how(o = {}) {
+  const { goal = true } = o;
+  return `<ol class="calc">
+  <li><span>${L('В среднем вы ели', 'You ate on average')}</span><b>${kc(2000)}</b><small>${L('20 из 21 дня с записями еды, 1–21 нояб.', '20 of 21 days with food entries, Nov 1–21')}</small></li>
+  <li><span>${L('Тренд веса', 'Weight trend')}</span><b>−${n1(0.6)}${NB}${KG()}</b><small>${L(`за 21 день: ${n1(83.1)} → ${n1(82.5)} ${KG()}`, `over 21 days: ${n1(83.1)} → ${n1(82.5)} ${KG()}`)}</small></li>
+  <li><span>${L('≈ дефицит в день', '≈ daily deficit')}</span><b>${kc(220)}</b><small>${L(`${n1(0.6)} кг × 7${NB}700 ккал ÷ 21 день`, `${n1(0.6)} kg × 7,700 kcal ÷ 21 days`)}</small></li>
+  <li class="sum"><span>${L('Расход', 'Expenditure')}</span><b>≈${NB}${kc(2220)}</b><small>${L('2 000 + 220 — столько вы тратите в день', '2,000 + 220 — what you burn a day')}</small></li>
+  ${goal ? `<li><span>${L('Цель: похудеть 0,25 кг в неделю', 'Goal: lose 0.25 kg a week')}</span><b>−${kc(270)}</b><small>${L('так же, как в расчёте нормы по формуле', 'the same rule as the formula target')}</small></li>
+  <li class="sum"><span>${L('Предлагаемая норма', 'Suggested target')}</span><b>${kc(1950)}</b><small>${L('вместо 1 800 · округлили до 10', 'instead of 1,800 · rounded to 10')}</small></li>` : ''}
+  </ol>
+  <p class="note">${I.info}<span>${L('Считается по тому, что записано: если часть еды не попала в дневник, расход выйдет ниже настоящего.', 'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.')}</span></p>
+  <p class="note">${I.info}<span>${L('Берём 21 день до вчера — сегодня ещё не закончился. Дни без записей в среднее не входят. Норма меняется, только когда вы нажмёте «Применить».', 'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.')}</span></p>
+  <p class="note">${I.info}<span>${DIS()}</span></p>`;
+}
+const sheet = (body, under) => `<div class="under" aria-hidden="true">${under}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-how"><span class="sheet__grab"></span>
+  <div class="sheet__h"><h2 class="sheet__t" id="h-how">${L('Как считается', 'How it works')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+
+const weightScreen = (b, o = {}) => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${o.noChart ? '' : weightCard()}${addBtn()}${b}${wlist()}</div>${tabbar('weight')}`;
+const weightScreenB = b => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${b}${wlist()}</div>${tabbar('weight')}`;
+const todayScreen = (card, o = {}) => `<div class="scroll">${todayTop()}${remain(o.norm || 1800)}${card}${capture()}${meals()}</div>${tabbar('today')}${o.toast || ''}`;
+const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
+
+// Profile: the norm card with the new source.
+function profile(o = {}) {
+  const { ask = false, sw = true } = o;
+  return `<div class="scroll"><h1 class="large">${L('Профиль', 'Profile')}</h1>
+  <section class="card"><p class="muted">${L('Норма на день', 'Daily target')}</p>
+    <p class="norm__k"><b>${n(1950)}</b>${L('ккал в день', 'kcal a day')} <span class="badge badge--burn">${L('по расходу', 'from expenditure')}</span></p>
+    <p class="norm__m">${L('Б', 'P')} 132${NB}${L('г', 'g')} · ${L('Ж', 'F')} 65${NB}${L('г', 'g')} · ${L('У', 'C')} 208${NB}${L('г', 'g')}</p>
+    <p class="src">${L(`По фактическому расходу, ${D.applied}`, `Based on actual expenditure, ${D.applied}`)}</p>
+    <div class="override"><span class="num">${L('По формуле: 1 800 ккал', 'By the formula: 1,800 kcal')}</span><button class="btn btn--plain btn--sm">${I.undo}${L('Сбросить к расчёту', 'Reset to calculation')}</button></div>
+  </section>
+  ${sw ? `<div class="sw"><span class="sw__t">${L('Предлагать поправку нормы по весу', 'Suggest target adjustments from weight')}</span><span class="switch" role="switch" aria-checked="true"></span>
+    <span class="sw__s">${L('Раз в неделю на «Сегодня», если расход по весу заметно отличается от нормы. Норма меняется, только когда нажмёте «Применить».', 'Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.')}</span></div>` : ''}
+  <h2 class="sec-t">${L('Цель', 'Goal')}</h2>
+  <div class="seg3" role="radiogroup"><span${ask ? '' : ' class="on"'}>${L('Похудеть', 'Lose')}</span><span>${L('Держать', 'Maintain')}</span><span${ask ? ' class="on"' : ''}>${L('Набрать', 'Gain')}</span></div>
+  <label class="field"><span class="field__l">${L('Темп', 'Pace')}</span><span class="input${ask ? ' input--changed' : ''}"><span>${ask ? L('+0,25 кг в неделю', '+0.25 kg a week') : L('−0,25 кг в неделю', '−0.25 kg a week')}</span><span class="muted">›</span></span></label>
+  ${ask ? `<div class="ask" role="group" aria-label="${L('Норма и новая цель', 'Target and new goal')}"><span>${L('Норма сейчас по фактическому расходу. Пересчитать под новую цель?', 'Your target is based on actual expenditure. Recalculate for the new goal?')}</span>
+    <span class="muted">${L('Будет 2 490 ккал: расход 2 220 + 270 на набор.', 'It will be 2,490 kcal: 2,220 burned + 270 for gaining.')}</span>
+    <div class="ask__acts"><button class="btn btn--primary btn--sm">${L('Пересчитать', 'Recalculate')}</button><button class="btn btn--plain btn--sm">${L('Оставить', 'Keep')}</button></div></div>` : ''}
+  </div>${tabbar('profile')}`;
+}
+// ================= OCT-895: weekly check-in =================
+// Today is Mon Nov 23, 2026. The week is Mon–Sun Nov 16–22; the 21-day window is Nov 2–22.
+// Example: ate 1,920 kcal a day over 6 days; trend 82.8 → 82.5 kg in the week, 83.1 → 82.5 in the window
+// → pace −0.2 kg a week (plan −0.25, «on plan»); expenditure ≈ 2,220; target 1,800 → suggested 1,950.
+Object.assign(I, {
+  chevL: sv('<path d="m15 18-6-6 6-6"/>'),
+  flag: sv('<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.07-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.53"/>'),
+  sliders: sv('<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>'),
+  clock: sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+});
+Object.assign(D, { win: L('2–22 нояб.', 'Nov 2–22'), calc: L('22 нояб.', 'Nov 22'), applied: L('23 нояб.', 'Nov 23'), ready: L('30 нояб.', 'Nov 30') });
+const W = { week: L('16–22 нояб.', 'Nov 16–22'), weekLong: L('16–22 ноября', 'November 16–22'), next: L('30 ноября', 'November 30'), appl: L('23 ноября', 'November 23') };
+const TITLE = () => L('Итог недели', 'Weekly check-in');
+const perW = () => L('в неделю', 'a week');
+const kgs = v => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}${NB}${KG()}`;
+const P = t => `<p class="offer__p">${t}</p>`;
+const piece = (html, cap) => `<figure><div class="piece">${html}</div><figcaption>${cap}</figcaption></figure>`;
+const how21 = o => how(o).replace(/1–21 нояб\./g, '2–22 нояб.').replace(/Nov 1–21/g, 'Nov 2–22');
+
+// ---- CheckinCard on Today ----
+const CI = () => ({
+  ok: [I.check, L('Норма подходит', 'Your target fits')],
+  offer: [I.sliders, L('Есть предложение по норме', 'A target suggestion is ready')],
+  goal: [I.flag, L('Цель достигнута', 'Goal reached')],
+  few: [I.clock, L('Мало данных для вывода', 'Not enough data for a conclusion')],
+});
+const ciCard = k => { const [ic, t] = CI()[k];
+  return `<section class="ci" aria-label="${TITLE()}"><div class="ci__h"><p class="offer__cap">${TITLE()} · ${W.week}</p><button class="ci__x" aria-label="${L('Скрыть итог недели', 'Dismiss weekly check-in')}">${I.x}</button></div>
+  <p class="ci__t">${ic}<span>${t}</span></p><button class="btn btn--primary btn--sm">${L('Открыть', 'Open')}</button></section>`; };
+const today = (card, o = {}) => `<div class="scroll"><p class="date">${L('Понедельник, 23 ноября', 'Monday, November 23')}</p>${remain(o.norm || 1800, 390)}${card}${capture()}${meals()}</div>${tabbar('today')}${o.toast || ''}`;
+
+// ---- fact rows ----
+// A row is a button that opens «How it works»; `plain` rows (no number yet) are not buttons; `act` is a separate button.
+const wrow = (label, v, s, o = {}) => { const tag = o.plain ? 'div' : 'button';
+  return `<div class="wk__row"><${tag} class="wk__main"${o.plain ? '' : ` aria-label="${label}: ${v.replace(/<[^>]+>/g, ' ')}. ${s}. ${L('Как считается', 'How it works')}"`}><span class="wk__l">${label}</span>
+  <span class="wk__v${o.txt ? ' wk__v--txt' : ''}">${v}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</span>${s ? `<span class="wk__s">${s}</span>` : ''}${o.plain ? '' : `<span class="wk__i" aria-hidden="true">${I.info}</span>`}</${tag}>
+  ${o.act ? `<button class="btn btn--plain btn--sm wk__act">${o.act}</button>` : ''}</div>`; };
+const diff = (d, own) => L(`на ${kc(Math.abs(d))} ${d > 0 ? 'выше' : 'ниже'} ${own ? 'вашей ' : ''}нормы`, `${kc(Math.abs(d))} ${d > 0 ? 'above' : 'below'} ${own ? 'your ' : ''}target`);
+const FEW = () => L('Пока мало данных', 'Not enough data yet');
+const R = {
+  week: (o = {}) => { const { avg = 1920, d = 6, norm = 1800 } = o;
+    if (!d) return wrow(L('Неделя', 'Week'), L('Записей еды не было', 'No food entries'), '', { plain: true, txt: true });
+    const s = [d < 4 ? L(`по ${d} дням из 7`, `based on ${d} of 7 days`) : L(`${d} ${pl(d, 'день', 'дня', 'дней')} из 7`, `${d} of 7 days`), norm ? diff(avg - norm) : ''].filter(Boolean).join(' · ');
+    return wrow(L('Неделя', 'Week'), `${kc(avg)} ${L('в день', 'a day')}`, s); },
+  weight: (o = {}) => { const { a = 82.8, b = 82.5, k = 3 } = o;
+    if (!k) return wrow(L('Вес', 'Weight'), L('Взвешиваний не было', 'No weigh-ins'), '', { plain: true, txt: true, act: L('Записать вес', 'Log weight') });
+    return wrow(L('Вес', 'Weight'), `${kgs(b - a)} ${L('за неделю', 'this week')}`, `${L('Тренд', 'Trend')} ${n1(a)} → ${n1(b)}${NB}${KG()} · ${lang === 'en' ? `${k} weigh-in${k === 1 ? '' : 's'}` : `${k}${NB}${pl(k, 'взвешивание', 'взвешивания', 'взвешиваний')}`}`); },
+  pace: (o = {}) => { const { v = -0.2, plan = -0.25, left = 2.5, st = L('По плану', 'On plan'), kind = '' } = o; const lab = L('Темп к цели', 'Pace to goal');
+    if (kind === 'few') return wrow(lab, FEW(), o.need || L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), { plain: true, txt: true });
+    if (kind === 'noGoal') return wrow(lab, `${kgs(v)} ${perW()}`, L('Цель не задана', 'No goal set'), { act: L('Задать цель', 'Set a goal') });
+    if (kind === 'keep') return wrow(lab, `${kgs(v)} ${perW()}`, L('Цель — держать вес', 'Goal: maintain weight'), { badge: L('Вес держится', 'Weight is stable') });
+    if (kind === 'reached') return wrow(lab, `${kgs(v)} ${perW()}`, L(`Целевой вес ${n(80)}${NB}кг достигнут`, `Goal weight ${n(80)}${NB}kg reached`), { badge: st });
+    const tail = left ? L(`до цели ${n1(left)}${NB}кг`, `${n1(left)}${NB}kg to goal`) : '';
+    return wrow(lab, `${kgs(v)} ${perW()}`, [L(`План ${kgs(plan)} в неделю`, `Plan ${kgs(plan)} a week`), tail].filter(Boolean).join(' · '), { badge: st }); },
+  burn: (o = {}) => { const { b = 2220, norm = 1800, kind = '' } = o; const lab = L('Фактический расход', 'Actual expenditure');
+    if (kind === 'few') return wrow(lab, FEW(), o.need || L(`Расчёт появится ${D.ready}`, `Estimate available on ${D.ready}`), { plain: true, txt: true });
+    if (kind === 'odd') return wrow(lab, L('Данные выглядят необычно', 'The data looks unusual'), L('Проверьте записи и взвешивания за 3 недели', 'Check your entries and weigh-ins for the last 3 weeks'), { plain: true, txt: true });
+    return wrow(lab, `≈${NB}${kc(b)} ${L('в день', 'a day')}`, [L('за 21 день', 'last 21 days'), norm ? diff(b - norm) : ''].filter(Boolean).join(' · ')); },
+};
+
+// ---- conclusion (the OfferCard shell: accent-soft) ----
+const vd = (ic, t, body) => `<section class="offer" aria-label="${L('Вывод', 'Conclusion')}"><p class="offer__cap">${L('Вывод', 'Conclusion')}</p><h2 class="ci__t">${ic}<span>${t}</span></h2>${body}</section>`;
+const acts = (a, b, col) => `<div class="offer__acts${col ? ' offer__acts--col' : ''}"><button class="btn btn--primary btn--sm">${a}</button><button class="btn btn--plain btn--sm">${b}</button></div>`;
+const pair = (old, nw) => `<p class="offer__k" aria-label="${L(`Норма ${n(nw)} вместо ${n(old)} ккал`, `Target ${n(nw)} instead of ${n(old)} kcal`)}"><span class="offer__old num">${n(old)}</span><span class="offer__arr">→</span><span class="offer__new num">${n(nw)}</span><span class="offer__u">${L('ккал в день', 'kcal a day')}</span></p>`;
+const V = {
+  ok: () => vd(I.check, L('Норма подходит', 'Your target fits'), P(L(`Расход ≈${NB}${kc(2220)}, норма ${kc(1950)} — это ваш плановый дефицит. Менять не нужно.`, `You burn ≈${NB}${kc(2220)} and your target is ${kc(1950)}: that’s your planned deficit. No change needed.`))),
+  offer: (o = {}) => { const { old = 1800, nw = 1950, b = 2220, note = '' } = o;
+    return vd(I.sliders, L('Предлагаем новую норму', 'Suggested new target'), pair(old, nw) + P(nw > old ? L(`Расход выше, чем считает формула: вы тратите ≈${NB}${kc(b)} в день.`, `You burn more than the formula assumes: ≈${NB}${kc(b)} a day.`) : L(`Расход ниже, чем считает формула: вы тратите ≈${NB}${kc(b)} в день.`, `You burn less than the formula assumes: ≈${NB}${kc(b)} a day.`)) + note + acts(L('Применить', 'Apply'), L('Оставить как есть', 'Keep as is'))); },
+  applied: () => vd(I.check, L(`Норма ${kc(1950)} применена`, `Target set to ${kc(1950)}`), P(L(`По фактическому расходу, ${W.appl}. Следующий итог — в понедельник, ${W.next}.`, `Based on actual expenditure, ${W.appl}. Next check-in on Monday, ${W.next}.`))),
+  kept: () => vd(I.check, L(`Норма осталась ${kc(1800)}`, `Target stays at ${kc(1800)}`), P(L(`Вернёмся к этому в следующем итоге — в понедельник, ${W.next}.`, `We’ll look again at the next check-in on Monday, ${W.next}.`))),
+  goal: (o = {}) => vd(I.flag, L('Цель достигнута', 'Goal reached'), P(L(`Тренд ${n1(80)}${NB}кг — ваш целевой вес ${n(80)}${NB}кг.`, `Trend ${n1(80)}${NB}kg: your goal weight is ${n(80)}${NB}kg.`))
+    + `<p class="offer__note">${I.info}<span>${o.formula ? L(`На удержании норма будет ${kc(2150)} в день — по формуле: данных для расхода пока мало.`, `On maintenance your target will be ${kc(2150)} a day, by the formula: not enough data for expenditure yet.`) : L(`На удержании норма будет ${kc(2220)} в день — ваш фактический расход.`, `On maintenance your target will be ${kc(2220)} a day: your actual expenditure.`)}</span></p>`
+    + acts(L('Перейти на удержание', 'Switch to maintenance'), L('Продолжить как есть', 'Continue as is'), true)),
+  maint: () => vd(I.check, L('Вы на удержании', 'You’re on maintenance'), P(L(`Цель — держать вес, норма ${kc(2220)} в день. Изменить можно в профиле.`, `Goal: maintain weight, target ${kc(2220)} a day. You can change it in Profile.`))),
+  few: (o = {}) => vd(I.clock, L('Для вывода о норме пока мало данных', 'Not enough data yet to judge your target'), P(L('Нужен фактический расход. Осталось:', 'It needs your actual expenditure. Still needed:'))
+    + `<ul class="conds">${(o.conds || [L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), L('Ещё 5 дней с записями еды', '5 more days with food entries')]).map(c => `<li class="cond"><span class="cond__m"></span><span>${c}</span></li>`).join('')}</ul>`),
+  odd: () => vd(I.alert, L('Вывода о норме нет', 'No conclusion on your target'), P(L('Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'The data looks unusual. Check your entries and weigh-ins for the last 3 weeks.'))),
+  noNorm: () => vd(I.sliders, L('Норма не задана', 'No target set'), P(L('Задайте норму — сравним её с расходом и скажем, подходит ли она.', 'Set a target and we’ll compare it with your expenditure.')) + `<div class="offer__acts"><button class="btn btn--primary btn--sm">${L('Задать норму', 'Set a target')}</button></div>`),
+};
+
+const reportLink = () => `<div class="list"><button class="row row--link"><span>${L('Подробный отчёт за неделю', 'Detailed report for this week')}</span>${I.chev}</button></div>`;
+const offLine = () => `<p class="sub__off">${I.wifiOff}<span>${L('Без сети · по данным на устройстве', 'Offline · from the data on this device')}</span></p>`;
+const head = (o = {}) => `<div><h1 class="large">${TITLE()}</h1><p class="date">${W.weekLong}</p>${o.off ? offLine() : ''}</div>`;
+const ciScreen = (rows, verdict, o = {}) => `<div class="scroll scroll--sub"><button class="back">${I.chevL}${o.from || L('Сегодня', 'Today')}</button>${head(o)}<div class="wk">${rows}</div>${verdict}${reportLink()}<p class="dis">${DIS()}</p></div>${o.toast || ''}`;
+const subToast = (t, act) => toast(t, act).replace('class="toast"', 'class="toast" style="bottom:var(--space-6)"');
+
+// ---- «How it works» for week, weight, pace (expenditure reuses the OCT-590 sheet body) ----
+const li = (a, b, s, sum) => `<li${sum ? ' class="sum"' : ''}><span>${a}</span><b>${b}</b>${s ? `<small>${s}</small>` : ''}</li>`;
+const note = t => `<p class="note">${I.info}<span>${t}</span></p>`;
+const HOW = {
+  week: () => `<ol class="calc">${li(L('Дни с записями', 'Days logged'), L('6 из 7', '6 of 7'), W.week)}${li(L('Съедено за эти дни', 'Eaten on those days'), kc(11520))}${li(L('В среднем в день', 'Average a day'), kc(1920), L('11 520 ÷ 6', '11,520 ÷ 6'), true)}${li(L('Норма', 'Target'), kc(1800), L('среднее на 120 ккал выше', 'the average is 120 kcal above it'))}</ol>
+    ${note(L('Дни без записей в среднее не входят, поэтому пропуск не занижает число.', 'Days without entries are left out of the average, so a skipped day doesn’t lower it.'))}`,
+  weight: () => `<ol class="calc">${li(L('Тренд на 16 нояб.', 'Trend on Nov 16'), `${n1(82.8)}${NB}${KG()}`)}${li(L('Тренд на 22 нояб.', 'Trend on Nov 22'), `${n1(82.5)}${NB}${KG()}`)}${li(L('Изменение за неделю', 'Change this week'), kgs(-0.3), L('3 взвешивания за неделю', '3 weigh-ins this week'), true)}</ol>
+    ${note(L('Тренд — сглаженная линия веса, та же, что на графике. Она убирает суточные колебания, поэтому отличается от числа на весах.', 'The trend is the smoothed weight line from the chart. It removes day-to-day swings, so it differs from the number on the scale.'))}`,
+  pace: () => `<ol class="calc">${li(L('Тренд веса за 21 день', 'Weight trend over 21 days'), kgs(-0.6), `${D.win}: ${n1(83.1)} → ${n1(82.5)}${NB}${KG()}`)}${li(L('Темп', 'Pace'), `${kgs(-0.2)} ${perW()}`, L('0,6 кг ÷ 3 недели', '0.6 kg ÷ 3 weeks'), true)}${li(L('План из профиля', 'Plan from Profile'), `${kgs(-0.25)} ${perW()}`, L('«По плану» — в пределах ±25 %: от −0,19 до −0,31', '«On plan» means within ±25%: −0.19 to −0.31'))}${li(L('До цели', 'To goal'), `${n1(2.5)}${NB}${KG()}`, L('тренд 82,5 − целевой вес 80', 'trend 82.5 − goal weight 80'))}</ol>
+    ${note(L('Темп — изменение тренда веса за 21 день, в пересчёте на неделю. Одна неделя слишком шумная: вес гуляет из-за воды.', 'Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.'))}`,
+};
+const sh = (title, body, under) => `<div class="under" aria-hidden="true" style="padding:0"><div style="position:absolute;inset:0;display:flex;flex-direction:column">${under}</div></div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><span class="sheet__grab"></span>
+  <div class="sheet__h"><h2 class="sheet__t">${title}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+
+// ---- entry on Weight and the switch in Profile ----
+const burnLink = html => html.replace('<p class="burn__foot', `<button class="burn__link"><span>${TITLE()}</span><span>${W.week}${I.chev}</span></button><p class="burn__foot`).replace(/Не сейчас|Not now/, L('Оставить как есть', 'Keep as is'));
+const SW = () => [L('Итог недели и поправка нормы', 'Weekly check-in and target suggestions'), L('По понедельникам на «Сегодня»: как прошла неделя и подходит ли норма. Норма меняется, только когда вы нажмёте «Применить».', 'On Mondays on Today: how the week went and whether your target fits. Your target changes only when you tap Apply.')];
+const profile895 = () => profile().replace(/<span class="sw__t">[^<]*<\/span>/, `<span class="sw__t">${SW()[0]}</span>`).replace(/<span class="sw__s">[^<]*<\/span>/, `<span class="sw__s">${SW()[1]}</span>`);
+const side = on => `<nav class="side" aria-hidden="true">${[['today', L('Сегодня', 'Today')], ['week', L('Неделя', 'Week')], ['weight', L('Вес', 'Weight')], ['profile', L('Профиль', 'Profile')]].map(([k, t]) => `<span${k === on ? ' class="on"' : ''}>${t}</span>`).join('')}</nav>`;
+
+function render895() {
+  document.documentElement.lang = lang;
+  const rows = (o = {}) => R.week(o) + R.weight() + R.pace() + R.burn(o);
+  const S_OFFER = ciScreen(rows(), V.offer());
+  const S_OK = ciScreen(rows({ norm: 1950 }), V.ok());
+  const rowsGoal = R.week({ avg: 1790, norm: 1800 }) + R.weight({ a: 80.3, b: 80.0 }) + R.pace({ kind: 'reached' }) + R.burn();
+  const c = (b, t) => `<b>${b}</b>${t ? ` — ${t}` : ''}`;
+
+  const copy = [
+    ['checkin.title', 'Итог недели', 'Weekly check-in'],
+    ['checkin.card.cap', 'Итог недели · {from}–{to}', 'Weekly check-in · {from}–{to}'],
+    ['checkin.card.ok / offer / goal / few', 'Норма подходит / Есть предложение по норме / Цель достигнута / Мало данных для вывода', 'Your target fits / A target suggestion is ready / Goal reached / Not enough data for a conclusion'],
+    ['checkin.card.open / dismiss (aria)', 'Открыть / Скрыть итог недели', 'Open / Dismiss weekly check-in'],
+    ['checkin.card.dismissed', 'Итог недели остаётся на экране «Вес»', 'The check-in stays on the Weight screen'],
+    ['checkin.week / weight / pace / burn', 'Неделя / Вес / Темп к цели / Фактический расход', 'Week / Weight / Pace to goal / Actual expenditure'],
+    ['checkin.week.avg', '{kcal} ккал в день', '{kcal} kcal a day'],
+    ['checkin.week.days / partial', '{n} дней из 7 / по {n} дням из 7', '{n} of 7 days / based on {n} of 7 days'],
+    ['checkin.week.above / below', 'на {n} ккал выше нормы / на {n} ккал ниже нормы', '{n} kcal above target / {n} kcal below target'],
+    ['checkin.week.none', 'Записей еды не было', 'No food entries'],
+    ['checkin.weight.delta', '{delta} за неделю', '{delta} this week'],
+    ['checkin.weight.trend', 'Тренд {from} → {to} {unit} · {n} взвешивание / взвешивания / взвешиваний', 'Trend {from} → {to} {unit} · {n} weigh-in(s)'],
+    ['checkin.weight.none / log', 'Взвешиваний не было / Записать вес', 'No weigh-ins / Log weight'],
+    ['checkin.pace', '{actual} в неделю', '{actual} a week'],
+    ['checkin.pace.plan / left / reached', 'План {plan} в неделю / до цели {n} / Целевой вес {n} достигнут', 'Plan {plan} a week / {n} to goal / Goal weight {n} reached'],
+    ['checkin.pace.no_goal / set_goal', 'Цель не задана / Задать цель', 'No goal set / Set a goal'],
+    ['checkin.pace.maintain', 'Цель — держать вес', 'Goal: maintain weight'],
+    ['report.pace.* (existing)', 'По плану / Медленнее плана / Быстрее плана / Против плана / Вес держится', 'On plan / Slower than plan / Faster than plan / Against plan / Weight is stable'],
+    ['checkin.burn', '≈ {kcal} ккал в день · за 21 день · на {n} ккал выше / ниже нормы', '≈ {kcal} kcal a day · last 21 days · {n} kcal above / below target'],
+    ['adaptive.few* / adaptive.odd (existing)', 'Пока мало данных · Взвесьтесь ещё {n} раз(а) · Ещё {n} дней с записями еды · Расчёт появится {date} / Данные выглядят необычно', 'Not enough data yet · Weigh in {n} more times · {n} more days with food entries · Estimate available on {date} / The data looks unusual'],
+    ['checkin.verdict', 'Вывод', 'Conclusion'],
+    ['checkin.ok / _body', 'Норма подходит / Расход ≈ {kcal} ккал, норма {target} ккал — это ваш плановый дефицит (профицит). Менять не нужно. · удержание: «…норма {target} ккал — они совпадают. Менять не нужно.»', 'Your target fits / You burn ≈ {kcal} kcal and your target is {target} kcal: that’s your planned deficit (surplus). No change needed. · maintenance: «…they match. No change needed.»'],
+    ['checkin.offer / aria', 'Предлагаем новую норму / Норма {new} вместо {old} ккал', 'Suggested new target / Target {new} instead of {old} kcal'],
+    ['checkin.offer.why_up / why_down', 'Расход выше, чем считает формула: вы тратите ≈ {kcal} ккал в день. / Расход ниже, чем считает формула: …', 'You burn more than the formula assumes: ≈ {kcal} kcal a day. / You burn less than the formula assumes: …'],
+    ['adaptive.apply / checkin.offer.keep', 'Применить / Оставить как есть', 'Apply / Keep as is'],
+    ['adaptive.applied / undo (existing toast)', 'Норма {n} ккал применена / Отменить', 'Target set to {n} kcal / Undo'],
+    ['checkin.applied_body', 'По фактическому расходу, {date}. Следующий итог — в понедельник, {date}.', 'Based on actual expenditure, {date}. Next check-in on Monday, {date}.'],
+    ['checkin.kept / _body', 'Норма осталась {n} ккал / Вернёмся к этому в следующем итоге — в понедельник, {date}.', 'Target stays at {n} kcal / We’ll look again at the next check-in on Monday, {date}.'],
+    ['checkin.goal / _body', 'Цель достигнута / Тренд {weight} — ваш целевой вес {goal}.', 'Goal reached / Trend {weight}: your goal weight is {goal}.'],
+    ['checkin.goal.note_burn / note_formula', 'На удержании норма будет {n} ккал в день — ваш фактический расход. / …— по формуле: данных для расхода пока мало.', 'On maintenance your target will be {n} kcal a day: your actual expenditure. / …by the formula: not enough data for expenditure yet.'],
+    ['checkin.goal.maintain / keep', 'Перейти на удержание / Продолжить как есть', 'Switch to maintenance / Continue as is'],
+    ['checkin.goal.done_toast / undo', 'Перешли на удержание · норма {n} ккал / Отменить', 'Switched to maintenance · target {n} kcal / Undo'],
+    ['checkin.maint / _body', 'Вы на удержании / Цель — держать вес, норма {n} ккал в день. Изменить можно в профиле.', 'You’re on maintenance / Goal: maintain weight, target {n} kcal a day. You can change it in Profile.'],
+    ['checkin.few / _body', 'Для вывода о норме пока мало данных / Нужен фактический расход. Осталось:', 'Not enough data yet to judge your target / It needs your actual expenditure. Still needed:'],
+    ['checkin.odd / _body', 'Вывода о норме нет / Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'No conclusion on your target / The data looks unusual. Check your entries and weigh-ins for the last 3 weeks.'],
+    ['checkin.no_target / _body / set', 'Норма не задана / Задайте норму — сравним её с расходом и скажем, подходит ли она. / Задать норму', 'No target set / Set a target and we’ll compare it with your expenditure. / Set a target'],
+    ['checkin.how.week', 'Дни с записями · Съедено за эти дни · В среднем в день · Норма — среднее на {n} ккал выше / ниже · Дни без записей в среднее не входят, поэтому пропуск не занижает число.', 'Days logged · Eaten on those days · Average a day · Target: the average is {n} kcal above / below it · Days without entries are left out of the average, so a skipped day doesn’t lower it.'],
+    ['checkin.how.weight', 'Тренд на {date} · Изменение за неделю · {n} взвешивания за неделю · Тренд — сглаженная линия веса, та же, что на графике. Она убирает суточные колебания, поэтому отличается от числа на весах.', 'Trend on {date} · Change this week · {n} weigh-ins this week · The trend is the smoothed weight line from the chart. It removes day-to-day swings, so it differs from the number on the scale.'],
+    ['checkin.how.pace', 'Тренд веса за 21 день · Темп — {kg} ÷ 3 недели · План из профиля — «По плану» — в пределах ±25 %: от {a} до {b} · До цели — тренд {w} − целевой вес {g} · Темп — изменение тренда веса за 21 день, в пересчёте на неделю. Одна неделя слишком шумная: вес гуляет из-за воды.', 'Weight trend over 21 days · Pace: {kg} ÷ 3 weeks · Plan from Profile: «On plan» means within ±25%: {a} to {b} · To goal: trend {w} − goal weight {g} · Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.'],
+    ['checkin.report', 'Подробный отчёт за неделю', 'Detailed report for this week'],
+    ['checkin.offline', 'Без сети · по данным на устройстве', 'Offline · from the data on this device'],
+    ['checkin.weight_link', 'Итог недели · {from}–{to}', 'Weekly check-in · {from}–{to}'],
+    ['checkin.setting / _sub', `Итог недели и поправка нормы / По понедельникам на «Сегодня»: как прошла неделя и подходит ли норма. Норма меняется, только когда вы нажмёте «Применить».`, 'Weekly check-in and target suggestions / On Mondays on Today: how the week went and whether your target fits. Your target changes only when you tap Apply.'],
+    ['adaptive.disclaimer (existing)', 'Не медицинский совет. Нормы ориентировочные.', 'Not medical advice. Targets are approximate.'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  const spec = lang === 'en' ? [
+    '<b>CheckinCard on Today</b> takes the exact place of the OCT-590 OfferCard: right under RemainingCard, above the capture buttons; the camera stays in the tab bar. Never two cards. It is about half the height of the old offer: caption «Weekly check-in · dates», one conclusion line with a state glyph, <b>Open</b> (primary, small, 44 pt) and the close ✕ (44 pt).',
+    'Four states differ by text and glyph only (check / sliders / flag / clock, all in <code>--color-accent</code>): no green or red, no praise. Priority when several apply: goal reached → suggestion → target fits → not enough data.',
+    '<b>Open</b> (or a tap anywhere on the card except ✕) pushes the check-in screen and the card is gone until next Monday. <b>✕</b> hides it with the toast «The check-in stays on the Weight screen» (no action, 4 s). No card: empty week (E-2), under 18 (E-7), switch off.',
+    '<b>Check-in screen</b> — one pushed screen like the period report: back link (to Today or Weight, wherever it was opened), large title, the week dates; no tab bar. Order as in AC-1.5: one grouped list with four fact rows → the conclusion card → «Detailed report for this week» → disclaimer. With all data the conclusion and its buttons are visible on a 375×812 phone without scrolling; the report link is right below.',
+    '<b>Fact row</b>: footnote label, the number in headline weight (tabular), a footnote line with the context. The whole row is one button that opens «How it works» for that block; the ⓘ on the right is the affordance (<code>aria-hidden</code>), the row label for VoiceOver is «Week: 1,920 kcal a day. 6 of 7 days… How it works». Row height ≥ 44 pt.',
+    'A row without a number («No weigh-ins», «Not enough data yet», «The data looks unusual») is plain text, not a button: there is nothing to explain. The line under it says what is needed, in the existing OCT-590 words. Rows are independent (E-1).',
+    'A row may carry one separate action on the right: «Log weight» (opens the add weigh-in sheet), «Set a goal» (Profile). It is its own 44 pt button next to the row button, never nested in it.',
+    '<b>Pace</b>: the actual pace is the number, the state is a neutral badge (<code>.badge</code> on <code>--color-surface-2</code>) with the five existing report states, the line under it is the plan and «to goal». «Faster than plan» looks the same as the others (E-2.2).',
+    '<b>Conclusion</b> reuses the OfferCard shell (<code>--color-accent-soft</code>): caption «Conclusion», a title with the glyph, body, actions. Suggestion: the «1,800 → 1,950 kcal a day» pair from OCT-590, one «why» line, optional step-limit / lower-limit note (existing), <b>Apply</b> + <b>Keep as is</b> in one row.',
+    '<b>Apply</b>: the conclusion turns into «Target set to 1,950 kcal» and the existing toast with Undo (5 s) appears; Undo brings the suggestion back. <b>Keep as is</b>: the conclusion turns into «Target stays at 1,800 kcal», no toast. Both answers also clear the suggestion inside BurnCard on Weight, and vice versa (AC-3.4). The answered state stays on the screen all week.',
+    'BurnCard on Weight keeps the inline suggestion; its second button is renamed from «Not now» to «Keep as is» so both places speak the same words.',
+    '<b>Goal reached</b>: buttons are stacked (the labels are long): «Switch to maintenance» primary, «Continue as is» plain. The note names the target the switch will set and where it comes from (expenditure, or the formula when data is short, E-10). After the switch: «You’re on maintenance» + toast with Undo. After «Continue as is» the conclusion falls back to the ordinary one (fits / suggestion) and the question does not return until the goal weight changes.',
+    '<b>Not enough data</b>: the conclusion lists what is still needed with the OCT-590 condition list. <b>No target</b> (E-6): rows show numbers without the comparison, the conclusion is «No target set» + «Set a target». <b>No goal or pace</b> (E-2.1): the pace row shows the actual pace and «Set a goal»; the conclusion does not depend on it.',
+    '<b>«How it works»</b> — the OCT-590 sheet (bottom sheet on the phone, dialog on desktop) with a per-block body: the same <code>.calc</code> list in the user’s numbers and one note. Expenditure opens the existing OCT-590 body unchanged.',
+    '<b>Offline</b>: everything is computed on the device; a line «Offline · from the data on this device» appears under the dates. Apply behaves exactly like the OCT-590 suggestion offline. «Detailed report for this week» opens the report screen as usual (its own offline state).',
+    '<b>Weight screen</b>: BurnCard gets a row «Weekly check-in · Nov 16–22 ›» above its footer, in every BurnCard state. Hidden only when there is no check-in for the week (empty week). It stays when the switch is off.',
+    '<b>Profile</b>: the existing switch is renamed «Weekly check-in and target suggestions» with a new sub-line; nothing else changes.',
+    '<b>Desktop</b>: the card stays in the main column of Today under RemainingCard. The check-in screen fills the main area: fact rows on the left, conclusion + report link on the right; «How it works» is a centred dialog.',
+    'No new tokens and no new colours. New parts: CheckinCard, CheckinRow (list row with label / value / line), per-block «How it works» bodies. Everything else is reused: OfferCard shell and number pair, badge, condition list, calc list, sheet, toast, list row.',
+  ] : [
+    '<b>Карточка на «Сегодня»</b> встаёт ровно на место карточки-предложения из OCT-590: сразу под «Осталось на сегодня», над кнопками записи; камера остаётся в таб-баре. Двух карточек не бывает. Она примерно вдвое ниже прежней: подпись «Итог недели · даты», одна строка вывода со значком состояния, <b>«Открыть»</b> (основная, малая, 44 pt) и крестик (44 pt).',
+    'Четыре состояния отличаются только текстом и значком (галочка / ползунки / флажок / часы, все цветом <code>--color-accent</code>): без зелёного и красного, без похвалы. Если подходят несколько: цель достигнута → предложение → норма подходит → мало данных.',
+    '<b>«Открыть»</b> (или касание карточки в любом месте, кроме крестика) открывает экран итога, карточка пропадает до следующего понедельника. <b>Крестик</b> прячет её с тостом «Итог недели остаётся на экране «Вес»» (без действий, 4 с). Карточки нет: пустая неделя (E-2), младше 18 (E-7), выключатель выключен.',
+    '<b>Экран итога</b> — один экран поверх, как отчёт за период: ссылка «назад» (на «Сегодня» или «Вес» — откуда открыли), крупный заголовок, даты недели; таб-бара нет. Порядок как в AC-1.5: один список из четырёх строк-фактов → карточка «Вывод» → «Подробный отчёт за неделю» → дисклеймер. Когда данных хватает, вывод вместе с кнопками виден на телефоне 375×812 без прокрутки; ссылка на отчёт — сразу под ним.',
+    '<b>Строка-факт</b>: подпись (footnote), число (headline, табличные цифры), строка контекста (footnote). Вся строка — одна кнопка, открывает «Как считается» этого блока; значок ⓘ справа — подсказка (<code>aria-hidden</code>), для VoiceOver строка читается «Неделя: 1 920 ккал в день. 6 дней из 7… Как считается». Высота от 44 pt.',
+    'Строка без числа («Взвешиваний не было», «Пока мало данных», «Данные выглядят необычно») — просто текст, не кнопка: объяснять нечего. Под ней — что нужно, существующими текстами OCT-590. Строки независимы (E-1).',
+    'У строки может быть одно отдельное действие справа: «Записать вес» (шторка добавления взвешивания), «Задать цель» (профиль). Это своя кнопка 44 pt рядом с кнопкой строки, не внутри неё.',
+    '<b>Темп</b>: число — фактический темп, состояние — нейтральный бейдж (<code>.badge</code> на <code>--color-surface-2</code>) с пятью существующими состояниями отчёта, строка ниже — план и «до цели». «Быстрее плана» выглядит так же, как остальные (E-2.2).',
+    '<b>Вывод</b> — оболочка карточки-предложения (<code>--color-accent-soft</code>): подпись «Вывод», заголовок со значком, текст, кнопки. Предложение: пара «1 800 → 1 950 ккал в день» из OCT-590, одна строка «почему», при необходимости заметка про лимит шага или нижнюю границу (существующие), <b>«Применить»</b> и <b>«Оставить как есть»</b> в одну строку.',
+    '<b>«Применить»</b>: вывод меняется на «Норма 1 950 ккал применена», появляется существующий тост с «Отменить» (5 с); «Отменить» возвращает предложение. <b>«Оставить как есть»</b>: вывод меняется на «Норма осталась 1 800 ккал», без тоста. Любой ответ убирает предложение и в блоке на «Весе», и наоборот (AC-3.4). Состояние после ответа остаётся на экране всю неделю.',
+    'В блоке на «Весе» предложение остаётся; вторая кнопка переименована из «Не сейчас» в «Оставить как есть», чтобы в двух местах были одни слова.',
+    '<b>Цель достигнута</b>: кнопки друг под другом (подписи длинные): «Перейти на удержание» — основная, «Продолжить как есть» — plain. Заметка называет норму, которая встанет после перехода, и откуда она (расход или формула, если данных мало, E-10). После перехода: «Вы на удержании» и тост с «Отменить». После «Продолжить как есть» вывод становится обычным (подходит / предложение), вопрос не возвращается, пока не изменится целевой вес.',
+    '<b>Мало данных</b>: вывод перечисляет, чего не хватает, списком условий из OCT-590. <b>Норма не задана</b> (E-6): строки показывают числа без сравнения, вывод — «Норма не задана» и «Задать норму». <b>Нет цели или темпа</b> (E-2.1): строка темпа показывает фактический темп и «Задать цель»; вывод от этого не зависит.',
+    '<b>«Как считается»</b> — шторка из OCT-590 (на десктопе диалог) со своим содержимым для каждого блока: тот же список <code>.calc</code> числами пользователя и одна заметка. Для расхода открывается существующее содержимое OCT-590 без изменений.',
+    '<b>Офлайн</b>: всё считается на устройстве; под датами появляется строка «Без сети · по данным на устройстве». «Применить» без сети ведёт себя так же, как у предложения OCT-590. «Подробный отчёт за неделю» открывает экран отчёта как обычно (у него своё состояние без сети).',
+    '<b>Экран «Вес»</b>: в блоке «Фактический расход» над нижней строкой появляется строка «Итог недели · 16–22 нояб. ›» — в любом состоянии блока. Скрыта, только если итога за неделю нет (пустая неделя). При выключенном выключателе остаётся.',
+    '<b>Профиль</b>: существующий выключатель переименован в «Итог недели и поправка нормы», новая подстрока; больше ничего не меняется.',
+    '<b>Десктоп</b>: карточка остаётся в основной колонке «Сегодня» под «Осталось». Экран итога занимает основную область: строки-факты слева, вывод и ссылка на отчёт справа; «Как считается» — диалог по центру.',
+    'Новых токенов и цветов нет. Новые части: CheckinCard, CheckinRow (строка списка: подпись / число / строка), содержимое «Как считается» по блокам. Остальное переиспользуется: оболочка и пара чисел OfferCard, бейдж, список условий, список расчёта, шторка, тост, строка списка.',
+  ];
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-895 · ${L('Итог недели: карточка и экран', 'Weekly check-in: card and screen')}</h1>
+<p class="doc-lead">${L('Понедельник, 23 ноября; итог за 16–22 ноября. Пример: 6 дней с записями, в среднем 1 920 ккал; тренд за неделю 82,8 → 82,5 кг; за 21 день −0,6 кг → темп −0,2 кг в неделю при плане −0,25; расход ≈ 2 220; норма 1 800 → предлагаем 1 950.', 'Monday, Nov 23; the check-in covers Nov 16–22. Example: 6 days logged, 1,920 kcal on average; weekly trend 82.8 → 82.5 kg; −0.6 kg over 21 days → pace −0.2 kg a week, plan −0.25; expenditure ≈ 2,220; target 1,800 → suggested 1,950.')}</p>
+
+<section id="today"><h2 class="doc-h2">1 · ${L('«Сегодня»: карточка «Итог недели»', 'Today: the check-in card')}</h2>
+<p class="doc-lead">${L('На месте прежней карточки-предложения, вдвое ниже её. Четыре состояния — один и тот же вид, разные строка и значок.', 'In place of the old offer card and half its height. Four states share one look; only the line and the glyph change.')}</p>
+<div class="frames">
+${phone(today(ciCard('offer')), c(`1a · ${L('Есть предложение', 'Suggestion')}`, L('под «Осталось на сегодня», над кнопками записи.', 'under «Left for today», above the capture buttons.')))}
+${phone(today(ciCard('ok')), c(`1b · ${L('Норма подходит', 'Target fits')}`, L('раньше в такую неделю человек не видел ничего.', 'before, a week like this showed nothing at all.')))}
+${piece(ciCard('goal') + ciCard('few'), c(`1c · ${L('Цель достигнута · Мало данных', 'Goal reached · Not enough data')}`, L('остальные два состояния карточки.', 'the other two states of the card.')))}
+${phone(today('', { toast: toast(L('Итог недели остаётся на экране «Вес»', 'The check-in stays on the Weight screen')) }), c(`1d · ${L('Закрыли крестиком', 'Dismissed')}`, L('карточка ушла до понедельника, тост говорит, где итог искать.', 'the card is gone until Monday; the toast says where to find it.')))}
+</div></section>
+
+<section id="screen"><h2 class="doc-h2">2 · ${L('Экран итога', 'The check-in screen')}</h2>
+<p class="doc-lead">${L('Один экран без шагов: четыре строки-факта, вывод, ссылка на отчёт. Строка целиком открывает «Как считается».', 'One screen, no steps: four fact rows, the conclusion, the report link. A whole row opens «How it works».')}</p>
+<div class="frames">
+${phone(S_OFFER, c(`2a · ${L('Предложение нормы', 'Target suggestion')}`, L('«Применить» и «Оставить как есть» видны без прокрутки.', 'Apply and Keep as is are visible without scrolling.')))}
+${phone(S_OK, c(`2b · ${L('Норма подходит', 'Target fits')}`, L('норма уже 1 950: разница с расчётом меньше 100 ккал.', 'the target is already 1,950: under 100 kcal from the estimate.')))}
+${phone(ciScreen(rowsGoal, V.goal()), c(`2c · ${L('Цель достигнута', 'Goal reached')}`, L('тренд дошёл до 80 кг; заметка называет норму на удержании.', 'the trend reached 80 kg; the note names the maintenance target.')))}
+</div></section>
+
+<section id="verdict"><h2 class="doc-h2">3 · ${L('Вывод после ответа и варианты', 'The conclusion after an answer, and variants')}</h2>
+<div class="frames">
+${phone(ciScreen(rows({ norm: 1950 }), V.applied(), { toast: subToast(L('Норма 1 950 ккал применена', 'Target set to 1,950 kcal'), L('Отменить', 'Undo')) }), c(`3a · ${L('Применили', 'Applied')}`, L('вывод сменился, тост с «Отменить»; сравнения в строках уже от новой нормы.', 'the conclusion changed, toast with Undo; the rows already compare with the new target.')))}
+${piece(V.kept() + V.maint(), c(`3b · ${L('Оставили · Перешли на удержание', 'Kept · Switched to maintenance')}`, L('состояние остаётся на экране всю неделю.', 'the state stays on the screen all week.')))}
+${piece(V.offer({ old: 1800, nw: 2050, b: 2530, note: stepNote() }) + V.offer({ old: 1400, nw: 1200, b: 1370, note: floorNote().replace(/1 200/, `1${NB}200`) }), c(`3c · ${L('Лимит шага · Нижняя граница', 'Step limit · Lower limit')}`, L('существующие заметки OCT-590 внутри вывода.', 'the existing OCT-590 notes inside the conclusion.')))}
+${piece(V.goal({ formula: true }), c(`3d · ${L('Цель достигнута, расхода нет (E-10)', 'Goal reached, no expenditure yet (E-10)')}`, L('норма на удержании — по формуле.', 'the maintenance target comes from the formula.')))}
+</div></section>
+
+<section id="states"><h2 class="doc-h2">4 · ${L('Мало данных и граничные случаи', 'Not enough data and edge cases')}</h2>
+<p class="doc-lead">${L('Каждая строка сама показывает число или что нужно. Упрёков за пропуски нет.', 'Each row shows its own number or what is needed. No reproach for gaps.')}</p>
+<div class="frames">
+${phone(ciScreen(R.week({ avg: 1850, d: 3 }) + R.weight({ a: 83.4, b: 83.3, k: 1 }) + R.pace({ kind: 'few' }) + R.burn({ kind: 'few' }), V.few()), c(`4a · ${L('Первая неделя (E-5, E-3)', 'First week (E-5, E-3)')}`, L('3 дня с записями, одно взвешивание: темп и расход ждут данных, с датой.', '3 days logged, one weigh-in: pace and expenditure wait for data, with a date.')))}
+${phone(ciScreen(R.week() + R.weight({ k: 0 }) + R.pace() + R.burn(), V.offer(), { off: true }), c(`4b · ${L('Без взвешиваний за неделю (E-4) · офлайн', 'No weigh-ins this week (E-4) · offline')}`, L('темп и расход считаются по окну 21 день; «Записать вес» — отдельная кнопка.', 'pace and expenditure still come from the 21-day window; Log weight is a separate button.')))}
+${phone(ciScreen(R.week({ norm: 0 }) + R.weight() + R.pace({ kind: 'noGoal' }) + R.burn({ norm: 0 }), V.noNorm()), c(`4c · ${L('Без нормы и без цели (E-6, E-2.1)', 'No target and no goal (E-6, E-2.1)')}`, L('числа без сравнения, «Задать цель» и «Задать норму».', 'numbers without comparison, Set a goal and Set a target.')))}
+${piece(`<div class="wk">${R.week({ d: 0 })}${R.pace({ v: 0.1, kind: 'keep' })}${R.pace({ v: -0.1, st: L('Медленнее плана', 'Slower than plan') })}${R.pace({ v: 0.1, st: L('Против плана', 'Against plan') })}${R.burn({ kind: 'odd' })}</div>${V.odd()}`, c(`4d · ${L('Варианты строк', 'Row variants')}`, L('неделя без записей еды, удержание, состояния темпа, необычные данные и вывод для них.', 'a week without food entries, maintenance, pace states, unusual data and its conclusion.')))}
+</div></section>
+
+<section id="how"><h2 class="doc-h2">5 · ${L('«Как считается»', '«How it works»')}</h2>
+<div class="frames">
+${phone(sh(L('Неделя: как считается', 'Week: how it works'), HOW.week(), S_OFFER), c(`5a · ${L('Неделя', 'Week')}`, ''))}
+${phone(sh(L('Вес: как считается', 'Weight: how it works'), HOW.weight(), S_OFFER), c(`5b · ${L('Вес', 'Weight')}`, ''))}
+${phone(sh(L('Темп: как считается', 'Pace: how it works'), HOW.pace(), S_OFFER), c(`5c · ${L('Темп к цели', 'Pace to goal')}`, ''))}
+${phone(sh(L('Расход: как считается', 'Expenditure: how it works'), how21({ goal: false }), S_OFFER), c(`5d · ${L('Фактический расход', 'Actual expenditure')}`, L('существующее содержимое OCT-590.', 'the existing OCT-590 body.')))}
+</div></section>
+
+<section id="entry"><h2 class="doc-h2">6 · ${L('Вход с экрана «Вес» и выключатель', 'Entry on Weight and the switch')}</h2>
+<div class="frames">
+${phone(weightScreenB(burnLink(burn()) + burnLink(burn({ offerHtml: offer({ old: 1800, nw: 1950, burn: 2220, inBlock: true }) }))), c(`6a · ${L('«Вес»: ссылка в блоке расхода', 'Weight: the link in BurnCard')}`, L('сверху без предложения, снизу с предложением; график и список в кадре убраны.', 'top: no suggestion, bottom: with one; the chart and list are left out of the frame.')), { tall: true })}
+${phone(profile895(), c(`6b · ${L('Профиль: выключатель', 'Profile: the switch')}`, L('новое название и подстрока.', 'the new name and sub-line.')))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">
+<figure><div class="desk desk--ci">${side('today')}<div class="desk__main"><button class="back">${I.chevL}${L('Сегодня', 'Today')}</button>${head()}<div class="desk__cols"><div><div class="wk">${rows()}</div><p class="dis" style="text-align:left">${DIS()}</p></div><div>${V.offer()}${reportLink()}</div></div></div></div>
+<figcaption>${c(L('Экран итога на десктопе', 'Check-in screen on desktop'), L('факты слева, вывод и отчёт справа.', 'facts on the left, conclusion and report on the right.'))}</figcaption></figure>
+<figure><div class="desk">${side('today')}<div class="desk__main"><div class="desk__cols"><div style="display:grid;gap:var(--space-4)"><p class="date">${L('Понедельник, 23 ноября', 'Monday, November 23')}</p>${remain(1800, 390)}${ciCard('offer')}${capture()}</div><div style="display:grid;gap:var(--space-4)">${meals()}</div></div></div></div>
+<figcaption>${c(L('«Сегодня» на десктопе', 'Today on desktop'), L('карточка в основной колонке под «Осталось».', 'the card in the main column under «Left».'))}</figcaption></figure>
+<figure><div class="desk desk--ci">${side('today')}<div class="desk__main"><button class="back">${I.chevL}${L('Сегодня', 'Today')}</button>${head()}<div class="desk__cols"><div><div class="wk">${rows()}</div></div><div>${V.offer()}</div></div></div>
+<div class="dim"></div><div class="dialog" role="dialog" aria-modal="true" aria-label="${L('Темп: как считается', 'Pace: how it works')}"><div class="sheet__h"><h2 class="sheet__t">${L('Темп: как считается', 'Pace: how it works')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${HOW.pace()}</div></div>
+<figcaption>${c(L('«Как считается» на десктопе', '«How it works» on desktop'), L('диалог по центру.', 'a centred dialog.'))}</figcaption></figure>
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">7 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Финальные тексты. Изменено против продуктового черновика: строки недели, веса и темпа разбиты на число и короткую подстроку («6 дней из 7», «Взвешиваний не было» — неделя уже названа в заголовке экрана); вывод «Норма подходит» — заголовок и фраза; у предложения заголовок «Предлагаем новую норму», пара чисел и строка «почему»; добавлены тексты после ответа, тост закрытия карточки, «нет записей еды», «нет цели», содержимое «Как считается», подстрока выключателя.', 'Final copy. Changed vs the product draft: week, weight and pace lines are split into a number and a short sub-line («6 of 7 days», «No weigh-ins»: the screen title already names the week); «Your target fits» is a title plus a sentence; the suggestion has the title «Suggested new target», the number pair and a «why» line; added: after-answer texts, the dismiss toast, «no food entries», «no goal», «How it works» bodies, the switch sub-line.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render895); else render895();
+</script>
+</body>
+</html>
