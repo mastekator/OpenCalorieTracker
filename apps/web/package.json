@@ -13,6 +13,9 @@
     "icons": "mkdir -p public && cp ../../docs/design/oct-217/icon.svg public/icon.svg && node scripts/splash-master.mjs && pwa-assets-generator && pwa-assets-generator -c pwa-splash.config.ts && rm public/splash-light.svg public/splash-dark.svg"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/camera": "^9.0.0",
+    "@capacitor/core": "^9.1.1",
     "@oct/auth-session": "workspace:*",
     "@oct/shared": "workspace:*",
     "@simplewebauthn/browser": "^14.0.0",

@@ -24,7 +24,10 @@ const config = {
 
 const ok = (body: unknown) => ({ status: 200, body: JSON.stringify(body) });
 
-function setup(probe: (url: string) => unknown = () => ok(config)) {
+function setup(
+  probe: (url: string) => unknown = () => ok(config),
+  url?: string,
+) {
   const plugin = {
     probe: vi.fn(async ({ url }: { url: string }) => probe(url)),
     start: vi.fn(),
@@ -33,7 +36,11 @@ function setup(probe: (url: string) => unknown = () => ok(config)) {
   const onSignedIn = vi.fn(async () => {});
   render(
     <I18nProvider>
-      <ConnectScreen plugin={plugin as never} onSignedIn={onSignedIn} />
+      <ConnectScreen
+        plugin={plugin as never}
+        onSignedIn={onSignedIn}
+        url={url}
+      />
     </I18nProvider>,
   );
   return { plugin, onSignedIn };
@@ -164,5 +171,15 @@ describe('ConnectScreen', () => {
       name: 'Server address',
     });
     expect((input as HTMLInputElement).value).toBe('https://food.example.com');
+  });
+
+  it('a connect link fills its address instead of checking the saved one', async () => {
+    localStorage.setItem('oct-native-server', 'https://food.example.com');
+    const { plugin } = setup(undefined, 'https://new.example.com');
+    const input = await screen.findByRole('textbox', {
+      name: 'Server address',
+    });
+    expect((input as HTMLInputElement).value).toBe('https://new.example.com');
+    expect(plugin.probe).not.toHaveBeenCalled();
   });
 });
