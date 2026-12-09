@@ -25,8 +25,11 @@ public class AuthSessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
             return call.reject("A valid url is required")
         }
         DispatchQueue.main.async {
+            // A second start ends the first: its handler answers `cancelled` once and leaves the new session alone.
+            self.session?.cancel()
+            weak var current: ASWebAuthenticationSession?
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: Self.scheme) { [weak self] callback, error in
-                self?.session = nil
+                if let self, self.session === current { self.session = nil }
                 if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
                     return call.resolve(["cancelled": true])
                 }
@@ -38,8 +41,12 @@ public class AuthSessionPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentication
                 call.resolve(["code": code])
             }
             session.presentationContextProvider = self
+            current = session
             self.session = session
-            session.start()
+            if !session.start() {
+                self.session = nil
+                call.reject("The browser sign-in could not start")
+            }
         }
     }
 

@@ -75,3 +75,73 @@
   color: var(--color-accent);
   font-weight: 600;
 }
+
+/* The app's address and sign-in screens (OCT-164 §1–2). */
+.connect__lead,
+.connect__sub {
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.connect__form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.connect__server {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.connect__server-icon {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.connect__server-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.connect__host {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.connect__sub {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.connect__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.connect__link svg {
+  width: 1em;
+  height: 1em;
+}
+
+/* «Change» keeps its own width; the host takes the rest and wraps. */
+.connect__server .button {
+  flex: none;
+  width: auto;
+  padding-inline: var(--space-2);
+}

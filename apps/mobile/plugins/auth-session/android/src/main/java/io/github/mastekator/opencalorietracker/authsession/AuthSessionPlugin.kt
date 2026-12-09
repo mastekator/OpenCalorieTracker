@@ -23,15 +23,18 @@ import kotlin.concurrent.thread
 
 @CapacitorPlugin(name = "AuthSession")
 class AuthSessionPlugin : Plugin() {
-    // The sign-in waiting for the browser to come back.
+    // The sign-in waiting for the browser to come back; main thread only.
     private var pending: PluginCall? = null
 
     @PluginMethod
     fun start(call: PluginCall) {
         val url = call.getString("url") ?: return call.reject("A valid url is required")
-        pending?.resolve(JSObject().put("cancelled", true))
-        pending = call
-        CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(url))
+        // On the UI thread, like the intent and resume callbacks: `pending` is only touched there.
+        activity.runOnUiThread {
+            pending?.resolve(JSObject().put("cancelled", true))
+            pending = call
+            CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(url))
+        }
     }
 
     // MainActivity is singleTask, so the opencalorietracker://auth callback arrives here.

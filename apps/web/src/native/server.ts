@@ -15,7 +15,7 @@ export function setToken(value: string | undefined) {
 }
 
 /** The auth-session plugin, in the app build only. */
-async function authSession() {
+export async function authSession() {
   // Inline, not NATIVE from ./flag: Rollup drops a dead dynamic import only when the test is in place.
   if (import.meta.env.MODE !== 'native') return undefined;
   return (await import('@oct/auth-session')).AuthSession;
