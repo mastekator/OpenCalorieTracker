@@ -3,15 +3,14 @@ import { parseDeepLink } from './links';
 
 const app = vi.hoisted(() => ({
   loaded: vi.fn(),
-  platform: 'android',
-  launch: 'opencalorietracker://capture' as string | undefined,
+  getLaunchUrl: vi.fn(),
   listeners: [] as ((e: { url: string }) => void)[],
 }));
 vi.mock('@capacitor/app', () => {
   app.loaded();
   return {
     App: {
-      getLaunchUrl: async () => (app.launch ? { url: app.launch } : undefined),
+      getLaunchUrl: app.getLaunchUrl,
       addListener: async (_: string, fn: (e: { url: string }) => void) => {
         app.listeners.push(fn);
         return { remove: async () => {} };
@@ -19,9 +18,6 @@ vi.mock('@capacitor/app', () => {
     },
   };
 });
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: () => app.platform },
-}));
 
 describe('parseDeepLink', () => {
   it('reads capture and connect', () => {
@@ -53,7 +49,6 @@ describe('listenDeepLinks', () => {
   beforeEach(() => {
     vi.resetModules();
     app.listeners = [];
-    app.platform = 'android';
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -75,33 +70,23 @@ describe('listenDeepLinks', () => {
     expect(app.loaded).not.toHaveBeenCalled();
   });
 
-  it('handles the launch link once, then each link while running', async () => {
+  it('takes every link from appUrlOpen, the launch one included', async () => {
     vi.stubEnv('MODE', 'native');
-    const { on, stop, listenDeepLinks } = await listen();
-    expect(on).toHaveBeenCalledExactlyOnceWith({ kind: 'capture' });
-    stop();
-
-    // Routes mounted again: the launch link is not taken a second time.
-    const again = vi.fn();
-    listenDeepLinks(again);
-    await vi.waitFor(() => expect(app.listeners).toHaveLength(2));
-    app.listeners[1]!({ url: 'opencalorietracker://auth?code=x' });
-    app.listeners[1]!({
+    const { on, stop } = await listen();
+    // The launch link arrives as the kept appUrlOpen; reading it again would open the camera twice.
+    app.listeners[0]!({ url: 'opencalorietracker://capture' });
+    app.listeners[0]!({ url: 'opencalorietracker://auth?code=x' });
+    app.listeners[0]!({
       url: 'opencalorietracker://connect?url=food.example.com',
     });
-    expect(again).toHaveBeenCalledExactlyOnceWith({
-      kind: 'connect',
-      url: 'https://food.example.com',
-    });
+    expect(on.mock.calls).toEqual([
+      [{ kind: 'capture' }],
+      [{ kind: 'connect', url: 'https://food.example.com' }],
+    ]);
+    expect(app.getLaunchUrl).not.toHaveBeenCalled();
     // The stopped listener hears nothing.
+    stop();
     app.listeners[0]!({ url: 'opencalorietracker://capture' });
-    expect(on).toHaveBeenCalledTimes(1);
-  });
-
-  it('on iOS takes the launch link only from the kept appUrlOpen', async () => {
-    vi.stubEnv('MODE', 'native');
-    app.platform = 'ios';
-    const { on } = await listen();
-    expect(on).not.toHaveBeenCalled();
+    expect(on).toHaveBeenCalledTimes(2);
   });
 });

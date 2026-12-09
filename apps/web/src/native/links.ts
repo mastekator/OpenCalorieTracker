@@ -25,28 +25,21 @@ export function parseDeepLink(raw: string): DeepLink | null {
   return { kind: 'connect', url };
 }
 
-let launchRead = false;
-
-/** Links that open the app: the launch one once per start, then each link while it runs. */
+/**
+ * Each link that opens the app, the launch one included: both platforms keep it as an `appUrlOpen`
+ * for the first listener (Android's BridgeActivity replays the launch intent), so `getLaunchUrl`
+ * would open it twice.
+ */
 export function listenDeepLinks(on: (link: DeepLink) => void) {
   if (import.meta.env.MODE !== 'native') return () => {};
   let stopped = false;
   let remove: (() => Promise<void>) | undefined;
-  const handle = (url: string | undefined) => {
-    const link = url ? parseDeepLink(url) : null;
-    if (link && !stopped) on(link);
-  };
   void (async () => {
-    const [{ App }, { Capacitor }] = await Promise.all([
-      import('@capacitor/app'),
-      import('@capacitor/core'),
-    ]);
-    // iOS also keeps the launch link as an `appUrlOpen` for the first listener: read it once, not twice.
-    if (!launchRead && Capacitor.getPlatform() !== 'ios') {
-      launchRead = true;
-      handle((await App.getLaunchUrl())?.url);
-    }
-    const listener = await App.addListener('appUrlOpen', (e) => handle(e.url));
+    const { App } = await import('@capacitor/app');
+    const listener = await App.addListener('appUrlOpen', (e) => {
+      const link = parseDeepLink(e.url);
+      if (link && !stopped) on(link);
+    });
     if (stopped) await listener.remove();
     else remove = () => listener.remove();
   })();
