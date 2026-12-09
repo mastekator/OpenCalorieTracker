@@ -7,3 +7,5 @@ storybook-static
 playwright-report
 test-results
 graphify-out
+apps/mobile/ios
+apps/mobile/android

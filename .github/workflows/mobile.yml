@@ -1,0 +1,47 @@
+name: Mobile
+
+# Not a required check: it only runs on changes that reach the app (ADR-0048 §9).
+on:
+  pull_request:
+    paths: &paths
+      - apps/mobile/**
+      - apps/web/**
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .github/workflows/mobile.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @oct/shared build
+      - run: pnpm --filter @oct/mobile sync android
+      - run: ./gradlew assembleDebug
+        working-directory: apps/mobile/android
+      # The APK carries the web build and keeps the minimum OS of ADR-0048 §1 (Android 9, API 28).
+      - run: |
+          apk=apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" | grep -q 'assets/public/index.html'
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          "$aapt2" dump badging "$apk" | grep -q "minSdkVersion:'28'"
