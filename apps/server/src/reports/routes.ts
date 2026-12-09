@@ -27,7 +27,11 @@ import {
 import type { Database } from 'better-sqlite3';
 import type { RouteDeps } from '../app.js';
 import { userAi } from '../ai/consents.js';
-import { periodReview, type ReviewOptions } from '../ai/report.js';
+import {
+  periodReview,
+  type ReviewMeal,
+  type ReviewOptions,
+} from '../ai/report.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -64,8 +68,9 @@ export function reportInput(
   to: string,
   today: string,
 ) {
+  const read = readMeals(db, userId, from, to);
   // Only the fields buildReport reads, in a fixed key order, so the hash is canonical.
-  const meals = readMeals(db, userId, from, to).map((m) => ({
+  const meals = read.map((m) => ({
     localDate: m.localDate,
     eatenAt: m.eatenAt,
     tzOffsetMin: m.tzOffsetMin,
@@ -148,6 +153,19 @@ export function reportInput(
     input,
     hash,
     profile,
+    // The review also reads the dishes' macros (ADR-0059 §3); kept out of the hash, so old reports stay fresh.
+    meals: read.map((m, i) => ({
+      ...meals[i]!,
+      items: m.items.map((it) => ({
+        name: it.name,
+        grams: it.grams,
+        kcal: it.kcal,
+        proteinG: it.proteinG,
+        fatG: it.fatG,
+        carbsG: it.carbsG,
+      })),
+    })) satisfies ReviewMeal[],
+    weighings,
     useWeight: flags.useWeight === 1,
     useProfile: flags.useProfile === 1,
   };

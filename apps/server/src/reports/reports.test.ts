@@ -140,6 +140,13 @@ describe('reports (ADR-0030 §2–3)', () => {
       useProfile: true,
       useWeight: true,
       profile: expect.objectContaining({ sex: null }),
+      // The dishes' macros reach the review only (ADR-0059 §3).
+      meals: expect.arrayContaining([
+        expect.objectContaining({
+          items: [expect.objectContaining({ proteinG: expect.any(Number) })],
+        }),
+      ]),
+      weighings: expect.any(Array),
       signal: expect.any(AbortSignal),
     });
     // The report names who wrote the text (OCT-153 2.2).

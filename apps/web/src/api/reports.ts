@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   reviewTextSchema,
+  savedReviewTextV2Schema,
   type ErrorCode,
   type ReportData,
   type ReportListItem,
@@ -24,7 +25,7 @@ const reportSchema: z.ZodType<ReportResponse> = z.object({
   data: z.custom<ReportData>(
     (v) => typeof v === 'object' && v !== null && 'days' in v,
   ),
-  text: reviewTextSchema.nullable(),
+  text: z.union([reviewTextSchema, savedReviewTextV2Schema]).nullable(),
   provider: z.string().nullable(),
   model: z.string().nullable(),
   stale: z.boolean(),

@@ -34,4 +34,15 @@ export const reviewTextV2Schema = z.object({
   improve: z.array(itemSchema.extend({ step: text })).max(3),
   gaps: z.array(itemSchema).max(3),
 });
-export type ReviewTextV2 = z.infer<typeof reviewTextV2Schema>;
+export type ReviewAnswerV2 = z.infer<typeof reviewTextV2Schema>;
+
+/**
+ * The v2 text as stored, after the server's `sanitizeReview`: a list may lose all its items, and a
+ * step on a low intake is dropped (ADR-0059 §4).
+ */
+export const savedReviewTextV2Schema = reviewTextV2Schema.extend({
+  good: z.array(itemSchema).max(3),
+  improve: z.array(itemSchema).max(3),
+});
+export type ReviewTextV2 = z.infer<typeof savedReviewTextV2Schema>;
+export type ReviewRef = z.infer<typeof refSchema>;
