@@ -273,6 +273,28 @@ describe('weight card on a saved report (OCT-749)', () => {
     ).not.toContain('Down 0.8 kg by trend');
   });
 
+  it('a v2 text (OCT-935) draws no AI lists and keeps the screen and sharing', async () => {
+    gets = ['ready'];
+    patch = {
+      text: {
+        v: 2,
+        takeaway: 'Protein is short',
+        weight: null,
+        good: [],
+        improve: [
+          { ref: { finding: 'macro.protein' }, text: 'Short', step: null },
+        ],
+        gaps: [],
+      },
+    };
+    await renderAt('/reports/7');
+    expect(
+      await screen.findByRole('button', { name: 'Download image' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('What happened')).toBeNull();
+    expect(screen.queryByText('Protein is short')).toBeNull();
+  });
+
   it('has no weight card without the profile', async () => {
     gets = ['ready'];
     patch = { useProfile: false, text: { ...ready, weight: null } };

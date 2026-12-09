@@ -3432,7 +3432,7 @@ export const en = {
       title: 'What happened and what to try',
       lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
       sent_data:
-        'Daily totals, names of frequent dishes and your weight trend are sent to the provider — no photos, name or email.',
+        'The provider gets your meals by day: dishes, grams and times. Also your weighings, height, age and sex — turn them off in Settings → Data in the report. No photos, notes, name or email.',
       use_profile: 'Use my profile (age, sex, height, weight and goal)',
       generating: 'Writing the review…',
       hint: 'Usually under a minute. You can leave — the report will appear in My reports.',

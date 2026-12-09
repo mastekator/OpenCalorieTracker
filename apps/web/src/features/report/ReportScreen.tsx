@@ -614,6 +614,8 @@ export function SavedReportScreen({ id }: { id: number }) {
 
   const off = !online || sending;
   const mode = reportMode(report.from, report.to, today);
+  // shortcut: a v2 text is not drawn until the v2 screen (OCT-937); the card keeps its foot only.
+  const text = report.text && 'happened' in report.text ? report.text : null;
   const card: AiCardState =
     error === 'ai_not_configured'
       ? { kind: 'unavailable' }
@@ -623,7 +625,7 @@ export function SavedReportScreen({ id }: { id: number }) {
           ? { kind: 'error', busy: error === 'too_many_attempts' }
           : {
               kind: 'done',
-              text: report.text,
+              text,
               lowIntake: !!report.data.lowIntake,
               by:
                 report.provider && report.model
@@ -683,7 +685,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             weighings={weighings}
             units={units}
-            text={report.text?.weight}
+            text={text?.weight}
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate('/profile')}
           />
