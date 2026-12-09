@@ -268,6 +268,8 @@ export async function planExport(
         waterEnabled: settings.waterEnabled,
         hiddenDrinks: settings.hiddenDrinks,
         microsEnabled: settings.microsEnabled,
+        reportWeight: settings.reportWeight,
+        reportProfile: settings.reportProfile,
         supplementsEnabled: settings.supplementsEnabled,
         favoriteDrinks: settings.favoriteDrinks,
       },

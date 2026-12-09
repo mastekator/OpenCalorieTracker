@@ -12,12 +12,8 @@ import { periodReview, reviewInput } from './report.js';
 
 const cases = await readReportCases();
 const byName = (name: string) => cases.find((c) => c.name === name)!;
-const inputOf = (c: ReportCase) =>
-  reviewInput(
-    caseData(c),
-    c.profile.goal,
-    c.useProfile ? c.profile : undefined,
-  );
+const inputOf = (c: ReportCase) => reviewInput(caseData(c), c.profile, c);
+const both = { useProfile: true, useWeight: true };
 
 /** A valid answer that uses only numbers of the input. */
 const answer = (c: ReportCase): ReviewText => {
@@ -47,10 +43,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('reviewInput (AC-4.1)', () => {
-  it('sends an explicit list of fields; profile and weight only with the profile', () => {
+  it('sends an explicit list of fields; profile and weight only with their flags', () => {
     const c = byName('month-weight-ru');
-    const on = reviewInput(caseData(c), 'lose', c.profile);
-    const off = reviewInput(caseData(c), 'lose');
+    const profile = { ...c.profile, goal: 'lose' as const };
+    const on = reviewInput(caseData(c), profile, both);
+    const off = reviewInput(caseData(c), profile, {
+      useProfile: false,
+      useWeight: false,
+    });
     expect(Object.keys(on)).toMatchInlineSnapshot(`
       [
         "period",
@@ -104,10 +104,37 @@ describe('reviewInput (AC-4.1)', () => {
     expect(off.goal).toBe('lose');
   });
 
+  it('"Data in the report": weight without the profile and the profile without weight (ADR-0059 §2)', () => {
+    const c = byName('month-weight-ru');
+    const weight = reviewInput(caseData(c), c.profile, {
+      useProfile: false,
+      useWeight: true,
+    });
+    expect(weight.weight).not.toBeNull();
+    expect(weight.profile).toMatchObject({
+      age: null,
+      sex: null,
+      heightCm: null,
+    });
+    expect(weight.profile!.weightKg).not.toBeNull();
+    const profile = reviewInput(caseData(c), c.profile, {
+      useProfile: true,
+      useWeight: false,
+    });
+    expect(profile.weight).toBeNull();
+    expect(profile.profile).toMatchObject({
+      age: 36,
+      sex: 'male',
+      weightKg: null,
+      targetWeightKg: null,
+      planKgPerWeek: null,
+    });
+  });
+
   it.each(cases.map((c) => [c.name, c] as const))(
     '%s: no birth date, meal times, photos or account fields',
     (_, c) => {
-      const json = JSON.stringify(reviewInput(caseData(c), null, c.profile));
+      const json = JSON.stringify(reviewInput(caseData(c), c.profile, both));
       expect(json).not.toContain(c.profile.birthDate!);
       expect(json).not.toMatch(/eatenAt|tzOffset|photo|email|"name":"[^"]*@/i);
       for (const m of c.input.meals) expect(json).not.toContain(m.eatenAt);
@@ -135,7 +162,7 @@ describe('periodReview (ADR-0030 §4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=1 ms=\d+ days=\d+ profile=[01] low=[01] happened=3 to_try=2 result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=1 ms=\d+ days=\d+ profile=[01] weight=[01] low=[01] happened=3 to_try=2 result=ok$/,
         ),
       ]);
     },

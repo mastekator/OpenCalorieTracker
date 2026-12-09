@@ -122,7 +122,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
+      'ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
     );
     db.pragma('user_version = 57');
     migrate(db);
@@ -549,6 +549,22 @@ describe('migrate', () => {
     expect(db.prepare('SELECT code FROM food_products').all()).toEqual([
       { code: '4000000000013' },
     ]);
+  });
+
+  it('turns "Data in the report" on for existing users (0062)', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    db.exec(
+      'ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
+    );
+    db.pragma('user_version = 61');
+    db.prepare(
+      "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0)",
+    ).run();
+    migrate(db);
+    expect(
+      db.prepare('SELECT report_weight, report_profile FROM users').get(),
+    ).toEqual({ report_weight: 1, report_profile: 1 });
   });
 
   it('turns foreign keys back on when a migration fails', () => {

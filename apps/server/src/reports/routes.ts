@@ -75,11 +75,20 @@ export function reportInput(
     carbsG: m.carbsG,
     items: m.items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal })),
   }));
-  const weighings = db
+  // "Data in the report" (ADR-0059 §2) as it is now: a flag change alone never turns a report stale.
+  const flags = db
     .prepare(
-      'SELECT date, weight_kg AS weightKg FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+      'SELECT report_weight AS useWeight, report_profile AS useProfile FROM users WHERE id = ?',
     )
-    .all(userId) as Weighing[];
+    .get(userId) as { useWeight: 0 | 1; useProfile: 0 | 1 };
+  // Without "Weight" the weighings are neither in the snapshot nor in the hash.
+  const weighings = flags.useWeight
+    ? (db
+        .prepare(
+          'SELECT date, weight_kg AS weightKg FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+        )
+        .all(userId) as Weighing[])
+    : [];
   const { profile, manual } = readProfile(db, userId);
   const n = effectiveNorm(profile, manual, today);
   const norm = n && {
@@ -124,7 +133,13 @@ export function reportInput(
       }),
     )
     .digest('hex');
-  return { input, hash, profile };
+  return {
+    input,
+    hash,
+    profile,
+    useWeight: flags.useWeight === 1,
+    useProfile: flags.useProfile === 1,
+  };
 }
 
 /**
@@ -171,7 +186,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       today > addDays(server, 1)
     )
       throw new ApiError(422, 'invalid_period');
-    const { input, hash, profile } = reportInput(db, userId, from, to, today);
+    const { input, hash, ...rest } = reportInput(db, userId, from, to, today);
     const fingerprint = db
       .prepare(`SELECT ${fingerprintSql('@userId', '@from', '@to')}`)
       .pluck()
@@ -180,8 +195,8 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     if (data.summary.daysWithMeals < REPORT_MIN_DAYS)
       throw new ApiError(422, 'report_too_few_days');
     // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
-    data.lowIntake = isLowIntake(data.summary.average, profile.sex);
-    return { data, hash, fingerprint, profile };
+    data.lowIntake = isLowIntake(data.summary.average, rest.profile.sex);
+    return { data, hash, fingerprint, ...rest };
   };
 
   /** "Diary changed": the stored answer while the fingerprint holds, else the hash once (OCT-774). */
@@ -290,8 +305,8 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       validate('json', reportRequestSchema),
       async (c) => {
         const userId = c.var.user.id;
-        const { from, to, today, useProfile, locale } = c.req.valid('json');
-        const { data, hash, fingerprint, profile } = check(
+        const { from, to, today, locale } = c.req.valid('json');
+        const { data, hash, fingerprint, ...options } = check(
           userId,
           from,
           to,
@@ -312,7 +327,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
               userId,
               from,
               to,
-              useProfile ? 1 : 0,
+              Number(options.useProfile),
               JSON.stringify(data),
               locale,
               hash,
@@ -326,7 +341,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
           userId,
           resolved,
           { data, hash, fingerprint },
-          { locale, useProfile, profile },
+          { locale, ...options },
         );
         return c.json({ id } satisfies ReportCreated, 202);
       },
@@ -378,7 +393,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       async (c) => {
         const userId = c.var.user.id;
         const r = ownRow(c.req.valid('param').id, userId);
-        const { data, hash, fingerprint, profile } = check(
+        const { data, hash, fingerprint, ...options } = check(
           userId,
           r.from_date,
           r.to_date,
@@ -387,18 +402,14 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         const resolved = await userAi(c, db, ai, { report: true });
         ensureFree(userId);
         db.prepare(
-          "UPDATE reports SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?",
-        ).run(Date.now(), r.id);
+          "UPDATE reports SET status = 'pending', use_profile = ?, error = NULL, updated_at = ? WHERE id = ?",
+        ).run(Number(options.useProfile), Date.now(), r.id);
         generate(
           r.id,
           userId,
           resolved,
           { data, hash, fingerprint },
-          {
-            locale: r.locale,
-            useProfile: r.use_profile === 1,
-            profile,
-          },
+          { locale: r.locale, ...options },
         );
         return c.json({ id: r.id } satisfies ReportCreated, 202);
       },

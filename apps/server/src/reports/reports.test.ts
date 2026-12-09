@@ -128,7 +128,8 @@ describe('reports (ADR-0030 §2–3)', () => {
       error: null,
       text: TEXT,
       stale: false,
-      useProfile: false,
+      // "Data in the report" is on by default; the request's useProfile is ignored (ADR-0059 §2).
+      useProfile: true,
     });
     expect(report.data.v).toBe(1);
     expect(report.data.summary.daysWithMeals).toBe(3);
@@ -136,7 +137,8 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(report.data.lowIntake).toBe(true);
     expect(review.fn).toHaveBeenCalledWith(expect.anything(), report.data, {
       locale: 'en',
-      useProfile: false,
+      useProfile: true,
+      useWeight: true,
       profile: expect.objectContaining({ sex: null }),
       signal: expect.any(AbortSignal),
     });
@@ -321,6 +323,55 @@ describe('reports (ADR-0030 §2–3)', () => {
     await t.flush();
     expect(await t.read(id)).toMatchObject({ status: 'ready', stale: false });
     expect(t.db.prepare('SELECT COUNT(*) FROM reports').pluck().get()).toBe(1);
+  });
+
+  it('takes "Data in the report" from the account, whatever the request says (ADR-0059 §2)', async () => {
+    const t = await setup();
+    expect(
+      (await t.call('PUT', `/weighings/${FROM}`, { weightKg: 70 })).status,
+    ).toBe(200);
+    const on = (await (await t.create({ useProfile: false })).json()) as {
+      id: number;
+    };
+    await t.flush();
+    expect((await t.read(on.id)).data.weight).not.toBeNull();
+
+    expect(
+      (
+        await t.call('PATCH', '/account/settings', {
+          reportWeight: false,
+          reportProfile: false,
+        })
+      ).status,
+    ).toBe(200);
+    // A flag change alone does not turn a report stale.
+    expect((await t.read(on.id)).stale).toBe(false);
+    // An old client still sends useProfile: true.
+    const res = await t.create({ useProfile: true });
+    expect(res.status).toBe(202);
+    const { id } = (await res.json()) as { id: number };
+    await t.flush();
+    const report = await t.read(id);
+    expect(report).toMatchObject({ status: 'ready', useProfile: false });
+    expect(report.data.weight).toBeNull();
+    expect(review.fn).toHaveBeenLastCalledWith(
+      expect.anything(),
+      report.data,
+      expect.objectContaining({ useProfile: false, useWeight: false }),
+    );
+    // Without "Weight" a new weighing is not a diary change.
+    expect(
+      (await t.call('PUT', `/weighings/${TODAY}`, { weightKg: 69 })).status,
+    ).toBe(200);
+    expect((await t.read(id)).stale).toBe(false);
+
+    // Regenerating applies the flags as they are now.
+    await t.call('PATCH', '/account/settings', { reportProfile: true });
+    await t.call('POST', `/reports/${on.id}/regenerate`, { today: TODAY });
+    await t.flush();
+    const again = await t.read(on.id);
+    expect(again).toMatchObject({ useProfile: true });
+    expect(again.data.weight).toBeNull();
   });
 
   it('turns stale when a meal of the period or a weighing is deleted', async () => {

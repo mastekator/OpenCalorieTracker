@@ -18,11 +18,7 @@ const rows = [];
 let errors = 0;
 for (const c of await readReportCases()) {
   const data = caseData(c);
-  const input = reviewInput(
-    data,
-    c.profile.goal,
-    c.useProfile ? c.profile : undefined,
-  );
+  const input = reviewInput(data, c.profile, c);
   const started = Date.now();
   let result;
   try {

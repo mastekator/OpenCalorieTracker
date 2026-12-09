@@ -43,6 +43,8 @@ describe('PATCH /api/account/settings', () => {
       waterEnabled: false,
       supplementsEnabled: false,
       microsEnabled: false,
+      reportWeight: true,
+      reportProfile: true,
       hiddenDrinks: [],
       favoriteDrinks: [],
       streaksEnabled: null,
@@ -67,6 +69,8 @@ describe('PATCH /api/account/settings', () => {
       waterEnabled: false,
       supplementsEnabled: false,
       microsEnabled: false,
+      reportWeight: true,
+      reportProfile: true,
       hiddenDrinks: [],
       favoriteDrinks: [],
       streaksEnabled: null,
@@ -215,6 +219,22 @@ describe('PATCH /api/account/settings', () => {
     });
     for (const body of [{ offEnabled: 1 }, { offHintAt: 'yesterday' }])
       expect((await patch(body)).status).toBe(400);
+  });
+
+  it('saves "Data in the report" with a new settingsRev and sends it on sync (ADR-0059 §2)', async () => {
+    const { app, cookie, patch } = await setup();
+    expect(
+      await (await patch({ reportWeight: false, reportProfile: false })).json(),
+    ).toMatchObject({
+      reportWeight: false,
+      reportProfile: false,
+      settingsRev: 1,
+    });
+    const res = await app.request('/api/sync?since=0', { headers: { cookie } });
+    expect(
+      ((await res.json()) as { settings: unknown }).settings,
+    ).toMatchObject({ reportWeight: false, reportProfile: false });
+    expect((await patch({ reportWeight: 0 })).status).toBe(400);
   });
 
   it('is 401 without a session', async () => {

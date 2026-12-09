@@ -78,6 +78,10 @@ export const accountSettingsSchema = z.object({
   supplementsEnabled: z.boolean().optional(),
   /** The fiber and micronutrients module is on (ADR-0053 §4); off by default. Absent in settings stored by older clients. */
   microsEnabled: z.boolean().optional(),
+  /** "Data in the report" (ADR-0059 §2): weighings and weight fields go to the report; on by default. Absent in settings stored by older clients. */
+  reportWeight: z.boolean().optional(),
+  /** "Data in the report": height, age and sex go to the report model; on by default. Absent in settings stored by older clients. */
+  reportProfile: z.boolean().optional(),
   /** Built-in drinks hidden from the row; water cannot be hidden. Absent in settings stored by older clients. */
   hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
   /** Drink row favourites in order (ADR-0046 §3). Absent in settings stored by older clients. */
@@ -104,6 +108,8 @@ export const accountSettingsPatchSchema = z.object({
   waterEnabled: z.boolean().optional(),
   supplementsEnabled: z.boolean().optional(),
   microsEnabled: z.boolean().optional(),
+  reportWeight: z.boolean().optional(),
+  reportProfile: z.boolean().optional(),
   hiddenDrinks: z
     .array(builtinDrinkKeySchema.exclude(['water']))
     .max(BUILTIN_DRINKS.length)
