@@ -4,6 +4,7 @@ import {
   KeyRound,
   Link2Off,
   ShieldAlert,
+  Smartphone,
   TriangleAlert,
 } from 'lucide-react';
 import { Link } from 'wouter';
@@ -17,6 +18,9 @@ import {
 } from '@simplewebauthn/browser';
 import {
   meResponseSchema,
+  NATIVE_AUTH_URL,
+  nativeChallengeSchema,
+  nativeCodeResponseSchema,
   type ConfigResponse,
   type SetupError,
 } from '@oct/shared';
@@ -79,6 +83,13 @@ type Props = {
   queued?: number;
   /** The page's origin; a prop only for stories and tests. */
   origin?: string;
+  /**
+   * /native-login: the PKCE challenge of the native app. Sign-in then ends in a one-time code
+   * carried back to the app, and this browser gets no session (ADR-0048 §3).
+   */
+  nativeChallenge?: string;
+  /** Leaves for the app; a prop only for stories and tests. */
+  openApp?: (url: string) => void;
 };
 
 export function LoginScreen({
@@ -87,6 +98,8 @@ export function LoginScreen({
   notice: initialNotice,
   queued = 0,
   origin = location.origin,
+  nativeChallenge,
+  openApp = (url) => location.assign(url),
 }: Props) {
   const { t } = useT();
   const layout = loginLayout(config, origin);
@@ -97,12 +110,32 @@ export function LoginScreen({
   const { notice: shown, minutes, show } = useNotice(initialNotice ?? null);
   const [sheet, setSheet] = useState<'forgot' | 'lost' | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const native = nativeChallenge !== undefined;
+  const nativeBad =
+    native && !nativeChallengeSchema.safeParse(nativeChallenge).success;
+  const [appUrl, setAppUrl] = useState<string | null>(null);
 
   const form = layout.kind === 'form' ? layout : null;
   const withForm = !!form?.password;
 
   const timedOut = shown?.kind === 'timeout';
   const blocked = shown?.kind === 'blocked';
+
+  /** Signs in; for the native app the answer is a code to take back to it. */
+  async function send(path: string, body: object) {
+    if (!native) {
+      await api(path, meResponseSchema, { method: 'POST', body });
+      return onSignedIn();
+    }
+    const { code } = await api(path, nativeCodeResponseSchema, {
+      method: 'POST',
+      body: { ...body, nativeChallenge },
+    });
+    const url = `${NATIVE_AUTH_URL}?code=${code}`;
+    setAppUrl(url);
+    // A browser may refuse a custom scheme without a tap: the screen keeps a plain link.
+    openApp(url);
+  }
 
   async function passkey(autofill: boolean, alive = () => true) {
     if (!autofill) {
@@ -124,11 +157,7 @@ export function LoginScreen({
       });
       picked = true;
       setBusy('passkey');
-      await api('/api/auth/passkey/login/verify', meResponseSchema, {
-        method: 'POST',
-        body: { challengeId, response },
-      });
-      await onSignedIn();
+      await send('/api/auth/passkey/login/verify', { challengeId, response });
     } catch (err) {
       // Autofill runs in the background: only what follows the user's choice is reported.
       if (!picked || isCancel(err)) return;
@@ -140,7 +169,7 @@ export function LoginScreen({
 
   // Conditional UI: passkeys offered in the email field's autofill (iOS: above the keyboard).
   useEffect(() => {
-    if (!form?.passkey || !form.password) return;
+    if (!form?.passkey || !form.password || nativeBad) return;
     let alive = true;
     void browserSupportsWebAuthnAutofill().then((ok) => {
       if (ok && alive) void passkey(true, () => alive);
@@ -150,7 +179,7 @@ export function LoginScreen({
       WebAuthnAbortService.cancelCeremony();
     };
     // Once per screen: `passkey` is a new function every render.
-  }, [form?.passkey, form?.password]);
+  }, [form?.passkey, form?.password, nativeBad]);
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
@@ -158,11 +187,7 @@ export function LoginScreen({
     setBusy('password');
     show(null);
     try {
-      await api('/api/auth/login', meResponseSchema, {
-        method: 'POST',
-        body: { email, password },
-      });
-      await onSignedIn();
+      await send('/api/auth/login', { email, password });
     } catch (err) {
       const next = noticeOf(err, 'internal');
       show(next.kind === 'error' ? { ...next, password: true } : next);
@@ -218,7 +243,41 @@ export function LoginScreen({
       </div>
     );
 
-  const { passkey: withPasskey, register } = layout;
+  if (nativeBad)
+    return (
+      <div className="login">
+        <header className="login__header">{brand}</header>
+        <ScreenState
+          icon={<Link2Off />}
+          tone="warning"
+          title={t('auth.native.invalid.title')}
+        >
+          {t('auth.native.invalid.body')}
+        </ScreenState>
+      </div>
+    );
+
+  if (appUrl)
+    return (
+      <div className="login">
+        <header className="login__header">{brand}</header>
+        <ScreenState
+          icon={<Smartphone />}
+          title={t('auth.native.done.title')}
+          action={
+            <a className="button button--primary" href={appUrl}>
+              {t('auth.native.done.cta')}
+            </a>
+          }
+        >
+          {t('auth.native.done.body')}
+        </ScreenState>
+      </div>
+    );
+
+  const { passkey: withPasskey } = layout;
+  // The app's sign-in page only signs in.
+  const register = layout.register && !native;
   const showForm = withForm && !blocked;
   const atFields =
     withForm &&

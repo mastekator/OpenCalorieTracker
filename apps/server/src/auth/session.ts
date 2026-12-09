@@ -71,16 +71,13 @@ export const bearerToken = (c: Context) =>
 /** Whether the request names its session in the header; its cookies are then never read. */
 export const isBearer = (c: Context) => bearerToken(c) !== undefined;
 
-export function startSession(
+/** A new session row; its token goes out as the cookie or, to the native app, as a bearer. */
+export function createSession(
   c: Context<AuthEnv>,
-  { config, db }: AppDeps,
+  db: AppDeps['db'],
   userId: number,
   passkeyId: number | bigint | null = null,
 ) {
-  // A sign-in over an open session replaces it rather than orphaning its row.
-  if (c.var.sessionId !== undefined) {
-    db.prepare('DELETE FROM sessions WHERE id = ?').run(c.var.sessionId);
-  }
   const token = randomBytes(32).toString('base64url');
   const now = Date.now();
   db.prepare(
@@ -95,7 +92,25 @@ export function startSession(
     c.req.header('user-agent') ?? null,
     passkeyId,
   );
-  setCookie(c, COOKIE, token, cookieOptions(config));
+  return token;
+}
+
+export function startSession(
+  c: Context<AuthEnv>,
+  { config, db }: AppDeps,
+  userId: number,
+  passkeyId: number | bigint | null = null,
+) {
+  // A sign-in over an open session replaces it rather than orphaning its row.
+  if (c.var.sessionId !== undefined) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(c.var.sessionId);
+  }
+  setCookie(
+    c,
+    COOKIE,
+    createSession(c, db, userId, passkeyId),
+    cookieOptions(config),
+  );
 }
 
 export function endSession(c: Context<AuthEnv>, { config, db }: AppDeps) {

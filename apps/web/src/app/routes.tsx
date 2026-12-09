@@ -113,7 +113,8 @@ import { useSession } from './SessionContext';
 // The demo has no sign-in, own AI or server parts: their screens are not there (ADR-0043 §5).
 const DEMO_HIDDEN_SETTINGS =
   /^\/settings\/(ai|passkeys|password|integrations|admin)(\/.*)?$/;
-const DEMO_HIDDEN_AUTH = /^\/(login|invite|recover|setup|register)(\/.*)?$/;
+const DEMO_HIDDEN_AUTH =
+  /^\/(login|native-login|invite|recover|setup|register)(\/.*)?$/;
 
 /** A screen inside the app: navbar and a content column (wide on Today, Diary, Week). */
 function Screen({
@@ -583,12 +584,33 @@ function Login() {
   );
 }
 
+/**
+ * Sign-in for the native app, opened in the system browser (ADR-0048 §3). A web session in this
+ * browser is neither needed nor touched: the app gets its own.
+ */
+function NativeLogin() {
+  const challenge = new URLSearchParams(useSearch()).get('challenge') ?? '';
+  return (
+    <ConfigProvider>
+      <AuthLayout>
+        <LoginForm
+          onSignedIn={async () => {}}
+          expired={false}
+          nativeChallenge={challenge}
+        />
+      </AuthLayout>
+    </ConfigProvider>
+  );
+}
+
 function LoginForm({
   onSignedIn,
   expired,
+  nativeChallenge,
 }: {
   onSignedIn: () => Promise<void>;
   expired: boolean;
+  nativeChallenge?: string;
 }) {
   const config = useConfig();
   const [queued, setQueued] = useState(0);
@@ -604,6 +626,7 @@ function LoginForm({
       onSignedIn={onSignedIn}
       notice={expired ? { kind: 'expired' } : undefined}
       queued={queued}
+      nativeChallenge={nativeChallenge}
     />
   );
 }
@@ -757,6 +780,9 @@ export function Routes() {
       <Route path="/login">
         {/* Only sign-in needs the config: the signed-in app must start offline (E-8.10). */}
         <Login />
+      </Route>
+      <Route path="/native-login">
+        <NativeLogin />
       </Route>
       <Route path="/invite">
         <ConfigProvider>
