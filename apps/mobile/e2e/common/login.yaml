@@ -14,8 +14,19 @@ appId: io.github.mastekator.opencalorietracker
     visible: 'Email'
     timeout: 30000
 - tapOn: 'Email'
+# Keys typed before the focus moves land in the previous field.
+- extendedWaitUntil:
+    visible:
+      text: 'Email.*'
+      focused: true
+    timeout: 15000
 - inputText: ${ADMIN_EMAIL}
 - tapOn: 'Password'
+- extendedWaitUntil:
+    visible:
+      text: 'Password'
+      focused: true
+    timeout: 15000
 - inputText: ${ADMIN_PASSWORD}
 - pressKey: Enter
 - extendedWaitUntil:
