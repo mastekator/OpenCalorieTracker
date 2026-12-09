@@ -3,6 +3,8 @@
 appId: io.github.mastekator.opencalorietracker
 ---
 - tapOn: 'Server address'
+# The field starts as https://
+- eraseText
 - inputText: 'http://localhost:3310'
 - tapOn: 'Continue'
 - tapOn: 'Connect anyway'
