@@ -24,6 +24,44 @@ export const en = {
     invite: 'Accept invitation',
     recover: 'Recover access',
   },
+  connect: {
+    title: 'Connect your server',
+    lead: 'OpenCalorieTracker works with your own server. All your data stays on it.',
+    address: 'Server address',
+    continue: 'Continue',
+    checking: 'Checking the server…',
+    retry: 'Try again',
+    how_to: 'How to set up a server',
+    err: {
+      down: 'The server isn’t responding. Check the address and that the server is running.',
+      not_oct:
+        'This address isn’t OpenCalorieTracker. Check it — it’s the same as your web app’s.',
+      old_server:
+        'The server is too old for this app (version {v}, needs {min} or later). Ask your admin to update the server.',
+      old_app: 'This app is too old for the server. Update it in {store}.',
+      cert: 'The server’s certificate isn’t trusted — for example, it’s self-signed. The app only connects to servers with a valid HTTPS certificate.',
+      offline: 'No internet connection. Connect and try again.',
+      https:
+        'This address needs https://. Without encryption the app connects only to a server on your home network.',
+    },
+    http: {
+      title: 'Unencrypted connection',
+      body: 'The address starts with http://. That can be fine on a home network, but your password and entries travel unencrypted.',
+      anyway: 'Connect anyway',
+    },
+    signin: {
+      title: 'Sign in',
+      lead: 'A secure browser window opens with your server’s sign-in — the same as on the web.',
+      button: 'Sign in with browser',
+      server_sub: 'OpenCalorieTracker {v} · password or passkey',
+      change: 'Change',
+      no_account: 'No account? Open the invite link from your admin.',
+      failed: 'Couldn’t sign in. Try again.',
+      expired_title: 'Sign in again',
+      expired_lead:
+        'The session on this phone ended — for example, you signed out elsewhere or the admin reset access.',
+    },
+  },
   auth: {
     email: 'Email',
     email_ph: 'name@example.com',

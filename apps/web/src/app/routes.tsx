@@ -102,7 +102,11 @@ import { WeightScreen } from '../features/weight/WeightScreen';
 import { AppShell } from './AppShell';
 import { AwardCelebration } from '../features/streaks/AwardCelebration';
 import { AuthGate } from './AuthGate';
+import type { AuthSessionPlugin } from '@oct/auth-session';
+import { NATIVE } from '../native/flag';
+import { authSession } from '../native/server';
 import { AuthLayout } from './AuthLayout';
+import { ConnectScreen } from './ConnectScreen';
 import { ConfigProvider, useConfig } from './ConfigContext';
 import { LoginScreen } from './LoginScreen';
 import { safeNext } from './next';
@@ -575,6 +579,13 @@ function Login() {
   const { user, signedIn } = useSession();
   const params = new URLSearchParams(useSearch());
   if (user) return <Redirect to={safeNext(params.get('next'))} replace />;
+  // The app has no sign-in form: the server address, then the server's own page in the browser.
+  if (NATIVE)
+    return (
+      <AuthLayout>
+        <NativeConnect onSignedIn={signedIn} expired={params.has('expired')} />
+      </AuthLayout>
+    );
   return (
     <ConfigProvider>
       <AuthLayout>
@@ -582,6 +593,18 @@ function Login() {
       </AuthLayout>
     </ConfigProvider>
   );
+}
+
+/** The address screen once the auth-session plugin is loaded. */
+function NativeConnect(props: {
+  onSignedIn: () => Promise<void>;
+  expired: boolean;
+}) {
+  const [plugin, setPlugin] = useState<AuthSessionPlugin>();
+  useEffect(() => {
+    void authSession().then(setPlugin);
+  }, []);
+  return plugin ? <ConnectScreen plugin={plugin} {...props} /> : null;
 }
 
 /**
