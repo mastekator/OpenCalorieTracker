@@ -4,6 +4,7 @@ import {
   accountSettingsPatchSchema,
   addDays,
   API_VERSION,
+  MIN_CLIENT_VERSION,
   awardsPutSchema,
   BUILTIN_DRINKS,
   challengeMonthParamSchema,
@@ -382,7 +383,7 @@ async function me(db: ServerDb): Promise<MeResponse> {
 const config: ConfigResponse = {
   version: __APP_VERSION__,
   apiVersion: API_VERSION,
-  minClientVersion: '0.8.0',
+  minClientVersion: MIN_CLIENT_VERSION,
   publicUrl: null,
   authMethods: ['password'],
   registration: 'invite',
