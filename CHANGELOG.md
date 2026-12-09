@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Model test: photos with a reference kcal now record how far the answer is off it, with and without the built-in food base, and `check-model` prints the summary over the plain-product photos
 - Server: sign-in for the mobile app — the `/native-login` page gives the app a one-time code, and `POST /api/auth/native/token` exchanges it (PKCE) for a session
 - Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
 

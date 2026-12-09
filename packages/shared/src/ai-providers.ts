@@ -325,6 +325,14 @@ export const aiTestPhotoSchema = z.object({
   result: z.string(),
   /** Every miss of a checked photo; runs before test set 2 have none. */
   misses: z.array(aiTestMissSchema).optional(),
+  /** Signed % of the answer's kcal off `ref`; photos with `ref` from test set 6 (ADR-0056 §4). */
+  devPct: z.number().optional(),
+  /** The same with every `auto` base hint applied. */
+  devBasePct: z.number().optional(),
+  /** The first base hint of the answer. */
+  base: z.object({ foodId: z.string(), auto: z.boolean() }).optional(),
+  /** `result` with the hints applied, only when it differs. */
+  baseResult: z.string().optional(),
 });
 export type AiTestPhoto = z.infer<typeof aiTestPhotoSchema>;
 
