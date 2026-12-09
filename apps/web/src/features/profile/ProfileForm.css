@@ -2,6 +2,7 @@
 .profile__aside,
 .profile__form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--section-gap);
   align-content: start;
 }
@@ -74,7 +75,7 @@
 /* D.1: form 3 : norm 2, the norm column sticks with Save, no bottom bar. */
 @media (min-width: 1024px) {
   .profile {
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
   }
 
