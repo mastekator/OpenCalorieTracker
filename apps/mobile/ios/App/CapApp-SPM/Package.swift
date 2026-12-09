@@ -11,13 +11,15 @@ let package = Package(
             targets: ["CapApp-SPM"])
     ],
     dependencies: [
-        .package(name: "capacitor-ios", path: "symlinks/capacitor-ios")
+        .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
+        .package(name: "OctAuthSession", path: "../../../node_modules/@oct/auth-session")
     ],
     targets: [
         .target(
             name: "CapApp-SPM",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-ios")
+                .product(name: "Capacitor", package: "capacitor-ios"),
+                .product(name: "OctAuthSession", package: "OctAuthSession")
             ]
         )
     ]

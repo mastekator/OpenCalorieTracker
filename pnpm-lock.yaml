@@ -48,6 +48,9 @@ importers:
       '@capacitor/ios':
         specifier: ^9.1.1
         version: 9.1.1(@capacitor/core@9.1.1)
+      '@oct/auth-session':
+        specifier: workspace:*
+        version: link:plugins/auth-session
     devDependencies:
       '@capacitor/cli':
         specifier: ^9.1.1
@@ -55,6 +58,12 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
+  apps/mobile/plugins/auth-session:
+    dependencies:
+      '@capacitor/core':
+        specifier: ^9.1.1
+        version: 9.1.1
 
   apps/server:
     dependencies:
@@ -112,6 +121,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@oct/auth-session':
+        specifier: workspace:*
+        version: link:../mobile/plugins/auth-session
       '@oct/shared':
         specifier: workspace:*
         version: link:../../packages/shared

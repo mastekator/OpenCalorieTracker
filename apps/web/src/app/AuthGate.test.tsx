@@ -13,6 +13,7 @@ import { api, ME_PATH } from '../api/client';
 import { openUserDb } from '../data/db';
 import { clearLocal, getLastUser, pendingOf, setLastUser } from '../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
+import { forgetToken } from '../native/server';
 import { Routes } from './routes';
 import {
   ME_TIMEOUT_MS,
@@ -20,6 +21,12 @@ import {
   SIGNED_OUT_KEY,
   useSession,
 } from './SessionContext';
+
+// The app's Bearer (ADR-0048 §3): which flows drop it from the secure storage.
+vi.mock('../native/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../native/server')>()),
+  forgetToken: vi.fn(async () => {}),
+}));
 
 const me = {
   id: 1,
@@ -305,9 +312,14 @@ describe('AuthGate', () => {
     serve(me);
     const location = renderAt('/profile');
     await screen.findByRole('heading', { name: 'Profile' });
+    await queuedFor(me, 1);
+    const queued = await pendingOf(me.id);
     await unauthorizedCall();
     expect(location.history.at(-1)).toBe('/login?next=%2Fprofile&expired=1');
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    // The unsent queue waits for the next sign-in.
+    expect(queued).toBeGreaterThan(0);
+    expect(await pendingOf(me.id)).toBe(queued);
   });
 
   it('does not redirect on 401 while already on a sign-in screen', async () => {
@@ -549,6 +561,7 @@ describe('sign-out (4.6) and the offline flag', () => {
   afterEach(() => localStorage.removeItem(SIGNED_OUT_KEY));
 
   it('ends the session, deletes the local base and goes to sign-in', async () => {
+    vi.mocked(forgetToken).mockClear();
     const calls = serveLogout();
     setLastUser(me);
     (await openUserDb(me.id)).close();
@@ -556,6 +569,7 @@ describe('sign-out (4.6) and the offline flag', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'out' }));
     await vi.waitFor(() => expect(location.history.at(-1)).toBe('/login'));
     expect(calls).toContain('POST /api/auth/logout');
+    expect(forgetToken).toHaveBeenCalledOnce();
     expect(await dbNames()).not.toContain(`oct-${me.id}`);
     expect(getLastUser()).toBeNull();
     expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull();
@@ -601,6 +615,7 @@ describe('sign-out (4.6) and the offline flag', () => {
   });
 
   it('offline: signs out here and ends the session on the next start', async () => {
+    vi.mocked(forgetToken).mockClear();
     let offline = false;
     const calls = serveLogout(() => offline);
     setLastUser(me);
@@ -611,6 +626,8 @@ describe('sign-out (4.6) and the offline flag', () => {
     await vi.waitFor(() => expect(location.history.at(-1)).toBe('/login'));
     expect(localStorage.getItem(SIGNED_OUT_KEY)).toBe('1');
     expect(await dbNames()).not.toContain(`oct-${me.id}`);
+    // The app keeps its Bearer for the deferred sign-out.
+    expect(forgetToken).not.toHaveBeenCalled();
     cleanup();
 
     // Still offline: no local copy opens, the flag stays.
@@ -633,6 +650,7 @@ describe('sign-out (4.6) and the offline flag', () => {
       'POST /api/auth/logout',
       `GET ${ME_PATH}`,
     ]);
+    expect(forgetToken).toHaveBeenCalledOnce();
   });
 
   it('a sign-in drops the flag, so the new session is not ended', async () => {

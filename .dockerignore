@@ -15,3 +15,6 @@ docker-compose.yml
 !/apps/server/data/foods.json
 # The app shell (ADR-0048 §1) is not part of the server image.
 /apps/mobile
+# ...except the TS side of its plugins, which the web client imports in the app build.
+!/apps/mobile/plugins/*/package.json
+!/apps/mobile/plugins/*/src

@@ -24,6 +24,7 @@ import {
 } from '../data/user';
 import { useT } from '../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
+import { forgetToken } from '../native/server';
 import { BootState } from './BootState';
 import { isPublicPath, loginHref } from './next';
 
@@ -47,8 +48,9 @@ type Session = {
  */
 export const SIGNED_OUT_KEY = 'oct.signedOut';
 
+// The app's Bearer goes only once the server has ended the session, else the offline retry has none.
 const endSession = () =>
-  api('/api/auth/logout', z.unknown(), { method: 'POST' });
+  api('/api/auth/logout', z.unknown(), { method: 'POST' }).then(forgetToken);
 
 const isNetwork = (err: unknown) =>
   err instanceof ApiError && (err.status === 0 || err.status >= 500);
@@ -211,9 +213,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   async function cancelSwitch() {
-    await api('/api/auth/logout', z.unknown(), { method: 'POST' }).catch(
-      () => {},
-    );
+    await endSession().catch(() => {});
     setSwitching(null);
   }
 

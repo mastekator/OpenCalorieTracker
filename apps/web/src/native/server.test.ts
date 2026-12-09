@@ -1,5 +1,22 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { nativeFetch, serverUrl, setServerUrl, setToken } from './server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  forgetToken,
+  loadToken,
+  nativeFetch,
+  serverUrl,
+  setServerUrl,
+  setToken,
+} from './server';
+
+const plugin = vi.hoisted(() => ({
+  loaded: vi.fn(),
+  getToken: vi.fn(async () => ({ token: 'saved' as string | null })),
+  clearToken: vi.fn(async () => {}),
+}));
+vi.mock('@oct/auth-session', () => {
+  plugin.loaded();
+  return { AuthSession: plugin };
+});
 
 beforeEach(() =>
   vi.stubGlobal(
@@ -9,6 +26,8 @@ beforeEach(() =>
 );
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
   localStorage.clear();
   setToken(undefined);
 });
@@ -42,4 +61,67 @@ it('fails without a request when no server is saved', async () => {
   expect(serverUrl()).toBeNull();
   await expect(nativeFetch('/api/x')).rejects.toBeInstanceOf(TypeError);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('outside the app build never loads the plugin, so the PWA bundle does not carry it', async () => {
+  await loadToken();
+  await forgetToken();
+  expect(plugin.loaded).not.toHaveBeenCalled();
+});
+
+describe('in the app build', () => {
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'native');
+    setServerUrl('https://oct.example.com');
+  });
+
+  const authOf = (n: number) =>
+    new Headers(vi.mocked(fetch).mock.calls[n]![1]?.headers).get(
+      'Authorization',
+    );
+
+  it('reads the saved session at start', async () => {
+    await loadToken();
+    await nativeFetch('/api/x');
+    expect(authOf(0)).toBe('Bearer saved');
+  });
+
+  it('starts signed out when nothing is saved', async () => {
+    plugin.getToken.mockResolvedValueOnce({ token: null });
+    await loadToken();
+    await nativeFetch('/api/x');
+    expect(authOf(0)).toBeNull();
+  });
+
+  it('forgetToken drops the session from memory and the secure storage', async () => {
+    setToken('s3ss10n');
+    await forgetToken();
+    expect(plugin.clearToken).toHaveBeenCalledOnce();
+    await nativeFetch('/api/x');
+    expect(authOf(0)).toBeNull();
+  });
+
+  it('a 401 forgets the session it was sent with', async () => {
+    setToken('s3ss10n');
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    expect((await nativeFetch('/api/x')).status).toBe(401);
+    expect(plugin.clearToken).toHaveBeenCalledOnce();
+    await nativeFetch('/api/x');
+    expect(authOf(1)).toBeNull();
+  });
+
+  it('a late 401 of an older session keeps the new one', async () => {
+    setToken('old');
+    let answer!: (res: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const late = nativeFetch('/api/x');
+    setToken('new');
+    answer(new Response('{}', { status: 401 }));
+    await late;
+    expect(plugin.clearToken).not.toHaveBeenCalled();
+    await nativeFetch('/api/x');
+    expect(authOf(1)).toBe('Bearer new');
+  });
 });

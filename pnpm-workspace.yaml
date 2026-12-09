@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - apps/mobile/plugins/*
 
 # Security fixes for transitive build-time deps (Dependabot); drop once workbox-build and eslint pull fixed versions.
 overrides:
