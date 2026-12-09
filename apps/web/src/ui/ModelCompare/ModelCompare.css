@@ -1,5 +1,7 @@
 .compare {
   display: grid;
+  /* A long model id must not widen the card past a 320 px screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 

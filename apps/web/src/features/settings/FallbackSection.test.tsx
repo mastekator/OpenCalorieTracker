@@ -24,6 +24,7 @@ const primary: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 9,
+  reportCaseCount: 7,
   fallback: null,
   state: 'ok',
   checkedAt: Date.now(),

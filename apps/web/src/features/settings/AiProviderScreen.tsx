@@ -6,6 +6,8 @@ import {
   aiCheckResultSchema,
   type AdminAiStatus,
   type AiCheckResult,
+  type AiTestKind,
+  type AiTestRunSummary,
 } from '@oct/shared';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { useT } from '../../i18n';
@@ -62,6 +64,8 @@ export function AiProviderScreen() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [testsRev, setTestsRev] = useState(0);
   const nextTestsRev = useCallback(() => setTestsRev((n) => n + 1), []);
+  const [testKind, setTestKind] = useState<AiTestKind>('photos');
+  const [testRuns, setTestRuns] = useState<AiTestRunSummary[]>([]);
   const { models, load: loadModels, reset: resetModels } = useModels(draft);
 
   /** The server's answer replaces the draft; the typed key is dropped from memory. */
@@ -124,6 +128,16 @@ export function AiProviderScreen() {
       draft.reportModel !== status.reportModel ||
       !!draft.apiKey ||
       !!draft.baseUrl);
+  // The newest report run of the saved report model, shown only when complete; a draft change hides it (ADR-0059 §5).
+  const reportRun = dirty
+    ? undefined
+    : testRuns.find(
+        (r) =>
+          r.kind === 'report' &&
+          r.status !== 'running' &&
+          r.provider === status.provider &&
+          r.model === (status.reportModel ?? status.model),
+      );
   // A new address never gets the saved key (OCT-278), so its own key may be needed.
   const keyOpen =
     replacing ||
@@ -295,10 +309,14 @@ export function AiProviderScreen() {
             status={status}
             draft={draft}
             dirty={dirty}
+            kind={testKind}
+            onKind={setTestKind}
             onFinished={nextTestsRev}
           />
         }
-        compare={<ModelCompare rev={testsRev} />}
+        compare={
+          <ModelCompare rev={testsRev} kind={testKind} onRuns={setTestRuns} />
+        }
         side={
           // A saved row, even with an unreadable key, can be removed; env settings cannot (E-10).
           !env &&
@@ -342,6 +360,15 @@ export function AiProviderScreen() {
           models={models}
           onLoadModels={() => void loadModels(draft)}
           reportModel={status.reportModel}
+          reportTest={
+            reportRun?.status === 'done'
+              ? {
+                  passed: reportRun.passed,
+                  total: reportRun.total,
+                  at: reportRun.startedAt,
+                }
+              : undefined
+          }
         />
         {chatgpt &&
           (signIn ? (

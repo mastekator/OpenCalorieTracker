@@ -53,6 +53,7 @@ const gemini: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 9,
+  reportCaseCount: 7,
   fallback: null,
   state: 'ok',
   checkedAt: Date.now(),
@@ -690,6 +691,63 @@ describe('AiProviderScreen: settings form', () => {
       expect(calls.at(-1)?.body).toMatchObject({ reportModel: null, rev: 4 }),
     );
   });
+
+  it.each([
+    ['a complete run of the saved model', [{}], 'Report check: 5 of 7 · '],
+    ['the newest run stopped', [{ id: 3, status: 'stopped' }, {}], null],
+    ['only a run of another model', [{ model: 'gemini-3.8-pro' }], null],
+    [
+      'a newer photo run',
+      [{ id: 3, kind: 'photos' }, {}],
+      'Report check: 5 of 7 · ',
+    ],
+  ] as const)(
+    '«Model for reports» result: %s (ADR-0059 §5)',
+    async (_, runs, expected) => {
+      const run = {
+        id: 2,
+        kind: 'report',
+        provider: 'google',
+        model: 'gemini-3.8-flash',
+        status: 'done',
+        stopReason: null,
+        appVersion: '0.2.0',
+        promptVersion: 2,
+        testSet: 2,
+        currentSet: 2,
+        startedAt: Date.now(),
+        finishedAt: Date.now(),
+        inputTokens: null,
+        outputTokens: null,
+        costUsd: null,
+        passed: 5,
+        total: 7,
+        msPerPhoto: null,
+      };
+      server(({ url }) => [
+        url === '/api/admin/ai/tests'
+          ? runs.map((r) => ({ ...run, ...r }))
+          : saved,
+      ]);
+      await wrap(<AiProviderScreen />);
+      // The runs are in once the comparison shows them.
+      fireEvent.click(await screen.findByRole('radio', { name: 'Reports' }));
+      await screen.findByText('Model comparison · reports');
+      const row = screen.getByRole('button', { name: /^Model for reports/ });
+      if (expected) {
+        expect(row.textContent).toContain(expected);
+        // A change not saved yet hides it.
+        fireEvent.click(row);
+        fireEvent.click(
+          await screen.findByRole('radio', { name: /gemini-3.8-pro/ }),
+        );
+        expect(
+          screen.getByRole('button', { name: /^Model for reports/ })
+            .textContent,
+        ).not.toContain('Report check');
+      } else expect(row.textContent).not.toContain('Report check');
+    },
+  );
 
   it('the list fails: the reason and manual entry at once', async () => {
     server(

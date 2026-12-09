@@ -6,6 +6,7 @@ import {
   aiTestRunSummarySchema,
   type AdminAiStatus,
   type AiProviderId,
+  type AiTestKind,
   type AiTestRun,
 } from '@oct/shared';
 import { api, type ApiError } from '../../api/client';
@@ -79,12 +80,22 @@ type Props = {
   /** The screen's form: a run tests it as it is, saved or not (OCT-248 §4). */
   draft: AiDraftState;
   dirty: boolean;
+  /** «Photos | Reports»: «Model comparison» shows the same kind (ADR-0059 §5). */
+  kind: AiTestKind;
+  onKind: (kind: AiTestKind) => void;
   /** A run left «running»: «Model comparison» reads its list again. */
   onFinished?: () => void;
 };
 
 /** «Model test» block: starts a run on the server, follows it every 2 s, copies its MODELS.md row. */
-export function ModelTest({ status, draft, dirty, onFinished }: Props) {
+export function ModelTest({
+  status,
+  draft,
+  dirty,
+  kind,
+  onKind,
+  onFinished,
+}: Props) {
   const { t } = useT();
   const toast = useToast();
   const [run, setRun] = useState<AiTestRun | null>(null);
@@ -102,23 +113,33 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
   const env = status.source === 'env';
   // Main or the saved fallback (ADR-0052 §6); «Other» is the sheet above.
   const [target, setTarget] = useState<'primary' | 'fallback'>('primary');
-  const fallback = target === 'fallback' ? status.fallback : null;
+  const report = kind === 'report';
+  const fallback = !report && target === 'fallback' ? status.fallback : null;
   const tested = fallback ? draftOf(fallback) : draft;
+  const count = report ? status.reportCaseCount : status.testPhotoCount;
 
   const show = useCallback(async (id: number) => {
     setRun(await api(`${TESTS_PATH}/${id}`, aiTestRunSchema));
   }, []);
 
-  // The run going on, else the latest: closing the screen does not stop it (AC-2.5).
+  // The run going on, else the latest of the kind: closing the screen does not stop it (AC-2.5).
   useEffect(() => {
     api(TESTS_PATH, z.array(aiTestRunSummarySchema))
       .then((list) => {
-        const latest = list.find((r) => r.status === 'running') ?? list[0];
+        const latest =
+          list.find((r) => r.status === 'running') ??
+          list.find((r) => r.kind === kind);
         return latest && show(latest.id);
       })
       // Nothing to show is the idle block, not an error screen.
       .catch(() => {});
-  }, [show]);
+  }, [show, kind]);
+
+  // A run of the other kind going on (another window) switches the card to it.
+  const runningKind = run?.status === 'running' ? run.kind : null;
+  useEffect(() => {
+    if (runningKind) onKind(runningKind);
+  }, [runningKind, onKind]);
 
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -142,9 +163,15 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
   async function start() {
     const body = other
       ? draftBody(other)
-      : fallback
-        ? { ...draftBody(tested), target: 'fallback' as const }
-        : draftBody(draft);
+      : report
+        ? {
+            ...draftBody(draft),
+            target: 'report' as const,
+            reportModel: draft.reportModel ?? null,
+          }
+        : fallback
+          ? { ...draftBody(tested), target: 'fallback' as const }
+          : draftBody(draft);
     setConfirm(false);
     setStarting(true);
     try {
@@ -197,12 +224,32 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const otherStatus = { ...status, source: null, savedInactive: false };
 
+  const notes = [
+    report && !draft.reportModel && t('ai.test.report_same'),
+    !fallback && (env ? t('ai.test.current') : dirty && t('ai.test.unsaved')),
+  ].filter(Boolean);
+
   return (
     <>
       <ModelTestCard
-        run={run}
-        photoCount={status.testPhotoCount}
+        // Until the switch's own run loads, the other kind's run is not shown.
+        run={run?.kind === kind ? run : null}
+        photoCount={count}
+        kind={kind}
+        kindPicker={
+          <Segment
+            label={t('ai.test.kind')}
+            options={[
+              { value: 'photos', label: t('ai.test.kind_photo') },
+              { value: 'report', label: t('ai.test.kind_report') },
+            ]}
+            value={kind}
+            onChange={onKind}
+            disabled={starting || run?.status === 'running'}
+          />
+        }
         picker={
+          !report &&
           status.fallback && (
             <Segment
               label={t('ai.test.target')}
@@ -218,20 +265,13 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
             />
           )
         }
-        target={[providerName(tested.provider), tested.model.trim()]
-          .filter(Boolean)
-          .join(' · ')}
-        targetNote={
-          fallback
-            ? undefined
-            : env
-              ? t('ai.test.current')
-              : dirty
-                ? t('ai.test.unsaved')
-                : undefined
-        }
+        targetProvider={report ? undefined : providerName(tested.provider)}
+        target={((report && draft.reportModel) || tested.model).trim()}
+        targetNote={notes.join('\u00a0· ') || undefined}
         onTarget={
-          env && !fallback ? () => setOther(draftOf(status)) : undefined
+          env && !fallback && !report
+            ? () => setOther(draftOf(status))
+            : undefined
         }
         disabled={!tested.model.trim()}
         starting={starting && !other}
@@ -291,8 +331,14 @@ export function ModelTest({ status, draft, dirty, onFinished }: Props) {
       <ConfirmDialog
         open={confirm}
         stack
-        title={t('ai.test.confirm_title')}
-        body={t('ai.test.confirm_body', { count: status.testPhotoCount })}
+        title={t(
+          report ? 'ai.test.report_confirm_title' : 'ai.test.confirm_title',
+        )}
+        body={
+          report
+            ? t('ai.test.report_confirm_body', { count })
+            : t('ai.test.confirm_body', { count: status.testPhotoCount })
+        }
         confirmLabel={t('ai.test.run')}
         tone="primary"
         onConfirm={() => void start()}

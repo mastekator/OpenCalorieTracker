@@ -40,6 +40,18 @@
   font-size: var(--text-footnote-size);
 }
 
+/* «Model for reports»: the id on one line with an ellipsis, the check result wraps under it. */
+.ai-form__line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-form__report-check {
+  display: block;
+}
+
 /* Spinner beside «Loading models…», as in OCT-248 1.2. */
 .ai-form__loading {
   display: inline-flex;

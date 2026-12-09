@@ -2,12 +2,14 @@ import { ChevronDown, Copy, Trash2 } from 'lucide-react';
 import {
   AI_PROVIDERS,
   type AiProviderId,
+  type AiTestKind,
   type AiTestRun,
   type AiTestRunSummary,
 } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
+import { ReportCaseList } from '../ReportCaseList/ReportCaseList';
 import { TestPhotoList } from '../TestPhotoList/TestPhotoList';
 import './ModelCompare.css';
 
@@ -31,8 +33,10 @@ export function bestRunId(runs: AiTestRunSummary[]): number | null {
 }
 
 type Props = {
-  /** Finished runs, newest first; a running one belongs to «Model test». */
+  /** Finished runs of `kind`, newest first; a running one belongs to «Model test». */
   runs: AiTestRunSummary[];
+  /** The kind chosen in «Model test» (ADR-0059 §5). */
+  kind?: AiTestKind;
   /** The row opened for its photos. */
   openId: number | null;
   /** The opened row's photos; null while they load. */
@@ -46,6 +50,7 @@ type Props = {
 /** «Model comparison» on «AI provider» (OCT-248 4.6, 6.2): a table on a desktop, cards on a phone. */
 export function ModelCompare({
   runs,
+  kind = 'photos',
   openId,
   openRun,
   onToggle,
@@ -55,6 +60,8 @@ export function ModelCompare({
 }: Props) {
   const { t, locale } = useT();
   const best = bestRunId(runs);
+  const report = kind === 'report';
+  const details = t(report ? 'ai.compare.reports' : 'ai.compare.photos');
   const providerName = (id: AiProviderId) =>
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const date = new Intl.DateTimeFormat(locale, {
@@ -79,7 +86,9 @@ export function ModelCompare({
   return (
     <section className="compare" aria-labelledby="compare-title">
       <div className="compare__head">
-        <h2 id="compare-title">{t('ai.compare.title')}</h2>
+        <h2 id="compare-title">
+          {t(report ? 'ai.compare.title_report' : 'ai.compare.title')}
+        </h2>
         <Button variant="plain" small onClick={onClear}>
           {t('ai.compare.clear')}
         </Button>
@@ -89,7 +98,9 @@ export function ModelCompare({
         <div className="compare__row compare__row--head" aria-hidden="true">
           <span>{t('ai.compare.col.model')}</span>
           <span className="compare__num">{t('ai.compare.col.passed')}</span>
-          <span className="compare__num">{t('ai.compare.col.time')}</span>
+          <span className="compare__num">
+            {t(report ? 'ai.compare.col.time_report' : 'ai.compare.col.time')}
+          </span>
           <span className="compare__num">{t('ai.compare.col.cost')}</span>
           <span />
         </div>
@@ -152,15 +163,16 @@ export function ModelCompare({
                     className="compare__toggle"
                     aria-expanded={open}
                     aria-controls={`compare-${r.id}`}
-                    title={t('ai.compare.photos')}
-                    aria-label={`${t('ai.compare.photos')}: ${r.model}`}
+                    title={details}
+                    aria-label={`${details}: ${r.model}`}
                     onClick={() => onToggle(r.id)}
                   />
                 </div>
                 {open && (
                   <div id={`compare-${r.id}`} className="compare__details">
                     <div className="compare__buttons">
-                      {done && (
+                      {/* MODELS.md and the report are about photos. */}
+                      {done && !report && (
                         <>
                           <Button
                             variant="tonal"
@@ -190,9 +202,12 @@ export function ModelCompare({
                         </Button>
                       </span>
                     </div>
-                    {openRun?.id === r.id && (
-                      <TestPhotoList photos={openRun.photos} />
-                    )}
+                    {openRun?.id === r.id &&
+                      (report ? (
+                        <ReportCaseList cases={openRun.photos} />
+                      ) : (
+                        <TestPhotoList photos={openRun.photos} />
+                      ))}
                   </div>
                 )}
               </li>
@@ -200,7 +215,9 @@ export function ModelCompare({
           })}
         </ul>
       </div>
-      <p className="compare__note">{t('ai.compare.note')}</p>
+      <p className="compare__note">
+        {t(report ? 'ai.compare.note_report' : 'ai.compare.note')}
+      </p>
     </section>
   );
 }

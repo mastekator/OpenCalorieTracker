@@ -1,3 +1,4 @@
+import { useState, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
@@ -7,8 +8,14 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { AdminAiStatus, AiTestPhoto, AiTestRun } from '@oct/shared';
+import type {
+  AdminAiStatus,
+  AiTestKind,
+  AiTestPhoto,
+  AiTestRun,
+} from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import type { AiDraftState } from '../../ui/AiSettingsForm/AiSettingsForm';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { ModelTest, POLL_MS } from './ModelTest';
 
@@ -32,10 +39,11 @@ const status: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 17,
+  reportCaseCount: 7,
   fallback: null,
 };
-const draft = {
-  provider: 'google' as const,
+const draft: AiDraftState = {
+  provider: 'google',
   baseUrl: '',
   apiKey: '',
   model: 'gemini-x',
@@ -79,6 +87,14 @@ const runOf = (patch: Partial<AiTestRun>): AiTestRun => ({
   ...patch,
 });
 
+/** «AI provider» keeps the kind: here a state of its own. */
+function Harness(
+  props: Omit<ComponentProps<typeof ModelTest>, 'kind' | 'onKind'>,
+) {
+  const [kind, setKind] = useState<AiTestKind>('photos');
+  return <ModelTest {...props} kind={kind} onKind={setKind} />;
+}
+
 /** Answers by path; a function answers each call anew. */
 function serve(
   routes: Record<string, unknown | (() => Response | Promise<Response>)>,
@@ -101,7 +117,7 @@ async function mount(onFinished?: () => void, d = draft, dirty = false) {
     <I18nProvider>
       <ToastProvider>
         <div data-testid="ready">
-          <ModelTest
+          <Harness
             status={status}
             draft={d}
             dirty={dirty}
@@ -128,8 +144,7 @@ describe('Model test', () => {
     async (model) => {
       serve({ 'GET /api/admin/ai/tests': [] });
       await mount(undefined, { ...draft, model }, true);
-      const target =
-        screen.getByText(/Google Gemini/).parentElement!.textContent!;
+      const target = screen.getByText(/Google Gemini/).textContent!;
       expect(target).toMatch(/Google Gemini\u00a0· not saved$/);
       expect(target).not.toMatch(/·\s*·/);
     },
@@ -270,7 +285,7 @@ describe('Model test: fallback target', () => {
       <I18nProvider>
         <ToastProvider>
           <div data-testid="ready">
-            <ModelTest status={s} draft={draft} dirty={false} />
+            <Harness status={s} draft={draft} dirty={false} />
           </div>
         </ToastProvider>
       </I18nProvider>,
@@ -290,7 +305,10 @@ describe('Model test: fallback target', () => {
     });
     render2({ ...status, fallback });
     fireEvent.click(await screen.findByRole('radio', { name: 'Fallback' }));
-    expect(screen.getByText('OpenAI · gpt-4.1-mini')).toBeTruthy();
+    // Only the id is monospaced (OCT-959).
+    expect(
+      screen.getByText('gpt-4.1-mini').parentElement!.textContent,
+    ).toContain('OpenAI · gpt-4.1-mini');
     fireEvent.click(screen.getByRole('button', { name: 'Test model' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Run test' }));
     await waitFor(() =>
@@ -307,6 +325,86 @@ describe('Model test: fallback target', () => {
       provider: 'openai',
       model: 'gpt-4.1-mini',
       target: 'fallback',
+    });
+  });
+
+  describe('Reports (ADR-0059 §5)', () => {
+    const reportRun = (patch: Partial<AiTestRun>) =>
+      runOf({
+        id: 8,
+        kind: 'report',
+        model: 'gpt-r',
+        passed: 1,
+        total: 2,
+        modelsMdRow: undefined,
+        report: undefined,
+        photos: [
+          { file: 'week-no-profile', expected: '', result: 'ok', problems: [] },
+          {
+            file: 'month-weight-ru',
+            expected: '',
+            result: 'number 1840 not in the input; weight text',
+            problems: ['number 1840 not in the input', 'weight text'],
+          },
+        ],
+        ...patch,
+      });
+
+    it('the switch tests the draft report model with target report', async () => {
+      const fetch = serve({
+        'GET /api/admin/ai/tests': [],
+        'POST /api/admin/ai/tests': { id: 8 },
+        'GET /api/admin/ai/tests/8': reportRun({}),
+      });
+      await mount(undefined, { ...draft, reportModel: 'gpt-r' }, true);
+      fireEvent.click(await screen.findByRole('radio', { name: 'Reports' }));
+      expect(screen.getByText(/7 reference diaries/)).toBeTruthy();
+      expect(screen.getByText('gpt-r')).toBeTruthy();
+      expect(screen.getByText(/not saved/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Check reports' }));
+      expect(await screen.findByText('Check reports?')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
+      expect(await screen.findByText('month-weight-ru')).toBeTruthy();
+      const post = fetch.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+      )!;
+      expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({
+        provider: 'google',
+        model: 'gemini-x',
+        target: 'report',
+        reportModel: 'gpt-r',
+      });
+      expect(screen.getByText('failed')).toBeTruthy();
+      expect(screen.getByText('number 1840 not in the input')).toBeTruthy();
+      expect(screen.getByText('weight text')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /MODELS\.md/ })).toBeNull();
+    });
+
+    it('no report model: the photo model, «same as photos»', async () => {
+      serve({ 'GET /api/admin/ai/tests': [] });
+      await mount();
+      fireEvent.click(await screen.findByRole('radio', { name: 'Reports' }));
+      expect(screen.getByText('gemini-x').parentElement!.textContent).toMatch(
+        /gemini-x\u00a0· same as photos$/,
+      );
+      expect(screen.queryByRole('radiogroup', { name: 'Testing' })).toBeNull();
+    });
+
+    it('a running report run switches the card to Reports and locks the switch', async () => {
+      serve({
+        'GET /api/admin/ai/tests': [{ ...reportRun({}), status: 'running' }],
+        'GET /api/admin/ai/tests/8': reportRun({
+          status: 'running',
+          photos: [
+            { file: 'week-no-profile', expected: '', result: 'pending' },
+          ],
+        }),
+      });
+      await mount();
+      expect(await screen.findByText('Report 1 of 1')).toBeTruthy();
+      const reports = screen.getByRole('radio', { name: 'Reports' });
+      expect(reports.getAttribute('aria-checked')).toBe('true');
+      expect((reports as HTMLButtonElement).disabled).toBe(true);
     });
   });
 });

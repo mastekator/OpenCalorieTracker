@@ -4,7 +4,15 @@ import { useT } from '../../i18n';
 import { Segment } from './Segment';
 
 // Two options as on the invite screen; a third, long one checks wrapping.
-function Demo({ count, initial = 0 }: { count: 2 | 3; initial?: number }) {
+function Demo({
+  count,
+  initial = 0,
+  disabled,
+}: {
+  count: 2 | 3;
+  initial?: number;
+  disabled?: boolean;
+}) {
   const { t } = useT();
   const options = [
     { value: 'passkey', label: t('reg.method.passkey') },
@@ -18,6 +26,7 @@ function Demo({ count, initial = 0 }: { count: 2 | 3; initial?: number }) {
       options={options}
       value={value}
       onChange={setValue}
+      disabled={disabled}
     />
   );
 }
@@ -36,4 +45,10 @@ export const ThreeOptions: Story = { args: { count: 3 } };
 export const Hover: Story = { parameters: { pseudo: { hover: true } } };
 export const FocusVisible: Story = {
   parameters: { pseudo: { focusVisible: true } },
+};
+/** While a model test runs: the kind switch can't change. */
+export const Disabled: Story = { args: { disabled: true } };
+export const DisabledDark: Story = {
+  args: { disabled: true },
+  globals: { theme: 'dark' },
 };

@@ -8,6 +8,8 @@ type Props<T extends string> = {
   options: readonly { value: T; label: string; aria?: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** Nothing can be picked, e.g. while a model test runs. */
+  disabled?: boolean;
 };
 
 /** Segmented control: a radio group with roving focus, arrows move and select. */
@@ -16,6 +18,7 @@ export function Segment<T extends string>({
   options,
   value,
   onChange,
+  disabled = false,
 }: Props<T>) {
   const group = useRef<HTMLDivElement>(null);
 
@@ -54,6 +57,7 @@ export function Segment<T extends string>({
             aria-checked={checked}
             aria-label={option.aria}
             tabIndex={focusable ? 0 : -1}
+            disabled={disabled}
             className="segment__option"
             onClick={() => onChange(option.value)}
           >
