@@ -236,8 +236,10 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     // The snapshot lands with the text: until then the old text stays next to its own figures.
     void run()
       .then(
-        (text) =>
-          db
+        (text) => {
+          // The model that answered: the report model or the fallback (ADR-0059 §5).
+          const by = resolved.answeredBy();
+          return db
             .prepare(
               "UPDATE reports SET status = 'ready', text = ?, data = ?, input_hash = ?, fingerprint = ?, stale = 0, provider = ?, model = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'pending'",
             )
@@ -246,11 +248,12 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
               JSON.stringify(data),
               hash,
               fingerprint,
-              resolved.settings.provider,
-              resolved.settings.model,
+              by.provider,
+              by.model,
               Date.now(),
               id,
-            ),
+            );
+        },
         (err: unknown) =>
           db
             .prepare(
@@ -294,7 +297,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
           to,
           today,
         );
-        const resolved = await userAi(c, db, ai);
+        const resolved = await userAi(c, db, ai, { report: true });
         ensureFree(userId);
         db.prepare(
           "DELETE FROM reports WHERE user_id = ? AND status = 'failed' AND text IS NULL",
@@ -381,7 +384,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
           r.to_date,
           c.req.valid('json').today,
         );
-        const resolved = await userAi(c, db, ai);
+        const resolved = await userAi(c, db, ai, { report: true });
         ensureFree(userId);
         db.prepare(
           "UPDATE reports SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?",

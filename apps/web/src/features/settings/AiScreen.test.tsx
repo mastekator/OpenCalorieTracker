@@ -217,6 +217,7 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     baseUrl: null,
     keyLast4: '9xQ2',
     keyUnreadable: false,
+    reportModel: null,
     serverFallback: true,
     state: 'ok',
     checkedAt: Date.UTC(2026, 10, 27),

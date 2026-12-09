@@ -19,6 +19,7 @@ import { validate } from '../http/validate.js';
 import type { Secrets } from '../secrets.js';
 import { hostOf, isBlockedIp, isPrivateIp } from '../webhooks/address.js';
 import {
+  assertListed,
   draftConnection,
   fetchModels,
   redacted,
@@ -40,7 +41,7 @@ export const OWN_KEY_PURPOSE = 'user_ai.api_key';
 export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
   const row = db
     .prepare(
-      'SELECT provider, model, base_url, api_key_enc, api_key_last4, server_fallback FROM user_ai_settings WHERE user_id = ?',
+      'SELECT provider, model, base_url, api_key_enc, api_key_last4, server_fallback, report_model FROM user_ai_settings WHERE user_id = ?',
     )
     .get(userId) as
     | {
@@ -50,6 +51,7 @@ export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
         api_key_enc: string | null;
         api_key_last4: string | null;
         server_fallback: 0 | 1;
+        report_model: string | null;
       }
     | undefined;
   if (!row) return null;
@@ -65,6 +67,7 @@ export function ownAiRow(db: Database, secrets: Secrets, userId: number) {
     keyLast4: row.api_key_last4,
     keyUnreadable: apiKey === null,
     serverFallback: row.server_fallback === 1,
+    reportModel: row.report_model,
   };
 }
 
@@ -141,6 +144,7 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
       keyLast4: row.keyLast4,
       keyUnreadable: row.keyUnreadable,
       serverFallback: row.serverFallback,
+      reportModel: row.reportModel,
       state,
       checkedAt,
       ...redacted(details, row.apiKey),
@@ -176,6 +180,12 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
           ...connection(user.id, draft),
         };
         throttleSave(user.id);
+        const reportModel = draft.reportModel ?? null;
+        await assertListed(reportModel, {
+          ...settings,
+          ...(settings.baseUrl &&
+            user.role !== 'admin' && { fetch: publicFetch }),
+        });
         const result = await runCheck(
           await ownModel(user, settings),
           settings.apiKey,
@@ -189,10 +199,10 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
         if (!userKeysAllowed(db, config))
           throw new ApiError(403, 'ai_user_keys_disabled');
         db.prepare(
-          `INSERT INTO user_ai_settings (user_id, provider, model, base_url, api_key_enc, api_key_last4, server_fallback, updated_at)
-         VALUES (@userId, @provider, @model, @baseUrl, @enc, @last4, coalesce(@serverFallback, 1), @now)
+          `INSERT INTO user_ai_settings (user_id, provider, model, base_url, api_key_enc, api_key_last4, server_fallback, report_model, updated_at)
+         VALUES (@userId, @provider, @model, @baseUrl, @enc, @last4, coalesce(@serverFallback, 1), @reportModel, @now)
          ON CONFLICT (user_id) DO UPDATE SET provider = @provider, model = @model, base_url = @baseUrl,
-           api_key_enc = @enc, api_key_last4 = @last4,
+           api_key_enc = @enc, api_key_last4 = @last4, report_model = @reportModel,
            server_fallback = coalesce(@serverFallback, server_fallback), updated_at = @now`,
         ).run({
           userId: user.id,
@@ -205,6 +215,7 @@ export function ownAiRoutes({ config, db, secrets }: RouteDeps) {
           last4: settings.apiKey?.slice(-4) ?? null,
           serverFallback:
             draft.serverFallback === undefined ? null : +draft.serverFallback,
+          reportModel,
           now: Date.now(),
         });
         recordOwnResult(user.id, result);

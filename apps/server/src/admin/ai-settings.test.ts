@@ -287,6 +287,34 @@ describe('PUT /api/admin/ai/settings', () => {
     // Another provider in between: nothing saved for openai-compatible to keep.
     expect((await t.put({ ...local, force: true, rev: 3 })).status).toBe(400);
   });
+
+  it('keeps a report model of the list, 400 for one not in it, any without a list (ADR-0059 §5)', async () => {
+    const t = await setup();
+    vi.mocked(createModel).mockResolvedValue(mockModel());
+    const fetch = vi.fn(async () =>
+      Response.json({ data: [{ id: 'gpt-x' }, { id: 'gpt-mini' }] }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const save = (reportModel: string | null, rev: number | null) =>
+      t.put({ ...draft, reportModel, force: true, rev });
+    const bad = await save('gpt-nope', null);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: { code: 'invalid_model' } });
+    expect(t.row()).toBeUndefined();
+    expect((await save('gpt-mini', null)).status).toBe(200);
+    expect(await t.get()).toMatchObject({
+      model: 'gpt-x',
+      reportModel: 'gpt-mini',
+    });
+    expect(t.ai.current()!.settings.reportModel).toBe('gpt-mini');
+    fetch.mockRejectedValue(new TypeError('fetch failed'));
+    expect((await save('gpt-typed', 1)).status).toBe(200);
+    expect(t.row()).toMatchObject({ report_model: 'gpt-typed' });
+    // Left out by an old client: the photo model again.
+    expect((await t.put({ ...draft, force: true, rev: 2 })).status).toBe(200);
+    expect(await t.get()).toMatchObject({ reportModel: null });
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('DELETE /api/admin/ai/settings', () => {

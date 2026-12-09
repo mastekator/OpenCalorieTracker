@@ -34,6 +34,7 @@ describe('getAiSettings (ADR-0018 §2)', () => {
       apiKey: KEY,
       baseUrl: undefined,
       source: 'admin',
+      reportModel: null,
     });
     // Only the sealed form is stored.
     const stored = t.db

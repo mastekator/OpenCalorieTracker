@@ -64,6 +64,8 @@ export const adminAiStatusSchema = z.object({
   rev: z.number().nullable(),
   /** Refinements per meal per edit session; null without a limit. Set even with AI_* in env. */
   refineLimit: z.number().int().nullable(),
+  /** The model for period reports, same provider and key (ADR-0059 §5); null: the photo model. */
+  reportModel: z.string().nullable().default(null),
   /** Users may connect their own AI key (ADR-0031 §2). */
   allowUserKeys: z.boolean().default(true),
   /** ALLOW_USER_AI_KEYS in env decides; the switch on the screen is locked. */
@@ -148,6 +150,9 @@ const aiDraftFields = {
   apiKey: z.string().trim().min(1).max(1000).optional(),
 };
 
+/** The model for period reports (ADR-0059 §5); null or left out: the photo model. */
+const reportModelField = z.string().trim().min(1).max(200).nullish();
+
 /** PUT /api/admin/ai/refine-limit body (ADR-0020 §6): null removes the limit. */
 export const refineLimitRequestSchema = z.object({
   limit: z.number().int().min(1).max(50).nullable(),
@@ -177,6 +182,7 @@ export type AiDraft = z.infer<typeof aiDraftSchema>;
 /** PUT /api/admin/ai/settings body (ADR-0018 §5). */
 export const saveAiSettingsRequestSchema = z.object({
   ...aiDraftFields,
+  reportModel: reportModelField,
   /** Save without the check; the state is then unknown. */
   force: z.boolean().optional(),
   /** rev from GET /api/admin/ai; null when nothing is saved yet. */
@@ -232,6 +238,8 @@ export const ownAiSchema = z
     keyUnreadable: z.boolean(),
     /** A transient failure of the key goes once through the server's AI (ADR-0052 §2). */
     serverFallback: z.boolean(),
+    /** The model for period reports (ADR-0059 §5); null: the photo model. */
+    reportModel: z.string().nullable().default(null),
   })
   .extend(aiCheckResultSchema.shape)
   .nullable();
@@ -240,6 +248,7 @@ export type OwnAi = z.infer<typeof ownAiSchema>;
 /** PUT /api/ai/own body: without serverFallback the saved value stays. */
 export const ownAiDraftSchema = aiDraftSchema.extend({
   serverFallback: z.boolean().optional(),
+  reportModel: reportModelField,
 });
 export type OwnAiDraft = z.infer<typeof ownAiDraftSchema>;
 

@@ -18,6 +18,8 @@ export interface AiSettings {
   apiKey: string | undefined;
   baseUrl: string | undefined;
   source: 'env' | 'admin';
+  /** The model for period reports (ADR-0059 §5); unset: the photo model. */
+  reportModel?: string | null;
 }
 
 /** Encryption purpose of ai_settings.api_key_enc (ADR-0018 §1). */
@@ -57,7 +59,7 @@ export function savedAiRow(
 ) {
   const row = db
     .prepare(
-      `SELECT provider, model, base_url, api_key_enc, api_key_last4, rev FROM ${slot.table}`,
+      `SELECT provider, model, base_url, api_key_enc, api_key_last4, rev, ${slot === PRIMARY ? 'report_model' : 'NULL AS report_model'} FROM ${slot.table}`,
     )
     .get() as
     | {
@@ -67,6 +69,7 @@ export function savedAiRow(
         api_key_enc: string | null;
         api_key_last4: string | null;
         rev: number;
+        report_model: string | null;
       }
     | undefined;
   if (!row) return null;
@@ -82,6 +85,7 @@ export function savedAiRow(
     keyLast4: row.api_key_last4,
     rev: row.rev,
     keyUnreadable: apiKey === null,
+    reportModel: row.report_model,
   };
 }
 
@@ -113,6 +117,7 @@ export function getAiSettings(
       apiKey: saved.apiKey,
       baseUrl: saved.baseUrl,
       source: 'admin',
+      reportModel: saved.reportModel,
     };
   }
   // A half-configured provider keeps the app running in manual mode.

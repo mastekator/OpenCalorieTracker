@@ -80,6 +80,7 @@ describe('/api/ai/own', () => {
       keyLast4: '9876',
       keyUnreadable: false,
       serverFallback: true,
+      reportModel: null,
       state: 'ok',
       checkedAt: expect.any(Number),
     });

@@ -15,6 +15,7 @@ const primary: AdminAiStatus = {
   source: 'admin',
   keyLast4: 'a91f',
   keyUnreadable: false,
+  reportModel: null,
   savedInactive: false,
   rev: 3,
   allowUserKeys: true,

@@ -26,6 +26,7 @@ import {
 } from '@oct/shared';
 import {
   draftConnection as connectionOf,
+  assertListed,
   fetchModels,
   redacted,
   runCheck,
@@ -159,6 +160,7 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
       source: settings?.source ?? null,
       keyLast4: settings?.source === 'env' ? null : (saved?.keyLast4 ?? null),
       keyUnreadable: !!saved?.keyUnreadable,
+      reportModel: shown?.reportModel ?? null,
       savedInactive: settings?.source === 'env' && !!saved,
       rev: saved?.rev ?? null,
       refineLimit: refineLimit(db),
@@ -265,17 +267,23 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         '/admin/ai/settings',
         validate('json', saveAiSettingsRequestSchema),
         async (c) => {
-          const { force, rev, ...draft } = c.req.valid('json');
+          const {
+            force,
+            rev,
+            reportModel = null,
+            ...draft
+          } = c.req.valid('json');
           envManaged();
           const staleRev = () => {
             if ((savedAiRow(db, secrets)?.rev ?? null) !== rev)
               throw new ApiError(409, 'ai_settings_changed');
           };
           staleRev();
-          const settings = draftSettings(draft);
+          const settings = { ...draftSettings(draft), reportModel };
           const fallback = ai.fallback()?.settings;
           if (fallback && sameAi(settings, fallback))
             throw new ApiError(409, 'ai_fallback_same');
+          await assertListed(reportModel, settings);
           let checked: AiModel | undefined;
           if (!force) {
             throttleSave();
@@ -291,10 +299,10 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
           // Another save may have landed while the check ran.
           staleRev();
           db.prepare(
-            `INSERT INTO ai_settings (id, provider, model, base_url, api_key_enc, api_key_last4, rev, updated_at, updated_by)
-             VALUES (1, @provider, @model, @baseUrl, @enc, @last4, @rev, @now, @by)
+            `INSERT INTO ai_settings (id, provider, model, base_url, api_key_enc, api_key_last4, report_model, rev, updated_at, updated_by)
+             VALUES (1, @provider, @model, @baseUrl, @enc, @last4, @reportModel, @rev, @now, @by)
              ON CONFLICT (id) DO UPDATE SET provider = @provider, model = @model, base_url = @baseUrl,
-               api_key_enc = @enc, api_key_last4 = @last4, rev = @rev, updated_at = @now, updated_by = @by`,
+               api_key_enc = @enc, api_key_last4 = @last4, report_model = @reportModel, rev = @rev, updated_at = @now, updated_by = @by`,
           ).run({
             provider: settings.provider,
             model: settings.model,
@@ -303,6 +311,7 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
               ? secrets.seal(settings.apiKey, API_KEY_PURPOSE)
               : null,
             last4: settings.apiKey?.slice(-4) ?? null,
+            reportModel,
             rev: (rev ?? 0) + 1,
             now: Date.now(),
             by: c.var.user.id,
