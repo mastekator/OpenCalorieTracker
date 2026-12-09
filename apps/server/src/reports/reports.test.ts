@@ -7,9 +7,11 @@ import {
   type ReportResponse,
   type ReviewText,
 } from '@oct/shared';
+import { callModel, type AiCall } from '../ai/common.js';
+import { primaryPause } from '../ai/status.js';
 import { createApp } from '../app.js';
 import { serverToday } from '../profile/routes.js';
-import { aiSetup, mockModel } from '../test/ai.js';
+import { aiSetup, apiError, mockModel } from '../test/ai.js';
 import { failPendingReports, reportInput } from './routes.js';
 
 const review = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -575,5 +577,80 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(
       t.db.prepare('SELECT COUNT(*) FROM report_usage').pluck().get(),
     ).toBe(0);
+  });
+});
+
+describe('report model (ADR-0059 §5)', () => {
+  const ready = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    return t.read(id);
+  };
+  const withReportModel = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const active = t.ai.current()!;
+    await t.ai.apply(
+      { ...active.settings, reportModel: 'report-1' },
+      active.model,
+    );
+    return active.model;
+  };
+
+  it('writes with the photo model without a report model', async () => {
+    const t = await setup();
+    const report = await ready(t);
+    expect((review.fn.mock.calls[0][0] as AiCall).model).toBe(
+      t.ai.current()!.model,
+    );
+    expect(report.model).toBe('vision-1');
+  });
+
+  it('writes with the report model; photos stay on the photo model', async () => {
+    const t = await setup();
+    const primary = await withReportModel(t);
+    const report = await ready(t);
+    const used = (review.fn.mock.calls[0][0] as AiCall).model;
+    expect(used).not.toBe(primary);
+    expect(used.modelId).toBe('report-1');
+    expect(report.model).toBe('report-1');
+    const user = t.db
+      .prepare("SELECT id, role FROM users WHERE role = 'admin'")
+      .get() as { id: number; role: 'admin' };
+    expect(await t.ai.forUser(user)!.build()).toBe(primary);
+  });
+
+  it('a failing report model goes to the fallback, which is written; the photo model is not paused', async () => {
+    const t = await setup();
+    const primary = await withReportModel(t);
+    const spare = mockModel();
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'spare-1',
+        apiKey: undefined,
+        baseUrl: undefined,
+        source: 'env',
+      },
+      spare,
+    );
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    review.fn.mockImplementation((call: AiCall) =>
+      callModel(
+        call,
+        {
+          op: 'period_review',
+          promptVersion: 1,
+          timeoutMs: 1000,
+          logExtra: () => '',
+        },
+        async (_, model) => {
+          if (model === call.model) throw apiError(503);
+          return TEXT;
+        },
+      ),
+    );
+    const report = await ready(t);
+    expect(report).toMatchObject({ status: 'ready', model: 'spare-1' });
+    expect(primaryPause(primary)).toBeNull();
+    vi.restoreAllMocks();
   });
 });

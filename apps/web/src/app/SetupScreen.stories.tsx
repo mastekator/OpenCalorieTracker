@@ -32,6 +32,7 @@ const ai = (over: Partial<AdminAiStatus>): AdminAiStatus => ({
   source: 'env',
   keyLast4: null,
   keyUnreadable: false,
+  reportModel: null,
   savedInactive: false,
   rev: null,
   allowUserKeys: true,

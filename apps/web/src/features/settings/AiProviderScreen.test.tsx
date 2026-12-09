@@ -44,6 +44,7 @@ const gemini: AdminAiStatus = {
   source: 'env',
   keyLast4: null,
   keyUnreadable: false,
+  reportModel: null,
   savedInactive: false,
   rev: null,
   allowUserKeys: true,
@@ -680,6 +681,7 @@ describe('AiProviderScreen: settings form', () => {
         keySet: false,
         keyLast4: null,
         keyUnreadable: true,
+        reportModel: null,
         state: 'not_configured',
       },
     ]);

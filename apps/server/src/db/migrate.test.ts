@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(62);
+    expect(db.pragma('user_version', { simple: true })).toBe(63);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -112,7 +112,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(62);
+    expect(db.pragma('user_version', { simple: true })).toBe(63);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -122,7 +122,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
+      'ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
     );
     db.pragma('user_version = 57');
     migrate(db);
@@ -375,7 +375,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(62);
+    expect(db.pragma('user_version', { simple: true })).toBe(63);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -555,7 +555,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
+      'ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
     );
     db.pragma('user_version = 61');
     db.prepare(

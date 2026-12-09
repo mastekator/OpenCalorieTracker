@@ -21,6 +21,7 @@ const status: AdminAiStatus = {
   source: 'admin',
   keyLast4: 'a3F9',
   keyUnreadable: false,
+  reportModel: null,
   savedInactive: false,
   rev: 1,
   state: 'ok',

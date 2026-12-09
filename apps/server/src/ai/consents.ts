@@ -37,6 +37,8 @@ export async function userAi(
   c: Context<AuthEnv & { Variables: { user: User } }, any, any>,
   db: Database,
   ai: AiRuntime,
+  /** The model for period reports (ADR-0059 §5) instead of the photo model. */
+  { report = false } = {},
 ) {
   const user = c.var.user;
   const resolved = ai.forUser(user);
@@ -51,7 +53,7 @@ export async function userAi(
       aiSource: resolved.source,
     } satisfies AiConsentRequired);
   }
-  const model = await resolved.build();
+  const model = await (report ? resolved.buildReport() : resolved.build());
   const spare = fallbackFor(db, user, resolved, ai);
   const fallback = spare?.model;
   const call: AiCall = {
@@ -65,10 +67,14 @@ export async function userAi(
   /** The model that answered `call`, after callModel succeeded (ADR-0052 §5). */
   const answeredBy = (): AnsweredBy => {
     const primary = call.answered !== fallback || !spare;
-    const { provider, model: name } = (primary ? resolved : spare).settings;
-    return {
+    const {
       provider,
       model: name,
+      reportModel,
+    } = (primary ? resolved : spare).settings;
+    return {
+      provider,
+      model: (primary && report && reportModel) || name,
       source: primary
         ? resolved.source
         : resolved.source === 'server'

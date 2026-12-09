@@ -23,6 +23,11 @@ export interface ResolvedAi {
   local: boolean;
   /** The model itself; an own key's is built anew on every call (ADR-0031 §2). */
   build(): Promise<AiModel>;
+  /**
+   * The model for period reports (ADR-0059 §5): build() without a report model, otherwise a model
+   * object of its own, so its failure never pauses the photo model (the pause compares by reference).
+   */
+  buildReport(): Promise<AiModel>;
 }
 
 /**
@@ -94,6 +99,14 @@ export function createAiRuntime(
       providerKey: providerKey(settings),
       local: isLocalAi(settings),
       build: async () => model,
+      buildReport: async () =>
+        settings.reportModel
+          ? (await createModel(
+              { ...settings, model: settings.reportModel },
+              undefined,
+              chatgpt,
+            ))!
+          : model,
     };
   };
   return {
@@ -120,6 +133,11 @@ export function createAiRuntime(
             const model = await ownModel(user, own);
             markOwnModel(model, user.id);
             return model;
+          },
+          async buildReport() {
+            if (!own.reportModel) return this.build();
+            // Not marked as the user's model: its result must not become the key's status.
+            return ownModel(user, { ...own, model: own.reportModel });
           },
         };
       return serverFor(user);

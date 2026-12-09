@@ -114,6 +114,17 @@ export function throttle() {
   };
 }
 
+/** 400 invalid_model when the provider lists its models and `id` is not one of them; no list, no check (ADR-0059 §5). */
+export async function assertListed(
+  id: string | null,
+  args: Parameters<typeof listModels>[0],
+) {
+  if (!id) return;
+  const models = await listModels(args).catch(() => []);
+  if (models.length && !models.some((m) => m.id === id))
+    throw new ApiError(400, 'invalid_model');
+}
+
 /**
  * The provider's model list (ADR-0018 §4); a failure is 502 ai_models_failed with { state, details }.
  * For chatgpt a failure is an empty list: the model id is typed by hand then.

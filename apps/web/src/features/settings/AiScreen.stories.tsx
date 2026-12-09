@@ -25,6 +25,7 @@ const SAVED: OwnAi = {
   baseUrl: null,
   keyLast4: 'k7Qz',
   keyUnreadable: false,
+  reportModel: null,
   serverFallback: true,
   state: 'ok',
   checkedAt: Date.now() - 5 * 60_000,

@@ -50,6 +50,7 @@ describe('GET /api/admin/ai', () => {
       savedInactive: false,
       rev: null,
       refineLimit: null,
+      reportModel: null,
       allowUserKeys: true,
       userKeysLocked: false,
       userKeyCount: 0,
