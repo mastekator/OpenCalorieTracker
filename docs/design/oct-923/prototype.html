@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-923 · AI explanation in the weekly check-in</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-895. Screen parts use tokens only (../oct-13/tokens.css).
+   The first part is the OCT-590 prototype base (stand-ins, BurnCard, OfferCard, sheet); OCT-895 parts follow. */
+:root {
+  --color-weight: #6B4FA0;
+  --weight-point-r: 3px; --weight-point-opacity: 0.45; --weight-trend-width: 2.5px;
+  --burn-bar-height: 8px;    /* OCT-590: the two comparison bars «expenditure / target» */
+  --burn-check-size: 20px;   /* OCT-590: the mark of a «not enough data» condition */
+}
+:root[data-theme="dark"] { --color-weight: #C2A8EE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-weight: #C2A8EE; } }
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 80ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 90ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1040px; height: 700px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 640px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1);
+  font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; }
+.desk__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+
+.large { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.date { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); backdrop-filter: blur(var(--tabbar-blur)); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+.tabbar .cam { justify-self: center; width: var(--camera-button-size); height: var(--camera-button-size); border-radius: var(--radius-full); background: var(--color-accent);
+  color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-camera); }
+.tabbar .cam svg { width: 26px; height: 26px; }
+
+/* ---- shared controls ---- */
+.ibtn, .btn { font-family: var(--font-sans); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--burn { background: var(--color-accent-soft); color: var(--color-accent); }
+
+/* ---- stand-ins of existing parts (RemainingCard, WeightCard, list) ---- */
+.remain__k { margin: 0; font: 700 var(--text-display-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.remain__k small { font-size: var(--text-body-size); font-weight: 500; color: var(--color-text-secondary); }
+.bar { height: var(--progress-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.capture { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wbig { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.wbig b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg span { display: grid; place-items: center; min-height: 32px; border-radius: var(--radius-sm); font-size: var(--text-footnote-size); font-weight: 500; }
+.seg .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.chart { height: var(--chart-height); }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* ---- NEW: «Actual expenditure» block (BurnCard) ---- */
+.burn { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.burn__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; }
+.burn__t { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.burn__how { white-space: nowrap; min-height: var(--tap-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: 500 var(--text-subhead-size) var(--font-sans);
+  display: inline-flex; align-items: center; gap: var(--space-1); }
+.burn__how svg { width: 16px; height: 16px; }
+.burn__v { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.burn__v b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); margin-right: var(--space-1); }
+.cmp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.cmp__l { color: var(--color-text-secondary); }
+.cmp__b { height: var(--burn-bar-height); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.cmp__b i { display: block; height: 100%; border-radius: inherit; background: var(--color-weight); }
+.cmp__b--t i { background: var(--color-accent); }
+.cmp__n { text-align: right; font-weight: 600; }
+.burn__vs { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.burn__foot { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-separator); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.burn__off { display: flex; align-items: center; gap: var(--space-2); }
+.burn__off svg { width: 16px; height: 16px; flex: none; }
+
+/* conditions of «not enough data» */
+.conds { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+.cond { display: grid; grid-template-columns: var(--burn-check-size) 1fr; gap: var(--space-3); align-items: start; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.cond__m { width: var(--burn-check-size); height: var(--burn-check-size); margin-top: 1px; border-radius: var(--radius-full); box-sizing: border-box; border: 2px solid var(--color-border-strong); display: grid; place-items: center; }
+.cond--ok .cond__m { border: 0; background: var(--color-accent); color: var(--color-on-accent); }
+.cond__m svg { width: 12px; height: 12px; }
+.cond__s { display: block; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.cond--ok > span:last-child { color: var(--color-text-secondary); }
+
+/* ---- NEW: target offer (OfferCard) — on Today and inside BurnCard ---- */
+.offer { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.offer__k { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.offer__old { font-size: var(--text-headline-size); color: var(--color-text-secondary); text-decoration: line-through; text-decoration-thickness: 1px; }
+.offer__arr { color: var(--color-text-secondary); }
+.offer__new { font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.offer__u { font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.offer__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0; }
+.offer__cap { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--color-accent); }
+.offer__p { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.offer__note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.offer__note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.offer__acts { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-left: calc(-1 * var(--space-2)); }
+.offer__acts .btn--primary { margin-left: var(--space-2); }
+.offer__acts .push { margin-left: auto; }
+.offer__dis { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+.burn .offer { margin: 0 calc(-1 * var(--space-1)); }
+
+/* ---- «How it works» sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.under { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) 0; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); max-height: 94%; box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.calc { margin: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); list-style: none; }
+.calc li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.calc li + li { border-top: 1px solid var(--color-separator); }
+.calc b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calc small { grid-column: 1 / -1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.calc .sum { font-weight: 600; }
+.calc .sum b { font-size: var(--text-headline-size); }
+.sheet .note, .dialog .note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- toast ---- */
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--tabbar-height) + var(--space-3)); display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-toast);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.toast > span { flex: 1; }
+.toast > svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+
+/* ---- profile ---- */
+.sec-t { margin: var(--space-2) 0 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.norm__k { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-subhead-size); color: var(--color-text-secondary); }
+.norm__k b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.norm__m { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.override { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--color-separator);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.override .btn { margin-right: calc(-1 * var(--space-2)); }
+.src { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.field { display: grid; gap: var(--space-1); }
+.field__l { font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.input { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height-lg); padding: 0 var(--space-4); box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.input--changed { border-color: var(--color-accent); }
+.seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg3 span { display: grid; place-items: center; min-height: calc(var(--tap-min) - 4px); border-radius: var(--radius-sm); font-size: var(--text-subhead-size); font-weight: 500; }
+.seg3 .on { background: var(--color-surface); box-shadow: var(--shadow-toast); font-weight: 600; }
+.ask { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft);
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ask__acts { display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ask__acts .btn--primary { margin-left: var(--space-2); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+
+/* ================= OCT-895: weekly check-in. No new tokens. ================= */
+.piece { width: 343px; display: grid; gap: var(--space-4); }
+.piece + figcaption { width: 343px; }
+
+/* ---- CheckinCard on Today (replaces OfferCard) ---- */
+.ci { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.ci__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
+.ci__x { display: grid; place-items: center; width: var(--tap-min); height: var(--tap-min); border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; }
+.ci__x svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.ci__t { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.ci__t svg { flex: none; width: var(--icon-size-sm); height: var(--icon-size-sm); margin-top: 1px; color: var(--color-accent); }
+.ci > .btn { justify-self: start; margin-top: var(--space-1); }
+
+/* ---- check-in screen: pushed screen, no tab bar ---- */
+.scroll--sub { padding-top: var(--space-10); padding-bottom: var(--space-6); }
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap-min); margin: 0 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); padding: 0 var(--space-2) 0 0; border: 0; background: none;
+  color: var(--color-accent); font: var(--text-body-size) var(--font-sans); cursor: pointer; justify-self: start; align-self: flex-start; }
+.back svg { width: var(--icon-size); height: var(--icon-size); }
+.sub__off { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.sub__off svg { width: 16px; height: 16px; flex: none; }
+
+/* the four fact rows: one grouped list, each row opens «How it works» */
+.wk { border-radius: var(--radius-lg); background: var(--color-surface); }
+.wk__row { display: flex; align-items: center; }
+.wk__row + .wk__row { border-top: 1px solid var(--color-separator); }
+.wk__main { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: center; min-height: var(--tap-min); box-sizing: border-box;
+  padding: var(--space-3) var(--space-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.wk__main { cursor: pointer; }
+.wk__l { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.wk__v { grid-column: 1; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); font-variant-numeric: tabular-nums; }
+.wk__v--txt { font-weight: 400; font-size: var(--text-body-size); }
+.wk__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.wk__i { grid-column: 2; grid-row: 1 / span 3; display: grid; color: var(--color-text-secondary); }
+.wk__i svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.wk__act { flex: none; margin-right: var(--space-2); }
+
+/* conclusion = the existing OfferCard shell */
+.offer__acts--col { flex-direction: column; align-items: stretch; margin-left: 0; }
+.offer__acts--col .btn--primary { margin-left: 0; }
+.offer .conds { margin-top: var(--space-1); }
+.row--link { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--color-text); cursor: pointer; }
+.row--link svg, .burn__link svg { width: 16px; height: 16px; flex: none; color: var(--color-text-secondary); }
+.dis { margin: 0; text-align: center; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+
+/* link in BurnCard on Weight */
+.burn__link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); margin-bottom: calc(-1 * var(--space-3)); padding: 0; border: 0;
+  border-top: 1px solid var(--color-separator); background: none; font: 500 var(--text-subhead-size) var(--font-sans); color: var(--color-accent); text-align: left; cursor: pointer; }
+.burn__link span:last-child { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 400; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+.desk--ci .desk__main { grid-template-columns: minmax(0, 1fr); }
+.desk--ci .desk__cols > div { display: grid; gap: var(--space-4); }
+.desk .toast { left: auto; right: var(--desktop-gutter); bottom: var(--space-6); width: 360px; }
+
+/* ================= OCT-923: AI explanation under the conclusion. No new tokens. ================= */
+.ain { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.ain__cap { margin: 0; display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--color-accent); }
+.ain__cap svg { width: 14px; height: 14px; flex: none; }
+.ain__txt { display: grid; gap: var(--space-2); animation: ain-in 200ms ease-out; }
+.ain__p { margin: 0; font-size: var(--text-body-size); line-height: var(--text-body-lh); }
+.ain__meta { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.ain__line { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.ain__line svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.ain__ask { justify-self: start; }
+.ain__ask svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.ain__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
+  padding-top: var(--space-1); border-top: 1px solid var(--color-separator); }
+.ain__bar .ain__line { padding: var(--space-2) 0; }
+.ain__wait { display: grid; gap: var(--space-2); }
+.sk { height: 14px; border-radius: var(--radius-full); background: var(--color-surface-2); animation: sk-pulse 1.2s ease-in-out infinite alternate; }
+.sk:nth-child(2) { width: 92%; } .sk:nth-child(3) { width: 96%; } .sk:nth-child(4) { width: 58%; }
+.ain__err { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+@keyframes sk-pulse { from { opacity: 1; } to { opacity: .45; } }
+@keyframes ain-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sk, .ain__txt { animation: none; } }
+.fold { position: absolute; left: 0; right: 0; top: 812px; border-top: 1px dashed var(--color-border-strong); pointer-events: none; }
+.fold span { position: absolute; right: var(--space-3); top: -10px; padding: 0 var(--space-1); background: var(--color-bg); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.set-g { margin: var(--space-2) 0 calc(-1 * var(--space-2)) var(--space-4); font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.desk--ci .desk__cols > div:last-child { align-content: start; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const n = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 }).replace(/\s/g, NB);
+const n1 = v => v.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kc = v => `${n(v)}${NB}${L('ккал', 'kcal')}`;
+const KG = () => L('кг', 'kg');
+const pl = (v, one, few, many) => { const a = v % 10, b = v % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const days = v => lang === 'en' ? `${v} day${v === 1 ? '' : 's'}` : `${v}${NB}${pl(v, 'день', 'дня', 'дней')}`;
+const times = v => lang === 'en' ? `${v} more time${v === 1 ? '' : 's'}` : `ещё ${v}${NB}${pl(v, 'раз', 'раза', 'раз')}`;
+// Today is Sun Nov 22, 2026; the window is the 21 days before it.
+const D = { win: L('1–21 нояб.', 'Nov 1–21'), today: L('22 нояб.', 'Nov 22'), applied: L('22 нояб.', 'Nov 22'), calc: L('21 нояб.', 'Nov 21'), ready: L('27 нояб.', 'Nov 27'), weigh: L('2 дек.', 'Dec 2') };
+
+const sv = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: sv('<path d="M20 6 9 17l-5-5"/>'), x: sv('<path d="M18 6 6 18M6 6l12 12"/>'), plus: sv('<path d="M5 12h14M12 5v14"/>'),
+  info: sv('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  alert: sv('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>'),
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), undo: sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  wifiOff: sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+  camera: sv('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+  image: sv('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>'),
+  pencil: sv('<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>'),
+  stairs: sv('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  floor: sv('<path d="M12 3v14M5 10l7 7 7-7M4 21h16"/>'),
+};
+
+// ---- stand-ins of existing parts ----
+const tabbar = on => `<nav class="tabbar" aria-hidden="true"><span${on === 'today' ? ' class="on"' : ''}>${L('Сегодня', 'Today')}</span><span>${L('Неделя', 'Week')}</span><span class="cam">${I.camera}</span><span${on === 'weight' ? ' class="on"' : ''}>${L('Вес', 'Weight')}</span><span${on === 'profile' ? ' class="on"' : ''}>${L('Профиль', 'Profile')}</span></nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const remain = (norm = 1800, eaten = 640) => `<div class="card"><p class="muted">${L('Осталось на сегодня', 'Left for today')}</p>
+  <p class="remain__k">${n(norm - eaten)} <small>${L('из', 'of')} ${kc(norm)}</small></p><div class="bar"><i style="width:${Math.round(eaten / norm * 100)}%"></i></div>
+  <p class="muted num">${L('Съедено', 'Eaten')} ${kc(eaten)} · ${L('Б', 'P')} 38 · ${L('Ж', 'F')} 22 · ${L('У', 'C')} 71</p></div>`;
+const capture = () => `<div class="capture"><button class="btn btn--tonal">${I.image}${L('Из галереи', 'Gallery')}</button><button class="btn btn--tonal">${I.pencil}${L('Вручную', 'Manual')}</button></div>`;
+const meals = () => `<div class="list"><div class="row"><span>${L('Завтрак', 'Breakfast')}</span><span class="num muted">${kc(390)}</span></div><div class="row"><span>${L('Перекус', 'Snack')}</span><span class="num muted">${kc(250)}</span></div></div>`;
+const todayTop = () => `<p class="date">${L('Воскресенье, 22 ноября', 'Sunday, November 22')}</p>`;
+
+// Weight chart stand-in: 21 days of points and an EMA trend (83.1 → 82.5).
+function chart() {
+  const pts = [83.4, 83.0, 83.3, 82.9, 83.1, 82.7, 83.0, 82.6, 82.8, 82.4, 82.7, 82.5, 82.3];
+  const w = 340, h = 150, x = i => 8 + i * (w - 48) / (pts.length - 1), y = v => 10 + (83.6 - v) / 1.4 * (h - 30);
+  let t = 83.1; const tr = pts.map(p => (t = t + 0.18 * (p - t)));
+  const line = tr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const dots = pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="var(--color-weight)" opacity="0.45"/>`).join('');
+  const ax = [83.5, 83, 82.5].map(v => `<text x="${w - 2}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--color-text-secondary)">${n1(v)}</text><line x1="0" x2="${w - 38}" y1="${y(v)}" y2="${y(v)}" stroke="var(--color-separator)"/>`).join('');
+  return `<div class="chart" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}">${ax}${dots}<path d="${line}" fill="none" stroke="var(--color-weight)" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
+}
+const weightCard = () => `<section class="card"><p class="wbig"><b>${n1(82.3)}</b>${KG()} · ${L('сегодня', 'today')}</p>
+  <div class="seg"><span class="on">${L('Месяц', 'Month')}</span><span>${L('3 мес', '3 mo')}</span><span>${L('Год', 'Year')}</span><span>${L('Всё', 'All')}</span></div>
+  ${chart()}<p class="muted">${L('Тренд за месяц', 'Trend this month')}: −${n1(0.7)}${NB}${KG()}</p></section>`;
+const addBtn = () => `<button class="btn btn--tonal btn--wide">${I.plus}${L('Добавить взвешивание', 'Add weigh-in')}</button>`;
+const wlist = () => `<div class="list"><div class="row"><span>${L('22 нояб.', 'Nov 22')}</span><span class="num">${n1(82.3)}${NB}${KG()}</span></div><div class="row"><span>${L('20 нояб.', 'Nov 20')}</span><span class="num">${n1(82.5)}${NB}${KG()}</span></div></div>`;
+
+// ---- NEW parts ----
+const DIS = () => L('Не медицинский совет. Нормы ориентировочные.', 'Not medical advice. Targets are approximate.');
+const howBtn = () => `<button class="burn__how">${L('Как считается', 'How it works')}${I.chev}</button>`;
+// The comparison bars; scale = the larger of the two numbers.
+const cmp = (burn, target) => { const m = Math.max(burn, target);
+  return `<div class="cmp" aria-hidden="true"><span class="cmp__l">${L('Расход', 'Burned')}</span><span class="cmp__b"><i style="width:${burn / m * 100}%"></i></span><span class="cmp__n">${n(burn)}</span>
+  <span class="cmp__l">${L('Норма', 'Target')}</span><span class="cmp__b cmp__b--t"><i style="width:${target / m * 100}%"></i></span><span class="cmp__n">${n(target)}</span></div>`; };
+const vs = (burn, target) => { const d = burn - target;
+  if (Math.abs(d) < 50) return L('Совпадает с вашей нормой', 'Matches your target');
+  return d > 0 ? L(`На ${kc(d)} выше вашей нормы`, `${kc(d)} above your target`) : L(`На ${kc(-d)} ниже вашей нормы`, `${kc(-d)} below your target`); };
+
+function offer(o) {
+  const { old, nw, burn, note = '', inBlock = false, desk = false } = o;
+  return `<section class="offer" aria-label="${L('Предложение поправить норму', 'Suggested target change')}">
+  ${inBlock ? '' : `<div class="offer__h"><p class="offer__cap">${L('Новая норма', 'New target')}</p>${howBtn()}</div>`}
+  <p class="offer__k" aria-label="${L(`Новая норма ${n(nw)} вместо ${n(old)} ккал`, `New target ${n(nw)} instead of ${n(old)} kcal`)}"><span class="offer__old num">${n(old)}</span><span class="offer__arr">→</span><span class="offer__new num">${n(nw)}</span><span class="offer__u">${L('ккал в день', 'kcal a day')}</span></p>
+  <p class="offer__p">${L(`По вашему весу и записям еды за 3 недели вы тратите ≈${NB}${kc(burn)} в день.`, `From your weight and food log over 3 weeks, you burn ≈${NB}${kc(burn)} a day.`)}</p>
+  ${note}
+  <div class="offer__acts"><button class="btn btn--primary btn--sm">${L('Применить', 'Apply')}</button><button class="btn btn--plain btn--sm">${L('Не сейчас', 'Not now')}</button></div>
+  ${inBlock ? '' : `<p class="offer__dis">${DIS()}</p>`}</section>`;
+}
+const stepNote = () => `<p class="offer__note">${I.stairs}<span>${L('За раз норма меняется не больше чем на 250 ккал. Через неделю предложим следующий шаг по свежим данным.', 'The target changes by 250 kcal at most at a time. In a week we’ll suggest the next step from fresh data.')}</span></p>`;
+const floorNote = () => `<p class="offer__note">${I.floor}<span>${L('Это нижняя граница приложения: ниже 1 200 ккал норму не предлагаем.', 'This is the app’s lower limit: we never suggest less than 1,200 kcal.')}</span></p>`;
+
+function burn(o = {}) {
+  const { b = 2220, t = 1800, state = 'ok', off = false, offerHtml = '', noNorm = false } = o;
+  let body;
+  if (state === 'few') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds">${[
+      [false, L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), L('2 из 4 взвешиваний за 3 недели', '2 of 4 weigh-ins in 3 weeks')],
+      [false, L('Ещё 5 дней с записями еды', '5 more days with food entries'), L('12 из 17 дней записаны', '12 of 17 days logged')],
+      [false, L(`Расчёт появится ${D.ready}`, `Estimate available on ${D.ready}`), L('Нужно 2 недели с первого взвешивания', 'Needs 2 weeks since your first weigh-in')],
+    ].map(([ok, tt, s]) => `<li class="cond${ok ? ' cond--ok' : ''}"><span class="cond__m">${ok ? I.check : ''}</span><span>${tt}<span class="cond__s">${s}</span></span></li>`).join('')}</ul>`;
+  else if (state === 'few2') body = `<p class="burn__vs"><b>${L('Пока мало данных', 'Not enough data yet')}</b><br><span class="muted">${L('Расход считается по весу и записям еды за 3 недели. Осталось:', 'The estimate uses your weight and food log for 3 weeks. Still needed:')}</span></p>
+    <ul class="conds"><li class="cond cond--ok"><span class="cond__m">${I.check}</span><span>${L('Записи еды — 19 из 21 дня', 'Food entries — 19 of 21 days')}</span></li>
+    <li class="cond"><span class="cond__m"></span><span>${L(`Взвесьтесь ещё раз — не раньше ${D.weigh}`, `Weigh in once more — on ${D.weigh} or later`)}<span class="cond__s">${L('Первое и последнее взвешивание — хотя бы через 10 дней', 'First and last weigh-ins at least 10 days apart')}</span></span></li></ul>`;
+  else if (state === 'odd') body = `<p class="offer__note" style="font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);color:var(--color-text)"><span style="color:var(--color-warning)">${I.alert}</span><span>${L('Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'The data looks unusual — check your entries and weigh-ins for the last 3 weeks.')}<span class="cond__s">${L('Расход вышел меньше 1 000 ккал — так почти не бывает. Чаще всего часть еды не записана или взвешивание с опечаткой.', 'The estimate came out under 1,000 kcal, which is very unlikely. Usually some food wasn’t logged or a weigh-in has a typo.')}</span></span></p>`;
+  else body = `<p class="burn__v"><b>≈${NB}${n(b)}</b>${L('ккал в день · за 21 день', 'kcal a day · last 21 days')}</p>
+    ${noNorm ? '' : cmp(b, t)}
+    ${noNorm ? `<div class="row" style="border-top:1px solid var(--color-separator)"><span class="muted" style="font-size:var(--text-subhead-size)">${L('Задайте норму — сравним с расходом', 'Set a target to compare it with')}</span><button class="btn btn--plain btn--sm">${L('Задать', 'Set')}</button></div>` : `<p class="burn__vs">${vs(b, t)}</p>`}
+    ${offerHtml}`;
+  const foot = off ? `<p class="burn__foot burn__off">${I.wifiOff}<span>${L(`Без сети · посчитано ${D.calc}`, `Offline · calculated on ${D.calc}`)}</span></p>`
+    : `<p class="burn__foot">${state === 'ok' ? `${D.win} · ` : ''}${DIS()}</p>`;
+  return `<section class="burn" aria-label="${L('Фактический расход', 'Actual expenditure')}"><div class="burn__h"><h2 class="burn__t">${L('Фактический расход', 'Actual expenditure')}</h2>${state === 'odd' || state.startsWith('few') ? '' : howBtn()}</div>${body}${foot}</section>`;
+}
+
+// «How it works» body; `goal` adds the goal step when there is an offer.
+function how(o = {}) {
+  const { goal = true } = o;
+  return `<ol class="calc">
+  <li><span>${L('В среднем вы ели', 'You ate on average')}</span><b>${kc(2000)}</b><small>${L('20 из 21 дня с записями еды, 1–21 нояб.', '20 of 21 days with food entries, Nov 1–21')}</small></li>
+  <li><span>${L('Тренд веса', 'Weight trend')}</span><b>−${n1(0.6)}${NB}${KG()}</b><small>${L(`за 21 день: ${n1(83.1)} → ${n1(82.5)} ${KG()}`, `over 21 days: ${n1(83.1)} → ${n1(82.5)} ${KG()}`)}</small></li>
+  <li><span>${L('≈ дефицит в день', '≈ daily deficit')}</span><b>${kc(220)}</b><small>${L(`${n1(0.6)} кг × 7${NB}700 ккал ÷ 21 день`, `${n1(0.6)} kg × 7,700 kcal ÷ 21 days`)}</small></li>
+  <li class="sum"><span>${L('Расход', 'Expenditure')}</span><b>≈${NB}${kc(2220)}</b><small>${L('2 000 + 220 — столько вы тратите в день', '2,000 + 220 — what you burn a day')}</small></li>
+  ${goal ? `<li><span>${L('Цель: похудеть 0,25 кг в неделю', 'Goal: lose 0.25 kg a week')}</span><b>−${kc(270)}</b><small>${L('так же, как в расчёте нормы по формуле', 'the same rule as the formula target')}</small></li>
+  <li class="sum"><span>${L('Предлагаемая норма', 'Suggested target')}</span><b>${kc(1950)}</b><small>${L('вместо 1 800 · округлили до 10', 'instead of 1,800 · rounded to 10')}</small></li>` : ''}
+  </ol>
+  <p class="note">${I.info}<span>${L('Считается по тому, что записано: если часть еды не попала в дневник, расход выйдет ниже настоящего.', 'Based on what you logged: if some food wasn’t logged, the estimate will be lower than your real expenditure.')}</span></p>
+  <p class="note">${I.info}<span>${L('Берём 21 день до вчера — сегодня ещё не закончился. Дни без записей в среднее не входят. Норма меняется, только когда вы нажмёте «Применить».', 'We take the 21 days up to yesterday — today isn’t over yet. Days without entries are left out of the average. Your target changes only when you tap Apply.')}</span></p>
+  <p class="note">${I.info}<span>${DIS()}</span></p>`;
+}
+const sheet = (body, under) => `<div class="under" aria-hidden="true">${under}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-how"><span class="sheet__grab"></span>
+  <div class="sheet__h"><h2 class="sheet__t" id="h-how">${L('Как считается', 'How it works')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+
+const weightScreen = (b, o = {}) => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${o.noChart ? '' : weightCard()}${addBtn()}${b}${wlist()}</div>${tabbar('weight')}`;
+const weightScreenB = b => `<div class="scroll"><h1 class="large">${L('Вес', 'Weight')}</h1>${b}${wlist()}</div>${tabbar('weight')}`;
+const todayScreen = (card, o = {}) => `<div class="scroll">${todayTop()}${remain(o.norm || 1800)}${card}${capture()}${meals()}</div>${tabbar('today')}${o.toast || ''}`;
+const toast = (t, act) => `<div class="toast" role="status">${I.check}<span>${t}</span>${act ? `<button class="btn btn--plain btn--sm">${act}</button>` : ''}</div>`;
+
+// Profile: the norm card with the new source.
+function profile(o = {}) {
+  const { ask = false, sw = true } = o;
+  return `<div class="scroll"><h1 class="large">${L('Профиль', 'Profile')}</h1>
+  <section class="card"><p class="muted">${L('Норма на день', 'Daily target')}</p>
+    <p class="norm__k"><b>${n(1950)}</b>${L('ккал в день', 'kcal a day')} <span class="badge badge--burn">${L('по расходу', 'from expenditure')}</span></p>
+    <p class="norm__m">${L('Б', 'P')} 132${NB}${L('г', 'g')} · ${L('Ж', 'F')} 65${NB}${L('г', 'g')} · ${L('У', 'C')} 208${NB}${L('г', 'g')}</p>
+    <p class="src">${L(`По фактическому расходу, ${D.applied}`, `Based on actual expenditure, ${D.applied}`)}</p>
+    <div class="override"><span class="num">${L('По формуле: 1 800 ккал', 'By the formula: 1,800 kcal')}</span><button class="btn btn--plain btn--sm">${I.undo}${L('Сбросить к расчёту', 'Reset to calculation')}</button></div>
+  </section>
+  ${sw ? `<div class="sw"><span class="sw__t">${L('Предлагать поправку нормы по весу', 'Suggest target adjustments from weight')}</span><span class="switch" role="switch" aria-checked="true"></span>
+    <span class="sw__s">${L('Раз в неделю на «Сегодня», если расход по весу заметно отличается от нормы. Норма меняется, только когда нажмёте «Применить».', 'Once a week on Today, when your expenditure from weight differs noticeably from your target. The target changes only when you tap Apply.')}</span></div>` : ''}
+  <h2 class="sec-t">${L('Цель', 'Goal')}</h2>
+  <div class="seg3" role="radiogroup"><span${ask ? '' : ' class="on"'}>${L('Похудеть', 'Lose')}</span><span>${L('Держать', 'Maintain')}</span><span${ask ? ' class="on"' : ''}>${L('Набрать', 'Gain')}</span></div>
+  <label class="field"><span class="field__l">${L('Темп', 'Pace')}</span><span class="input${ask ? ' input--changed' : ''}"><span>${ask ? L('+0,25 кг в неделю', '+0.25 kg a week') : L('−0,25 кг в неделю', '−0.25 kg a week')}</span><span class="muted">›</span></span></label>
+  ${ask ? `<div class="ask" role="group" aria-label="${L('Норма и новая цель', 'Target and new goal')}"><span>${L('Норма сейчас по фактическому расходу. Пересчитать под новую цель?', 'Your target is based on actual expenditure. Recalculate for the new goal?')}</span>
+    <span class="muted">${L('Будет 2 490 ккал: расход 2 220 + 270 на набор.', 'It will be 2,490 kcal: 2,220 burned + 270 for gaining.')}</span>
+    <div class="ask__acts"><button class="btn btn--primary btn--sm">${L('Пересчитать', 'Recalculate')}</button><button class="btn btn--plain btn--sm">${L('Оставить', 'Keep')}</button></div></div>` : ''}
+  </div>${tabbar('profile')}`;
+}
+// ================= OCT-895: weekly check-in =================
+// Today is Mon Nov 23, 2026. The week is Mon–Sun Nov 16–22; the 21-day window is Nov 2–22.
+// Example: ate 1,920 kcal a day over 6 days; trend 82.8 → 82.5 kg in the week, 83.1 → 82.5 in the window
+// → pace −0.2 kg a week (plan −0.25, «on plan»); expenditure ≈ 2,220; target 1,800 → suggested 1,950.
+Object.assign(I, {
+  chevL: sv('<path d="m15 18-6-6 6-6"/>'),
+  flag: sv('<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.07-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.53"/>'),
+  sliders: sv('<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>'),
+  clock: sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+});
+Object.assign(D, { win: L('2–22 нояб.', 'Nov 2–22'), calc: L('22 нояб.', 'Nov 22'), applied: L('23 нояб.', 'Nov 23'), ready: L('30 нояб.', 'Nov 30') });
+const W = { week: L('16–22 нояб.', 'Nov 16–22'), weekLong: L('16–22 ноября', 'November 16–22'), next: L('30 ноября', 'November 30'), appl: L('23 ноября', 'November 23') };
+const TITLE = () => L('Итог недели', 'Weekly check-in');
+const perW = () => L('в неделю', 'a week');
+const kgs = v => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}${NB}${KG()}`;
+const P = t => `<p class="offer__p">${t}</p>`;
+const piece = (html, cap) => `<figure><div class="piece">${html}</div><figcaption>${cap}</figcaption></figure>`;
+const how21 = o => how(o).replace(/1–21 нояб\./g, '2–22 нояб.').replace(/Nov 1–21/g, 'Nov 2–22');
+
+// ---- CheckinCard on Today ----
+const CI = () => ({
+  ok: [I.check, L('Норма подходит', 'Your target fits')],
+  offer: [I.sliders, L('Есть предложение по норме', 'A target suggestion is ready')],
+  goal: [I.flag, L('Цель достигнута', 'Goal reached')],
+  few: [I.clock, L('Мало данных для вывода', 'Not enough data for a conclusion')],
+});
+const ciCard = k => { const [ic, t] = CI()[k];
+  return `<section class="ci" aria-label="${TITLE()}"><div class="ci__h"><p class="offer__cap">${TITLE()} · ${W.week}</p><button class="ci__x" aria-label="${L('Скрыть итог недели', 'Dismiss weekly check-in')}">${I.x}</button></div>
+  <p class="ci__t">${ic}<span>${t}</span></p><button class="btn btn--primary btn--sm">${L('Открыть', 'Open')}</button></section>`; };
+const today = (card, o = {}) => `<div class="scroll"><p class="date">${L('Понедельник, 23 ноября', 'Monday, November 23')}</p>${remain(o.norm || 1800, 390)}${card}${capture()}${meals()}</div>${tabbar('today')}${o.toast || ''}`;
+
+// ---- fact rows ----
+// A row is a button that opens «How it works»; `plain` rows (no number yet) are not buttons; `act` is a separate button.
+const wrow = (label, v, s, o = {}) => { const tag = o.plain ? 'div' : 'button';
+  return `<div class="wk__row"><${tag} class="wk__main"${o.plain ? '' : ` aria-label="${label}: ${v.replace(/<[^>]+>/g, ' ')}. ${s}. ${L('Как считается', 'How it works')}"`}><span class="wk__l">${label}</span>
+  <span class="wk__v${o.txt ? ' wk__v--txt' : ''}">${v}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</span>${s ? `<span class="wk__s">${s}</span>` : ''}${o.plain ? '' : `<span class="wk__i" aria-hidden="true">${I.info}</span>`}</${tag}>
+  ${o.act ? `<button class="btn btn--plain btn--sm wk__act">${o.act}</button>` : ''}</div>`; };
+const diff = (d, own) => L(`на ${kc(Math.abs(d))} ${d > 0 ? 'выше' : 'ниже'} ${own ? 'вашей ' : ''}нормы`, `${kc(Math.abs(d))} ${d > 0 ? 'above' : 'below'} ${own ? 'your ' : ''}target`);
+const FEW = () => L('Пока мало данных', 'Not enough data yet');
+const R = {
+  week: (o = {}) => { const { avg = 1920, d = 6, norm = 1800 } = o;
+    if (!d) return wrow(L('Неделя', 'Week'), L('Записей еды не было', 'No food entries'), '', { plain: true, txt: true });
+    const s = [d < 4 ? L(`по ${d} дням из 7`, `based on ${d} of 7 days`) : L(`${d} ${pl(d, 'день', 'дня', 'дней')} из 7`, `${d} of 7 days`), norm ? diff(avg - norm) : ''].filter(Boolean).join(' · ');
+    return wrow(L('Неделя', 'Week'), `${kc(avg)} ${L('в день', 'a day')}`, s); },
+  weight: (o = {}) => { const { a = 82.8, b = 82.5, k = 3 } = o;
+    if (!k) return wrow(L('Вес', 'Weight'), L('Взвешиваний не было', 'No weigh-ins'), '', { plain: true, txt: true, act: L('Записать вес', 'Log weight') });
+    return wrow(L('Вес', 'Weight'), `${kgs(b - a)} ${L('за неделю', 'this week')}`, `${L('Тренд', 'Trend')} ${n1(a)} → ${n1(b)}${NB}${KG()} · ${lang === 'en' ? `${k} weigh-in${k === 1 ? '' : 's'}` : `${k}${NB}${pl(k, 'взвешивание', 'взвешивания', 'взвешиваний')}`}`); },
+  pace: (o = {}) => { const { v = -0.2, plan = -0.25, left = 2.5, st = L('По плану', 'On plan'), kind = '' } = o; const lab = L('Темп к цели', 'Pace to goal');
+    if (kind === 'few') return wrow(lab, FEW(), o.need || L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), { plain: true, txt: true });
+    if (kind === 'noGoal') return wrow(lab, `${kgs(v)} ${perW()}`, L('Цель не задана', 'No goal set'), { act: L('Задать цель', 'Set a goal') });
+    if (kind === 'keep') return wrow(lab, `${kgs(v)} ${perW()}`, L('Цель — держать вес', 'Goal: maintain weight'), { badge: L('Вес держится', 'Weight is stable') });
+    if (kind === 'reached') return wrow(lab, `${kgs(v)} ${perW()}`, L(`Целевой вес ${n(80)}${NB}кг достигнут`, `Goal weight ${n(80)}${NB}kg reached`), { badge: st });
+    const tail = left ? L(`до цели ${n1(left)}${NB}кг`, `${n1(left)}${NB}kg to goal`) : '';
+    return wrow(lab, `${kgs(v)} ${perW()}`, [L(`План ${kgs(plan)} в неделю`, `Plan ${kgs(plan)} a week`), tail].filter(Boolean).join(' · '), { badge: st }); },
+  burn: (o = {}) => { const { b = 2220, norm = 1800, kind = '' } = o; const lab = L('Фактический расход', 'Actual expenditure');
+    if (kind === 'few') return wrow(lab, FEW(), o.need || L(`Расчёт появится ${D.ready}`, `Estimate available on ${D.ready}`), { plain: true, txt: true });
+    if (kind === 'odd') return wrow(lab, L('Данные выглядят необычно', 'The data looks unusual'), L('Проверьте записи и взвешивания за 3 недели', 'Check your entries and weigh-ins for the last 3 weeks'), { plain: true, txt: true });
+    return wrow(lab, `≈${NB}${kc(b)} ${L('в день', 'a day')}`, [L('за 21 день', 'last 21 days'), norm ? diff(b - norm) : ''].filter(Boolean).join(' · ')); },
+};
+
+// ---- conclusion (the OfferCard shell: accent-soft) ----
+const vd = (ic, t, body) => `<section class="offer" aria-label="${L('Вывод', 'Conclusion')}"><p class="offer__cap">${L('Вывод', 'Conclusion')}</p><h2 class="ci__t">${ic}<span>${t}</span></h2>${body}</section>`;
+const acts = (a, b, col) => `<div class="offer__acts${col ? ' offer__acts--col' : ''}"><button class="btn btn--primary btn--sm">${a}</button><button class="btn btn--plain btn--sm">${b}</button></div>`;
+const pair = (old, nw) => `<p class="offer__k" aria-label="${L(`Норма ${n(nw)} вместо ${n(old)} ккал`, `Target ${n(nw)} instead of ${n(old)} kcal`)}"><span class="offer__old num">${n(old)}</span><span class="offer__arr">→</span><span class="offer__new num">${n(nw)}</span><span class="offer__u">${L('ккал в день', 'kcal a day')}</span></p>`;
+const V = {
+  ok: () => vd(I.check, L('Норма подходит', 'Your target fits'), P(L(`Расход ≈${NB}${kc(2220)}, норма ${kc(1950)} — это ваш плановый дефицит. Менять не нужно.`, `You burn ≈${NB}${kc(2220)} and your target is ${kc(1950)}: that’s your planned deficit. No change needed.`))),
+  offer: (o = {}) => { const { old = 1800, nw = 1950, b = 2220, note = '' } = o;
+    return vd(I.sliders, L('Предлагаем новую норму', 'Suggested new target'), pair(old, nw) + P(nw > old ? L(`Расход выше, чем считает формула: вы тратите ≈${NB}${kc(b)} в день.`, `You burn more than the formula assumes: ≈${NB}${kc(b)} a day.`) : L(`Расход ниже, чем считает формула: вы тратите ≈${NB}${kc(b)} в день.`, `You burn less than the formula assumes: ≈${NB}${kc(b)} a day.`)) + note + acts(L('Применить', 'Apply'), L('Оставить как есть', 'Keep as is'))); },
+  applied: () => vd(I.check, L(`Норма ${kc(1950)} применена`, `Target set to ${kc(1950)}`), P(L(`По фактическому расходу, ${W.appl}. Следующий итог — в понедельник, ${W.next}.`, `Based on actual expenditure, ${W.appl}. Next check-in on Monday, ${W.next}.`))),
+  kept: () => vd(I.check, L(`Норма осталась ${kc(1800)}`, `Target stays at ${kc(1800)}`), P(L(`Вернёмся к этому в следующем итоге — в понедельник, ${W.next}.`, `We’ll look again at the next check-in on Monday, ${W.next}.`))),
+  goal: (o = {}) => vd(I.flag, L('Цель достигнута', 'Goal reached'), P(L(`Тренд ${n1(80)}${NB}кг — ваш целевой вес ${n(80)}${NB}кг.`, `Trend ${n1(80)}${NB}kg: your goal weight is ${n(80)}${NB}kg.`))
+    + `<p class="offer__note">${I.info}<span>${o.formula ? L(`На удержании норма будет ${kc(2150)} в день — по формуле: данных для расхода пока мало.`, `On maintenance your target will be ${kc(2150)} a day, by the formula: not enough data for expenditure yet.`) : L(`На удержании норма будет ${kc(2220)} в день — ваш фактический расход.`, `On maintenance your target will be ${kc(2220)} a day: your actual expenditure.`)}</span></p>`
+    + acts(L('Перейти на удержание', 'Switch to maintenance'), L('Продолжить как есть', 'Continue as is'), true)),
+  maint: () => vd(I.check, L('Вы на удержании', 'You’re on maintenance'), P(L(`Цель — держать вес, норма ${kc(2220)} в день. Изменить можно в профиле.`, `Goal: maintain weight, target ${kc(2220)} a day. You can change it in Profile.`))),
+  few: (o = {}) => vd(I.clock, L('Для вывода о норме пока мало данных', 'Not enough data yet to judge your target'), P(L('Нужен фактический расход. Осталось:', 'It needs your actual expenditure. Still needed:'))
+    + `<ul class="conds">${(o.conds || [L('Взвесьтесь ещё 2 раза', 'Weigh in 2 more times'), L('Ещё 5 дней с записями еды', '5 more days with food entries')]).map(c => `<li class="cond"><span class="cond__m"></span><span>${c}</span></li>`).join('')}</ul>`),
+  odd: () => vd(I.alert, L('Вывода о норме нет', 'No conclusion on your target'), P(L('Данные выглядят необычно — проверьте записи и взвешивания за 3 недели.', 'The data looks unusual. Check your entries and weigh-ins for the last 3 weeks.'))),
+  noNorm: () => vd(I.sliders, L('Норма не задана', 'No target set'), P(L('Задайте норму — сравним её с расходом и скажем, подходит ли она.', 'Set a target and we’ll compare it with your expenditure.')) + `<div class="offer__acts"><button class="btn btn--primary btn--sm">${L('Задать норму', 'Set a target')}</button></div>`),
+};
+
+const reportLink = () => `<div class="list"><button class="row row--link"><span>${L('Подробный отчёт за неделю', 'Detailed report for this week')}</span>${I.chev}</button></div>`;
+const offLine = () => `<p class="sub__off">${I.wifiOff}<span>${L('Без сети · по данным на устройстве', 'Offline · from the data on this device')}</span></p>`;
+const head = (o = {}) => `<div><h1 class="large">${TITLE()}</h1><p class="date">${W.weekLong}</p>${o.off ? offLine() : ''}</div>`;
+const ciScreen = (rows, verdict, o = {}) => `<div class="scroll scroll--sub"><button class="back">${I.chevL}${o.from || L('Сегодня', 'Today')}</button>${head(o)}<div class="wk">${rows}</div>${verdict}${reportLink()}<p class="dis">${DIS()}</p></div>${o.toast || ''}`;
+const subToast = (t, act) => toast(t, act).replace('class="toast"', 'class="toast" style="bottom:var(--space-6)"');
+
+// ---- «How it works» for week, weight, pace (expenditure reuses the OCT-590 sheet body) ----
+const li = (a, b, s, sum) => `<li${sum ? ' class="sum"' : ''}><span>${a}</span><b>${b}</b>${s ? `<small>${s}</small>` : ''}</li>`;
+const note = t => `<p class="note">${I.info}<span>${t}</span></p>`;
+const HOW = {
+  week: () => `<ol class="calc">${li(L('Дни с записями', 'Days logged'), L('6 из 7', '6 of 7'), W.week)}${li(L('Съедено за эти дни', 'Eaten on those days'), kc(11520))}${li(L('В среднем в день', 'Average a day'), kc(1920), L('11 520 ÷ 6', '11,520 ÷ 6'), true)}${li(L('Норма', 'Target'), kc(1800), L('среднее на 120 ккал выше', 'the average is 120 kcal above it'))}</ol>
+    ${note(L('Дни без записей в среднее не входят, поэтому пропуск не занижает число.', 'Days without entries are left out of the average, so a skipped day doesn’t lower it.'))}`,
+  weight: () => `<ol class="calc">${li(L('Тренд на 16 нояб.', 'Trend on Nov 16'), `${n1(82.8)}${NB}${KG()}`)}${li(L('Тренд на 22 нояб.', 'Trend on Nov 22'), `${n1(82.5)}${NB}${KG()}`)}${li(L('Изменение за неделю', 'Change this week'), kgs(-0.3), L('3 взвешивания за неделю', '3 weigh-ins this week'), true)}</ol>
+    ${note(L('Тренд — сглаженная линия веса, та же, что на графике. Она убирает суточные колебания, поэтому отличается от числа на весах.', 'The trend is the smoothed weight line from the chart. It removes day-to-day swings, so it differs from the number on the scale.'))}`,
+  pace: () => `<ol class="calc">${li(L('Тренд веса за 21 день', 'Weight trend over 21 days'), kgs(-0.6), `${D.win}: ${n1(83.1)} → ${n1(82.5)}${NB}${KG()}`)}${li(L('Темп', 'Pace'), `${kgs(-0.2)} ${perW()}`, L('0,6 кг ÷ 3 недели', '0.6 kg ÷ 3 weeks'), true)}${li(L('План из профиля', 'Plan from Profile'), `${kgs(-0.25)} ${perW()}`, L('«По плану» — в пределах ±25 %: от −0,19 до −0,31', '«On plan» means within ±25%: −0.19 to −0.31'))}${li(L('До цели', 'To goal'), `${n1(2.5)}${NB}${KG()}`, L('тренд 82,5 − целевой вес 80', 'trend 82.5 − goal weight 80'))}</ol>
+    ${note(L('Темп — изменение тренда веса за 21 день, в пересчёте на неделю. Одна неделя слишком шумная: вес гуляет из-за воды.', 'Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.'))}`,
+};
+const sh = (title, body, under) => `<div class="under" aria-hidden="true" style="padding:0"><div style="position:absolute;inset:0;display:flex;flex-direction:column">${under}</div></div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><span class="sheet__grab"></span>
+  <div class="sheet__h"><h2 class="sheet__t">${title}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.x}</button></div>${body}</div>`;
+
+// ---- entry on Weight and the switch in Profile ----
+const burnLink = html => html.replace('<p class="burn__foot', `<button class="burn__link"><span>${TITLE()}</span><span>${W.week}${I.chev}</span></button><p class="burn__foot`).replace(/Не сейчас|Not now/, L('Оставить как есть', 'Keep as is'));
+const SW = () => [L('Итог недели и поправка нормы', 'Weekly check-in and target suggestions'), L('По понедельникам на «Сегодня»: как прошла неделя и подходит ли норма. Норма меняется, только когда вы нажмёте «Применить».', 'On Mondays on Today: how the week went and whether your target fits. Your target changes only when you tap Apply.')];
+const profile895 = () => profile().replace(/<span class="sw__t">[^<]*<\/span>/, `<span class="sw__t">${SW()[0]}</span>`).replace(/<span class="sw__s">[^<]*<\/span>/, `<span class="sw__s">${SW()[1]}</span>`);
+const side = on => `<nav class="side" aria-hidden="true">${[['today', L('Сегодня', 'Today')], ['week', L('Неделя', 'Week')], ['weight', L('Вес', 'Weight')], ['profile', L('Профиль', 'Profile')]].map(([k, t]) => `<span${k === on ? ' class="on"' : ''}>${t}</span>`).join('')}</nav>`;
+
+// ================= OCT-923: AI explanation block (AiNote) =================
+I.spark = sv('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4"/>');
+I.refresh = sv('<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>');
+const PR = { prov: 'Google Gemini', model: 'gemini-2.5-flash' }, FB = { prov: 'OpenAI', model: 'gpt-4.1-mini' };
+const AI_T = () => L('Пояснение', 'In words');
+const SENT = noW => noW
+  ? L('Провайдеру уйдут итоги недели по дням и названия блюд — без веса, фото, имени и email.', 'Daily totals for the week and dish names are sent to the provider — no weight, photos, name or email.')
+  : L('Провайдеру уйдут итоги недели по дням, названия блюд и изменение веса — без фото, имени и email.', 'Daily totals for the week, dish names and your weight change are sent to the provider — no photos, name or email.');
+// Example texts: what happened (1–2 sentences) + what to try (1–2 steps), ≤ 500 characters, no headings.
+const TXT = {
+  offer: () => [L('Вы ели в среднем 1 920 ккал — чуть выше нормы, а вес всё равно снижался почти по плану: −0,3 кг за неделю. Значит, тратите вы больше, чем считала формула, — отсюда и предложение по норме. Выше всего выходили ужины: дважды паста карбонара, по 820 ккал.',
+    'You ate 1,920 kcal a day on average, a bit above your target, and your weight still went down almost on plan: −0.3 kg this week. So you burn more than the formula assumed, which is where the suggestion comes from. Dinners ran highest: pasta carbonara twice, 820 kcal each.'),
+    L('Попробуйте держать ужин около 600 ккал — тогда неделя ляжет ровно в норму.', 'Try keeping dinner around 600 kcal so the week lands right on target.')],
+  ok: () => [L('Шесть дней из семи вы были около нормы, в среднем на 30 ккал ниже. Вес снижался на 0,3 кг за неделю — почти по плану. Чаще всего в дневнике была гречка с курицей: 4 обеда.',
+    'Six days out of seven you were close to your target, 30 kcal under on average. Your weight went down 0.3 kg this week, almost on plan. Buckwheat with chicken showed up most: 4 lunches.'),
+    L('В субботу ужин был на 500 ккал больше обычного — если в выходные планируете ужин в гостях, сделайте обед полегче.', 'Saturday’s dinner was 500 kcal above usual: if you eat out at the weekend, make lunch lighter.')],
+};
+const meta = (fb, date = L('23 нояб.', 'Nov 23')) => `<p class="ain__meta">${date} · ${fb ? L(`Текст запасной модели: ${FB.prov}, ${FB.model}`, `Text by the fallback model: ${FB.prov}, ${FB.model}`) : L(`Текст: ${PR.prov}, ${PR.model}`, `Text: ${PR.prov}, ${PR.model}`)}</p>`;
+const cap = () => `<p class="ain__cap">${I.spark}<span>${AI_T()}</span></p>`;
+const shell = (inner, o = {}) => `<section class="ain" aria-label="${L('Пояснение ИИ', 'AI explanation')}"${o.busy ? ' aria-busy="true"' : ''}>${cap()}${inner}</section>`;
+// o: kind = ask | wait | text | err ; t = TXT key ; fb ; stale ; off ; limit ; noW
+function ain(o = {}) {
+  const k = o.kind || 'text';
+  if (k === 'ask') return shell(`<p class="ain__line" style="font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh)">${L('Почему неделя вышла такой и что попробовать дальше — в 2–4 предложениях.', 'Why the week went this way and what to try next, in 2–4 sentences.')}</p>
+    <button class="btn btn--tonal btn--sm ain__ask">${I.spark}${L('Пояснить словами', 'Explain in words')}</button><p class="ain__line">${I.info}<span>${SENT(o.noW)}</span></p>`);
+  if (k === 'wait') return shell(`<div class="ain__wait" role="status"><span class="sr">${L('Готовим пояснение…', 'Writing the explanation…')}</span><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <p class="ain__meta" aria-hidden="true">${L('Готовим пояснение…', 'Writing the explanation…')}</p>`, { busy: true });
+  if (k === 'err') return shell(`<div class="ain__err" role="status"><span>${L('Не получилось пояснить', 'Couldn’t get an explanation')}</span><button class="btn btn--plain btn--sm">${L('Повторить', 'Try again')}</button></div>`);
+  const [a, b] = TXT[o.t || 'offer']();
+  let bar = '';
+  if (o.stale && o.off) bar = `<p class="ain__line">${I.wifiOff}<span>${L('Данные недели изменились. Обновить можно, когда будет сеть.', 'This week’s data has changed. You can update it when you’re online.')}</span></p>`;
+  else if (o.stale && o.limit) bar = `<p class="ain__line">${I.info}<span>${L('Данные недели изменились. Обновлений на эту неделю больше нет.', 'This week’s data has changed. No more updates this week.')}</span></p>`;
+  else if (o.stale) bar = `<div class="ain__bar"><p class="ain__line">${I.info}<span>${L('Данные недели изменились', 'This week’s data has changed')}</span></p><button class="btn btn--plain btn--sm">${I.refresh}${L('Обновить', 'Update')}</button></div>`;
+  return shell(`<div class="ain__txt"><p class="ain__p">${a}</p><p class="ain__p">${b}</p></div>${meta(o.fb)}${bar}`);
+}
+
+// AI settings stand-in: existing groups + the new switch.
+const aiSettings = (on, noW) => `<div class="scroll scroll--sub"><button class="back">${I.chevL}${L('Настройки', 'Settings')}</button><h1 class="large">${L('ИИ', 'AI')}</h1>
+  <p class="set-g">${L('Как работает ИИ', 'How AI works')}</p>
+  <div class="list"><div class="row"><span>${L('Через сервер', 'Through the server')}</span>${I.check.replace('<svg', '<svg style="width:20px;height:20px;color:var(--color-accent)"')}</div><div class="row"><span>${L('Свой API-ключ', 'My own API key')}</span></div></div>
+  <p class="muted" style="margin:calc(-1 * var(--space-2)) var(--space-4) 0">${PR.prov} · ${L('настроил администратор', 'set up by the admin')}</p>
+  <p class="set-g">${L('Итог недели', 'Weekly check-in')}</p>
+  <div class="sw"><span class="sw__t">${L('Пояснение ИИ в итоге недели', 'AI explanation in the weekly check-in')}</span><span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}" aria-describedby="h${on ? 1 : 0}"></span>
+  <span class="sw__s" id="h${on ? 1 : 0}">${on ? L('Раз в неделю, когда вы открываете итог.', 'Once a week, when you open the check-in.') : L('Выключено: в итоге будет кнопка «Пояснить словами».', 'Off: the check-in shows an Explain in words button.')} ${SENT(noW)}</span></div>
+  <p class="set-g">${L('Согласия', 'Consents')}</p>
+  <div class="list"><div class="row"><span>${PR.prov}</span><button class="btn btn--plain btn--sm">${L('Отозвать', 'Revoke')}</button></div></div></div>`;
+
+function render923() {
+  document.documentElement.lang = lang;
+  const c = (b, t) => `<b>${b}</b>${t ? ` — ${t}` : ''}`;
+  const rows = (o = {}) => R.week(o) + R.weight() + R.pace() + R.burn(o);
+  const fold = `<div class="fold"><span>${L('край экрана 375×812', '375×812 fold')}</span></div>`;
+  const scr = (verdict, block, o = {}) => ciScreen(o.rows || rows(o.r), verdict + block, o) + (o.noFold ? '' : fold);
+  const tall = { tall: true };
+
+  const copy = [
+    ['settings.ai.checkin_group', 'Итог недели', 'Weekly check-in'],
+    ['settings.ai.checkin_explain', 'Пояснение ИИ в итоге недели', 'AI explanation in the weekly check-in'],
+    ['settings.ai.checkin_explain_on', 'Раз в неделю, когда вы открываете итог. {sent}', 'Once a week, when you open the check-in. {sent}'],
+    ['settings.ai.checkin_explain_off', 'Выключено: в итоге будет кнопка «Пояснить словами». {sent}', 'Off: the check-in shows an Explain in words button. {sent}'],
+    ['checkin.ai.title', 'Пояснение', 'In words'],
+    ['checkin.ai.aria', 'Пояснение ИИ', 'AI explanation'],
+    ['checkin.ai.ask_lead', 'Почему неделя вышла такой и что попробовать дальше — в 2–4 предложениях.', 'Why the week went this way and what to try next, in 2–4 sentences.'],
+    ['checkin.ai.ask', 'Пояснить словами', 'Explain in words'],
+    ['checkin.ai.sent', 'Провайдеру уйдут итоги недели по дням, названия блюд и изменение веса — без фото, имени и email.', 'Daily totals for the week, dish names and your weight change are sent to the provider — no photos, name or email.'],
+    ['checkin.ai.sent_no_weight', 'Провайдеру уйдут итоги недели по дням и названия блюд — без веса, фото, имени и email.', 'Daily totals for the week and dish names are sent to the provider — no weight, photos, name or email.'],
+    ['checkin.ai.loading', 'Готовим пояснение…', 'Writing the explanation…'],
+    ['checkin.ai.ready (VoiceOver)', 'Пояснение готово', 'Explanation ready'],
+    ['checkin.ai.error / retry', 'Не получилось пояснить / Повторить', 'Couldn’t get an explanation / Try again'],
+    ['checkin.ai.meta', '{date} · Текст: {provider}, {model}', '{date} · Text: {provider}, {model}'],
+    ['checkin.ai.meta_fallback', '{date} · Текст запасной модели: {provider}, {model}', '{date} · Text by the fallback model: {provider}, {model}'],
+    ['checkin.ai.stale / refresh', 'Данные недели изменились / Обновить', 'This week’s data has changed / Update'],
+    ['checkin.ai.stale_offline', 'Данные недели изменились. Обновить можно, когда будет сеть.', 'This week’s data has changed. You can update it when you’re online.'],
+    ['checkin.ai.stale_limit', 'Данные недели изменились. Обновлений на эту неделю больше нет.', 'This week’s data has changed. No more updates this week.'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  const spec = lang === 'en' ? [
+    '<b>Place</b>: the AiNote card goes right under the conclusion and above «Detailed report for this week» (AC-1.1). It is a neutral <code>--color-surface</code> card, so the conclusion keeps the only accent-soft card on the screen: the app’s decision stays visually first, the AI text reads as commentary. Caption «In words» with a spark glyph in <code>--color-accent</code>, like the conclusion caption.',
+    'On a 375×812 phone the conclusion and its buttons stay above the fold as in OCT-895; the explanation starts at or below the fold and is reached by scrolling. Nothing above it moves when it loads.',
+    '<b>Text</b>: two paragraphs in body size, no headings: what happened, then 1–2 steps. Under them one footnote line: date of the request and «Text: provider, model» (or «Text by the fallback model: …», OCT-547). The disclaimer at the bottom of the screen is already there.',
+    '<b>Switch on</b> (default): opening the check-in starts the request if there is no explanation for this week; the block shows 4 skeleton lines of about the final height and «Writing the explanation…». The rest of the screen, Apply / Keep as is and leaving the screen all work. The text fades in (200 ms, none with reduced motion); VoiceOver hears «Explanation ready» from a polite live region, not the whole text.',
+    '<b>Switch off</b>: the block shows one lead line, the tonal <b>Explain in words</b> button and the line about what is sent. One tap goes straight to the waiting state; no confirmation.',
+    'One explanation per week: later openings, other devices and offline (if loaded before) show the saved text without a new request. Apply, Keep as is, Switch to maintenance don’t touch it.',
+    '<b>Data changed</b> (AC-2.5): a separated bottom row «This week’s data has changed» + <b>Update</b> (plain, 44 pt). Update always needs a tap, in both modes. Offline the row has no button and says it can be updated online; after 3 requests for the week the row says there are no more updates. The old text stays in all cases.',
+    '<b>Error</b> (provider, limit, invalid answer): one line «Couldn’t get an explanation» + <b>Try again</b>, in the block only, no toast, no red. The request is not repeated on the next opening, only on Try again.',
+    '<b>No block at all</b> (screen exactly as in 0.8): AI not connected; offline with no saved text; fewer than 3 days with food entries; no target set; no check-in for the week. No empty placeholder is left behind.',
+    'If «Use my profile» is off in the report settings, the line about what is sent drops the weight (sent_no_weight), both in the block and in AI settings.',
+    '<b>AI settings</b>: a new group «Weekly check-in» with one switch, on by default; its sub-line says when it runs and what is sent. Hidden without AI. Turning it off keeps the current text.',
+    '<b>Desktop</b>: the block sits in the right column under the conclusion, above the report link; the same states.',
+    'No new tokens or colours. New part: AiNote (caption, text, meta, bottom row, ask, wait, error). Reused: card, buttons, switch row, list, the check-in screen of OCT-895.',
+  ] : [
+    '<b>Место</b>: карточка «Пояснение» — сразу под выводом, над «Подробный отчёт за неделю» (AC-1.1). Фон нейтральный <code>--color-surface</code>, чтобы единственной акцентной карточкой на экране оставался вывод: решение приложения визуально первое, текст ИИ читается как комментарий. Подпись «Пояснение» со значком-искрой цветом <code>--color-accent</code>, как подпись вывода.',
+    'На телефоне 375×812 вывод и его кнопки, как в OCT-895, видны без прокрутки; пояснение начинается на краю экрана или ниже, к нему прокручивают. Ничего выше блока не сдвигается, когда он загружается.',
+    '<b>Текст</b>: два абзаца основным размером, без заголовков: что было, затем 1–2 шага. Под ними одна строка footnote: дата запроса и «Текст: провайдер, модель» (или «Текст запасной модели: …», OCT-547). Дисклеймер внизу экрана уже есть.',
+    '<b>Переключатель включён</b> (по умолчанию): открытие итога запускает запрос, если за эту неделю пояснения ещё нет; в блоке 4 серые строки примерно итоговой высоты и «Готовим пояснение…». Остальной экран, «Применить» / «Оставить как есть» и уход с экрана работают. Текст появляется плавно (200 мс, без анимации при «Уменьшить движение»); VoiceOver слышит «Пояснение готово» из вежливой live-области, а не весь текст.',
+    '<b>Переключатель выключен</b>: в блоке строка-пояснение, тональная кнопка <b>«Пояснить словами»</b> и строка о том, что уйдёт. Одно касание — сразу ожидание, без подтверждения.',
+    'Пояснение одно на неделю: при следующих открытиях, на другом устройстве и офлайн (если загружено раньше) — сохранённый текст без нового запроса. «Применить», «Оставить как есть», «Перейти на удержание» его не трогают.',
+    '<b>Данные изменились</b> (AC-2.5): отделённая снизу строка «Данные недели изменились» и <b>«Обновить»</b> (plain, 44 pt). Обновление всегда по касанию, в обоих режимах. Офлайн кнопки нет, строка говорит, что обновить можно в сети; после 3 запросов за неделю — что обновлений больше нет. Прежний текст остаётся во всех случаях.',
+    '<b>Ошибка</b> (провайдер, лимит, невалидный ответ): одна строка «Не получилось пояснить» и <b>«Повторить»</b> — только в блоке, без тоста и без красного. При следующем открытии запрос сам не повторяется, только по «Повторить».',
+    '<b>Блока нет совсем</b> (экран точно как в 0.8): ИИ не подключён; офлайн без сохранённого текста; меньше 3 дней с записями еды; норма не задана; итога за неделю нет. Пустого места под блок не остаётся.',
+    'Если в настройках отчёта выключено «Учитывать профиль», строка о данных — без веса (sent_no_weight), и в блоке, и в настройках ИИ.',
+    '<b>Настройки ИИ</b>: новая группа «Итог недели» с одним переключателем, по умолчанию включён; подстрока — когда срабатывает и что уходит. Без ИИ группы нет. Выключение не убирает уже полученный текст.',
+    '<b>Десктоп</b>: блок в правой колонке под выводом, над ссылкой на отчёт; состояния те же.',
+    'Новых токенов и цветов нет. Новая часть: AiNote (подпись, текст, мета, нижняя строка, кнопка, ожидание, ошибка). Переиспользуются: карточка, кнопки, строка с переключателем, список, экран итога OCT-895.',
+  ];
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-923 · ${L('Пояснение ИИ словами под итогом недели', 'AI explanation under the weekly check-in')}</h1>
+<p class="doc-lead">${L('Экран итога из OCT-895 (понедельник, 23 ноября; неделя 16–22 ноября) и новый блок «Пояснение» под выводом. Числа и вывод считает приложение — блок их не повторяет и не меняет.', 'The OCT-895 check-in screen (Monday, Nov 23; week Nov 16–22) with a new «In words» block under the conclusion. The app computes the numbers and the conclusion; the block neither repeats nor changes them.')}</p>
+
+<section id="screen"><h2 class="doc-h2">1 · ${L('Экран итога с пояснением', 'The check-in screen with the explanation')}</h2>
+<p class="doc-lead">${L('Пунктир — край экрана iPhone: вывод с кнопками виден сразу, пояснение — ниже, по прокрутке.', 'The dashed line is the iPhone fold: the conclusion and its buttons are visible at once, the explanation is below, on scroll.')}</p>
+<div class="frames">
+${phone(scr(V.offer(), ain({ t: 'offer' })), c(`1a · ${L('Предложение нормы + пояснение', 'Suggestion + explanation')}`, L('текст объясняет, откуда предложение, и даёт один шаг.', 'the text explains where the suggestion comes from and gives one step.')), tall)}
+${phone(scr(V.ok(), ain({ t: 'ok' }), { r: { norm: 1950 } }), c(`1b · ${L('Норма подходит + пояснение', 'Target fits + explanation')}`, L('что сработало и что попробовать.', 'what worked and what to try.')), tall)}
+${phone(scr(V.offer(), ain({ kind: 'wait' })), c(`1c · ${L('Переключатель включён: ожидание', 'Switch on: waiting')}`, L('запрос ушёл при открытии; кнопки вывода работают.', 'the request went out on opening; the conclusion buttons work.')), tall)}
+</div></section>
+
+<section id="states"><h2 class="doc-h2">2 · ${L('Состояния блока', 'Block states')}</h2>
+<div class="frames">
+${piece(ain({ kind: 'ask' }) + ain({ kind: 'ask', noW: true }), c(`2a · ${L('Переключатель выключен', 'Switch off')}`, L('кнопка и строка о данных; ниже — при выключенном «Учитывать профиль».', 'the button and the data line; below, with «Use my profile» off.')))}
+${piece(ain({ kind: 'wait' }) + ain({ kind: 'err' }), c(`2b · ${L('Ожидание · Ошибка', 'Waiting · Error')}`, L('ошибка только в блоке, без красного и без тоста.', 'the error stays in the block, no red, no toast.')))}
+${piece(ain({ t: 'offer', stale: true }), c(`2c · ${L('Данные недели изменились', 'Week data changed')}`, L('«Обновить» только по касанию; прежний текст виден.', 'Update only on tap; the old text stays.')))}
+${piece(ain({ t: 'offer', fb: true }) + ain({ t: 'ok', stale: true, off: true }).replace(/<div class="ain__txt">[\s\S]*?<\/div>/, `<div class="ain__txt"><p class="ain__p">${TXT.ok()[0]}</p></div>`), c(`2d · ${L('Запасная модель · Офлайн', 'Fallback model · Offline')}`, L('в подписи — кто ответил; офлайн текст виден, обновить нельзя (текст сокращён в кадре).', 'the meta names who answered; offline the text shows, no update (text shortened in the frame).')))}
+${piece(ain({ t: 'ok', stale: true, limit: true }), c(`2e · ${L('Лимит обновлений', 'Update limit reached')}`, L('3 запроса за неделю; кнопки нет, текст остаётся.', '3 requests this week; no button, the text stays.')))}
+</div></section>
+
+<section id="none"><h2 class="doc-h2">3 · ${L('Когда блока нет', 'When there is no block')}</h2>
+<div class="frames">
+${phone(ciScreen(R.week({ avg: 1850, d: 2 }) + R.weight({ a: 83.4, b: 83.3, k: 1 }) + R.pace({ kind: 'few' }) + R.burn({ kind: 'few' }), V.few()), c(`3a · ${L('Меньше 3 дней с записями', 'Fewer than 3 days logged')}`, L('экран как в 0.8. Так же без ИИ, без нормы, офлайн без сохранённого текста.', 'the screen as in 0.8. Same without AI, without a target, offline with no saved text.')), tall)}
+${phone(scr(V.offer(), ain({ kind: 'ask' }), { off: false, noFold: true }).replace(/<section class="ain"/, '<section class="ain" style="display:none"') + '', c(`3b · ${L('ИИ не подключён', 'AI not connected')}`, L('ссылка на отчёт сразу под выводом, как в OCT-895.', 'the report link sits right under the conclusion, as in OCT-895.')), tall)}
+</div></section>
+
+<section id="settings"><h2 class="doc-h2">4 · ${L('Настройки ИИ', 'AI settings')}</h2>
+<div class="frames">
+${phone(aiSettings(true), c(`4a · ${L('Включено (по умолчанию)', 'On (default)')}`, L('новая группа «Итог недели».', 'a new «Weekly check-in» group.')))}
+${phone(aiSettings(false, true), c(`4b · ${L('Выключено, профиль не учитывается', 'Off, profile not used')}`, L('подстрока говорит про кнопку; про вес — ни слова.', 'the sub-line mentions the button; no word about weight.')))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">
+<figure><div class="desk desk--ci" style="height:760px">${side('today')}<div class="desk__main"><button class="back">${I.chevL}${L('Сегодня', 'Today')}</button>${head()}<div class="desk__cols"><div><div class="wk">${rows()}</div><p class="dis" style="text-align:left">${DIS()}</p></div><div>${V.offer()}${ain({ t: 'offer' })}${reportLink()}</div></div></div></div>
+<figcaption>${c(L('Пояснение на десктопе', 'Explanation on desktop'), L('правая колонка, под выводом.', 'right column, under the conclusion.'))}</figcaption></figure>
+<figure><div class="desk desk--ci">${side('today')}<div class="desk__main"><button class="back">${I.chevL}${L('Сегодня', 'Today')}</button>${head()}<div class="desk__cols"><div><div class="wk">${rows()}</div><p class="dis" style="text-align:left">${DIS()}</p></div><div>${V.offer()}${ain({ kind: 'ask' })}${reportLink()}</div></div></div></div>
+<figcaption>${c(L('Переключатель выключен', 'Switch off'), L('кнопка в том же месте.', 'the button in the same place.'))}</figcaption></figure>
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">5 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">6 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Изменено против продуктового черновика: подстрока переключателя разделена на «включено / выключено» + строка о данных; дата и источник — одной строкой «{date} · Текст: …» (подпись блока уже говорит «Пояснение»); добавлены строка над кнопкой, «Пояснение готово» для VoiceOver, тексты офлайна и лимита, подпись запасной модели.', 'Changed vs the product draft: the switch sub-line is split into on / off + the data line; date and source are one line «{date} · Text: …» (the caption already says «In words»); added: the lead line above the button, «Explanation ready» for VoiceOver, offline and limit lines, the fallback meta.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render923); else render923();
+</script>
+</body>
+</html>
