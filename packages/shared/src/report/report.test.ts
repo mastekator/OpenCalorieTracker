@@ -271,7 +271,7 @@ describe('buildReport: dishes (AC-2.5, E-2.4)', () => {
 });
 
 describe('buildReport: meal times (AC-2.6)', () => {
-  it('averages kcal per meal type, finds the peak and late meals by local time', () => {
+  it('averages kcal per meal type over all days with meals, finds the peak and late meals by local time', () => {
     const tz = 180;
     const meals = [
       meal('2026-11-02', 400, { type: 'breakfast', time: '08:00', tz }),
@@ -282,12 +282,18 @@ describe('buildReport: meal times (AC-2.6)', () => {
       meal('2026-11-04', 250, { type: 'snack', time: '04:00', tz }),
     ];
     const r = report({ meals });
+    // OCT-918: each type is divided by the 3 days with meals, not by its own days.
     expect(r.mealTimes.byType).toEqual({
-      breakfast: 500,
+      breakfast: 1000 / 3,
       lunch: null,
-      dinner: 1000,
-      snack: 550,
+      dinner: 1000 / 3,
+      snack: 550 / 3,
     });
+    const sum = Object.values(r.mealTimes.byType).reduce<number>(
+      (a, v) => a + (v ?? 0),
+      0,
+    );
+    expect(sum).toBeCloseTo(r.summary.average!.kcal);
     expect(r.mealTimes.peakHour).toBe(19);
     expect(r.mealTimes.late).toEqual({ meals: 1, kcal: 300 });
     // Only aggregates leave: no meal's time is in the report.
