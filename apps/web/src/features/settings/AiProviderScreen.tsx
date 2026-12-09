@@ -121,6 +121,7 @@ export function AiProviderScreen() {
     (!status.source ||
       draft.provider !== status.provider ||
       draft.model !== (status.model ?? '') ||
+      draft.reportModel !== status.reportModel ||
       !!draft.apiKey ||
       !!draft.baseUrl);
   // A new address never gets the saved key (OCT-278), so its own key may be needed.
@@ -231,7 +232,12 @@ export function AiProviderScreen() {
       show(
         await api(SETTINGS_PATH, adminAiStatusSchema, {
           method: 'PUT',
-          body: { ...body, rev: status!.rev, ...(force && { force }) },
+          body: {
+            ...body,
+            reportModel: draft.reportModel,
+            rev: status!.rev,
+            ...(force && { force }),
+          },
         }),
       );
       toast({ text: t('ai.form.saved') });
@@ -335,6 +341,7 @@ export function AiProviderScreen() {
           onReload={() => void load()}
           models={models}
           onLoadModels={() => void loadModels(draft)}
+          reportModel={status.reportModel}
         />
         {chatgpt &&
           (signIn ? (

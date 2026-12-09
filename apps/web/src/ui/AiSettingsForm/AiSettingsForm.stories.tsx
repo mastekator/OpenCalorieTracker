@@ -50,6 +50,7 @@ function Screen({ draft: initial, ...args }: Args) {
       baseUrl: '',
       apiKey: '',
       model: args.status.model ?? '',
+      reportModel: args.status.reportModel,
     },
   );
   const [replacing, setReplacing] = useState(false);
@@ -311,3 +312,40 @@ export const PickedNoVision: Story = {
   },
 };
 export const PickedNoVisionDark: Story = { ...PickedNoVision, ...dark };
+
+const LONG_ID = 'vendor/report-model-2026-12-preview-long';
+/** «Model for reports» on the admin's server AI: «Same as photos» (ADR-0059 §5). */
+export const ReportModelSame: Story = { args: { reportModel: null } };
+export const ReportModelSameDark: Story = { ...ReportModelSame, ...dark };
+export const ReportModelSameRu: Story = {
+  ...ReportModelSame,
+  globals: { locale: 'ru' },
+};
+/** A 40-character id with no spaces: one line, ellipsis, the full id in title. */
+export const ReportModelLong: Story = {
+  args: {
+    status: { ...saved, provider: 'openrouter', reportModel: LONG_ID },
+    reportModel: LONG_ID,
+  },
+};
+export const ReportModelLongDark: Story = { ...ReportModelLong, ...dark };
+export const ReportModelLongRu: Story = {
+  ...ReportModelLong,
+  globals: { locale: 'ru' },
+};
+/** The user's own key: the same row, without a report check result. */
+export const ReportModelOwnKey: Story = {
+  args: {
+    status: {
+      ...saved,
+      source: null,
+      provider: 'openai',
+      model: 'gpt-5-mini',
+      reportModel: 'gpt-5',
+    },
+    title: 'Your key',
+    onSaveAnyway: undefined,
+    reportModel: 'gpt-5',
+  },
+};
+export const ReportModelOwnKeyDark: Story = { ...ReportModelOwnKey, ...dark };

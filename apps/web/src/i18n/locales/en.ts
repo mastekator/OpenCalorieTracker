@@ -1970,6 +1970,10 @@ export const en = {
     form: {
       connection: 'Connection',
       provider: 'Provider',
+      report_model: 'Model for reports',
+      report_same: 'Same as photos',
+      report_hint:
+        'A stronger model ties conclusions to your diary better. Reports are rare, so it is cheap.',
       hint: {
         google: 'Has a free tier',
         openrouter: 'Hundreds of models from many companies',

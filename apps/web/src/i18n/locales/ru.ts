@@ -2079,6 +2079,10 @@ const ru: DeepPartial<typeof en> = {
     form: {
       connection: 'Подключение',
       provider: 'Провайдер',
+      report_model: 'Модель для отчётов',
+      report_same: 'Как для фото',
+      report_hint:
+        'Сильная модель лучше связывает выводы с\u00a0вашим дневником. Отчётов мало\u00a0— это недорого.',
       hint: {
         google: 'Есть бесплатный тариф',
         openrouter: 'Сотни моделей разных компаний',

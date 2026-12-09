@@ -95,3 +95,34 @@ export const Failed: Story = {
   },
 };
 export const FailedDark: Story = { ...Failed, ...dark };
+
+/** «Model for reports»: «Same as photos» first, then the provider's list (ADR-0059 §5). */
+export const ReportModel: Story = {
+  args: {
+    title: 'Model for reports',
+    same: 'gemini-3.5-flash-lite',
+    value: '',
+  },
+};
+export const ReportModelDark: Story = { ...ReportModel, ...dark };
+export const ReportModelRu: Story = {
+  args: { ...ReportModel.args, title: 'Модель для отчётов' },
+  globals: { locale: 'ru' },
+};
+/** A 40-character photo model id and an 80-character id in the list. */
+export const ReportModelLong: Story = {
+  args: {
+    title: 'Model for reports',
+    same: 'vendor/report-model-2026-12-preview-long',
+    value: 'vendor/report-model-2026-12-preview-long',
+    models: [
+      { id: 'vendor/report-model-2026-12-preview-long', vision: true },
+      {
+        id: 'vendor/very-long-model-name-very-long-model-name-very-long-model-name-preview-xx',
+        vision: null,
+      },
+      ...gemini,
+    ],
+  },
+};
+export const ReportModelLongDark: Story = { ...ReportModelLong, ...dark };

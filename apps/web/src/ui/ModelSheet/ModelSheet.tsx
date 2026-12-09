@@ -25,6 +25,10 @@ type Props = {
   onRefresh: () => void;
   /** Search text on open; stories show a search in progress with it. */
   initialQuery?: string;
+  /** The sheet's title; «Model» by default. */
+  title?: string;
+  /** The photo model: a first row «Same as photos» that picks '' (the report model, ADR-0059 §5). */
+  same?: string;
 };
 
 const GROUPS = [
@@ -49,20 +53,59 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 /** The provider's models with search, photo groups and manual entry (OCT-248 1.4, §2). */
-export function ModelSheet({ open, onClose, onRefresh, ...props }: Props) {
+export function ModelSheet({
+  open,
+  onClose,
+  onRefresh,
+  title,
+  same,
+  ...props
+}: Props) {
   const { t } = useT();
   return (
     <Sheet
       open={open}
       onClose={onClose}
       full
-      title={t('ai.model')}
+      title={title ?? t('ai.model')}
       action={{
         label: t('ai.models.refresh'),
         icon: RefreshCw,
         onClick: onRefresh,
       }}
     >
+      {same !== undefined && (
+        <section className="list model-sheet__same">
+          <ul
+            className="list__rows"
+            role="radiogroup"
+            aria-label={t('ai.form.report_model')}
+          >
+            <li className="list__item" role="none">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!props.value}
+                className="list-row list-row--interactive"
+                onClick={() => props.onPick('')}
+              >
+                <span className="list-row__label">
+                  {t('ai.form.report_same')}
+                  <span
+                    className="list-row__description list-row__description--nowrap"
+                    title={same}
+                  >
+                    {same}
+                  </span>
+                </span>
+                <span className="model-sheet__check" aria-hidden="true">
+                  {!props.value && <Check />}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
+      )}
       {/* Mounted only while open, so the search and manual entry start fresh each time. */}
       <Body {...props} onRefresh={onRefresh} />
     </Sheet>
