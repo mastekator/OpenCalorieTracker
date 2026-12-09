@@ -260,11 +260,17 @@ export type OwnAiPatch = z.infer<typeof ownAiPatchSchema>;
 
 /**
  * POST /api/admin/ai/tests body: the form's draft, as for a check (ADR-0019 §3). target fallback
- * runs on the fallback model when the draft is its settings, and keeps its saved key (ADR-0052 §6).
+ * runs on the fallback model when the draft is its settings, and keeps its saved key (ADR-0052 §6);
+ * target report runs the report cases on the draft's `reportModel ?? model` (ADR-0059 §5).
  */
 export const aiTestStartRequestSchema = aiDraftSchema.extend({
-  target: z.enum(['primary', 'fallback']).optional(),
+  target: z.enum(['primary', 'fallback', 'report']).optional(),
+  reportModel: reportModelField,
 });
+
+/** What a run checks: the test photos or the report cases (ADR-0059 §5). */
+export const aiTestKindSchema = z.enum(['photos', 'report']);
+export type AiTestKind = z.infer<typeof aiTestKindSchema>;
 
 export const aiTestStatusSchema = z.enum([
   'running',
@@ -321,7 +327,10 @@ export const aiTestMissSchema = z.discriminatedUnion('code', [
 ]);
 export type AiTestMiss = z.infer<typeof aiTestMissSchema>;
 
-/** One test photo; result is 'ok', the misses in English, `error <code>`, 'pending' while running or 'not_run'. */
+/**
+ * One test photo, or a report case with its id in `file`; result is 'ok', the misses in English,
+ * `error <code>`, 'pending' while running or 'not_run'.
+ */
 export const aiTestPhotoSchema = z.object({
   file: z.string(),
   expected: z.string(),
@@ -342,12 +351,15 @@ export const aiTestPhotoSchema = z.object({
   base: z.object({ foodId: z.string(), auto: z.boolean() }).optional(),
   /** `result` with the hints applied, only when it differs. */
   baseResult: z.string().optional(),
+  /** A report case's problems, in English (ADR-0059 §4); empty when ok. */
+  problems: z.array(z.string()).optional(),
 });
 export type AiTestPhoto = z.infer<typeof aiTestPhotoSchema>;
 
 /** One row of GET /api/admin/ai/tests, newest first; never a key or an address. */
 export const aiTestRunSummarySchema = z.object({
   id: z.number(),
+  kind: aiTestKindSchema,
   provider: aiDraftFields.provider,
   model: z.string(),
   status: aiTestStatusSchema,
@@ -356,7 +368,7 @@ export const aiTestRunSummarySchema = z.object({
   promptVersion: z.number(),
   /** The test set version the run used (ADR-0033 §4); runs before it are 1. */
   testSet: z.number(),
-  /** The `set` of expected.json now: a run of another set is not comparable. */
+  /** The `set` of expected.json now (report runs: of the report cases): a run of another set is not comparable. */
   currentSet: z.number(),
   startedAt: z.number(),
   finishedAt: z.number().nullable(),

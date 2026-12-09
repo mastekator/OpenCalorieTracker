@@ -34,6 +34,7 @@ import {
 } from '../ai/check.js';
 import { readExpected, TEST_PHOTOS_DIR } from '../ai/model-test/compare.js';
 import { modelsMdRow, reportMarkdown } from '../ai/model-test/format.js';
+import { REPORT_CASES_SET } from '../ai/model-test/report-cases.js';
 import { createModelTestRunner } from '../ai/model-test/runner.js';
 import { createModel, type AiModel } from '../ai/model.js';
 import {
@@ -61,6 +62,7 @@ import { deleteUserPhotos } from '../photos/store.js';
 
 interface TestRunRow {
   id: number;
+  kind: AiTestRun['kind'];
   provider: AiTestRun['provider'];
   model: string;
   status: AiTestRun['status'];
@@ -76,6 +78,7 @@ interface TestRunRow {
   photos: string;
 }
 
+/** `currentSet` of a photo run; a report run's is REPORT_CASES_SET. */
 function testRun(r: TestRunRow, currentSet: number): AiTestRun {
   const photos = (JSON.parse(r.photos) as AiTestPhoto[]).map((p) =>
     // A run cut by a restart never got to mark its rest (E-9).
@@ -86,6 +89,7 @@ function testRun(r: TestRunRow, currentSet: number): AiTestRun {
   const ms = photos.flatMap((p) => (p.ms === undefined ? [] : [p.ms]));
   const run: AiTestRun = {
     id: r.id,
+    kind: r.kind,
     provider: r.provider,
     model: r.model,
     status: r.status,
@@ -93,7 +97,7 @@ function testRun(r: TestRunRow, currentSet: number): AiTestRun {
     appVersion: r.app_version,
     promptVersion: r.prompt_version,
     testSet: r.test_set,
-    currentSet,
+    currentSet: r.kind === 'report' ? REPORT_CASES_SET : currentSet,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     inputTokens: r.input_tokens,
@@ -106,7 +110,8 @@ function testRun(r: TestRunRow, currentSet: number): AiTestRun {
       : null,
     photos,
   };
-  return r.status === 'done'
+  // The MODELS.md row and the report are about photos.
+  return r.status === 'done' && r.kind === 'photos'
     ? { ...run, modelsMdRow: modelsMdRow(run), report: reportMarkdown(run) }
     : run;
 }
@@ -464,9 +469,13 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
         '/admin/ai/tests',
         validate('json', aiTestStartRequestSchema),
         async (c) => {
-          const { target, ...draft } = c.req.valid('json');
+          const { target, reportModel, ...draft } = c.req.valid('json');
           const fallback = target === 'fallback';
-          const settings = draftSettings(draft, fallback ? FALLBACK : PRIMARY);
+          const report = target === 'report';
+          const settings = draftSettings(
+            report ? { ...draft, model: reportModel ?? draft.model } : draft,
+            fallback ? FALLBACK : PRIMARY,
+          );
           const active = fallback ? ai.fallback() : ai.current();
           const same = active && sameAi(active.settings, settings);
           const runningId = tests.runningId();
@@ -475,7 +484,11 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
           const model = same
             ? active.model
             : (await createModel(settings, undefined, chatgpt))!;
-          const testId = await tests.start(settings, model);
+          const testId = await tests.start(
+            settings,
+            model,
+            report ? 'report' : 'photos',
+          );
           return c.json({ id: testId }, 201);
         },
       )
