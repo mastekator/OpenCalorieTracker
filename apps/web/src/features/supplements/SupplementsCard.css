@@ -1,6 +1,7 @@
 /* OCT-144 §1: the «Vitamins and supplements» card on Today. */
 .supp-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
