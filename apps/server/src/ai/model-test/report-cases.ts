@@ -16,14 +16,18 @@ export const TEST_REPORT_DIR = new URL(
   import.meta.url,
 );
 
-const reportCaseSchema = z.object({
-  name: z.string().min(1),
-  locale: z.enum(LOCALES),
-  useProfile: z.boolean(),
-  profile: profileSchema,
-  // shortcut: the diary itself is not validated; buildReport throws on a broken one.
-  input: z.custom<ReportInput>((v) => typeof v === 'object' && v !== null),
-});
+const reportCaseSchema = z
+  .object({
+    name: z.string().min(1),
+    locale: z.enum(LOCALES),
+    useProfile: z.boolean(),
+    // Cases from before ADR-0059 sent the weight together with the profile.
+    useWeight: z.boolean().optional(),
+    profile: profileSchema,
+    // shortcut: the diary itself is not validated; buildReport throws on a broken one.
+    input: z.custom<ReportInput>((v) => typeof v === 'object' && v !== null),
+  })
+  .transform((c) => ({ ...c, useWeight: c.useWeight ?? c.useProfile }));
 export type ReportCase = z.infer<typeof reportCaseSchema>;
 
 export async function readReportCases(): Promise<ReportCase[]> {
