@@ -31,7 +31,9 @@ type Props = {
   kindPicker?: ReactNode;
   /** Above the target: «Main / Fallback / Other» when a fallback is saved (ADR-0052 §6). */
   picker?: ReactNode;
-  /** What a new run tests: «Google · gemini-…». */
+  /** Before the target: «Google»; none for reports. */
+  targetProvider?: string;
+  /** The model id a new run tests. */
   target: string;
   /** After the target: «not saved» or «current, from .env». */
   targetNote?: string;
@@ -52,6 +54,7 @@ export function ModelTestCard({
   kind = 'photos',
   kindPicker,
   picker,
+  targetProvider,
   target,
   targetNote,
   onTarget,
@@ -76,6 +79,8 @@ export function ModelTestCard({
 
   const targetText = (
     <>
+      {targetProvider}
+      {targetProvider && target && ' · '}
       <span className="model-test__mono">{target}</span>
       {targetNote && `\u00a0· ${targetNote}`}
     </>
@@ -154,7 +159,6 @@ export function ModelTestCard({
     (p) => p.result !== 'pending' && p.result !== 'not_run',
   ).length;
   const notRun = total - done;
-  const runTarget = `${providerName(run.provider)} · ${run.model}`;
 
   if (status === 'running') {
     const current = Math.min(done + 1, total);
@@ -184,7 +188,8 @@ export function ModelTestCard({
         <p className="model-test__target">
           {targetLabel}
           {report ? <br /> : ': '}
-          <span className="model-test__mono">{runTarget}</span>
+          {providerName(run.provider)} ·{' '}
+          <span className="model-test__mono">{run.model}</span>
         </p>
         {list(true)}
       </section>

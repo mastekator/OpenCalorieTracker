@@ -2257,7 +2257,7 @@ const ru: DeepPartial<typeof en> = {
           '{count} эталонных дневника за период. Покажет, пишет ли модель отчёт без выдуманных чисел, лишних советов и битых ссылок',
       },
       report_target: 'Тестируем: модель для отчётов',
-      report_same: '{model} · как для фото',
+      report_same: 'как для фото',
       report_start: 'Проверить отчёты',
       report_confirm_title: 'Проверить отчёты?',
       report_confirm_body: {
@@ -2380,11 +2380,13 @@ const ru: DeepPartial<typeof en> = {
       interrupted: 'прерван',
       delete: 'Удалить',
       photos: 'Результаты по фото',
+      reports: 'Результаты по отчётам',
       delete_title: 'Удалить прогон?',
       delete_body: '{model} пропадёт из сравнения.',
       clear_title: 'Очистить сравнение?',
       clear_body: 'Все сохранённые прогоны будут удалены.',
       note: 'Хранятся последние 20 прогонов. Строка для MODELS.md\u00a0— только у полного прогона.',
+      note_report: 'Хранятся последние 20 прогонов.',
     },
     consent: {
       title: 'Отправлять данные в {provider}?',

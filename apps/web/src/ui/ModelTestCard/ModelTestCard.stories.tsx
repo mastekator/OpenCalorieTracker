@@ -48,7 +48,8 @@ const meta = {
   args: {
     run: null,
     photoCount: 17,
-    target: 'Google · gemini-3.5-flash-lite',
+    targetProvider: 'Google',
+    target: 'gemini-3.5-flash-lite',
     onStart: fn(),
     onStop: fn(),
     onCopy: fn(),
@@ -138,7 +139,11 @@ function TargetPicker() {
   );
 }
 export const FallbackTarget: Story = {
-  args: { target: 'OpenAI · gpt-4.1-mini', picker: <TargetPicker /> },
+  args: {
+    targetProvider: 'OpenAI',
+    target: 'gpt-4.1-mini',
+    picker: <TargetPicker />,
+  },
 };
 export const FallbackTargetDark: Story = { ...FallbackTarget, ...dark };
 
@@ -173,6 +178,7 @@ const reports = {
   kind: 'report' as const,
   photoCount: 7,
   kindPicker: <KindPicker />,
+  targetProvider: undefined,
   target: 'gemini-3.8-pro',
 };
 /** Reports, idle: the draft's model for reports. */
@@ -183,8 +189,8 @@ export const ReportIdleRu: Story = { ...ReportIdle, globals: { locale: 'ru' } };
 export const ReportSame: Story = {
   args: {
     ...reports,
-    target: 'gemini-3.5-flash-lite · same as photos',
-    targetNote: 'not saved',
+    target: 'gemini-3.5-flash-lite',
+    targetNote: 'same as photos\u00a0· not saved',
   },
 };
 export const ReportSameDark: Story = { ...ReportSame, ...dark };

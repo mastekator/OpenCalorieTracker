@@ -224,9 +224,10 @@ export function ModelTest({
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const otherStatus = { ...status, source: null, savedInactive: false };
 
-  const reportTarget = draft.reportModel
-    ? draft.reportModel
-    : t('ai.test.report_same', { model: draft.model.trim() });
+  const notes = [
+    report && !draft.reportModel && t('ai.test.report_same'),
+    !fallback && (env ? t('ai.test.current') : dirty && t('ai.test.unsaved')),
+  ].filter(Boolean);
 
   return (
     <>
@@ -264,22 +265,9 @@ export function ModelTest({
             />
           )
         }
-        target={
-          report
-            ? reportTarget
-            : [providerName(tested.provider), tested.model.trim()]
-                .filter(Boolean)
-                .join(' · ')
-        }
-        targetNote={
-          fallback
-            ? undefined
-            : env
-              ? t('ai.test.current')
-              : dirty
-                ? t('ai.test.unsaved')
-                : undefined
-        }
+        targetProvider={report ? undefined : providerName(tested.provider)}
+        target={((report && draft.reportModel) || tested.model).trim()}
+        targetNote={notes.join('\u00a0· ') || undefined}
         onTarget={
           env && !fallback && !report
             ? () => setOther(draftOf(status))

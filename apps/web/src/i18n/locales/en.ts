@@ -2138,7 +2138,7 @@ export const en = {
           '{count} reference diaries for a period. Shows whether the model writes a report without made-up numbers, unsafe advice or broken links',
       },
       report_target: 'Testing: model for reports',
-      report_same: '{model} · same as photos',
+      report_same: 'same as photos',
       report_start: 'Check reports',
       report_confirm_title: 'Check reports?',
       report_confirm_body: {
@@ -2243,11 +2243,13 @@ export const en = {
       interrupted: 'interrupted',
       delete: 'Delete',
       photos: 'Results per photo',
+      reports: 'Report results',
       delete_title: 'Delete this run?',
       delete_body: '{model} will disappear from the comparison.',
       clear_title: 'Clear the comparison?',
       clear_body: 'All saved runs will be deleted.',
       note: 'The last 20 runs are kept. A MODELS.md row comes only from a complete run.',
+      note_report: 'The last 20 runs are kept.',
     },
     consent: {
       title: 'Send data to {provider}?',

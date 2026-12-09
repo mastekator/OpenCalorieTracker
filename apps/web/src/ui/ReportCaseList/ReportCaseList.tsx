@@ -54,8 +54,8 @@ export function ReportCaseList({ cases, running = false }: Props) {
             {!waiting && c.result !== 'ok' && (
               // Admin diagnostics, as the server sends them.
               <span className="report-cases__why" lang="en">
-                {problems.map((p) => (
-                  <span key={p}>{p}</span>
+                {problems.map((p, i) => (
+                  <span key={i}>{p}</span>
                 ))}
               </span>
             )}

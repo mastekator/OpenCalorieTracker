@@ -144,8 +144,7 @@ describe('Model test', () => {
     async (model) => {
       serve({ 'GET /api/admin/ai/tests': [] });
       await mount(undefined, { ...draft, model }, true);
-      const target =
-        screen.getByText(/Google Gemini/).parentElement!.textContent!;
+      const target = screen.getByText(/Google Gemini/).textContent!;
       expect(target).toMatch(/Google Gemini\u00a0· not saved$/);
       expect(target).not.toMatch(/·\s*·/);
     },
@@ -306,7 +305,10 @@ describe('Model test: fallback target', () => {
     });
     render2({ ...status, fallback });
     fireEvent.click(await screen.findByRole('radio', { name: 'Fallback' }));
-    expect(screen.getByText('OpenAI · gpt-4.1-mini')).toBeTruthy();
+    // Only the id is monospaced (OCT-959).
+    expect(
+      screen.getByText('gpt-4.1-mini').parentElement!.textContent,
+    ).toContain('OpenAI · gpt-4.1-mini');
     fireEvent.click(screen.getByRole('button', { name: 'Test model' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Run test' }));
     await waitFor(() =>
@@ -382,7 +384,9 @@ describe('Model test: fallback target', () => {
       serve({ 'GET /api/admin/ai/tests': [] });
       await mount();
       fireEvent.click(await screen.findByRole('radio', { name: 'Reports' }));
-      expect(screen.getByText('gemini-x · same as photos')).toBeTruthy();
+      expect(screen.getByText('gemini-x').parentElement!.textContent).toMatch(
+        /gemini-x\u00a0· same as photos$/,
+      );
       expect(screen.queryByRole('radiogroup', { name: 'Testing' })).toBeNull();
     });
 

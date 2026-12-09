@@ -407,7 +407,7 @@ export function AiSettingsForm({
                     {draft.reportModel ?? t('ai.form.report_same')}
                   </span>
                   {reportTest && (
-                    <span className="ai-form__check">
+                    <span className="ai-form__report-check">
                       {t('ai.form.report_check', {
                         passed: reportTest.passed,
                         total: reportTest.total,

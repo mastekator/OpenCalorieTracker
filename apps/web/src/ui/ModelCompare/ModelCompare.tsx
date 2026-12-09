@@ -61,6 +61,7 @@ export function ModelCompare({
   const { t, locale } = useT();
   const best = bestRunId(runs);
   const report = kind === 'report';
+  const details = t(report ? 'ai.compare.reports' : 'ai.compare.photos');
   const providerName = (id: AiProviderId) =>
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const date = new Intl.DateTimeFormat(locale, {
@@ -162,8 +163,8 @@ export function ModelCompare({
                     className="compare__toggle"
                     aria-expanded={open}
                     aria-controls={`compare-${r.id}`}
-                    title={t('ai.compare.photos')}
-                    aria-label={`${t('ai.compare.photos')}: ${r.model}`}
+                    title={details}
+                    aria-label={`${details}: ${r.model}`}
                     onClick={() => onToggle(r.id)}
                   />
                 </div>
@@ -214,7 +215,9 @@ export function ModelCompare({
           })}
         </ul>
       </div>
-      <p className="compare__note">{t('ai.compare.note')}</p>
+      <p className="compare__note">
+        {t(report ? 'ai.compare.note_report' : 'ai.compare.note')}
+      </p>
     </section>
   );
 }

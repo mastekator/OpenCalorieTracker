@@ -119,11 +119,12 @@ describe('Model comparison', () => {
     );
     await screen.findByText('Model comparison · reports');
     expect(screen.getByText('Time per report')).toBeTruthy();
+    expect(screen.getByText('The last 20 runs are kept.')).toBeTruthy();
     expect(screen.queryByText('model-1')).toBeNull();
     // «AI provider» gets every run, for the result at «Model for reports».
     expect(onRuns.mock.calls[0]![0]).toHaveLength(2);
     fireEvent.click(
-      within(row('model-2')).getByRole('button', { name: /^Results per/ }),
+      within(row('model-2')).getByRole('button', { name: /^Report results/ }),
     );
     expect(
       await within(row('model-2')).findByText('number 900 not in the input'),
