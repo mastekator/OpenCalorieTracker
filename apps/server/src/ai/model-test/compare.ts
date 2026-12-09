@@ -4,6 +4,7 @@ import {
   confidenceLevel,
   dietSchema,
   type AiTestMiss,
+  type AiTestPhoto,
   type Recognition,
 } from '@oct/shared';
 
@@ -38,9 +39,19 @@ const foodSchema = z
     question: z.literal(true).optional(),
     /** The user's restrictions passed to the recognition (ADR-0029 §5). */
     diet: dietSchema.optional(),
+    /** One plain product: its deviation counts in the base summary (ADR-0056 §4). */
+    simple: z.literal(true).optional(),
+    /** The built-in food the `base` hint should name, with `simple`. */
+    food: z.string().startsWith('usda:').optional(),
   })
   .refine((p) => (p.ref === undefined) !== (p.per100 === undefined), {
     message: 'exactly one of ref and per100',
+  })
+  .refine((p) => !p.simple || p.ref !== undefined, {
+    message: 'simple needs ref',
+  })
+  .refine((p) => p.food === undefined || p.simple, {
+    message: 'food needs simple',
   });
 
 /** Raw products for a recipe, run through `?mode=ingredients` recognition (ADR-0040 §7). */
@@ -315,6 +326,70 @@ export function checkPhoto(
     levels: got.dishes.map((d) => confidenceLevel(d.confidence)).join(','),
     misses,
     result: misses.map(missText).join(' · ') || 'ok',
+  };
+}
+
+/** Signed % of `kcal` off `ref`, to 0.1. */
+const pct = (kcal: number, ref: number) =>
+  Math.round(((kcal - ref) / ref) * 1000) / 10;
+
+/**
+ * The base columns of a photo with `ref` (ADR-0056 §4): the deviation as the model answered and
+ * with every `auto` hint applied, the first hint, and the result with them when it differs.
+ * `got` is the answer after withBase; the verdict stays on the model's own numbers.
+ */
+export function checkBase(
+  expected: Exclude<Expected, ExpectedIngredients>,
+  got: Recognition,
+  result: string,
+): Partial<AiTestPhoto> {
+  if ('empty' in expected || expected.ref === undefined) return {};
+  const applied = {
+    ...got,
+    dishes: got.dishes.map((d) =>
+      d.base?.auto ? { ...d, kcal: (d.base.kcal100 * d.grams) / 100 } : d,
+    ),
+  };
+  const hint = got.dishes.find((d) => d.base)?.base;
+  const baseResult = checkPhoto(expected, applied).result;
+  return {
+    devPct: pct(totalKcal(got), expected.ref),
+    devBasePct: pct(totalKcal(applied), expected.ref),
+    ...(hint && { base: { foodId: hint.foodId, auto: hint.auto } }),
+    ...(baseResult !== result && { baseResult }),
+  };
+}
+
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = xs.toSorted((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : Math.round(((s[m - 1]! + s[m]!) / 2) * 10) / 10;
+};
+
+/**
+ * The numbers for the AC-9.3 threshold: median |deviation| over the `simple` photos without and
+ * with the base, auto hints on them naming another food, and photos the base turned from ok to failed.
+ */
+export function baseSummary(photos: AiTestPhoto[], expected: Expected[]) {
+  const simple = photos.flatMap((p) => {
+    const e = expected.find((x) => x.file === p.file);
+    return e && 'simple' in e && e.simple && p.devPct !== undefined
+      ? [{ p, e }]
+      : [];
+  });
+  return {
+    simple: simple.length,
+    medianDevPct: median(simple.map(({ p }) => Math.abs(p.devPct!))),
+    medianDevBasePct: median(
+      simple.map(({ p }) => Math.abs(p.devBasePct ?? p.devPct!)),
+    ),
+    wrongBase: simple.filter(
+      ({ p, e }) => p.base?.auto && p.base.foodId !== e.food,
+    ).length,
+    brokenByBase: photos.filter(
+      (p) => p.result === 'ok' && p.baseResult !== undefined,
+    ).length,
   };
 }
 

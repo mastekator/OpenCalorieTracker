@@ -71,7 +71,27 @@ it('scores a raw-products photo by grams and an old case as before', async () =>
     misses: [],
     result: 'ok',
   });
-  expect(photos[1]).toMatchObject({ got: 'Banana', questions: 0 });
+  expect(photos[1]).toMatchObject({ got: 'Banana', questions: 0, devPct: 0 });
+  expect(photos[1]!.base).toBeUndefined();
+});
+
+it('applies the base hint of a named food to the deviation only', async () => {
+  const { photos } = await pendingPhotos();
+  await testPhotos(
+    mockModel(
+      { items: [carrot] },
+      { dishes: [{ ...banana, food: 'banana, raw' }] },
+    ),
+    photos,
+  );
+  // 120 g at the base's 89 kcal/100 g is 107 kcal against ref 105.
+  expect(photos[1]).toMatchObject({
+    kcal: 105,
+    devPct: 0,
+    devBasePct: 1.9,
+    base: { foodId: 'usda:173944', auto: true },
+  });
+  expect(photos[1]!.baseResult).toBeUndefined();
 });
 
 it('names the grams and barcode misses of a raw product', async () => {

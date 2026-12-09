@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { access, readdir, readFile } from 'node:fs/promises';
+import { foodIndex } from '../../foods/search.js';
 import {
+  baseSummary,
+  checkBase,
   checkPhoto,
   compare,
   compareIngredients,
@@ -369,13 +372,33 @@ describe('expected.json', () => {
     expect(expectedFileSchema.safeParse([eggs]).success).toBe(false);
   });
 
-  it('is set 5 and every photo is next to the server package', async () => {
+  it('is set 6 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(5);
+    expect(set).toBe(6);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),
       ).resolves.toBeUndefined();
+  });
+
+  it('names only built-in foods for the simple photos', async () => {
+    const { photos } = await readExpected();
+    const ids = new Set(foodIndex().map((f) => f.food.id));
+    const foods = photos.flatMap((e) =>
+      'food' in e && e.food ? [e.food] : [],
+    );
+    expect(foods.length).toBeGreaterThan(0);
+    for (const id of foods) expect(ids).toContain(id);
+  });
+
+  it('takes simple only with ref, and food only with simple', () => {
+    const egg = { file: 'e.jpg', level: 'exact', dishes: [{ words: ['egg'] }] };
+    const ok = (p: object) =>
+      expectedFileSchema.safeParse({ set: 6, photos: [p] }).success;
+    expect(ok({ ...egg, ref: 70, simple: true, food: 'usda:1' })).toBe(true);
+    expect(ok({ ...egg, per100: [140, 160], simple: true })).toBe(false);
+    expect(ok({ ...egg, ref: 70, food: 'usda:1' })).toBe(false);
+    expect(ok({ ...egg, ref: 70, simple: true, food: '173424' })).toBe(false);
   });
 
   it('keeps the awaiting cases out of the run until their photo comes', async () => {
@@ -419,5 +442,167 @@ describe('expected.json', () => {
       }
       expect(markers, f).not.toContain(0xe1);
     }
+  });
+});
+
+describe('checkBase', () => {
+  const banana: Expected = {
+    file: 'banana.jpg',
+    level: 'exact',
+    ref: 100,
+    simple: true,
+    food: 'usda:173944',
+    dishes: [{ words: ['banana'], count: 1 }],
+  };
+  const banan = (kcal: number, base?: { kcal100: number; auto: boolean }) =>
+    got({
+      ...dish('Banana', kcal),
+      ...(base && {
+        base: {
+          foodId: 'usda:173944',
+          name: 'Banana',
+          protein100: 1,
+          fat100: 0,
+          carbs100: 23,
+          ...base,
+        },
+      }),
+    });
+  const result = (r: ReturnType<typeof banan>) => checkPhoto(banana, r).result;
+
+  it('applies an auto hint to the kcal and keeps the verdict apart', () => {
+    const answer = banan(110, { kcal100: 89, auto: true });
+    expect(checkBase(banana, answer, result(answer))).toEqual({
+      devPct: 10,
+      devBasePct: -11,
+      base: { foodId: 'usda:173944', auto: true },
+    });
+  });
+
+  it('leaves a hint that is not auto, and records a result the base changes', () => {
+    const off = banan(85, { kcal100: 60, auto: false });
+    expect(checkBase(banana, off, result(off))).toMatchObject({
+      devPct: -15,
+      devBasePct: -15,
+      base: { auto: false },
+    });
+    const broken = banan(100, { kcal100: 70, auto: true });
+    expect(checkBase(banana, broken, result(broken))).toEqual({
+      devPct: 0,
+      devBasePct: -30,
+      base: { foodId: 'usda:173944', auto: true },
+      baseResult: 'Calories out of range',
+    });
+  });
+
+  it('gives a photo without a hint the same deviation, and nothing without ref', () => {
+    const plain = banan(105);
+    expect(checkBase(banana, plain, result(plain))).toEqual({
+      devPct: 5,
+      devBasePct: 5,
+    });
+    const pack: Expected = {
+      file: 'p.jpg',
+      level: 'exact',
+      per100: [100, 120],
+      dishes: [{ words: ['banana'] }],
+    };
+    expect(checkBase(pack, plain, 'ok')).toEqual({});
+    expect(checkBase({ file: 'c.jpg', empty: true }, plain, 'ok')).toEqual({});
+  });
+});
+
+describe('baseSummary', () => {
+  const simple = (file: string, food?: string): Expected => ({
+    file,
+    level: 'exact',
+    ref: 100,
+    simple: true,
+    ...(food && { food }),
+    dishes: [{ words: ['x'] }],
+  });
+  const mixed: Expected = {
+    file: 'pilaf.jpg',
+    level: 'notExact',
+    ref: 600,
+    dishes: [{ words: ['pilaf'] }],
+  };
+  const expected = [
+    simple('a.jpg', 'usda:1'),
+    simple('b.jpg', 'usda:2'),
+    simple('c.jpg'),
+    mixed,
+  ];
+
+  it('takes the median of the simple photos and counts wrong and harmful hints', () => {
+    const photos = [
+      {
+        file: 'a.jpg',
+        expected: '',
+        result: 'ok',
+        devPct: -30,
+        devBasePct: 2,
+        base: { foodId: 'usda:1', auto: true },
+      },
+      {
+        file: 'b.jpg',
+        expected: '',
+        result: 'ok',
+        devPct: 10,
+        devBasePct: -4,
+        base: { foodId: 'usda:9', auto: true },
+      },
+      { file: 'c.jpg', expected: '', result: 'ok', devPct: 20, devBasePct: 20 },
+      {
+        file: 'pilaf.jpg',
+        expected: '',
+        result: 'ok',
+        devPct: 90,
+        devBasePct: 90,
+        base: { foodId: 'usda:5', auto: true },
+        baseResult: 'Calories out of range',
+      },
+    ];
+    expect(baseSummary(photos, expected)).toEqual({
+      simple: 3,
+      medianDevPct: 20,
+      medianDevBasePct: 4,
+      wrongBase: 1,
+      brokenByBase: 1,
+    });
+  });
+
+  it('averages the middle pair and skips photos without a deviation', () => {
+    const photos = [
+      { file: 'a.jpg', expected: '', result: 'ok', devPct: 5, devBasePct: 5 },
+      {
+        file: 'b.jpg',
+        expected: '',
+        result: 'ok',
+        devPct: -10,
+        devBasePct: 3,
+        base: { foodId: 'usda:2', auto: false },
+      },
+      { file: 'c.jpg', expected: '', result: 'error timeout' },
+    ];
+    expect(baseSummary(photos, expected)).toEqual({
+      simple: 2,
+      medianDevPct: 7.5,
+      medianDevBasePct: 4,
+      wrongBase: 0,
+      brokenByBase: 0,
+    });
+  });
+
+  it('is empty for an old run without the new fields', () => {
+    expect(
+      baseSummary([{ file: 'a.jpg', expected: '', result: 'ok' }], expected),
+    ).toEqual({
+      simple: 0,
+      medianDevPct: null,
+      medianDevBasePct: null,
+      wrongBase: 0,
+      brokenByBase: 0,
+    });
   });
 });
