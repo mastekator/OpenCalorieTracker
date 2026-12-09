@@ -89,6 +89,51 @@ describe('parseOffProduct', () => {
     expect(parseOffProduct(p).packG).toBe(packG);
   });
 
+  it('OCT-913: a drink whose volume is only in the name', () => {
+    const p = parseOffProduct({
+      product_name: 'You c orange 140 ml',
+      product_name_en: '12001005 You c orange 140 ml',
+      quantity: '5',
+      product_quantity: null,
+      product_quantity_unit: null,
+      serving_size: '140g',
+      serving_quantity: 140,
+      categories_tags: ['id:Health supplement'],
+      nutriments: { 'energy-kcal_100g': 40, carbohydrates_100g: 10 },
+    });
+    expect(p).toMatchObject({ per: 'ml', packG: 140, servingG: 140 });
+    expect(p.names.en).toBe('You c orange 140 ml');
+    expect(p.micros).toBeUndefined();
+  });
+
+  it.each([
+    ['330 ml', { quantity: '330 ml' }, 'ml', 330],
+    ['1 l', { quantity: '1 l' }, 'ml', 1000],
+    ['0,5 л', { quantity: '0,5 л' }, 'ml', 500],
+    ['33 cl', { quantity: '33cl' }, 'ml', 330],
+    ['beverages tag', { categories_tags: ['en:beverages'] }, 'ml', null],
+    ['ml in serving', { serving_size: '250 ml' }, 'ml', null],
+    [
+      'chocolate',
+      { product_name: 'Шоколад 100 г', quantity: '100 g' },
+      'g',
+      100,
+    ],
+    ['1 kg in the name', { product_name: 'Rice 1 kg' }, 'g', 1000],
+    ['quantity wins', { product_quantity: 250, quantity: '300 ml' }, 'ml', 250],
+  ])('reads free-text amounts: %s', (_, p, per, packG) => {
+    expect(parseOffProduct(p)).toMatchObject({ per, packG });
+  });
+
+  it.each([
+    ['12001005 You c orange', 'You c orange'],
+    ['7 Days croissant', '7 Days croissant'],
+    ['100% juice', '100% juice'],
+    ['12345 bar', '12345 bar'],
+  ])('strips a leading code from the name: %s', (raw, name) => {
+    expect(parseOffProduct({ product_name: raw }).names.default).toBe(name);
+  });
+
   it.each([
     ['beer by strength', { nutriments: { alcohol_100g: 4.8 } }, true],
     [
@@ -258,7 +303,7 @@ describe('GET /api/barcodes/:code (ADR-0034 §3, §4)', () => {
     });
     const [url, init] = t.fetchFn.mock.calls[0]!;
     expect(url).toBe(
-      `https://world.openfoodfacts.org/api/v2/product/${CODE}.json?fields=product_name,product_name_en,product_name_ru,brands,nutriments,serving_quantity,serving_size,product_quantity,product_quantity_unit,categories_tags`,
+      `https://world.openfoodfacts.org/api/v2/product/${CODE}.json?fields=product_name,product_name_en,product_name_ru,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,categories_tags`,
     );
     expect(Object.keys(init!.headers!)).toEqual(['user-agent']);
     expect((init!.headers as Record<string, string>)['user-agent']).toMatch(

@@ -16,6 +16,7 @@ const FIELDS = [
   'nutriments',
   'serving_quantity',
   'serving_size',
+  'quantity',
   'product_quantity',
   'product_quantity_unit',
   'categories_tags',
@@ -49,6 +50,32 @@ const num = (v: unknown) => {
 };
 const text = (v: unknown) =>
   typeof v === 'string' && v.trim() ? v.trim() : null;
+// A barcode-like number some OFF names start with: "12001005 You c orange".
+const name = (v: unknown) =>
+  text(typeof v === 'string' ? v.replace(/^\s*\d{6,}\s+/, '') : v);
+
+/** Units of a free-text amount → [factor to g or ml, is a volume]. */
+const UNITS: Record<string, [number, boolean]> = {
+  ml: [1, true],
+  мл: [1, true],
+  cl: [10, true],
+  l: [1000, true],
+  л: [1000, true],
+  g: [1, false],
+  г: [1, false],
+  kg: [1000, false],
+  кг: [1000, false],
+};
+const AMOUNT =
+  /(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s*(ml|мл|cl|kg|кг|l|л|g|г)(?!\p{L})/iu;
+
+/** The first amount with a unit in free text ("330 ml", "0,5 л", "1 kg"), in g or ml. */
+export function amountOf(s: string | null) {
+  const m = s ? AMOUNT.exec(s) : null;
+  if (!m) return null;
+  const [factor, volume] = UNITS[m[2]!.toLowerCase()]!;
+  return { value: Number(m[1]!.replace(',', '.')) * factor, volume };
+}
 
 /** OFF nutriment (in grams per 100) → our key and the factor to its unit. */
 const OFF_MICROS: [string, MicroKey, number][] = [
@@ -87,14 +114,22 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     num(n['energy-kcal_100g']) ??
     (kj === null ? null : Math.round((kj / 4.184) * 10) / 10);
   const serving = num(p.serving_quantity);
-  const pack = num(p.product_quantity);
   const names: Record<string, string> = {};
-  const name = text(p.product_name);
-  if (name) names.default = name;
+  const main = name(p.product_name);
+  if (main) names.default = main;
   for (const l of LOCALES) {
-    const local = text(p[`product_name_${l}`]);
+    const local = name(p[`product_name_${l}`]);
     if (local) names[l] = local;
   }
+  // OFF often fills only the free text: "140 ml" in the name, "330 ml" in quantity (OCT-913).
+  const amounts = [p.quantity, ...Object.values(names), p.serving_size].map(
+    (v) => amountOf(text(v)),
+  );
+  const pack =
+    num(p.product_quantity) ??
+    // serving_size is a portion, not the package.
+    amounts.slice(0, -1).find((a) => a)?.value ??
+    null;
   const abv = num(n['alcohol_100g']);
   const micros = offMicros(n);
   const tags = Array.isArray(p.categories_tags) ? p.categories_tags : [];
@@ -105,7 +140,12 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     protein100: num(n['proteins_100g']),
     fat100: num(n['fat_100g']),
     carbs100: num(n['carbohydrates_100g']),
-    per: p.product_quantity_unit === 'ml' ? 'ml' : 'g',
+    per:
+      p.product_quantity_unit === 'ml' ||
+      amounts.some((a) => a?.volume) ||
+      tags.includes('en:beverages')
+        ? 'ml'
+        : 'g',
     servingG:
       serving !== null && serving >= 1 && serving <= 2000 ? serving : null,
     servingText: text(p.serving_size),
