@@ -11,7 +11,7 @@ type Props = {
   /** The cached preview: shown at once, and alone when the full photo is missing. */
   preview: string;
   /** `?size=full`, or null when the storage setting kept only the preview (ADR-0008). */
-  full: string | null;
+  full: string | null | undefined;
   /** Caption on top, e.g. the meal and its time. */
   title: string;
   alt: string;
@@ -91,7 +91,8 @@ export function PhotoViewer({
     else setDy(0);
   };
 
-  const fullShown = !!full && status !== 'error';
+  // Undefined: the app build is still fetching it (ADR-0048 §1); the spinner shows.
+  const fullShown = full !== null && status !== 'error';
   const loaded = fullShown && status === 'loaded';
 
   return (
@@ -163,7 +164,7 @@ export function PhotoViewer({
             )}
           </div>
           <div className="viewer__foot">
-            {!full ? (
+            {full === null ? (
               <p className="viewer__note" role="note">
                 <Clock aria-hidden="true" />
                 <span>
