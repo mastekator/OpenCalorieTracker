@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { MeResponse } from '@oct/shared';
 import { openUserDb } from '../data/db';
 import { clearLocal, setLastUser } from '../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
@@ -8,7 +9,7 @@ import { SessionProvider, useSession } from './SessionContext';
 
 vi.mock('../native/flag', () => ({ NATIVE: true }));
 
-const me = { id: 1, email: 'anna@example.com' };
+const me = { id: 1, email: 'anna@example.com' } as MeResponse;
 
 function Probe() {
   const { user } = useSession();
