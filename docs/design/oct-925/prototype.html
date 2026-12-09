@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-925 · Period report v2</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<link rel="stylesheet" href="export-light.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-925. Screen parts use tokens only (../oct-13/tokens.css).
+   New tokens proposed for tokens.css are declared in :root below and listed in the spec. */
+:root {
+  --color-weight: #6B4FA0;
+  --report-hero-size: var(--text-title-size);  /* main conclusion text */
+  --likely-bar-w: 4px;                          /* plausibility meter: 3 bars of growing height */
+  --likely-bar-h: 12px;
+  --retro-icon-size: 24px;                      /* kind mark of a retrospective item */
+  --story-w: 360px; --story-h: 640px;           /* 1080×1920 at 1/3 */
+  --pdf-w: 595px;   --pdf-h: 842px;             /* A4 in pt, shown with --pdf-zoom */
+  --pdf-zoom: 0.705;
+}
+:root[data-theme="dark"] { --color-weight: #C2A8EE; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-weight: #C2A8EE; } }
+
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+.fold { position: absolute; left: 0; right: 0; top: 812px; border-top: 2px dashed var(--color-danger); pointer-events: none; }
+.fold span { position: absolute; right: var(--space-2); top: 2px; font-size: var(--text-caption-size); color: var(--color-danger); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--control-height-lg) + var(--space-10)); }
+.desk { width: 1180px; height: 760px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-6) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; overflow: hidden; }
+.desk__cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--space-6); align-items: start; }
+.desk__col { display: grid; gap: var(--space-4); }
+
+/* ---- shared controls ---- */
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- report header ---- */
+.nav { display: flex; align-items: center; justify-content: space-between; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-2)) 0; }
+.nav .btn { padding: 0 var(--space-2); font-weight: 500; }
+.rh { display: grid; gap: var(--space-1); }
+.rh__kick { margin: 0; font-size: var(--text-caption-size); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-accent); }
+.rh__t { margin: 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.rh__m { margin: 0; font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.rh__me { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.rh__me svg { width: 14px; height: 14px; }
+
+/* ---- NEW: main conclusion (hero) + three numbers ---- */
+.hero { display: grid; gap: var(--space-4); padding: var(--space-5) var(--space-4) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); }
+.hero__cap { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-caption-size); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-accent); }
+.hero__cap svg { width: 14px; height: 14px; }
+.hero__t { margin: 0; font: 600 var(--report-hero-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); text-wrap: pretty; }
+.hero__t em { font-style: normal; color: var(--color-accent); }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.stat { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); align-content: start; }
+.stat b { font: 700 var(--text-headline-size)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat small { font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.stat .bar { height: 4px; margin-top: var(--space-1); border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.stat .bar i { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
+.stat .bar--p i { background: var(--color-protein); }
+.hero__invite { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); font-size: var(--text-subhead-size); }
+.skel { display: grid; gap: var(--space-2); }
+.skel i { display: block; height: 14px; border-radius: var(--radius-sm); background: rgb(from var(--color-accent) r g b / .16); }
+.skel i:nth-child(2) { width: 85%; } .skel i:nth-child(3) { width: 55%; }
+
+/* ---- calendar (from OCT-153) ---- */
+.cal { display: grid; gap: var(--space-2); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); }
+.cal-grid .wd { font-size: var(--text-caption-size); color: var(--color-text-secondary); text-align: center; }
+.day { position: relative; aspect-ratio: 1; min-height: 36px; border-radius: var(--radius-sm); display: grid; place-items: center; font-size: var(--text-footnote-size); font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--color-surface-2); color: var(--color-text); }
+.day.in { background: var(--color-accent-soft); color: var(--color-accent); }
+.day.above { background-color: var(--color-warning-soft); color: var(--color-warning);
+  background-image: repeating-linear-gradient(-45deg, rgb(from var(--color-warning) r g b / .14) 0 calc(var(--hatch-size) / 2), transparent 0 var(--hatch-size)); }
+.day.none { background: transparent; outline: 1px dashed var(--color-border-strong); outline-offset: -1px; color: var(--color-text-secondary); font-weight: 400; }
+.day.blank { background: transparent; }
+.day.st::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 3px; height: 2px; border-radius: 2px; background: var(--color-accent); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+.cal-legend span { display: flex; align-items: center; gap: var(--space-1); }
+.cal-legend .day { min-height: 0; width: 12px; height: 12px; border-radius: 3px; aspect-ratio: auto; }
+
+/* ---- NEW: retrospective ---- */
+.sec-t { margin: var(--space-2) 0 0; display: flex; align-items: center; gap: var(--space-2); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.sec-t small { margin-left: auto; font-size: var(--text-footnote-size); font-weight: 400; color: var(--color-text-secondary); }
+.retro { display: grid; padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.ri { display: grid; grid-template-columns: var(--retro-icon-size) 1fr; gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; }
+.ri + .ri { border-top: 1px solid var(--color-separator); }
+.ri__m { width: var(--retro-icon-size); height: var(--retro-icon-size); border-radius: var(--radius-full); display: grid; place-items: center; box-sizing: border-box; margin-top: 1px; }
+.ri__m svg { width: 14px; height: 14px; }
+.k-good .ri__m { background: var(--color-accent); color: var(--color-on-accent); }
+.k-imp .ri__m { border: 2px solid var(--color-text); color: var(--color-text); }
+.k-gap .ri__m { border: 2px dashed var(--color-border-strong); color: var(--color-text-secondary); }
+.ri__h { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--text-body-size); line-height: var(--text-body-lh); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ri__h span { flex: 1; }
+.ri__h svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--color-text-secondary); }
+.ri__p { grid-column: 2; margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.step { grid-column: 2; margin: var(--space-2) 0 0; display: grid; gap: 2px; padding: var(--space-2) var(--space-3) var(--space-3); border-radius: var(--radius-md);
+  background: var(--color-accent-soft); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.step b { color: var(--color-accent); font-size: var(--text-caption-size); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; display: inline-flex; gap: var(--space-1); align-items: center; }
+.step b svg { width: 14px; height: 14px; }
+.even { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-subhead-size); }
+
+/* ---- NEW: weight block (section 2A) ---- */
+.wb { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.wb__h { margin: 0; display: flex; align-items: center; gap: var(--space-2); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.wb__h i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-weight); flex: none; }
+.cmp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.cmp__l { color: var(--color-text-secondary); }
+.cmp__b { height: 8px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.cmp__b i { display: block; height: 100%; border-radius: inherit; background: var(--color-weight); }
+.cmp__b--x i { background: var(--color-border-strong); }
+.cmp__n { text-align: right; font-weight: 600; }
+.why { margin: 0; padding: 0; list-style: none; display: grid; }
+.why li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-separator); }
+.why li b { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-weight: 600; }
+.why li p { grid-column: 1 / -1; margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.lk { display: inline-flex; align-items: flex-end; gap: var(--space-2); font-size: var(--text-caption-size); font-weight: 600; color: var(--color-text-secondary); white-space: nowrap; }
+.lk__m { display: inline-flex; align-items: flex-end; gap: 2px; height: var(--likely-bar-h); }
+.lk__m i { width: var(--likely-bar-w); border-radius: 1px; background: var(--color-separator); }
+.lk__m i:nth-child(1) { height: 40%; } .lk__m i:nth-child(2) { height: 70%; } .lk__m i:nth-child(3) { height: 100%; }
+.lk--3 .lk__m i, .lk--2 .lk__m i:nth-child(-n+2), .lk--1 .lk__m i:first-child { background: var(--color-weight); }
+.lk--3 { color: var(--color-text); }
+.wb .step { grid-column: auto; margin: 0; }
+.wb__own { font-size: var(--text-caption-size); color: var(--color-text-secondary); font-weight: 400; }
+.wb--warn { background: var(--color-warning-soft); }
+.wb--warn .wb__h { color: var(--color-warning); }
+.wb--none { grid-template-columns: auto 1fr; align-items: start; }
+.wb--none svg.ic { width: 24px; height: 24px; color: var(--color-weight); }
+.wb--none .acts { grid-column: 2; display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+
+/* ---- details (collapsed) ---- */
+.det { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.det__r { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); font-size: var(--text-body-size); }
+.det__r + .det__r, .det__body + .det__r { border-top: 1px solid var(--color-separator); }
+.det__r span { flex: 1; }
+.det__r small { font-size: var(--text-subhead-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.det__r svg { width: 18px; height: 18px; color: var(--color-text-secondary); }
+.det__r.open svg { transform: rotate(180deg); }
+.det__body { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); }
+.mac { display: grid; gap: var(--space-1); font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.mac__r { display: flex; justify-content: space-between; }
+.mac__b { height: 8px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.mac__b i { display: block; height: 100%; border-radius: inherit; }
+.foot { display: grid; gap: var(--space-2); }
+
+/* ---- banners ---- */
+.ban { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.ban svg { width: 20px; height: 20px; color: var(--color-text-secondary); margin-top: 1px; }
+.ban .acts { grid-column: 2; display: flex; gap: var(--space-2); margin-left: calc(-1 * var(--space-2)); }
+.ban--w { background: var(--color-warning-soft); }
+.ban--w svg { color: var(--color-warning); }
+
+/* sticky share bar */
+.dock { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--space-3) var(--screen-gutter) var(--space-8); background: linear-gradient(transparent, var(--color-bg) 30%); display: grid; gap: var(--space-2); }
+.dock .muted { display: flex; align-items: center; justify-content: center; gap: var(--space-1); }
+.dock .muted svg { width: 14px; height: 14px; }
+
+/* ---- share sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); }
+.ways { display: grid; padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.way { display: grid; grid-template-columns: 40px 1fr 22px; gap: 2px var(--space-3); align-items: center; padding: var(--space-3) 0; min-height: var(--tap-min); }
+.way + .way { border-top: 1px solid var(--color-separator); }
+.way__i { grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--color-surface-2); display: grid; place-items: center; color: var(--color-text-secondary); }
+.way__i svg { width: 22px; height: 22px; }
+.way b { font-size: var(--text-body-size); font-weight: 500; }
+.way small { grid-column: 2; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.radio { grid-row: 1 / span 2; grid-column: 3; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--color-border-strong); }
+.way.on .radio { border: 7px solid var(--color-accent); }
+.way.on .way__i { background: var(--color-accent-soft); color: var(--color-accent); }
+.sw { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.sw + .sw { margin-top: calc(-1 * var(--space-4)); border-top: 1px solid var(--color-separator); border-radius: 0; }
+.sw:has(+ .sw) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.sw + .sw:not(:has(+ .sw)) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.sw__t { font-size: var(--text-body-size); }
+.sw__s { grid-column: 1; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: var(--switch-width); height: var(--switch-height); border-radius: var(--radius-full); background: var(--color-accent); }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: calc(var(--switch-height) - 4px); height: calc(var(--switch-height) - 4px); border-radius: 50%; background: var(--color-on-accent); box-shadow: var(--shadow-toast); }
+.switch--off { background: var(--color-border-strong); }
+.switch--off::after { right: auto; left: 2px; }
+.note { margin: 0; display: flex; gap: var(--space-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.prep { display: flex; align-items: center; gap: var(--space-3); }
+.prep .bar { flex: 1; height: 4px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.prep .bar i { display: block; height: 100%; width: 57%; background: var(--color-accent); }
+.dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); box-sizing: border-box; }
+
+/* ---- settings ---- */
+.set-g { margin: var(--space-2) 0 calc(-1 * var(--space-2)) var(--space-4); font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.set-h { margin: calc(-1 * var(--space-2)) var(--space-4) 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list { padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-2) 0; }
+.row + .row { border-top: 1px solid var(--color-separator); }
+.row small { color: var(--color-text-secondary); font-size: var(--text-subhead-size); display: flex; align-items: center; gap: var(--space-1); text-align: right; }
+.row small svg { width: 16px; height: 16px; }
+.row .radio { grid-row: auto; flex: none; }
+.row.on .radio { border: 7px solid var(--color-accent); }
+.row__t { display: grid; gap: 2px; }
+.row__t small { justify-content: flex-start; text-align: left; font-size: var(--text-footnote-size); }
+.ghost { border: 1px dashed var(--color-border-strong); background: transparent; }
+.ghost .switch { opacity: 1; background: var(--color-surface-2); }
+.tag { display: inline-flex; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-caption-size); font-weight: 600; }
+
+/* ---- EXPORTS: always light (export-light.css re-declares colour tokens on .exp) ---- */
+.exp { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); box-shadow: var(--shadow-toast); outline: 1px solid var(--color-separator); }
+.exp-long { width: 360px; display: grid; gap: var(--space-3); padding: var(--space-6) var(--space-5) var(--space-5); box-sizing: border-box; }
+.exp .brand { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-caption-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.exp .brand b { color: var(--color-accent); font-weight: 700; letter-spacing: .02em; }
+.exp .hero__t { font-size: var(--text-title-size); }
+.exp .retro, .exp .wb, .exp .det, .exp .stat { box-shadow: none; }
+.exp .tbl { display: grid; gap: 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-footnote-size); font-variant-numeric: tabular-nums; }
+.exp .tbl div { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; }
+.exp .tbl div + div { border-top: 1px solid var(--color-separator); }
+.exp .tbl b { font-weight: 600; }
+.exp .tbl-h { margin: var(--space-1) 0 0; font: 600 var(--text-subhead-size)/1.3 var(--font-sans); }
+.exp .disc { margin: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); color: var(--color-text-secondary); }
+.exp .ri { padding: var(--space-3) 0; }
+.exp .ri__h { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.exp .ri__p, .exp .step { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.exp .ri__h svg { display: none; }
+.story { position: relative; width: var(--story-w); height: var(--story-h); box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-4); }
+.story__n { margin-top: auto; display: flex; justify-content: space-between; font-size: var(--text-caption-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.story .big { margin: var(--space-4) 0 0; font: 700 1.75rem/1.2 var(--font-sans); letter-spacing: var(--tracking-tight); text-wrap: pretty; }
+.story .big em { font-style: normal; color: var(--color-accent); }
+.story h3 { margin: 0; display: flex; align-items: center; gap: var(--space-2); font: 700 var(--text-title-size)/1.2 var(--font-sans); }
+.story h3 .ri__m { width: 28px; height: 28px; }
+.story .ri { padding: var(--space-3) 0; }
+.story .ri__h { font-size: var(--text-headline-size); line-height: var(--text-headline-lh); }
+.story .ri__p, .story .step, .story .tbl { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.story .tbl div { padding: var(--space-2) 0; }
+.story .big { font-size: 2rem; }
+.story .why li b { font-size: var(--text-subhead-size); }
+.story .why li p, .story .xx { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.pdf .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+.stories { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.pdf { zoom: var(--pdf-zoom); width: var(--pdf-w); height: var(--pdf-h); box-sizing: border-box; padding: var(--space-6) var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+
+/* ---- icons ---- */
+const I = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>',
+  gap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  scale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  long: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 7h4M10 11h4M10 15h4"/></svg>',
+  stories: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="5" width="7" height="14" rx="1.5"/><rect x="11" y="5" width="7" height="14" rx="1.5"/><path d="M21 7v10"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h5"/></svg>',
+  text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 11h16M4 16h10"/></svg>',
+  empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"><rect x="3" y="4" width="18" height="17" rx="3"/></svg>',
+};
+
+/* ---- data: the owner's control example, 17 Nov – 9 Dec ---- */
+const D = {
+  period: L('17 ноября – 9 декабря', '17 November – 9 December'),
+  short: L('17.11–9.12', '17.11–9.12'),
+  meta: L('23 дня · 20 с записями · 3 без записей', '23 days · 20 logged · 3 without entries'),
+  me: L('Мужчина, 34 года, 180 см, 82,4 кг', 'Male, 34, 180 cm, 82.4 kg'),
+};
+// calendar: Mon 17 Nov … Tue 9 Dec. i=in norm, b=below, a=above, n=no entries; s=part of a streak
+const DATES = [17,18,19,20,21,22,23,24,25,26,27,28,29,30,1,2,3,4,5,6,7,8,9];
+function calendar({ legend = true, small = false } = {}) {
+  const wd = L('Пн Вт Ср Чт Пт Сб Вс', 'Mo Tu We Th Fr Sa Su').split(' ').map(w => `<span class="wd">${w}</span>`).join('');
+  const kinds = ['b','b','i','b','b','a','a', 'b','i','n','n','i','i','a', 'b','b','b','b','b','a','n', 'b','b'];
+  const streak = new Set([8,11,12]);
+  const cells = DATES.map((d, i) => { const k = kinds[i]; const cls = { i: 'in', b: '', a: 'above', n: 'none' }[k];
+    return `<span class="day ${cls}${streak.has(i) ? ' st' : ''}" aria-label="${d}">${d}</span>`; }).join('');
+  const lg = legend ? `<div class="cal-legend"><span><i class="day in"></i>${L('в норме', 'on target')}</span><span><i class="day"></i>${L('ниже', 'below')}</span><span><i class="day above"></i>${L('выше', 'above')}</span><span><i class="day none"></i>${L('нет записей', 'no entries')}</span></div>` : '';
+  return `<div class="cal"><div class="cal-grid">${wd}${cells}</div>${lg}</div>`;
+}
+
+/* ---- blocks ---- */
+const header = (o = {}) => `${o.nav === false ? '' : `<div class="nav"><button class="btn">${I.back}${L('Отчёты', 'Reports')}</button><button class="ibtn" aria-label="${L('Поделиться', 'Share')}">${I.share}</button></div>`}
+<div class="rh"><p class="rh__kick">${L('Отчёт за период', 'Period report')}${o.ai === false ? '' : ''}</p><h1 class="rh__t">${o.title || D.period}</h1>
+<p class="rh__m">${o.meta || D.meta}</p>${o.me === false ? '' : `<p class="rh__me">${I.person}${D.me}</p>`}</div>`;
+
+const stat = (b, s, pct, cls = '') => `<div class="stat"><b>${b}</b><small>${s}</small>${pct != null ? `<span class="bar ${cls}"><i style="width:${pct}%"></i></span>` : ''}</div>`;
+const THREE = () => `<div class="three">${stat(L('1 840', '1,840'), L('ккал в день из 2 100', 'kcal a day of 2,100'), 88)}${stat(L('6 из 20', '6 of 20'), L('дней в норме', 'days on target'), 30)}${stat(L('83 г', '83 g'), L('белка из 124 г', 'protein of 124 g'), 67, 'bar--p')}</div>`;
+
+const CONC = {
+  slow: L('Вес идёт медленнее, чем выходит по калориям: <em>−1,3 кг</em> вместо −2,1. Похоже, около 290 ккал в день не попадают в дневник.',
+          'Your weight is moving slower than the calories suggest: <em>−1.3 kg</em> instead of −2.1. It looks like about 290 kcal a day never reach the diary.'),
+  plan: L('Вес идёт по плану: <em>−1,9 кг</em> за 23 дня. Помогли ровный дефицит около 450 ккал и записи почти каждый день.',
+          'Your weight is on plan: <em>−1.9 kg</em> in 23 days. A steady deficit of about 450 kcal and near-daily logging did it.'),
+  fast: L('Вес снижается быстрее плана: <em>−3,4 кг</em> за 23 дня при плане −2,0. Стоит есть немного больше.',
+          'Your weight is dropping faster than planned: <em>−3.4 kg</em> in 23 days against −2.0. It is worth eating a little more.'),
+  noW: L('Белка в среднем <em>83 из 124 г</em> — это главное, что стоит поправить в следующем периоде.',
+         'Protein averaged <em>83 of 124 g</em> — the main thing to fix next period.'),
+  tpl: L('Вес: −1,3 кг по тренду при ожидаемых −2,1 кг по калориям. Около 290 ккал в день не в дневнике.',
+         'Weight: −1.3 kg by trend against −2.1 kg expected from calories. About 290 kcal a day are not in the diary.'),
+};
+const hero = (t, o = {}) => `<section class="hero" aria-label="${L('Главное', 'Key takeaway')}"><p class="hero__cap">${o.tpl ? '' : I.spark}${L('Главное', 'Key takeaway')}</p>
+${o.loading ? `<div class="skel" aria-label="${L('Пишем выводы…', 'Writing the summary…')}"><i></i><i></i><i></i></div><p class="muted">${L('Пишем выводы — числа уже готовы', 'Writing the summary — numbers are ready')}</p>` : `<p class="hero__t">${t}</p>`}
+${o.invite ? `<div class="hero__invite"><span>${L('Задайте норму — сравним с ней', 'Set a target to compare against')}</span><button class="btn btn--sm btn--plain">${L('Задать', 'Set')}</button></div>` : THREE()}</section>`;
+
+const step = t => `<p class="step"><b>${I.arrow}${L('Шаг', 'Next step')}</b><span>${t}</span></p>`;
+const MK = { good: I.check, imp: I.up, gap: I.gap };
+const ri = (k, h, p, s, link = true) => `<div class="ri k-${k}"><span class="ri__m" aria-hidden="true">${MK[k]}</span><p class="ri__h"><span>${h}</span>${link ? I.chev : ''}</p>${p ? `<p class="ri__p">${p}</p>` : ''}${s ? step(s) : ''}</div>`;
+const lk = lvl => `<span class="lk lk--${lvl}"><span class="lk__m" aria-hidden="true"><i></i><i></i><i></i></span>${[0, L('Маловероятно', 'Less likely'), L('Возможно', 'Possible'), L('Вероятно', 'Likely')][lvl]}</span>`;
+
+const weightBlock = (kind, o = {}) => {
+  if (kind === 'slow') return `<section class="wb"><h2 class="wb__h"><i></i>${L('Почему вес шёл медленнее плана', 'Why the weight moved slower than planned')}</h2>
+<div class="cmp"><span class="cmp__l">${L('По калориям', 'From calories')}</span><span class="cmp__b cmp__b--x"><i style="width:100%"></i></span><span class="cmp__n">${L('−2,1 кг', '−2.1 kg')}</span>
+<span class="cmp__l">${L('По тренду', 'By trend')}</span><span class="cmp__b"><i style="width:62%"></i></span><span class="cmp__n">${L('−1,3 кг', '−1.3 kg')}</span></div>
+<ul class="why">
+<li><b>${L('Часть еды не записана', 'Some food is not logged')}</b>${lk(3)}<p>${L('Около 290 ккал в день не в дневнике. Масло и соусы встречаются в записях 2 раза за 20 дней, перекусы — только в будни.', 'About 290 kcal a day are missing. Oil and sauces appear twice in 20 days of entries, snacks only on weekdays.')}</p></li>
+<li><b>${L('Субботы выше нормы', 'Saturdays above target')}</b>${lk(2)}<p>${L('В субботы в среднем 2 640 ккал — на 540 больше нормы.', 'Saturdays average 2,640 kcal — 540 above target.')}</p></li>
+<li><b>${L('Колебания воды', 'Water swings')}${o.tpl ? '' : ` <span class="wb__own">${L('· наблюдение ИИ', '· AI observation')}</span>`}</b>${lk(1)}<p>${L('Вес между соседними взвешиваниями скакал на 1,1 кг. Так бывает от солёного, тренировок, цикла.', 'Weight jumped 1.1 kg between neighbouring weigh-ins. Salty food, workouts or the cycle can do that.')}</p></li>
+</ul>${o.tpl ? '' : step(L('Две недели записывайте перекусы и масло при готовке — посмотрим, сойдётся ли.', 'For two weeks, log snacks and cooking oil — then we will see if it adds up.'))}</section>`;
+  if (kind === 'plan') return `<section class="wb"><h2 class="wb__h"><i></i>${L('Что помогло', 'What helped')}</h2>
+<div class="cmp"><span class="cmp__l">${L('План', 'Plan')}</span><span class="cmp__b cmp__b--x"><i style="width:100%"></i></span><span class="cmp__n">${L('−2,0 кг', '−2.0 kg')}</span>
+<span class="cmp__l">${L('По тренду', 'By trend')}</span><span class="cmp__b"><i style="width:95%"></i></span><span class="cmp__n">${L('−1,9 кг', '−1.9 kg')}</span></div>
+<div class="retro" style="padding:0">${ri('good', L('Дефицит в среднем 450 ккал в день', 'Average deficit of 450 kcal a day'), '', '', false)}${ri('good', L('Записи в 22 из 23 дней', 'Entries on 22 of 23 days'), '', '', false)}${ri('good', L('Две серии по 5 дней в норме', 'Two 5-day streaks on target'), '', '', false)}</div></section>`;
+  if (kind === 'fast') return `<section class="wb wb--warn"><h2 class="wb__h">${I.warn.replace('<svg', '<svg width="20" height="20"')}${L('Вес снижается быстрее плана', 'Weight is dropping faster than planned')}</h2>
+<p class="muted" style="color:var(--color-text)">${L('−3,4 кг за 23 дня — это больше 1% веса в неделю. Быстрая потеря часто идёт за счёт мышц и воды. Добавьте 200–300 ккал в день или обсудите план со специалистом.', '−3.4 kg in 23 days is more than 1% of body weight a week. Fast loss often comes from muscle and water. Add 200–300 kcal a day or discuss the plan with a professional.')}</p></section>`;
+  if (kind === 'none') return `<section class="wb wb--none">${I.scale.replace('<svg', '<svg class="ic"')}<div><p class="ri__h" style="margin:0">${L('Без взвешиваний не видно, почему вес двигался или стоял', 'Without weigh-ins there is no way to tell why the weight moved or stalled')}</p>
+<p class="muted">${o.off ? L('Вес выключен в настройках отчёта.', 'Weight is turned off in report settings.') : L('За период 1 взвешивание — для тренда нужно хотя бы 3.', '1 weigh-in this period — the trend needs at least 3.')}</p></div>
+<div class="acts"><button class="btn btn--sm btn--plain">${o.off ? L('Включить вес в отчёт', 'Include weight in the report') : L('Записать вес', 'Log weight')}</button></div></section>`;
+};
+
+const RETRO = (o = {}) => {
+  const tpl = o.tpl;
+  const s = t => tpl ? '' : t;
+  return `
+<h2 class="sec-t">${L('Что получилось', 'What went well')}</h2>
+<div class="retro">${ri('good', L('Записи в 20 из 23 дней', 'Entries on 20 of 23 days'), s(L('Дневнику за этот период можно верить больше, чем обычно.', 'The diary for this period is more complete than usual.')), '')}
+${ri('good', L('6 дней подряд в норме: 22–27 ноября', '6 days in a row on target: 22–27 November'), '', '')}</div>
+<h2 class="sec-t">${L('Что улучшить', 'What to improve')}</h2>
+<div class="retro">${ri('imp', L('Белок 83 из 124 г — не хватает 41 г', 'Protein 83 of 124 g — 41 g short'), s(L('Завтрак сейчас самый лёгкий приём: 12% ккал дня.', 'Breakfast is the lightest meal: 12% of daily kcal.')),
+  s(L('Добавьте творог или яйца в завтрак — вы уже ели их 6 раз.', 'Add cottage cheese or eggs to breakfast — you have had them 6 times already.')))}
+${ri('imp', L('15 из 20 дней ниже нормы, в среднем на 260 ккал', '15 of 20 days below target, by 260 kcal on average'), s(L('Чаще всего — в будни, когда между обедом и ужином больше 6 часов.', 'Mostly on weekdays, when lunch and dinner are over 6 hours apart.')),
+  s(L('Около 16:00 добавьте перекус: йогурт или банан из ваших записей.', 'Add a snack around 4 pm: the yogurt or banana from your entries.')))}
+${ri('imp', L('Обед даёт 48% ккал дня', 'Lunch gives 48% of daily kcal'), s(L('Пик в 14:00; паста карбонара — 640 ккал за раз.', 'Peak at 2 pm; pasta carbonara is 640 kcal a serving.')),
+  s(L('Перенесите часть обеда на ужин: половину пасты — вечером.', 'Move part of lunch to dinner: half the pasta in the evening.')))}</div>
+<h2 class="sec-t">${L('Пробелы в записях', 'Gaps in the diary')}</h2>
+<div class="retro">${ri('gap', L('3 дня без записей: 26, 27 ноября, 7 декабря', '3 days without entries: 26, 27 November, 7 December'), '', s(L('Включите вечернее напоминание в 21:00.', 'Turn on an evening reminder at 9 pm.')))}
+${ri('gap', L('Завтрак записан в 9 из 20 дней', 'Breakfast logged on 9 of 20 days'), s(L('В остальные дни первый приём — после 12:00.', 'On other days the first meal is after noon.')), '')}</div>`;
+};
+
+const DET = (open) => {
+  const r = (t, v, o) => `<div class="det__r${o ? ' open' : ''}" role="button" aria-expanded="${!!o}"><span>${t}</span><small>${v}</small>${I.down}</div>`;
+  const mac = (n, c, a, b, p, cl) => `<div class="mac"><div class="mac__r"><span>${n}</span><b>${a} / ${b}${NB}${L('г', 'g')}</b></div><div class="mac__b"><i style="width:${p}%;background:var(${cl})"></i></div></div>`;
+  return `<h2 class="sec-t">${L('Подробнее', 'Details')}</h2><div class="det">
+${r(L('Калории', 'Calories'), L('1 840 в день', '1,840 a day'))}
+${r(L('Вес', 'Weight'), L('−1,3 кг', '−1.3 kg'))}
+${r(L('БЖУ', 'Macros'), L('Б 83 · Ж 71 · У 205', 'P 83 · F 71 · C 205'), open)}
+${open ? `<div class="det__body">${mac(L('Белки', 'Protein'), 0, 83, 124, 67, '--color-protein')}${mac(L('Жиры', 'Fat'), 0, 71, 70, 100, '--color-fat')}${mac(L('Углеводы', 'Carbs'), 0, 205, 236, 87, '--color-carbs')}<p class="muted">${L('Средние за 20 дней с записями.', 'Averages over 20 logged days.')}</p></div>` : ''}
+${r(L('Дни выше нормы', 'Days above target'), '3')}
+${r(L('Блюда', 'Dishes'), '41')}
+${r(L('Приёмы пищи', 'Meals'), L('пик в 14:00', 'peak 2 pm'))}</div>`;
+};
+
+const FOOT = (o = {}) => `<div class="foot"><p class="muted">${o.src || L('Сформирован 9 декабря · Текст: claude-sonnet-4.5', 'Generated 9 December · Text: claude-sonnet-4.5')}</p>
+<p class="muted">${L('Выводы — гипотезы по вашему дневнику, не медицинская рекомендация.', 'Conclusions are guesses from your diary, not medical advice.')}</p></div>`;
+const DOCK = () => `<div class="dock"><button class="btn btn--primary btn--wide">${I.share}${L('Поделиться', 'Share')}</button></div>`;
+
+const report = (o = {}) => `<div class="phone tall"><div class="scroll">${header(o)}${o.banner || ''}${hero(o.conc || CONC.slow, o)}
+${o.noCal ? '' : calendar()}
+${o.weight === null ? '' : weightBlock(o.weight || 'slow', o)}${o.retro === false ? '' : (o.retroHtml || RETRO(o))}${o.det === false ? '' : DET(o.open)}${FOOT(o)}</div>${DOCK()}</div>`;
+
+/* top part only (fixed height phone) */
+const topPart = (o = {}) => `<div class="phone"><div class="scroll">${header(o)}${o.banner || ''}${o.heroHtml || hero(o.conc || CONC.slow, o)}${o.after || ''}</div>${DOCK()}</div>`;
+
+/* ---- share sheet ---- */
+const ways = (sel = 'long') => {
+  const w = (k, ic, t, s) => `<div class="way${sel === k ? ' on' : ''}" role="radio" aria-checked="${sel === k}"><span class="way__i">${I[ic]}</span><b>${t}</b><small>${s}</small><span class="radio"></span></div>`;
+  return `<div class="ways" role="radiogroup" aria-label="${L('Способ', 'Format')}">
+${w('long', 'long', L('Одна длинная картинка', 'One long image'), L('Весь отчёт одним файлом — откроется в любом мессенджере', 'The whole report as one file — opens in any messenger'))}
+${w('stories', 'stories', L('Серия сторис', 'Story series'), L('9 кадров 9:16, по разделу на кадр', '9 frames 9:16, one section each'))}
+${w('pdf', 'pdf', 'PDF', L('4 страницы A4 — распечатать или отправить тренеру, врачу', '4 A4 pages — to print or send to a coach or doctor'))}
+${w('text', 'text', L('Текстом', 'As text'), L('Для переписки: вывод, ретроспектива, числа', 'For chat: takeaway, review, numbers'))}</div>`;
+};
+const personal = (on = true) => `<div class="sw"><span class="sw__t">${L('Вес и данные о себе', 'Weight and personal details')}</span><span class="switch${on ? '' : ' switch--off'}" role="switch" aria-checked="${on}"></span>
+<span class="sw__s">${on ? L('Карточка веса, причины по весу и строка «Мужчина, 34 года, 180 см, 82,4 кг»', 'Weight card, weight reasons and the line «Male, 34, 180 cm, 82.4 kg»') : L('Выгрузка без веса и данных о себе. Главный вывод — по остальным находкам', 'Export without weight and personal details. The takeaway uses the other findings')}</span></div>`;
+const shareBody = (o = {}) => `<div class="sheet__h"><h2 class="sheet__t">${L('Поделиться отчётом', 'Share report')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>
+${ways(o.sel)}${o.hide ? '' : personal(o.on !== false)}
+<p class="note">${I.lock}${L('Отчёт увидит тот, кому вы его отправите. Имя, email и фото в него не попадают.', 'Whoever you send it to will see the report. Your name, email and photos are never included.')}</p>
+${o.prep ? `<div class="prep" role="status"><span class="muted">${L('Готовим кадры: 4 из 9', 'Preparing frames: 4 of 9')}</span><span class="bar"><i></i></span></div><button class="btn btn--primary btn--wide" disabled style="opacity:.6">${L('Отправить', 'Send')}</button>`
+ : o.dl ? `<button class="btn btn--primary btn--wide">${L('Скачать все кадры', 'Download all frames')}</button><p class="muted" style="text-align:center">${L('Этот браузер не умеет отправлять несколько файлов сразу', 'This browser cannot send several files at once')}</p>`
+ : `<button class="btn btn--primary btn--wide">${o.desk ? L('Скачать', 'Download') : L('Отправить', 'Send')}</button>`}`;
+const shareSheet = (o = {}) => `<div class="phone"><div class="scroll">${header()}${hero(CONC.slow)}</div><div class="dim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="sheet__grab"></div>${shareBody(o)}</div></div>`;
+
+/* ---- exports (always light) ---- */
+const brand = right => `<div class="brand"><b>OpenCalorieTracker</b><span>${right}</span></div>`;
+const tbl = (h, rows) => `<p class="tbl-h">${h}</p><div class="tbl">${rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+const T = {
+  kcal: () => tbl(L('Калории', 'Calories'), [[L('В среднем в день', 'Average a day'), L('1 840 / 2 100', '1,840 / 2,100')], [L('За период', 'Period total'), L('36 800 ккал', '36,800 kcal')], [L('Ниже / в норме / выше', 'Below / on / above'), '15 / 6 / 3']]),
+  mac: () => tbl(L('БЖУ в среднем за день', 'Average macros a day'), [[L('Белки', 'Protein'), L('83 / 124 г', '83 / 124 g')], [L('Жиры', 'Fat'), L('71 / 70 г', '71 / 70 g')], [L('Углеводы', 'Carbs'), L('205 / 236 г', '205 / 236 g')]]),
+  meals: () => tbl(L('Приёмы пищи', 'Meals'), [[L('Завтрак', 'Breakfast'), '12%'], [L('Обед', 'Lunch'), '48%'], [L('Ужин', 'Dinner'), '31%'], [L('Перекусы', 'Snacks'), '9%']]),
+  above: () => tbl(L('Дни выше нормы', 'Days above target'), [[L('Сб, 22 ноя', 'Sat, 22 Nov'), L('2 900 ккал', '2,900 kcal')], [L('Сб, 29 ноя', 'Sat, 29 Nov'), L('2 610 ккал', '2,610 kcal')], [L('Сб, 6 дек', 'Sat, 6 Dec'), L('2 410 ккал', '2,410 kcal')]]),
+  dishes: () => tbl(L('Блюда', 'Dishes'), [[L('Овсянка на молоке', 'Oatmeal with milk'), L('14 раз · 4 480 ккал', '14× · 4,480 kcal')], [L('Паста карбонара', 'Pasta carbonara'), L('5 раз · 3 200 ккал', '5× · 3,200 kcal')], [L('Гречка с курицей', 'Buckwheat with chicken'), L('9 раз · 2 970 ккал', '9× · 2,970 kcal')], [L('Творог 5%', 'Cottage cheese 5%'), L('6 раз · 720 ккал', '6× · 720 kcal')]]),
+  weight: () => tbl(L('Вес', 'Weight'), [[L('Тренд', 'Trend'), L('83,7 → 82,4 кг', '83.7 → 82.4 kg')], [L('Ожидали по калориям', 'Expected from calories'), L('−2,1 кг', '−2.1 kg')], [L('Взвешиваний', 'Weigh-ins'), '9']]),
+};
+const DISC = () => `<p class="disc">${L('Выводы — гипотезы по дневнику, не медицинская рекомендация. Сформирован 9 декабря.', 'Conclusions are guesses from the diary, not medical advice. Generated 9 December.')}</p>`;
+const expHero = (on = true) => `<section class="hero"><p class="hero__cap">${L('Главное', 'Key takeaway')}</p><p class="hero__t">${on ? CONC.slow : CONC.noW}</p>${THREE()}</section>`;
+const longImage = () => `<div class="exp exp-long">${brand(L('Отчёт за период', 'Period report'))}<div class="rh"><h1 class="rh__t" style="font-size:var(--text-title-size)">${D.period}</h1><p class="rh__m">${D.meta}</p><p class="rh__me">${I.person}${D.me}</p></div>
+${expHero()}${calendar()}${weightBlock('slow')}${RETRO()}${T.kcal()}${T.weight()}${T.mac()}${T.above()}${T.dishes()}${T.meals()}${DISC()}</div>`;
+
+const storyFrame = (i, n, body, on = true) => `<div class="exp story">${brand(`${D.short}`)}${body}<div class="story__n"><span>${L('Отчёт за период', 'Period report')}</span><span>${i} / ${n}</span></div></div>`;
+const stories = () => {
+  const N = 9;
+  const h3 = (k, t) => `<h3><span class="ri__m" style="${k === 'good' ? 'background:var(--color-accent);color:var(--color-on-accent)' : k === 'imp' ? 'border:2px solid var(--color-text)' : 'border:2px dashed var(--color-border-strong)'};border-radius:50%;display:grid;place-items:center">${MK[k]}</span>${t}</h3>`;
+  const imp = RETRO().split('<h2')[2]; const gaps = RETRO().split('<h2')[3];
+  const after = s => s.slice(s.indexOf('<div class="retro">'));
+  const items = after(imp).replace('<div class="retro">', '').split('<div class="ri ');
+  const impA = `<div class="retro"><div class="ri ${items[1]}<div class="ri ${items[2]}</div>`;
+  const impB = `<div class="retro"><div class="ri ${items[3]}`;
+  return [
+    storyFrame(1, N, `<p class="rh__kick" style="margin-top:var(--space-4)">${L('Отчёт за период', 'Period report')}</p><h1 class="rh__t" style="font-size:var(--text-title-size)">${D.period}</h1><p class="rh__me">${I.person}${D.me}</p><p class="big">${CONC.slow}</p>${THREE()}`),
+    storyFrame(2, N, `<h3>${L('Календарь', 'Calendar')}</h3><p class="rh__m">${D.meta}</p>${calendar()}<div class="retro">${ri('good', L('6 дней подряд в норме: 22–27 ноября', '6 days in a row on target: 22–27 November'), '', '', false)}</div>`),
+    storyFrame(3, N, `${h3('good', L('Что получилось', 'What went well'))}<div class="retro">${ri('good', L('Записи в 20 из 23 дней', 'Entries on 20 of 23 days'), L('Дневнику за этот период можно верить больше, чем обычно.', 'The diary for this period is more complete than usual.'), '', false)}${ri('good', L('6 дней подряд в норме: 22–27 ноября', '6 days in a row on target: 22–27 November'), '', '', false)}</div>`),
+    storyFrame(4, N, `${h3('imp', L('Что улучшить', 'What to improve'))}${impA}`),
+    storyFrame(5, N, `${h3('imp', L('Что улучшить · дальше', 'What to improve · cont.'))}${impB}`),
+    storyFrame(6, N, `${h3('gap', L('Пробелы в записях', 'Gaps in the diary'))}${after(gaps)}${T.above()}`),
+    storyFrame(7, N, `<h3>${L('Калории и БЖУ', 'Calories and macros')}</h3>${T.kcal()}${T.mac()}${T.meals()}`),
+    storyFrame(8, N, `<h3>${L('Блюда', 'Dishes')}</h3>${T.dishes()}`),
+    storyFrame(9, N, `${weightBlock('slow')}`),
+  ];
+};
+const pdfPage = (i, body) => `<div class="exp pdf">${brand(`${L('Отчёт за период', 'Period report')} · ${D.period}`)}${body}<div class="story__n"><span>${D.period}</span><span>${i} / 4</span></div></div>`;
+const RP = i => '<h2' + RETRO().split('<h2')[i];
+const pdfPages = () => [
+  pdfPage(1, `<div class="rh"><h1 class="rh__t" style="font-size:var(--text-title-size)">${D.period}</h1><p class="rh__m">${D.meta}</p><p class="rh__me">${I.person}${D.me}</p></div>${expHero()}<div class="cols">${calendar()}<div>${RP(1)}</div></div>`),
+  pdfPage(2, `${weightBlock('slow')}${RP(3)}`),
+  pdfPage(3, `${RP(2)}`),
+  pdfPage(4, `<div class="cols"><div>${T.kcal()}${T.mac()}${T.above()}</div><div>${T.meals()}${T.weight()}</div></div>${T.dishes()}${DISC()}`),
+];
+
+/* ---- settings ---- */
+const settings = (o = {}) => `<div class="phone"><div class="scroll"><div class="nav"><button class="btn">${I.back}${L('Профиль', 'Profile')}</button><span></span></div><h1 class="rh__t" style="font-size:var(--text-title-size)">${L('Отчёты', 'Reports')}</h1>
+<p class="set-g">${L('Данные в отчёте', 'Data in reports')}</p>
+<div class="sw"><span class="sw__t">${L('Вес', 'Weight')}</span><span class="switch${o.wOff ? ' switch--off' : ''}" role="switch" aria-checked="${!o.wOff}"></span><span class="sw__s">${L('Взвешивания периода и причины, почему вес двигался', 'Weigh-ins of the period and why the weight moved')}</span></div>
+<div class="sw"><span class="sw__t">${L('Рост, возраст и пол', 'Height, age and sex')}</span><span class="switch"></span><span class="sw__s">${L('Строка в шапке отчёта и расчёт расхода', 'The header line and the expenditure estimate')}</span></div>
+${o.future ? `<div class="sw ghost"><span class="sw__t">${L('Процент жира', 'Body fat')} <span class="tag">OCT-922 · later</span></span><span class="switch"></span><span class="sw__s">${L('Место для следующего вида данных — тот же ряд', 'Slot for the next kind of data — same row')}</span></div>` : ''}
+<p class="set-h">${L('Эти данные показываются в отчёте и передаются провайдеру ИИ, когда отчёт формируется. Имя, email, фото и заметки — никогда.', 'This data is shown in the report and sent to the AI provider when a report is generated. Name, email, photos and notes — never.')}</p>
+<p class="set-g">${L('ИИ', 'AI')}</p>
+<div class="list"><div class="row"><span>${L('Модель для отчётов', 'Model for reports')}</span><small>${L('Как для фото', 'Same as photos')}${I.chev}</small></div></div>
+<p class="set-h">${L('Сильная модель лучше связывает выводы с вашим дневником. Отчётов мало — это недорого.', 'A stronger model ties conclusions to your diary better. Reports are rare, so it is cheap.')}</p>
+</div></div>`;
+const modelPicker = () => `<div class="phone"><div class="scroll"><div class="nav"><button class="btn">${I.back}${L('Отчёты', 'Reports')}</button><span></span></div><h1 class="rh__t" style="font-size:var(--text-title-size)">${L('Модель для отчётов', 'Model for reports')}</h1>
+<div class="list">
+<div class="row"><span class="row__t">${L('Как для фото', 'Same as photos')}<small>gpt-4.1-mini</small></span><span class="radio"></span></div>
+<div class="row on"><span class="row__t">claude-sonnet-4.5<small>${L('Прошла проверку отчётов · 10 из 10', 'Passed the report check · 10 of 10')}</small></span><span class="radio"></span></div>
+<div class="row"><span class="row__t">gpt-4.1<small>${L('Прошла проверку отчётов · 9 из 10', 'Passed the report check · 9 of 10')}</small></span><span class="radio"></span></div>
+<div class="row"><span class="row__t">gemini-2.5-flash<small>${L('Не проверялась на отчётах', 'Not checked on reports')}</small></span><span class="radio"></span></div></div>
+<p class="set-h">${L('Список — модели подключённых провайдеров. Результат проверки — из «Проверки моделей» администратора.', 'Models of connected providers. The check result comes from the admin model check.')}</p></div></div>`;
+
+/* ---- desktop ---- */
+const desktop = (o = {}) => `<div class="desk"><nav class="side"><span>${L('Сегодня', 'Today')}</span><span>${L('Дневник', 'Diary')}</span><span>${L('Вес', 'Weight')}</span><span class="on">${L('Отчёты', 'Reports')}</span><span>${L('Кухня', 'Kitchen')}</span><span>${L('Профиль', 'Profile')}</span></nav>
+<main class="desk__main"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4)">${header({ nav: false })}<button class="btn btn--tonal">${I.share}${L('Поделиться', 'Share')}</button></div>
+<div class="desk__cols"><div class="desk__col">${hero(CONC.slow)}${weightBlock('slow')}${RETRO()}</div><div class="desk__col">${calendar()}${DET(true)}${FOOT()}</div></div></main>
+${o.share ? `<div class="dim"></div><div class="dialog" role="dialog" aria-modal="true">${shareBody({ desk: true })}</div>` : ''}</div>`;
+
+/* ---- render ---- */
+function render() {
+  document.documentElement.lang = lang;
+  const fig = (html, cap, extra = '') => `<figure ${extra}>${html}<figcaption>${cap}</figcaption></figure>`;
+  const B = (b, t) => `<b>${b}</b> — ${t}`;
+  const tplBanner = `<div class="ban">${I.info}<span>${L('Отчёт без ИИ: выводы собраны из ваших чисел, без шагов.', 'Report without AI: conclusions are built from your numbers, without steps.')}</span></div>`;
+  const errBanner = `<div class="ban ban--w">${I.warn}<span>${L('ИИ не ответил. Показаны выводы по числам, без шагов.', 'The AI did not respond. Showing conclusions from the numbers, without steps.')}</span><div class="acts"><button class="btn btn--sm btn--plain">${I.retry}${L('Повторить', 'Retry')}</button></div></div>`;
+  const oldBanner = `<div class="ban">${I.info}<span>${L('Отчёт старого вида: без главного вывода и ретроспективы.', 'Old-style report: no key takeaway or review.')}</span><div class="acts"><button class="btn btn--sm btn--plain">${L('Сформировать заново', 'Generate again')}</button></div></div>`;
+  const emptyHero = `<section class="card" style="justify-items:center;text-align:center;padding:var(--space-8) var(--space-4)">${I.empty.replace('<svg', '<svg width="40" height="40" style="color:var(--color-text-secondary)"')}
+<p class="ri__h" style="margin:0">${L('В этом периоде нет ни одной записи', 'There are no entries in this period')}</p><p class="muted">${L('Выводы делать не из чего. Выберите период, в котором вы вели дневник.', 'Nothing to draw conclusions from. Pick a period when you kept the diary.')}</p>
+<button class="btn btn--tonal btn--sm">${L('Выбрать другой период', 'Pick another period')}</button></section>`;
+  const evenHtml = `<h2 class="sec-t">${L('Что получилось', 'What went well')}</h2><div class="retro">${ri('good', L('Средние 2 080 ккал при норме 2 100', 'Average 2,080 kcal against 2,100'), '', '')}${ri('good', L('Записи во все 23 дня', 'Entries on all 23 days'), '', '')}</div>
+<h2 class="sec-t">${L('Что улучшить', 'What to improve')}</h2><div class="even">${I.check.replace('<svg', '<svg width="20" height="20" style="color:var(--color-accent);flex:none"')}${L('Период прошёл ровно: всё в пределах нормы', 'A steady period: everything is on target')}</div>`;
+
+  const stz = stories();
+  const spec = lang === 'en' ? [
+    '<b>Order</b> (AC-3.1): header (period · days · personal line) → <b>key takeaway</b> with three numbers → calendar → weight block → What went well → What to improve → Gaps → Details (collapsed) → model + disclaimer. Share is a sticky bottom button and an icon in the nav bar.',
+    '<b>Takeaway</b> is the only accent-tinted card on the screen and the largest text (--report-hero-size = title 22). The key number inside is in accent. Three numbers: average kcal vs target, days on target, protein vs target — each with a thin progress line.',
+    '<b>Item kinds differ by shape, not colour</b> (AC-3.2): went well — filled circle with a check; improve — outlined circle with an up-right arrow; gap — dashed circle with a dash. VoiceOver reads the group heading, then «{text}. Next step: {step}».',
+    '<b>Plausibility</b> of a weight reason: 3-bar meter + word (Likely / Possible / Less likely). VoiceOver: «Likely». A reason the AI added itself is marked «· AI observation» and is never above Possible.',
+    '<b>Step</b> — accent-soft inset under the item, label «Next step» + arrow. Weight block has one step at the bottom. Without AI there are no steps.',
+    '<b>Tap on an item</b> (chevron) opens the matching Details section and scrolls to it (AC-3.3): protein → Macros, days below → Calories, lunch share → Meals, days without entries → the calendar.',
+    '<b>Details</b>: 6 rows, each expands separately; the row shows a one-number summary. The old «Missed days» card is gone (AC-3.4).',
+    '<b>States</b>: AI generating — numbers and retro skeleton visible at once, the takeaway shows a 3-line shimmer; no AI — template takeaway and items, no steps, info banner; AI error — same + warning banner with Retry; no weight — weight block replaced by a one-line explanation + action (Include weight / Log weight); empty period — no report body, one card with Pick another period; old report — banner + Generate again, old blocks as they were; no target — invite inside the takeaway card instead of three numbers.',
+    '<b>Share sheet</b>: 4 formats as radio rows (default One long image, last choice remembered), then the switch «Weight and personal details» (on by default, remembered, hidden when the report has neither), privacy note, primary button. Phone: Send → system share sheet; series without multi-file share → Download all frames. Desktop: dialog, button Download. Stories and PDF show progress «Preparing frames: 4 of 9» on the button area.',
+    '<b>Exports are always light</b> (export-light.css scopes the light colour tokens to .exp). Long image: 1080 px wide, same order as the screen, details as small tables, nothing cut except E-4.1 (92 days: above-target list max 10 rows + «and N more»). Story series: 1080×1920, frame 1 cover (period, takeaway, three numbers), section per frame, «2 / 9» and the period on every frame; an empty section frame is skipped, long blocks flow to the next frame. PDF: A4, page 1 = cover + calendar + weight, blocks never split, page footer with period and «2 / 4», real text, works in black-and-white (shapes carry the kinds). File name: report-2026-11-17_2026-12-09.pdf.',
+    '<b>Switch off</b>: weight block, weight card, weight items and the personal line disappear from every format; the takeaway is replaced by the no-weight one; the weight frame is dropped (8 frames).',
+    '<b>Settings → Reports</b>: group «Data in reports» with two switches (Weight; Height, age and sex), both on by default, and one hint line under the group. Group «AI»: row «Model for reports» → picker of connected models with the report-check result. Default: Same as photos.',
+    '<b>Body fat later (OCT-922)</b> without redesign: Data in reports is a list of switch rows — body fat is one more row; the share switch keeps its label «Weight and personal details» and covers body fat; a weight reason is a generic row {title, plausibility, text}, so «Weight stalled but body fat dropped» is just another row.',
+    '<b>Desktop</b> (≥1024): two columns — left: takeaway, weight block, review; right: calendar, details, footer. The first screen fits the takeaway, three numbers and the start of the review (AC-3.5). Share opens as a centred dialog.',
+    '<b>New tokens</b>: --report-hero-size, --likely-bar-w, --likely-bar-h, --retro-icon-size (component), plus export canvas sizes --story-w/h, --pdf-w/h for prototypes only. Light-only export colours = the light block of tokens.css under .exp.',
+  ] : [
+    '<b>Порядок</b> (AC-3.1): шапка (период · дни · строка о себе) → <b>главный вывод</b> с тремя числами → календарь → блок про вес → Что получилось → Что улучшить → Пробелы → Подробнее (свёрнуто) → модель и дисклеймер. «Поделиться» — закреплённая кнопка внизу и иконка в навбаре.',
+    '<b>Главный вывод</b> — единственная карточка на экране с акцентным фоном и самый крупный текст (--report-hero-size = title 22). Ключевое число в нём — акцентным цветом. Три числа: средние ккал против нормы, дни в норме, белок против нормы — у каждого тонкая полоска прогресса.',
+    '<b>Виды пунктов различаются формой, не только цветом</b> (AC-3.2): получилось — залитый круг с галочкой; улучшить — круг-контур со стрелкой вверх-вправо; пробел — пунктирный круг с чертой. VoiceOver читает заголовок группы, затем «{текст}. Шаг: {шаг}».',
+    '<b>Правдоподобие</b> причины по весу — индикатор из 3 столбиков + слово (Вероятно / Возможно / Маловероятно). VoiceOver: «Вероятно». Причину, которую ИИ добавил сам, помечаем «· наблюдение ИИ», она не выше «Возможно».',
+    '<b>Шаг</b> — плашка accent-soft под пунктом, подпись «Шаг» со стрелкой. У блока про вес один шаг внизу. Без ИИ шагов нет.',
+    '<b>Касание пункта</b> (шеврон) раскрывает нужный раздел «Подробнее» и прокручивает к нему (AC-3.3): белок → БЖУ, дни ниже нормы → Калории, доля обеда → Приёмы пищи, дни без записей → календарь.',
+    '<b>Подробнее</b>: 6 строк, каждая раскрывается отдельно, в строке — одно итоговое число. Карточка «Пропуски» убрана (AC-3.4).',
+    '<b>Состояния</b>: ИИ пишет — числа и календарь видны сразу, в карточке вывода мерцают 3 строки; без ИИ — вывод и пункты шаблонами, без шагов, информационная плашка; ошибка ИИ — то же + предупреждение с «Повторить»; без веса — вместо блока одна строка и действие («Включить вес в отчёт» / «Записать вес»); пустой период — тела отчёта нет, одна карточка «Выбрать другой период»; старый отчёт — плашка «Сформировать заново», старые блоки как были; нет нормы — в карточке вывода приглашение «Задать» вместо трёх чисел.',
+    '<b>Лист «Поделиться»</b>: 4 способа радиострокой (по умолчанию «Одна длинная картинка», последний выбор запоминается), под ними выключатель «Вес и данные о себе» (включён, запоминается, скрыт, если в отчёте нет ни веса, ни данных о себе), строка о приватности, главная кнопка. Телефон: «Отправить» → системное меню; серия там, где нельзя отправить несколько файлов, → «Скачать все кадры». Десктоп: диалог, кнопка «Скачать». Сторис и PDF показывают прогресс «Готовим кадры: 4 из 9» на месте кнопки.',
+    '<b>Выгрузки всегда светлые</b> (export-light.css ставит светлые цветовые токены на .exp). Длинная картинка: ширина 1080, порядок как на экране, подробности — компактными таблицами, ничего не обрезается, кроме E-4.1 (92 дня: дни выше нормы — до 10 строк + «и ещё N»). Серия сторис: 1080×1920, кадр 1 — обложка (период, главный вывод, три числа), дальше по разделу на кадр, на каждом «2 / 9» и период; пустой раздел пропускается, длинный блок переносится на следующий кадр. PDF: A4, стр. 1 — обложка, календарь и вес; блоки не рвутся, внизу период и «2 / 4», текст настоящий, читается в ч/б (виды пунктов различаются формой). Имя файла: report-2026-11-17_2026-12-09.pdf.',
+    '<b>Выключатель выключен</b>: из всех способов уходят блок и карточка веса, пункты про вес и строка о себе; главный вывод заменяется выводом без веса; кадр с весом выпадает (8 кадров).',
+    '<b>Настройки → Отчёты</b>: группа «Данные в отчёте» — два выключателя («Вес»; «Рост, возраст и пол»), оба включены, под группой одна строка подсказки. Группа «ИИ»: строка «Модель для отчётов» → выбор из моделей подключённых провайдеров с результатом проверки отчётов. По умолчанию «Как для фото».',
+    '<b>Процент жира потом (OCT-922)</b> без переделки: «Данные в отчёте» — список строк-выключателей, жир — ещё одна строка; выключатель на листе сохраняет подпись «Вес и данные о себе» и охватывает жир; причина по весу — универсальная строка {заголовок, правдоподобие, текст}, «вес стоит, а жир снизился» — просто ещё одна строка.',
+    '<b>Десктоп</b> (≥1024): две колонки — слева вывод, блок про вес, ретроспектива; справа календарь, подробности, подпись. Первый экран вмещает вывод, три числа и начало ретроспективы (AC-3.5). «Поделиться» — диалог по центру.',
+    '<b>Новые токены</b>: --report-hero-size, --likely-bar-w, --likely-bar-h, --retro-icon-size (компоненты); размеры холстов --story-w/h, --pdf-w/h — только для прототипа. Светлые цвета выгрузки — светлый блок tokens.css под .exp.',
+  ];
+  const copy = [
+    ['report.hero', 'Главное', 'Key takeaway'],
+    ['report.hero.loading', 'Пишем выводы — числа уже готовы', 'Writing the summary — numbers are ready'],
+    ['report.three.kcal', 'ккал в день из {n}', 'kcal a day of {n}'],
+    ['report.three.days', '{k} из {n} · дней в норме', '{k} of {n} · days on target'],
+    ['report.three.protein', 'белка из {n} г', 'protein of {n} g'],
+    ['report.retro.good', 'Что получилось', 'What went well'],
+    ['report.retro.improve', 'Что улучшить', 'What to improve'],
+    ['report.retro.gaps', 'Пробелы в записях', 'Gaps in the diary'],
+    ['report.retro.step', 'Шаг', 'Next step'],
+    ['report.retro.even', 'Период прошёл ровно: всё в пределах нормы', 'A steady period: everything is on target'],
+    ['report.weight.helped', 'Что помогло', 'What helped'],
+    ['report.weight.why_slow', 'Почему вес шёл медленнее плана', 'Why the weight moved slower than planned'],
+    ['report.weight.why_stalled', 'Почему вес мог стоять', 'Why the weight may have stalled'],
+    ['report.weight.from_kcal / by_trend', 'По калориям / По тренду', 'From calories / By trend'],
+    ['report.weight.likely.*', 'Вероятно / Возможно / Маловероятно', 'Likely / Possible / Less likely'],
+    ['report.weight.own', '· наблюдение ИИ', '· AI observation'],
+    ['report.weight.no_data', 'Без взвешиваний не видно, почему вес двигался или стоял', 'Without weigh-ins there is no way to tell why the weight moved or stalled'],
+    ['report.weight.no_data.off', 'Вес выключен в настройках отчёта.', 'Weight is turned off in report settings.'],
+    ['report.weight.no_data.few', 'За период {k} взвешивание — для тренда нужно хотя бы 3.', '{k} weigh-in this period — the trend needs at least 3.'],
+    ['report.weight.enable / log', 'Включить вес в отчёт / Записать вес', 'Include weight in the report / Log weight'],
+    ['report.details', 'Подробнее', 'Details'],
+    ['report.noai', 'Отчёт без ИИ: выводы собраны из ваших чисел, без шагов.', 'Report without AI: conclusions are built from your numbers, without steps.'],
+    ['report.ai_error', 'ИИ не ответил. Показаны выводы по числам, без шагов.', 'The AI did not respond. Showing conclusions from the numbers, without steps.'],
+    ['report.old', 'Отчёт старого вида: без главного вывода и ретроспективы.', 'Old-style report: no key takeaway or review.'],
+    ['report.empty', 'В этом периоде нет ни одной записи', 'There are no entries in this period'],
+    ['report.empty.sub', 'Выводы делать не из чего. Выберите период, в котором вы вели дневник.', 'Nothing to draw conclusions from. Pick a period when you kept the diary.'],
+    ['report.disclaimer', 'Выводы — гипотезы по вашему дневнику, не медицинская рекомендация.', 'Conclusions are guesses from your diary, not medical advice.'],
+    ['report.share.title', 'Поделиться отчётом', 'Share report'],
+    ['report.share.long / .sub', 'Одна длинная картинка / Весь отчёт одним файлом — откроется в любом мессенджере', 'One long image / The whole report as one file — opens in any messenger'],
+    ['report.share.stories / .sub', 'Серия сторис / {n} кадров 9:16, по разделу на кадр', 'Story series / {n} frames 9:16, one section each'],
+    ['report.share.pdf / .sub', 'PDF / {n} страницы A4 — распечатать или отправить тренеру, врачу', 'PDF / {n} A4 pages — to print or send to a coach or doctor'],
+    ['report.share.text / .sub', 'Текстом / Для переписки: вывод, ретроспектива, числа', 'As text / For chat: takeaway, review, numbers'],
+    ['report.share.personal', 'Вес и данные о себе', 'Weight and personal details'],
+    ['report.share.personal.on / off', 'Карточка веса, причины по весу и строка «{me}» / Выгрузка без веса и данных о себе. Главный вывод — по остальным находкам', 'Weight card, weight reasons and the line «{me}» / Export without weight and personal details. The takeaway uses the other findings'],
+    ['report.share.privacy', 'Отчёт увидит тот, кому вы его отправите. Имя, email и фото в него не попадают.', 'Whoever you send it to will see the report. Your name, email and photos are never included.'],
+    ['report.share.send / download / download_all', 'Отправить / Скачать / Скачать все кадры', 'Send / Download / Download all frames'],
+    ['report.share.preparing', 'Готовим кадры: {k} из {n}', 'Preparing frames: {k} of {n}'],
+    ['settings.report.title', 'Данные в отчёте', 'Data in reports'],
+    ['settings.report.weight / .sub', 'Вес / Взвешивания периода и причины, почему вес двигался', 'Weight / Weigh-ins of the period and why the weight moved'],
+    ['settings.report.profile / .sub', 'Рост, возраст и пол / Строка в шапке отчёта и расчёт расхода', 'Height, age and sex / The header line and the expenditure estimate'],
+    ['settings.report.hint', 'Эти данные показываются в отчёте и передаются провайдеру ИИ, когда отчёт формируется. Имя, email, фото и заметки — никогда.', 'This data is shown in the report and sent to the AI provider when a report is generated. Name, email, photos and notes — never.'],
+    ['settings.ai.report_model', 'Модель для отчётов', 'Model for reports'],
+    ['settings.ai.report_model.same', 'Как для фото', 'Same as photos'],
+    ['settings.ai.report_model.hint', 'Сильная модель лучше связывает выводы с вашим дневником. Отчётов мало — это недорого.', 'A stronger model ties conclusions to your diary better. Reports are rare, so it is cheap.'],
+    ['settings.ai.report_model.check', 'Прошла проверку отчётов · {k} из {n} / Не проверялась на отчётах', 'Passed the report check · {k} of {n} / Not checked on reports'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-925 · ${L('Отчёт за период v2', 'Period report v2')}</h1>
+<p class="doc-lead">${L('Сначала вывод и ответ «почему вес двигался так», потом ретроспектива с шагами, подробные числа — свёрнуты. «Поделиться» отдаёт весь отчёт: длинная картинка, серия сторис, PDF или текст. Пример — отчёт 17 ноября – 9 декабря из продуктового документа.', 'Takeaway and «why the weight moved» first, then the review with steps; detailed numbers are collapsed. Share exports the whole report: long image, story series, PDF or text. Example — the 17 November – 9 December report from the product doc.')}</p>
+
+<section id="screen"><h2 class="doc-h2">1 · ${L('Экран отчёта', 'Report screen')}</h2><div class="frames">
+${fig(report(), B(L('С ИИ, вес медленнее плана', 'With AI, weight slower than planned'), L('весь экран сверху донизу. Пунктир — край первого экрана iPhone: виден вывод и три числа.', 'the whole screen top to bottom. Dashed line — the first iPhone screen: takeaway and three numbers.')), 'style="position:relative"')}
+${fig(report({ open: true, weight: null, retro: false, noCal: true, det: true }), B(L('Подробнее: раскрыт БЖУ', 'Details: Macros open'), L('после касания пункта «Белок 83 из 124 г» экран прокручивается сюда.', 'after tapping «Protein 83 of 124 g» the screen scrolls here.')))}
+</div></section>
+
+<section id="weight"><h2 class="doc-h2">2 · ${L('Блок «Почему вес двигался так»', 'Block «Why the weight moved»')}</h2><div class="frames">
+${fig(topPart({ conc: CONC.plan, after: weightBlock('plan') }), B(L('По плану', 'On plan'), L('«Что помогло» — пункты с числами, вид «получилось».', '«What helped» — items with numbers, «went well» kind.')))}
+${fig(topPart({ conc: CONC.fast, after: weightBlock('fast') }), B(L('Быстрее плана', 'Faster than planned'), L('предупреждение как сейчас (fastWarn), тёплый фон.', 'the warning as today (fastWarn), warm background.')))}
+${fig(topPart({ conc: CONC.noW, me: false, after: weightBlock('none', { off: true }) + calendar() }), B(L('Вес выключен в настройках', 'Weight turned off in settings'), L('строка без веса и «Включить вес в отчёт». Вывод — по белку. Строки о себе нет, если и она выключена.', 'no-weight line + Include weight. Takeaway uses protein. No personal line if that is off too.')))}
+${fig(topPart({ conc: CONC.noW, after: weightBlock('none') + calendar() }), B(L('Мало взвешиваний', 'Too few weigh-ins'), L('та же строка, действие — «Записать вес».', 'same line, action Log weight.')))}
+</div></section>
+
+<section id="states"><h2 class="doc-h2">3 · ${L('Состояния', 'States')}</h2><div class="frames">
+${fig(topPart({ loading: true, after: calendar() }), B(L('ИИ пишет', 'AI is writing'), L('числа и календарь сразу, вывод — мерцание.', 'numbers and calendar at once, takeaway shimmers.')))}
+${fig(topPart({ conc: CONC.tpl, tpl: true, banner: tplBanner, src: '', after: weightBlock('slow', { tpl: true }) }), B(L('Без ИИ', 'Without AI'), L('шаблоны с числами, причины с правдоподобием, без шагов.', 'templates with numbers, reasons with plausibility, no steps.')))}
+${fig(topPart({ conc: CONC.tpl, tpl: true, banner: errBanner, after: weightBlock('slow', { tpl: true }) }), B(L('Ошибка генерации', 'Generation error'), L('то же, что без ИИ, плюс «Повторить».', 'same as without AI plus Retry.')))}
+${fig(topPart({ heroHtml: emptyHero, meta: L('23 дня · нет записей', '23 days · no entries'), me: false }).replace(DOCK(), ''), B(L('Пустой период', 'Empty period'), L('одна карточка, «Поделиться» нет.', 'one card, no Share.')))}
+${fig(topPart({ invite: true, conc: CONC.noW.replace(L('83 из 124 г', '83 of 124 g'), L('83 г в день', '83 g a day')), after: calendar() }), B(L('Норма не задана', 'No target set'), L('вместо трёх чисел — «Задать».', 'invite instead of three numbers.')))}
+${fig(topPart({ banner: oldBanner, heroHtml: `<div class="card"><p class="ri__h" style="margin:0">${L('Что было', 'What happened')}</p><p class="ri__p" style="grid-column:auto">${L('В среднем 1 840 ккал в день при норме 2 100…', 'Average 1,840 kcal a day against 2,100…')}</p></div>`, after: calendar() }), B(L('Старый отчёт', 'Old report'), L('блоки v1 как были, «Сформировать заново».', 'v1 blocks as they were, Generate again.')))}
+${fig(topPart({ conc: L('Период прошёл ровно: в среднем <em>2 080 ккал</em> при норме 2 100, записи во все 23 дня.', 'A steady period: <em>2,080 kcal</em> on average against 2,100, entries on all 23 days.'), weight: null, after: evenHtml }), B(L('«Улучшить» пуст', 'Nothing to improve'), L('строка вместо блока.', 'one line instead of the block.')))}
+</div></section>
+
+<section id="share"><h2 class="doc-h2">4 · ${L('Лист «Поделиться»', 'Share sheet')}</h2><div class="frames">
+${fig(shareSheet(), B(L('По умолчанию', 'Default'), L('длинная картинка, вес и данные о себе включены.', 'long image, weight and personal details on.')))}
+${fig(shareSheet({ sel: 'stories', on: false }), B(L('Сторис, выключатель выкл.', 'Stories, switch off'), L('подпись объясняет, что уйдёт.', 'the sub-line says what is left out.')))}
+${fig(shareSheet({ sel: 'stories', prep: true }), B(L('Готовим кадры', 'Preparing frames'), L('работает офлайн и без ИИ.', 'works offline and without AI.')))}
+${fig(shareSheet({ sel: 'stories', dl: true }), B(L('Без отправки нескольких файлов', 'No multi-file share'), L('«Скачать все кадры».', 'Download all frames.')))}
+</div></section>
+
+<section id="long"><h2 class="doc-h2">5 · ${L('Длинная картинка (1080 × авто, всегда светлая)', 'Long image (1080 × auto, always light)')}</h2><div class="frames">
+${fig(longImage(), L('Показано в масштабе 1/3. Порядок как на экране; подробности — компактными таблицами.', 'Shown at 1/3. Same order as the screen; details as compact tables.'))}
+</div></section>
+
+<section id="stories"><h2 class="doc-h2">6 · ${L('Серия сторис (9 × 1080×1920)', 'Story series (9 × 1080×1920)')}</h2><div class="stories">${stz.join('')}</div>
+<p class="doc-lead" style="margin-top:var(--space-3)">${L('Выключатель «Вес и данные о себе» выкл. — кадр 9 выпадает, обложка без строки о себе и с выводом без веса:', 'Switch off — frame 9 is dropped, the cover has no personal line and a no-weight takeaway:')}</p>
+<div class="stories">${storyFrame(1, 8, `<p class="rh__kick" style="margin-top:var(--space-4)">${L('Отчёт за период', 'Period report')}</p><h1 class="rh__t" style="font-size:var(--text-title-size)">${D.period}</h1><p class="big">${CONC.noW}</p>${THREE()}`)}</div></section>
+
+<section id="pdf"><h2 class="doc-h2">7 · ${L('PDF, A4', 'PDF, A4')}</h2><div class="stories">${pdfPages().join('')}</div>
+<p class="doc-lead" style="margin-top:var(--space-3)">${L('Показано в масштабе 0,7. Таблица, не влезшая на страницу, переносится со своим заголовком.', 'Shown at 0.7. A table that does not fit moves to the next page with its heading.')}</p></section>
+
+<section id="settings"><h2 class="doc-h2">8 · ${L('Настройки', 'Settings')}</h2><div class="frames">
+${fig(settings(), B(L('Профиль → Отчёты', 'Profile → Reports'), L('«Данные в отчёте» и «Модель для отчётов».', 'Data in reports and Model for reports.')))}
+${fig(modelPicker(), B(L('Модель для отчётов', 'Model for reports'), L('выбор из подключённых моделей с результатом проверки.', 'connected models with the report-check result.')))}
+${fig(settings({ future: true }), B(L('Задел на OCT-922', 'Room for OCT-922'), L('процент жира встаёт третьей строкой — пунктир только для показа, в v0.8 его нет.', 'body fat becomes a third row — dashed for illustration, not in v0.8.')))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">9 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">
+${fig(desktop(), B(L('Две колонки', 'Two columns'), L('первый экран: вывод, три числа, блок про вес и начало ретроспективы.', 'first screen: takeaway, three numbers, weight block and the start of the review.')))}
+${fig(desktop({ share: true }), B(L('«Поделиться» — диалог', 'Share — dialog'), L('кнопка «Скачать».', 'button Download.')))}
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">10 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">11 · ${L('Тексты', 'Copy')}</h2><p class="doc-lead">${L('Добавлено к черновику продукта: why_slow (медленнее плана отдельно от «стоит»), подписи трёх чисел, состояния без ИИ / ошибки / пустого периода / старого отчёта, подписи способов, прогресс подготовки, подписи выключателей.', 'Added to the product draft: why_slow (slower than plan, separate from stalled), three-number captions, no-AI / error / empty / old-report states, format sub-lines, preparation progress, switch sub-lines.')}</p>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  // first-screen fold on the full report
+  const ph = document.querySelector('#screen .phone');
+  if (ph) ph.insertAdjacentHTML('beforeend', `<div class="fold"><span>${L('край экрана 375×812', '375×812 fold')}</span></div>`);
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
