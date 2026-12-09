@@ -4,6 +4,7 @@ import {
   KCAL_FLOOR,
   type ManualNorm,
   type Profile,
+  type Sex,
 } from './schemas.js';
 
 /** Fields the formula needs, in form order (AC-1.3). */
@@ -91,6 +92,14 @@ export const macrosFor = (kcal: number, weightKg: number) => {
   };
 };
 
+/** Mifflin–St Jeor basal kcal. */
+export const bmrOf = (
+  sex: Sex,
+  age: number,
+  heightCm: number,
+  weightKg: number,
+) => 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161);
+
 /** Mifflin–St Jeor norm with pace, floor and macros (product OCT-5 §2, ADR-0014 §3). */
 export const calculateNorm = (profile: Profile, today: string): NormResult => {
   const missing = REQUIRED_FIELDS.filter((k) => profile[k] === null);
@@ -108,8 +117,7 @@ export const calculateNorm = (profile: Profile, today: string): NormResult => {
   const age = ageYears(birthDate, today);
   if (age < 18) return { status: 'minor' };
 
-  const bmr =
-    10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161);
+  const bmr = bmrOf(sex, age, heightCm, weightKg);
   const activityFactor = ACTIVITY_FACTORS[activity];
   const tdee = bmr * activityFactor;
   const { targetWeightKg: target, deadline } = profile;

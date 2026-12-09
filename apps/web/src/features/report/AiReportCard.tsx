@@ -20,7 +20,8 @@ export type AiCardState =
   /** The review (2.2); `lowIntake` puts the dictionary's fixed step first (AC-3.5). */
   | {
       kind: 'done';
-      text: ReviewText;
+      /** Null for a v2 text, drawn by the v2 screen (OCT-937). */
+      text: ReviewText | null;
       lowIntake: boolean;
       /** «Text: Ollama, llama3.1 · 1 Nov»; null when unknown. */
       by: string | null;
@@ -85,24 +86,28 @@ export function AiReportCard({ state }: { state: AiCardState }) {
       break;
     case 'done': {
       const { text, lowIntake, by } = state;
-      const steps = lowIntake
-        ? [t('report.ai.low_intake'), ...text.toTry]
-        : text.toTry;
       body = (
         <>
-          <h3 className="ai-report__sub">{t('report.ai.happened')}</h3>
-          <ul className="ai-report__list">
-            {/* `text.weight` lives in the weight card (OCT-749). */}
-            {text.happened.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-          <h3 className="ai-report__sub">{t('report.ai.to_try')}</h3>
-          <ol className="ai-report__steps">
-            {steps.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ol>
+          {text && (
+            <>
+              <h3 className="ai-report__sub">{t('report.ai.happened')}</h3>
+              <ul className="ai-report__list">
+                {/* `text.weight` lives in the weight card (OCT-749). */}
+                {text.happened.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+              <h3 className="ai-report__sub">{t('report.ai.to_try')}</h3>
+              <ol className="ai-report__steps">
+                {(lowIntake
+                  ? [t('report.ai.low_intake'), ...text.toTry]
+                  : text.toTry
+                ).map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            </>
+          )}
           <div className="ai-report__foot">
             {by && <p className="ai-report__note">{by}</p>}
             <Button

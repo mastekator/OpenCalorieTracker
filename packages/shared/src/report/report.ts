@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { addDays } from '../dates.js';
 import {
   sumDay,
@@ -10,6 +9,13 @@ import { nameKey, type Meal, type MealItem, type MealType } from '../meals.js';
 import type { Macros } from '../norm/calculate.js';
 import { KCAL_FLOOR, type Sex } from '../norm/schemas.js';
 import type { Weighing } from '../weight/schemas.js';
+import {
+  buildFindings,
+  type Finding,
+  type ReportPerson,
+  type ReportPersonal,
+  type WeightBlock,
+} from './findings.js';
 import { weightOf, type ReportPlan, type ReportWeight } from './weight.js';
 
 /** What `buildReport` reads of a meal; no photos, no ids (ADR-0030 §1). */
@@ -37,6 +43,11 @@ export interface ReportInput {
   plan: ReportPlan | null;
   /** Local date (YYYY-MM-DD, user zone) of `profiles.updated_at`; null when the profile was never saved. */
   profileUpdatedOn: string | null;
+  /** "Data in the report" (ADR-0059 §2); both default to on (AC-P.2). Off weight: no weighings, no weight findings. */
+  weight?: boolean;
+  profile?: boolean;
+  /** For `personal` and the `stale_norm` reason; null or absent without a profile. */
+  person?: ReportPerson | null;
 }
 
 /** ±10 % of the norm (AC-2.10); `has` / `none` without a norm (E-2.1). */
@@ -69,8 +80,6 @@ type Shares = Record<MacroKey, number>;
 export interface ReportMacros {
   shares: Shares | null;
   normShares: Shares | null;
-  /** Macros whose share is off the norm's by more than 20 %. */
-  skewed: MacroKey[];
 }
 
 export interface ReportDish {
@@ -96,7 +105,7 @@ export interface ReportDishes {
 
 /** AC-2.6: aggregates only, never the time of a single meal. */
 export interface ReportMealTimes {
-  /** Average kcal of a meal type per day it was logged; null when never logged. */
+  /** Average kcal of a meal type per day with meals (as `summary.average`), so the types add up to it; null when never logged. */
   byType: Record<MealType, number | null>;
   /** Local hour with the most kcal; null without meals. */
   peakHour: number | null;
@@ -104,8 +113,8 @@ export interface ReportMealTimes {
   late: { meals: number; kcal: number };
 }
 
-export interface ReportData {
-  v: 1;
+/** What v1 and v2 snapshots share; `buildFindings` reads only this. */
+export interface ReportDataBase {
   from: string;
   to: string;
   /** `from..min(to, today)` in order; days after `today` are left out. */
@@ -125,6 +134,28 @@ export interface ReportData {
   /** Set by the server: the average is below the sex floor (AC-3.5); absent in drafts and old snapshots. */
   lowIntake?: boolean;
 }
+
+/** Snapshots made before ADR-0059: read only (E-2.3). */
+export interface ReportDataV1 extends ReportDataBase {
+  v: 1;
+  macros: ReportMacros & {
+    /** Macros whose share is off the norm's by more than 20 %. */
+    skewed: MacroKey[];
+  };
+}
+
+/** ADR-0059 §1: the numbers plus what the code found in them. */
+export interface ReportDataV2 extends ReportDataBase {
+  v: 2;
+  /** By `score`, largest first. */
+  findings: Finding[];
+  weightBlock: WeightBlock;
+  /** The main finding (AC-1.6): a finding id, 'weight' for the weight block, or null. */
+  takeaway: string | null;
+  personal: ReportPersonal | null;
+}
+
+export type ReportData = ReportDataV1 | ReportDataV2;
 
 /** AC-3.5: the average over the days with meals is below 1200 (female) / 1500 kcal (male or unknown). */
 export const isLowIntake = (average: Macros | null, sex: Sex | null) =>
@@ -257,10 +288,10 @@ function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
 
 function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
   const byType = {} as Record<MealType, number | null>;
+  const days = new Set(meals.map((m) => m.localDate)).size;
   for (const type of MEAL_TYPES) {
     const of = meals.filter((m) => m.mealType === type);
-    const days = new Set(of.map((m) => m.localDate)).size;
-    byType[type] = days ? sumDay(of).kcal / days : null;
+    byType[type] = of.length ? sumDay(of).kcal / days : null;
   }
   const hours = Array<number>(24).fill(0);
   const late = { meals: 0, kcal: 0 };
@@ -279,7 +310,7 @@ function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
 }
 
 /** Every number of the period report, unrounded (ADR-0030 §1); the client's draft and the server's snapshot. */
-export function buildReport(input: ReportInput): ReportData {
+export function buildReport(input: ReportInput): ReportDataV2 {
   const { from, to, today, norm } = input;
   const last = to < today ? to : today;
   const meals = input.meals.filter(
@@ -297,10 +328,8 @@ export function buildReport(input: ReportInput): ReportData {
     });
   }
   const summary = summarize(days, norm, today);
-  const shares = summary.average && sharesOf(summary.average);
-  const normShares = norm && sharesOf(norm);
-  return {
-    v: 1,
+  const useWeight = input.weight ?? true;
+  const base: ReportDataBase = {
     from,
     to,
     days,
@@ -310,28 +339,25 @@ export function buildReport(input: ReportInput): ReportData {
     streaks: streaksOf(days),
     weekdays: weekdaysOf(days),
     macros: {
-      shares,
-      normShares,
-      // |a/A − n/N| > 0.2 · n/N, multiplied out by A·N.
-      skewed:
-        shares && normShares
-          ? MACROS.filter((k) => {
-              const a = summary.average![k] * MACRO_KCAL[k] * macroKcal(norm!);
-              const n = norm![k] * MACRO_KCAL[k] * macroKcal(summary.average!);
-              return 5 * Math.abs(a - n) > n;
-            })
-          : [],
+      shares: summary.average && sharesOf(summary.average),
+      normShares: norm && sharesOf(norm),
     },
     dishes: dishesOf(meals),
     mealTimes: mealTimesOf(meals),
-    weight: weightOf(input.weighings, from, last, days, norm, input.plan),
+    weight: useWeight
+      ? weightOf(input.weighings, from, last, days, norm, input.plan)
+      : null,
+  };
+  return {
+    v: 2,
+    ...base,
+    ...buildFindings(base, {
+      meals,
+      weighings: useWeight ? input.weighings : [],
+      plan: input.plan,
+      weight: useWeight,
+      profile: input.profile ?? true,
+      person: input.person ?? null,
+    }),
   };
 }
-
-/** The model's text for a report (ADR-0030 §4); `weight` is separate so sharing can drop it. */
-export const reviewTextSchema = z.object({
-  happened: z.array(z.string().trim().min(1)).min(3).max(6),
-  weight: z.string().trim().min(1).nullable(),
-  toTry: z.array(z.string().trim().min(1)).min(2).max(5),
-});
-export type ReviewText = z.infer<typeof reviewTextSchema>;

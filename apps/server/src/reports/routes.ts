@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   addDays,
+  ageYears,
   buildReport,
   calculateNorm,
   daysBetween,
@@ -26,7 +27,11 @@ import {
 import type { Database } from 'better-sqlite3';
 import type { RouteDeps } from '../app.js';
 import { userAi } from '../ai/consents.js';
-import { periodReview, type ReviewOptions } from '../ai/report.js';
+import {
+  periodReview,
+  type ReviewMeal,
+  type ReviewOptions,
+} from '../ai/report.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -63,8 +68,9 @@ export function reportInput(
   to: string,
   today: string,
 ) {
+  const read = readMeals(db, userId, from, to);
   // Only the fields buildReport reads, in a fixed key order, so the hash is canonical.
-  const meals = readMeals(db, userId, from, to).map((m) => ({
+  const meals = read.map((m) => ({
     localDate: m.localDate,
     eatenAt: m.eatenAt,
     tzOffsetMin: m.tzOffsetMin,
@@ -122,6 +128,16 @@ export function reportInput(
         : new Date(updatedAt).toLocaleDateString('sv', {
             timeZone: userTimeZone(db, userId),
           }),
+    weight: flags.useWeight === 1,
+    profile: flags.useProfile === 1,
+    // The age, never the birth date (ADR-0059 §3).
+    person: {
+      sex: profile.sex,
+      age: profile.birthDate ? ageYears(profile.birthDate, today) : null,
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+      activity: profile.activity,
+    },
   };
   // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
   // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).
@@ -137,6 +153,19 @@ export function reportInput(
     input,
     hash,
     profile,
+    // The review also reads the dishes' macros (ADR-0059 §3); kept out of the hash, so old reports stay fresh.
+    meals: read.map((m, i) => ({
+      ...meals[i]!,
+      items: m.items.map((it) => ({
+        name: it.name,
+        grams: it.grams,
+        kcal: it.kcal,
+        proteinG: it.proteinG,
+        fatG: it.fatG,
+        carbsG: it.carbsG,
+      })),
+    })) satisfies ReviewMeal[],
+    weighings,
     useWeight: flags.useWeight === 1,
     useProfile: flags.useProfile === 1,
   };

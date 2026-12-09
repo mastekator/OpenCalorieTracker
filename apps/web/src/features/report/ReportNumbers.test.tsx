@@ -18,7 +18,11 @@ const numbers = (data: typeof OCTOBER, onOpenDay = vi.fn()) =>
 describe('ReportNumbers', () => {
   it('marks a macro off the target share in words', async () => {
     await numbers(SKEWED);
-    expect(SKEWED.macros.skewed).toEqual(['proteinG', 'fatG']);
+    expect(
+      SKEWED.findings
+        .filter((f) => f.id.startsWith('macro.') && f.kind === 'improve')
+        .map((f) => f.id),
+    ).toEqual(expect.arrayContaining(['macro.protein', 'macro.fat']));
     expect(screen.getAllByText('below target')).toHaveLength(1);
     expect(screen.getAllByText('above target')).toHaveLength(1);
   });

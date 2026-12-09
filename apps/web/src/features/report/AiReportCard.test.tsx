@@ -23,7 +23,11 @@ describe('AiReportCard (OCT-743)', () => {
   it('idle: says what is sent and toggles the profile switch', async () => {
     const onUseProfile = vi.fn();
     await show({ kind: 'idle', useProfile: true, onUseProfile });
-    expect(screen.getByText(/no photos, name or email/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /dishes, grams and times.*No photos, notes, name or email/,
+      ),
+    ).toBeTruthy();
     const sw = screen.getByRole('switch', { name: /Use my profile/ });
     expect(sw.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(sw);

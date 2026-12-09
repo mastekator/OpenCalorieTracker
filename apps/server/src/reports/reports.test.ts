@@ -131,7 +131,7 @@ describe('reports (ADR-0030 §2–3)', () => {
       // "Data in the report" is on by default; the request's useProfile is ignored (ADR-0059 §2).
       useProfile: true,
     });
-    expect(report.data.v).toBe(1);
+    expect(report.data.v).toBe(2);
     expect(report.data.summary.daysWithMeals).toBe(3);
     // 500 kcal a day, no sex in the profile: the 1500 floor (AC-3.5).
     expect(report.data.lowIntake).toBe(true);
@@ -140,6 +140,13 @@ describe('reports (ADR-0030 §2–3)', () => {
       useProfile: true,
       useWeight: true,
       profile: expect.objectContaining({ sex: null }),
+      // The dishes' macros reach the review only (ADR-0059 §3).
+      meals: expect.arrayContaining([
+        expect.objectContaining({
+          items: [expect.objectContaining({ proteinG: expect.any(Number) })],
+        }),
+      ]),
+      weighings: expect.any(Array),
       signal: expect.any(AbortSignal),
     });
     // The report names who wrote the text (OCT-153 2.2).
