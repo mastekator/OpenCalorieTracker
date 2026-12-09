@@ -21,7 +21,8 @@ appId: io.github.mastekator.opencalorietracker
       focused: true
     timeout: 15000
 - inputText: ${ADMIN_EMAIL}
-- tapOn: 'Password'
+# The keyboard can cover the field, so a tap would hit the keyboard.
+- pressKey: Tab
 - extendedWaitUntil:
     visible:
       text: 'Password'
