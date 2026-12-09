@@ -97,7 +97,7 @@ describe('ConnectLink', () => {
   it('another server: sign out first, then its address on the address screen', async () => {
     const location = await setup(<ConnectLink />, to('https://b.example.com'));
     await screen.findByText(
-      'The app is connected to https://a.example.com. Connect to https://b.example.com? You’ll sign out first.',
+      'The app is connected to https://a.example.com. To connect to https://b.example.com, you’ll sign out first.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await vi.waitFor(() =>

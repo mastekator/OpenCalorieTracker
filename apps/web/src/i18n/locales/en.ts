@@ -27,7 +27,7 @@ export const en = {
   connect: {
     switch: {
       title: 'Connect to another server?',
-      body: 'The app is connected to {current}. Connect to {next}? You’ll sign out first.',
+      body: 'The app is connected to {current}. To connect to {next}, you’ll sign out first.',
       ok: 'Connect',
     },
     title: 'Connect your server',

@@ -261,7 +261,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       },
       (err: unknown) =>
         err instanceof PhotoAccessDenied
-          ? toast({ text: t('capture.err.access_app') })
+          ? toast({ text: t('capture.err.access_app'), ms: 8000 })
           : setDialog('open'),
     );
   const pickFile = () =>
