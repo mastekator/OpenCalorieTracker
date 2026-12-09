@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { searchKey, type Food } from '@oct/shared';
 import {
   indexFoods,
+  headWord,
   loadFoods,
   matchFood,
   searchFoods,
@@ -239,6 +240,91 @@ describe('matchFood (ADR-0056 §2)', () => {
     expect(match(db, 'whole milk, raw', 'ml')).toBe('Milk, whole');
     expect(match(db, 'whole milk, raw', 'g')).toBeNull();
     expect(match(db, 'whole milk, dry', 'ml')).toBeNull();
+  });
+
+  it('needs the head word of the name among the words', () => {
+    const db = [
+      'Beef liver, pan-fried',
+      'Pork sausage, pan-fried',
+      'Vinegar, red wine',
+      'Chicken breast, skinless, grilled',
+    ];
+    expect(match(db, 'beef, fried')).toBeNull();
+    expect(match(db, 'beef liver, fried')).toBe('Beef liver, pan-fried');
+    expect(match(db, 'liver, fried')).toBe('Beef liver, pan-fried');
+    expect(match(db, 'pork, fried')).toBeNull();
+    expect(match(db, 'sausages, fried')).toBe('Pork sausage, pan-fried');
+    expect(match(db, 'wine, raw')).toBeNull();
+    expect(match(db, 'red wine vinegar, raw')).toBe('Vinegar, red wine');
+    expect(match(db, 'chicken, grilled')).toBeNull();
+    expect(match(db, 'chicken breast, grilled')).toBe(
+      'Chicken breast, skinless, grilled',
+    );
+  });
+
+  it.each([
+    ['Beef liver, pan-fried', 'liver'],
+    ['Vinegar, red wine', 'vinegar'],
+    ['Potatoes, boiled in skin', 'potato'],
+    ['Pork leg (ham)', 'leg'],
+    ['Tangerine (mandarin)', 'tangerine'],
+    ['Chicken thigh with skin', 'thigh'],
+    ['Sweet corn on the cob, frozen', 'corn'],
+    ['Imitation crab from surimi', 'crab'],
+    ['Ground beef 80/20, loaf, baked', 'beef'],
+    ['Margarine, 80% fat, tub', 'margarine'],
+  ])('head word of "%s" is %s', (name, head) => {
+    expect(headWord(name)).toBe(head);
+  });
+
+  it('does not ask for a form word that keeps the product', () => {
+    expect(match(['Buckwheat groats, cooked'], 'buckwheat, boiled')).toBe(
+      'Buckwheat groats, cooked',
+    );
+    expect(match(['Cashew nuts, raw'], 'cashew, raw')).toBe('Cashew nuts, raw');
+    expect(match(['Cantaloupe melon'], 'cantaloupe, raw')).toBe(
+      'Cantaloupe melon',
+    );
+    expect(match(['Pinto beans, boiled'], 'pinto, boiled')).toBe(
+      'Pinto beans, boiled',
+    );
+    // Seeds, kernels, flour, juice and oil are other products.
+    expect(match(['Pumpkin seeds, roasted'], 'pumpkin, baked')).toBeNull();
+    expect(match(['Corn kernels'], 'corn, raw')).toBeNull();
+    expect(match(['Buckwheat flour'], 'buckwheat, raw')).toBeNull();
+    expect(match(['Apple juice'], 'apple, raw')).toBeNull();
+    expect(match(['Oil, sunflower'], 'sunflower, raw')).toBeNull();
+  });
+
+  it.each([
+    ['beef, fried', 'g'],
+    ['pork, fried', 'g'],
+    ['pasta, raw', 'g'],
+    ['buckwheat, raw', 'g'],
+    ['wine, raw', 'g'],
+    ['orange, raw', 'ml'],
+    ['grape, raw', 'ml'],
+  ] as const)('real database: "%s" (%s) is no match', (q, unit) => {
+    expect(matchFood(index, q, unit)).toBeNull();
+  });
+
+  it.each([
+    // The two rows of the review table that now find the product itself.
+    ['chicken, fried', 'Chicken, whole, skinless, fried'],
+    ['oat, raw', 'Oats, whole grain'],
+    // The head word is named: a question for the prompt, not for the search.
+    ['salad, raw', 'Tuna salad'],
+    ['buckwheat, boiled', 'Buckwheat groats, cooked'],
+    ['cod, baked', 'Atlantic cod, baked'],
+    ['olive oil, raw', 'Oil, olive'],
+    ['chicken breast, grilled', 'Chicken breast, skinless, grilled'],
+    ['sausage, fried', 'Pork sausage, pan-fried'],
+    ['potato, boiled', 'Potatoes, boiled, peeled'],
+    ['apple, raw', 'Apple'],
+    ['banana, raw', 'Banana'],
+    ['egg, fried', 'Egg, whole, fried'],
+  ])('real database: "%s" finds %s', (q, name) => {
+    expect(matchFood(index, q, 'g')?.names.en).toBe(name);
   });
 
   it('finds plain foods in the real database', () => {

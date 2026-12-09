@@ -141,6 +141,12 @@ const STATE_OF = new Map(
     words.map((w) => [w, state] as const),
   ),
 );
+/**
+ * Form words (singular) that do not change the product: "Buckwheat groats" is buckwheat, "Cashew nuts"
+ * are cashews. A name ending in one needs no head word in the model's `food`. Seeds, kernels, flour,
+ * juice and oil are left out on purpose: they are other products.
+ */
+const FORM_WORDS = new Set(['groat', 'nut', 'melon', 'bean']);
 /** "cooked" alone is boiled; next to a method ("cooked, roasted") the method wins. */
 const COOKED = 'cooked';
 
@@ -176,6 +182,21 @@ const singular = (w: string) =>
         ? w.slice(0, -1)
         : w;
 
+/**
+ * The head word of a database name: the last word of its part before the first comma ("Beef liver,
+ * pan-fried" → liver, "Vinegar, red wine" → vinegar). Brackets, a tail after a preposition and
+ * numbers do not count: "Pork leg (ham)" → leg, "Chicken thigh with skin" → thigh, "Ground beef
+ * 80/20" → beef.
+ */
+export function headWord(name: string): string | undefined {
+  const part = name
+    .split(',')[0]!
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/\s(with|in|on|from)\s.*$/i, '');
+  const head = wordsOf(part).findLast((w) => !/^\d/.test(w));
+  return head && singular(head);
+}
+
 /** The state of a database name and its other words, or null for a food that is never matched. */
 function stateAndWords(name: string) {
   const states = new Set<string>();
@@ -199,7 +220,7 @@ function stateAndWords(name: string) {
 /**
  * The built-in food the model's `food` ("buckwheat, boiled") names, or null (ADR-0056 §2). Strict on
  * purpose, unlike searchFoods: whole words of the English name only (case and plural aside), the same
- * state, the same unit; the fewest other words wins, and equal candidates with different kcal are no match.
+ * state, the same unit, the name's head word among the words; the fewest other words wins, and equal candidates with different kcal are no match.
  * shortcut: re-splits every name on each call, fine for ≤ 10 000 foods and 20 dishes; precompute in indexFoods beyond that.
  */
 export function matchFood(
@@ -222,6 +243,9 @@ export function matchFood(
     const entry = stateAndWords(f.names.en);
     if (!entry || entry.state !== state) continue;
     if (!wanted.every((w) => entry.rest.includes(w))) continue;
+    // Another product that only shares a word: "beef" is not "Beef liver" (ADR-0056 §2, version 3).
+    const head = headWord(f.names.en);
+    if (head && !wanted.includes(head) && !FORM_WORDS.has(head)) continue;
     const extra = entry.rest.filter((w) => !wanted.includes(w)).length;
     if (extra < bestExtra) [best, bestExtra] = [[f], extra];
     else if (extra === bestExtra) best.push(f);
