@@ -3,7 +3,6 @@ import {
   ageYears,
   calculateNorm,
   reviewTextSchema,
-  type Goal,
   type Locale,
   type Macros,
   type Profile,
@@ -23,8 +22,11 @@ export const REPORT_TIMEOUT_MS = 90_000;
 
 export interface ReviewOptions {
   locale: Locale;
+  /** Height, age and sex go to the model ("Data in the report", ADR-0059 §2). */
   useProfile: boolean;
-  /** The profile on the server; only the goal leaves it without `useProfile`. */
+  /** The weight block and the weight fields of the profile go to the model. */
+  useWeight: boolean;
+  /** The profile on the server; only the goal leaves it without the flags. */
   profile: Profile;
   /** Aborted when the report is deleted while the call runs. */
   signal?: AbortSignal;
@@ -59,11 +61,11 @@ const pct = (s: Record<'proteinG' | 'fatG' | 'carbsG', number> | null) =>
  */
 export function reviewInput(
   data: ReportData,
-  goal: Goal | null,
-  profile?: Profile,
+  profile: Profile,
+  { useProfile, useWeight }: Pick<ReviewOptions, 'useProfile' | 'useWeight'>,
 ) {
-  const w = data.weight;
-  const plan = profile && calculateNorm(profile, data.to);
+  const w = useWeight ? data.weight : null;
+  const plan = useWeight ? calculateNorm(profile, data.to) : null;
   return {
     period: { from: data.from, to: data.to },
     days: data.days.map((d) => ({
@@ -100,41 +102,46 @@ export function reviewInput(
       lateMeals: data.mealTimes.late.meals,
       lateKcal: r0(data.mealTimes.late.kcal),
     },
-    goal,
+    goal: profile.goal,
     lowIntake: !!data.lowIntake,
-    profile: profile
-      ? {
-          age: profile.birthDate ? ageYears(profile.birthDate, data.to) : null,
-          sex: profile.sex,
-          heightCm: profile.heightCm,
-          weightKg: profile.weightKg,
-          targetWeightKg: profile.targetWeightKg,
-          planKgPerWeek:
-            plan?.status === 'ok' && plan.pace ? r1(plan.pace.kgPerWeek) : null,
-        }
-      : null,
-    weight:
-      profile && w
+    profile:
+      useProfile || useWeight
         ? {
-            few: w.few,
-            changeKg: w.change === null ? null : r1(w.change),
-            kgPerWeek: w.perWeek === null ? null : r1(w.perWeek),
-            verdict: w.verdict,
-            fastWarn: w.fastWarn,
-            diary: w.diary && {
-              expectedKg: r1(w.diary.expectedKg),
-              missedKcalPerDay:
-                w.diary.missedKcalPerDay === null
-                  ? null
-                  : r0(w.diary.missedKcalPerDay),
-            },
-            jumps: w.jumps.map((j) => ({
-              from: j.from,
-              to: j.to,
-              diffKg: r1(j.diffKg),
-            })),
+            age:
+              useProfile && profile.birthDate
+                ? ageYears(profile.birthDate, data.to)
+                : null,
+            sex: useProfile ? profile.sex : null,
+            heightCm: useProfile ? profile.heightCm : null,
+            weightKg: useWeight ? profile.weightKg : null,
+            targetWeightKg: useWeight ? profile.targetWeightKg : null,
+            planKgPerWeek:
+              plan?.status === 'ok' && plan.pace
+                ? r1(plan.pace.kgPerWeek)
+                : null,
           }
         : null,
+    weight: w
+      ? {
+          few: w.few,
+          changeKg: w.change === null ? null : r1(w.change),
+          kgPerWeek: w.perWeek === null ? null : r1(w.perWeek),
+          verdict: w.verdict,
+          fastWarn: w.fastWarn,
+          diary: w.diary && {
+            expectedKg: r1(w.diary.expectedKg),
+            missedKcalPerDay:
+              w.diary.missedKcalPerDay === null
+                ? null
+                : r0(w.diary.missedKcalPerDay),
+          },
+          jumps: w.jumps.map((j) => ({
+            from: j.from,
+            to: j.to,
+            diffKg: r1(j.diffKg),
+          })),
+        }
+      : null,
   };
 }
 export type ReviewInput = ReturnType<typeof reviewInput>;
@@ -169,13 +176,9 @@ Write in ${languageName(locale)}.`;
 export const periodReview: PeriodReview = (
   ai,
   data,
-  { locale, useProfile, profile, signal },
+  { locale, useProfile, useWeight, profile, signal },
 ) => {
-  const input = reviewInput(
-    data,
-    profile.goal,
-    useProfile ? profile : undefined,
-  );
+  const input = reviewInput(data, profile, { useProfile, useWeight });
   const withWeight = input.weight !== null;
   return callModel(
     ai,
@@ -185,7 +188,7 @@ export const periodReview: PeriodReview = (
       timeoutMs: REPORT_TIMEOUT_MS,
       signal,
       logExtra: (out) =>
-        `days=${data.days.length} profile=${useProfile ? 1 : 0} low=${input.lowIntake ? 1 : 0} happened=${out?.happened.length ?? 0} to_try=${out?.toTry.length ?? 0}`,
+        `days=${data.days.length} profile=${useProfile ? 1 : 0} weight=${useWeight ? 1 : 0} low=${input.lowIntake ? 1 : 0} happened=${out?.happened.length ?? 0} to_try=${out?.toTry.length ?? 0}`,
     },
     async (abortSignal, model) => {
       const { output } = await generateText({

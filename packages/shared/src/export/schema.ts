@@ -151,6 +151,8 @@ export const octExportSchema = z.object({
     /** Built-in drinks the user hid. */
     hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
     microsEnabled: z.boolean().optional(),
+    reportWeight: z.boolean().optional(),
+    reportProfile: z.boolean().optional(),
     supplementsEnabled: z.boolean().optional(),
     favoriteDrinks: favoriteDrinksSchema.optional(),
   }),

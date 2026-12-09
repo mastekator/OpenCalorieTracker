@@ -12,7 +12,8 @@ export const reportRequestSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
   today: z.iso.date(),
-  useProfile: z.boolean(),
+  /** Ignored: the server reads the account's "Data in the report" (ADR-0059 §2); older clients still send it. */
+  useProfile: z.boolean().optional(),
   locale: z.enum(LOCALES),
 });
 export type ReportRequest = z.infer<typeof reportRequestSchema>;
