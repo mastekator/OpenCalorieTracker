@@ -12,7 +12,7 @@ import {
   type Macros,
 } from '@oct/shared';
 import { api, ApiError } from '../../api/client';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { ImageDecodeError, prepareImage } from '../meals/prepareImage';
 import { Banner } from '../../ui/Banner/Banner';
@@ -106,6 +106,8 @@ export function CustomDrinkSheet({
   const [failed, setFailed] = useState(false);
   const [photoId, setPhotoId] = useState(from?.photoId ?? null);
   const [shot, setShot] = useState(reviewShot);
+  const photoSrc = usePhotoSrc(photoId);
+  const pic = shot ?? photoSrc;
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
@@ -273,11 +275,7 @@ export function CustomDrinkSheet({
           {failed && <Banner tone="danger">{t('drink_form.error')}</Banner>}
           <div className="drink-form__photo">
             {photoId || shot ? (
-              <img
-                className="drink-form__pic"
-                src={shot ?? thumbUrl(photoId!)}
-                alt=""
-              />
+              pic && <img className="drink-form__pic" src={pic} alt="" />
             ) : (
               <button
                 type="button"

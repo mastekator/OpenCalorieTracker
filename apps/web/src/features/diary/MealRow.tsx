@@ -9,7 +9,7 @@ import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { useConflictSheet } from './conflicts';
 import { isLate, localClock } from './mealTime';
 import './MealRow.css';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 
 type Props = {
   meal: Meal;
@@ -26,6 +26,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
   const { t, num, locale } = useT();
   // A preview that fails to load (offline, not cached) falls back to the illustration.
   const [broken, setBroken] = useState(false);
+  const src = usePhotoSrc(meal.photo?.id, 'preview');
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
   const status = useMealStatus(meal.clientId);
   const queued = status !== undefined && status !== 'synced';
@@ -47,10 +48,10 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
         className="list-row list-row--interactive meal-row__open"
         onClick={choose ? () => conflicts!.open(meal.clientId) : onOpen}
       >
-        {meal.photo && !broken ? (
+        {src && !broken ? (
           <img
             className="meal-row__thumb"
-            src={thumbUrl(meal.photo.id, 'preview')}
+            src={src}
             alt=""
             loading="lazy"
             onError={() => setBroken(true)}

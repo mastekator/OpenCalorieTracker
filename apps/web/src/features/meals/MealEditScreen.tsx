@@ -188,7 +188,7 @@ import {
 import { usePackages } from './usePackages';
 import { useRefine, type RefineInput } from './useRefine';
 import './MealEditScreen.css';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { SaveDrinkButton } from '../water/SaveDrinkButton';
 
@@ -499,18 +499,12 @@ export function MealEditScreen({
   const [quick, setQuick] = useState<string | null>(null);
   // Recognized, uploaded from the slot, or kept on the device when the upload failed.
   const [photo, setPhoto] = useState<
-    { id: string; url: string } | { blob: Blob; url: string } | null
+    { id: string } | { blob: Blob; url: string } | null
   >(() =>
     meal?.photo
-      ? {
-          id: meal.photo.id,
-          url: thumbUrl(meal.photo.id, 'preview'),
-        }
+      ? { id: meal.photo.id }
       : photoId
-        ? {
-            id: photoId,
-            url: thumbUrl(photoId, 'preview'),
-          }
+        ? { id: photoId }
         : photoBlob
           ? { blob: photoBlob, url: URL.createObjectURL(photoBlob) }
           : null,
@@ -986,10 +980,7 @@ export function MealEditScreen({
         method: 'POST',
         body: blob,
       });
-      setPhoto({
-        id,
-        url: thumbUrl(id, 'preview'),
-      });
+      setPhoto({ id });
     } catch (err) {
       const failed = err instanceof ImageDecodeError || err instanceof ApiError;
       if (blob && !meal && err instanceof ApiError && err.status === 0)
@@ -1012,13 +1003,19 @@ export function MealEditScreen({
       setUploading(false);
     }
   };
-  const photoUrl = photo?.url;
+  // Only the kept photo's URL: usePhotoSrc revokes its own (ADR-0048 §1).
+  const keptUrl = photo && 'blob' in photo ? photo.url : undefined;
   useEffect(
     () => () => {
-      if (photoUrl?.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
+      if (keptUrl) URL.revokeObjectURL(keptUrl);
     },
-    [photoUrl],
+    [keptUrl],
   );
+  const serverId = photo && 'id' in photo ? photo.id : undefined;
+  const previewSrc = usePhotoSrc(serverId, 'preview');
+  const photoUrl = keptUrl ?? previewSrc;
+  // The app build fetches the full photo only once the viewer opens.
+  const fullSrc = usePhotoSrc(viewer && !photoGone ? serverId : null, 'full');
 
   async function sendRefine(input: RefineInput) {
     lastRefine.current = input;
@@ -1517,7 +1514,7 @@ export function MealEditScreen({
             className={`meal-edit__summary${!meal || photo || uploading ? ' meal-edit__summary--photo' : ''}`}
           >
             {photo ? (
-              brokenUrl === photo.url ? (
+              !photoUrl ? null : brokenUrl === photoUrl ? (
                 <div
                   className="meal-edit__thumb meal-edit__thumb--broken"
                   role="img"
@@ -1535,23 +1532,19 @@ export function MealEditScreen({
                     onClick={() => setViewer(true)}
                   >
                     <img
-                      src={photo.url}
+                      src={photoUrl}
                       alt=""
-                      onError={() => setBrokenUrl(photo.url)}
+                      onError={() => setBrokenUrl(photoUrl)}
                     />
                     <ViewerMark />
                   </button>
                   <PhotoViewer
                     open={viewer}
                     onClose={() => setViewer(false)}
-                    preview={photo.url}
+                    preview={photoUrl}
                     full={
                       // A queued photo is the original itself; nothing on the server yet.
-                      'blob' in photo
-                        ? photo.url
-                        : photoGone
-                          ? null
-                          : thumbUrl(photo.id, 'full')
+                      keptUrl ?? (photoGone ? null : fullSrc)
                     }
                     title={title}
                     alt={t('photoViewer.alt', { title })}
@@ -2101,7 +2094,7 @@ export function MealEditScreen({
         <SaveDrinkSheet
           row={toDrink}
           illustration={illustrationOf(toDrink)}
-          shot={photo?.url}
+          shot={photoUrl}
           online={online}
           onSave={async (input) => {
             const drink = await onSaveDrink(input);

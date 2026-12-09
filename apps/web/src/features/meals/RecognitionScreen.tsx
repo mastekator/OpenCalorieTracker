@@ -25,7 +25,7 @@ import {
 } from './RecognitionState';
 import { useAiConsent } from '../ai/AiConsent';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 
 /** The edit screen (OCT-58). */
 export const MEAL_EDIT_PATH = `${MEAL_NEW_PATH}/edit`;
@@ -113,6 +113,7 @@ export function RecognitionScreen({
   const [codes, setCodes] = useState<PhotoCodes>('pending');
   const [ai, setAi] = useState<'run' | 'none'>('run');
   const [attempt, setAttempt] = useState(0); // «Try again»: same photoId (AC-6.4)
+  const photoSrc = usePhotoSrc(photoId);
   // `?photo=` and the day of «Add an entry for this day» (`?date=`, AC-2.11) go on to the edit screen.
   const query = `?${useSearch()}`;
 
@@ -291,7 +292,7 @@ export function RecognitionScreen({
           uploading={pending?.status === 'uploading'}
           codes={codes}
           ai={ai}
-          photoUrl={pending?.url ?? thumbUrl(photoId!)}
+          photoUrl={pending?.url ?? photoSrc}
           onRetry={pending ? capture.retry : () => setAttempt((a) => a + 1)}
           // A retake would start a new meal: recalculating keeps to the entry's photo.
           onRetake={recalc ? undefined : capture.camera}

@@ -42,7 +42,7 @@ import {
   deleteDrinkEntry,
   deleteMeal,
 } from '../../data/outbox';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -257,6 +257,9 @@ export function RecipeView({
   const [confirm, setConfirm] = useState(false);
   const [brokenHero, setBrokenHero] = useState(false);
   const [viewer, setViewer] = useState(false);
+  const heroSrc = usePhotoSrc(recipe.photoId);
+  // The app build fetches the full photo only once the viewer opens (ADR-0048 §1).
+  const fullSrc = usePhotoSrc(viewer ? recipe.photoId : null, 'full');
   const [brokenSteps, setBrokenSteps] = useState<ReadonlySet<number>>(
     new Set(),
   );
@@ -318,7 +321,7 @@ export function RecipeView({
       />
       <main className="screen__body recipe">
         <div className="recipe__hero">
-          {recipe.photoId && !brokenHero ? (
+          {heroSrc && !brokenHero ? (
             <>
               <button
                 type="button"
@@ -328,7 +331,7 @@ export function RecipeView({
                 onClick={() => setViewer(true)}
               >
                 <img
-                  src={thumbUrl(recipe.photoId)}
+                  src={heroSrc}
                   alt={recipe.name}
                   onError={() => setBrokenHero(true)}
                 />
@@ -337,9 +340,9 @@ export function RecipeView({
               <PhotoViewer
                 open={viewer}
                 onClose={() => setViewer(false)}
-                preview={thumbUrl(recipe.photoId)}
+                preview={heroSrc}
                 // Kept as long as the recipe (ADR-0023 §7).
-                full={thumbUrl(recipe.photoId, 'full')}
+                full={fullSrc}
                 title={recipe.name}
                 alt={recipe.name}
               />
@@ -554,11 +557,8 @@ export function RecipeView({
                     <div className="recipe__step-body">
                       <p>{s.text}</p>
                       {s.photoId && !brokenSteps.has(i) && (
-                        <img
-                          className="recipe__step-photo"
-                          src={thumbUrl(s.photoId)}
-                          alt=""
-                          loading="lazy"
+                        <StepPhoto
+                          photoId={s.photoId}
                           // A photo that is gone or offline is left out: the step text is enough.
                           onError={() =>
                             setBrokenSteps((b) => new Set(b).add(i))
@@ -718,5 +718,27 @@ export function RecipeView({
         onCancel={() => setConfirm(false)}
       />
     </div>
+  );
+}
+
+/** A step's photo; a component so each photo in the list has its own `usePhotoSrc`. */
+function StepPhoto({
+  photoId,
+  onError,
+}: {
+  photoId: string;
+  onError: () => void;
+}) {
+  const src = usePhotoSrc(photoId);
+  return (
+    src && (
+      <img
+        className="recipe__step-photo"
+        src={src}
+        alt=""
+        loading="lazy"
+        onError={onError}
+      />
+    )
   );
 }

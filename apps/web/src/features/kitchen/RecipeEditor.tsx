@@ -49,7 +49,7 @@ import {
   type HistoryDish,
 } from '../../data/DataContext';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { type Pack, useAmountText } from '../../ui/AmountPicker/AmountPicker';
 import { DishSheet } from '../../ui/DishSheet/DishSheet';
@@ -303,6 +303,7 @@ export function RecipeEditor({
   const start = recipe ?? draft;
   const [name, setName] = useState(start?.name ?? '');
   const [photoId, setPhotoId] = useState(start?.photoId ?? null);
+  const photoSrc = usePhotoSrc(photoId);
   const [rows, setRows] = useState<Row[]>(
     () =>
       start?.ingredients.map((i, n) =>
@@ -756,7 +757,7 @@ export function RecipeEditor({
               onClick={() => photoInput.current?.click()}
             >
               {photoId ? (
-                <img src={thumbUrl(photoId)} alt="" />
+                photoSrc && <img src={photoSrc} alt="" />
               ) : (
                 <>
                   <Camera aria-hidden="true" />

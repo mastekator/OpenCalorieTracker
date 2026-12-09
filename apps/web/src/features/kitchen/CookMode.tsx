@@ -18,7 +18,7 @@ import {
   useReadyDishes,
   useRecipe,
 } from '../../data/DataContext';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
@@ -236,6 +236,7 @@ export function CookMode({
   const start = useRef<{ x: number; y: number } | null>(null);
   const n = recipe.steps.length;
   const step = recipe.steps[i]!;
+  const stepSrc = usePhotoSrc(step.photoId);
   const last = i === n - 1;
 
   const next = () => (last ? setSheet('done') : setI(i + 1));
@@ -322,11 +323,11 @@ export function CookMode({
           <p ref={text} className="cook__text" tabIndex={-1}>
             {step.text}
           </p>
-          {step.photoId && !broken.has(i) && (
+          {stepSrc && !broken.has(i) && (
             <img
               key={step.photoId}
               className="cook__photo"
-              src={thumbUrl(step.photoId)}
+              src={stepSrc}
               alt=""
               onError={() => setBroken((b) => new Set(b).add(i))}
             />
