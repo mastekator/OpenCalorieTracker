@@ -142,6 +142,8 @@ export * from './norm/interview.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
 export * from './report/report.js';
+export * from './report/findings.js';
+export * from './report/review.js';
 export * from './report/weight.js';
 export * from './report/api.js';
 export * from './locales.js';

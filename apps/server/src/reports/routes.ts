@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   addDays,
+  ageYears,
   buildReport,
   calculateNorm,
   daysBetween,
@@ -122,6 +123,16 @@ export function reportInput(
         : new Date(updatedAt).toLocaleDateString('sv', {
             timeZone: userTimeZone(db, userId),
           }),
+    weight: flags.useWeight === 1,
+    profile: flags.useProfile === 1,
+    // The age, never the birth date (ADR-0059 §3).
+    person: {
+      sex: profile.sex,
+      age: profile.birthDate ? ageYears(profile.birthDate, today) : null,
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+      activity: profile.activity,
+    },
   };
   // Only the diary of the period: the norm and plan move with `today` (age, days to the deadline),
   // so hashing them would turn every report stale the next day; "Diary changed" is about the diary (AC-4.3).
