@@ -4,6 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Server: sign-in for the mobile app — the `/native-login` page gives the app a one-time code, and `POST /api/auth/native/token` exchanges it (PKCE) for a session
 - Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
 
 ## 0.7.0 — 2026-12-08

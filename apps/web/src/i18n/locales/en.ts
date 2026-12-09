@@ -38,6 +38,17 @@ export const en = {
     lost_access: 'Lost access?',
     no_account: 'No account?',
     create: 'Create account',
+    native: {
+      invalid: {
+        title: 'This sign-in link doesn’t work',
+        body: 'Go back to the app and start signing in again.',
+      },
+      done: {
+        title: 'You’re signed in',
+        body: 'Return to the app to continue.',
+        cta: 'Back to the app',
+      },
+    },
     session_expired: 'Your session expired. Please sign in again',
     offline: 'You need an internet connection to sign in',
     err: {
@@ -4386,6 +4397,7 @@ export const en = {
     invite_used: 'This invitation has already been used',
     invite_invalid: 'This link is invalid or has been revoked',
     invite_expired: 'This link has expired',
+    native_code_invalid: 'Sign-in didn’t complete. Try again',
     registration_failed: 'Could not create an account with these details',
     too_many_attempts: 'Too many attempts. Try again later',
     refine_limit_reached: 'Refinement limit reached — edit by hand',

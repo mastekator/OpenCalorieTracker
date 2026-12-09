@@ -13,6 +13,7 @@ import {
   passkeyRecoverOptionsRequestSchema,
   passkeyRegisterOptionsRequestSchema,
   passkeyRenameRequestSchema,
+  passkeyLoginVerifyRequestSchema,
   passkeyVerifyRequestSchema,
   type Locale,
   type Passkey,
@@ -244,9 +245,9 @@ export function passkeyRoutes(deps: AppDeps) {
     .post(
       '/auth/passkey/login/verify',
       passkeyOn,
-      validate('json', passkeyVerifyRequestSchema),
+      validate('json', passkeyLoginVerifyRequestSchema),
       async (c) => {
-        const { challengeId, response } = c.req.valid('json');
+        const { challengeId, response, nativeChallenge } = c.req.valid('json');
         const { challenge } = take(challengeId, 'login');
         const row = db
           .prepare(
@@ -300,7 +301,7 @@ export function passkeyRoutes(deps: AppDeps) {
             row.user_id,
           );
         })();
-        return signedIn(c, userById(row.user_id), row.id);
+        return signedIn(c, userById(row.user_id), row.id, nativeChallenge);
       },
     )
     .post(

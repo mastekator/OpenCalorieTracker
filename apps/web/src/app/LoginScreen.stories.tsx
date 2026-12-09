@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, within } from 'storybook/test';
 import type { ConfigResponse } from '@oct/shared';
 import { AuthLayout } from './AuthLayout';
 import { LoginScreen } from './LoginScreen';
@@ -50,6 +51,48 @@ export const PasskeyOnly: Story = {
 };
 export const OpenRegistration: Story = {
   args: withConfig({ registration: 'open' }),
+};
+/** /native-login without a valid challenge: the app's sign-in link is broken (ADR-0048 §3). */
+export const NativeInvalidLink: Story = { args: { nativeChallenge: '' } };
+export const NativeInvalidLinkDark: Story = {
+  args: { nativeChallenge: '' },
+  globals: { theme: 'dark' },
+};
+/** /native-login for the app: sign-in only, no «Create account». */
+export const NativeSignIn: Story = {
+  args: {
+    ...withConfig({ registration: 'open' }),
+    nativeChallenge: 'c'.repeat(43),
+    openApp: () => {},
+  },
+};
+/** After a native sign-in: the link back for browsers that block the automatic jump. */
+export const NativeDone: Story = {
+  args: {
+    ...withConfig({ authMethods: ['password'] }),
+    nativeChallenge: 'c'.repeat(43),
+    openApp: () => {},
+  },
+  beforeEach: () => {
+    const original = window.fetch;
+    window.fetch = async () => Response.json({ code: 'c'.repeat(43) });
+    return () => {
+      window.fetch = original;
+    };
+  },
+  play: async ({ canvasElement }) => {
+    // Any locale: wait for the form by role, fill it by position.
+    await within(canvasElement).findAllByRole('button');
+    const [email, password] = canvasElement.querySelectorAll('input');
+    fireEvent.change(email!, { target: { value: 'anna@example.com' } });
+    fireEvent.change(password!, { target: { value: 'Correct-horse-9' } });
+    fireEvent.submit(canvasElement.querySelector('form')!);
+    await within(canvasElement).findByRole('link');
+  },
+};
+export const NativeDoneDark: Story = {
+  ...NativeDone,
+  globals: { theme: 'dark' },
 };
 /** 1.6 Back after the session expired. */
 export const SessionExpired: Story = { args: { notice: { kind: 'expired' } } };
