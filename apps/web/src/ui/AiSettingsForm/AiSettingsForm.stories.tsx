@@ -22,6 +22,7 @@ const saved: AdminAiStatus = {
   chatgpt: null,
   refineLimit: null,
   testPhotoCount: 9,
+  reportCaseCount: 7,
   fallback: null,
   state: 'ok',
   checkedAt: Date.now() - 5 * 60_000,
@@ -349,3 +350,32 @@ export const ReportModelOwnKey: Story = {
   },
 };
 export const ReportModelOwnKeyDark: Story = { ...ReportModelOwnKey, ...dark };
+/** The last complete report check of that model, a second line under the id (ADR-0059 §5). */
+const check = { passed: 5, total: 7, at: Date.UTC(2026, 11, 9) };
+export const ReportCheck: Story = {
+  args: {
+    status: { ...saved, reportModel: 'gemini-3.8-pro' },
+    reportModel: 'gemini-3.8-pro',
+    reportTest: check,
+  },
+};
+export const ReportCheckDark: Story = { ...ReportCheck, ...dark };
+export const ReportCheckRu: Story = {
+  ...ReportCheck,
+  globals: { locale: 'ru' },
+};
+/** «Same as photos»: the photo model's check. */
+export const ReportCheckSame: Story = {
+  args: { reportModel: null, reportTest: { ...check, passed: 7 } },
+};
+export const ReportCheckSameDark: Story = { ...ReportCheckSame, ...dark };
+/** 320 px: the 40-character id cut with an ellipsis, the check wraps; no horizontal scroll. */
+export const ReportCheckLong: Story = {
+  args: { ...ReportModelLong.args, reportTest: check },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const ReportCheckLongDark: Story = { ...ReportCheckLong, ...dark };
+export const ReportCheckLongRu: Story = {
+  ...ReportCheckLong,
+  globals: { locale: 'ru' },
+};

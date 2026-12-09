@@ -6,22 +6,34 @@ import {
   History,
   Square,
 } from 'lucide-react';
-import { AI_PROVIDERS, type AiProviderId, type AiTestRun } from '@oct/shared';
+import {
+  AI_PROVIDERS,
+  type AiProviderId,
+  type AiTestKind,
+  type AiTestRun,
+} from '@oct/shared';
 import { useT } from '../../i18n';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
 import { ProgressBar } from '../ProgressBar/ProgressBar';
+import { ReportCaseList } from '../ReportCaseList/ReportCaseList';
 import { TestPhotoList } from '../TestPhotoList/TestPhotoList';
 import './ModelTestCard.css';
 
 type Props = {
   /** The run to show: the one going on, else the latest; null before the first. */
   run: AiTestRun | null;
-  /** Photos in the current test set. */
+  /** Photos in the current test set, or report cases for kind report. */
   photoCount: number;
+  /** What the card tests: photos, or the report cases on the model for reports (ADR-0059 §5). */
+  kind?: AiTestKind;
+  /** Under the title in every state: the «Photos | Reports» switch. */
+  kindPicker?: ReactNode;
   /** Above the target: «Main / Fallback / Other» when a fallback is saved (ADR-0052 §6). */
   picker?: ReactNode;
-  /** What a new run tests: «Google · gemini-…». */
+  /** Before the target: «Google»; none for reports. */
+  targetProvider?: string;
+  /** The model id a new run tests. */
   target: string;
   /** After the target: «not saved» or «current, from .env». */
   targetNote?: string;
@@ -39,7 +51,10 @@ type Props = {
 export function ModelTestCard({
   run,
   photoCount,
+  kind = 'photos',
+  kindPicker,
   picker,
+  targetProvider,
   target,
   targetNote,
   onTarget,
@@ -53,9 +68,19 @@ export function ModelTestCard({
   const providerName = (id: AiProviderId) =>
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const status = run?.status;
+  const report = kind === 'report';
+  const targetLabel = t(report ? 'ai.test.report_target' : 'ai.test.target');
+  const list = (running = false) =>
+    report ? (
+      <ReportCaseList cases={run!.photos} running={running} />
+    ) : (
+      <TestPhotoList photos={run!.photos} running={running} />
+    );
 
   const targetText = (
     <>
+      {targetProvider}
+      {targetProvider && target && ' · '}
       <span className="model-test__mono">{target}</span>
       {targetNote && `\u00a0· ${targetNote}`}
     </>
@@ -72,14 +97,20 @@ export function ModelTestCard({
       </span>
       <ChevronRight aria-hidden="true" />
     </button>
+  ) : report ? (
+    <p className="model-test__target">
+      {targetLabel}
+      <br />
+      {targetText}
+    </p>
   ) : (
     <p className="model-test__target">
-      {t('ai.test.target')}: {targetText}
+      {targetLabel}: {targetText}
     </p>
   );
   const startButton = (
     variant: 'tonal' | 'plain',
-    label = t('ai.test.start'),
+    label = t(report ? 'ai.test.report_start' : 'ai.test.start'),
   ) => (
     <Button
       variant={variant}
@@ -95,7 +126,11 @@ export function ModelTestCard({
   const head = (
     <div className="model-test__head">
       <h2>{t('ai.test.title')}</h2>
-      <p>{t('ai.test.body', { count: photoCount })}</p>
+      <p>
+        {t(report ? 'ai.test.report_body' : 'ai.test.body', {
+          count: photoCount,
+        })}
+      </p>
     </div>
   );
 
@@ -103,6 +138,7 @@ export function ModelTestCard({
     return (
       <section className="model-test">
         {head}
+        {kindPicker}
         {run && (
           <Banner
             tone="notice"
@@ -123,16 +159,19 @@ export function ModelTestCard({
     (p) => p.result !== 'pending' && p.result !== 'not_run',
   ).length;
   const notRun = total - done;
-  const runTarget = `${providerName(run.provider)} · ${run.model}`;
 
   if (status === 'running') {
     const current = Math.min(done + 1, total);
     return (
       <section className="model-test">
         {head}
+        {kindPicker}
         <div className="model-test__progress">
           <span className="model-test__count" aria-live="polite">
-            {t('ai.test.progress', { current, total })}
+            {t(report ? 'ai.test.report_progress' : 'ai.test.progress', {
+              current,
+              total,
+            })}
           </span>
           <Button variant="danger-plain" small onClick={onStop}>
             <Square aria-hidden="true" />
@@ -142,13 +181,17 @@ export function ModelTestCard({
         <ProgressBar
           value={done}
           max={total}
-          label={t('ai.test.progress_label')}
+          label={t(
+            report ? 'ai.test.report_progress_label' : 'ai.test.progress_label',
+          )}
         />
         <p className="model-test__target">
-          {t('ai.test.target')}:{' '}
-          <span className="model-test__mono">{runTarget}</span>
+          {targetLabel}
+          {report ? <br /> : ': '}
+          {providerName(run.provider)} ·{' '}
+          <span className="model-test__mono">{run.model}</span>
         </p>
-        <TestPhotoList photos={run.photos} running />
+        {list(true)}
       </section>
     );
   }
@@ -156,7 +199,7 @@ export function ModelTestCard({
   const tokens = (run.inputTokens ?? 0) + (run.outputTokens ?? 0);
   const metrics = [
     run.msPerPhoto !== null &&
-      t('ai.test.per_photo', {
+      t(report ? 'ai.test.per_report' : 'ai.test.per_photo', {
         sec: (run.msPerPhoto / 1000).toLocaleString(locale, {
           maximumFractionDigits: 1,
         }),
@@ -186,6 +229,7 @@ export function ModelTestCard({
   return (
     <section className="model-test">
       {head}
+      {kindPicker}
       {stopped && (
         <Banner
           tone="warning"
@@ -193,7 +237,7 @@ export function ModelTestCard({
             reason: t(`ai.test.reason.${run.stopReason ?? 'user'}`),
           })}
         >
-          {t('ai.test.stopped_body')}
+          {t(report ? 'ai.test.report_stopped_body' : 'ai.test.stopped_body')}
         </Banner>
       )}
       <div className="model-test__summary">
@@ -221,7 +265,7 @@ export function ModelTestCard({
           </Button>
         </div>
       )}
-      <TestPhotoList photos={run.photos} />
+      {list()}
       {startButton('plain')}
     </section>
   );

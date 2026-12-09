@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import type { AiTestRunSummary } from '@oct/shared';
+import { REPORT_CASES } from '../ReportCaseList/fixtures';
 import { TEST_PHOTOS } from '../TestPhotoList/fixtures';
 import { ModelCompare } from './ModelCompare';
 
@@ -144,6 +145,38 @@ export const OldSetDark: Story = { ...OldSet, globals: { theme: 'dark' } };
 export const OldSetDesktop: Story = { ...OldSet, globals: desktop };
 export const OldSetDesktopDark: Story = {
   ...OldSet,
+  globals: { ...desktop, theme: 'dark' },
+};
+/** Report runs: «time per report», the cases in an opened row, no MODELS.md; 320 px. */
+const REPORT_RUNS = [
+  run(10, { kind: 'report', passed: 5, total: 7, msPerPhoto: 14000 }),
+  run(9, {
+    kind: 'report',
+    provider: 'openrouter',
+    model: 'qwen/qwen3-vl-235b-a22b-instruct-reports',
+    passed: 4,
+    total: 7,
+    msPerPhoto: 9200,
+    costUsd: 0.011,
+  }),
+];
+export const Reports: Story = {
+  args: {
+    kind: 'report',
+    runs: REPORT_RUNS,
+    openId: 10,
+    openRun: { ...REPORT_RUNS[0]!, photos: REPORT_CASES },
+  },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const ReportsDark: Story = { ...Reports, globals: { theme: 'dark' } };
+export const ReportsRu: Story = { ...Reports, globals: { locale: 'ru' } };
+export const ReportsDesktop: Story = {
+  args: Reports.args,
+  globals: desktop,
+};
+export const ReportsDesktopDark: Story = {
+  args: Reports.args,
   globals: { ...desktop, theme: 'dark' },
 };
 /** The photos are on their way. */

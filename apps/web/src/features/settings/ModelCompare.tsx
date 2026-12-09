@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   aiTestRunSchema,
   aiTestRunSummarySchema,
+  type AiTestKind,
   type AiTestRun,
   type AiTestRunSummary,
 } from '@oct/shared';
@@ -17,10 +18,14 @@ import { TESTS_PATH, useCopyRun } from './ModelTest';
 type Props = {
   /** Bumped when a run finishes, so the new one shows without a reload. */
   rev: number;
+  /** The kind chosen in «Model test»: only its runs are compared. */
+  kind: AiTestKind;
+  /** Every run as loaded, running ones too: «AI provider» takes the report result from it. */
+  onRuns?: (runs: AiTestRunSummary[]) => void;
 };
 
 /** «Model comparison»: the last 20 runs from the server; hidden while there are none. */
-export function ModelCompare({ rev }: Props) {
+export function ModelCompare({ rev, kind, onRuns }: Props) {
   const { t } = useT();
   const toast = useToast();
   const [runs, setRuns] = useState<AiTestRunSummary[]>([]);
@@ -33,10 +38,13 @@ export function ModelCompare({ rev }: Props) {
   const load = useCallback(
     () =>
       api(TESTS_PATH, z.array(aiTestRunSummarySchema))
-        // The running one is shown by «Model test».
-        .then((list) => setRuns(list.filter((r) => r.status !== 'running')))
+        .then((list) => {
+          onRuns?.(list);
+          // The running one is shown by «Model test».
+          setRuns(list.filter((r) => r.status !== 'running'));
+        })
         .catch(() => {}),
-    [],
+    [onRuns],
   );
   useEffect(() => void load(), [load, rev]);
 
@@ -80,15 +88,17 @@ export function ModelCompare({ rev }: Props) {
     await load();
   }
 
-  if (!runs.length) return null;
+  const shown = runs.filter((r) => r.kind === kind);
+  if (!shown.length) return null;
   return (
     <>
       <Table
-        runs={runs}
+        runs={shown}
+        kind={kind}
         openId={openId}
         openRun={openId === null ? null : (details[openId] ?? null)}
         onToggle={toggle}
-        onCopy={(id, kind) => void copy(id, kind)}
+        onCopy={(id, what) => void copy(id, what)}
         onDelete={(id) => setConfirm(runs.find((r) => r.id === id) ?? null)}
         onClear={() => setConfirm('all')}
       />

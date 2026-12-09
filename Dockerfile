@@ -32,6 +32,8 @@ COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/dist ./dist
 # Model test photos for Settings → AI provider → Test model (ADR-0019); README stays out.
 COPY --from=build /src/apps/server/test-photos/*.jpg /src/apps/server/test-photos/expected.json ./test-photos/
+# Report cases for the same test on «Reports» (ADR-0059 §5).
+COPY --from=build /src/apps/server/test-report/cases.json ./test-report/
 # Built-in food database (ADR-0042 §2), next to dist as FOODS_FILE expects.
 COPY --from=build /src/apps/server/data/foods.json ./data/
 COPY --from=build /src/apps/web/dist /app/web

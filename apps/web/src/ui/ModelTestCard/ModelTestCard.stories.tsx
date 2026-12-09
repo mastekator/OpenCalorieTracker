@@ -6,6 +6,11 @@ import {
   STOPPED_PHOTOS,
   TEST_PHOTOS,
 } from '../TestPhotoList/fixtures';
+import {
+  REPORT_CASES,
+  RUNNING_CASES,
+  STOPPED_CASES,
+} from '../ReportCaseList/fixtures';
 import { useT } from '../../i18n';
 import { Segment } from '../Segment/Segment';
 import { ModelTestCard } from './ModelTestCard';
@@ -43,7 +48,8 @@ const meta = {
   args: {
     run: null,
     photoCount: 17,
-    target: 'Google · gemini-3.5-flash-lite',
+    targetProvider: 'Google',
+    target: 'gemini-3.5-flash-lite',
     onStart: fn(),
     onStop: fn(),
     onCopy: fn(),
@@ -133,6 +139,86 @@ function TargetPicker() {
   );
 }
 export const FallbackTarget: Story = {
-  args: { target: 'OpenAI · gpt-4.1-mini', picker: <TargetPicker /> },
+  args: {
+    targetProvider: 'OpenAI',
+    target: 'gpt-4.1-mini',
+    picker: <TargetPicker />,
+  },
 };
 export const FallbackTargetDark: Story = { ...FallbackTarget, ...dark };
+
+/** ADR-0059 §5: «Photos | Reports» above everything; locked while a run goes on. */
+function KindPicker({ disabled = false }: { disabled?: boolean }) {
+  const { t } = useT();
+  return (
+    <Segment
+      label={t('ai.test.kind')}
+      options={[
+        { value: 'photos', label: t('ai.test.kind_photo') },
+        { value: 'report', label: t('ai.test.kind_report') },
+      ]}
+      value="report"
+      onChange={fn()}
+      disabled={disabled}
+    />
+  );
+}
+const reportDone: AiTestRun = {
+  ...done,
+  kind: 'report',
+  model: 'gemini-3.8-pro',
+  passed: 4,
+  total: 7,
+  msPerPhoto: 14000,
+  photos: REPORT_CASES,
+  modelsMdRow: undefined,
+  report: undefined,
+};
+const reports = {
+  kind: 'report' as const,
+  photoCount: 7,
+  kindPicker: <KindPicker />,
+  targetProvider: undefined,
+  target: 'gemini-3.8-pro',
+};
+/** Reports, idle: the draft's model for reports. */
+export const ReportIdle: Story = { args: reports };
+export const ReportIdleDark: Story = { ...ReportIdle, ...dark };
+export const ReportIdleRu: Story = { ...ReportIdle, globals: { locale: 'ru' } };
+/** «Same as photos» and not saved. */
+export const ReportSame: Story = {
+  args: {
+    ...reports,
+    target: 'gemini-3.5-flash-lite',
+    targetNote: 'same as photos\u00a0· not saved',
+  },
+};
+export const ReportSameDark: Story = { ...ReportSame, ...dark };
+/** «Report 3 of 7», the switch locked. */
+export const ReportRunning: Story = {
+  args: {
+    ...reports,
+    kindPicker: <KindPicker disabled />,
+    run: { ...reportDone, status: 'running', photos: RUNNING_CASES },
+  },
+};
+export const ReportRunningDark: Story = { ...ReportRunning, ...dark };
+/** Cases with the server's problem lines; no MODELS.md buttons. */
+export const ReportDone: Story = { args: { ...reports, run: reportDone } };
+export const ReportDoneDark: Story = { ...ReportDone, ...dark };
+export const ReportDoneRu: Story = { ...ReportDone, globals: { locale: 'ru' } };
+/** Stopped on the quota; a 40-character case id wraps at 320 px. */
+export const ReportStopped: Story = {
+  args: {
+    ...reports,
+    run: {
+      ...reportDone,
+      status: 'stopped',
+      stopReason: 'quota_exceeded',
+      passed: 1,
+      photos: STOPPED_CASES,
+    },
+  },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const ReportStoppedDark: Story = { ...ReportStopped, ...dark };
