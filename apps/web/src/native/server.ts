@@ -1,4 +1,4 @@
-// The app's server (ADR-0048 §1): its address is kept across launches, the session only in memory.
+// The app's server (ADR-0048 §1): its address is kept across launches, the session in the OS secure storage.
 const KEY = 'oct-native-server';
 let token: string | undefined;
 
@@ -14,12 +14,39 @@ export function setToken(value: string | undefined) {
   token = value;
 }
 
+/** The auth-session plugin, in the app build only. */
+async function authSession() {
+  // Inline, not NATIVE from ./flag: Rollup drops a dead dynamic import only when the test is in place.
+  if (import.meta.env.MODE !== 'native') return undefined;
+  return (await import('@oct/auth-session')).AuthSession;
+}
+
+/** At start: the session saved by the last sign-in, before the first request. */
+export async function loadToken() {
+  const plugin = await authSession();
+  if (plugin) setToken((await plugin.getToken()).token ?? undefined);
+}
+
+/** Sign-out or a rejected session: gone from memory and the secure storage. The unsent queue stays. */
+export async function forgetToken() {
+  token = undefined;
+  await (await authSession())?.clearToken();
+}
+
 /** `fetch` of an API path on the saved server: Bearer instead of the cookie. */
 export async function nativeFetch(path: string, init: RequestInit = {}) {
   const base = serverUrl();
   // No address yet: a network failure, never a request to the app's own origin.
   if (!base) throw new TypeError('no server address');
+  const sent = token;
   const headers = new Headers(init.headers);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  return fetch(base + path, { ...init, headers, credentials: 'omit' });
+  if (sent) headers.set('Authorization', `Bearer ${sent}`);
+  const res = await fetch(base + path, {
+    ...init,
+    headers,
+    credentials: 'omit',
+  });
+  // A late 401 of a request sent before a new sign-in must not wipe the new session.
+  if (res.status === 401 && sent && sent === token) await forgetToken();
+  return res;
 }

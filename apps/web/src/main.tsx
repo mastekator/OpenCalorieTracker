@@ -7,6 +7,8 @@ import { App } from './app/App';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { listenInstallPrompt } from './app/install';
 import { startUpdates } from './app/update';
+import { NATIVE } from './native/flag';
+import { loadToken } from './native/server';
 
 startUpdates();
 listenInstallPrompt();
@@ -20,7 +22,10 @@ const ready =
         import('./demo/server').then((m) => m.startDemo()).catch(() => {}),
         import('./demo/DemoTop'),
       ]).then(([, m]) => <m.DemoTop />)
-    : Promise.resolve(undefined);
+    : // The app's session comes from the secure storage before /me is asked (ADR-0048 §3).
+      NATIVE
+      ? loadToken().then(() => undefined)
+      : Promise.resolve(undefined);
 
 // A failed start still renders: the app shows its error states instead of a blank page.
 void ready
