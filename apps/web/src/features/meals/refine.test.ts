@@ -796,12 +796,28 @@ describe('aiPackProduct (ADR-0050 §2–§3)', () => {
     expect(aiPackProduct(toRow({ ...cutlets, unit: 'ml' }))!.per).toBe('ml');
   });
 
-  it('none without a package weight, with a code or for another source', () => {
+  it('none for a plain dish without a package weight or for another source', () => {
     expect(
       aiPackProduct(toRow({ ...cutlets, packG: undefined })),
     ).toBeUndefined();
-    expect(aiPackProduct(toRow({ ...cutlets, barcode: '1' }))).toBeUndefined();
     expect(aiPackProduct(toRow(cutlets, 'manual'))).toBeUndefined();
+    expect(aiPackProduct(toRow(cutlets, 'barcode'))).toBeUndefined();
+  });
+
+  it('OCT-914: a label dish or one with a code is a package, its weight typed in when not read', () => {
+    expect(aiPackProduct(toRow(cutlets, 'label'))).toMatchObject({
+      code: '',
+      packG: 480,
+      pieces: 3,
+    });
+    expect(
+      aiPackProduct(toRow({ ...cutlets, packG: undefined }, 'label')),
+    ).toMatchObject({ packG: null });
+    expect(
+      aiPackProduct(toRow({ ...cutlets, packG: undefined, barcode: '1' })),
+    ).toMatchObject({ code: '1', packG: null });
+    const typed = toRow({ ...cutlets, packG: undefined }, 'label');
+    expect(aiPackProduct({ ...typed, pack: { packG: 960 } })!.packG).toBe(960);
   });
 
   it('the default is «1 package» or «1 piece» when its grams are the AI ones, else the weight', () => {

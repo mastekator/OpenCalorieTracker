@@ -33,7 +33,7 @@ export type MergedDish = Omit<RecognizedDish, 'confidence' | 'ref' | 'unit'> & {
   from?: NonNullable<BarcodeLookup['from']>;
   /** Found without kcal and no label: the AI's estimate, ask to check it (E-12). */
   check?: true;
-  /** A plain AI dish only: the printed package weight and pieces, counted in shares (ADR-0050 §2). */
+  /** A dish without a found product: the printed package weight and pieces, counted in shares (ADR-0050 §2). */
   packG?: number;
   pieces?: number;
   /** Another code the AI read on the package, offered as «Replace» (ADR-0036 §4). */
@@ -107,6 +107,11 @@ export function mergePackages(
       ...(dish.drink && { drink: true }),
       ...(dish.drink && dish.alcohol && { alcohol: true }),
     };
+    // Lost on a label dish, so a package with its table read had no shares (OCT-914).
+    const pack = {
+      ...(dish.packG && { packG: dish.packG }),
+      ...(dish.packG && dish.pieces && { pieces: dish.pieces }),
+    };
     if (barcode !== null) {
       if (used.has(barcode)) continue;
       used.add(barcode);
@@ -159,6 +164,7 @@ export function mergePackages(
         source: 'label',
         barcode,
         ...(alt && { alt }),
+        ...pack,
       });
     } else if (product) {
       const name = product.name?.slice(0, NAME_MAX) ?? values.name;
@@ -181,8 +187,7 @@ export function mergePackages(
         ...(alt && { alt }),
         // Gross → edible the server applied (ADR-0039 §5); a package has no inedible parts.
         ...(dish.edible && { edible: dish.edible }),
-        ...(dish.packG && { packG: dish.packG }),
-        ...(dish.packG && dish.pieces && { pieces: dish.pieces }),
+        ...pack,
       });
     }
   }
