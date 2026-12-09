@@ -13,3 +13,5 @@ docker-compose.yml
 # The dev DATA_DIR; the built-in food database in it is source (ADR-0042 §2).
 /apps/server/data/*
 !/apps/server/data/foods.json
+# The app shell (ADR-0048 §1) is not part of the server image.
+/apps/mobile

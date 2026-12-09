@@ -1,0 +1,18 @@
+{
+  "name": "@oct/mobile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "pnpm --filter @oct/web build:native && cap sync",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "typescript": "^6.0.3"
+  }
+}
