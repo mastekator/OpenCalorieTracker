@@ -1,0 +1,21 @@
+# Signs in from the address screen: the server runs on the host, `adb reverse tcp:3310 tcp:3310`
+# makes it localhost on the device (ADR-0061 §4). ADMIN_EMAIL and ADMIN_PASSWORD come from `-e`.
+appId: io.github.mastekator.opencalorietracker
+---
+- tapOn: "Server address"
+- inputText: "http://localhost:3310"
+- tapOn: "Continue"
+- tapOn: "Connect anyway"
+- tapOn: "Sign in with browser"
+# The server's sign-in page in a Custom Tab.
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 30000
+- tapOn: "Email"
+- inputText: ${ADMIN_EMAIL}
+- tapOn: "Password"
+- inputText: ${ADMIN_PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 30000
