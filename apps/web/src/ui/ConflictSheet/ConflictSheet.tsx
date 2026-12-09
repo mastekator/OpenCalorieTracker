@@ -14,7 +14,7 @@ import { Sheet } from '../Sheet/Sheet';
 import { VersionCard, type VersionRow } from '../VersionCard/VersionCard';
 import { useWeight } from '../weightUnits';
 import './ConflictSheet.css';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 
 export type Side = 'this' | 'other';
 
@@ -206,7 +206,8 @@ export function ConflictSheet({
 /** The photo preview; without network or cache, the meal's illustration as in `MealRow`. */
 function Thumb({ meal, label }: { meal: Meal; label: string }) {
   const [broken, setBroken] = useState(false);
-  return broken ? (
+  const src = usePhotoSrc(meal.photo!.id, 'preview');
+  return broken || !src ? (
     <span role="img" aria-label={label}>
       <DishIllustration
         id={mealIllustration(meal.items)}
@@ -216,7 +217,7 @@ function Thumb({ meal, label }: { meal: Meal; label: string }) {
   ) : (
     <img
       className="version-card__thumb"
-      src={thumbUrl(meal.photo!.id, 'preview')}
+      src={src}
       alt={label}
       onError={() => setBroken(true)}
     />

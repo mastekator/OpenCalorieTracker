@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { IllustrationId } from '@oct/shared';
 import { useDrinkPhoto } from '../../data/DataContext';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { DishIllustration } from '../DishIllustration/DishIllustration';
 import './DrinkThumb.css';
 
@@ -22,11 +22,12 @@ export function DrinkThumb({ drinkKey, photoId, illustration, size }: Props) {
   const stored = useDrinkPhoto(drinkKey);
   const id = photoId === undefined ? stored : photoId;
   const [broken, setBroken] = useState<string>();
-  return id && broken !== id ? (
+  const src = usePhotoSrc(id);
+  return id && src && broken !== id ? (
     <img
       className="drink-thumb"
       style={{ width: size, height: size }}
-      src={thumbUrl(id)}
+      src={src}
       alt=""
       loading="lazy"
       onError={() => setBroken(id)}

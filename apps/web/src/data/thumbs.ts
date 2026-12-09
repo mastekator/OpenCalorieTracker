@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { Drink, Meal, Recipe } from '@oct/shared';
+import { apiFetch } from '../api/client';
 import { DEMO } from '../demo/flag';
 import { demoPhotoUrl } from '../demo/photos';
 import { NATIVE } from '../native/flag';
@@ -32,15 +34,79 @@ export const thumbUrl = (photoId: string, size?: 'preview' | 'full') =>
  */
 export async function prefetchThumbs(ids: string[]) {
   // The demo has no /api/photos: its photos are build files and object URLs (ADR-0043 §3).
-  // The app build has no service worker: the cache would keep the app shell's answers, not photos.
-  if (DEMO || NATIVE || typeof caches === 'undefined') return;
+  if (DEMO || typeof caches === 'undefined') return;
   const cache = await caches.open(THUMBS_CACHE);
   for (const id of ids) {
     const url = thumbUrl(id);
     try {
-      if (!(await cache.match(url))) await cache.add(url);
+      // The app build: a relative URL is the app shell, not the server (ADR-0048 §1).
+      if (NATIVE) await nativePhoto(url);
+      else if (!(await cache.match(url))) await cache.add(url);
     } catch {
       // Offline or the photo is gone: the next pull tries again.
     }
   }
+}
+
+/** An `<img>` src that fails at once, so the existing fallback shows; no network, no token. */
+export const BROKEN_SRC = 'data:,';
+
+/**
+ * The app build's photo (ADR-0048 §1, §3): from `thumbs-v1`, else a Bearer fetch of the saved
+ * server; everything but `size=full` is kept for offline, as the SW keeps it in the web build.
+ */
+async function nativePhoto(path: string) {
+  const cache =
+    path.endsWith('size=full') || typeof caches === 'undefined'
+      ? undefined
+      : await caches.open(THUMBS_CACHE);
+  const hit = await cache?.match(path);
+  if (hit) return hit;
+  const res = await apiFetch(path);
+  if (res.status !== 200) throw new Error(`photo ${res.status}`);
+  const blob = await res.blob();
+  // Rebuilt: the cross-origin answer's CORS and Vary headers can break put or a later match.
+  const kept = new Response(blob, {
+    headers: { 'Content-Type': blob.type },
+  });
+  await cache?.put(path, kept.clone()).catch(() => {});
+  return kept;
+}
+
+/**
+ * `thumbUrl` for an `<img>`. In the app build an `<img>` cannot send Bearer, so the photo
+ * comes as an object URL, revoked on unmount or another photo; undefined while it loads.
+ */
+export function usePhotoSrc(
+  photoId: string | null | undefined,
+  size?: 'preview' | 'full',
+) {
+  // NATIVE is a build constant: the hook order never changes, other builds drop the branch.
+  if (!NATIVE) return photoId ? thumbUrl(photoId, size) : undefined;
+  return useNativePhotoSrc(photoId ? thumbUrl(photoId, size) : undefined);
+}
+
+function useNativePhotoSrc(path: string | undefined) {
+  const [loaded, setLoaded] = useState<{ path: string; src: string }>();
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    let url: string | undefined;
+    nativePhoto(path)
+      .then((res) => res.blob())
+      .then(
+        (blob) => {
+          if (!live) return;
+          url = URL.createObjectURL(blob);
+          setLoaded({ path, src: url });
+        },
+        () => live && setLoaded({ path, src: BROKEN_SRC }),
+      );
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  // A src kept from the previous photo is already revoked.
+  return path && loaded?.path === path ? loaded.src : undefined;
 }

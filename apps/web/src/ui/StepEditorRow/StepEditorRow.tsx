@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
 import { Camera, CircleAlert, GripVertical } from 'lucide-react';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { useDragReorder } from '../useDragReorder';
 import '../WeightStepper/WeightStepper.css';
@@ -40,6 +40,7 @@ export function StepEditorRow({
   const { t } = useT();
   const fileInput = useRef<HTMLInputElement>(null);
   const errorId = useId();
+  const photoSrc = usePhotoSrc(photoId);
   const { dragging, handle } = useDragReorder({ index, onMove, onTap: onMenu });
   const i = index + 1;
 
@@ -71,7 +72,7 @@ export function StepEditorRow({
             </p>
           )}
           <div className="step-editor-row__photo">
-            {photoId && <img src={thumbUrl(photoId)} alt="" />}
+            {photoSrc && <img src={photoSrc} alt="" />}
             <button
               type="button"
               className="step-editor-row__photo-button"

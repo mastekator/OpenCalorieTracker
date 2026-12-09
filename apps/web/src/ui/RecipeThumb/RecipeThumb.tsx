@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { matchIllustration, type Recipe } from '@oct/shared';
-import { thumbUrl } from '../../data/thumbs';
+import { usePhotoSrc } from '../../data/thumbs';
 import { DishIllustration } from '../DishIllustration/DishIllustration';
 import './RecipeThumb.css';
 
@@ -12,10 +12,11 @@ export function RecipeThumb({
 }) {
   // A photo not in the cache offline falls back to the illustration, as in MealRow.
   const [broken, setBroken] = useState(false);
-  return recipe.photoId && !broken ? (
+  const src = usePhotoSrc(recipe.photoId);
+  return src && !broken ? (
     <img
       className="recipe-thumb"
-      src={thumbUrl(recipe.photoId)}
+      src={src}
       alt=""
       loading="lazy"
       onError={() => setBroken(true)}

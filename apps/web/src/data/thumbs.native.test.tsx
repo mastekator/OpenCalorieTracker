@@ -1,0 +1,122 @@
+import { render, waitFor } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setServerUrl, setToken } from '../native/server';
+import { BROKEN_SRC, prefetchThumbs, usePhotoSrc } from './thumbs';
+import { clearLocal } from './user';
+
+// NATIVE is a constant read at module load (native/flag.ts).
+vi.hoisted(() => vi.stubEnv('MODE', 'native'));
+
+const SERVER = 'https://oct.example.com';
+const TOKEN = 's3ss10n';
+let store: Map<string, Response>;
+let n = 0;
+
+beforeEach(() => {
+  store = new Map();
+  vi.stubGlobal('caches', {
+    open: async () => ({
+      match: async (key: string) => store.get(key)?.clone(),
+      put: async (key: string, res: Response) => void store.set(key, res),
+    }),
+    delete: async () => store.size > 0 && (store.clear(), true),
+  });
+  URL.createObjectURL = vi.fn(() => `blob:${SERVER}/${++n}`);
+  URL.revokeObjectURL = vi.fn();
+  setServerUrl(SERVER);
+  setToken(TOKEN);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  setToken(undefined);
+});
+
+const serve = (status = 200) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(new Blob(['jpeg'], { type: 'image/jpeg' }), {
+          status,
+          headers: { Vary: 'Origin' },
+        }),
+    ),
+  );
+
+function Img({ id, size }: { id: string; size?: 'preview' | 'full' }) {
+  const src = usePhotoSrc(id, size);
+  return src ? <img src={src} alt="" /> : null;
+}
+
+const srcOf = async (ui: React.ReactElement) => {
+  const view = render(ui);
+  await waitFor(() =>
+    expect(view.container.querySelector('img')).not.toBeNull(),
+  );
+  return {
+    view,
+    src: view.container.querySelector('img')!.getAttribute('src')!,
+  };
+};
+
+it('fetches the photo from the saved server with Bearer, then shows it from the cache offline', async () => {
+  serve();
+  const first = await srcOf(<Img id="p1" size="preview" />);
+  expect(first.src).toMatch(/^blob:/);
+  const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+  expect(url).toBe(`${SERVER}/api/photos/p1?size=preview`);
+  expect(init?.credentials).toBe('omit');
+  expect(new Headers(init?.headers).get('Authorization')).toBe(
+    `Bearer ${TOKEN}`,
+  );
+  expect(
+    store.get('/api/photos/p1?size=preview')?.headers.get('Vary'),
+  ).toBeNull();
+
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  const again = await srcOf(<Img id="p1" size="preview" />);
+  expect(again.src).toMatch(/^blob:/);
+  expect(fetch).not.toHaveBeenCalled();
+  expect([first.src, again.src].join()).not.toContain(TOKEN);
+});
+
+it('revokes the object URL on unmount and on another photo', async () => {
+  serve();
+  const { view, src } = await srcOf(<Img id="p1" />);
+  view.rerender(<Img id="p2" />);
+  await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith(src));
+  await waitFor(() =>
+    expect(view.container.querySelector('img')?.getAttribute('src')).not.toBe(
+      src,
+    ),
+  );
+  const next = view.container.querySelector('img')!.getAttribute('src');
+  view.unmount();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith(next);
+});
+
+it('keeps the full photo out of the cache', async () => {
+  serve();
+  await srcOf(<Img id="p1" size="full" />);
+  expect(store.size).toBe(0);
+});
+
+it('a non-200 answer is not cached and shows the fallback', async () => {
+  serve(404);
+  const { src } = await srcOf(<Img id="p1" />);
+  expect(src).toBe(BROKEN_SRC);
+  expect(store.size).toBe(0);
+});
+
+it('prefetchThumbs fetches with Bearer into the cache; sign-out clears it', async () => {
+  serve();
+  await prefetchThumbs(['p1', 'p1']);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(fetch).mock.calls[0]![0]).toBe(`${SERVER}/api/photos/p1`);
+  expect(store.has('/api/photos/p1')).toBe(true);
+  await clearLocal(1);
+  expect(store.size).toBe(0);
+});

@@ -128,7 +128,8 @@ type Props = {
   ai?: 'run' | 'none';
   /** The photo is still being prepared and uploaded: an «Uploading photo» step runs before the rest. */
   uploading?: boolean;
-  photoUrl: string;
+  /** Undefined while the app build loads the photo (ADR-0048 §1). */
+  photoUrl: string | undefined;
   onRetry: () => void;
   /** None: no «Retake» (recalculating a saved meal's photo). */
   onRetake?: () => void;
@@ -277,7 +278,7 @@ export function RecognitionState({
     <div className={`recog${waiting ? '' : ' recog--done'}`}>
       <OfflineBar variant={state === 'offline' ? 'offline' : bar} />
       <div className="recog__photo">
-        {!photoBroken && (
+        {photoUrl && !photoBroken && (
           <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
         )}
         {waiting && <span className="recog__glint" aria-hidden="true" />}
