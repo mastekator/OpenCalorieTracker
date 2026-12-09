@@ -110,8 +110,12 @@
 }
 
 .connect__host {
+  display: -webkit-box;
+  overflow: hidden;
   font-weight: 600;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .connect__sub {
@@ -139,4 +143,5 @@
 .connect__server .button {
   flex: none;
   width: auto;
+  padding-inline: var(--space-2);
 }

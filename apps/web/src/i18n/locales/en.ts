@@ -53,7 +53,7 @@ export const en = {
       title: 'Sign in',
       lead: 'A secure browser window opens with your server’s sign-in — the same as on the web.',
       button: 'Sign in with browser',
-      server_sub: 'OpenCalorieTracker {v} · password or passkey',
+      server_sub: 'OpenCalorieTracker {v} · password or passkey',
       change: 'Change',
       no_account: 'No account? Open the invite link from your admin.',
       failed: 'Couldn’t sign in. Try again.',

@@ -98,6 +98,7 @@ describe('ConnectScreen', () => {
     await connect('http://food.example.com');
     await screen.findByText(/^This address needs https:\/\//);
     expect(plugin.probe).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
   it('warns about http on the home network and connects on request', async () => {

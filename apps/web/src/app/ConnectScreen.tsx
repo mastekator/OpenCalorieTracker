@@ -138,7 +138,12 @@ export function ConnectScreen({ plugin, onSignedIn, expired = false }: Props) {
               t('connect.signin.expired_lead'),
             )
           : header(t('connect.signin.title'), t('connect.signin.lead'))}
-        <div className="connect__server">
+        <div
+          className="connect__server"
+          role="group"
+          title={url}
+          aria-label={url}
+        >
           <Server className="connect__server-icon" aria-hidden="true" />
           <div className="connect__server-text">
             <p className="connect__host">{url.replace(/^https?:\/\//, '')}</p>
@@ -222,7 +227,7 @@ export function ConnectScreen({ plugin, onSignedIn, expired = false }: Props) {
           >
             {checking
               ? t('connect.checking')
-              : problem
+              : problem && problem !== 'https'
                 ? t('connect.retry')
                 : t('connect.continue')}
           </Button>
