@@ -115,6 +115,8 @@ type Props = {
   sheetNote?: string;
   /** The saved «Model for reports»; left out: no such row (fallback, model test). */
   reportModel?: string | null;
+  /** The last complete report check of that model, a second line under it (ADR-0059 §5). */
+  reportTest?: { passed: number; total: number; at: number };
 };
 
 const detailsOf = (r: AiCheckResult) =>
@@ -148,8 +150,9 @@ export function AiSettingsForm({
   providerNote,
   sheetNote,
   reportModel,
+  reportTest,
 }: Props) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [sheet, setSheet] = useState(false);
   const [modelSheet, setModelSheet] = useState<'model' | 'report' | null>(null);
   const keyRef = useRef<HTMLInputElement>(null);
@@ -394,15 +397,33 @@ export function AiSettingsForm({
           )}
           {reportModel !== undefined && !env && (
             <ListRow
-              descriptionNowrap
               description={
-                draft.reportModel ? (
-                  <span className="ai-form__mono" title={draft.reportModel}>
-                    {draft.reportModel}
+                <>
+                  {/* The id keeps one line; the check below it wraps. */}
+                  <span
+                    className={`ai-form__line${draft.reportModel ? ' ai-form__mono' : ''}`}
+                    title={draft.reportModel ?? undefined}
+                  >
+                    {draft.reportModel ?? t('ai.form.report_same')}
                   </span>
-                ) : (
-                  t('ai.form.report_same')
-                )
+                  {reportTest && (
+                    <span className="ai-form__check">
+                      {t('ai.form.report_check', {
+                        passed: reportTest.passed,
+                        total: reportTest.total,
+                        date: new Intl.DateTimeFormat(locale, {
+                          day: 'numeric',
+                          month: 'short',
+                          year:
+                            new Date(reportTest.at).getFullYear() ===
+                            new Date().getFullYear()
+                              ? undefined
+                              : 'numeric',
+                        }).format(reportTest.at),
+                      })}
+                    </span>
+                  )}
+                </>
               }
               onClick={() => openModels('report')}
             >

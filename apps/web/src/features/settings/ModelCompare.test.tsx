@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { AiTestRun, AiTestRunSummary } from '@oct/shared';
+import type { AiTestKind, AiTestRun, AiTestRunSummary } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { TEST_PHOTOS } from '../../ui/TestPhotoList/fixtures';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -64,11 +64,11 @@ const calls = (fetch: ReturnType<typeof serve>, method: string, url: string) =>
     ([u, init]) => u === url && (init?.method ?? 'GET') === method,
   ).length;
 
-function mount(rev = 0) {
+function mount(rev = 0, kind: AiTestKind = 'photos') {
   const tree = (n: number) => (
     <I18nProvider>
       <ToastProvider>
-        <ModelCompare rev={n} />
+        <ModelCompare rev={n} kind={kind} />
       </ToastProvider>
     </I18nProvider>
   );
@@ -91,6 +91,48 @@ afterEach(() => {
 });
 
 describe('Model comparison', () => {
+  it('Reports: only report runs, their cases, no MODELS.md copy (ADR-0059 §5)', async () => {
+    const onRuns = vi.fn();
+    serve({
+      'GET /api/admin/ai/tests': [
+        summary(1),
+        summary(2, { kind: 'report', passed: 6, total: 7 }),
+      ],
+      'GET /api/admin/ai/tests/2': {
+        ...summary(2, { kind: 'report', passed: 6, total: 7 }),
+        photos: [
+          {
+            file: 'low-intake',
+            expected: '',
+            result: 'number 900 not in the input',
+            problems: ['number 900 not in the input'],
+          },
+        ],
+      },
+    });
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <ModelCompare rev={0} kind="report" onRuns={onRuns} />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('Model comparison · reports');
+    expect(screen.getByText('Time per report')).toBeTruthy();
+    expect(screen.queryByText('model-1')).toBeNull();
+    // «AI provider» gets every run, for the result at «Model for reports».
+    expect(onRuns.mock.calls[0]![0]).toHaveLength(2);
+    fireEvent.click(
+      within(row('model-2')).getByRole('button', { name: /^Results per/ }),
+    );
+    expect(
+      await within(row('model-2')).findByText('number 900 not in the input'),
+    ).toBeTruthy();
+    expect(
+      within(row('model-2')).queryByText('Copy row for MODELS.md'),
+    ).toBeNull();
+  });
+
   it('renders nothing without runs, and leaves a running one to «Model test»', async () => {
     const fetch = serve({
       'GET /api/admin/ai/tests': [summary(1, { status: 'running' })],

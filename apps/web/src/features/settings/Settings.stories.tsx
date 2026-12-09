@@ -95,6 +95,7 @@ const serve =
                 userKeyCount: 2,
                 refineLimit: 3,
                 testPhotoCount: 9,
+                reportCaseCount: 7,
                 state: 'quota_exceeded',
                 checkedAt: Date.now(),
                 ...admin,

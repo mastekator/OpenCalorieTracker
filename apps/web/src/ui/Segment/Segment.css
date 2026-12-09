@@ -29,8 +29,13 @@
   box-shadow: var(--shadow-segment);
 }
 
+.segment__option:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
 @media (hover: hover) {
-  .segment__option[aria-checked='false']:hover {
+  .segment__option[aria-checked='false']:not(:disabled):hover {
     background: var(--color-hover);
   }
 }

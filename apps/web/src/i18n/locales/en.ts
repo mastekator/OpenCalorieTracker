@@ -2010,6 +2010,7 @@ export const en = {
       provider: 'Provider',
       report_model: 'Model for reports',
       report_same: 'Same as photos',
+      report_check: 'Report check: {passed} of {total} · {date}',
       report_hint:
         'A stronger model ties conclusions to your diary better. Reports are rare, so it is cheap.',
       hint: {
@@ -2128,6 +2129,28 @@ export const en = {
       target_main: 'Main',
       target_fallback: 'Fallback',
       target_other: 'Other',
+      kind: 'What to test',
+      kind_photo: 'Photos',
+      kind_report: 'Reports',
+      report_body: {
+        one: '{count} reference diary for a period. Shows whether the model writes a report without made-up numbers, unsafe advice or broken links',
+        other:
+          '{count} reference diaries for a period. Shows whether the model writes a report without made-up numbers, unsafe advice or broken links',
+      },
+      report_target: 'Testing: model for reports',
+      report_same: '{model} · same as photos',
+      report_start: 'Check reports',
+      report_confirm_title: 'Check reports?',
+      report_confirm_body: {
+        one: 'The test sends {count} diary to the provider — {count} large report request. This uses quota and may cost money. The diaries are an open reference set; none of your data is sent',
+        other:
+          'The test sends {count} diaries to the provider — {count} large report requests. This uses quota and may cost money. The diaries are an open reference set; none of your data is sent',
+      },
+      report_progress: 'Report {current} of {total}',
+      report_progress_label: 'Reports done',
+      per_report: '{sec} s per report',
+      report_stopped_body: 'The other reports weren’t sent, to save quota.',
+      failed_badge: 'failed',
       unsaved: 'not saved',
       current: 'current, from .env',
       other_model: 'Another model for the test',
@@ -2205,11 +2228,13 @@ export const en = {
     },
     compare: {
       title: 'Model comparison',
+      title_report: 'Model comparison · reports',
       clear: 'Clear all',
       col: {
         model: 'Provider and model',
         passed: 'Passed',
         time: 'Time per photo',
+        time_report: 'Time per report',
         cost: 'Cost or tokens',
       },
       best: 'best',

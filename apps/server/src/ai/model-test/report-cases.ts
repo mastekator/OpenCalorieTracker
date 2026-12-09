@@ -20,7 +20,7 @@ import {
   type ReviewMeal,
 } from '../report.js';
 
-/** apps/server/test-report: the report diaries (ADR-0030 §4); a developer tool, not in the image. */
+/** apps/server/test-report: the report diaries (ADR-0030 §4); in the image for the admin model test (ADR-0059 §5). */
 export const TEST_REPORT_DIR = new URL(
   '../../../test-report/',
   import.meta.url,

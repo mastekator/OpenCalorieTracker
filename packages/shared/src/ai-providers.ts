@@ -122,6 +122,8 @@ export const adminAiStatusSchema = z.object({
   state: aiProviderStateSchema,
   /** Photos in the model test set (expected.json), for the texts before the first run. */
   testPhotoCount: z.number().int(),
+  /** Report cases in the model test (test-report/cases.json, ADR-0059 §5), for the same texts. */
+  reportCaseCount: z.number().int(),
   checkedAt: z.number().nullable(),
   /** Provider's status code and message with secrets cut out, up to 500 chars; the timeout that ran out. */
   details: z
