@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Database } from 'better-sqlite3';
 import {
   toIngredient,
+  type AiTestKind,
   type AiTestPhoto,
   type AiTestStopReason,
 } from '@oct/shared';
@@ -15,6 +16,7 @@ import { withBase } from '../base.js';
 import { applyEdible } from '../edible.js';
 import { applyIngredientEdible, recognizeIngredients } from '../ingredients.js';
 import { recognizeMeal, RECOGNIZE_PROMPT_VERSION } from '../recognize.js';
+import { REPORT_PROMPT_VERSION } from '../report.js';
 import type { AiSettings } from '../settings.js';
 import { aiResultOf, redactSecrets } from '../status.js';
 import {
@@ -26,6 +28,11 @@ import {
   readExpected,
   TEST_PHOTOS_DIR,
 } from './compare.js';
+import {
+  readReportCases,
+  REPORT_CASES_SET,
+  testReportCase,
+} from './report-cases.js';
 
 const KEEP_RUNS = 20;
 const HOUR_MS = 60 * 60 * 1000;
@@ -150,6 +157,53 @@ export async function testPhotos(
   return undefined;
 }
 
+type TestOptions = NonNullable<Parameters<typeof testPhotos>[2]>;
+
+/** The report cases, none run yet; a case's id goes in `file` (ADR-0059 §5). */
+async function pendingReports() {
+  return {
+    set: REPORT_CASES_SET,
+    photos: (await readReportCases()).map((c): AiTestPhoto => ({
+      file: c.name,
+      expected: '',
+      result: 'pending',
+    })),
+  };
+}
+
+/** Runs the report cases like check-report, filling `rows` in place; stops as testPhotos does. */
+export async function testReports(
+  model: AiModel,
+  rows: AiTestPhoto[],
+  opts: TestOptions = {},
+): Promise<AiTestStopReason | undefined> {
+  const cases = await readReportCases();
+  for (const [i, row] of rows.entries()) {
+    if (opts.signal?.aborted) return 'user';
+    const started = Date.now();
+    let fatal: AiTestStopReason | undefined;
+    try {
+      const { problems } = await testReportCase(
+        model,
+        cases.find((c) => c.name === row.file)!,
+        opts,
+      );
+      rows[i] = { ...row, result: problems.join('; ') || 'ok', problems };
+    } catch (err) {
+      if (opts.signal?.aborted) return 'user';
+      const { state } = aiResultOf(err);
+      fatal = FATAL.find((s) => s === state);
+      const result =
+        fatal ?? redactSecrets(String((err as Error)?.message), opts.apiKey);
+      rows[i] = { ...row, result: `error ${result}` };
+    }
+    rows[i]!.ms = Date.now() - started;
+    opts.onPhoto?.();
+    if (fatal) return fatal;
+  }
+  return undefined;
+}
+
 /** USD per 1M tokens of an OpenRouter model, or null when the list does not say. */
 async function priceOf(settings: AiSettings) {
   if (settings.provider !== 'openrouter') return null;
@@ -180,10 +234,20 @@ export function createModelTestRunner(db: Database) {
       if (current?.id === id) current.abort.abort();
     },
 
-    /** Throws 409 ai_test_running or 429 too_many_attempts; returns the new run id at once. */
-    async start(settings: AiSettings, model: AiModel) {
+    /**
+     * Throws 409 ai_test_running or 429 too_many_attempts; returns the new run id at once. A report
+     * run checks `settings.model`, the caller's `reportModel ?? model` (ADR-0059 §5).
+     */
+    async start(
+      settings: AiSettings,
+      model: AiModel,
+      kind: AiTestKind = 'photos',
+    ) {
+      const report = kind === 'report';
       // The only await, before the checks: from them to `current = ...` nothing yields, so two starts can't race.
-      const { set, photos } = await pendingPhotos();
+      const { set, photos } = await (report
+        ? pendingReports()
+        : pendingPhotos());
       // Before the limit: a refused start spends no attempt.
       if (current)
         throw new ApiError(409, 'ai_test_running', { id: current.id });
@@ -198,14 +262,15 @@ export function createModelTestRunner(db: Database) {
       const id = Number(
         db
           .prepare(
-            `INSERT INTO ai_test_runs (provider, model, status, app_version, prompt_version, test_set, started_at, photos)
-             VALUES (?, ?, 'running', ?, ?, ?, ?, ?)`,
+            `INSERT INTO ai_test_runs (kind, provider, model, status, app_version, prompt_version, test_set, started_at, photos)
+             VALUES (?, ?, ?, 'running', ?, ?, ?, ?, ?)`,
           )
           .run(
+            kind,
             settings.provider,
             settings.model,
             appVersion,
-            RECOGNIZE_PROMPT_VERSION,
+            report ? REPORT_PROMPT_VERSION : RECOGNIZE_PROMPT_VERSION,
             set,
             now,
             JSON.stringify(photos),
@@ -242,7 +307,7 @@ export function createModelTestRunner(db: Database) {
         let reason: AiTestStopReason | undefined | null = null;
         try {
           price = await priceOf(settings);
-          reason = await testPhotos(model, photos, {
+          reason = await (report ? testReports : testPhotos)(model, photos, {
             apiKey: settings.apiKey,
             signal: abort.signal,
             onUsage: (u) => {

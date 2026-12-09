@@ -3,6 +3,8 @@ import type { AiTestRun } from '@oct/shared';
 import { createModel } from '../ai/model.js';
 import { readExpected } from '../ai/model-test/compare.js';
 import { modelsMdRow } from '../ai/model-test/format.js';
+import { readReportCases } from '../ai/model-test/report-cases.js';
+import { REPORT_PROMPT_VERSION } from '../ai/report.js';
 import { createApp } from '../app.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
@@ -74,6 +76,61 @@ afterEach(async () => {
 });
 
 describe('model test', () => {
+  it('runs the report cases on reportModel ?? model (ADR-0059 §5)', async () => {
+    const t = await setup();
+    const cases = await readReportCases();
+    // Valid v2 shape, but the ref is unknown: every case has a problem to store.
+    const review = {
+      v: 2,
+      takeaway: 'Fine.',
+      weight: null,
+      good: [{ ref: { finding: 'nope' }, text: 'Good.', step: null }],
+      improve: [],
+      gaps: [],
+    };
+    vi.mocked(createModel).mockResolvedValue(
+      mockModel(...cases.map(() => review)),
+    );
+    const id = await t.startId({
+      ...draft,
+      target: 'report',
+      reportModel: 'gpt-r',
+    });
+    const run = await t.finished(id);
+    expect(vi.mocked(createModel).mock.calls[0]![0]).toMatchObject({
+      provider: 'openai',
+      model: 'gpt-r',
+    });
+    expect(run).toMatchObject({
+      kind: 'report',
+      provider: 'openai',
+      model: 'gpt-r',
+      status: 'done',
+      promptVersion: REPORT_PROMPT_VERSION,
+      testSet: 2,
+      currentSet: 2,
+      total: cases.length,
+    });
+    expect(run.photos.map((p) => p.file)).toEqual(cases.map((c) => c.name));
+    expect(run.photos[0]).toMatchObject({ expected: '' });
+    expect(run.photos[0]!.problems).toContain(
+      '1 item(s) dropped by sanitizeReview',
+    );
+    expect(run.photos[0]!.result).toBe(run.photos[0]!.problems!.join('; '));
+    expect(run.modelsMdRow).toBeUndefined();
+    const [row] = (await (await t.req('GET', '/tests')).json()) as AiTestRun[];
+    expect(row).toMatchObject({ id, kind: 'report' });
+
+    // Without reportModel: the photo model.
+    vi.mocked(createModel).mockResolvedValue(
+      mockModel(...cases.map(() => review)),
+    );
+    const plain = await t.finished(
+      await t.startId({ ...draft, target: 'report' }),
+    );
+    expect(plain).toMatchObject({ kind: 'report', model: 'gpt-x' });
+  });
+
   it('runs every photo and gives the MODELS.md row', async () => {
     const t = await setup();
     vi.mocked(createModel).mockResolvedValue(mockModel(...every()));
@@ -332,7 +389,7 @@ describe('model test', () => {
     const cut = await t.get(20);
     expect(cut.status).toBe('interrupted');
     // A run from before the column is set 1 (ADR-0033 §4).
-    expect(cut).toMatchObject({ testSet: 1, currentSet: 6 });
+    expect(cut).toMatchObject({ kind: 'photos', testSet: 1, currentSet: 6 });
     expect(cut.photos[0]!.result).toBe('not_run');
     expect(cut.modelsMdRow).toBeUndefined();
 

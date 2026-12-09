@@ -20,6 +20,7 @@ const done: AiTestRun = {
   stopReason: null,
   appVersion: '0.2.0',
   promptVersion: 3,
+  kind: 'photos',
   testSet: 2,
   currentSet: 2,
   startedAt: Date.UTC(2026, 10, 18),

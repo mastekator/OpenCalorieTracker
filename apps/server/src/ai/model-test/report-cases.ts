@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { generateText, Output, type LanguageModel } from 'ai';
 import { z } from 'zod';
 import {
   ageYears,
@@ -10,6 +11,7 @@ import {
   type ReportInput,
   type ReviewAnswerV2,
   type ReviewTextV2,
+  reviewTextV2Schema,
 } from '@oct/shared';
 import {
   reviewInput,
@@ -42,6 +44,40 @@ export async function readReportCases(): Promise<ReportCase[]> {
     await readFile(new URL('cases.json', TEST_REPORT_DIR), 'utf8'),
   );
   return z.array(reportCaseSchema).parse(json);
+}
+
+/** The version of the report cases, `test_set` of a report run: v2 answers (ADR-0059 §4). */
+export const REPORT_CASES_SET = 2;
+
+/**
+ * One case the way periodReview sends it, but scored on the raw answer, before sanitizeReview:
+ * the check reports what the server would drop. Shared by check-report and the admin test (ADR-0059 §5).
+ */
+export async function testReportCase(
+  model: LanguageModel,
+  c: ReportCase,
+  opts: {
+    signal?: AbortSignal;
+    onUsage?: (u: { inputTokens: number; outputTokens: number }) => void;
+  } = {},
+) {
+  const data = caseData(c);
+  const { system, messages } = reviewRequest(
+    c.locale,
+    reviewInput(data, caseOptions(c)),
+  );
+  const { output, usage } = await generateText({
+    model,
+    system,
+    messages,
+    output: Output.object({ schema: reviewTextV2Schema }),
+    abortSignal: opts.signal,
+  });
+  opts.onUsage?.({
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+  });
+  return { text: output, problems: reviewProblems(output, data, c) };
 }
 
 /** The snapshot the server would store for a case: "Data in the report" from the case's flags. */
