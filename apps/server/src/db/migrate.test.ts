@@ -555,7 +555,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec(
-      'ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
+      'ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
     );
     db.pragma('user_version = 61');
     db.prepare(
