@@ -100,9 +100,9 @@
   color: var(--color-text-secondary);
 }
 
-/* Micros line below: only the last line reaches the card's bottom edge. */
+/* Micros line below: cancel the card gap so its separator sits right under this line. */
 .remaining__week:not(:last-child) {
-  margin-bottom: 0;
+  margin-bottom: calc(-1 * var(--space-3));
   border-radius: 0;
 }
 
