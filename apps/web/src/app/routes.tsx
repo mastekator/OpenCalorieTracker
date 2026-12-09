@@ -610,7 +610,7 @@ function NativeConnect(props: {
 }) {
   const [plugin, setPlugin] = useState<AuthSessionPlugin>();
   useEffect(() => {
-    void authSession().then(setPlugin);
+    void authSession().then((r) => setPlugin(r?.plugin));
   }, []);
   return plugin ? <ConnectScreen plugin={plugin} {...props} /> : null;
 }

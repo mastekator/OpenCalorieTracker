@@ -12,6 +12,8 @@ const plugin = vi.hoisted(() => ({
   loaded: vi.fn(),
   getToken: vi.fn(async () => ({ token: 'saved' as string | null })),
   clearToken: vi.fn(async () => {}),
+  // As a Capacitor plugin proxy: any property, `then` too, is a native call that never settles here.
+  then: vi.fn(async () => {}),
 }));
 vi.mock('@oct/auth-session', () => {
   plugin.loaded();
