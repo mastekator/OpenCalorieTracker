@@ -10,6 +10,8 @@ export default tseslint.config(
       'test-results/**',
       '.e2e-data/**',
       'graphify-out/**',
+      'apps/mobile/ios/**',
+      'apps/mobile/android/**',
     ],
   },
   js.configs.recommended,
