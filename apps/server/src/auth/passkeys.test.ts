@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   verifyAuthenticationResponse,
@@ -144,6 +145,43 @@ afterEach(() => {
 });
 
 describe('passkey sign-in', () => {
+  it('gives the native app a code that keeps the passkey of the session (ADR-0048 §3)', async () => {
+    const t = await setup();
+    const admin = (
+      await t.call('POST', '/api/auth/login', {
+        email: ADMIN,
+        password: PASSWORD,
+      })
+    ).session!;
+    await t.addPasskey(admin, 'cred0001');
+    const verifier = 'v'.repeat(43);
+    const nativeChallenge = createHash('sha256')
+      .update(verifier)
+      .digest('base64url');
+
+    const options = await t.call('POST', '/api/auth/passkey/login/options');
+    verifyAuth.mockResolvedValueOnce({
+      verified: true,
+      authenticationInfo: { newCounter: 1 },
+    } as never);
+    const signIn = await t.call('POST', '/api/auth/passkey/login/verify', {
+      challengeId: options.body.challengeId,
+      response: answer('cred0001', t.handle(ADMIN)),
+      nativeChallenge,
+    });
+    expect(signIn.status).toBe(200);
+    expect(signIn.session).toBeUndefined();
+    const exchange = await t.call('POST', '/api/auth/native/token', {
+      code: signIn.body.code,
+      verifier,
+    });
+    expect(exchange.status).toBe(200);
+    const res = await t.app.request('/api/account/passkeys', {
+      headers: { authorization: `Bearer ${exchange.body.token}` },
+    });
+    expect(await res.json()).toMatchObject([{ thisDevice: true }]);
+  });
+
   it('signs in without an email and updates the counter', async () => {
     const t = await setup();
     const admin = (

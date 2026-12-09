@@ -36,9 +36,17 @@ export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 // Generous upper bound: the policy is enforced when a password is set, not when it is typed.
 const passwordInput = z.string().min(1).max(1024);
 
+/** Where the sign-in page sends the browser back to the native app, with `?code=` (ADR-0048 §3). */
+export const NATIVE_AUTH_URL = 'opencalorietracker://auth';
+
+/** PKCE S256 challenge of the native app's sign-in: base64url of a SHA-256. */
+export const nativeChallengeSchema = z.string().regex(/^[\w-]{43}$/);
+
 export const loginRequestSchema = z.object({
   email: z.string().trim().toLowerCase().max(320),
   password: passwordInput,
+  /** Set by /native-login: the answer is a code for the app, not a session. */
+  nativeChallenge: nativeChallengeSchema.optional(),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
@@ -206,6 +214,26 @@ export const passkeyVerifyRequestSchema = z.object({
   }),
 });
 export type PasskeyVerifyRequest = z.infer<typeof passkeyVerifyRequestSchema>;
+
+export const passkeyLoginVerifyRequestSchema =
+  passkeyVerifyRequestSchema.extend({
+    nativeChallenge: nativeChallengeSchema.optional(),
+  });
+
+/** The answer of a sign-in made with `nativeChallenge`. */
+export const nativeCodeResponseSchema = z.object({ code: z.string() });
+export type NativeCodeResponse = z.infer<typeof nativeCodeResponseSchema>;
+
+export const nativeTokenRequestSchema = z.object({
+  code: z.string().regex(/^[\w-]{43}$/),
+  // RFC 7636 §4.1: 43–128 unreserved characters.
+  verifier: z.string().regex(/^[\w.~-]{43,128}$/),
+});
+export type NativeTokenRequest = z.infer<typeof nativeTokenRequestSchema>;
+
+/** A session token for `Authorization: Bearer`. */
+export const nativeTokenResponseSchema = z.object({ token: z.string() });
+export type NativeTokenResponse = z.infer<typeof nativeTokenResponseSchema>;
 
 export const passkeyRenameRequestSchema = z.object({
   name: z.string().trim().min(1).max(100),

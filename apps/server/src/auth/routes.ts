@@ -4,11 +4,14 @@ import {
   changePasswordRequestSchema,
   inviteCheckRequestSchema,
   loginRequestSchema,
+  nativeTokenRequestSchema,
   recoverRequestSchema,
   registerRequestSchema,
   type AuthMethod,
   type InviteCheckResponse,
   type MeResponse,
+  type NativeCodeResponse,
+  type NativeTokenResponse,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { ApiError } from '../http/errors.js';
@@ -16,6 +19,7 @@ import { validate } from '../http/validate.js';
 import { renewDevice } from './device.js';
 import { guard } from './guard.js';
 import { assertUsable, consumeLink, findLink } from './invites.js';
+import { issueNativeCode, redeemNativeCode } from './native.js';
 import {
   assertPasswordAllowed,
   dummyHash,
@@ -23,6 +27,7 @@ import {
   verifyPassword,
 } from './password.js';
 import {
+  createSession,
   endSession,
   methodEnabled,
   requireUser,
@@ -48,13 +53,21 @@ export function authHelpers(deps: AppDeps) {
       )
       .get(id) as User;
 
-  /** What a successful sign-in, registration or recovery does (AC-5.9). */
+  /**
+   * What a successful sign-in, registration or recovery does (AC-5.9). With `nativeChallenge`
+   * (sign-in only) the browser gets a code for the app instead of a session, and keeps its own.
+   */
   const signedIn = (
     c: Context<AuthEnv>,
     user: User,
     passkeyId?: number | bigint,
+    nativeChallenge?: string,
   ) => {
     renewDevice(c, config);
+    if (nativeChallenge) {
+      const code = issueNativeCode(db, user.id, nativeChallenge, passkeyId);
+      return c.json({ code } satisfies NativeCodeResponse);
+    }
     startSession(c, deps, user.id, passkeyId);
     return c.json(me(user));
   };
@@ -146,7 +159,7 @@ export function authRoutes(deps: AppDeps) {
       passwordOn,
       validate('json', loginRequestSchema),
       async (c) => {
-        const { email, password } = c.req.valid('json');
+        const { email, password, nativeChallenge } = c.req.valid('json');
         const attempts = guard(c, deps);
         attempts.check();
         const user = db
@@ -169,7 +182,20 @@ export function authRoutes(deps: AppDeps) {
           Date.now(),
           user.id,
         );
-        return signedIn(c, user);
+        return signedIn(c, user, undefined, nativeChallenge);
+      },
+    )
+    .post(
+      '/auth/native/token',
+      validate('json', nativeTokenRequestSchema),
+      (c) => {
+        // The app's half of the sign-in: no session and no CSRF risk, the code and verifier are the proof.
+        const { code, verifier } = c.req.valid('json');
+        const owner = redeemNativeCode(db, code, verifier);
+        // One answer for an unknown, spent, expired or mismatched code.
+        if (!owner) throw new ApiError(400, 'native_code_invalid');
+        const token = createSession(c, db, owner.userId, owner.passkeyId);
+        return c.json({ token } satisfies NativeTokenResponse);
       },
     )
     .post(

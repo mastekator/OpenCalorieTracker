@@ -249,6 +249,26 @@ describe('/setup (OCT-267)', () => {
 });
 
 describe('AuthGate', () => {
+  it.each([null, me])(
+    '/native-login shows the sign-in form whatever the session here (ADR-0048 §3)',
+    async (session) => {
+      serve(session);
+      const location = renderAt(`/native-login?challenge=${'c'.repeat(43)}`);
+      expect(await screen.findByLabelText('Email')).toBeTruthy();
+      // No redirect: neither to the app nor to /login.
+      expect(location.history).toHaveLength(1);
+    },
+  );
+
+  it('/native-login without a challenge shows the broken link', async () => {
+    serve(null);
+    renderAt('/native-login');
+    expect(
+      await screen.findByText('This sign-in link doesn’t work'),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Email')).toBeNull();
+  });
+
   it('sends a visitor without a session to sign-in with the path in next', async () => {
     serve(null);
     const location = renderAt('/diary?date=2026-11-14');

@@ -27,6 +27,7 @@ export type ErrorCode =
   | 'invite_used'
   | 'invite_invalid'
   | 'invite_expired'
+  | 'native_code_invalid'
   | 'registration_failed'
   | 'too_many_attempts'
   | 'refine_limit_reached'

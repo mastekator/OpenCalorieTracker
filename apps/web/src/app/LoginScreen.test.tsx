@@ -75,6 +75,8 @@ function renderLogin(
     config: ConfigResponse;
     notice: Notice;
     origin: string;
+    nativeChallenge: string;
+    openApp: (url: string) => void;
   }> = {},
 ) {
   const onSignedIn = vi.fn(async () => {});
@@ -423,5 +425,94 @@ describe('LoginScreen', () => {
         await screen.findByRole('link', { name: 'Create account' })
       ).getAttribute('href'),
     ).toBe('/register');
+  });
+
+  describe('for the native app (ADR-0048 §3)', () => {
+    const CHALLENGE = 'c'.repeat(43);
+    /** `serve` reads a body with `code` as an error, so the code answer is served here. */
+    const serveCode = (options?: object) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (path: string) =>
+          Response.json(path.endsWith('/options') ? options : { code: 'abc' }),
+        ),
+      );
+    const bodyOf = (path: string) =>
+      JSON.parse(
+        vi.mocked(fetch).mock.calls.find(([p]) => p === path)![1]!
+          .body as string,
+      );
+
+    it('sends the challenge with the password and leaves for the app with the code', async () => {
+      serveCode();
+      const openApp = vi.fn();
+      const { onSignedIn } = renderLogin({
+        config: { ...config, registration: 'open' },
+        nativeChallenge: CHALLENGE,
+        openApp,
+      });
+      await submitPassword('Correct-horse-9');
+      // The link stays for a browser that blocks the jump without a tap.
+      const back = await screen.findByRole('link', { name: 'Back to the app' });
+      expect(back.getAttribute('href')).toBe(
+        'opencalorietracker://auth?code=abc',
+      );
+      expect(openApp).toHaveBeenCalledWith(
+        'opencalorietracker://auth?code=abc',
+      );
+      expect(bodyOf('/api/auth/login')).toMatchObject({
+        nativeChallenge: CHALLENGE,
+      });
+      expect(onSignedIn).not.toHaveBeenCalled();
+    });
+
+    it('sends the challenge with the passkey', async () => {
+      serveCode({ challengeId: 'c1', options: {} });
+      wa.startAuthentication.mockResolvedValue({ id: 'cred' } as never);
+      const openApp = vi.fn();
+      renderLogin({ nativeChallenge: CHALLENGE, openApp });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Sign in with passkey' }),
+      );
+      await screen.findByRole('link', { name: 'Back to the app' });
+      expect(openApp).toHaveBeenCalledOnce();
+      expect(bodyOf('/api/auth/passkey/login/verify')).toEqual({
+        challengeId: 'c1',
+        response: { id: 'cred' },
+        nativeChallenge: CHALLENGE,
+      });
+    });
+
+    it('only signs in: no «Create account»', async () => {
+      renderLogin({
+        config: { ...config, registration: 'open' },
+        nativeChallenge: CHALLENGE,
+      });
+      await screen.findByLabelText('Email');
+      expect(screen.queryByText('Create account')).toBeNull();
+    });
+
+    it('shows sign-in errors as usual', async () => {
+      serve({
+        '/api/auth/login': { code: 'invalid_credentials', status: 401 },
+      });
+      const openApp = vi.fn();
+      renderLogin({ nativeChallenge: CHALLENGE, openApp });
+      await submitPassword();
+      await screen.findByText('Incorrect email or password');
+      expect(openApp).not.toHaveBeenCalled();
+    });
+
+    it('shows an error instead of the form for a missing or malformed challenge', async () => {
+      serve({});
+      for (const bad of ['', 'short', `${CHALLENGE}=`]) {
+        renderLogin({ nativeChallenge: bad });
+        await screen.findByText('This sign-in link doesn’t work');
+        expect(screen.queryByLabelText('Email')).toBeNull();
+        expect(screen.queryByRole('button')).toBeNull();
+        cleanup();
+      }
+      expect(fetch).not.toHaveBeenCalled();
+    });
   });
 });
