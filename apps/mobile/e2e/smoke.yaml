@@ -5,5 +5,5 @@ appId: io.github.mastekator.opencalorietracker
     clearState: true
 - extendedWaitUntil:
     visible: 'Connect your server'
-    timeout: 30000
+    timeout: 60000
 - runFlow: common/login.yaml
