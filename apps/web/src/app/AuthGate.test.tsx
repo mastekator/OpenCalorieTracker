@@ -38,6 +38,7 @@ const me = {
 const config = {
   version: '0.1.0',
   apiVersion: 1,
+  minClientVersion: '0.8.0',
   publicUrl: null,
   authMethods: ['password'],
   registration: 'invite',

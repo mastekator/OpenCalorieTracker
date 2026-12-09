@@ -4,6 +4,12 @@ import { authMethodSchema } from './auth.js';
 /** Raised only on a breaking API change; older web clients then get 409 client_outdated (ADR-0012). */
 export const API_VERSION = 12;
 
+/**
+ * The oldest native app this server works with; raised only when the native part breaks
+ * (ADR-0048 §3). The app compares it with its own version from /api/config.
+ */
+export const MIN_CLIENT_VERSION = '0.8.0';
+
 /** Stable error codes in `{ error: { code } }` bodies; clients translate them (ADR-0001). */
 export type ErrorCode =
   | 'validation_failed'
@@ -105,6 +111,7 @@ export type SetupError = z.infer<typeof setupErrorSchema>;
 export const configResponseSchema = z.object({
   version: z.string(),
   apiVersion: z.number().int(),
+  minClientVersion: z.string(),
   publicUrl: z.string().nullable(),
   authMethods: z.array(authMethodSchema),
   registration: registrationSchema,

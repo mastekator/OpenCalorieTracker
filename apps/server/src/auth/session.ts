@@ -60,16 +60,26 @@ export const cookieOptions = (config: Config) => ({
   maxAge: SESSION_TTL / 1000,
 });
 
+/**
+ * The session token of `Authorization: Bearer`, the native app's way in (ADR-0048 §3). Only the
+ * shape startSession issues counts: other schemes and other bearers (a proxy's Basic auth or
+ * identity JWT, an `oct_…` API token) are not ours and leave the cookie in charge.
+ */
+export const bearerToken = (c: Context) =>
+  /^Bearer ([\w-]{43})$/i.exec(c.req.header('authorization') ?? '')?.[1];
+
+/** Whether the request names its session in the header; its cookies are then never read. */
+export const isBearer = (c: Context) => bearerToken(c) !== undefined;
+
 export function startSession(
-  c: Context,
+  c: Context<AuthEnv>,
   { config, db }: AppDeps,
   userId: number,
   passkeyId: number | bigint | null = null,
 ) {
   // A sign-in over an open session replaces it rather than orphaning its row.
-  const old = getCookie(c, COOKIE);
-  if (old) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(old));
+  if (c.var.sessionId !== undefined) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(c.var.sessionId);
   }
   const token = randomBytes(32).toString('base64url');
   const now = Date.now();
@@ -88,20 +98,23 @@ export function startSession(
   setCookie(c, COOKIE, token, cookieOptions(config));
 }
 
-export function endSession(c: Context, { config, db }: AppDeps) {
-  const token = getCookie(c, COOKIE);
-  if (token) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(
-      tokenHash(token),
-    );
+export function endSession(c: Context<AuthEnv>, { config, db }: AppDeps) {
+  // By the id the middleware found, so a cookie and a bearer session end the same way.
+  if (c.var.sessionId !== undefined) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(c.var.sessionId);
   }
-  deleteCookie(c, COOKIE, cookieOptions(config));
+  if (!isBearer(c)) deleteCookie(c, COOKIE, cookieOptions(config));
 }
 
-/** Sets `c.var.user` for a live session and slides its expiry; never rejects by itself. */
+/**
+ * Sets `c.var.user` for a live session, from the cookie or `Authorization: Bearer`, and slides its
+ * expiry; never rejects by itself. API tokens (`oct_…`) are not sessions and match no row here.
+ */
 export const session = ({ config, db }: AppDeps) =>
   createMiddleware<AuthEnv>(async (c, next) => {
-    const token = getCookie(c, COOKIE);
+    // A bearer request never falls back to the cookie: the CSRF check is skipped for it.
+    const bearer = isBearer(c);
+    const token = bearer ? bearerToken(c) : getCookie(c, COOKIE);
     if (token) {
       const now = Date.now();
       // Deleting a user cascades to its sessions, so this also covers E-5.4.
@@ -119,7 +132,7 @@ export const session = ({ config, db }: AppDeps) =>
           db.prepare(
             'UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?',
           ).run(now, now + SESSION_TTL, session_id);
-          setCookie(c, COOKIE, token, cookieOptions(config));
+          if (!bearer) setCookie(c, COOKIE, token, cookieOptions(config));
         }
         c.set('user', user);
         c.set('sessionId', session_id);
