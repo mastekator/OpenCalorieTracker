@@ -243,7 +243,7 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Provider/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'OpenAI' }));
     type('API key', KEY);
-    fireEvent.click(screen.getByRole('button', { name: /^Model/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Model(?! for)/ }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Enter the name manually' }),
     );
@@ -267,7 +267,12 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
       (await screen.findByRole('radio', { name: /Through the server/ }))
         .ariaChecked,
     ).toBe('true');
+    // Only the one paying for the AI picks the report model (ADR-0059 §5).
+    expect(screen.queryByText('Model for reports')).toBeNull();
     await fillForm();
+    expect(
+      screen.getByRole('button', { name: /^Model for reports/ }),
+    ).toBeTruthy();
     // Saving is the check: no separate «Check» for a draft.
     expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -278,6 +283,7 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
       provider: 'openai',
       model: 'gpt-5-mini',
       apiKey: KEY,
+      reportModel: null,
     });
     expect(screen.getByText('Set · …9xQ2')).toBeTruthy();
     expect(
@@ -343,7 +349,7 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Provider/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^OpenAI-compatible/ }));
     type('Address', 'https://10.0.0.5/v1');
-    fireEvent.click(screen.getByRole('button', { name: /^Model/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Model(?! for)/ }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Enter the name manually' }),
     );

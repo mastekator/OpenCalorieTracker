@@ -39,13 +39,18 @@ export const connectionOf = (d: AiDraftState) => ({
 });
 
 export const draftOf = (
-  s: Pick<AdminAiStatus, 'provider' | 'model'> | null,
+  s:
+    | (Pick<AdminAiStatus, 'provider' | 'model'> & {
+        reportModel?: string | null;
+      })
+    | null,
 ): AiDraftState => ({
   provider: (s?.provider as AiProviderId | null) ?? 'google',
   // Only the host comes back (ADR-0013): an empty field keeps the saved address.
   baseUrl: '',
   apiKey: '',
   model: s?.model ?? '',
+  reportModel: s?.reportModel ?? null,
 });
 
 /** The draft as a check, a save and a model test send it. */

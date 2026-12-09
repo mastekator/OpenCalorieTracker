@@ -168,3 +168,12 @@
   width: var(--space-4);
   height: var(--space-4);
 }
+
+/* «Same as photos» above the list of the report model picker (ADR-0059 §5). */
+.model-sheet__same {
+  margin-bottom: var(--space-3);
+}
+
+.model-sheet__same .list-row__description {
+  font-family: var(--font-mono);
+}

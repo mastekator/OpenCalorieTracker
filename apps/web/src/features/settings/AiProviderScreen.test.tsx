@@ -351,7 +351,7 @@ describe('AiProviderScreen: settings form', () => {
     screen.getByLabelText(name) as HTMLInputElement;
   const type = (name: string, value: string) =>
     fireEvent.change(field(name), { target: { value } });
-  const modelRow = () => screen.getByRole('button', { name: /^Model/ });
+  const modelRow = () => screen.getByRole('button', { name: /^Model(?! for)/ });
   /** Through the sheet's manual entry: works for any name. */
   async function pickModel(name: string) {
     fireEvent.click(modelRow());
@@ -383,6 +383,7 @@ describe('AiProviderScreen: settings form', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Turn off AI/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Provider/ })).toBeNull();
+    expect(screen.queryByText('Model for reports')).toBeNull();
     expect(screen.getByRole('button', { name: 'Check now' })).toBeTruthy();
   });
 
@@ -429,6 +430,7 @@ describe('AiProviderScreen: settings form', () => {
     expect(calls.at(-1)?.body).toEqual({
       provider: 'google',
       model: 'gemini-3.8-pro',
+      reportModel: null,
       rev: 3,
     });
 
@@ -440,6 +442,7 @@ describe('AiProviderScreen: settings form', () => {
     expect(calls.at(-1)?.body).toEqual({
       provider: 'google',
       model: 'gemini-3.8-pro',
+      reportModel: null,
       rev: 3,
       force: true,
     });
@@ -534,6 +537,7 @@ describe('AiProviderScreen: settings form', () => {
     expect(calls.at(-1)?.body).toEqual({
       provider: 'openai-compatible',
       model: 'qwen2.5vl',
+      reportModel: null,
       rev: 3,
     });
   });
@@ -634,7 +638,9 @@ describe('AiProviderScreen: settings form', () => {
   it('picking from the list: the photo label and the warning come from it', async () => {
     server(() => [saved]);
     await wrap(<AiProviderScreen />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Model/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Model(?! for)/ }),
+    );
     expect(
       await screen.findByRole('radiogroup', { name: 'No photos' }),
     ).toBeTruthy();
@@ -646,6 +652,43 @@ describe('AiProviderScreen: settings form', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('«Model for reports»: picked from the list, saved; «Same as photos» sends null', async () => {
+    const calls = server(({ method, body }) =>
+      method === 'PUT' ? [{ ...saved, ...(body as object), rev: 4 }] : [saved],
+    );
+    await wrap(<AiProviderScreen />);
+    const row = await screen.findByRole('button', {
+      name: /^Model for reports/,
+    });
+    expect(row.textContent).toContain('Same as photos');
+    fireEvent.click(row);
+    expect(
+      (await screen.findByRole('radio', { name: /Same as photos/ }))
+        .ariaChecked,
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: /gemini-3.8-pro/ }));
+    expect(
+      screen.getByRole('button', { name: /^Model for reports/ }).textContent,
+    ).toContain('gemini-3.8-pro');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. The new model is already in use');
+    expect(calls.at(-1)?.body).toEqual({
+      provider: 'google',
+      model: 'gemini-3.8-flash',
+      reportModel: 'gemini-3.8-pro',
+      rev: 3,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Model for reports/ }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: /Same as photos/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toMatchObject({ reportModel: null, rev: 4 }),
+    );
   });
 
   it('the list fails: the reason and manual entry at once', async () => {
@@ -662,7 +705,9 @@ describe('AiProviderScreen: settings form', () => {
       ],
     );
     await wrap(<AiProviderScreen />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Model/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Model(?! for)/ }),
+    );
     expect(
       await screen.findByText(
         'Couldn’t load the model list: the provider rejected the key. Enter the model name manually',

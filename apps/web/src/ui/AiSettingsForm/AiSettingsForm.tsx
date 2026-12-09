@@ -34,6 +34,8 @@ export type AiDraftState = {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** The model for period reports, same provider and key; null: the photo model (ADR-0059 §5). */
+  reportModel?: string | null;
 };
 
 /** The provider's model list for the draft's connection; error is the reason in words. */
@@ -111,6 +113,8 @@ type Props = {
   providerNote?: { id: AiProviderId; text: string };
   /** A note under the provider list in the sheet. */
   sheetNote?: string;
+  /** The saved «Model for reports»; left out: no such row (fallback, model test). */
+  reportModel?: string | null;
 };
 
 const detailsOf = (r: AiCheckResult) =>
@@ -143,10 +147,11 @@ export function AiSettingsForm({
   subscription,
   providerNote,
   sheetNote,
+  reportModel,
 }: Props) {
   const { t } = useT();
   const [sheet, setSheet] = useState(false);
-  const [modelSheet, setModelSheet] = useState(false);
+  const [modelSheet, setModelSheet] = useState<'model' | 'report' | null>(null);
   const keyRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
@@ -194,6 +199,11 @@ export function AiSettingsForm({
     (addressEmpty ? addressRef : modelRef).current?.focus();
   };
 
+  function openModels(which: 'model' | 'report') {
+    setModelSheet(which);
+    if (!models.list && !models.loading && !models.error) onLoadModels();
+  }
+
   function pick(provider: AiProviderId) {
     setSheet(false);
     if (provider === draft.provider) return;
@@ -202,6 +212,10 @@ export function AiSettingsForm({
       provider,
       apiKey: '',
       model: provider === status.provider ? (status.model ?? '') : '',
+      // Another provider's list has other ids.
+      ...(reportModel !== undefined && {
+        reportModel: provider === status.provider ? reportModel : null,
+      }),
     });
     focusKey.current = true;
   }
@@ -344,11 +358,7 @@ export function AiSettingsForm({
                 type="button"
                 className="list-row list-row--interactive"
                 aria-describedby={modelEmpty && tried ? modelErrId : undefined}
-                onClick={() => {
-                  setModelSheet(true);
-                  if (!models.list && !models.loading && !models.error)
-                    onLoadModels();
-                }}
+                onClick={() => openModels('model')}
               >
                 <span className="list-row__label">
                   {t('ai.model')}
@@ -382,6 +392,23 @@ export function AiSettingsForm({
               </button>
             </li>
           )}
+          {reportModel !== undefined && !env && (
+            <ListRow
+              descriptionNowrap
+              description={
+                draft.reportModel ? (
+                  <span className="ai-form__mono" title={draft.reportModel}>
+                    {draft.reportModel}
+                  </span>
+                ) : (
+                  t('ai.form.report_same')
+                )
+              }
+              onClick={() => openModels('report')}
+            >
+              {t('ai.form.report_model')}
+            </ListRow>
+          )}
         </ul>
         {tried && modelEmpty && !env && (
           <p id={modelErrId} className="ai-form__msg ai-form__msg--error">
@@ -394,6 +421,9 @@ export function AiSettingsForm({
             <TriangleAlert aria-hidden="true" />
             {t('ai.form.no_vision')}
           </p>
+        )}
+        {reportModel !== undefined && !env && (
+          <p className="ai-form__msg">{t('ai.form.report_hint')}</p>
         )}
         {status.savedInactive && (
           <p className="ai-form__msg">
@@ -497,17 +527,29 @@ export function AiSettingsForm({
       )}
 
       <ModelSheet
-        open={modelSheet}
-        onClose={() => setModelSheet(false)}
+        open={modelSheet !== null}
+        onClose={() => setModelSheet(null)}
         models={models.list}
         loading={models.loading}
         error={models.error}
-        value={draft.model}
         onRefresh={onLoadModels}
-        onPick={(model) => {
-          setModelSheet(false);
-          onChange({ model });
-        }}
+        {...(modelSheet === 'report'
+          ? {
+              title: t('ai.form.report_model'),
+              same: draft.model,
+              value: draft.reportModel ?? '',
+              onPick: (model: string) => {
+                setModelSheet(null);
+                onChange({ reportModel: model || null });
+              },
+            }
+          : {
+              value: draft.model,
+              onPick: (model: string) => {
+                setModelSheet(null);
+                onChange({ model });
+              },
+            })}
       />
       <Sheet
         open={sheet}

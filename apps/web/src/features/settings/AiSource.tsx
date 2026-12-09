@@ -53,7 +53,9 @@ function hostOf(url: string): string | null {
 }
 
 /** What the shared form reads: the own key in the shape of the admin's status. */
-const formStatus = (own: OwnAi | undefined): AiFormStatus => ({
+const formStatus = (
+  own: OwnAi | undefined,
+): AiFormStatus & { reportModel: string | null } => ({
   source: null,
   provider: own?.provider ?? null,
   model: own?.model ?? null,
@@ -63,6 +65,7 @@ const formStatus = (own: OwnAi | undefined): AiFormStatus => ({
   keyUnreadable: own?.keyUnreadable ?? false,
   baseUrlHost: own?.baseUrl ? hostOf(own.baseUrl) : null,
   savedInactive: false,
+  reportModel: own?.reportModel ?? null,
 });
 
 type Props = {
@@ -165,6 +168,7 @@ export function AiSource({ userId, server, onChanged }: Props) {
     !own ||
     draft.provider !== own.provider ||
     draft.model !== own.model ||
+    draft.reportModel !== own.reportModel ||
     !!draft.apiKey ||
     !!draft.baseUrl;
   // A new address never gets the saved key (OCT-278), so its own key may be needed.
@@ -237,7 +241,7 @@ export function AiSource({ userId, server, onChanged }: Props) {
       show(
         await api(OWN_AI_PATH, ownAiSchema, {
           method: 'PUT',
-          body: draftBody(draft),
+          body: { ...draftBody(draft), reportModel: draft.reportModel },
         }),
       );
       toast({ text: t('ai_settings.key_saved') });
@@ -399,6 +403,7 @@ export function AiSource({ userId, server, onChanged }: Props) {
             onReload={() => {}}
             models={models}
             onLoadModels={requireOnline('ai', () => void loadModels(draft))}
+            reportModel={saved.reportModel}
           />
           <p className="ai-form__note">{t('ai_settings.key_where')}</p>
           {own && (
