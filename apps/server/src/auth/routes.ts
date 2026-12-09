@@ -153,207 +153,201 @@ export function authRoutes(deps: AppDeps) {
     assertAdminExists,
   } = authHelpers(deps);
 
-  return (
-    new Hono<AuthEnv>()
-      .post(
-        '/auth/login',
-        passwordOn,
-        validate('json', loginRequestSchema),
-        async (c) => {
-          const { email, password, nativeChallenge } = c.req.valid('json');
-          const attempts = guard(c, deps);
-          attempts.check();
-          const user = db
-            .prepare(
-              `SELECT id, email, name, role, locale, theme, units, password_from_config, norm_disclaimer_hidden
+  return new Hono<AuthEnv>()
+    .post(
+      '/auth/login',
+      passwordOn,
+      validate('json', loginRequestSchema),
+      async (c) => {
+        const { email, password, nativeChallenge } = c.req.valid('json');
+        const attempts = guard(c, deps);
+        attempts.check();
+        const user = db
+          .prepare(
+            `SELECT id, email, name, role, locale, theme, units, password_from_config, norm_disclaimer_hidden
              FROM users WHERE email = ?`,
-            )
-            .get(email) as User | undefined;
-          const hash = user && passwordHash(user.id);
-          // Unknown email, passkey-only user and wrong password all cost one scrypt and look alike (AC-5.2).
-          const ok = await verifyPassword(
-            password,
-            hash ?? (await dummyHash()),
-          );
-          // Concurrent guesses all pass the first check before any fails; none may answer once the guard closes.
-          attempts.check();
-          if (!user || !hash || !ok) {
-            attempts.fail(email);
-            throw new ApiError(401, 'invalid_credentials');
-          }
-          attempts.succeed();
-          db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(
-            Date.now(),
-            user.id,
-          );
-          return signedIn(c, user, undefined, nativeChallenge);
-        },
-      )
-      // The app's half of the sign-in: no session and no CSRF risk, the code and verifier are the proof.
-      .post(
-        '/auth/native/token',
-        validate('json', nativeTokenRequestSchema),
-        (c) => {
-          const { code, verifier } = c.req.valid('json');
-          const owner = redeemNativeCode(db, code, verifier);
-          // One answer for an unknown, spent, expired or mismatched code.
-          if (!owner) throw new ApiError(400, 'native_code_invalid');
-          const token = createSession(c, db, owner.userId, owner.passkeyId);
-          return c.json({ token } satisfies NativeTokenResponse);
-        },
-      )
-      .post(
-        '/auth/invites/check',
-        validate('json', inviteCheckRequestSchema),
-        (c) => {
-          const attempts = guard(c, deps);
-          attempts.check();
-          const link = findLink(db, c.req.valid('json').token);
-          // Expired and used tokens are real ones: only guesses count (E-4.5).
-          if (link.status === 'invalid') attempts.fail();
-          return c.json({
-            kind: 'kind' in link ? link.kind : null,
-            email: link.status === 'valid' ? link.email : null,
-            status: link.status,
-          } satisfies InviteCheckResponse);
-        },
-      )
-      .post(
-        '/auth/register',
-        passwordOn,
-        validate('json', registerRequestSchema),
-        async (c) => {
-          const { token, name, password, locale } = c.req.valid('json');
-          const attempts = guard(c, deps);
-          attempts.check();
-          let email: string;
-          if (token) {
-            // The invite fixes the email; one in the body is ignored.
-            email = usableLink(token, 'invite', attempts).email;
-          } else if (config.registration === 'open') {
-            assertAdminExists();
-            const given = c.req.valid('json').email;
-            if (!given) throw new ApiError(400, 'validation_failed');
-            email = given;
-          } else {
-            throw new ApiError(403, 'invite_invalid'); // AC-3.5
-          }
-          assertPasswordAllowed(password, email);
-          const hash = await hashPassword(password);
-          attempts.check();
-          const now = Date.now();
-          // Taken emails, including ones with a pending invite, get one vague answer (AC-3.6, AC-2.9).
-          const taken = new ApiError(409, 'registration_failed');
-          let userId: number | bigint;
-          try {
-            userId = db.transaction(() => {
-              if (token) consumeLink(db, token, 'invite');
-              else if (emailTaken(email)) throw taken;
-              const { lastInsertRowid } = db
-                .prepare(
-                  `INSERT INTO users (email, name, role, webauthn_user_id, locale, created_at, last_login_at)
+          )
+          .get(email) as User | undefined;
+        const hash = user && passwordHash(user.id);
+        // Unknown email, passkey-only user and wrong password all cost one scrypt and look alike (AC-5.2).
+        const ok = await verifyPassword(password, hash ?? (await dummyHash()));
+        // Concurrent guesses all pass the first check before any fails; none may answer once the guard closes.
+        attempts.check();
+        if (!user || !hash || !ok) {
+          attempts.fail(email);
+          throw new ApiError(401, 'invalid_credentials');
+        }
+        attempts.succeed();
+        db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(
+          Date.now(),
+          user.id,
+        );
+        return signedIn(c, user, undefined, nativeChallenge);
+      },
+    )
+    .post(
+      '/auth/native/token',
+      validate('json', nativeTokenRequestSchema),
+      (c) => {
+        // The app's half of the sign-in: no session and no CSRF risk, the code and verifier are the proof.
+        const { code, verifier } = c.req.valid('json');
+        const owner = redeemNativeCode(db, code, verifier);
+        // One answer for an unknown, spent, expired or mismatched code.
+        if (!owner) throw new ApiError(400, 'native_code_invalid');
+        const token = createSession(c, db, owner.userId, owner.passkeyId);
+        return c.json({ token } satisfies NativeTokenResponse);
+      },
+    )
+    .post(
+      '/auth/invites/check',
+      validate('json', inviteCheckRequestSchema),
+      (c) => {
+        const attempts = guard(c, deps);
+        attempts.check();
+        const link = findLink(db, c.req.valid('json').token);
+        // Expired and used tokens are real ones: only guesses count (E-4.5).
+        if (link.status === 'invalid') attempts.fail();
+        return c.json({
+          kind: 'kind' in link ? link.kind : null,
+          email: link.status === 'valid' ? link.email : null,
+          status: link.status,
+        } satisfies InviteCheckResponse);
+      },
+    )
+    .post(
+      '/auth/register',
+      passwordOn,
+      validate('json', registerRequestSchema),
+      async (c) => {
+        const { token, name, password, locale } = c.req.valid('json');
+        const attempts = guard(c, deps);
+        attempts.check();
+        let email: string;
+        if (token) {
+          // The invite fixes the email; one in the body is ignored.
+          email = usableLink(token, 'invite', attempts).email;
+        } else if (config.registration === 'open') {
+          assertAdminExists();
+          const given = c.req.valid('json').email;
+          if (!given) throw new ApiError(400, 'validation_failed');
+          email = given;
+        } else {
+          throw new ApiError(403, 'invite_invalid'); // AC-3.5
+        }
+        assertPasswordAllowed(password, email);
+        const hash = await hashPassword(password);
+        attempts.check();
+        const now = Date.now();
+        // Taken emails, including ones with a pending invite, get one vague answer (AC-3.6, AC-2.9).
+        const taken = new ApiError(409, 'registration_failed');
+        let userId: number | bigint;
+        try {
+          userId = db.transaction(() => {
+            if (token) consumeLink(db, token, 'invite');
+            else if (emailTaken(email)) throw taken;
+            const { lastInsertRowid } = db
+              .prepare(
+                `INSERT INTO users (email, name, role, webauthn_user_id, locale, created_at, last_login_at)
                  VALUES (?, ?, 'user', ?, COALESCE(?, 'en'), ?, ?)`,
-                )
-                .run(
-                  email,
-                  name || null,
-                  randomBytes(16),
-                  locale ?? null,
-                  now,
-                  now,
-                );
-              db.prepare(
-                'INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)',
-              ).run(lastInsertRowid, hash, now);
-              return lastInsertRowid;
-            })();
-          } catch (err) {
-            // Counted outside the transaction, which the error rolls back.
-            if (
-              err === taken ||
-              (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE'
-            ) {
-              attempts.fail(email);
-              throw taken;
-            }
-            throw err;
+              )
+              .run(
+                email,
+                name || null,
+                randomBytes(16),
+                locale ?? null,
+                now,
+                now,
+              );
+            db.prepare(
+              'INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)',
+            ).run(lastInsertRowid, hash, now);
+            return lastInsertRowid;
+          })();
+        } catch (err) {
+          // Counted outside the transaction, which the error rolls back.
+          if (
+            err === taken ||
+            (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE'
+          ) {
+            attempts.fail(email);
+            throw taken;
           }
-          attempts.succeed();
-          return signedIn(c, userById(userId));
-        },
-      )
-      .post(
-        '/auth/recover',
-        passwordOn,
-        validate('json', recoverRequestSchema),
-        async (c) => {
-          const { token, password } = c.req.valid('json');
+          throw err;
+        }
+        attempts.succeed();
+        return signedIn(c, userById(userId));
+      },
+    )
+    .post(
+      '/auth/recover',
+      passwordOn,
+      validate('json', recoverRequestSchema),
+      async (c) => {
+        const { token, password } = c.req.valid('json');
+        const attempts = guard(c, deps);
+        attempts.check();
+        const { email } = usableLink(token, 'recovery', attempts);
+        assertPasswordAllowed(password, email);
+        const hash = await hashPassword(password);
+        attempts.check();
+        const now = Date.now();
+        // Data, passkeys and other sessions stay as they are (AC-6.3, AC-6.4).
+        const userId = db.transaction(() => {
+          const link = consumeLink(db, token, 'recovery');
+          db.prepare(
+            `INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT (user_id) DO UPDATE SET hash = excluded.hash, updated_at = excluded.updated_at`,
+          ).run(link.user_id, hash, now);
+          db.prepare(
+            'UPDATE users SET password_from_config = 0, last_login_at = ? WHERE id = ?',
+          ).run(now, link.user_id);
+          return link.user_id!;
+        })();
+        attempts.succeed();
+        return signedIn(c, userById(userId));
+      },
+    )
+    .post('/auth/logout', (c) => {
+      endSession(c, deps);
+      return c.body(null, 204);
+    })
+    .get('/auth/me', requireUser, (c) => c.json(me(c.var.user)))
+    .put(
+      '/account/password',
+      passwordOn,
+      requireUser,
+      validate('json', changePasswordRequestSchema),
+      async (c) => {
+        const { currentPassword, newPassword } = c.req.valid('json');
+        const user = c.var.user;
+        const hash = passwordHash(user.id);
+        // Setting a first password needs no current one; changing it does, guarded like sign-in.
+        if (hash) {
           const attempts = guard(c, deps);
           attempts.check();
-          const { email } = usableLink(token, 'recovery', attempts);
-          assertPasswordAllowed(password, email);
-          const hash = await hashPassword(password);
+          const ok =
+            !!currentPassword && (await verifyPassword(currentPassword, hash));
           attempts.check();
-          const now = Date.now();
-          // Data, passkeys and other sessions stay as they are (AC-6.3, AC-6.4).
-          const userId = db.transaction(() => {
-            const link = consumeLink(db, token, 'recovery');
-            db.prepare(
-              `INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)
-             ON CONFLICT (user_id) DO UPDATE SET hash = excluded.hash, updated_at = excluded.updated_at`,
-            ).run(link.user_id, hash, now);
-            db.prepare(
-              'UPDATE users SET password_from_config = 0, last_login_at = ? WHERE id = ?',
-            ).run(now, link.user_id);
-            return link.user_id!;
-          })();
-          attempts.succeed();
-          return signedIn(c, userById(userId));
-        },
-      )
-      .post('/auth/logout', (c) => {
-        endSession(c, deps);
-        return c.body(null, 204);
-      })
-      .get('/auth/me', requireUser, (c) => c.json(me(c.var.user)))
-      .put(
-        '/account/password',
-        passwordOn,
-        requireUser,
-        validate('json', changePasswordRequestSchema),
-        async (c) => {
-          const { currentPassword, newPassword } = c.req.valid('json');
-          const user = c.var.user;
-          const hash = passwordHash(user.id);
-          // Setting a first password needs no current one; changing it does, guarded like sign-in.
-          if (hash) {
-            const attempts = guard(c, deps);
-            attempts.check();
-            const ok =
-              !!currentPassword &&
-              (await verifyPassword(currentPassword, hash));
-            attempts.check();
-            if (!ok) {
-              attempts.fail(user.email);
-              throw new ApiError(400, 'invalid_credentials');
-            }
-            attempts.succeed();
+          if (!ok) {
+            attempts.fail(user.email);
+            throw new ApiError(400, 'invalid_credentials');
           }
-          assertPasswordAllowed(newPassword, user.email);
-          const newHash = await hashPassword(newPassword);
-          const now = Date.now();
-          // Other sessions stay signed in (AC-6.3).
-          db.transaction(() => {
-            db.prepare(
-              `INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)
+          attempts.succeed();
+        }
+        assertPasswordAllowed(newPassword, user.email);
+        const newHash = await hashPassword(newPassword);
+        const now = Date.now();
+        // Other sessions stay signed in (AC-6.3).
+        db.transaction(() => {
+          db.prepare(
+            `INSERT INTO passwords (user_id, hash, updated_at) VALUES (?, ?, ?)
              ON CONFLICT (user_id) DO UPDATE SET hash = excluded.hash, updated_at = excluded.updated_at`,
-            ).run(user.id, newHash, now);
-            db.prepare(
-              'UPDATE users SET password_from_config = 0 WHERE id = ?',
-            ).run(user.id);
-          })();
-          return c.body(null, 204);
-        },
-      )
-  );
+          ).run(user.id, newHash, now);
+          db.prepare(
+            'UPDATE users SET password_from_config = 0 WHERE id = ?',
+          ).run(user.id);
+        })();
+        return c.body(null, 204);
+      },
+    );
 }
