@@ -16,7 +16,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(60);
+    expect(db.pragma('user_version', { simple: true })).toBe(61);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -112,7 +112,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(60);
+    expect(db.pragma('user_version', { simple: true })).toBe(61);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -375,7 +375,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(60);
+    expect(db.pragma('user_version', { simple: true })).toBe(61);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -532,7 +532,7 @@ describe('migrate', () => {
     expect(db.prepare('SELECT COUNT(*) FROM meal_items').pluck().get()).toBe(0);
   });
 
-  it('makes products cached before 0020 stale so OFF is asked for the package weight', () => {
+  it('drops found products cached before 0061 so OFF is asked again (OCT-913)', () => {
     const db = openDb(':memory:');
     const dir = new URL('./migrations/', import.meta.url);
     for (const f of readdirSync(dir)
@@ -542,16 +542,13 @@ describe('migrate', () => {
     db.pragma('user_version = 19');
     db.prepare(
       `INSERT INTO food_products (code, status, per, fetched_at)
-       VALUES ('4000000000006', 'found', 'g', 123)`,
+       VALUES ('4000000000006', 'found', 'g', 123), ('4000000000013', 'missing', NULL, 123)`,
     ).run();
 
     migrate(db);
-    expect(
-      db.prepare('SELECT fetched_at, pack_g FROM food_products').get(),
-    ).toEqual({
-      fetched_at: 0,
-      pack_g: null,
-    });
+    expect(db.prepare('SELECT code FROM food_products').all()).toEqual([
+      { code: '4000000000013' },
+    ]);
   });
 
   it('turns foreign keys back on when a migration fails', () => {
