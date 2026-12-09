@@ -3,7 +3,8 @@ packages:
   - packages/*
   - apps/mobile/plugins/*
 
-# Security fixes for transitive build-time deps (Dependabot); drop once workbox-build and eslint pull fixed versions.
+# Security fixes for transitive build-time deps (Dependabot); drop once workbox-build, eslint and @capacitor/cli pull fixed versions.
 overrides:
   'glob@>=9 <14.0.2': ^14.0.2
   'minimatch@>=7 <11.0.1': ^11.0.1
+  '@capacitor/cli>tar': ^8.0.2
