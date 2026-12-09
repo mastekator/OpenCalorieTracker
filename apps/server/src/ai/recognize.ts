@@ -111,6 +111,7 @@ export function labelPrompt(locale: string, code: string) {
   return `You read the nutrition table of the package with barcode ${code} on the photo.
 Return one dish: the product name in ${languageName(locale)}; grams is one serving if the table states it, otherwise 100;
 kcal, protein, fat and carbohydrates in grams for that weight, computed from the table; confidence 1.
+Set packG to the net weight of the whole package printed on it, in grams or ml, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed.
 ${PET_FOOD_RULE}
 If the photo has no readable nutrition table or the package is pet food, return an empty list.
 Do not ask questions: return an empty questions list.`;
@@ -203,9 +204,12 @@ export function readLabel(
       signal,
     },
     (output) => ({
-      dishes: output.dishes
-        .slice(0, 1)
-        .map((d) => ({ ...sanitizeDish(d), barcode: code, label: true })),
+      dishes: output.dishes.slice(0, 1).map((d) => ({
+        // Only packG and pieces are taken from the package hints (OCT-914).
+        ...sanitizePackageDish({ ...d, printedBarcode: null }, []),
+        barcode: code,
+        label: true,
+      })),
       questions: [],
     }),
   );
