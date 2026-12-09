@@ -43,6 +43,8 @@ Errors are JSON with an HTTP status:
 
 ## Reading
 
+Active energy burned, which the mobile app sends from the phone's health data, is not part of the public API; it is in the [export](export-format.md).
+
 ### `GET /api/v1/day?date=YYYY-MM-DD`
 
 One day's totals, the same numbers as on the Today screen. `date` defaults to today.

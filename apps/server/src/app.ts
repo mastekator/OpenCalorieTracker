@@ -49,6 +49,7 @@ import type { Deliver } from './webhooks/send.js';
 import { webhookRoutes } from './webhooks/routes.js';
 import { streakRoutes } from './streaks/routes.js';
 import { weightRoutes } from './weight/routes.js';
+import { energyRoutes } from './energy/routes.js';
 import { reportRoutes } from './reports/routes.js';
 import { setupErrors, setupMode, type Config } from './config.js';
 import { apiVersion } from './http/apiVersion.js';
@@ -174,6 +175,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', normAgentRoutes(deps));
   app.route('/api', syncRoutes(deps));
   app.route('/api', weightRoutes(deps));
+  app.route('/api', energyRoutes(deps));
   app.route('/api', drinkRoutes(deps));
   app.route('/api', supplementRoutes(deps));
   app.route('/api', streakRoutes(deps));

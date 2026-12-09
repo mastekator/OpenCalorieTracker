@@ -6,6 +6,7 @@ import {
   macroSchema,
   mealTypeSchema,
 } from '../meals.js';
+import { energyDaySchema } from '../energy.js';
 import { fridgeItemSchema } from '../fridge/fridge.js';
 import { illustrationIdSchema } from '../illustrations/dictionary.js';
 import { microOverGrams, microsSchema } from '../micros/micros.js';
@@ -155,6 +156,8 @@ export const octExportSchema = z.object({
   }),
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
+  /** Active energy burned per day, kcal; absent in files from before it. Import does not restore it. */
+  energyDays: z.array(energyDaySchema).optional(),
   drinkEntries: z.array(octExportDrinkEntrySchema).optional(),
   /** The user's own drinks, whole; `key` is what `drinkEntries[].drinkKey` holds. `recipe:<id>` keys point nowhere: recipes are not exported. */
   drinks: z
@@ -198,6 +201,8 @@ export const MEALS_CSV_HEADER = [
 ] as const;
 
 export const WEIGHINGS_CSV_HEADER = ['date', 'weight_kg'] as const;
+
+export const ENERGY_CSV_HEADER = ['date', 'active_kcal'] as const;
 
 /** `drinks.csv`: one row per drink entry; `drink` is the name, or the key of a built-in drink. */
 export const DRINKS_CSV_HEADER = [
