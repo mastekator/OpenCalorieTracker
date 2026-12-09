@@ -94,3 +94,7 @@ export const WithMicrosDark: Story = {
   ...WithMicros,
   globals: { theme: 'dark' },
 };
+/** Week over with the micros line below: the week line stays centred (OCT-915). */
+export const WeekOverWithMicros: Story = {
+  args: { ...WithMicros.args, weekRemainingKcal: -1350 },
+};
