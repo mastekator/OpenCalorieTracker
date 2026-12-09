@@ -4,8 +4,9 @@
 set -eu
 dir=${1:-apps/web/dist}
 [ -d "$dir" ] || { echo "no build at $dir" >&2; exit 2; }
-if grep -rlE 'oct-demo-server|\.demo-samples' "$dir"; then
-  echo "demo code found in $dir" >&2
+# Nor app-only code (ADR-0048 §1): the saved server address key is its marker.
+if grep -rlE 'oct-demo-server|\.demo-samples|oct-native-server' "$dir"; then
+  echo "demo or app code found in $dir" >&2
   exit 1
 fi
-echo "no demo code in $dir"
+echo "no demo or app code in $dir"

@@ -35,6 +35,10 @@ jobs:
       # The normal build has no demo code; the marker check is proven on the demo build.
       - run: sh scripts/check-no-demo.sh apps/web/dist
       - run: grep -rq oct-demo-server apps/web/dist-demo
+      # The app build (ADR-0048 §1): its own code is in, the service worker and the manifest are not.
+      - run: pnpm --filter @oct/web build:native
+      - run: grep -rq oct-native-server apps/web/dist-native
+      - run: if find apps/web/dist-native | grep -E 'sw\.js|workbox|webmanifest'; then exit 1; fi
       - run: pnpm --filter @oct/site build
       - run: pnpm --filter @oct/web build-storybook
 
