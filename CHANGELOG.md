@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
+
 ## 0.7.0 — 2026-12-08
 
 A fridge, meal ideas for what is left of the day, fiber and micronutrients, supplements, period reports, dietary restrictions and a fallback AI model.

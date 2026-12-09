@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SyncResponse } from '@oct/shared';
+import { aiSetup } from '../test/ai.js';
+
+const cleanups: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const c of cleanups.splice(0)) await c();
+});
+
+async function setup() {
+  const t = await aiSetup(null);
+  cleanups.push(t.cleanup);
+  const call = (method: string, body?: unknown, cookie = t.cookie) =>
+    t.app.request('/api/energy', {
+      method,
+      headers: { 'content-type': 'application/json', cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const put = (days: unknown, cookie = t.cookie) =>
+    call('PUT', { days }, cookie);
+  const sync = async (since: number, cookie = t.cookie) =>
+    (await (
+      await t.app.request(`/api/sync?since=${since}`, { headers: { cookie } })
+    ).json()) as SyncResponse;
+  const rows = () =>
+    t.db
+      .prepare(
+        'SELECT date, active_kcal AS activeKcal FROM energy_days ORDER BY date',
+      )
+      .all();
+  return { ...t, call, put, sync, rows };
+}
+
+const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}`;
+
+describe('PUT/DELETE /api/energy', () => {
+  it('rejects a bad body', async () => {
+    const t = await setup();
+    const ok = { date: day(1), activeKcal: 400 };
+    for (const days of [
+      [],
+      Array.from({ length: 32 }, (_, i) => ({ ...ok, date: day(i + 1) })),
+      [{ ...ok, activeKcal: 400.5 }],
+      [{ ...ok, activeKcal: -1 }],
+      [{ ...ok, activeKcal: 10001 }],
+      [{ ...ok, date: '2026-02-30' }],
+      [{ ...ok, date: '20.11.2026' }],
+    ])
+      expect((await t.put(days)).status).toBe(400);
+    expect((await t.call('PUT', {})).status).toBe(400);
+    expect((await t.put([ok], '')).status).toBe(401);
+    expect((await t.call('DELETE', undefined, '')).status).toBe(401);
+    expect(t.rows()).toEqual([]);
+  });
+
+  it('upserts a batch, the last entry of a date winning', async () => {
+    const t = await setup();
+    const full = Array.from({ length: 31 }, (_, i) => ({
+      date: `2026-10-${String(i + 1).padStart(2, '0')}`,
+      activeKcal: i === 0 ? 0 : 10000,
+    }));
+    expect((await t.put(full)).status).toBe(204);
+    expect(t.rows()).toHaveLength(31);
+
+    await t.put([
+      { date: day(1), activeKcal: 300 },
+      { date: day(2), activeKcal: 500 },
+      { date: day(1), activeKcal: 350 },
+    ]);
+    await t.put([{ date: day(2), activeKcal: 520 }]);
+    expect(t.rows().slice(31)).toEqual([
+      { date: day(1), activeKcal: 350 },
+      { date: day(2), activeKcal: 520 },
+    ]);
+  });
+
+  it('syncs days and their deletion; a repeated delete changes nothing', async () => {
+    const t = await setup();
+    // Nothing to delete: no error and no new rev.
+    const { rev: start } = await t.sync(0);
+    expect((await t.call('DELETE')).status).toBe(204);
+    expect((await t.sync(0)).rev).toBe(start);
+
+    await t.put([
+      { date: day(1), activeKcal: 300 },
+      { date: day(2), activeKcal: 500 },
+    ]);
+    const first = await t.sync(0);
+    expect(first.energyDays).toEqual([
+      { date: day(1), activeKcal: 300, updatedAt: expect.any(String) },
+      { date: day(2), activeKcal: 500, updatedAt: expect.any(String) },
+    ]);
+    expect(Date.parse(first.energyDays![0]!.updatedAt)).not.toBeNaN();
+    expect((await t.sync(first.rev)).energyDays).toBeUndefined();
+
+    await t.put([{ date: day(2), activeKcal: 510 }]);
+    const next = await t.sync(first.rev);
+    expect(next.energyDays).toMatchObject([{ date: day(2), activeKcal: 510 }]);
+
+    expect((await t.call('DELETE')).status).toBe(204);
+    const gone = await t.sync(next.rev);
+    expect(gone.energyDays).toMatchObject([
+      { date: day(1), activeKcal: null },
+      { date: day(2), activeKcal: null },
+    ]);
+    expect((await t.call('DELETE')).status).toBe(204);
+    expect((await t.sync(0)).rev).toBe(gone.rev);
+
+    // A day comes back after a deletion.
+    await t.put([{ date: day(1), activeKcal: 120 }]);
+    expect((await t.sync(gone.rev)).energyDays).toMatchObject([
+      { date: day(1), activeKcal: 120 },
+    ]);
+  });
+
+  it("keeps users apart and goes with the user's account", async () => {
+    const t = await setup();
+    const other = await t.signIn('b@example.com');
+    await t.put([{ date: day(1), activeKcal: 300 }]);
+    await t.put([{ date: day(1), activeKcal: 900 }], other);
+    expect((await t.sync(0, other)).energyDays).toMatchObject([
+      { date: day(1), activeKcal: 900 },
+    ]);
+
+    await t.call('DELETE', undefined, other);
+    expect((await t.sync(0)).energyDays).toMatchObject([
+      { date: day(1), activeKcal: 300 },
+    ]);
+
+    t.db.prepare("DELETE FROM users WHERE email = 'b@example.com'").run();
+    expect(t.rows()).toEqual([{ date: day(1), activeKcal: 300 }]);
+  });
+});

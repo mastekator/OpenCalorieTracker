@@ -4,11 +4,11 @@ OpenCalorieTracker exports the diary as JSON (`oct-export`) or as CSV files. Imp
 
 ## Files
 
-| Export           | You get                                                                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSON, no photos  | `oct-export-YYYY-MM-DD.json`                                                                                                                   |
-| JSON with photos | `oct-export-YYYY-MM-DD.zip`: `oct-export.json` and `photos/`                                                                                   |
-| CSV              | `oct-export-YYYY-MM-DD.zip`: `meals.csv`, `weighings.csv`, `drinks.csv`, `supplements.csv`, `supplement_doses.csv` and, with photos, `photos/` |
+| Export           | You get                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| JSON, no photos  | `oct-export-YYYY-MM-DD.json`                                                                                                                                 |
+| JSON with photos | `oct-export-YYYY-MM-DD.zip`: `oct-export.json` and `photos/`                                                                                                 |
+| CSV              | `oct-export-YYYY-MM-DD.zip`: `meals.csv`, `weighings.csv`, `energy.csv`, `drinks.csv`, `supplements.csv`, `supplement_doses.csv` and, with photos, `photos/` |
 
 The ZIP is stored without compression: photos are JPEG or WebP already.
 
@@ -67,6 +67,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
     }
   ],
   "weighings": [{ "date": "2026-11-20", "weightKg": 62.4 }],
+  "energyDays": [{ "date": "2026-11-20", "activeKcal": 412 }],
   "drinkEntries": [
     {
       "clientId": "3c1f2d9e-8a4b-4f6e-9b1a-2d7c5e8f0a12",
@@ -113,6 +114,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
 | `settings`        | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row), `microsEnabled`, `supplementsEnabled` (modules), `favoriteDrinks` (drink keys pinned in the drinks row). |
 | `meals`           | array                    | See below.                                                                                                                                                                                                                                                                                                       |
 | `weighings`       | array                    | `{ date, weightKg }`, one per day.                                                                                                                                                                                                                                                                               |
+| `energyDays`      | array, optional          | Active energy burned per day, kcal, as sent by the mobile app: `{ date, activeKcal }`, days of the period that have data. Import does not restore it.                                                                                                                                                            |
 | `drinkEntries`    | array, optional          | Drinks logged in the period, see below. Their kcal and macros count in the day's totals.                                                                                                                                                                                                                         |
 | `drinks`          | array, optional          | The user's own drinks, whatever the period: `key` (`custom:<id>`), `name`, `illustration`, `countsWater`, kcal, protein, fat, carbs per 100 ml, `defaultMl` (ml logged by a tap, absent or `null` = 250) and, with photos, `photo` (path in the ZIP).                                                            |
 | `waterGoals`      | array, optional          | The whole water goal history: `{ fromDate, goalMl }`. The goal of a day is the row with the latest `fromDate` on or before it; `goalMl: null` is the reference by sex.                                                                                                                                           |
@@ -232,6 +234,13 @@ date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo
 ```csv
 date,weight_kg
 2026-11-20,62.4
+```
+
+`energy.csv`, active energy burned per day, kcal:
+
+```csv
+date,active_kcal
+2026-11-20,412
 ```
 
 `drinks.csv`, one row per drink entry:

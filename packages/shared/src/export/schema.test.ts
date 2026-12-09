@@ -78,6 +78,7 @@ const valid = {
     },
   ],
   weighings: [{ date: '2026-11-20', weightKg: 62.4 }],
+  energyDays: [{ date: '2026-11-20', activeKcal: 412 }],
 };
 
 describe('octExportSchema', () => {

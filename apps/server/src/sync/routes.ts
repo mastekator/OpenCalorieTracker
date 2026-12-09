@@ -43,6 +43,13 @@ type Change =
   | { rev: number; kind: 'settings' }
   | { rev: number; kind: 'profile' }
   | { rev: number; kind: 'weighing'; date: string; weightKg: number | null }
+  | {
+      rev: number;
+      kind: 'energyDay';
+      date: string;
+      activeKcal: number | null;
+      updatedAt: number;
+    }
   | { rev: number; kind: 'recipe' }
   | { rev: number; kind: 'readyDish' }
   | { rev: number; kind: 'fridgeItem' }
@@ -81,6 +88,10 @@ export function syncRoutes({ db }: AppDeps) {
   );
   const weighings = db.prepare(
     `SELECT rev, 'weighing' AS kind, date, weight_kg AS weightKg FROM weighings
+     WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
+  const energyDays = db.prepare(
+    `SELECT rev, 'energyDay' AS kind, date, active_kcal AS activeKcal, updated_at AS updatedAt FROM energy_days
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const recipes = db.prepare(
@@ -148,6 +159,7 @@ export function syncRoutes({ db }: AppDeps) {
           ...(tombstones.all(userId, since) as Change[]),
           ...(choices.all(userId, since) as Change[]),
           ...(weighings.all(userId, since) as Change[]),
+          ...(energyDays.all(userId, since) as Change[]),
           ...(recipes.all(userId, since) as Change[]),
           ...(recipeTombstones.all(userId, since) as Change[]),
           ...(readyDishes.all(userId, since) as Change[]),
@@ -204,6 +216,12 @@ export function syncRoutes({ db }: AppDeps) {
           else if (x.kind === 'profile') out.profile = readProfile(db, userId);
           else if (x.kind === 'weighing')
             (out.weighings ??= []).push({ date: x.date, weightKg: x.weightKg });
+          else if (x.kind === 'energyDay')
+            (out.energyDays ??= []).push({
+              date: x.date,
+              activeKcal: x.activeKcal,
+              updatedAt: new Date(x.updatedAt).toISOString(),
+            });
           else if (x.kind === 'deletedRecipe')
             (out.deletedRecipeIds ??= []).push(x.recipeId);
           else if (x.kind === 'drink') (out.drinks ??= []).push(toDrink(x));

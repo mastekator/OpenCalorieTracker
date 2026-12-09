@@ -4,6 +4,7 @@ import type { Database } from 'better-sqlite3';
 import {
   type Micros,
   DRINKS_CSV_HEADER,
+  ENERGY_CSV_HEADER,
   MEALS_CSV_HEADER,
   OCT_EXPORT_VERSION,
   SUPPLEMENT_DOSES_CSV_HEADER,
@@ -156,6 +157,12 @@ export async function planExport(
        WHERE user_id = @userId AND weight_kg IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
     )
     .all(params) as OctExport['weighings'];
+  const energyDays = db
+    .prepare(
+      `SELECT date, active_kcal AS activeKcal FROM energy_days
+       WHERE user_id = @userId AND active_kcal IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
+    )
+    .all(params) as NonNullable<OctExport['energyDays']>;
   // `deleted: undefined` drops the key from the JSON.
   const drinkEntries = (
     db
@@ -266,6 +273,7 @@ export async function planExport(
       },
       meals,
       weighings,
+      energyDays,
       drinkEntries,
       drinks,
       waterGoals,
@@ -308,6 +316,14 @@ export async function planExport(
         BOM +
           csvLine([...WEIGHINGS_CSV_HEADER]) +
           weighings.map((w) => csvLine([w.date, w.weightKg])).join(''),
+      ),
+    });
+    text.push({
+      name: 'energy.csv',
+      data: Buffer.from(
+        BOM +
+          csvLine([...ENERGY_CSV_HEADER]) +
+          energyDays.map((e) => csvLine([e.date, e.activeKcal])).join(''),
       ),
     });
     // Entries keep no offset: local time in the account's zone, as the public API reads it.
