@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { ErrorCode } from '../index.js';
 import { LOCALES } from '../locales.js';
-import type { ReportData, ReviewText } from './report.js';
+import type { ReportData } from './report.js';
+import type { ReviewText } from './review.js';
 
 /** Report requests a user may send to the provider per server day (ADR-0030 §3, AC-4.4). */
 export const REPORT_DAILY_LIMIT = 10;

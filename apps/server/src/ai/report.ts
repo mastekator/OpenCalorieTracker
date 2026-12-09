@@ -84,7 +84,7 @@ export function reviewInput(
     weekdays: data.weekdays,
     macroSharesPct: pct(data.macros.shares),
     normSharesPct: pct(data.macros.normShares),
-    skewedMacros: data.macros.skewed,
+    skewedMacros: data.v === 1 ? data.macros.skewed : [],
     dishes: data.dishes.frequent.map((d) => ({
       name: d.name,
       times: d.times,

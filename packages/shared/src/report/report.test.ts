@@ -4,10 +4,10 @@ import type { MealType } from '../meals.js';
 import {
   buildReport,
   isLowIntake,
-  reviewTextSchema,
   type ReportInput,
   type ReportMeal,
 } from './report.js';
+import { reviewTextSchema } from './review.js';
 
 const NORM = { kcal: 2000, proteinG: 100, fatG: 70, carbsG: 250 };
 
@@ -70,7 +70,7 @@ describe('buildReport: calendar (AC-2.10, E-2.1)', () => {
       'none',
       'none',
     ]);
-    expect(r.v).toBe(1);
+    expect(r.v).toBe(2);
     expect(r.weight).toBeNull();
   });
 
@@ -107,7 +107,6 @@ describe('buildReport: calendar (AC-2.10, E-2.1)', () => {
     expect(r.weekdays).toEqual([]);
     expect(r.summary.budget).toBeNull();
     expect(r.macros.normShares).toBeNull();
-    expect(r.macros.skewed).toEqual([]);
   });
 });
 
@@ -172,7 +171,7 @@ describe('buildReport: macros (AC-2.3)', () => {
   // Norm shares are a third each.
   const norm = { kcal: 1350, proteinG: 112.5, fatG: 50, carbsG: 112.5 };
 
-  it('does not flag a share exactly 20 % off the norm', () => {
+  it("gives the shares of the macros' kcal", () => {
     // Protein 540 / 1350 kcal = 1.2 × ⅓, carbs 360 / 1350 = 0.8 × ⅓.
     const r = report({
       norm,
@@ -182,18 +181,7 @@ describe('buildReport: macros (AC-2.3)', () => {
     });
     expect(r.macros.shares!.proteinG).toBeCloseTo(0.4, 10);
     expect(r.macros.normShares!.fatG).toBeCloseTo(1 / 3, 10);
-    expect(r.macros.skewed).toEqual([]);
     expect(r.summary.average!.proteinG).toBe(135);
-  });
-
-  it('flags a share more than 20 % off the norm', () => {
-    const r = report({
-      norm,
-      meals: [
-        meal('2026-11-02', 1354, { proteinG: 136, fatG: 50, carbsG: 90 }),
-      ],
-    });
-    expect(r.macros.skewed).toEqual(['proteinG', 'carbsG']);
   });
 });
 

@@ -134,8 +134,22 @@ export function ReportNumbers({
               {MACROS.map(([macro, key]) => {
                 const share = macros.shares?.[key];
                 const target = macros.normShares?.[key];
-                const skew =
-                  macros.skewed.includes(key) && share !== undefined && target
+                // v2: grams off the norm by more than 10 % (ADR-0059 §1); v1: the stored share skew.
+                const off =
+                  data.v === 2
+                    ? data.findings.find(
+                        (f) =>
+                          f.id === `macro.${macro}` && f.kind === 'improve',
+                      )
+                    : undefined;
+                const skew = off
+                  ? Number(off.values.diff) > 0
+                    ? 'more'
+                    : 'less'
+                  : data.v === 1 &&
+                      data.macros.skewed.includes(key) &&
+                      share !== undefined &&
+                      target
                     ? share > target
                       ? 'more'
                       : 'less'
