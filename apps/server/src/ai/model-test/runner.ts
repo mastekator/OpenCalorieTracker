@@ -10,12 +10,15 @@ import { ApiError } from '../../http/errors.js';
 import { appVersion } from '../../version.js';
 import type { AiModel } from '../model.js';
 import { listModels } from '../models.js';
+import { foodIndex } from '../../foods/search.js';
+import { withBase } from '../base.js';
 import { applyEdible } from '../edible.js';
 import { applyIngredientEdible, recognizeIngredients } from '../ingredients.js';
 import { recognizeMeal, RECOGNIZE_PROMPT_VERSION } from '../recognize.js';
 import type { AiSettings } from '../settings.js';
 import { aiResultOf, redactSecrets } from '../status.js';
 import {
+  checkBase,
   checkIngredients,
   checkPhoto,
   expectedText,
@@ -105,24 +108,27 @@ export async function testPhotos(
           })),
         };
       } else {
-        // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
-        const got = applyEdible(
-          await recognizeMeal(
-            { model },
-            jpeg,
-            'en',
-            opts.signal,
-            opts.onUsage,
-            [],
-            [],
-            'diet' in exp ? exp.diet : undefined,
-          ),
-          () => new Map(),
+        const answer = await recognizeMeal(
+          { model },
+          jpeg,
           'en',
+          opts.signal,
+          opts.onUsage,
+          [],
+          [],
+          'diet' in exp ? exp.diet : undefined,
         );
+        // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
+        const got = applyEdible(answer, () => new Map(), 'en');
+        const checked = checkPhoto(exp, got);
+        const based = {
+          ...got,
+          dishes: withBase(got.dishes, answer.dishes, foodIndex(), 'en'),
+        };
         photos[i] = {
           ...photo,
-          ...checkPhoto(exp, got),
+          ...checked,
+          ...checkBase(exp, based, checked.result),
           questions: got.questions.length,
         };
       }

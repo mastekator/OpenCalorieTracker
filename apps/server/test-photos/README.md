@@ -7,6 +7,7 @@ The model test set: **Settings → AI provider → Test model** and `pnpm --filt
 - `dishes`: every dish in the photo. `words` are English names and transliterations of the dish, not its ingredients; a dish is recognized when a returned name has one of them from the start of a word, any case, no diacritics («eggs» is egg, «eggplant» is not). The first word labels the dish in the results. `count`, only where the items are plainly countable: the entries of that dish must add up to it (a number in the name counts, «3 eggs»). Each returned entry goes to the first dish it names; extra entries fail nothing.
 - `ref`: kcal of the portion in the photo. The range is computed: ±20% for `"level": "exact"`, ±30% for `"level": "notExact"`.
 - `per100`, instead of `ref`, for a pack whose weight is not visible: the label kcal per 100 g, widened by ±10%; every matched entry's kcal ÷ grams × 100 must fit.
+- `"simple": true`, with `ref`: one plain product the built-in food base can give values for (ADR-0056 §4); `food`, with it, is the base food id (`usda:…`) its hint should name. Every photo with `ref` gets `devPct` (signed % of kcal off `ref`) and `devBasePct` (the same with the `auto` base hints applied); check-model sums them up over the `simple` photos. The pass and the MODELS.md row stay without the base.
 - `level`: `exact` for countable single items (every dish must come back `exact`), `notExact` for mixed dishes (none may).
 - `"empty": true`: not food; the dish list must be empty.
 - `"question": true`: the answer must ask at least one question, of any kind.
