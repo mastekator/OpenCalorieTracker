@@ -206,7 +206,7 @@ export function readLabel(
     (output) => ({
       dishes: output.dishes.slice(0, 1).map((d) => ({
         // Only packG and pieces are taken from the package hints (OCT-914).
-        ...sanitizePackageDish({ ...d, printedBarcode: null }, []),
+        ...sanitizePackageDish({ ...d, printedBarcode: null, label: true }, []),
         barcode: code,
         label: true,
       })),

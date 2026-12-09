@@ -305,7 +305,16 @@ describe('recognizeMeal', () => {
   it('OCT-914: a label dish keeps the printed package weight and pieces', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({
-      dishes: [{ ...egg, packG: 102, pieces: 2, printedBarcode: '1' }],
+      dishes: [
+        {
+          ...egg,
+          confidence: 1,
+          label: null,
+          packG: 102,
+          pieces: 2,
+          printedBarcode: '1',
+        },
+      ],
     });
     const got = await readLabel({ model: model }, jpeg, 'en', '4006381333931');
     expect(got.dishes[0]).toMatchObject({
@@ -313,6 +322,7 @@ describe('recognizeMeal', () => {
       pieces: 2,
       barcode: '4006381333931',
       label: true,
+      confidence: 1,
     });
     expect(got.dishes[0]).not.toHaveProperty('printedBarcode');
     expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).toContain(
