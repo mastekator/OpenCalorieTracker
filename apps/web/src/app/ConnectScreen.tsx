@@ -34,13 +34,20 @@ type Props = {
   onSignedIn: () => Promise<void>;
   /** The saved session was rejected (`/login?expired`). */
   expired?: boolean;
+  /** From a `connect?url=` link: filled in, checked on «Continue» (ADR-0048 §8). */
+  url?: string | null;
 };
 
 /** The app's first screen: the server address, its check, then sign-in in the system browser (ADR-0048 §3–4). */
-export function ConnectScreen({ plugin, onSignedIn, expired = false }: Props) {
+export function ConnectScreen({
+  plugin,
+  onSignedIn,
+  expired = false,
+  url,
+}: Props) {
   const { t } = useT();
   const saved = serverUrl();
-  const [value, setValue] = useState(saved ?? 'https://');
+  const [value, setValue] = useState(url ?? saved ?? 'https://');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [httpWarn, setHttpWarn] = useState(false);
@@ -76,7 +83,7 @@ export function ConnectScreen({ plugin, onSignedIn, expired = false }: Props) {
 
   // A saved address (after sign-out or an expired session): straight to sign-in once it still answers.
   useEffect(() => {
-    if (saved) void check(saved);
+    if (saved && !url) void check(saved);
   }, []);
 
   function submit(e: FormEvent) {

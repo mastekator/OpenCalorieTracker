@@ -13,6 +13,8 @@ type Props = {
   stack?: boolean;
   /** «Refine first?»: neutral third action, the field's text quoted (OCT-776). */
   refine?: boolean;
+  /** Deep link to another server: long address without spaces (OCT-733). */
+  connect?: boolean;
 };
 
 function Demo({
@@ -23,6 +25,7 @@ function Demo({
   switchUser = false,
   stack = false,
   refine = false,
+  connect = false,
 }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
@@ -39,6 +42,20 @@ function Demo({
         secondaryVariant="tonal"
         onConfirm={() => setOpen(false)}
         onSecondary={() => setOpen(false)}
+        onCancel={() => setOpen(false)}
+      />
+    );
+  if (connect)
+    return (
+      <ConfirmDialog
+        open={open}
+        title={t('connect.switch.title')}
+        body={t('connect.switch.body', {
+          current: 'https://calories.example.com',
+          next: 'https://my-very-long-home-server-name.family-network.example.org:8443/calories/app',
+        })}
+        confirmLabel={t('connect.switch.ok')}
+        onConfirm={() => setOpen(false)}
         onCancel={() => setOpen(false)}
       />
     );
@@ -141,5 +158,14 @@ export const RefineFirstDark: Story = {
 };
 export const RefineFirstRussian: Story = {
   args: { refine: true },
+  globals: { locale: 'ru' },
+};
+export const ConnectLongAddress: Story = { args: { connect: true } };
+export const ConnectLongAddressDark: Story = {
+  args: { connect: true },
+  globals: { theme: 'dark' },
+};
+export const ConnectLongAddressRussian: Story = {
+  args: { connect: true },
   globals: { locale: 'ru' },
 };

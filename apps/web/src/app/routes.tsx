@@ -107,6 +107,7 @@ import { NATIVE } from '../native/flag';
 import { authSession } from '../native/server';
 import { AuthLayout } from './AuthLayout';
 import { ConnectScreen } from './ConnectScreen';
+import { ConnectLink, DeepLinks } from './DeepLinks';
 import { ConfigProvider, useConfig } from './ConfigContext';
 import { LoginScreen } from './LoginScreen';
 import { safeNext } from './next';
@@ -583,7 +584,13 @@ function Login() {
   if (NATIVE)
     return (
       <AuthLayout>
-        <NativeConnect onSignedIn={signedIn} expired={params.has('expired')} />
+        {/* Keyed: a `connect` link while the screen is open fills the new address. */}
+        <NativeConnect
+          key={params.get('url')}
+          onSignedIn={signedIn}
+          expired={params.has('expired')}
+          url={params.get('url')}
+        />
       </AuthLayout>
     );
   return (
@@ -599,10 +606,11 @@ function Login() {
 function NativeConnect(props: {
   onSignedIn: () => Promise<void>;
   expired: boolean;
+  url: string | null;
 }) {
   const [plugin, setPlugin] = useState<AuthSessionPlugin>();
   useEffect(() => {
-    void authSession().then(setPlugin);
+    void authSession().then((r) => setPlugin(r?.plugin));
   }, []);
   return plugin ? <ConnectScreen plugin={plugin} {...props} /> : null;
 }
@@ -757,6 +765,7 @@ function SignedIn() {
     <AuthGate>
       {/* Above the meal flow too: «Retake» opens the camera in the same tap (iOS). */}
       <CaptureProvider>
+        {NATIVE && <ConnectLink />}
         <UndoDeleteProvider>
           <ConflictProvider>
             <Switch>
@@ -794,43 +803,46 @@ function SignedIn() {
 
 export function Routes() {
   return (
-    <Switch>
-      {DEMO && (
-        <Route path={DEMO_HIDDEN_AUTH}>
-          <Redirect to="/" replace />
+    <>
+      {NATIVE && <DeepLinks />}
+      <Switch>
+        {DEMO && (
+          <Route path={DEMO_HIDDEN_AUTH}>
+            <Redirect to="/" replace />
+          </Route>
+        )}
+        <Route path="/login">
+          {/* Only sign-in needs the config: the signed-in app must start offline (E-8.10). */}
+          <Login />
         </Route>
-      )}
-      <Route path="/login">
-        {/* Only sign-in needs the config: the signed-in app must start offline (E-8.10). */}
-        <Login />
-      </Route>
-      <Route path="/native-login">
-        <NativeLogin />
-      </Route>
-      <Route path="/invite">
-        <ConfigProvider>
-          <Register kind="invite" />
-        </ConfigProvider>
-      </Route>
-      <Route path="/recover">
-        <ConfigProvider>
-          <Register kind="recovery" />
-        </ConfigProvider>
-      </Route>
-      <Route path="/setup">
-        {/* Its own key: the config is read again on the way from or to another auth route. */}
-        <ConfigProvider key="setup">
-          <Setup />
-        </ConfigProvider>
-      </Route>
-      <Route path="/register">
-        <ConfigProvider>
-          <Register kind="open" />
-        </ConfigProvider>
-      </Route>
-      <Route>
-        <SignedIn />
-      </Route>
-    </Switch>
+        <Route path="/native-login">
+          <NativeLogin />
+        </Route>
+        <Route path="/invite">
+          <ConfigProvider>
+            <Register kind="invite" />
+          </ConfigProvider>
+        </Route>
+        <Route path="/recover">
+          <ConfigProvider>
+            <Register kind="recovery" />
+          </ConfigProvider>
+        </Route>
+        <Route path="/setup">
+          {/* Its own key: the config is read again on the way from or to another auth route. */}
+          <ConfigProvider key="setup">
+            <Setup />
+          </ConfigProvider>
+        </Route>
+        <Route path="/register">
+          <ConfigProvider>
+            <Register kind="open" />
+          </ConfigProvider>
+        </Route>
+        <Route>
+          <SignedIn />
+        </Route>
+      </Switch>
+    </>
   );
 }

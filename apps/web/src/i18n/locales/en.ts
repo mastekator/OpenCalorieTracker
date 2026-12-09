@@ -25,6 +25,11 @@ export const en = {
     recover: 'Recover access',
   },
   connect: {
+    switch: {
+      title: 'Connect to another server?',
+      body: 'The app is connected to {current}. To connect to {next}, you’ll sign out first.',
+      ok: 'Connect',
+    },
     title: 'Connect your server',
     lead: 'OpenCalorieTracker works with your own server. All your data stays on it.',
     address: 'Server address',
@@ -1471,6 +1476,8 @@ export const en = {
         title: 'No camera access',
         body: 'Allow access in Settings → Safari → Camera, or choose a photo from your library.',
       },
+      access_app:
+        'No access to the camera or photos. Turn it on in your phone’s Settings → OpenCalorieTracker.',
     },
   },
   sync: {

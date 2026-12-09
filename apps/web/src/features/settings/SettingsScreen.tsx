@@ -50,11 +50,8 @@ import {
 } from '../../data/DataContext';
 import { useDeviceAi } from '../../data/deviceAi';
 import {
-  conflictCount,
   expiringPhotos,
-  flush,
   patchSettings,
-  pendingCount,
   putPhotoRetention,
 } from '../../data/outbox';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
@@ -82,6 +79,7 @@ import { DRINKS_PATH } from './DrinksScreen';
 import { AI_SETTINGS_PATH } from './AiScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
 import { enabledMethods } from './methods';
+import { useSignOut } from './useSignOut';
 import './settings.css';
 
 /** The admin closed the AC-1.7 hint on this device. */
@@ -147,11 +145,8 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
     days: PhotoRetentionDays;
     count: number;
   } | null>(null);
-  // 'sending': the queue goes out first; a number: the confirm with that many unsent (4.6, 4.7).
-  // Unsent ops, and meals waiting for a version choice: those are not sent, so not counted as unsent.
-  const [signOut, setSignOut] = useState<
-    'sending' | { queued: number; conflicts: number } | null
-  >(null);
+  const { signOut, setSignOut, startSignOut, confirm, queued, signOutBody } =
+    useSignOut();
   const theme = settings?.theme ?? user.theme;
   const units = settings?.units ?? user.units;
   const online = useOnline();
@@ -202,30 +197,6 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
     const count = longer(retention, days) ? await expiringPhotos(db, days) : 0;
     if (count > 0) setShorten({ days, count });
     else await putPhotoRetention(db, days);
-  }
-
-  async function startSignOut() {
-    if (signOut !== null) return;
-    const unsent = async () =>
-      (await pendingCount(db)) - (await conflictCount(db));
-    if (navigator.onLine && (await unsent()) > 0) {
-      setSignOut('sending');
-      await flush(db).catch(() => {});
-    }
-    setSignOut({ queued: await unsent(), conflicts: await conflictCount(db) });
-  }
-
-  const confirm = typeof signOut === 'object' ? signOut : null;
-  const queued = confirm?.queued ?? 0;
-  // OCT-157 3.3: the version line alone (4.6), or second after the unsent one (4.7).
-  function signOutBody() {
-    const n = confirm?.conflicts ?? 0;
-    const versions = n > 0 ? t('logout.confirm.conflicts', { count: n }) : '';
-    if (queued > 0)
-      return [t('logout.confirm.queue', { count: queued }), versions]
-        .filter(Boolean)
-        .join(' ');
-    return versions || t('logout.confirm.body');
   }
 
   return (

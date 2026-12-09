@@ -3,5 +3,11 @@ include ':capacitor-android'
 project(':capacitor-android').projectDir = new File('../../../node_modules/.pnpm/@capacitor+android@9.1.1_@capacitor+core@9.1.1/node_modules/@capacitor/android/capacitor')
 
 
+include ':capacitor-app'
+project(':capacitor-app').projectDir = new File('../../../node_modules/.pnpm/@capacitor+app@9.0.2_@capacitor+core@9.1.1/node_modules/@capacitor/app/android')
+
+include ':capacitor-camera'
+project(':capacitor-camera').projectDir = new File('../../../node_modules/.pnpm/@capacitor+camera@9.0.0_@capacitor+core@9.1.1/node_modules/@capacitor/camera/android')
+
 include ':oct-auth-session'
 project(':oct-auth-session').projectDir = new File('../node_modules/@oct/auth-session/android')
