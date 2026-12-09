@@ -96,7 +96,7 @@ export interface ReportDishes {
 
 /** AC-2.6: aggregates only, never the time of a single meal. */
 export interface ReportMealTimes {
-  /** Average kcal of a meal type per day it was logged; null when never logged. */
+  /** Average kcal of a meal type per day with meals (as `summary.average`), so the types add up to it; null when never logged. */
   byType: Record<MealType, number | null>;
   /** Local hour with the most kcal; null without meals. */
   peakHour: number | null;
@@ -257,10 +257,10 @@ function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
 
 function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
   const byType = {} as Record<MealType, number | null>;
+  const days = new Set(meals.map((m) => m.localDate)).size;
   for (const type of MEAL_TYPES) {
     const of = meals.filter((m) => m.mealType === type);
-    const days = new Set(of.map((m) => m.localDate)).size;
-    byType[type] = days ? sumDay(of).kcal / days : null;
+    byType[type] = of.length ? sumDay(of).kcal / days : null;
   }
   const hours = Array<number>(24).fill(0);
   const late = { meals: 0, kcal: 0 };
