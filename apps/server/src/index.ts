@@ -15,7 +15,7 @@ import {
 import { migrate } from './db/migrate.js';
 import { openDb } from './db/open.js';
 import { backfillFoodMicros } from './foods/backfill.js';
-import { loadFoods } from './foods/search.js';
+import { foodIndex } from './foods/search.js';
 import { failPendingReports } from './reports/routes.js';
 import { sweepImports } from './imports/sweep.js';
 import { SWEEP_INTERVAL_MS, sweepPhotos } from './photos/sweep.js';
@@ -31,7 +31,7 @@ const db = openDb(
 migrate(db);
 backfillFoodMicros(
   db,
-  loadFoods().map((f) => f.food),
+  foodIndex().map((f) => f.food),
 );
 failPendingReports(db);
 applyUserKeysEnv(db, config);
