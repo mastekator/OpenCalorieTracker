@@ -16,6 +16,7 @@ const run = (
   stopReason: null,
   appVersion: '0.2.0',
   promptVersion: 3,
+  kind: 'photos',
   testSet: 2,
   currentSet: 2,
   startedAt: at(18),
@@ -131,6 +132,7 @@ const OLD_SET = [
   run(7, {
     provider: 'openrouter',
     model: 'google/gemini-3.8-flash',
+    kind: 'photos',
     testSet: 1,
     passed: 9,
     msPerPhoto: 2900,
