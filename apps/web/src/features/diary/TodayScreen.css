@@ -2,6 +2,8 @@
 .today__main,
 .today__skeleton {
   display: grid;
+  /* An implicit auto column grows to max-content: a long nowrap name would widen the screen (OCT-932). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-content: start;
 }
@@ -61,6 +63,7 @@
 
 .today__side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-content: start;
 }
@@ -72,7 +75,7 @@
 /* D.1: day total and meals 3 : 2 drop zone and «Enter manually». */
 @media (min-width: 1024px) {
   .today {
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: var(--section-gap);
   }
 
