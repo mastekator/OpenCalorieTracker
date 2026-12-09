@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The «Camera» shortcut opens the opencalorietracker://capture link (ADR-0048 §8). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="capture"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_camera">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="opencalorietracker://capture"
+            android:targetPackage="io.github.mastekator.opencalorietracker"
+            android:targetClass="io.github.mastekator.opencalorietracker.MainActivity" />
+    </shortcut>
+</shortcuts>

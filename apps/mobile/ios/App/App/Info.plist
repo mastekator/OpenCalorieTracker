@@ -38,11 +38,33 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>To photograph your food and count its calories.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To save food photos to your library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>To choose a food photo and count its calories.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>io.github.mastekator.opencalorietracker.capture</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Camera</string>
+			<key>UIApplicationShortcutItemIconType</key>
+			<string>UIApplicationShortcutIconTypeCapturePhoto</string>
+			<key>UIApplicationShortcutItemUserInfo</key>
+			<dict>
+				<key>url</key>
+				<string>opencalorietracker://capture</string>
+			</dict>
+		</dict>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

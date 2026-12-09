@@ -14,23 +14,26 @@ export function setToken(value: string | undefined) {
   token = value;
 }
 
-/** The auth-session plugin, in the app build only. */
+/**
+ * The auth-session plugin, in the app build only. Wrapped: a Capacitor plugin proxy answers `then`
+ * as a native method, so awaiting the bare plugin never settles.
+ */
 export async function authSession() {
   // Inline, not NATIVE from ./flag: Rollup drops a dead dynamic import only when the test is in place.
   if (import.meta.env.MODE !== 'native') return undefined;
-  return (await import('@oct/auth-session')).AuthSession;
+  return { plugin: (await import('@oct/auth-session')).AuthSession };
 }
 
 /** At start: the session saved by the last sign-in, before the first request. */
 export async function loadToken() {
-  const plugin = await authSession();
+  const plugin = (await authSession())?.plugin;
   if (plugin) setToken((await plugin.getToken()).token ?? undefined);
 }
 
 /** Sign-out or a rejected session: gone from memory and the secure storage. The unsent queue stays. */
 export async function forgetToken() {
   token = undefined;
-  await (await authSession())?.clearToken();
+  await (await authSession())?.plugin.clearToken();
 }
 
 /** `fetch` of an API path on the saved server: Bearer instead of the cookie. */

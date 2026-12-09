@@ -3,5 +3,6 @@
     <string name="app_name">OpenCalorieTracker</string>
     <string name="title_activity_main">OpenCalorieTracker</string>
     <string name="package_name">io.github.mastekator.opencalorietracker</string>
+    <string name="shortcut_camera">Camera</string>
     <string name="custom_url_scheme">io.github.mastekator.opencalorietracker</string>
 </resources>

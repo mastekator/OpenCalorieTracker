@@ -1,0 +1,5 @@
+/* The «Camera» shortcut on the home screen icon. */
+"Camera" = "Camera";
+"NSCameraUsageDescription" = "To photograph your food and count its calories.";
+"NSPhotoLibraryUsageDescription" = "To choose a food photo and count its calories.";
+"NSPhotoLibraryAddUsageDescription" = "To save food photos to your library.";

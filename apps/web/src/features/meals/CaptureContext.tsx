@@ -27,6 +27,9 @@ import {
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { DropOverlay } from '../../ui/DropOverlay/DropOverlay';
+import { useToast } from '../../ui/Toast/Toast';
+import { NATIVE } from '../../native/flag';
+import { nativePhoto, PhotoAccessDenied } from '../../native/camera';
 import { CaptureMenu } from './CaptureMenu';
 import { ImageDecodeError, prepareImage } from './prepareImage';
 import type { MealEditState } from './RecognitionScreen';
@@ -93,6 +96,7 @@ const hasFiles = (event: DragEvent) =>
  */
 export function CaptureProvider({ children }: { children: ReactNode }) {
   const { t } = useT();
+  const toast = useToast();
   const userId = useUserId();
   const [deviceAi] = useDeviceAi(userId);
   const [location, navigate] = useLocation();
@@ -249,10 +253,23 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     return q ? `${path}?${q}` : path;
   };
 
-  const pickFile = () => pickInput.current?.click();
+  // The app: the OS camera and library instead of <input type=file> in the WebView (ADR-0048 §1).
+  const fromApp = (source: 'camera' | 'gallery') =>
+    nativePhoto(source).then(
+      (photo) => {
+        if (photo) void start(photo);
+      },
+      (err: unknown) =>
+        err instanceof PhotoAccessDenied
+          ? toast({ text: t('capture.err.access_app'), ms: 8000 })
+          : setDialog('open'),
+    );
+  const pickFile = () =>
+    NATIVE ? void fromApp('gallery') : pickInput.current?.click();
   const pick = () => (DEMO ? setSamples(true) : pickFile());
   const camera = () => {
     if (DEMO) return setSamples(true);
+    if (NATIVE) return void fromApp('camera');
     // shortcut: <input capture> reports no permission denial; only a thrown error shows E-1.3.
     try {
       cameraInput.current?.click();
@@ -261,6 +278,13 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     }
   };
   const manual = () => navigate(flowPath());
+  // `opencalorietracker://capture` brings the signed-in app to `/?capture` (DeepLinks, ADR-0048 §8).
+  const linked = NATIVE && new URLSearchParams(search.current).has('capture');
+  useEffect(() => {
+    if (!linked) return;
+    navigate('/', { replace: true });
+    camera();
+  }, [linked]);
   const startSample = async (id: SampleId) => {
     setSamples(false);
     const sample = SAMPLES.find((s) => s.id === id)!;

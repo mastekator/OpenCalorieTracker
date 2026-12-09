@@ -8,6 +8,8 @@ android {
 }
 
 dependencies {
+    implementation project(':capacitor-app')
+    implementation project(':capacitor-camera')
     implementation project(':oct-auth-session')
 
 }
