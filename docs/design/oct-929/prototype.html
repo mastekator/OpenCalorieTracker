@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-929 · Supplements: one Take a photo row</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-929. Screen parts use tokens only (../oct-13/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; color: var(--color-text-secondary); }
+.fold { position: absolute; left: 0; right: 0; top: 812px; border-top: 2px dashed var(--color-danger); pointer-events: none; }
+.fold span { position: absolute; right: var(--space-2); top: 2px; font-size: var(--text-caption-size); color: var(--color-danger); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--control-height-lg) + var(--space-10)); }
+.desk { width: 1180px; height: 760px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-6) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; overflow: hidden; }
+.desk__cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--space-6); align-items: start; }
+.desk__col { display: grid; gap: var(--space-4); }
+
+/* ---- shared controls ---- */
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size); height: var(--icon-size); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--sm { min-height: var(--tap-min); padding: 0 var(--space-3); font-size: var(--text-subhead-size); }
+.btn--plain { padding: 0 var(--space-2); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.ibtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border: 0; border-radius: var(--radius-full);
+  background: var(--color-surface-2); color: var(--color-text); }
+.ibtn svg { width: var(--icon-size); height: var(--icon-size); }
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
+/* ---- share sheet ---- */
+.dim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box;
+  padding: var(--space-2) var(--screen-gutter) var(--space-8); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.sheet__grab { width: 36px; height: 5px; margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.sheet__h { display: flex; align-items: center; justify-content: space-between; }
+.sheet__h .sheet__t { font-size: var(--text-headline-size); line-height: var(--text-headline-lh); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.frames figure { position: relative; }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- background: Today → Supplements (stand-in) ---- */
+.bg-h { margin: 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-tight); }
+.supp { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.supp i { width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--color-border-strong); flex: none; }
+.supp span { flex: 1; display: grid; } .supp small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+
+/* ---- Add sheet rows (ListRow) ---- */
+.ways { display: grid; padding: 0 var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.way { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-3) 0; color: var(--color-text); }
+.way + .way { border-top: 1px solid var(--color-separator); }
+.way__i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-accent); }
+.way__i svg { width: var(--icon-size); height: var(--icon-size); }
+.way__t { flex: 1; display: grid; gap: 2px; }
+.way__t b { font-weight: 600; }
+.way__t small { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.way__c { width: 18px; height: 18px; color: var(--color-text-secondary); }
+.way--off { color: var(--color-text-disabled); }
+.way--off .way__i { background: var(--color-surface-2); color: var(--color-text-disabled); }
+
+/* ---- full-height flow sheet ---- */
+.flow { top: var(--space-12); gap: var(--space-5); }
+.flow__h { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; }
+.flow__h h2 { margin: 0; text-align: center; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); }
+.flow__b { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; padding: 0 var(--space-2); }
+.flow__b.top { justify-content: flex-start; align-items: stretch; text-align: left; }
+.flow__f { display: grid; gap: var(--space-2); }
+.flow__t { margin: 0; font: 600 var(--text-title-size)/var(--text-title-lh) var(--font-sans); text-wrap: balance; }
+.flow__p { margin: 0; max-width: 34ch; color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); text-wrap: pretty; }
+.code { font-variant-numeric: tabular-nums; color: var(--color-text); white-space: nowrap; }
+.badge { display: grid; place-items: center; width: 72px; height: 72px; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text-secondary); margin-bottom: var(--space-2); }
+.badge svg { width: 32px; height: 32px; }
+.badge--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+
+/* ---- waiting: the photo with a glint (recog__wait) ---- */
+.shot { position: relative; width: 168px; height: 210px; border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface-2); margin-bottom: var(--space-2); }
+.shot svg { width: 100%; height: 100%; display: block; }
+.glint { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(from var(--color-accent) r g b / .28) 50%, transparent 65%); animation: glint 1.6s var(--ease-in-out) infinite; }
+@keyframes glint { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .glint { animation: none; opacity: .5; } }
+.steps { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; text-align: left; font-size: var(--text-subhead-size); }
+.steps li { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); }
+.steps li svg { width: 18px; height: 18px; flex: none; }
+.steps .done { color: var(--color-text); } .steps .done svg { color: var(--color-accent); }
+.steps .now { color: var(--color-text); font-weight: 600; }
+.spin { width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--color-accent-soft); border-top-color: var(--color-accent); animation: spin 0.9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.dot { width: 18px; display: grid; place-items: center; flex: none; } .dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-border-strong); }
+
+/* ---- fields ---- */
+.field { display: grid; gap: var(--space-1); }
+.field label { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); font-size: var(--text-body-size); }
+.input--big { min-height: var(--control-height-lg); font: 600 var(--text-headline-size)/1 var(--font-sans); letter-spacing: .06em; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 2px var(--color-accent); }
+.input small { color: var(--color-text-secondary); font-weight: 400; letter-spacing: 0; font-size: var(--text-subhead-size); }
+.input--ph { color: var(--color-text-secondary); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.banner { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }
+.banner--warn { background: var(--color-warning-soft); } .banner--warn svg { color: var(--color-warning); }
+.kbd { margin: 0 calc(-1 * var(--screen-gutter)) calc(-1 * var(--space-8)); height: 216px; background: var(--color-surface-2); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 6px var(--space-8); }
+.kbd span { display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--text-headline-size); }
+
+/* ---- iOS photo picker (system, stand-in) ---- */
+.sys { position: absolute; left: var(--space-2); right: var(--space-2); bottom: var(--space-8); display: grid; gap: var(--space-2); }
+.sys div { border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+.sys span { display: block; padding: var(--space-4); text-align: center; color: var(--color-accent); font-size: var(--text-body-size); }
+.sys span + span { border-top: 1px solid var(--color-separator); }
+.sys b { color: var(--color-accent); }
+.sys-tag { position: absolute; top: var(--space-4); left: 50%; transform: translateX(-50%); padding: var(--space-1) var(--space-3); border-radius: var(--radius-full); background: var(--color-surface); font-size: var(--text-caption-size); color: var(--color-text-secondary); }
+
+/* ---- desktop ---- */
+.desk__main .bg-h { margin-bottom: var(--space-2); }
+.dlg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); max-width: calc(100% - var(--space-12)); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-6); border-radius: var(--radius-xl); background: var(--color-bg); box-shadow: var(--shadow-sheet); }
+.dlg .flow__b { min-height: 300px; }
+.drop { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-6) var(--space-4); border-radius: var(--radius-lg); border: 2px dashed var(--color-border-strong); text-align: center; font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.drop svg { width: 28px; height: 28px; color: var(--color-accent); margin-bottom: var(--space-1); }
+.drop b { color: var(--color-text); font-size: var(--text-body-size); }
+.dlg .flow__f { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.dlg .flow__f .btn { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+document.documentElement.lang = lang;
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  back: sv('<path d="M15 18l-6-6 6-6"/>'),
+  close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+  chev: sv('<path d="M9 6l6 6-6 6"/>'),
+  camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  pencil: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  barcode: sv('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/>'),
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'),
+  cloud: sv('<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-1 8.5z"/><path d="M4 4l16 16"/>'),
+  db: sv('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.5),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  upload: sv('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+};
+const CODE = '4 607 001 234 567';
+
+/* bottle back: barcode + Supplement Facts, colours from tokens */
+const BOTTLE = `<svg viewBox="0 0 168 210" aria-hidden="true">
+  <rect x="34" y="14" width="100" height="18" rx="4" fill="var(--color-border-strong)"/>
+  <rect x="22" y="30" width="124" height="176" rx="18" fill="var(--color-surface)"/>
+  <rect x="34" y="46" width="100" height="74" rx="4" fill="var(--color-bg)" stroke="var(--color-text-secondary)" stroke-width="1"/>
+  <rect x="40" y="52" width="60" height="6" rx="2" fill="var(--color-text)"/>
+  ${[66, 76, 86, 96, 106].map(y => `<rect x="40" y="${y}" width="44" height="4" rx="2" fill="var(--color-text-secondary)"/><rect x="104" y="${y}" width="24" height="4" rx="2" fill="var(--color-text-secondary)"/>`).join('')}
+  <g fill="var(--color-text)">${[0,3,5,9,11,14,18,20,23,27,29,33,36,38,42,45,47,51,54,57].map((x, i) => `<rect x="${52 + x}" y="140" width="${i % 3 ? 1.6 : 2.6}" height="36"/>`).join('')}</g>
+  <rect x="50" y="180" width="64" height="5" rx="2" fill="var(--color-text-secondary)"/>
+</svg>`;
+
+const bg = () => `<div class="scroll"><h1 class="bg-h">${L('Добавки', 'Supplements')}</h1>
+  <div class="supp"><i></i><span>${L('Витамин D3', 'Vitamin D3')}<small>2000 ${L('МЕ · утром', 'IU · morning')}</small></span></div>
+  <div class="supp"><i></i><span>${L('Омега-3', 'Omega-3')}<small>1000 ${L('мг · 2 раза в день', 'mg · twice a day')}</small></span></div></div>`;
+
+const way = (icon, t, s, o = {}) => `<div class="way${o.off ? ' way--off' : ''}${o.mark ? ' mark' : ''}" role="button" tabindex="0"${o.off ? ' aria-disabled="true"' : ''}><span class="way__i">${icon}</span><span class="way__t"><b>${t}</b><small>${s}</small></span><span class="way__c">${I.chev}</span></div>`;
+const SNAP = { ai: () => L('Штрихкод и состав на обороте банки', 'The back of the bottle: barcode and Supplement Facts'),
+  bc: () => L('Штрихкод на банке — найдём в открытой базе', 'The barcode on the bottle — we look it up in an open database'),
+  label: () => L('Состав с дозировкой или сама банка', 'Supplement Facts or the bottle itself') };
+const snapRow = (kind, o = {}) => way(I.camera, L('Сфотографировать', 'Take a photo'), o.off ? L('Нужна сеть', 'Needs a connection') : SNAP[kind](), o);
+const manualRow = () => way(I.pencil, L('Ввести вручную', 'Enter manually'), L('Название, доза, сколько раз в день', 'Name, dose, times a day'));
+const addSheet = (rows) => `<div class="phone">${bg()}<div class="dim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t"><div class="sheet__grab"></div>
+  <div class="sheet__h"><h2 class="sheet__t" id="t">${L('Добавить', 'Add')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>
+  <div class="ways">${rows}</div></div></div>`;
+
+const picker = () => `<div class="phone">${bg()}<div class="dim"></div><span class="sys-tag">${L('системное меню iOS', 'iOS system menu')}</span>
+  <div class="sys"><div><span>${L('Снять фото', 'Take Photo')}</span><span>${L('Медиатека', 'Photo Library')}</span><span>${L('Выбрать файл', 'Choose File')}</span></div><div><span><b>${L('Отменить', 'Cancel')}</b></span></div></div></div>`;
+
+const flowHead = (t, back) => `<div class="flow__h">${back ? `<button class="ibtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2 id="t">${t}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>`;
+const flow = (t, body, foot, o = {}) => `<div class="phone">${bg()}<div class="dim"></div><div class="sheet flow" role="dialog" aria-modal="true" aria-labelledby="t"><div class="sheet__grab"></div>
+  ${flowHead(t, o.back)}<div class="flow__b${o.top ? ' top' : ''}"${o.status ? ' role="status"' : ''}>${body}</div>${foot ? `<div class="flow__f">${foot}</div>` : ''}${o.kbd || ''}</div></div>`;
+const btn = (t, k = '', icon = '') => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}">${icon}${t}</button>`;
+
+const T = { snap: () => L('Сфотографировать', 'Take a photo'), retake: () => L('Переснять', 'Retake'), digits: () => L('Ввести цифры штрихкода', 'Enter barcode digits'),
+  manual: () => L('Ввести вручную', 'Enter manually'), retry: () => L('Повторить', 'Try again') };
+
+const step = (st, t) => `<li class="${st}">${st === 'done' ? I.check : st === 'now' ? '<span class="spin" aria-hidden="true"></span>' : '<span class="dot" aria-hidden="true"></span>'}${t}</li>`;
+const waiting = (ai) => flow(T.snap(), `<div class="shot">${BOTTLE}<span class="glint" aria-hidden="true"></span></div>
+  <p class="flow__t">${ai ? L('Читаем упаковку…', 'Reading the bottle…') : L('Ищем штрихкод…', 'Looking for the barcode…')}</p>
+  <ul class="steps">${ai ? step('done', L('Штрихкод найден', 'Barcode found')) + step('now', L('Ищем в базе и читаем состав', 'Checking the database and the label')) : step('done', L('Штрихкод найден', 'Barcode found')) + step('now', L('Ищем в открытой базе', 'Checking the open database'))}</ul>
+  <p class="muted">${ai ? L('Обычно 5–15 секунд', 'Usually 5–15 seconds') : L('Обычно пара секунд', 'Usually a couple of seconds')}</p>`,
+  btn(T.manual(), 'plain'), { status: true });
+
+const miss = (icon, t, p, foot, warn) => flow(T.snap(), `<span class="badge${warn ? ' badge--warn' : ''}" aria-hidden="true">${icon}</span><p class="flow__t">${t}</p><p class="flow__p">${p}</p>`, foot);
+const MISS = {
+  noCode: () => miss(I.barcode, L('Штрихкод не прочитался', 'Couldn’t read the barcode'),
+    L('Снимите полоски ближе, ровно и без бликов. Или введите цифры под ними.', 'Shoot the stripes closer, straight on and without glare. Or type the digits under them.'),
+    btn(T.retake(), 'primary', I.camera) + btn(T.digits(), 'tonal', I.barcode) + btn(T.manual(), 'plain')),
+  notInBase: () => miss(I.search, L('В базе такой добавки нет', 'This supplement isn’t in the database'),
+    L(`Штрихкод <span class="code">${CODE}</span> прочитали, но в открытой базе его нет. Заполните карточку — штрихкод сохраним.`, `We read barcode <span class="code">${CODE}</span>, but it isn’t in the open database. Fill in the card — we’ll keep the barcode.`),
+    btn(T.manual(), 'primary', I.pencil) + btn(T.retake(), 'plain')),
+  nothing: () => miss(I.camera, L('Не получилось прочитать упаковку', 'Couldn’t read the bottle'),
+    L('Нет ни штрихкода, ни состава. Снимите оборот банки ближе.', 'No barcode and no Supplement Facts here. Shoot the back of the bottle closer.'),
+    btn(T.retake(), 'primary', I.camera) + btn(T.digits(), 'tonal', I.barcode) + btn(T.manual(), 'plain')),
+  down: () => miss(I.db, L('Не удалось проверить штрихкод', 'Couldn’t check the barcode'),
+    L(`Открытая база не ответила. Штрихкод <span class="code">${CODE}</span> запомнили — повторим только поиск.`, `The open database didn’t answer. We kept barcode <span class="code">${CODE}</span> — only the lookup runs again.`),
+    btn(T.retry(), 'primary') + btn(T.manual(), 'plain'), true),
+  offline: () => miss(I.cloud, L('Нет сети', 'No connection'),
+    L('Фото не отправилось. Повторите, когда появится сеть.', 'The photo wasn’t sent. Try again once you’re online.'),
+    btn(T.retry(), 'primary') + btn(T.manual(), 'plain'), true),
+};
+
+const digits = (val) => flow(L('Цифры штрихкода', 'Barcode digits'), `<div class="field"><label for="bc">${L('Цифры под штрихкодом', 'Digits under the barcode')}</label>
+  <div class="input input--big" id="bc">${val ? `<span>${val}</span>` : `<span class="input--ph">${L('8–14 цифр', '8–14 digits')}</span>`}</div></div>
+  <p class="muted">${L('Найдём добавку в открытой базе и заполним название.', 'We look the supplement up in the open database and fill in the name.')}</p>
+  ${btn(L('Найти', 'Find'), 'primary', I.search)}`, '', { back: true, top: true, kbd: `<div class="kbd" aria-hidden="true">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k => `<span>${k}</span>`).join('')}</div>` });
+
+const form = (kind) => {
+  const ban = { both: [I.check, L('Название — из базы по штрихкоду, дозы — с этикетки. Проверьте.', 'Name from the database by barcode, doses from the label. Please check.')],
+    base: [I.check, L('Найдено по штрихкоду — проверьте. Дозу впишите с банки.', 'Found by barcode — please check. Copy the dose from the bottle.')],
+    label: [I.info, L('С этикетки — проверьте. Штрихкод не нашли в базе.', 'From the label — please check. The barcode isn’t in the database.')] }[kind];
+  const dose = kind === 'base' ? `<div class="input input--ph"><span>${L('Сколько', 'Amount')}</span></div><div class="input input--ph"><span>${L('Единица', 'Unit')}</span></div>` : `<div class="input"><span>2000</span></div><div class="input"><span>${L('МЕ', 'IU')}</span></div>`;
+  return flow(L('Новая добавка', 'New supplement'), `<div class="banner">${ban[0]}<span>${ban[1]}</span></div>
+  <div class="field"><label>${L('Название', 'Name')}</label><div class="input"><span>${L('Витамин D3 2000 МЕ', 'Vitamin D3 2000 IU')}</span></div></div>
+  <div class="field"><label>${L('За один приём', 'Per dose')}</label><div class="row2">${dose}</div></div>
+  <div class="field"><label>${L('Раз в день', 'Times a day')}</label><div class="input"><span>1</span></div></div>
+  <div class="field"><label>${L('Штрихкод', 'Barcode')}</label><div class="input"><span class="code">${CODE}</span>${I.barcode.replace('<svg', '<svg style="width:18px;height:18px;color:var(--color-text-secondary)"')}</div></div>`,
+  btn(L('Сохранить', 'Save'), 'primary'), { back: true, top: true });
+};
+
+const side = () => `<nav class="side"><span>${L('Сегодня', 'Today')}</span><span>${L('Дневник', 'Diary')}</span><span class="on">${L('Добавки', 'Supplements')}</span><span>${L('Кухня', 'Kitchen')}</span><span>${L('Профиль', 'Profile')}</span></nav>`;
+const deskBg = () => `<div class="desk__main"><h1 class="bg-h">${L('Добавки', 'Supplements')}</h1><div class="supp"><i></i><span>${L('Витамин D3', 'Vitamin D3')}<small>2000 ${L('МЕ · утром', 'IU · morning')}</small></span></div><div class="supp"><i></i><span>${L('Омега-3', 'Omega-3')}<small>1000 ${L('мг · 2 раза в день', 'mg · twice a day')}</small></span></div></div>`;
+const desk = (dlg) => `<div class="desk">${side()}${deskBg()}<div class="dim"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t">${dlg}</div></div>`;
+const deskAdd = () => desk(`<div class="sheet__h"><h2 class="sheet__t" id="t">${L('Добавить', 'Add')}</h2><button class="ibtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div>
+  <button class="drop" type="button">${I.upload}<b>${L('Фото штрихкода или состава', 'Photo of the barcode or Supplement Facts')}</b>${L('Перетащите файл, вставьте ⌘V или выберите', 'Drag a file here, paste with ⌘V or choose one')}</button>
+  <button class="btn btn--sm" style="justify-self:center">${I.barcode}${T.digits()}</button>
+  <div class="ways">${manualRow()}</div>`);
+const deskMiss = () => desk(`${flowHead(L("Добавить", "Add"))}<div class="flow__b"><span class="badge" aria-hidden="true">${I.barcode}</span><p class="flow__t">${L('Штрихкод не прочитался', 'Couldn’t read the barcode')}</p>
+  <p class="flow__p">${L('Выберите фото, где полоски крупнее и без бликов. Или введите цифры под ними.', 'Choose a photo where the stripes are larger and glare-free. Or type the digits under them.')}</p></div>
+  <div class="flow__f"><button class="btn btn--plain">${T.manual()}</button><button class="btn btn--tonal">${I.barcode}${T.digits()}</button><button class="btn btn--primary">${I.upload}${L('Другое фото', 'Another photo')}</button></div>`);
+
+function render() {
+  const fig = (html, cap) => `<figure>${html}<figcaption>${cap}</figcaption></figure>`;
+  const B = (b, t) => `<b>${b}</b> — ${t}`;
+  const spec = lang === 'en' ? [
+    '<b>Add sheet.</b> Two rows: Take a photo and Enter manually. The old By barcode and By photo rows are gone. Take a photo is shown when AI or barcode lookup is available; its subtitle depends on what is: both → “barcode and Supplement Facts”, barcode only → “we look it up in an open database”, AI only (lookup off by admin or no consent) → the current label subtitle. Neither → only Enter manually.',
+    '<b>Tap Take a photo</b> → the system photo picker straight away (camera, library, file), same as the meal capture. The old hint screen with the Supplement Facts example is dropped: the subtitle tells where to aim. Barcode lookup needs consent and there is no AI → the existing consent sheet first, then the picker.',
+    '<b>Offline</b> before the photo: the row is disabled with “Needs a connection” (as now).',
+    '<b>Waiting.</b> The existing recog wait: photo with a glint, title, two step lines (role=status, announced once per step). With AI: “Reading the bottle…”, steps Barcode found → Checking the database and the label; if no barcode, the first step reads “No barcode — reading the label”. Without AI: “Looking for the barcode…”. Enter manually stays reachable at the bottom.',
+    '<b>Result</b> is always the form (never saved by itself). Banner tells where data came from: both / database only (dose empty) / label only. The barcode, if read, is a read-only line in the form and is saved with the supplement.',
+    '<b>“Couldn’t read the barcode”</b> (no AI, no barcode found): Retake (primary, opens the picker again), Enter barcode digits, Enter manually.',
+    '<b>“Not in the database”</b> (no AI, barcode read, no product): Enter manually (primary, barcode prefilled), Retake. No “Enter barcode digits” here — the digits are already read. With AI this case goes straight to the form by label (banner “From the label”).',
+    '<b>“Couldn’t read the bottle”</b> (AI on, neither barcode nor label): same three buttons as “Couldn’t read the barcode”.',
+    '<b>Database down</b> (no AI): Try again repeats only the lookup with the kept barcode, no re-upload. <b>Lost connection</b> while sending: Try again re-sends the same photo. With AI both cases give the label draft.',
+    '<b>Barcode digits</b> = the existing SupplementBarcode screen, opened from the miss screens with Back to them. Numeric keyboard, Find. Its own not-found/down states stay as now, but the “By photo” button there is renamed Take a photo.',
+    '<b>Desktop.</b> Dialog: drop zone “Photo of the barcode or Supplement Facts” (drag, ⌘V, choose), a quiet Enter barcode digits button (a laptop has no camera at hand), Enter manually row. Miss screens open in the same dialog, buttons in one row: Another photo is primary.',
+    '<b>Accessibility.</b> Rows ≥ 44pt; disabled row has aria-disabled and says why; miss screens move focus to the title; the barcode number is read digit by digit (aria-label without spaces grouping is fine).',
+    '<b>Tokens.</b> Nothing new: reuses ListRow, Sheet, recog wait, EmptyState-like miss layout, Banner, Button.',
+  ] : [
+    '<b>Лист «Добавить».</b> Две строки: «Сфотографировать» и «Ввести вручную». Строк «По штрихкоду» и «По фото» больше нет. «Сфотографировать» есть, когда доступен ИИ или поиск по штрихкоду; подпись зависит от того, что есть: оба → «Штрихкод и состав на обороте банки», только штрихкод → «найдём в открытой базе», только ИИ (поиск выключен админом или нет согласия) → нынешняя подпись про состав. Ни того, ни другого → остаётся «Ввести вручную».',
+    '<b>Касание «Сфотографировать»</b> → сразу системный выбор фото (камера, медиатека, файл), как у еды. Прежний экран-подсказка с примером Supplement Facts убираем: куда целиться, говорит подпись строки. Нужен поиск по штрихкоду, а согласия нет и ИИ нет → сначала существующий лист согласия, потом выбор фото.',
+    '<b>Нет сети</b> до фото: строка неактивна, подпись «Нужна сеть» (как сейчас).',
+    '<b>Ожидание.</b> Существующее recog-ожидание: фото с бликом, заголовок, две строки шагов (role=status, озвучивается один раз на шаг). С ИИ: «Читаем упаковку…», шаги «Штрихкод найден» → «Ищем в базе и читаем состав»; штрихкода нет — первый шаг «Штрихкода нет — читаем состав». Без ИИ: «Ищем штрихкод…». Внизу «Ввести вручную».',
+    '<b>Итог</b> — всегда форма, само ничего не сохраняется. Плашка говорит, откуда данные: база + этикетка / только база (доза пустая) / только этикетка. Штрихкод, если прочитан, — строка в форме, сохраняется в добавке.',
+    '<b>«Штрихкод не прочитался»</b> (без ИИ, штрихкода нет на фото): «Переснять» (главная, снова выбор фото), «Ввести цифры штрихкода», «Ввести вручную».',
+    '<b>«В базе такой добавки нет»</b> (без ИИ, штрихкод прочитан, товара нет): «Ввести вручную» (главная, штрихкод уже в форме), «Переснять». «Ввести цифры штрихкода» здесь нет — цифры уже прочитаны. С ИИ этот случай сразу ведёт в форму по этикетке (плашка «С этикетки»).',
+    '<b>«Не получилось прочитать упаковку»</b> (ИИ есть, нет ни штрихкода, ни состава): те же три кнопки, что у «Штрихкод не прочитался».',
+    '<b>База не ответила</b> (без ИИ): «Повторить» повторяет только поиск по запомненному штрихкоду, фото заново не шлём. <b>Пропала сеть</b> при отправке: «Повторить» шлёт то же фото. С ИИ оба случая дают черновик по этикетке.',
+    '<b>Цифры штрихкода</b> — существующий экран SupplementBarcode, открывается с экранов «не нашли», «Назад» возвращает к ним. Цифровая клавиатура, «Найти». Его собственные состояния «не нашли / база не ответила» как сейчас, только кнопка «По фото» в них называется «Сфотографировать».',
+    '<b>Десктоп.</b> Диалог: зона «Фото штрихкода или состава» (перетащить, ⌘V, выбрать), тихая кнопка «Ввести цифры штрихкода» (у ноутбука камеры под рукой нет), строка «Ввести вручную». Экраны «не нашли» — в том же диалоге, кнопки в ряд, главная — «Другое фото».',
+    '<b>Доступность.</b> Строки от 44pt; неактивная строка — aria-disabled и объясняет почему; на экранах «не нашли» фокус на заголовок; шаги ожидания — role=status.',
+    '<b>Токены.</b> Новых нет: ListRow, Sheet, recog-ожидание, раскладка пустого состояния, Banner, Button.',
+  ];
+  const copy = [
+    ['supp.way_snap', 'Сфотографировать', 'Take a photo', 'new (replaces way_barcode, way_photo)'],
+    ['supp.way_snap_sub', 'Штрихкод и состав на обороте банки', 'The back of the bottle: barcode and Supplement Facts', 'new'],
+    ['supp.way_snap_sub_bc', 'Штрихкод на банке — найдём в открытой базе', 'The barcode on the bottle — we look it up in an open database', 'new'],
+    ['supp.way_photo_sub', 'Состав с дозировкой или сама банка', 'Supplement Facts or the bottle itself', 'kept: AI only'],
+    ['supp.reading_pack', 'Читаем упаковку…', 'Reading the bottle…', 'new'],
+    ['supp.reading_bc', 'Ищем штрихкод…', 'Looking for the barcode…', 'new'],
+    ['supp.step_bc_found', 'Штрихкод найден', 'Barcode found', 'new'],
+    ['supp.step_bc_none', 'Штрихкода нет — читаем состав', 'No barcode — reading the label', 'new'],
+    ['supp.step_lookup_label', 'Ищем в базе и читаем состав', 'Checking the database and the label', 'new'],
+    ['supp.step_lookup', 'Ищем в открытой базе', 'Checking the open database', 'new'],
+    ['supp.reading_bc_time', 'Обычно пара секунд', 'Usually a couple of seconds', 'new'],
+    ['supp.miss_code', 'Штрихкод не прочитался', 'Couldn’t read the barcode', 'new'],
+    ['supp.miss_code_body', 'Снимите полоски ближе, ровно и без бликов. Или введите цифры под ними.', 'Shoot the stripes closer, straight on and without glare. Or type the digits under them.', 'new'],
+    ['supp.miss_base', 'В базе такой добавки нет', 'This supplement isn’t in the database', 'new'],
+    ['supp.miss_base_body', 'Штрихкод {code} прочитали, но в открытой базе его нет. Заполните карточку — штрихкод сохраним.', 'We read barcode {code}, but it isn’t in the open database. Fill in the card — we’ll keep the barcode.', 'new'],
+    ['supp.not_found', 'Не получилось прочитать упаковку', 'Couldn’t read the bottle', 'changed'],
+    ['supp.not_found_body', 'Нет ни штрихкода, ни состава. Снимите оборот банки ближе.', 'No barcode and no Supplement Facts here. Shoot the back of the bottle closer.', 'changed'],
+    ['supp.bc_enter', 'Ввести цифры штрихкода', 'Enter barcode digits', 'new'],
+    ['supp.bc_down', 'Не удалось проверить штрихкод', 'Couldn’t check the barcode', 'kept'],
+    ['supp.bc_down_kept', 'Открытая база не ответила. Штрихкод {code} запомнили — повторим только поиск.', 'The open database didn’t answer. We kept barcode {code} — only the lookup runs again.', 'new'],
+    ['supp.offline', 'Нет сети', 'No connection', 'new'],
+    ['supp.offline_body', 'Фото не отправилось. Повторите, когда появится сеть.', 'The photo wasn’t sent. Try again once you’re online.', 'new'],
+    ['supp.from_both', 'Название — из базы по штрихкоду, дозы — с этикетки. Проверьте.', 'Name from the database by barcode, doses from the label. Please check.', 'new'],
+    ['supp.from_barcode', 'Найдено по штрихкоду — проверьте. Дозу впишите с банки.', 'Found by barcode — please check. Copy the dose from the bottle.', 'changed'],
+    ['supp.from_label_nobc', 'С этикетки — проверьте. Штрихкод не нашли в базе.', 'From the label — please check. The barcode isn’t in the database.', 'new'],
+    ['supp.barcode', 'Штрихкод', 'Barcode', 'new (form line)'],
+    ['supp.bc_hint', 'Найдём добавку в открытой базе и заполним название.', 'We look the supplement up in the open database and fill in the name.', 'new'],
+    ['supp.drop', 'Фото штрихкода или состава', 'Photo of the barcode or Supplement Facts', 'changed'],
+    ['supp.another_photo', 'Другое фото', 'Another photo', 'new (desktop)'],
+    ['supp.retake / way_manual / common.retry / need_net', 'Переснять / Ввести вручную / Повторить / Нужна сеть', 'Retake / Enter manually / Try again / Needs a connection', 'kept'],
+    ['supp.way_barcode(_sub), way_photo, photo_hint, photo_example, photo_take, photo_gallery, reading, reading_time', '—', '—', 'remove'],
+  ].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-929 · ${L('Добавки: одна строка «Сфотографировать»', 'Supplements: one Take a photo row')}</h1>
+<p class="doc-lead">${L('Одно фото — сервер ищет штрихкод и, если ИИ подключён, читает состав. Цифры штрихкода — запасной путь внутри потока. Пунктиром отмечено новое.', 'One photo — the server looks for the barcode and, with AI, reads the label. Barcode digits are a fallback inside the flow. Dashed outline marks what’s new.')}</p>
+
+<section id="add"><h2 class="doc-h2">1 · ${L('Лист «Добавить»', 'Add sheet')}</h2><div class="frames">
+${fig(addSheet(snapRow('ai', { mark: true }) + manualRow()), B(L('ИИ и поиск по штрихкоду', 'AI and barcode lookup'), L('основной вид.', 'the main case.')))}
+${fig(addSheet(snapRow('bc', { mark: true }) + manualRow()), B(L('Без ИИ', 'No AI'), L('фото ищет только штрихкод.', 'the photo only looks for the barcode.')))}
+${fig(addSheet(snapRow('ai', { off: true }) + manualRow()), B(L('Нет сети', 'Offline'), L('строка неактивна, как сейчас.', 'the row is disabled, as now.')))}
+${fig(addSheet(manualRow()), B(L('Нет ни ИИ, ни поиска', 'Neither AI nor lookup'), L('остаётся ручной ввод.', 'only manual entry is left.')))}
+</div></section>
+
+<section id="wait"><h2 class="doc-h2">2 · ${L('Фото и ожидание', 'Photo and waiting')}</h2><div class="frames">
+${fig(picker(), B(L('Касание строки', 'Tap the row'), L('сразу системный выбор фото, как у еды.', 'the system photo picker right away, as for meals.')))}
+${fig(waiting(true), B(L('Ожидание с ИИ', 'Waiting, with AI'), L('штрихкод и состав.', 'barcode and label.')))}
+${fig(waiting(false), B(L('Ожидание без ИИ', 'Waiting, no AI'), L('только штрихкод.', 'barcode only.')))}
+</div></section>
+
+<section id="result"><h2 class="doc-h2">3 · ${L('Итог — форма проверки', 'Result — the review form')}</h2><div class="frames">
+${fig(form('both'), B(L('База + этикетка', 'Database + label'), L('название из базы, дозы с этикетки.', 'name from the database, doses from the label.')))}
+${fig(form('base'), B(L('Только база (без ИИ)', 'Database only (no AI)'), L('доза пустая, её вписывают.', 'the dose is empty.')))}
+${fig(form('label'), B(L('Только этикетка (ИИ)', 'Label only (AI)'), L('штрихкода нет в базе — без ошибки.', 'barcode not in the database — no error.')))}
+</div></section>
+
+<section id="miss"><h2 class="doc-h2">4 · ${L('Не нашли', 'Not found')}</h2><div class="frames">
+${fig(MISS.noCode(), B(L('Штрихкод не прочитался', 'Barcode not read'), L('без ИИ. Три выхода.', 'no AI. Three ways out.')))}
+${fig(MISS.notInBase(), B(L('Нет в базе', 'Not in the database'), L('без ИИ, штрихкод прочитан — сразу в форму.', 'no AI, barcode read — straight to the form.')))}
+${fig(MISS.nothing(), B(L('Ничего не прочитали', 'Nothing read'), L('с ИИ: ни штрихкода, ни состава.', 'with AI: no barcode, no label.')))}
+${fig(digits('4607001234567'), B(L('Цифры штрихкода', 'Barcode digits'), L('существующий экран, «Назад» — к «не нашли».', 'the existing screen, Back returns to the miss screen.')))}
+</div></section>
+
+<section id="net"><h2 class="doc-h2">5 · ${L('Сеть и база', 'Network and database')}</h2><div class="frames">
+${fig(MISS.down(), B(L('База не ответила', 'Database down'), L('без ИИ; повторяем только поиск.', 'no AI; only the lookup is retried.')))}
+${fig(MISS.offline(), B(L('Пропала сеть', 'Connection lost'), L('при отправке фото.', 'while sending the photo.')))}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">6 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">
+${fig(deskAdd(), B(L('Диалог «Добавить»', 'Add dialog'), L('зона для фото, тихая кнопка цифр, ручной ввод.', 'photo zone, a quiet digits button, manual entry.')))}
+${fig(deskMiss(), B(L('Штрихкод не прочитался', 'Barcode not read'), L('в том же диалоге.', 'in the same dialog.')))}
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">7 · ${L('Поведение для разработки', 'Behavior for development')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul></section>
+<section id="copy"><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th><th>${L('Статус', 'Status')}</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} location.reload(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
