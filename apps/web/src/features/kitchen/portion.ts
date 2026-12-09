@@ -5,6 +5,7 @@ import {
   type DishItemInput,
   type MealType,
 } from '@oct/shared';
+import { apiFetch } from '../../api/client';
 import type { Db } from '../../data/db';
 import { createMeal } from '../../data/outbox';
 import { THUMBS_CACHE, thumbUrl } from '../../data/thumbs';
@@ -34,7 +35,7 @@ export function portionMeal(
  */
 export async function recipePhoto(photoId: string): Promise<Blob | undefined> {
   try {
-    const res = await fetch(thumbUrl(photoId, 'full'), {
+    const res = await apiFetch(thumbUrl(photoId, 'full'), {
       signal: AbortSignal.timeout(4000),
     });
     if (res.ok) return await res.blob();

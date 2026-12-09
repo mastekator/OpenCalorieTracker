@@ -1,5 +1,5 @@
 import { exportSummarySchema, type ErrorCode } from '@oct/shared';
-import { ApiError, api } from './client';
+import { ApiError, api, apiFetch } from './client';
 
 /** `query`: the URL query of GET /export and /export/summary (ADR-0026 §3). */
 export const exportSummary = (query: string, signal?: AbortSignal) =>
@@ -23,10 +23,7 @@ export async function downloadExport(
 ): Promise<File> {
   let res: Response;
   try {
-    res = await fetch(`/api/export?${query}`, {
-      signal,
-      credentials: 'same-origin',
-    });
+    res = await apiFetch(`/api/export?${query}`, { signal });
   } catch (err) {
     if (signal.aborted) throw err;
     throw new ApiError(0, 'network');

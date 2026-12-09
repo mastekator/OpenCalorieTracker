@@ -99,6 +99,7 @@ import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
 import { useIdeas } from '../ideas/useIdeas';
 import { DEMO } from '../../demo/flag';
+import { NATIVE } from '../../native/flag';
 import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
@@ -218,8 +219,8 @@ export function TodayView({
     const eaten = sumDay([...meals, ...drinks]);
     summary = (
       <>
-        {/* No install from the demo (AC-4.5). */}
-        {!DEMO && <InstallHint />}
+        {/* No install from the demo (AC-4.5) or from inside the app. */}
+        {!DEMO && !NATIVE && <InstallHint />}
         {norm === null && <NormInvite onSet={onSetNorm} />}
         <PendingConflicts />
         <RemainingCard

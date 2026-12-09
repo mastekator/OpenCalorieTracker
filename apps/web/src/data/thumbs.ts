@@ -1,6 +1,7 @@
 import type { Drink, Meal, Recipe } from '@oct/shared';
 import { DEMO } from '../demo/flag';
 import { demoPhotoUrl } from '../demo/photos';
+import { NATIVE } from '../native/flag';
 
 export const THUMBS_CACHE = 'thumbs-v1';
 
@@ -31,7 +32,8 @@ export const thumbUrl = (photoId: string, size?: 'preview' | 'full') =>
  */
 export async function prefetchThumbs(ids: string[]) {
   // The demo has no /api/photos: its photos are build files and object URLs (ADR-0043 §3).
-  if (DEMO || typeof caches === 'undefined') return;
+  // The app build has no service worker: the cache would keep the app shell's answers, not photos.
+  if (DEMO || NATIVE || typeof caches === 'undefined') return;
   const cache = await caches.open(THUMBS_CACHE);
   for (const id of ids) {
     const url = thumbUrl(id);

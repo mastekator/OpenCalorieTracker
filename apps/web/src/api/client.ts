@@ -1,5 +1,7 @@
 import { API_VERSION, aiSourceSchema, type ErrorCode } from '@oct/shared';
 import type { z } from 'zod';
+import { NATIVE } from '../native/flag';
+import { nativeFetch } from '../native/server';
 
 /**
  * Server codes plus client-only ones: `network` — the request never reached the server;
@@ -64,6 +66,12 @@ export function subscribeServerDown(listener: () => void) {
 /** The session probe: its 401 means "not signed in", not "session expired". */
 export const ME_PATH = '/api/auth/me';
 
+/** `fetch` of an API path: this origin with the cookie; in the app build — the saved server (ADR-0048 §1). */
+export const apiFetch = (path: string, init?: RequestInit) =>
+  NATIVE
+    ? nativeFetch(path, init)
+    : fetch(path, { credentials: 'same-origin', ...init });
+
 type Options = { method?: string; body?: unknown; signal?: AbortSignal };
 
 /**
@@ -82,10 +90,9 @@ export async function api<T>(
   }
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await apiFetch(path, {
       method,
       signal,
-      credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
         // The server rejects writes from an outdated client (ADR-0012).
