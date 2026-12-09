@@ -30,8 +30,6 @@ jobs:
       PUBLIC_URL: http://localhost:3310
       AUTH_METHODS: password
       DATA_DIR: .e2e-data
-      ADMIN_EMAIL: e2e@example.com
-      ADMIN_PASSWORD: E2e-test-pass!7
       MAESTRO_VERSION: 2.13.0
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +43,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: pnpm install --frozen-lockfile
-      - run: echo "::add-mask::$ADMIN_EMAIL" && echo "::add-mask::$ADMIN_PASSWORD"
+      # Generated and masked before they reach the env, so the log never prints them.
+      - name: Admin of the e2e server
+        run: |
+          id=$(openssl rand -hex 8)
+          for v in "ADMIN_EMAIL=e2e-$id@example.com" "ADMIN_PASSWORD=E2e-$(openssl rand -hex 8)"; do
+            echo "::add-mask::${v#*=}"
+            echo "$v" >> "$GITHUB_ENV"
+          done
       # The server serves /native-login, so it needs the web build too.
       - run: pnpm build
       - run: pnpm --filter @oct/mobile sync android
