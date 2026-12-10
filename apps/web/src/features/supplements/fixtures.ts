@@ -46,3 +46,12 @@ export const MELATONIN = supp(4, 'Melatonin', {
   timesPerDay: null,
 });
 export const SUPPS = [D3, OMEGA, MG, MELATONIN];
+
+/** 80 characters, the name limit: with spaces and in one word (OCT-932). */
+export const LONG_NAME =
+  "Doctor's Best High Absorption Magnesium Glycinate Lysinate Chelated 100mg Tablet";
+export const LONG_WORD = 'MagnesiumGlycinate'.padEnd(80, 'e');
+export const LONG = [
+  supp(5, LONG_NAME, { doseAmount: 2, doseUnit: 'tablet' }),
+  supp(6, LONG_WORD, { timesPerDay: 2 }),
+];

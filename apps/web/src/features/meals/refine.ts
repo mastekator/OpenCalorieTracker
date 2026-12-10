@@ -175,16 +175,18 @@ export const quickRow = ({
   toRow({ name, grams: 0, kcal, proteinG, fatG, carbsG }, 'quick');
 
 /**
- * An AI dish without a product but with a printed package weight, as a product made on the fly:
- * counted in shares like a found one, never stored — no code, so no prefs and no `pack` (ADR-0050 §2–§3).
+ * An AI or label dish without a found product, as a product made on the fly: counted in shares like a found one.
+ * A package without its weight read (a code, or a label) still gets one, to type the weight in (OCT-914).
+ * Stored only with a code, like a product's `pack`; without one, only the grams (ADR-0050 §2–§3).
  */
 export function aiPackProduct(row: Row): Product | undefined {
   const d = row.original;
-  if (row.source !== 'ai' || d.barcode || !d.packG || !(d.grams > 0))
+  if (row.source !== 'ai' && row.source !== 'label') return undefined;
+  if (!(d.packG || d.barcode || row.source === 'label') || !(d.grams > 0))
     return undefined;
   const per100 = (v: number) => (v * 100) / d.grams;
   return {
-    code: '',
+    code: d.barcode ?? '',
     name: d.name,
     brand: null,
     kcal100: per100(d.kcal),
@@ -194,7 +196,7 @@ export function aiPackProduct(row: Row): Product | undefined {
     per: d.unit === 'ml' ? 'ml' : 'g',
     servingG: null,
     servingText: null,
-    packG: d.packG,
+    packG: d.packG ?? null,
     pieces: d.pieces ?? null,
     ...row.pack,
   };

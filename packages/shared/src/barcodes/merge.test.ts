@@ -164,6 +164,15 @@ describe('mergePackages', () => {
     expect(mergePackages([ai()], [])[0]).not.toHaveProperty('packG');
   });
 
+  it('OCT-914: a label dish keeps the printed package weight and pieces', () => {
+    expect(
+      mergePackages([ai({ label: true, packG: 102, pieces: 2 })], [])[0],
+    ).toMatchObject({ source: 'label', packG: 102, pieces: 2 });
+    expect(
+      mergePackages([ai({ label: true, pieces: 2 })], [])[0],
+    ).not.toHaveProperty('pieces');
+  });
+
   it('takes 100 g for a product without a serving', () => {
     const [dish] = mergePackages(
       [ai({ barcode: A })],

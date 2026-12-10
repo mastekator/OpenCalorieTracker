@@ -8,6 +8,7 @@
 
 .diary__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'total' 'list' 'add';
   gap: var(--space-4);
   align-items: start;
@@ -35,7 +36,7 @@
   }
 
   .diary__body {
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     grid-template-areas: 'list total' 'list add';
     grid-template-rows: auto 1fr;
   }

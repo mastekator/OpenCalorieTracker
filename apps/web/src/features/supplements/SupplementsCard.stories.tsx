@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent } from 'storybook/test';
 import { useState } from 'react';
 import { dayProgress, type Dose, type Supplement } from '@oct/shared';
-import { D3, dose, MELATONIN, MG, OMEGA, SUPPS } from './fixtures';
+import { D3, dose, LONG, MELATONIN, MG, OMEGA, SUPPS } from './fixtures';
 import { SupplementsCard } from './SupplementsCard';
 
 const DAY = '2026-11-14';
@@ -99,3 +99,7 @@ export const OfflineEmptyDark: Story = { ...OfflineEmpty, globals: dark };
 /** D.1: the desktop side column. */
 export const Desktop: Story = { ...Partial, ...desktop };
 export const DesktopDark: Story = { ...Partial, ...desktop, globals: dark };
+
+/** OCT-932: 80-character names end with an ellipsis, the card keeps its width. */
+export const LongNames: Story = { args: args(PARTIAL, [...LONG, ...SUPPS]) };
+export const LongNamesDark: Story = { ...LongNames, globals: dark };

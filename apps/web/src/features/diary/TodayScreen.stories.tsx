@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Macros, Meal } from '@oct/shared';
+import { dayProgress, type Macros, type Meal } from '@oct/shared';
 import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { atPath } from '../../ui/navStory';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { WeightCard } from '../weight/WeightCard';
-import { DRINKS, useRow } from '../water/fixtures';
+import { DRINKS, entry, useRow } from '../water/fixtures';
 import { WaterCard } from '../water/WaterCard';
 import { PILAF, PILAF_READY } from '../kitchen/fixtures';
+import { SupplementsCard } from '../supplements/SupplementsCard';
+import { LONG, LONG_NAME, LONG_WORD, SUPPS } from '../supplements/fixtures';
 import { ReadyBlock } from './ReadyBlock';
 import { TodayView } from './TodayScreen';
 
@@ -234,5 +236,44 @@ export const ReadyDark: Story = { ...READY, globals: dark };
 export const ReadyDesktop: Story = { ...READY, globals: desktop };
 export const ReadyDesktopDark: Story = {
   ...READY,
+  globals: { ...desktop, ...dark },
+};
+
+const LONG_SUPPS = [...LONG, ...SUPPS];
+
+/** OCT-932: 80-character dish, drink and supplement names end with an ellipsis; the screen never scrolls sideways. */
+const LONG_NAMES: Story = {
+  args: {
+    ...WATER.args,
+    meals: [
+      meal({
+        clientId: 'm1',
+        items: dishes(LONG_NAME, LONG_WORD),
+        kcal: 523,
+        proteinG: 18,
+        fatG: 14,
+        carbsG: 80,
+      }),
+    ],
+    drinks: [entry({ drinkKey: undefined, name: LONG_WORD })],
+    supplements: (
+      <SupplementsCard
+        supplements={LONG_SUPPS}
+        doses={[]}
+        progress={dayProgress(LONG_SUPPS, [], '2026-11-14')}
+        online
+        onMark={() => {}}
+        onOpenDay={() => {}}
+        onList={() => {}}
+        onAdd={() => {}}
+      />
+    ),
+  },
+};
+export const LongNames: Story = LONG_NAMES;
+export const LongNamesDark: Story = { ...LONG_NAMES, globals: dark };
+export const LongNamesDesktop: Story = { ...LONG_NAMES, globals: desktop };
+export const LongNamesDesktopDark: Story = {
+  ...LONG_NAMES,
   globals: { ...desktop, ...dark },
 };
