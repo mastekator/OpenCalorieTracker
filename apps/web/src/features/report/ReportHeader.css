@@ -1,0 +1,21 @@
+.report__personal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+.report__personal .lucide {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.report__head--saved .report__personal {
+  justify-content: flex-start;
+}

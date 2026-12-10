@@ -10,11 +10,16 @@ import {
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import type { ReportMeal, ReportResponse } from '@oct/shared';
+import type {
+  AccountSettings,
+  ReportDataV1,
+  ReportMeal,
+  ReportResponse,
+} from '@oct/shared';
 import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { WEEK } from './fixtures';
+import { BY_WEIGHT, REVIEW_V2, WEEK } from './fixtures';
 import { POLL_MS, ReportScreen, SavedReportScreen } from './ReportScreen';
 
 const FROM = '2026-11-02';
@@ -32,6 +37,20 @@ const meal = (localDate: string): ReportMeal => ({
   items: [{ name: 'Soup', grams: 400, kcal: 2000 }],
 });
 
+let settings: Partial<AccountSettings> | undefined;
+let weighings: { date: string; weightKg: number }[] = [];
+const PROFILE = {
+  profile: {
+    sex: 'female',
+    birthDate: '1990-01-15',
+    heightCm: 168,
+    weightKg: 70,
+    activity: 'light',
+    goal: 'lose',
+    targetWeightKg: 65,
+    deadline: null,
+  },
+};
 vi.mock('../diary/useToday', () => ({ useToday: () => '2026-11-16' }));
 let db: Db;
 beforeAll(async () => {
@@ -40,11 +59,11 @@ beforeAll(async () => {
 vi.mock('../../data/DataContext', () => ({
   useDb: () => db,
   usePeriod: () => [meal('2026-11-02'), meal('2026-11-03'), meal('2026-11-05')],
-  useWeighings: () => [],
-  useProfile: () => ({ profile: { goal: null } }),
+  useWeighings: () => weighings,
+  useProfile: () => PROFILE,
   useNorm: () => ({ kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 }),
   useAiStatus: () => ({ status: undefined, loading: false, off: false }),
-  useSettings: () => undefined,
+  useSettings: () => settings,
 }));
 vi.mock('../../app/SessionContext', () => ({
   useSession: () => ({ user: null }),
@@ -97,6 +116,8 @@ beforeEach(() => {
   fetch.mockClear();
   localStorage.clear();
   patch = {};
+  settings = undefined;
+  weighings = [];
 });
 afterEach(() => {
   cleanup();
@@ -127,9 +148,6 @@ describe('report generation (OCT-743)', () => {
     const memory = await renderAt(`/report?from=${FROM}&to=${TO}`);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(
-      await screen.findByRole('switch', { name: /Use my profile/ }),
-    );
-    fireEvent.click(
       await screen.findByRole('button', { name: 'Create report' }),
     );
     expect(await screen.findByText('Writing the review…')).toBeTruthy();
@@ -140,10 +158,8 @@ describe('report generation (OCT-743)', () => {
       from: FROM,
       to: TO,
       today: '2026-11-16',
-      useProfile: false,
       locale: 'en',
     });
-    expect(localStorage.getItem('oct.reportUseProfile')).toBe('0');
 
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
     expect(await screen.findByText('What to try')).toBeTruthy();
@@ -254,6 +270,12 @@ describe('report generation (OCT-743)', () => {
   });
 });
 
+const V1 = {
+  ...WEEK,
+  v: 1,
+  macros: { ...WEEK.macros, skewed: [] },
+} as ReportDataV1;
+
 describe('weight card on a saved report (OCT-749)', () => {
   const ready = {
     happened: ['a', 'b', 'c'],
@@ -263,7 +285,7 @@ describe('weight card on a saved report (OCT-749)', () => {
 
   it('shows text.weight once, in the weight card, not in «What happened»', async () => {
     gets = ['ready'];
-    patch = { text: ready };
+    patch = { data: V1, text: ready };
     await renderAt('/reports/7');
     const card = await screen.findByRole('region', { name: 'Weight' });
     expect(screen.getAllByText('Down 0.8 kg by trend')).toHaveLength(1);
@@ -273,34 +295,187 @@ describe('weight card on a saved report (OCT-749)', () => {
     ).not.toContain('Down 0.8 kg by trend');
   });
 
-  it('a v2 text (OCT-935) draws no AI lists and keeps the screen and sharing', async () => {
-    gets = ['ready'];
-    patch = {
-      text: {
-        v: 2,
-        takeaway: 'Protein is short',
-        weight: null,
-        good: [],
-        improve: [
-          { ref: { finding: 'macro.protein' }, text: 'Short', step: null },
-        ],
-        gaps: [],
-      },
-    };
-    await renderAt('/reports/7');
-    expect(
-      await screen.findByRole('button', { name: 'Download image' }),
-    ).toBeTruthy();
-    expect(screen.queryByText('What happened')).toBeNull();
-    expect(screen.queryByText('Protein is short')).toBeNull();
-  });
-
   it('has no weight card without the profile', async () => {
     gets = ['ready'];
-    patch = { useProfile: false, text: { ...ready, weight: null } };
+    patch = {
+      data: V1,
+      useProfile: false,
+      text: { ...ready, weight: null },
+    };
     await renderAt('/reports/7');
     expect(await screen.findByText('What to try')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
+  });
+});
+
+describe('report v2 (OCT-953)', () => {
+  const settingsBody = { reportWeight: true };
+  const regenerated = () => calls('POST', '/api/reports/7/regenerate');
+
+  it('with AI: its conclusion, its reason text and plausibility in words', async () => {
+    gets = ['ready'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_V2 };
+    await renderAt('/reports/7');
+    expect(await screen.findByText(REVIEW_V2.takeaway)).toBeTruthy();
+    const why = screen.getByRole('region', {
+      name: 'Why the weight moved slower than planned',
+    });
+    expect(why.textContent).toContain(REVIEW_V2.weight!.items[1]!.text);
+    expect(why.textContent).toContain('AI observation');
+    expect(why.textContent).toContain('Next step');
+    expect(why.textContent).toMatch(/Likely|Possible|Less likely/);
+    expect(screen.queryByText('What happened and what to try')).toBeNull();
+  });
+
+  it('without AI: the templates, no steps', async () => {
+    gets = ['failed'];
+    patch = { data: BY_WEIGHT.slower, text: null };
+    await renderAt('/reports/7');
+    expect(await screen.findByText(/^Weight: .* by trend/)).toBeTruthy();
+    expect(screen.queryByText('Next step')).toBeNull();
+    expect(screen.queryByText('AI observation')).toBeNull();
+  });
+
+  it('low intake: the fixed warning stands under the conclusion', async () => {
+    gets = ['ready'];
+    patch = {
+      data: { ...BY_WEIGHT.off, takeaway: 'kcal.below', lowIntake: true },
+      text: REVIEW_V2,
+    };
+    await renderAt('/reports/7');
+    expect(await screen.findByText(/below the safe minimum/)).toBeTruthy();
+  });
+
+  it('an old report: the banner creates it again', async () => {
+    gets = ['ready', 'pending'];
+    patch = { data: V1 };
+    await renderAt('/reports/7');
+    const banner = (await screen.findByText(/Old-style report/)).closest(
+      '.banner',
+    )!;
+    expect(screen.getByText('What to try')).toBeTruthy();
+    expect(screen.queryByText('Key takeaway')).toBeNull();
+    fetch.mockImplementationOnce(async () => json({ id: 7 }, 202));
+    fireEvent.click(banner.querySelector('button')!);
+    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(regenerated()).toHaveLength(1);
+  });
+
+  const answer = (patchStatus: number, regenerateStatus = 202) =>
+    fetch.mockImplementation(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/account/settings')
+        return patchStatus === 200
+          ? json(settingsBody)
+          : json({ error: { code: 'internal' } }, patchStatus);
+      if (url === '/api/reports/7/regenerate')
+        return regenerateStatus === 202
+          ? json({ id: 7 }, 202)
+          : json({ error: { code: 'report_limit_reached' } }, regenerateStatus);
+      if (url === '/api/reports/7' && method === 'GET')
+        return json(report('ready'));
+      // The pull after the queue is none of this test's business.
+      return json({ error: { code: 'internal' } }, 500);
+    });
+  const initial = fetch.getMockImplementation()!;
+  afterEach(async () => {
+    fetch.mockImplementation(initial);
+    await db.clear('outbox');
+  });
+
+  it('«Include weight»: the setting reaches the server, then the report is created again', async () => {
+    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+    answer(200);
+    await renderAt('/reports/7');
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Include weight in the report',
+      }),
+    );
+    await vi.waitFor(() => expect(regenerated()).toHaveLength(1));
+    const order = fetch.mock.calls.map(([u]) => u);
+    expect(order.indexOf('/api/account/settings')).toBeLessThan(
+      order.indexOf('/api/reports/7/regenerate'),
+    );
+    expect(
+      JSON.parse(
+        calls('PATCH', '/api/account/settings')[0]![1]!.body as string,
+      ),
+    ).toMatchObject(settingsBody);
+  });
+
+  it('the setting did not reach the server: no new report, the old one stays', async () => {
+    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+    answer(500);
+    await renderAt('/reports/7');
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Include weight in the report',
+      }),
+    );
+    expect(await screen.findByText(/connection|network/i)).toBeTruthy();
+    expect(regenerated()).toHaveLength(0);
+    expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
+  });
+
+  it('the daily limit: the old report stays with the reason', async () => {
+    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+    answer(200, 429);
+    await renderAt('/reports/7');
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Include weight in the report',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'You’ve made 10 reports today. Try again tomorrow',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
+    expect(calls('PATCH', '/api/account/settings')).toHaveLength(1);
+  });
+});
+
+describe('draft by the account settings (OCT-953)', () => {
+  const draft = () => renderAt(`/report?from=${FROM}&to=${TO}`);
+  beforeEach(() => {
+    weighings = ['2026-10-30', '2026-11-03', '2026-11-08'].map((date, i) => ({
+      date,
+      weightKg: 70 - i * 0.2,
+    }));
+  });
+
+  it('weight off: no weight card or weight in the head, the switch is offered', async () => {
+    settings = { reportWeight: false };
+    await draft();
+    expect(
+      await screen.findByText('Weight is turned off in report settings.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
+    expect(screen.getByText(/^Female, 36, 168/).textContent).not.toContain(
+      'kg',
+    );
+  });
+
+  it('profile off: only the weight in the head', async () => {
+    settings = { reportProfile: false };
+    await draft();
+    expect(
+      (await screen.findByText(/^69\.6.kg$/)).closest('.report__personal'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Female/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy();
+  });
+
+  it('settings not loaded yet: nothing personal', async () => {
+    await draft();
+    expect(await screen.findByText('Key takeaway')).toBeTruthy();
+    expect(screen.queryByText(/Female|kg$/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull();
+    expect(
+      screen.queryByText('Weight is turned off in report settings.'),
+    ).toBeNull();
   });
 });
 

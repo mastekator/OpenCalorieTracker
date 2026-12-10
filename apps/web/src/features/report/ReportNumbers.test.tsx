@@ -69,6 +69,7 @@ describe('ReportNumbers', () => {
           data={NO_NORM}
           onPeriod={vi.fn()}
           onOpenDay={vi.fn()}
+          units="metric"
           onSetNorm={onSetNorm}
         />
       </I18nProvider>,

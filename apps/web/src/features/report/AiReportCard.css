@@ -45,15 +45,6 @@
   color: var(--color-text);
 }
 
-.ai-report__switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--tap-min);
-  font-size: var(--text-subhead-size);
-}
-
 .ai-report__skeleton {
   display: flex;
   flex-direction: column;

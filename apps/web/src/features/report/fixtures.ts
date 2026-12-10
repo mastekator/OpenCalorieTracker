@@ -3,8 +3,11 @@ import {
   buildReport,
   type Macros,
   type ReportListItem,
+  type ReportDataV2,
   type ReportMeal,
+  type ReportPerson,
   type ReportPlan,
+  type ReviewTextV2,
   type Weighing,
 } from '@oct/shared';
 
@@ -56,6 +59,8 @@ export const draftOf = (
     ratios = RATIOS as readonly number[],
     weighings = [] as readonly Weighing[],
     plan = null as ReportPlan | null,
+    weight = true,
+    person = null as ReportPerson | null,
   } = {},
 ) =>
   buildReport({
@@ -76,6 +81,8 @@ export const draftOf = (
     norm,
     plan,
     profileUpdatedOn: null,
+    weight,
+    person,
   });
 
 /** OCT-153: last week, 2–8 November. */
@@ -192,10 +199,11 @@ export const weightMonth = (
   perWeek: number,
   plan: ReportPlan | null,
   jump = false,
+  person: ReportPerson | null = null,
 ) => {
   const weighings = weighingsOf(perWeek, jump);
   return {
-    data: draftOf('2026-10-01', KCALS, { weighings, plan }),
+    data: draftOf('2026-10-01', KCALS, { weighings, plan, person }),
     weighings,
   };
 };
@@ -254,3 +262,55 @@ export const MONTH_DISH_MEALS = dishMealsOf([
   ['Canteen lunch', 2, 650, null, 'lunch'],
   ['Caesar salad', 1, 420, 230, 'dinner'],
 ]);
+
+export const PERSON: ReportPerson = {
+  sex: 'male',
+  age: 34,
+  heightCm: 180,
+  weightKg: 82.4,
+  activity: 'light',
+};
+
+/** October by the verdict of its weight block (OCT-925 §2). */
+export const BY_WEIGHT = {
+  onPlan: weightMonth(-0.4, lose(0.4), false, PERSON).data,
+  slower: weightMonth(-0.2, lose(0.4), true, PERSON).data,
+  stalled: weightMonth(0, lose(0.4), false, PERSON).data,
+  against: weightMonth(0.4, lose(0.4)).data,
+  faster: weightMonth(-0.9, lose(0.4)).data,
+  holds: weightMonth(0, { goal: 'maintain', kgPerWeek: 0 }).data,
+  noGoal: weightMonth(-0.4, null).data,
+  few: draftOf('2026-10-01', KCALS, { plan: lose(0.4), person: PERSON }),
+  off: draftOf('2026-10-01', KCALS, { weight: false }),
+} satisfies Record<string, ReportDataV2>;
+
+/** 80 characters of a dish name with a 40-letter word that cannot break at a space. */
+export const LONG_DISH =
+  'Baked Donaudampfschifffahrtselektrizitaetenhau with mushrooms and sour cream sauce';
+
+/** The AI's text for `BY_WEIGHT.slower`: a worded reason, its own one and the longest names. */
+export const REVIEW_V2: ReviewTextV2 = {
+  v: 2,
+  takeaway:
+    'Your weight moves slower than the calories suggest. Some food seems to be missing.',
+  weight: {
+    items: [
+      {
+        ref: { finding: 'water' },
+        text: `Salty dinners before weigh-ins: ${LONG_DISH}.`,
+        step: null,
+        likelihood: 'low',
+      },
+      {
+        ref: { days: ['2026-10-10'], dishes: [LONG_DISH] },
+        text: `${LONG_DISH} may be bigger than you log.`,
+        step: null,
+        likelihood: 'medium',
+      },
+    ],
+    step: `For two weeks, weigh ${LONG_DISH} before you log it.`,
+  },
+  good: [],
+  improve: [],
+  gaps: [],
+};

@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import {
+  ageYears,
   buildReport,
   calculateNorm,
+  isLowIntake,
   REPORT_MIN_DAYS,
   type ReportData,
+  type ReportDataV2,
   type ReportMeal,
   type ReportResponse,
+  type ReviewTextV2,
+  type Units,
 } from '@oct/shared';
 import { Redirect, useLocation, useSearch } from 'wouter';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { createReport, getReport, regenerateReport } from '../../api/reports';
+import { flush, patchSettings } from '../../data/outbox';
 import { cacheReport, cachedReport, removeReport } from '../../data/reports';
 import {
   useAiStatus,
@@ -36,10 +42,13 @@ import { NormInvite } from '../diary/NormInvite';
 import { AiReportCard, ReportBar, type AiCardState } from './AiReportCard';
 import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
+import { ReportHeader, ReportMeta } from './ReportHeader';
 import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
 import { ShareBar } from './ShareBar';
+import { TakeawayCard } from './TakeawayCard';
 import { WeightPeriodCard } from './WeightPeriodCard';
+import { WeightWhyCard } from './WeightWhyCard';
 import { capital, dateFormat, utc } from './format';
 import {
   isReportPeriod,
@@ -56,7 +65,10 @@ type ViewProps = {
   to: string;
   today: string;
   /** The draft (ADR-0030 §1); undefined while the local copy loads. */
-  data: ReportData | undefined;
+  data: ReportDataV2 | undefined;
+  units: Units;
+  /** «Why the weight moved»; absent until the settings load. */
+  why?: ReactNode;
   onPeriod: (from: string, to: string) => void;
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
@@ -74,6 +86,9 @@ type BodyProps = {
   mode: ReportMode;
   /** The calendar's last cell: the end of the week or month, or `to` of a custom period. */
   end: string;
+  /** v2: the main conclusion and «why the weight moved» around the calendar. */
+  takeaway?: ReactNode;
+  why?: ReactNode;
   ai?: ReactNode;
   weight?: ReactNode;
   meals?: readonly ReportMeal[];
@@ -86,6 +101,8 @@ function ReportBody({
   data,
   mode,
   end,
+  takeaway,
+  why,
   ai,
   weight,
   meals,
@@ -107,7 +124,8 @@ function ReportBody({
   return (
     <div className="report__cols">
       <div className="report__col">
-        {!data.norm && (
+        {takeaway}
+        {data.v === 1 && !data.norm && (
           <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
         )}
         <section className="wcard" aria-label={t('report.calendar.label')}>
@@ -119,6 +137,7 @@ function ReportBody({
           />
           <SeriesList {...data} />
         </section>
+        {why}
         {ai}
         {desktop && numbers('side')}
       </div>
@@ -133,6 +152,8 @@ export function ReportDraftView({
   to,
   today,
   data,
+  units,
+  why,
   onPeriod,
   onOpenDay,
   onSetNorm,
@@ -189,14 +210,7 @@ export function ReportDraftView({
           onChange={(d) => go(mode, d)}
         />
       )}
-      {data && (
-        <p className="report__meta">
-          {t('report.meta', {
-            count: data.days.length,
-            n: data.summary.daysWithMeals,
-          })}
-        </p>
-      )}
+      {data && <ReportMeta data={data} units={units} />}
     </div>
   );
   return (
@@ -215,6 +229,15 @@ export function ReportDraftView({
             data={data}
             mode={mode}
             end={mode === 'custom' ? to : periodOf(mode, from).to}
+            takeaway={
+              <TakeawayCard
+                data={data}
+                text={null}
+                units={units}
+                onSetNorm={onSetNorm}
+              />
+            }
+            why={why}
             ai={ai}
             weight={weight}
             meals={meals}
@@ -271,15 +294,17 @@ function Draft({
   const [, navigate] = useLocation();
   const online = useOnline();
   const { status } = useAiStatus();
-  const [useProfileOn, setUseProfile] = useState(
-    () => localStorage.getItem(USE_PROFILE_KEY) !== '0',
-  );
+  const db = useDb();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const meals = usePeriod(from, to);
   const weighings = useWeighings();
   const profile = useProfile();
   const units = useUnits();
+  // «Data in the report»: until the settings load nothing personal is shown.
+  const settings = useSettings();
+  const withWeight = !!settings && settings.reportWeight !== false;
+  const withProfile = !!settings && settings.reportProfile !== false;
   const norm = useNorm(today);
   const data = useMemo(() => {
     if (!meals || !weighings || !profile || norm === undefined)
@@ -287,12 +312,12 @@ function Draft({
     const p = profile.profile;
     const calc = calculateNorm(p, today);
     // The same input as the server's snapshot (reports/routes.ts reportInput).
-    return buildReport({
+    const report = buildReport({
       from,
       to,
       today,
       meals,
-      weighings,
+      weighings: withWeight ? weighings : [],
       norm: norm && {
         kcal: norm.kcal,
         proteinG: norm.proteinG,
@@ -308,8 +333,31 @@ function Draft({
         : null,
       // shortcut: the local profile has no updated_at, so the draft never marks «norm changed»; the saved report does (OCT-743).
       profileUpdatedOn: null,
+      weight: withWeight,
+      profile: withProfile,
+      person: {
+        sex: p.sex,
+        age: p.birthDate ? ageYears(p.birthDate, today) : null,
+        heightCm: p.heightCm,
+        weightKg: p.weightKg,
+        activity: p.activity,
+      },
     });
-  }, [from, to, today, meals, weighings, profile, norm]);
+    return {
+      ...report,
+      lowIntake: isLowIntake(report.summary.average, p.sex),
+    };
+  }, [
+    from,
+    to,
+    today,
+    meals,
+    weighings,
+    profile,
+    norm,
+    withWeight,
+    withProfile,
+  ]);
 
   const create = async () => {
     setSending(true);
@@ -319,7 +367,6 @@ function Draft({
         from,
         to,
         today,
-        useProfile: useProfileOn,
         locale,
       });
       navigate(`${REPORTS_PATH}/${id}`);
@@ -335,14 +382,7 @@ function Draft({
     ? { kind: 'unavailable' }
     : error === 'too_many_attempts'
       ? { kind: 'error', busy: true }
-      : {
-          kind: 'idle',
-          useProfile: useProfileOn,
-          onUseProfile: (on) => {
-            setUseProfile(on);
-            localStorage.setItem(USE_PROFILE_KEY, on ? '1' : '0');
-          },
-        };
+      : { kind: 'idle' };
   const reason = tooFew
     ? t('errors.report_too_few_days')
     : !online
@@ -354,9 +394,24 @@ function Draft({
     <ReportDraftView
       ai={<AiReportCard state={ai} />}
       meals={meals}
-      weight={
+      units={units}
+      why={
         data &&
-        useProfileOn && (
+        settings && (
+          <WeightWhyCard
+            data={data}
+            text={null}
+            units={units}
+            onEnableWeight={() =>
+              void patchSettings(db, { reportWeight: true })
+            }
+            onOpenWeight={() => navigate('/weight')}
+            onSetGoal={() => navigate('/profile')}
+          />
+        )
+      }
+      weight={
+        data?.weight && (
           <WeightPeriodCard
             data={data}
             weighings={weighings}
@@ -414,7 +469,6 @@ function useUnits() {
   const { user } = useSession();
   return settings?.units ?? user?.units ?? 'metric';
 }
-const USE_PROFILE_KEY = 'oct.reportUseProfile';
 /** How often an open report being written asks the server (ADR-0030 §3). */
 export const POLL_MS = 2000;
 
@@ -439,6 +493,8 @@ export function periodTitle(
 
 type SavedProps = {
   report: ReportResponse;
+  units: Units;
+  why?: ReactNode;
   weight?: ReactNode;
   meals?: readonly ReportMeal[];
   today: string;
@@ -450,9 +506,19 @@ type SavedProps = {
   onSetNorm: () => void;
 };
 
+/** The v2 text of a report; a v1 text or none gives null. */
+const textV2 = (report: ReportResponse): ReviewTextV2 | null =>
+  report.text && 'v' in report.text ? report.text : null;
+
+/** Made before ADR-0059: the old blocks and an offer to create it again (E-2.3). */
+const isOld = ({ data, text }: ReportResponse) =>
+  data.v === 1 || (!!text && !('v' in text));
+
 /** A saved report (OCT-153 2.1–2.6): the snapshot's numbers and the AI text. */
 export function ReportSavedView({
   report,
+  units,
+  why,
   today,
   card,
   weight,
@@ -466,6 +532,7 @@ export function ReportSavedView({
   const { t, locale } = useT();
   const desktop = useDesktop();
   const { from, to, data } = report;
+  const old = isOld(report);
   const mode = reportMode(from, to, today);
   const created = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
@@ -473,11 +540,11 @@ export function ReportSavedView({
   }).format(report.createdAt);
   return (
     <div className="report">
-      {report.stale && report.status !== 'pending' && (
+      {(old || report.stale) && report.status !== 'pending' && (
         <Banner
           tone="notice"
-          icon={<RefreshCw aria-hidden="true" />}
-          title={t('report.stale')}
+          icon={old ? undefined : <RefreshCw aria-hidden="true" />}
+          title={t(old ? 'report.old' : 'report.stale')}
           actions={
             <Button
               variant="tonal"
@@ -491,26 +558,30 @@ export function ReportSavedView({
         />
       )}
       <div className={desktop && bar ? 'report__top' : undefined}>
-        <div className="report__head report__head--saved">
-          <p className="report__kicker">
-            {t('report.created', { date: created })}
-          </p>
-          <h2 className="report__period">
-            {periodTitle(from, to, mode, locale)}
-          </h2>
-          <p className="report__meta">
-            {t('report.meta', {
-              count: data.days.length,
-              n: data.summary.daysWithMeals,
-            })}
-          </p>
-        </div>
+        <ReportHeader
+          kicker={t('report.created', { date: created })}
+          period={periodTitle(from, to, mode, locale)}
+          data={data}
+          units={units}
+        />
         {desktop && bar}
       </div>
       <ReportBody
         data={data}
         mode={mode}
         end={mode === 'custom' ? to : periodOf(mode, from).to}
+        takeaway={
+          !old &&
+          data.v === 2 && (
+            <TakeawayCard
+              data={data}
+              text={textV2(report)}
+              units={units}
+              onSetNorm={onSetNorm}
+            />
+          )
+        }
+        why={why}
         ai={<AiReportCard state={card} />}
         weight={weight}
         meals={meals}
@@ -601,6 +672,19 @@ export function SavedReportScreen({ id }: { id: number }) {
       setSending(false);
     }
   };
+  /** The server reads the setting when it builds the snapshot, so it must get there first. */
+  const enableWeight = async () => {
+    setSending(true);
+    setError(null);
+    await patchSettings(db, { reportWeight: true });
+    await flush(db).catch(() => {});
+    const queued = (await db.getAll('outbox')).find(
+      (op) => op.kind === 'patchSettings',
+    );
+    if (!queued) return regenerate();
+    setError((queued.error as ClientErrorCode | undefined) ?? 'network');
+    setSending(false);
+  };
   const cancel = async () => {
     setSending(true);
     try {
@@ -614,7 +698,6 @@ export function SavedReportScreen({ id }: { id: number }) {
 
   const off = !online || sending;
   const mode = reportMode(report.from, report.to, today);
-  // shortcut: a v2 text is not drawn until the v2 screen (OCT-937); the card keeps its foot only.
   const text = report.text && 'happened' in report.text ? report.text : null;
   const card: AiCardState =
     error === 'ai_not_configured'
@@ -679,8 +762,25 @@ export function SavedReportScreen({ id }: { id: number }) {
     <ReportSavedView
       report={report}
       meals={meals}
+      units={units}
+      why={
+        !isOld(report) &&
+        report.data.v === 2 && (
+          <WeightWhyCard
+            saved
+            data={report.data}
+            text={textV2(report)}
+            units={units}
+            onEnableWeight={() => void enableWeight()}
+            enableDisabled={off || report.status === 'pending'}
+            onOpenWeight={() => navigate('/weight')}
+            onSetGoal={() => navigate('/profile')}
+          />
+        )
+      }
       weight={
-        report.useProfile && (
+        // v1 kept its own flag; a v2 snapshot says it itself.
+        (report.data.v === 1 ? report.useProfile : report.data.weight) && (
           <WeightPeriodCard
             data={report.data}
             weighings={weighings}

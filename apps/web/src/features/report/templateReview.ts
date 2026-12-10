@@ -1,0 +1,209 @@
+import type {
+  Finding,
+  ReportDataV2,
+  ReviewTextV2,
+  Units,
+  WeightReason,
+} from '@oct/shared';
+import { useT } from '../../i18n';
+import type { Key, Params } from '../../i18n/translate';
+import { NB, useWeightFormat } from '../weight/format';
+import { capital, dateFormat, utc } from './format';
+
+/** What the templates need to write a number in the user's language and units. */
+export interface ReviewFormat {
+  t: (key: Key, params?: Params) => string;
+  num: (value: number) => string;
+  locale: string;
+  /** «80.2 kg» */
+  weight: (kg: number) => string;
+  /** «−1.3 kg» */
+  signed: (kg: number) => string;
+}
+
+export function useReviewFormat(units: Units): ReviewFormat {
+  const { t, num, locale } = useT();
+  const f = useWeightFormat(units);
+  return {
+    t,
+    num,
+    locale,
+    weight: f.weight,
+    signed: (kg) => `${f.signed(f.shown(kg))}${NB}${f.unit}`,
+  };
+}
+
+/** On a low intake these never come without the fixed warning (ADR-0059 §1). */
+const LOW_INTAKE_IDS = new Set(['kcal.below', 'days.below']);
+
+function findingText(finding: Finding, data: ReportDataV2, f: ReviewFormat) {
+  const { id, values } = finding;
+  if (id === 'weight.on_plan' && data.weight?.goal === 'maintain')
+    return f.t('report.takeaway.holds');
+  const params: Params = {};
+  for (const [name, v] of Object.entries(values))
+    if (typeof v === 'number') params[name] = f.num(Math.abs(v));
+    else if (typeof v === 'string') params[name] = v;
+  // The plural follows the days the text names: «15 of 23 days», «3 days in a row».
+  params.count = Number(
+    values.n ?? values.count ?? values.days ?? values.meals ?? 0,
+  );
+  if (typeof values.perWeek === 'number')
+    params.perWeek = f.signed(values.perWeek);
+  if (typeof values.from === 'string' && typeof values.to === 'string')
+    params.range = dateFormat(f.locale, {
+      day: 'numeric',
+      month: 'short',
+    }).formatRange(utc(values.from), utc(values.to));
+  return f.t(`report.finding.${id}` as Key, params);
+}
+
+/** An item's text: the finding and what must be said with it. */
+function itemText(finding: Finding, data: ReportDataV2, f: ReviewFormat) {
+  const { peak } = finding.values;
+  return [
+    findingText(finding, data, f),
+    typeof peak === 'string' && f.t('report.finding.peak', { peak }),
+    data.lowIntake &&
+      LOW_INTAKE_IDS.has(finding.id) &&
+      f.t('report.low_intake'),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const weekdayName = (weekday: number, locale: string) =>
+  // 2024-01-01 is a Monday.
+  capital(
+    dateFormat(locale, { weekday: 'long' }).format(
+      new Date(Date.UTC(2024, 0, weekday)),
+    ),
+  );
+
+export const reasonTitle = (r: WeightReason, f: ReviewFormat) =>
+  f.t(`report.reason.${r.id}.title`, {
+    day:
+      r.id === 'weekdays'
+        ? weekdayName(Number(r.values.weekday), f.locale)
+        : '',
+  });
+
+function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
+  const n = (name: string) => Number(values[name]);
+  switch (id) {
+    case 'undercount':
+      return f.t('report.reason.undercount.text', { kcal: f.num(n('kcal')) });
+    case 'gaps':
+      return f.t('report.reason.gaps.text', { share: n('share') });
+    case 'weekdays':
+      return f.t('report.reason.weekdays.text', { k: n('k'), n: n('n') });
+    case 'few_weighings':
+      return f.t('report.reason.few_weighings.text', { count: n('count') });
+    case 'water':
+      // Without a visible swing the reason is the short period itself.
+      return n('swingKg') > 0
+        ? f.t('report.reason.water.text', { swing: f.weight(n('swingKg')) })
+        : f.t('report.reason.water.short');
+    case 'stale_norm':
+      return [
+        f.t('report.reason.stale_norm.text', {
+          profile: f.weight(n('profileKg')),
+          last: f.weight(n('lastKg')),
+        }),
+        values.tdee !== undefined &&
+          f.t('report.reason.stale_norm.tdee', { kcal: f.num(n('tdee')) }),
+      ]
+        .filter(Boolean)
+        .join(' ');
+  }
+}
+
+function weightTakeaway(data: ReportDataV2, f: ReviewFormat) {
+  const { weightBlock, weight, findings } = data;
+  const params = { change: f.signed(weight?.change ?? 0) };
+  switch (weightBlock.verdict) {
+    case 'on_plan':
+      return weight?.goal === 'maintain'
+        ? f.t('report.takeaway.holds')
+        : f.t('report.takeaway.on_plan', params);
+    case 'faster':
+      return f.t('report.takeaway.faster', params);
+    case 'against':
+      return f.t(
+        (weight?.change ?? 0) > 0
+          ? 'report.takeaway.up'
+          : 'report.takeaway.down',
+        params,
+      );
+    default: {
+      if (!weight?.diary) return f.t('report.takeaway.slower', params);
+      const missed = findings.find((x) => x.id === 'gap.undercount');
+      return [
+        f.t('report.takeaway.diary', {
+          ...params,
+          expected: f.signed(weight.diary.expectedKg),
+        }),
+        missed && findingText(missed, data, f),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+  }
+}
+
+function takeawayText(data: ReportDataV2, f: ReviewFormat) {
+  if (data.takeaway === 'weight') return weightTakeaway(data, f);
+  const main = data.findings.find((x) => x.id === data.takeaway);
+  if (main) return findingText(main, data, f);
+  return f.t(
+    data.summary.daysWithMeals
+      ? 'report.takeaway.none'
+      : 'report.takeaway.empty',
+  );
+}
+
+/** The report's text without AI (ADR-0059 §4): the findings in words, no steps. Never stored. */
+export function templateReview(
+  data: ReportDataV2,
+  f: ReviewFormat,
+): ReviewTextV2 {
+  const { weightBlock: block } = data;
+  const item = (x: Finding) => ({
+    ref: { finding: x.id },
+    text: itemText(x, data, f),
+    step: null,
+  });
+  const helped = block.verdict === 'on_plan' ? block.helped.slice(0, 3) : [];
+  // Named in the weight block, not repeated below (AC-W.6).
+  const taken = new Set(helped.map((x) => x.id));
+  const of = (kind: Finding['kind']) =>
+    data.findings
+      .filter((x) => x.kind === kind && !taken.has(x.id))
+      .slice(0, 3)
+      .map(item);
+  return {
+    v: 2,
+    takeaway: takeawayText(data, f),
+    weight:
+      block.verdict === 'none'
+        ? null
+        : {
+            items:
+              'reasons' in block
+                ? block.reasons.map((r) => ({
+                    ref: { finding: r.id },
+                    text: reasonText(r, f),
+                    step: null,
+                    likelihood: r.likelihood,
+                  }))
+                : helped.map((x) => ({
+                    ...item(x),
+                    likelihood: 'high' as const,
+                  })),
+            step: null,
+          },
+    good: of('good'),
+    improve: of('improve'),
+    gaps: of('gap'),
+  };
+}

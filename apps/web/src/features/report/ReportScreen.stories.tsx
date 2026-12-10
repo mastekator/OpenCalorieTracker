@@ -4,11 +4,13 @@ import { fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import {
+  BY_WEIGHT,
   draftOf,
   EMPTY,
   lose,
   NO_NORM,
   OCTOBER,
+  REVIEW_V2,
   THIS_WEEK,
   WEEK,
   weightMonth,
@@ -17,6 +19,7 @@ import { AiReportCard, ReportBar } from './AiReportCard';
 import { Button } from '../../ui/Button/Button';
 import { ReportDraftView, ReportSavedView } from './ReportScreen';
 import { ShareBar } from './ShareBar';
+import { WeightWhyCard } from './WeightWhyCard';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 function InScreen({ children }: { children: ReactNode }) {
@@ -42,6 +45,7 @@ const meta = {
     to: '2026-11-08',
     today: '2026-11-16',
     data: WEEK,
+    units: 'metric',
     onPeriod: fn(),
     onOpenDay: fn(),
     onSetNorm: fn(),
@@ -102,11 +106,7 @@ export const EmptyDark: Story = { ...Empty, globals: dark };
 /** 1.2 with the AI card and the bottom panel. */
 export const WithAi: Story = {
   args: {
-    ai: (
-      <AiReportCard
-        state={{ kind: 'idle', useProfile: true, onUseProfile: fn() }}
-      />
-    ),
+    ai: <AiReportCard state={{ kind: 'idle' }} />,
     bar: (
       <ReportBar>
         <Button>Create report</Button>
@@ -166,6 +166,7 @@ const SAVED = {
 export const Saved: StoryObj<typeof ReportSavedView> = {
   render: (args) => <ReportSavedView {...args} />,
   args: {
+    units: 'metric',
     report: SAVED,
     weight: (
       <WeightPeriodCard
@@ -250,4 +251,44 @@ export const SavedPending: StoryObj<typeof ReportSavedView> = {
 export const SavedPendingDark: StoryObj<typeof ReportSavedView> = {
   ...SavedPending,
   globals: dark,
+};
+
+/** OCT-925: a v2 report with the AI's text. */
+export const SavedV2: StoryObj<typeof ReportSavedView> = {
+  ...Saved,
+  args: {
+    ...Saved.args,
+    report: { ...SAVED, data: BY_WEIGHT.slower, text: REVIEW_V2 },
+    card: {
+      kind: 'done',
+      text: null,
+      lowIntake: false,
+      by: 'Text: Ollama, llama3.1 · 1 Nov',
+      onRegenerate: fn(),
+    },
+    why: (
+      <WeightWhyCard
+        saved
+        data={BY_WEIGHT.slower}
+        text={REVIEW_V2}
+        units="metric"
+        onEnableWeight={fn()}
+        onOpenWeight={fn()}
+        onSetGoal={fn()}
+      />
+    ),
+    weight: undefined,
+  },
+};
+export const SavedV2Dark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  globals: dark,
+};
+export const SavedV2Russian: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  globals: { locale: 'ru' },
+};
+export const SavedV2Desktop: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  globals: desktop,
 };

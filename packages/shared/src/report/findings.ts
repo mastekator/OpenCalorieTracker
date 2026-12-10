@@ -36,7 +36,7 @@ export interface WeightReason {
 
 export type WeightBlock =
   | { verdict: 'on_plan'; helped: Finding[] }
-  | { verdict: 'slower' | 'steady' | 'against'; reasons: WeightReason[] }
+  | { verdict: 'slower' | 'against'; reasons: WeightReason[] }
   | { verdict: 'faster' }
   | { verdict: 'none'; why: 'off' | 'no_profile' | 'few' };
 
@@ -276,7 +276,9 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       score: n / data.days.length,
       details: 'calendar',
     });
-  if (w?.verdict === 'on_plan' && w.perWeek !== null)
+  // «Maintain» with a steady weight is a success too.
+  const onPlan = w?.verdict === 'on_plan' || w?.verdict === 'steady';
+  if (w && onPlan && w.perWeek !== null)
     add({
       id: 'weight.on_plan',
       kind: 'good',
@@ -293,7 +295,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
   if (!input.weight) weightBlock = { verdict: 'none', why: 'off' };
   else if (!w || w.few) weightBlock = { verdict: 'none', why: 'few' };
   else if (!w.verdict) weightBlock = { verdict: 'none', why: 'no_profile' };
-  else if (w.verdict === 'on_plan')
+  else if (w.verdict === 'on_plan' || w.verdict === 'steady')
     weightBlock = {
       verdict: 'on_plan',
       helped: findings.filter((f) => f.kind === 'good' && f.topic !== 'weight'),

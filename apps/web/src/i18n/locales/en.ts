@@ -3255,6 +3255,191 @@ export const en = {
     },
   },
   report: {
+    personal: {
+      male: 'Male',
+      female: 'Female',
+      age: { one: '{count}', other: '{count}' },
+    },
+    meta_gaps: '{n} without entries',
+    old: 'Old-style report: no key takeaway or review.',
+    hero: 'Key takeaway',
+    three: {
+      kcal: 'kcal a day of {n}',
+      kcal_bar: 'Kcal a day',
+      days: 'days on target',
+      protein: 'protein of {n}\u00a0g',
+      protein_bar: 'Protein',
+      of: '{k} of {n}',
+    },
+    low_intake:
+      'This is below the safe minimum, don’t cut calories further. Talk to a doctor before eating less.',
+    takeaway: {
+      none: 'Nothing stands out in this period.',
+      empty: 'There are no entries in this period.',
+      on_plan: 'Your weight is on plan: {change} by trend.',
+      holds: 'Your weight holds, as planned.',
+      diary: 'Weight: {change} by trend, {expected} expected from calories.',
+      slower: 'Weight: {change} by trend, slower than planned.',
+      faster: 'Your weight is changing faster than planned: {change} by trend.',
+      up: 'Your weight went up, against the plan: {change} by trend.',
+      down: 'Your weight went down, against the plan: {change} by trend.',
+    },
+    finding: {
+      peak: 'Most kcal come around {peak}.',
+      kcal: {
+        in: '{eaten}\u00a0kcal a day on average, the target is {norm}.',
+        below:
+          '{eaten}\u00a0kcal a day on average, {diff} below the target of {norm}.',
+        above:
+          '{eaten}\u00a0kcal a day on average, {diff} above the target of {norm}.',
+      },
+      days: {
+        below: {
+          one: 'Below the target on {k} of {n} day.',
+          other: 'Below the target on {k} of {n} days.',
+        },
+        above: {
+          one: 'Above the target on {k} of {n} day.',
+          other: 'Above the target on {k} of {n} days.',
+        },
+      },
+      macro: {
+        protein: 'Protein averaged {eaten} of {norm}\u00a0g.',
+        fat: 'Fat averaged {eaten} of {norm}\u00a0g.',
+        carbs: 'Carbs averaged {eaten} of {norm}\u00a0g.',
+      },
+      streak: {
+        in: {
+          one: '{count} day in a row on target: {range}.',
+          other: '{count} days in a row on target: {range}.',
+        },
+      },
+      meal: {
+        breakfast: {
+          share: 'Breakfast makes {share}% of the period’s calories.',
+        },
+        lunch: {
+          share: 'Lunch makes {share}% of the period’s calories.',
+        },
+        dinner: {
+          share: 'Dinner makes {share}% of the period’s calories.',
+        },
+        snack: {
+          share: 'Snacks make {share}% of the period’s calories.',
+        },
+        late: {
+          one: '{count} late meal (00:00–03:59): {kcal}\u00a0kcal.',
+          other: '{count} late meals (00:00–03:59): {kcal}\u00a0kcal.',
+        },
+      },
+      gap: {
+        empty: {
+          one: '{count} day without entries.',
+          other: '{count} days without entries.',
+        },
+        partial: {
+          one: '{count} day logged below half of the target.',
+          other: '{count} days logged below half of the target.',
+        },
+        undercount: 'About {kcal}\u00a0kcal a day are missing from the diary.',
+        meal: {
+          breakfast: {
+            one: 'Breakfast logged on {k} of {n} day.',
+            other: 'Breakfast logged on {k} of {n} days.',
+          },
+          lunch: {
+            one: 'Lunch logged on {k} of {n} day.',
+            other: 'Lunch logged on {k} of {n} days.',
+          },
+          dinner: {
+            one: 'Dinner logged on {k} of {n} day.',
+            other: 'Dinner logged on {k} of {n} days.',
+          },
+          snack: {
+            one: 'Snacks logged on {k} of {n} day.',
+            other: 'Snacks logged on {k} of {n} days.',
+          },
+        },
+      },
+      diary: {
+        logged: {
+          one: 'Entries on {k} of {n} day.',
+          other: 'Entries on {k} of {n} days.',
+        },
+      },
+      weight: {
+        on_plan: 'Your weight is on plan: {perWeek} a week.',
+      },
+    },
+    reason: {
+      undercount: {
+        title: 'Some food is not logged',
+        text: 'About {kcal}\u00a0kcal a day are missing from the diary.',
+      },
+      gaps: {
+        title: 'Gaps in the diary',
+        text: 'Empty and unfinished days make {share}% of the period.',
+      },
+      weekdays: {
+        title: '{day}: above target',
+        text: 'Above the target on {k} of {n}.',
+      },
+      few_weighings: {
+        title: 'Few weigh-ins',
+        text: {
+          one: '{count} weigh-in in the period, so the trend is rough.',
+          other: '{count} weigh-ins in the period, so the trend is rough.',
+        },
+      },
+      water: {
+        title: 'Water swings',
+        text: 'Your weight moved by {swing} between neighbouring weigh-ins. Salty food, workouts or the cycle can do that.',
+        short:
+          'The period is short: water and salt move the weight more than food does.',
+      },
+      stale_norm: {
+        title: 'The target is set for another weight',
+        text: 'The profile says {profile}, the scale says {last}.',
+        tdee: 'At the new weight you burn about {kcal}\u00a0kcal a day.',
+      },
+    },
+    why: {
+      helped: 'What helped',
+      holds: 'Your weight holds, as planned',
+      slower: 'Why the weight moved slower than planned',
+      stalled: 'Why the weight may have stalled',
+      against: 'Why the weight moved against the plan',
+      no_reasons: 'The diary shows no clear reason.',
+      from_kcal: 'From calories',
+      plan: 'Plan',
+      by_trend: 'By trend',
+      high: 'Likely',
+      medium: 'Possible',
+      low: 'Less likely',
+      own: 'AI observation',
+      step: 'Next step',
+      fast_lose: 'Weight is dropping faster than planned',
+      fast_gain: 'Weight is growing faster than planned',
+      fast_change: '{change} by trend.',
+      fast_lose_text:
+        'Fast loss often comes from muscle and water. Add 200–300\u00a0kcal a day or discuss the plan with a professional.',
+      fast_gain_text:
+        'Fast gain adds more fat than muscle. Discuss the plan with a professional.',
+      fast_percent: 'This is more than 1% of body weight a week.',
+      no_data:
+        'Without weigh-ins there is no way to tell why the weight moved or stalled',
+      off: 'Weight is turned off in report settings.',
+      off_saved: 'This report was made without weight.',
+      few: {
+        one: '{count} weigh-in this period. The trend needs at least 3, with 7 days between the first and the last.',
+        other:
+          '{count} weigh-ins this period. The trend needs at least 3, with 7 days between the first and the last.',
+      },
+      no_goal: 'Set a goal to compare your weight with the plan',
+      set_goal: 'Set a goal',
+      enable: 'Include weight in the report',
+      log: 'Log weight',
+    },
     title: 'Period report',
     mode: { label: 'Period', week: 'Week', month: 'Month', custom: 'Custom' },
     meta: {
@@ -3467,7 +3652,6 @@ export const en = {
       lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
       sent_data:
         'The provider gets your meals by day: dishes, grams and times. Also your weighings, height, age and sex — turn them off in Settings → Data in the report. No photos, notes, name or email.',
-      use_profile: 'Use my profile (age, sex, height, weight and goal)',
       generating: 'Writing the review…',
       hint: 'Usually under a minute. You can leave — the report will appear in My reports.',
       happened: 'What happened',
