@@ -223,4 +223,36 @@ describe('templateReview: items', () => {
     expect(of({ ...below, lowIntake: true })).toContain('safe minimum');
     expect(of(below)).not.toContain('safe minimum');
   });
+
+  const only = (x: ReportDataV2['findings'][number], f: ReviewFormat) =>
+    texts({ ...NO_NORM, findings: [x], takeaway: x.id }, f);
+
+  it('a macro on target reads as on target, off it as before', () => {
+    const fat = {
+      id: 'macro.fat',
+      kind: 'good',
+      topic: 'diet',
+      values: { eaten: 76, norm: 70, diff: 6 },
+      score: 0.09,
+      details: 'macros',
+    } as const;
+    expect(only(fat, en)[0]).toBe(
+      'Fat on target: 76\u00a0g, target 70\u00a0g.',
+    );
+    expect(only({ ...fat, kind: 'improve' }, en)[0]).toBe(
+      'Fat averaged 76 of 70\u00a0g.',
+    );
+  });
+
+  it('a date at the end of a phrase leaves one full stop', () => {
+    const streak = {
+      id: 'streak.in',
+      kind: 'good',
+      topic: 'diet',
+      values: { days: 6, from: '2026-10-18', to: '2026-10-23' },
+      score: 0.2,
+      details: 'calendar',
+    } as const;
+    expect(only(streak, format('ru'))[0]).toMatch(/[^.]\.$/);
+  });
 });

@@ -8,6 +8,7 @@ import type {
 import { ArrowRight, Check, Scale, Target, TriangleAlert } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
+import { capital } from './format';
 import { reasonTitle, templateReview, useReviewFormat } from './templateReview';
 import '../week/WeekCards.css';
 import './WeightWhyCard.css';
@@ -258,7 +259,7 @@ export function WeightWhyCard({
             .map((it, i) => (
               <li key={`own-${i}`} className="weight-why__reason">
                 <h3 className="weight-why__reason-title weight-why__reason-title--own">
-                  {t('report.why.own')}
+                  {capital(t('report.why.own'))}
                 </h3>
                 <LikelihoodMark value={it.likelihood} />
                 <p className="weight-why__text">{it.text}</p>

@@ -77,5 +77,10 @@
 
 /* The card is already tinted: the invite stands out on the surface. */
 .takeaway .norm-invite {
+  padding-block: var(--space-3);
   background: var(--color-surface);
+}
+
+.takeaway .norm-invite__icon {
+  display: none;
 }

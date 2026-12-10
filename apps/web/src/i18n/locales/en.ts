@@ -3272,7 +3272,7 @@ export const en = {
       of: '{k} of {n}',
     },
     low_intake:
-      'This is below the safe minimum, don’t cut calories further. Talk to a doctor before eating less.',
+      'Your average calories are below the safe minimum, don’t cut them further. Talk to a doctor before eating less.',
     takeaway: {
       none: 'Nothing stands out in this period.',
       empty: 'There are no entries in this period.',
@@ -3307,6 +3307,11 @@ export const en = {
         protein: 'Protein averaged {eaten} of {norm}\u00a0g.',
         fat: 'Fat averaged {eaten} of {norm}\u00a0g.',
         carbs: 'Carbs averaged {eaten} of {norm}\u00a0g.',
+      },
+      macro_in: {
+        protein: 'Protein on target: {eaten}\u00a0g, target {norm}\u00a0g.',
+        fat: 'Fat on target: {eaten}\u00a0g, target {norm}\u00a0g.',
+        carbs: 'Carbs on target: {eaten}\u00a0g, target {norm}\u00a0g.',
       },
       streak: {
         in: {

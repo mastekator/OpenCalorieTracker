@@ -55,7 +55,10 @@ function findingText(finding: Finding, data: ReportDataV2, f: ReviewFormat) {
       day: 'numeric',
       month: 'short',
     }).formatRange(utc(values.from), utc(values.to));
-  return f.t(`report.finding.${id}` as Key, params);
+  const key =
+    finding.kind === 'good' ? id.replace(/^macro\./, 'macro_in.') : id;
+  // A Russian month abbreviation ends with its own full stop.
+  return f.t(`report.finding.${key}` as Key, params).replace(/\.\.$/, '.');
 }
 
 /** An item's text: the finding and what must be said with it. */
