@@ -145,8 +145,10 @@ jobs:
       - *java
       - *install
       - *admin
-      # It boots in the background while the app builds. The flows match English texts.
-      - name: Boot an iPhone on the newest iOS
+      # The flows match English texts. iOS 26 offers to save the password in a dialog that Maestro cannot
+      # see; the setting file appears on the first boot and is read on the next one. The simulator is off
+      # during the builds: it starves the 3-core runner.
+      - name: Prepare an iPhone on the newest iOS
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains(".iOS-"))
@@ -156,7 +158,11 @@ jobs:
           mkdir -p "$prefs"
           defaults write "$prefs/.GlobalPreferences.plist" AppleLanguages -array en-US
           defaults write "$prefs/.GlobalPreferences.plist" AppleLocale en_US
-          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl shutdown "$udid"
+          plist="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
+          key=:restrictedBool:allowPasswordAutoFill:value
+          /usr/libexec/PlistBuddy -c "Add $key bool false" "$plist" || /usr/libexec/PlistBuddy -c "Set $key false" "$plist"
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - *build
       - run: pnpm --filter @oct/mobile sync ios
@@ -165,16 +171,6 @@ jobs:
           xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App -sdk iphonesimulator \
             -configuration Debug -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGN_IDENTITY=- -quiet build
-      # iOS 26 offers to save the password in a dialog that Maestro cannot see. The setting file
-      # appears on the first boot and is read on the next one.
-      - name: Turn off password autofill
-        run: |
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl shutdown "$UDID"
-          plist="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
-          key=:restrictedBool:allowPasswordAutoFill:value
-          /usr/libexec/PlistBuddy -c "Add $key bool false" "$plist" || /usr/libexec/PlistBuddy -c "Set $key false" "$plist"
-          xcrun simctl boot "$UDID"
       - run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
