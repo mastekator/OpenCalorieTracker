@@ -12,6 +12,7 @@ import { NB } from '../../weight/format';
 import { capital, dateFormat, utc } from '../format';
 import type { ReportMode } from '../period';
 import { metaLine, personalLine } from '../ReportHeader';
+import { seriesItems } from '../SeriesList';
 import { templateReview, type ReviewFormat } from '../templateReview';
 import { weightWhy, type WeightWhyItem } from '../weightWhy';
 
@@ -37,6 +38,8 @@ export type Block =
       days: { date: string; state: DayState }[];
       /** Without a norm there are two states: has entries or not. */
       norm: boolean;
+      /** Weekdays, runs and empty days, as under the screen's calendar. */
+      series: { state: DayState; text: string }[];
     }
   | {
       type: 'why';
@@ -117,11 +120,15 @@ function head(data: ReportData, f: ExportFormat): Block {
   };
 }
 
-function calendar(data: ReportData): Block {
+function calendar(
+  data: ReportData,
+  series: ReturnType<typeof seriesItems> = [],
+): Block {
   return {
     type: 'calendar',
     days: data.days.map((d) => ({ date: d.date, state: d.state })),
     norm: !!data.norm,
+    series: series.map(({ state, text }) => ({ state, text })),
   };
 }
 
@@ -343,7 +350,7 @@ function oldDoc(
 
 /**
  * Everything an export says, in the screen's order (ADR-0059 §6): the same templates and numbers.
- * `personal: false` leaves out the weight and the line about the user. Never a name, an email or a photo:
+ * `personal: false` leaves out the weight, the line about the user and the AI's texts. Never a name, an email or a photo:
  * the snapshot has none.
  */
 export function exportDoc(
@@ -352,45 +359,38 @@ export function exportDoc(
   { personal }: { personal: boolean },
   f: ExportFormat,
 ): Block[] {
-  const v2 = text && 'v' in text ? text : null;
   if (source.v === 1 || isOld(source, text))
     return oldDoc(source, text && 'happened' in text ? text : null, f);
   const { t } = f;
+  // The AI saw the weight and the profile: any of its texts may speak of them.
+  const v2 = personal && text && 'v' in text ? text : null;
   const data = personal ? source : impersonal(source);
-  const template = templateReview(data, f);
-  const review = v2 ?? template;
-  const known = new Set(data.findings.map((x) => x.id));
+  const review = v2 ?? templateReview(data, f);
   const list = (
     kind: 'good' | 'improve' | 'gap',
     items: ReviewTextV2['good'],
-  ): Block[] => {
-    // Points about the weight are findings the impersonal report no longer has.
-    const kept = items.filter(
-      ({ ref }) => personal || !('finding' in ref) || known.has(ref.finding),
-    );
-    return kept.length
+  ): Block[] =>
+    items.length
       ? [
           {
             type: 'list',
             kind,
             title: t(`report.share.${kind}`),
-            items: kept.map((x) => ({ text: x.text, step: x.step })),
+            items: items.map((x) => ({ text: x.text, step: x.step })),
           },
         ]
       : [];
-  };
   return [
     head(data, f),
     {
       type: 'takeaway',
       title: t('report.hero'),
-      // The AI's own may speak of the weight.
-      text: personal ? review.takeaway : template.takeaway,
+      text: review.takeaway,
       note: data.lowIntake ? t('report.low_intake') : null,
       stats: stats(data, f),
     },
-    calendar(data),
-    ...why(data, personal ? v2 : null, f),
+    calendar(data, seriesItems(data, f)),
+    ...why(data, v2, f),
     ...list('good', review.good),
     ...list('improve', review.improve),
     ...list('gap', review.gaps),
@@ -421,7 +421,8 @@ function blockText(block: Block, f: ExportFormat): string[] {
         ...block.stats.map((s) => `• ${s.value} ${s.label}`),
       ];
     case 'calendar': {
-      if (!block.norm) return [];
+      const series = block.series.map((s) => `• ${s.text}`);
+      if (!block.norm) return series;
       const count = (state: DayState) =>
         num(block.days.filter((d) => d.state === state).length);
       return [
@@ -431,6 +432,7 @@ function blockText(block: Block, f: ExportFormat): string[] {
           below: count('below'),
           none: count('none'),
         }),
+        ...series,
       ];
     }
     case 'why':

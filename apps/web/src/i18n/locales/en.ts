@@ -3698,7 +3698,7 @@ export const en = {
         title: 'Weight and personal details',
         on: 'Weight card and the reasons your weight moved',
         on_me: 'Weight card, weight reasons and the line “{me}”',
-        off: 'Export without weight and personal details. The takeaway uses the other findings.',
+        off: 'Export without weight and personal details. Conclusions come from your diary numbers, without AI advice.',
       },
       send: 'Send',
       download: 'Download',

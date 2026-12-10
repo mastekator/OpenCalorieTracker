@@ -3,6 +3,8 @@ import type { ReportData } from '@oct/shared';
 import { en } from '../../../i18n/locales/en';
 import { translate, type Key, type Params } from '../../../i18n/translate';
 import { BY_WEIGHT, draftOf, REVIEW_V2, WEEK } from '../fixtures';
+import { seriesItems } from '../SeriesList';
+import { templateReview } from '../templateReview';
 import {
   exportDoc,
   hasPersonal,
@@ -66,16 +68,52 @@ describe('exportDoc (ADR-0059 §6)', () => {
     expect(text).toContain('AI: kcal\n  → Next step: AI: walk');
   });
 
-  it('switched off: no weight, no personal line, the takeaway is the template one', () => {
+  it('switched off: no weight, no personal line, no word of the AI', () => {
     for (const review of [AI, null])
       for (const data of Object.values(BY_WEIGHT)) {
         const text = plain(data, review, false);
-        expect(text).not.toMatch(/\bkg\b|weigh|180|Male|AI: you/i);
+        expect(text).not.toMatch(/\bkg\b|weigh|180|Male|\bAI\b|Next step/i);
         expect(doc(data, review, false).map((b) => b.type)).not.toContain(
           'why',
         );
       }
-    expect(plain(slower, AI, false)).toContain('AI: kcal');
+  });
+
+  it('switched off: a finding the AI named only in its weight block is in the lists', () => {
+    const finding = slower.findings.find(
+      (x) => x.kind === 'improve' && x.topic !== 'weight',
+    )!;
+    const review = {
+      ...AI,
+      improve: [],
+      weight: {
+        items: [
+          {
+            ref: { finding: finding.id },
+            text: 'At 34 and 80 kg this matters',
+            step: null,
+            likelihood: 'high' as const,
+          },
+        ],
+        step: null,
+      },
+    };
+    expect(templateReview(slower, f).improve[0]!.ref).toEqual({
+      finding: finding.id,
+    });
+    const text = plain(slower, review, false);
+    expect(text).toContain(templateReview(slower, f).improve[0]!.text);
+    expect(text).not.toMatch(/At 34/);
+  });
+
+  it('has the series of the calendar, with and without the weight', () => {
+    const series = seriesItems(slower, f).map((x) => `• ${x.text}`);
+    expect(series.length).toBeGreaterThan(0);
+    for (const personal of [true, false])
+      expect(plain(slower, AI, personal)).toContain(
+        `\n${series.join('\n')}\n\n`,
+      );
+    expect(plain(slower, OLD_TEXT)).not.toContain(series[0]);
   });
 
   it('turned off in «Data in the report»: nothing to show and nothing to hide', () => {

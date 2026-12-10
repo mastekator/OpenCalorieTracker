@@ -79,6 +79,12 @@ describe('drawBlock', () => {
       stats: [0, 1, 2].map(() => ({ value: long, label: long, ratio: 1 })),
     },
     {
+      type: 'calendar',
+      days: [{ date: '2026-10-01', state: 'in' }],
+      norm: true,
+      series: [{ state: 'above', text: long }],
+    },
+    {
       type: 'why',
       title: long,
       bars: [{ label: long, value: '−1 kg', ratio: 1 }],

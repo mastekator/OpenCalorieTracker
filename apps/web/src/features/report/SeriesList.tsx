@@ -2,6 +2,7 @@ import type { ReportData } from '@oct/shared';
 import { useT } from '../../i18n';
 import { DayMark } from './PeriodCalendar';
 import { capital, dateFormat, utc } from './format';
+import type { ReviewFormat } from './templateReview';
 import './SeriesList.css';
 
 const MAX_STREAKS = 3;
@@ -30,10 +31,12 @@ type Props = Pick<ReportData, 'days' | 'streaks' | 'weekdays'>;
 
 /**
  * Series under the calendar (OCT-153 §2.3, AC-2.11): weekdays off the norm, runs of days in one
- * state and the days with no data, each with a day marker of its state.
+ * state and the days with no data. The screen and the export list the same ones.
  */
-export function SeriesList({ days, streaks, weekdays }: Props) {
-  const { t, locale } = useT();
+export function seriesItems(
+  { days, streaks, weekdays }: Props,
+  { t, locale }: Pick<ReviewFormat, 't' | 'locale'>,
+) {
   const weekday = dateFormat(locale, { weekday: 'long' });
   const dayMonth = dateFormat(locale, { day: 'numeric', month: 'short' });
   const range = (from: string, to: string) =>
@@ -54,7 +57,7 @@ export function SeriesList({ days, streaks, weekdays }: Props) {
   const weekdayName = (w: number) =>
     capital(weekday.format(utc(`2026-11-${15 + w}`)));
 
-  const items = [
+  return [
     ...weekdays.map((w) => ({
       key: `w${w.weekday}${w.state}`,
       state: w.state,
@@ -84,6 +87,12 @@ export function SeriesList({ days, streaks, weekdays }: Props) {
         ]
       : []),
   ];
+}
+
+/** The series, each with a day marker of its state. */
+export function SeriesList(props: Props) {
+  const { t, locale } = useT();
+  const items = seriesItems(props, { t, locale });
   if (!items.length) return null;
   return (
     <ul className="series" aria-label={t('report.series.label')}>

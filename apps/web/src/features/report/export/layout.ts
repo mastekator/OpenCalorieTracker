@@ -401,7 +401,7 @@ export function drawBlock(
         ctx.fillText(
           String(Number(d.date.slice(8))),
           x + cw / 2,
-          cy + ch * 0.36,
+          cy + ch * (state === 'has' ? 0.5 : 0.36),
         );
         if (state !== 'has') {
           ctx.strokeStyle = ctx.fillStyle;
@@ -433,6 +433,15 @@ export function drawBlock(
       }
       ctx.textBaseline = 'top';
       y += 12;
+      for (const s of block.series) {
+        y += 6;
+        cell(ctx, c, s.state, left, y, 16, 16, 4);
+        ctx.strokeStyle =
+          s.state === 'none' ? c['text-secondary'] : ink(c, s.state);
+        ctx.lineWidth = 1;
+        icon(ctx, s.state, left + 8, y + 8, 8);
+        text(s.text, left + 24, INNER - 24);
+      }
       break;
     }
 
