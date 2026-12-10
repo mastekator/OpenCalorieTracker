@@ -24,7 +24,8 @@ import {
 } from '../data/user';
 import { useT } from '../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
-import { forgetToken } from '../native/server';
+import { NATIVE } from '../native/flag';
+import { forgetToken, serverUrl } from '../native/server';
 import { BootState } from './BootState';
 import { isPublicPath, loginHref } from './next';
 
@@ -111,6 +112,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
+    // The app without a server address is signed out: sign-in opens the address screen (ADR-0048).
+    if (NATIVE && !serverUrl()) {
+      setUser(null);
+      setError(null);
+      return;
+    }
     try {
       if (localStorage.getItem(SIGNED_OUT_KEY)) {
         await endSession();

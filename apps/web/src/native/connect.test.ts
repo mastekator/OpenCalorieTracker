@@ -1,4 +1,4 @@
-import { API_VERSION } from '@oct/shared';
+import { API_VERSION, MIN_CLIENT_VERSION } from '@oct/shared';
 import { describe, expect, it } from 'vitest';
 import {
   challengeOf,
@@ -20,6 +20,12 @@ const config = {
 };
 
 describe('checkServer', () => {
+  it('accepts an app built from the same commit as the server', () => {
+    // __APP_VERSION__ is the server's package.json version, as in the build.
+    const self = { ...config, minClientVersion: MIN_CLIENT_VERSION };
+    expect(checkServer(self, __APP_VERSION__).kind).toBe('ok');
+  });
+
   it('accepts a matching server', () => {
     expect(checkServer(config, '0.8.0').kind).toBe('ok');
     expect(
