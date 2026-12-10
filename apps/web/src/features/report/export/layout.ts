@@ -1,6 +1,11 @@
 import type { DayState } from '@oct/shared';
 import { capital, columnOf, dateFormat, utc } from '../format';
-import { likelihoodOf, type Block, type ExportFormat } from './exportDoc';
+import {
+  likelihoodOf,
+  type Block,
+  type ExportFormat,
+  type Stat,
+} from './exportDoc';
 
 const COLORS = [
   'bg',
@@ -55,9 +60,19 @@ export function lightTokens(): Theme | null {
 /** Blocks are laid out at 360 px, the width of a phone, and drawn larger. */
 export const WIDTH = 360;
 export const PAD = 20;
-const INNER = WIDTH - PAD * 2;
 const CARD = 14;
 const LINE = 1.35;
+
+/** The first frame of a story series: the head and the takeaway, set large. */
+export interface Cover {
+  type: 'cover';
+  title: string;
+  personal: string | null;
+  text: string | null;
+  note: string | null;
+  stats: Stat[];
+  disclaimer: string | null;
+}
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -185,11 +200,12 @@ type Style = {
 /** The height of a block drawn at `top`, with its left edge at `left`, and its lines of text. */
 export function drawBlock(
   ctx: Ctx,
-  block: Block,
+  block: Block | Cover,
   { color: c, font: family }: Theme,
   f: ExportFormat,
   left = PAD,
   top = 0,
+  inner = WIDTH - PAD * 2,
 ): { height: number; fragments: Fragment[] } {
   const fragments: Fragment[] = [];
   let y = top;
@@ -303,35 +319,158 @@ export function drawBlock(
       ctx.restore();
     });
   const heading = (s: string) => {
-    text(s, left, INNER, { size: 14, weight: 700 });
+    text(s, left, inner, { size: 14, weight: 700 });
     y += 6;
   };
 
+  const calendarGrid = (
+    days: { date: string; state: DayState }[],
+    norm: boolean,
+  ) => {
+    const gap = 4;
+    const cw = (inner - gap * 6) / 7;
+    const ch = 36;
+    const weekday = dateFormat(f.locale, { weekday: 'short' });
+    ctx.textAlign = 'center';
+    font(9, 500);
+    for (let i = 0; i < 7; i++) {
+      const name = capital(weekday.format(utc(`2024-01-0${i + 1}`))); // a Monday
+      ctx.fillStyle = c['text-secondary'];
+      ctx.fillText(name, left + i * (cw + gap) + cw / 2, y);
+    }
+    y += 14;
+    const lead = columnOf(days[0]!.date);
+    ctx.textBaseline = 'middle';
+    days.forEach((d, i) => {
+      const state = norm || d.state === 'none' ? d.state : 'has';
+      const x = left + ((lead + i) % 7) * (cw + gap);
+      const cy = y + Math.floor((lead + i) / 7) * (ch + gap);
+      cell(ctx, c, state, x, cy, cw, ch, 6);
+      ctx.fillStyle = state === 'none' ? c['text-secondary'] : ink(c, state);
+      font(11, 600);
+      ctx.fillText(
+        String(Number(d.date.slice(8))),
+        x + cw / 2,
+        cy + ch * (state === 'has' ? 0.5 : 0.36),
+      );
+      if (state !== 'has') {
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = 1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        icon(ctx, state, x + cw / 2, cy + ch * 0.72, 8);
+      }
+    });
+    ctx.textAlign = 'left';
+    y += Math.ceil((lead + days.length) / 7) * (ch + gap) + 4;
+    // Legend: only the states the picture can show.
+    const legend: DayState[] = norm
+      ? ['in', 'below', 'above', 'none']
+      : ['has', 'none'];
+    let x = left;
+    for (const state of legend) {
+      const label = f.t(`report.legend.${state === 'has' ? 'plain' : state}`);
+      const w = 14 + widthOf(label, 9, 400);
+      if (x > left && x + w > left + inner) {
+        x = left;
+        y += 14;
+      }
+      ctx.textBaseline = 'middle';
+      cell(ctx, c, state, x, y, 10, 10, 2);
+      ctx.fillStyle = c['text-secondary'];
+      ctx.fillText(label, x + 14, y + 5);
+      x += w + 10;
+    }
+    ctx.textBaseline = 'top';
+    y += 12;
+  };
+  /** Up to three numbers side by side. */
+  const tiles = (stats: Stat[], x: number, w: number) => {
+    const start = y;
+    const tw = (w - 12) / 3;
+    const tile = (i: number) => {
+      const s = stats[i]!;
+      const tx = x + i * (tw + 6) + 8;
+      y = start + 8;
+      text(s.value, tx, tw - 16, { size: 14, weight: 700 });
+      text(s.label, tx, tw - 16, { size: 9.5, color: 'text-secondary' });
+      y += 6;
+      return y;
+    };
+    const was = dry;
+    dry = true;
+    const bottom = Math.max(...stats.map((_, i) => tile(i)));
+    dry = was;
+    stats.forEach((s, i) => {
+      const bx = x + i * (tw + 6);
+      paint(() => {
+        ctx.fillStyle = c.surface;
+        roundRect(ctx, bx, start, tw, bottom + 12 - start, 8);
+        ctx.fill();
+      });
+      tile(i);
+      y = bottom;
+      bar(bx + 8, tw - 16, s.ratio, i === 2 ? 'protein' : 'accent');
+    });
+    y = bottom + 12;
+  };
+
   switch (block.type) {
+    case 'cover':
+      text(f.t('report.title').toLocaleUpperCase(f.locale), left, inner, {
+        size: 10,
+        weight: 600,
+        color: 'accent',
+      });
+      y += 2;
+      text(block.title, left, inner, { size: 17, weight: 700 });
+      if (block.personal)
+        text(block.personal, left, inner, { color: 'text-secondary' });
+      if (block.text) {
+        y += 14;
+        text(block.text, left, inner, { size: 24, weight: 700 });
+      }
+      if (block.note) {
+        y += 8;
+        text(block.note, left, inner);
+      }
+      if (block.stats.length) {
+        y += 14;
+        tiles(block.stats, left, inner);
+      }
+      if (block.disclaimer) {
+        y += 12;
+        text(block.disclaimer, left, inner, {
+          size: 9.5,
+          color: 'text-secondary',
+        });
+      }
+      break;
+
     case 'head': {
       const name = f.t('common.appName');
       const kicker = f.t('report.title');
       const start = y;
-      text(name, left, INNER / 2, { size: 10, weight: 700, color: 'accent' });
+      text(name, left, inner / 2, { size: 10, weight: 700, color: 'accent' });
       const under = y;
       y = start;
-      text(kicker, left + INNER / 2, INNER / 2, {
+      text(kicker, left + inner / 2, inner / 2, {
         size: 10,
         color: 'text-secondary',
         align: 'right',
       });
       y = Math.max(y, under) + 8;
-      text(block.title, left, INNER, { size: 20, weight: 700 });
-      text(block.meta, left, INNER, { color: 'text-secondary' });
+      text(block.title, left, inner, { size: 20, weight: 700 });
+      text(block.meta, left, inner, { color: 'text-secondary' });
       if (block.personal)
-        text(block.personal, left, INNER, { color: 'text-secondary' });
+        text(block.personal, left, inner, { color: 'text-secondary' });
       break;
     }
 
     case 'takeaway':
-      card('accent-soft', left, INNER, () => {
+      card('accent-soft', left, inner, () => {
         const x = left + CARD;
-        const w = INNER - CARD * 2;
+        const w = inner - CARD * 2;
         y += CARD;
         text(block.title, x, w, { size: 11, weight: 700, color: 'accent' });
         y += 4;
@@ -342,33 +481,7 @@ export function drawBlock(
         }
         if (block.stats.length) {
           y += 10;
-          const start = y;
-          const tw = (w - 12) / 3;
-          const tile = (i: number) => {
-            const s = block.stats[i]!;
-            const tx = x + i * (tw + 6) + 8;
-            y = start + 8;
-            text(s.value, tx, tw - 16, { size: 14, weight: 700 });
-            text(s.label, tx, tw - 16, { size: 9.5, color: 'text-secondary' });
-            y += 6;
-            return y;
-          };
-          const was = dry;
-          dry = true;
-          const bottom = Math.max(...block.stats.map((_, i) => tile(i)));
-          dry = was;
-          block.stats.forEach((s, i) => {
-            const bx = x + i * (tw + 6);
-            paint(() => {
-              ctx.fillStyle = c.surface;
-              roundRect(ctx, bx, start, tw, bottom + 12 - start, 8);
-              ctx.fill();
-            });
-            tile(i);
-            y = bottom;
-            bar(bx + 8, tw - 16, s.ratio, i === 2 ? 'protein' : 'accent');
-          });
-          y = bottom + 12;
+          tiles(block.stats, x, w);
         }
         y += CARD;
       });
@@ -376,63 +489,13 @@ export function drawBlock(
 
     case 'calendar': {
       const { days, norm } = block;
-      if (!days.length) break;
-      const gap = 4;
-      const cw = (INNER - gap * 6) / 7;
-      const ch = 36;
-      const weekday = dateFormat(f.locale, { weekday: 'short' });
-      ctx.textAlign = 'center';
-      font(9, 500);
-      for (let i = 0; i < 7; i++) {
-        const name = capital(weekday.format(utc(`2024-01-0${i + 1}`))); // a Monday
-        ctx.fillStyle = c['text-secondary'];
-        ctx.fillText(name, left + i * (cw + gap) + cw / 2, y);
+      if (block.head) {
+        text(block.head.title, left, inner, { size: 14, weight: 700 });
+        if (block.head.meta)
+          text(block.head.meta, left, inner, { color: 'text-secondary' });
+        y += 8;
       }
-      y += 14;
-      const lead = columnOf(days[0]!.date);
-      ctx.textBaseline = 'middle';
-      days.forEach((d, i) => {
-        const state = norm || d.state === 'none' ? d.state : 'has';
-        const x = left + ((lead + i) % 7) * (cw + gap);
-        const cy = y + Math.floor((lead + i) / 7) * (ch + gap);
-        cell(ctx, c, state, x, cy, cw, ch, 6);
-        ctx.fillStyle = state === 'none' ? c['text-secondary'] : ink(c, state);
-        font(11, 600);
-        ctx.fillText(
-          String(Number(d.date.slice(8))),
-          x + cw / 2,
-          cy + ch * (state === 'has' ? 0.5 : 0.36),
-        );
-        if (state !== 'has') {
-          ctx.strokeStyle = ctx.fillStyle;
-          ctx.lineWidth = 1;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          icon(ctx, state, x + cw / 2, cy + ch * 0.72, 8);
-        }
-      });
-      ctx.textAlign = 'left';
-      y += Math.ceil((lead + days.length) / 7) * (ch + gap) + 4;
-      // Legend: only the states the picture can show.
-      const legend: DayState[] = norm
-        ? ['in', 'below', 'above', 'none']
-        : ['has', 'none'];
-      let x = left;
-      for (const state of legend) {
-        const label = f.t(`report.legend.${state === 'has' ? 'plain' : state}`);
-        const w = 14 + widthOf(label, 9, 400);
-        if (x > left && x + w > left + INNER) {
-          x = left;
-          y += 14;
-        }
-        ctx.textBaseline = 'middle';
-        cell(ctx, c, state, x, y, 10, 10, 2);
-        ctx.fillStyle = c['text-secondary'];
-        ctx.fillText(label, x + 14, y + 5);
-        x += w + 10;
-      }
-      ctx.textBaseline = 'top';
-      y += 12;
+      if (days.length) calendarGrid(days, norm);
       for (const s of block.series) {
         y += 6;
         cell(ctx, c, s.state, left, y, 16, 16, 4);
@@ -440,15 +503,15 @@ export function drawBlock(
           s.state === 'none' ? c['text-secondary'] : ink(c, s.state);
         ctx.lineWidth = 1;
         icon(ctx, s.state, left + 8, y + 8, 8);
-        text(s.text, left + 24, INNER - 24);
+        text(s.text, left + 24, inner - 24);
       }
       break;
     }
 
     case 'why':
-      card('surface', left, INNER, () => {
+      card('surface', left, inner, () => {
         const x = left + CARD;
-        const w = INNER - CARD * 2;
+        const w = inner - CARD * 2;
         y += CARD;
         text(block.title, x, w, { size: 14, weight: 700 });
         if (block.bars.length) {
@@ -514,9 +577,9 @@ export function drawBlock(
     case 'list': {
       heading(block.title);
       const { kind } = block;
-      card('surface', left, INNER, () => {
+      card('surface', left, inner, () => {
         const x = left + CARD;
-        const w = INNER - CARD * 2;
+        const w = inner - CARD * 2;
         y += 12;
         block.items.forEach((it, i) => {
           if (i) {
@@ -539,9 +602,9 @@ export function drawBlock(
 
     case 'table':
       heading(block.title);
-      card('surface', left, INNER, () => {
+      card('surface', left, inner, () => {
         const x = left + CARD;
-        const w = INNER - CARD * 2;
+        const w = inner - CARD * 2;
         y += 2;
         block.rows.forEach(([label, value], i) => {
           if (i) line(x, w);
@@ -565,7 +628,7 @@ export function drawBlock(
       break;
 
     case 'note':
-      text(block.text, left, INNER, { size: 10, color: 'text-secondary' });
+      text(block.text, left, inner, { size: 10, color: 'text-secondary' });
   }
   return { height: y - top, fragments };
 }

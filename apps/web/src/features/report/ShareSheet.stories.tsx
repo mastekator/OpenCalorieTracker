@@ -5,6 +5,7 @@ import { addDays, type ReportDataV2, type ReviewTextV2 } from '@oct/shared';
 import { useReviewFormat } from './templateReview';
 import { exportDoc } from './export/exportDoc';
 import { renderImage } from './export/image';
+import { renderStories } from './export/stories';
 import { BY_WEIGHT, draftOf, LONG_DISH, NO_NORM, REVIEW_V2 } from './fixtures';
 import { PERSONAL_KEY, ShareSheet, WAY_KEY } from './ShareSheet';
 
@@ -65,6 +66,39 @@ export const TextWithoutWeight: Story = {
     localStorage.setItem(PERSONAL_KEY, '0');
   },
 };
+const series = () => localStorage.setItem(WAY_KEY, 'stories');
+/** «Story series» while the frames are drawn. */
+export const Preparing: Story = {
+  beforeEach: series,
+  args: {
+    renderFrames: async (_blocks, _format, onProgress) => {
+      onProgress(4, 9);
+      return new Promise(() => {});
+    },
+  },
+};
+export const PreparingDark: Story = { ...Preparing, globals: dark };
+export const PreparingRussian: Story = {
+  ...Preparing,
+  globals: { locale: 'ru' },
+};
+/** The browser cannot send several files. */
+export const DownloadAll: Story = {
+  beforeEach: () => {
+    series();
+    const own = Object.getOwnPropertyDescriptor(navigator, 'canShare');
+    Object.defineProperty(navigator, 'canShare', {
+      value: () => false,
+      configurable: true,
+    });
+    return () => {
+      if (own) Object.defineProperty(navigator, 'canShare', own);
+      else Reflect.deleteProperty(navigator, 'canShare');
+    };
+  },
+};
+export const DownloadAllDark: Story = { ...DownloadAll, globals: dark };
+export const SeriesDesktop: Story = { beforeEach: series, globals: desktop };
 /** Neither the weight nor the profile in the report: no switch. */
 export const NothingPersonal: Story = { args: { data: BY_WEIGHT.off } };
 /** The smallest phone: nothing scrolls sideways. */
@@ -94,34 +128,47 @@ function Picture({
   data = BY_WEIGHT.slower as ReportDataV2,
   review = REVIEW as ReviewTextV2 | null,
   personal = true,
+  frames = false,
 }) {
   const f = useReviewFormat('metric');
-  const [url, setUrl] = useState<string>();
+  const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => {
-    let live = true;
+    const abort = new AbortController();
     const format = {
       ...f,
       units: 'metric' as const,
       title: 'October 2026',
       mode: 'month' as const,
     };
-    void renderImage(
-      exportDoc(data, review, { personal }, format),
-      format,
-    ).then((blob) => live && setUrl(URL.createObjectURL(blob)));
-    return () => {
-      live = false;
-    };
+    const doc = exportDoc(data, review, { personal }, format);
+    const draw = async () =>
+      frames
+        ? renderStories(doc, format, () => {}, abort.signal)
+        : [await renderImage(doc, format)];
+    draw().then(
+      (blobs) =>
+        !abort.signal.aborted &&
+        setUrls(blobs.map((blob) => URL.createObjectURL(blob))),
+      (err) => {
+        if (!abort.signal.aborted) throw err;
+      },
+    );
+    return () => abort.abort();
     // `f` is new on every render.
-  }, [data, review, personal, f.locale, f.t]);
-  return url ? (
-    <img
-      src={url}
-      alt=""
-      width={360}
-      style={{ outline: '1px solid gray', display: 'block' }}
-    />
-  ) : null;
+  }, [data, review, personal, frames, f.locale, f.t]);
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+      {urls.map((url) => (
+        <img
+          key={url}
+          src={url}
+          alt=""
+          width={360}
+          style={{ outline: '1px solid gray', display: 'block' }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** 5: the long image at 1/3; light in the dark theme too. */
@@ -153,24 +200,37 @@ const LONG_REVIEW: ReviewTextV2 = {
   improve: [item(LONG_DISH, LONG_DISH), item(LONG_DISH, LONG_DISH)],
   gaps: [item(LONG_DISH)],
 };
+const EXTREME: ReportDataV2 = {
+  ...LONG,
+  to: addDays(from, 91),
+  dishes: {
+    ...LONG.dishes,
+    frequent: Array.from({ length: 10 }, () => ({
+      ...LONG.dishes.frequent[0]!,
+      name: LONG_DISH,
+    })),
+  },
+  weight: BY_WEIGHT.slower.weight,
+  weightBlock: BY_WEIGHT.slower.weightBlock,
+};
 /** 92 days and the longest names. */
 export const ImageExtreme: StoryObj = {
-  render: () => (
-    <Picture
-      data={{
-        ...LONG,
-        to: addDays(from, 91),
-        dishes: {
-          ...LONG.dishes,
-          frequent: Array.from({ length: 10 }, () => ({
-            ...LONG.dishes.frequent[0]!,
-            name: LONG_DISH,
-          })),
-        },
-        weight: BY_WEIGHT.slower.weight,
-        weightBlock: BY_WEIGHT.slower.weightBlock,
-      }}
-      review={LONG_REVIEW}
-    />
-  ),
+  render: () => <Picture data={EXTREME} review={LONG_REVIEW} />,
+};
+
+/** 6: the story series at 1/3; light in the dark theme too. */
+export const Frames: StoryObj = { render: () => <Picture frames /> };
+export const FramesDark: StoryObj = { ...Frames, globals: dark };
+export const FramesRussian: StoryObj = { ...Frames, globals: { locale: 'ru' } };
+export const FramesNoAi: StoryObj = {
+  render: () => <Picture frames review={null} />,
+};
+export const FramesWithoutWeight: StoryObj = {
+  render: () => <Picture frames personal={false} />,
+};
+export const FramesNoNorm: StoryObj = {
+  render: () => <Picture frames review={null} data={NO_NORM} />,
+};
+export const FramesExtreme: StoryObj = {
+  render: () => <Picture frames data={EXTREME} review={LONG_REVIEW} />,
 };

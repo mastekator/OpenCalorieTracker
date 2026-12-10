@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { en } from '../../../i18n/locales/en';
 import { translate, type Key, type Params } from '../../../i18n/translate';
 import {
@@ -18,6 +18,7 @@ import {
   imageSize,
   MAX_HEIGHT,
 } from './image';
+import { BODY, drawBody, drawFrame, storyFrames } from './stories';
 import { drawBlock, PAD, WIDTH, wrap, type Theme } from './layout';
 
 /** Every character is 0.6 of the font size wide. */
@@ -171,6 +172,64 @@ describe('the long image', () => {
   it('of 92 days is not higher than the limit', () => {
     const height = drawImage(fakeContext(), blocks, theme, f);
     expect(imageSize(height).height).toBeLessThanOrEqual(MAX_HEIGHT);
+  });
+
+  it('the series of the same report: nothing cut, «k / n» and the period on every frame', () => {
+    const ctx = fakeContext();
+    const frames = storyFrames(
+      ctx,
+      exportDoc(data, text, { personal: true }, f),
+      theme,
+      f,
+    );
+    const said = vi.fn<(text: string, x: number, y: number) => void>();
+    Object.defineProperty(ctx, 'fillText', { value: said });
+    const shown: string[] = [];
+    frames.forEach((frame, i) => {
+      const { bottom, fragments } = drawBody(ctx, frame, theme, f);
+      expect(bottom).toBeLessThanOrEqual(50 + BODY);
+      expect(frame.zoom).toBeGreaterThan(0.6);
+      for (const x of fragments) {
+        expect(x.x).toBeGreaterThanOrEqual(PAD - 0.001);
+        expect(x.x + x.width).toBeLessThanOrEqual(WIDTH - PAD + 0.001);
+      }
+      shown.push(...fragments.map((x) => x.text));
+      said.mockClear();
+      drawFrame(ctx, frame, i + 1, frames.length, theme, f);
+      const texts = said.mock.calls.map(([s]) => s);
+      expect(texts).toContain(`${i + 1} / ${frames.length}`);
+      expect(texts).toContain('October 2026');
+    });
+    const squash = (s: string) => s.replaceAll(/\s/g, '');
+    const all = squash(shown.join(''));
+    // 10 dishes, 9 texts and 9 steps.
+    expect(all.split(squash(LONG_DISH)).length - 1).toBeGreaterThanOrEqual(28);
+    expect(all).toContain('82moredays');
+    expect(all).toContain(squash(f.t('report.disclaimer')));
+  });
+
+  it('an empty section makes no frame', () => {
+    const sections = (doc: Block[]) =>
+      storyFrames(fakeContext(), doc, theme, f).map((x) =>
+        x.blocks.map((b) => (b.type === 'table' ? b.id : b.type)),
+      );
+    const doc: Block[] = [
+      { type: 'head', title: 'October', meta: '31 days', personal: null },
+      { type: 'calendar', days: [], norm: true, series: [] },
+      {
+        type: 'table',
+        id: 'dishes',
+        title: 'D',
+        rows: [['a', 'b']],
+        note: null,
+      },
+    ];
+    expect(sections(doc)).toEqual([['cover'], ['calendar'], ['dishes']]);
+    const personal = sections(exportDoc(month, null, { personal: true }, f));
+    const without = sections(exportDoc(month, null, { personal: false }, f));
+    expect(personal.flat()).toContain('why');
+    expect(without.flat()).not.toContain('why');
+    expect(without.flat()).not.toContain('weight');
   });
 
   it('is 1080 px wide and only a longer one is scaled down', () => {

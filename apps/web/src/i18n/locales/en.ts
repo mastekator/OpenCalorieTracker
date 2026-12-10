@@ -3689,6 +3689,10 @@ export const en = {
           title: 'One long image',
           sub: 'The whole report as one file, opens in any messenger',
         },
+        stories: {
+          title: 'Story series',
+          sub: '9:16 frames, one section each',
+        },
         text: {
           title: 'As text',
           sub: 'For chat: takeaway, review, numbers',
@@ -3702,6 +3706,10 @@ export const en = {
       },
       send: 'Send',
       download: 'Download',
+      download_all: 'Download all frames',
+      no_multi: 'This browser can’t send several files at once',
+      preparing: 'Preparing frames: {k} of {n}',
+      cont: '{title} · cont.',
       copy: 'Copy text',
       copied: 'Copied',
       failed: 'Couldn’t make the image. Share the report as text.',

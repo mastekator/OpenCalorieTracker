@@ -63,10 +63,13 @@ export async function renderImage(blocks: Block[], f: ExportFormat) {
   ctx.fillStyle = theme.color.bg;
   ctx.fillRect(0, 0, width / scale, height / scale);
   drawImage(ctx, shown, theme, f);
-  return new Promise<Blob>((resolve, reject) =>
+  return toPng(canvas);
+}
+
+export const toPng = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('toBlob'))),
       'image/png',
     ),
   );
-}
