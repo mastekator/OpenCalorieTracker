@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Meta, StoryContext, StoryObj } from '@storybook/react-vite';
 import type { AccountSettings, MeResponse } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -7,15 +7,22 @@ import { ReportSettingsScreen } from './ReportSettingsScreen';
 
 const user = { id: 38, role: 'user', locale: 'en' } as MeResponse;
 
-const seed = (settings: Partial<AccountSettings>) => async () => {
-  const db = await openUserDb(user.id);
-  await db.put(
-    'kv',
-    { units: 'metric', ...settings } as AccountSettings,
-    'settings',
-  );
-  db.close();
-};
+// The app takes the language from the settings, so they carry the toolbar's.
+const seed =
+  (settings: Partial<AccountSettings>) =>
+  async ({ globals }: Pick<StoryContext, 'globals'>) => {
+    const db = await openUserDb(user.id);
+    await db.put(
+      'kv',
+      {
+        units: 'metric',
+        locale: globals.locale,
+        ...settings,
+      } as AccountSettings,
+      'settings',
+    );
+    db.close();
+  };
 
 /** OCT-925 §8: what of the user goes into a report. */
 const meta = {
