@@ -70,7 +70,11 @@ describe('RetroList (OCT-954)', () => {
       step: null,
       likelihood: 'low' as const,
     }));
-    await show(BY_WEIGHT.off, {
+    const data: ReportDataV2 = {
+      ...BY_WEIGHT.off,
+      weightBlock: { verdict: 'slower', reasons: [] },
+    };
+    await show(data, {
       ...REVIEW_RETRO,
       improve: [],
       weight: { items: named, step: null },

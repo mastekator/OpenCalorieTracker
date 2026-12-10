@@ -14,7 +14,11 @@ import { capital, dateFormat, utc } from '../format';
 import type { ReportMode } from '../period';
 import { metaLine, personalLine } from '../ReportHeader';
 import { seriesItems } from '../SeriesList';
-import { templateReview, type ReviewFormat } from '../templateReview';
+import {
+  reviewLists,
+  templateReview,
+  type ReviewFormat,
+} from '../templateReview';
 import { weightWhy, type WeightWhyItem } from '../weightWhy';
 
 export interface Stat {
@@ -369,17 +373,18 @@ export function exportDoc(
   // The AI saw the weight and the profile: any of its texts may speak of them.
   const v2 = personal && text && 'v' in text ? text : null;
   const data = personal ? source : impersonal(source);
-  const review = v2 ?? templateReview(data, f);
+  const { good, improve, gaps, even } = reviewLists(data, v2, f);
   const list = (
     kind: 'good' | 'improve' | 'gap',
-    items: ReviewTextV2['good'],
+    items: Pick<ReviewTextV2['good'][number], 'text' | 'step'>[],
+    title = t(`report.share.${kind}`),
   ): Block[] =>
     items.length
       ? [
           {
             type: 'list',
             kind,
-            title: t(`report.share.${kind}`),
+            title,
             items: items.map((x) => ({ text: x.text, step: x.step })),
           },
         ]
@@ -389,15 +394,22 @@ export function exportDoc(
     {
       type: 'takeaway',
       title: t('report.hero'),
-      text: review.takeaway,
+      text: (v2 ?? templateReview(data, f)).takeaway,
       note: data.lowIntake ? t('report.low_intake') : null,
       stats: stats(data, f),
     },
     calendar(data, seriesItems(data, f)),
     ...why(data, v2, f),
-    ...list('good', review.good),
-    ...list('improve', review.improve),
-    ...list('gap', review.gaps),
+    ...list('good', good),
+    ...(even
+      ? // With the check of «good», as on the screen.
+        list(
+          'good',
+          [{ text: t('report.even'), step: null }],
+          t('report.share.improve'),
+        )
+      : list('improve', improve)),
+    ...list('gap', gaps),
     ...tables(data, f),
     { type: 'note', text: t('report.disclaimer') },
   ];

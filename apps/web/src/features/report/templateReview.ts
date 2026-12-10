@@ -1,5 +1,7 @@
 import {
-  namedFindings,
+  HELPED_MAX,
+  REPORT_MIN_DAYS,
+  toldByWeight,
   type Finding,
   type ReportDataV2,
   type ReviewTextV2,
@@ -181,18 +183,12 @@ export function templateReview(
     text: itemText(x, data, f),
     step: null,
   });
-  const helped = block.verdict === 'on_plan' ? block.helped.slice(0, 3) : [];
-  // Named in the weight block, not repeated below (AC-W.6).
-  const taken = namedFindings([
-    ...helped.map((x) => x.id),
-    ...('reasons' in block ? block.reasons.map((r) => r.id) : []),
-    ...(ai?.weight?.items ?? []).map(({ ref }) =>
-      'finding' in ref ? ref.finding : '',
-    ),
-  ]);
+  const helped =
+    block.verdict === 'on_plan' ? block.helped.slice(0, HELPED_MAX) : [];
+  const told = toldByWeight(block, ai?.weight?.items);
   const of = (kind: Finding['kind']) =>
     data.findings
-      .filter((x) => x.kind === kind && !taken.has(x.id))
+      .filter((x) => x.kind === kind && !told.has(x.id))
       .slice(0, 3)
       .map(item);
   return {
@@ -219,5 +215,28 @@ export function templateReview(
     good: of('good'),
     improve: of('improve'),
     gaps: of('gap'),
+  };
+}
+
+/** The lists under the weight block, the same on the screen and in an export (AC-4.2). */
+export function reviewLists(
+  data: ReportDataV2,
+  ai: ReviewTextV2 | null,
+  f: ReviewFormat,
+) {
+  const template = templateReview(data, f, ai);
+  // The AI may skip every «improve» finding: the templates name them, or the period would look even.
+  const improve = ai?.improve.length ? ai.improve : template.improve;
+  return {
+    good: ai?.good ?? template.good,
+    improve,
+    gaps: ai?.gaps ?? template.gaps,
+    /** Nothing to improve: «improve» says the period was even. */
+    even:
+      !improve.length &&
+      !!data.norm &&
+      !data.lowIntake &&
+      data.summary.daysWithMeals >= REPORT_MIN_DAYS &&
+      !data.findings.some((x) => x.kind === 'improve'),
   };
 }
