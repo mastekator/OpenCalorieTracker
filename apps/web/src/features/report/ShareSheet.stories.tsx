@@ -5,6 +5,7 @@ import { addDays, type ReportDataV2, type ReviewTextV2 } from '@oct/shared';
 import { useReviewFormat } from './templateReview';
 import { exportDoc } from './export/exportDoc';
 import { renderImage } from './export/image';
+import { renderPdf } from './export/pdfPages';
 import { renderStories } from './export/stories';
 import { BY_WEIGHT, draftOf, LONG_DISH, NO_NORM, REVIEW_V2 } from './fixtures';
 import { PERSONAL_KEY, ShareSheet, WAY_KEY } from './ShareSheet';
@@ -82,6 +83,17 @@ export const PreparingRussian: Story = {
   ...Preparing,
   globals: { locale: 'ru' },
 };
+/** «PDF» while the pages are drawn. */
+export const PreparingPdf: Story = {
+  beforeEach: () => localStorage.setItem(WAY_KEY, 'pdf'),
+  args: {
+    renderPages: async (_blocks, _format, onProgress) => {
+      onProgress(2, 4);
+      return new Promise(() => {});
+    },
+  },
+};
+export const PreparingPdfDark: Story = { ...PreparingPdf, globals: dark };
 /** The browser cannot send several files. */
 export const DownloadAll: Story = {
   beforeEach: () => {
@@ -129,6 +141,7 @@ function Picture({
   review = REVIEW as ReviewTextV2 | null,
   personal = true,
   frames = false,
+  pdf = false,
 }) {
   const f = useReviewFormat('metric');
   const [urls, setUrls] = useState<string[]>([]);
@@ -142,9 +155,11 @@ function Picture({
     };
     const doc = exportDoc(data, review, { personal }, format);
     const draw = async () =>
-      frames
-        ? renderStories(doc, format, () => {}, abort.signal)
-        : [await renderImage(doc, format)];
+      pdf
+        ? [await renderPdf(doc, format, () => {}, abort.signal)]
+        : frames
+          ? renderStories(doc, format, () => {}, abort.signal)
+          : [await renderImage(doc, format)];
     draw().then(
       (blobs) =>
         !abort.signal.aborted &&
@@ -155,7 +170,16 @@ function Picture({
     );
     return () => abort.abort();
     // `f` is new on every render.
-  }, [data, review, personal, frames, f.locale, f.t]);
+  }, [data, review, personal, frames, pdf, f.locale, f.t]);
+  if (pdf)
+    return urls.map((url) => (
+      <iframe
+        key={url}
+        src={url}
+        title="PDF"
+        style={{ width: '100%', height: '90vh', border: 0 }}
+      />
+    ));
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
       {urls.map((url) => (
@@ -233,4 +257,17 @@ export const FramesNoNorm: StoryObj = {
 };
 export const FramesExtreme: StoryObj = {
   render: () => <Picture frames data={EXTREME} review={LONG_REVIEW} />,
+};
+
+/** 7: the PDF in the browser's own viewer. */
+export const Pdf: StoryObj = { render: () => <Picture pdf /> };
+export const PdfRussian: StoryObj = { ...Pdf, globals: { locale: 'ru' } };
+export const PdfNoAi: StoryObj = {
+  render: () => <Picture pdf review={null} />,
+};
+export const PdfWithoutWeight: StoryObj = {
+  render: () => <Picture pdf personal={false} />,
+};
+export const PdfExtreme: StoryObj = {
+  render: () => <Picture pdf data={EXTREME} review={LONG_REVIEW} />,
 };

@@ -6,6 +6,7 @@ import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { BY_WEIGHT } from './fixtures';
+import type { renderPdf } from './export/pdfPages';
 import type { renderStories } from './export/stories';
 import { ShareButton, WAY_KEY } from './ShareSheet';
 
@@ -17,6 +18,9 @@ const renderFrames = vi.fn<typeof renderStories>(
     onProgress(1, 2);
     return [new Blob(['1']), new Blob(['2'])];
   },
+);
+const renderPages = vi.fn<typeof renderPdf>(
+  async () => new Blob(['pdf'], { type: 'application/pdf' }),
 );
 const button = (name: string) => screen.findByRole('button', { name });
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
@@ -33,6 +37,7 @@ const open = async (data: ReportDataV2 = BY_WEIGHT.slower) => {
           units="metric"
           render={render}
           renderFrames={renderFrames}
+          renderPages={renderPages}
         />
       </ToastProvider>
     </I18nProvider>,
@@ -151,6 +156,43 @@ describe('ShareSheet (OCT-925 §4)', () => {
     expect(screen.queryByText(/Preparing/)).toBeNull();
   });
 
+  it('sends the PDF and remembers it', async () => {
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+    restore = stub({
+      share,
+      canShare: ({ files }: ShareData) => files![0]!.type === 'application/pdf',
+    });
+    await open();
+    fireEvent.click(radio(/PDF/));
+    await act(async () => {});
+    fireEvent.click(await button('Send'));
+    await act(async () => {});
+    const file = share.mock.calls[0]![0].files![0]!;
+    expect(file.name).toBe('report-2026-10-01_2026-10-31.pdf');
+    expect(file.type).toBe('application/pdf');
+    expect(localStorage.getItem(WAY_KEY)).toBe('pdf');
+  });
+
+  it('downloads the PDF offline where it cannot be shared, with the progress by pages', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    restore = stub({ share: vi.fn(), canShare: () => false });
+    let done = (_: Blob) => {};
+    renderPages.mockImplementationOnce((_b, _f, onProgress) => {
+      onProgress(2, 4);
+      return new Promise((resolve) => {
+        done = resolve;
+      });
+    });
+    localStorage.setItem(WAY_KEY, 'pdf');
+    await open();
+    expect(screen.getByText(/Preparing/).textContent).toBe(
+      'Preparing pages: 2 of 4',
+    );
+    await act(async () => done(new Blob(['pdf'])));
+    fireEvent.click(await button('Download'));
+    expect(saveFile).toHaveBeenCalledOnce();
+  });
+
   it('copies the text and remembers the way', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
     restore = stub({ clipboard: { writeText } });
@@ -196,7 +238,7 @@ describe('ShareSheet (OCT-925 §4)', () => {
   it('a failed picture says so, the text still goes', async () => {
     render.mockRejectedValueOnce(new Error('canvas'));
     await open();
-    expect(screen.getByRole('alert').textContent).toMatch(/image/);
+    expect(screen.getByRole('alert').textContent).toMatch(/file/);
     fireEvent.click(radio(/As text/));
     expect((await button('Copy text')).hasAttribute('disabled')).toBe(false);
   });

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { ReportData, Units } from '@oct/shared';
 import {
+  Files,
   FileText,
   GalleryHorizontalEnd,
   Lock,
@@ -24,6 +25,7 @@ import {
   type ReportText,
 } from './export/exportDoc';
 import { renderImage } from './export/image';
+import { renderPdf } from './export/pdfPages';
 import { renderStories } from './export/stories';
 import type { ReportMode } from './period';
 import { personalLine } from './ReportHeader';
@@ -37,6 +39,7 @@ export const PERSONAL_KEY = 'oct.report.share.personal';
 const WAYS = [
   ['image', RectangleVertical],
   ['stories', GalleryHorizontalEnd],
+  ['pdf', Files],
   ['text', FileText],
 ] as const;
 /** Between the downloads of the frames. */
@@ -55,6 +58,8 @@ type Props = {
   render?: typeof renderImage;
   /** Test seam: the frames without Canvas. */
   renderFrames?: typeof renderStories;
+  /** Test seam: the PDF without Canvas. */
+  renderPages?: typeof renderPdf;
 };
 
 const canShareFiles = (files: File[]) =>
@@ -71,6 +76,7 @@ export function ShareSheet({
   units,
   render = renderImage,
   renderFrames = renderStories,
+  renderPages = renderPdf,
 }: Props & { open: boolean; onClose: () => void }) {
   const f = useReviewFormat(units);
   const { t, locale } = f;
@@ -84,7 +90,7 @@ export function ShareSheet({
   const [on, setOn] = useState(
     () => localStorage.getItem(PERSONAL_KEY) !== '0',
   );
-  /** The picture, or all the frames of the series. */
+  /** The picture, all the frames of the series, or the PDF. */
   const [files, setFiles] = useState<File[] | null>(null);
   const [progress, setProgress] = useState({ k: 0, n: 0 });
   const [saving, setSaving] = useState(false);
@@ -111,12 +117,18 @@ export function ShareSheet({
       new File([blob], `${name}${suffix}.png`, { type: 'image/png' });
     const draw = async () => {
       if (way === 'image') return [png(await render(doc.blocks, doc.format))];
-      const frames = await renderFrames(
-        doc.blocks,
-        doc.format,
-        (k, n) => !signal.aborted && setProgress({ k, n }),
-        signal,
-      );
+      const onProgress = (k: number, n: number) =>
+        !signal.aborted && setProgress({ k, n });
+      const { blocks, format } = doc;
+      if (way === 'pdf')
+        return [
+          new File(
+            [await renderPages(blocks, format, onProgress, signal)],
+            `${name}.pdf`,
+            { type: 'application/pdf' },
+          ),
+        ];
+      const frames = await renderFrames(blocks, format, onProgress, signal);
       return frames.map((blob, i) =>
         png(blob, `-${String(i + 1).padStart(2, '0')}`),
       );
@@ -129,19 +141,21 @@ export function ShareSheet({
       () => !signal.aborted && setFailed(true),
     );
     return () => abort.abort();
-  }, [open, way, doc, name, render, renderFrames]);
+  }, [open, way, doc, name, render, renderFrames, renderPages]);
 
   // The desktop always downloads or copies.
   const stories = way === 'stories';
   const preparing = way !== 'text' && !files && !failed;
-  // Until the frames are ready two empty files ask whether several can go.
+  // Until the files are ready empty ones ask whether such can go.
+  const [ext, type] =
+    way === 'pdf' ? ['pdf', 'application/pdf'] : ['png', 'image/png'];
   const shareFile =
     !desktop &&
     canShareFiles(
       files ??
         Array.from(
           { length: stories ? 2 : 1 },
-          (_, i) => new File(['x'], `${i}.png`, { type: 'image/png' }),
+          (_, i) => new File(['x'], `${i}.${ext}`, { type }),
         ),
     );
   const shareText = !desktop && typeof navigator.share === 'function';
@@ -191,15 +205,20 @@ export function ShareSheet({
         title={t('report.share.title')}
         footer={
           <>
-            {stories && preparing && progress.n > 0 && (
+            {preparing && progress.n > 0 && (
               <div className="share-sheet__progress">
                 <span role="status">
-                  {t('report.share.preparing', progress)}
+                  {t(
+                    way === 'pdf'
+                      ? 'report.share.preparing_pages'
+                      : 'report.share.preparing',
+                    progress,
+                  )}
                 </span>
                 <ProgressBar
                   value={progress.k}
                   max={progress.n}
-                  label={t('report.share.way.stories.title')}
+                  label={t(`report.share.way.${way}.title`)}
                 />
               </div>
             )}
