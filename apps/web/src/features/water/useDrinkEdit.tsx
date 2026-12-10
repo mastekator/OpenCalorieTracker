@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { DrinkEntry, Units } from '@oct/shared';
-import { useDb } from '../../data/DataContext';
+import { useDb, useMealStatus } from '../../data/DataContext';
 import {
   deleteDrinkEntry,
   drinkEntryEditable,
   editDrinkEntry,
 } from '../../data/outbox';
 import { useT } from '../../i18n';
+import { NATIVE } from '../../native/flag';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useToday } from '../diary/useToday';
 import { useUndoDelete } from '../diary/undoDelete';
@@ -24,6 +25,7 @@ export function useDrinkEdit(units: Units) {
   const [entry, setEntry] = useState<DrinkEntry | null>(null);
   const [editable, setEditable] = useState(true);
   const clientId = entry?.clientId;
+  const status = useMealStatus(`drink:${clientId}`);
   // Again on online/offline: the fields come alive with the network (AC-1.9).
   useEffect(() => {
     if (!clientId) return;
@@ -41,6 +43,8 @@ export function useDrinkEdit(units: Units) {
       units={units}
       today={today}
       locked={!editable}
+      // The background runner may have sent it: no edit, but a delete can wait in the queue.
+      deletable={NATIVE && status === 'pending'}
       onSave={(patch) => editDrinkEntry(db, entry!.clientId, patch)}
       onDelete={() => {
         const id = entry!.clientId;
