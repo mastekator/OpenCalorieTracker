@@ -43,6 +43,20 @@ function LikelihoodMark({ value }: { value: Likelihood }) {
   );
 }
 
+/** The AI's next step, in a tinted box. */
+export function StepNote({ children }: { children: string }) {
+  const { t } = useT();
+  return (
+    <p className="weight-why__step">
+      <strong>
+        <ArrowRight aria-hidden="true" />
+        {t('report.why.step')}
+      </strong>
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /** Two bars on one scale; the sign is in the numbers. */
 function Compare({
   rows,
@@ -206,15 +220,7 @@ export function WeightWhyCard({
         )}
       </ul>
       {why.text && <p className="weight-why__text">{why.text}</p>}
-      {why.step && (
-        <p className="weight-why__step">
-          <strong>
-            <ArrowRight aria-hidden="true" />
-            {t('report.why.step')}
-          </strong>
-          <span>{why.step}</span>
-        </p>
-      )}
+      {why.step && <StepNote>{why.step}</StepNote>}
     </section>
   );
 }

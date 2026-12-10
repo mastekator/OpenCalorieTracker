@@ -213,6 +213,18 @@ describe('templateReview: items', () => {
     expect(r.good.filter((x) => helped.includes(x.text))).toEqual([]);
   });
 
+  it('AC-W.6: a gap named as a reason of the weight is not repeated', () => {
+    const ids = BY_WEIGHT.slower.findings.map((x) => x.id);
+    expect(ids).toContain('gap.undercount');
+    const r = templateReview(BY_WEIGHT.slower, en);
+    expect(r.weight!.items.map((x) => x.ref)).toContainEqual({
+      finding: 'undercount',
+    });
+    expect(r.gaps.map((x) => x.ref)).not.toContainEqual({
+      finding: 'gap.undercount',
+    });
+  });
+
   it('low intake: «below the target» comes with the fixed warning', () => {
     const below = draftOf(FROM, Array<number>(7).fill(1200));
     const of = (d: ReportDataV2) =>
