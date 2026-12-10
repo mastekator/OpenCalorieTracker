@@ -141,7 +141,7 @@ export function ReportBar({
   reason,
   children,
 }: {
-  reason?: string | null;
+  reason?: string | null | false;
   children?: ReactNode;
 }) {
   return (

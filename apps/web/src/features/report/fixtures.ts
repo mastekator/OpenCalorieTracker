@@ -314,3 +314,41 @@ export const REVIEW_V2: ReviewTextV2 = {
   improve: [],
   gaps: [],
 };
+
+/** The same with all three parts: items with a step and without, the longest names. */
+export const REVIEW_RETRO: ReviewTextV2 = {
+  ...REVIEW_V2,
+  good: [
+    {
+      ref: { finding: 'diary.logged' },
+      text: 'Entries on 28 of 31 days',
+      step: null,
+    },
+  ],
+  improve: [
+    {
+      ref: { finding: 'days.above' },
+      text: 'Saturdays are 600 kcal above the target',
+      step: 'Plan Saturday dinner ahead: half of the Margherita pizza.',
+    },
+    {
+      ref: { days: ['2026-10-10'], dishes: [LONG_DISH] },
+      text: `${LONG_DISH} takes a third of the day.`,
+      step: `Split ${LONG_DISH} in two.`,
+    },
+  ],
+  gaps: [
+    {
+      ref: { finding: 'gap.empty' },
+      text: '3 days without entries: 7, 26 and 27 October',
+      step: 'Turn on an evening reminder at 9 pm.',
+    },
+  ],
+};
+
+/** October on target all along: nothing to improve. */
+export const EVEN: ReportDataV2 = {
+  ...BY_WEIGHT.off,
+  findings: BY_WEIGHT.off.findings.filter((f) => f.kind === 'good'),
+  takeaway: null,
+};

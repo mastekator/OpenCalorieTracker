@@ -3,6 +3,7 @@ import type { ReportDataV2, ReviewTextV2, Units } from '@oct/shared';
 import { Sparkles } from 'lucide-react';
 import { useT } from '../../i18n';
 import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
+import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { NB } from '../weight/format';
 import { NormInvite } from '../diary/NormInvite';
 import { templateReview, useReviewFormat } from './templateReview';
@@ -13,6 +14,8 @@ type Props = {
   /** The AI's text; null: the templates speak. */
   text: ReviewTextV2 | null;
   units: Units;
+  /** The AI is writing: the conclusion shimmers, the numbers are here. */
+  writing?: boolean;
   onSetNorm: () => void;
 };
 
@@ -35,7 +38,7 @@ function Tile({
 }
 
 /** The main conclusion with three numbers (OCT-925 §1). */
-export function TakeawayCard({ data, text, units, onSetNorm }: Props) {
+export function TakeawayCard({ data, text, units, writing, onSetNorm }: Props) {
   const { t, num } = useT();
   const titleId = useId();
   const f = useReviewFormat(units);
@@ -45,14 +48,27 @@ export function TakeawayCard({ data, text, units, onSetNorm }: Props) {
   const of = (k: number, n: number) =>
     t('report.three.of', { k: num(k), n: num(n) });
   return (
-    <section className="takeaway" aria-labelledby={titleId}>
+    <section className="takeaway" aria-labelledby={titleId} aria-busy={writing}>
       <h2 id={titleId} className="takeaway__title">
-        {text && <Sparkles aria-hidden="true" />}
+        {(text || writing) && <Sparkles aria-hidden="true" />}
         {t('report.hero')}
       </h2>
-      <p className="takeaway__text">
-        {text?.takeaway ?? templateReview(data, f).takeaway}
-      </p>
+      {writing ? (
+        <>
+          <div className="takeaway__skeleton" aria-hidden="true">
+            {['100%', '85%', '55%'].map((w) => (
+              <Skeleton key={w} width={w} height="var(--text-body-size)" />
+            ))}
+          </div>
+          <p role="status" className="takeaway__note">
+            {t('report.hero_writing')}
+          </p>
+        </>
+      ) : (
+        <p className="takeaway__text">
+          {text?.takeaway ?? templateReview(data, f).takeaway}
+        </p>
+      )}
       {data.lowIntake && (
         <p className="takeaway__note">{t('report.low_intake')}</p>
       )}

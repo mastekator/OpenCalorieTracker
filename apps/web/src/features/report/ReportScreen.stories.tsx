@@ -6,16 +6,18 @@ import { NavBar } from '../../ui/NavBar/NavBar';
 import {
   BY_WEIGHT,
   draftOf,
+  EVEN,
   EMPTY,
   lose,
   NO_NORM,
   OCTOBER,
-  REVIEW_V2,
+  REVIEW_RETRO,
   THIS_WEEK,
   WEEK,
   weightMonth,
 } from './fixtures';
 import { AiReportCard, ReportBar } from './AiReportCard';
+import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ReportDraftView, ReportSavedView } from './ReportScreen';
 import { ShareButton } from './ShareSheet';
@@ -55,6 +57,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
+const w320 = { viewport: { value: 'phone320' } };
 const desktop = { viewport: { value: 'desktop' } };
 
 /** 1.2: last week. */
@@ -99,9 +102,48 @@ export const LoadingDark: Story = { ...Loading, globals: dark };
 /** 2.7: no norm: the invite, a calendar in two states, no comparisons. */
 export const NoNorm: Story = { args: { data: NO_NORM } };
 export const NoNormDark: Story = { ...NoNorm, globals: dark };
-/** A period with no entries: only «No data» and the disclaimer. */
+/** A period with no entries: one card. */
 export const Empty: Story = { args: { data: EMPTY } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+export const EmptyRussian: Story = { ...Empty, globals: { locale: 'ru' } };
+export const EmptyNarrow: Story = {
+  ...Empty,
+  globals: { ...w320, locale: 'ru' },
+};
+export const EmptyDesktop: Story = { ...Empty, globals: desktop };
+
+function Note({ kind }: { kind: 'no_ai' | 'error' }) {
+  const { t } = useT();
+  return kind === 'no_ai' ? (
+    <Banner>{t('report.no_ai.note')}</Banner>
+  ) : (
+    <Banner
+      tone="warning"
+      title={t('report.error.note')}
+      actions={
+        <Button variant="tonal" small>
+          {t('report.retry')}
+        </Button>
+      }
+    />
+  );
+}
+
+/** No AI set up. */
+export const NoAi: Story = {
+  args: {
+    from: '2026-10-01',
+    to: '2026-10-31',
+    data: OCTOBER,
+    banner: <Note kind="no_ai" />,
+  },
+};
+export const NoAiDark: Story = { ...NoAi, globals: dark };
+export const NoAiRussian: Story = { ...NoAi, globals: { locale: 'ru' } };
+export const NoAiNarrow: Story = {
+  ...NoAi,
+  globals: { ...w320, locale: 'ru' },
+};
 
 /** 1.2 with the AI card and the bottom panel. */
 export const WithAi: Story = {
@@ -259,7 +301,7 @@ export const SavedV2: StoryObj<typeof ReportSavedView> = {
   ...Saved,
   args: {
     ...Saved.args,
-    report: { ...SAVED, data: BY_WEIGHT.slower, text: REVIEW_V2 },
+    report: { ...SAVED, data: BY_WEIGHT.slower, text: REVIEW_RETRO },
     card: {
       kind: 'done',
       text: null,
@@ -271,7 +313,7 @@ export const SavedV2: StoryObj<typeof ReportSavedView> = {
       <WeightWhyCard
         saved
         data={BY_WEIGHT.slower}
-        text={REVIEW_V2}
+        text={REVIEW_RETRO}
         units="metric"
         onEnableWeight={fn()}
         onOpenWeight={fn()}
@@ -292,4 +334,72 @@ export const SavedV2Russian: StoryObj<typeof ReportSavedView> = {
 export const SavedV2Desktop: StoryObj<typeof ReportSavedView> = {
   ...SavedV2,
   globals: desktop,
+};
+export const SavedV2Narrow: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  globals: w320,
+};
+const WHY_TEMPLATE = (
+  <WeightWhyCard
+    saved
+    data={BY_WEIGHT.slower}
+    text={null}
+    units="metric"
+    onEnableWeight={fn()}
+    onOpenWeight={fn()}
+    onSetGoal={fn()}
+  />
+);
+/** The AI is writing: the numbers are here, the text is not. */
+export const SavedV2Writing: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  args: {
+    ...SavedV2.args,
+    card: { kind: 'busy' },
+    why: WHY_TEMPLATE,
+    bar: SavedPending.args!.bar,
+  },
+};
+export const SavedV2WritingDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Writing,
+  globals: dark,
+};
+export const SavedV2WritingRussian: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Writing,
+  globals: { ...w320, locale: 'ru' },
+};
+/** The AI failed: the templates, «Try again» in the banner. */
+export const SavedV2Failed: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  args: {
+    ...SavedV2.args,
+    card: { kind: 'error' },
+    banner: <Note kind="error" />,
+    why: WHY_TEMPLATE,
+  },
+};
+export const SavedV2FailedDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Failed,
+  globals: dark,
+};
+export const SavedV2FailedRussian: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Failed,
+  globals: { ...w320, locale: 'ru' },
+};
+/** Nothing to improve. */
+export const SavedV2Even: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  args: {
+    ...SavedV2.args,
+    report: {
+      ...SAVED,
+      data: EVEN,
+      text: { ...REVIEW_RETRO, weight: null, improve: [] },
+    },
+    why: undefined,
+  },
+};
+export const SavedV2EvenDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Even,
+  globals: { ...dark, locale: 'ru' },
 };

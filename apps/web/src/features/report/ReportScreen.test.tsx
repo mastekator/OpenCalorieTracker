@@ -19,7 +19,7 @@ import type {
 import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { BY_WEIGHT, REVIEW_V2, WEEK } from './fixtures';
+import { BY_WEIGHT, EVEN, REVIEW_RETRO, REVIEW_V2, WEEK } from './fixtures';
 import { POLL_MS, ReportScreen, SavedReportScreen } from './ReportScreen';
 
 const FROM = '2026-11-02';
@@ -38,6 +38,8 @@ const meal = (localDate: string): ReportMeal => ({
 });
 
 let settings: Partial<AccountSettings> | undefined;
+let periodMeals: ReportMeal[] = [];
+let aiStatus: { recognition: string } | undefined;
 let weighings: { date: string; weightKg: number }[] = [];
 const PROFILE = {
   profile: {
@@ -58,11 +60,11 @@ beforeAll(async () => {
 });
 vi.mock('../../data/DataContext', () => ({
   useDb: () => db,
-  usePeriod: () => [meal('2026-11-02'), meal('2026-11-03'), meal('2026-11-05')],
+  usePeriod: () => periodMeals,
   useWeighings: () => weighings,
   useProfile: () => PROFILE,
   useNorm: () => ({ kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 }),
-  useAiStatus: () => ({ status: undefined, loading: false, off: false }),
+  useAiStatus: () => ({ status: aiStatus, loading: false, off: false }),
   useSettings: () => settings,
 }));
 vi.mock('../../app/SessionContext', () => ({
@@ -118,6 +120,8 @@ beforeEach(() => {
   patch = {};
   settings = undefined;
   weighings = [];
+  periodMeals = ['2026-11-02', '2026-11-03', '2026-11-05'].map(meal);
+  aiStatus = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -150,7 +154,7 @@ describe('report generation (OCT-743)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Create report' }),
     );
-    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(await screen.findByText(/^Writing the summary/)).toBeTruthy();
     expect(memory.history!.at(-1)).toBe('/reports/7');
     expect(
       JSON.parse(calls('POST', '/api/reports')[0]![1]!.body as string),
@@ -193,7 +197,7 @@ describe('report generation (OCT-743)', () => {
     gets = ['pending', 'ready'];
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderAt('/reports/7');
-    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(await screen.findByText(/^Writing the summary/)).toBeTruthy();
     fetch.mockImplementationOnce(async () => {
       throw new TypeError('Failed to fetch');
     });
@@ -205,7 +209,7 @@ describe('report generation (OCT-743)', () => {
     gets = ['pending', 'pending', 'ready'];
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderAt('/reports/7');
-    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(await screen.findByText(/^Writing the summary/)).toBeTruthy();
     fetch.mockImplementationOnce(async () =>
       json({ error: { code: 'internal' } }, 502),
     );
@@ -218,7 +222,7 @@ describe('report generation (OCT-743)', () => {
     gets = ['pending', 'pending', 'pending'];
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderAt('/reports/7');
-    expect(await screen.findByText('Writing the review…')).toBeTruthy();
+    expect(await screen.findByText(/^Writing the summary/)).toBeTruthy();
     fetch.mockImplementationOnce(async () =>
       json({ error: { code: 'not_found' } }, 404),
     );
@@ -434,6 +438,127 @@ describe('report v2 (OCT-953)', () => {
     ).toBeTruthy();
     expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
     expect(calls('PATCH', '/api/account/settings')).toHaveLength(1);
+  });
+});
+
+describe('report states (OCT-954)', () => {
+  const regenerated = () => calls('POST', '/api/reports/7/regenerate');
+
+  it('being written: the numbers are here, the old text is nowhere, «Cancel» stays', async () => {
+    gets = ['pending'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+    await renderAt('/reports/7');
+    expect((await screen.findByRole('status')).textContent).toMatch(
+      /^Writing the summary/,
+    );
+    expect(screen.getByRole('region', { name: 'Key takeaway' })).toBeTruthy();
+    expect(screen.queryByText(REVIEW_RETRO.takeaway)).toBeNull();
+    expect(screen.queryByText('AI observation')).toBeNull();
+    expect(screen.queryByText('What went well')).toBeNull();
+    expect(screen.queryByText('What happened and what to try')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+
+  it('ready: the items with steps, likelihood in words', async () => {
+    gets = ['ready'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+    await renderAt('/reports/7');
+    const part = await screen.findByRole('region', { name: 'What to improve' });
+    expect(part.textContent).toContain('Plan Saturday dinner ahead');
+    expect(
+      screen.getByRole('region', { name: 'Gaps in the diary' }),
+    ).toBeTruthy();
+    expect(screen.getAllByText(/^(Likely|Possible|Less likely)$/)).not.toEqual(
+      [],
+    );
+  });
+
+  it('an even period', async () => {
+    gets = ['ready'];
+    patch = { data: EVEN, text: { ...REVIEW_RETRO, improve: [] } };
+    await renderAt('/reports/7');
+    expect(await screen.findByText(/^A steady period/)).toBeTruthy();
+  });
+
+  it('failed: templates and «Share», the banner’s «Try again» writes it anew', async () => {
+    gets = ['failed', 'pending'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+    await renderAt('/reports/7');
+    const banner = (
+      await screen.findByText(/^The AI didn’t respond\. Showing/)
+    ).closest('.banner')!;
+    expect(screen.queryByText(REVIEW_RETRO.takeaway)).toBeNull();
+    expect(screen.queryByText('Next step')).toBeNull();
+    expect(document.querySelector('.report-bar button')).toBeTruthy();
+    const retry = screen.getAllByRole('button', { name: 'Try again' });
+    expect(retry).toHaveLength(1);
+    expect(banner.contains(retry[0]!)).toBe(true);
+    fetch.mockImplementationOnce(async () => json({ id: 7 }, 202));
+    fireEvent.click(retry[0]!);
+    expect(await screen.findByText(/^Writing the summary/)).toBeTruthy();
+    expect(regenerated()).toHaveLength(1);
+  });
+
+  it.each([
+    ['report_limit_reached', true, /made 10 reports today/],
+    ['too_many_attempts', false, /provider is busy/],
+  ])('failed, then %s: the reason in the banner', async (code, off, text) => {
+    gets = ['failed'];
+    patch = { data: BY_WEIGHT.slower, text: null };
+    await renderAt('/reports/7');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    fetch.mockImplementationOnce(async () => json({ error: { code } }, 429));
+    fireEvent.click(retry);
+    const reason = await screen.findByText(text);
+    expect(reason.closest('.banner')).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' })
+          .disabled,
+      ).toBe(off),
+    );
+  });
+
+  it('an old report that failed keeps «Try again» at the bottom', async () => {
+    gets = ['failed'];
+    patch = { data: V1, text: null };
+    await renderAt('/reports/7');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(retry.closest('.report-bar')).toBeTruthy();
+  });
+
+  it('a draft without AI: the notice, templates, «Share»', async () => {
+    aiStatus = { recognition: 'not_configured' };
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    expect(await screen.findByText(/^Report without AI/)).toBeTruthy();
+    expect(screen.getByText('Gaps in the diary')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create report' })).toBeNull();
+    expect(document.querySelector('.report-bar button')).toBeTruthy();
+  });
+
+  it('a draft before sending: templates, no notice', async () => {
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    expect(await screen.findByText('Gaps in the diary')).toBeTruthy();
+    expect(screen.queryByText(/^Report without AI/)).toBeNull();
+  });
+
+  it('an empty period: one card that opens the dates, no bottom panel', async () => {
+    aiStatus = { recognition: 'not_configured' };
+    periodMeals = [];
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
+    expect(
+      await screen.findByText('There are no entries in this period'),
+    ).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Period' })).toBeTruthy();
+    expect(screen.queryByText('Key takeaway')).toBeNull();
+    expect(screen.queryByText(/^Report without AI/)).toBeNull();
+    expect(document.querySelector('.report-bar')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Pick another period' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Custom period' }),
+    ).toBeTruthy();
   });
 });
 

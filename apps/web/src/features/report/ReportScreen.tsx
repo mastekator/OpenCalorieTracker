@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import { CalendarX2, ChevronDown, RefreshCw } from 'lucide-react';
 import {
   ageYears,
   buildReport,
@@ -32,6 +32,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
+import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Delayed } from '../../ui/Skeleton/Skeleton';
 import { useDesktop } from '../../styles/breakpoints';
@@ -44,6 +45,7 @@ import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
 import { ReportHeader, ReportMeta } from './ReportHeader';
 import { ReportNumbers } from './ReportNumbers';
+import { RetroList } from './RetroList';
 import { SeriesList } from './SeriesList';
 import { ShareButton } from './ShareSheet';
 import { TakeawayCard } from './TakeawayCard';
@@ -72,6 +74,8 @@ type ViewProps = {
   onPeriod: (from: string, to: string) => void;
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
+  /** Above the cards: the report is without AI. */
+  banner?: ReactNode;
   /** The AI card and the bottom panel (OCT-743). */
   ai?: ReactNode;
   bar?: ReactNode;
@@ -89,6 +93,7 @@ type BodyProps = {
   /** v2: the main conclusion and «why the weight moved» around the calendar. */
   takeaway?: ReactNode;
   why?: ReactNode;
+  retro?: ReactNode;
   ai?: ReactNode;
   weight?: ReactNode;
   meals?: readonly ReportMeal[];
@@ -103,6 +108,7 @@ function ReportBody({
   end,
   takeaway,
   why,
+  retro,
   ai,
   weight,
   meals,
@@ -138,6 +144,7 @@ function ReportBody({
           <SeriesList {...data} />
         </section>
         {why}
+        {retro}
         {ai}
         {desktop && numbers('side')}
       </div>
@@ -157,6 +164,7 @@ export function ReportDraftView({
   onPeriod,
   onOpenDay,
   onSetNorm,
+  banner,
   ai,
   bar,
   weight,
@@ -177,7 +185,8 @@ export function ReportDraftView({
   }).formatRange(utc(from), utc(to));
 
   // Desktop: the actions sit in the head, on the phone they are pinned at the bottom (OCT-765).
-  const top = desktop && !!data && bar;
+  const empty = !!data && !data.summary.daysWithMeals;
+  const top = desktop && !!data && !empty && bar;
   const head = (
     <div className="report__head">
       <Segment
@@ -223,8 +232,23 @@ export function ReportDraftView({
       ) : (
         head
       )}
-      {data ? (
+      {data && empty ? (
+        <div className="wcard">
+          <ScreenState
+            icon={<CalendarX2 aria-hidden="true" />}
+            title={t('report.empty.title')}
+            action={
+              <Button variant="tonal" onClick={() => setPicking(true)}>
+                {t('report.empty.pick')}
+              </Button>
+            }
+          >
+            {t('report.empty.body')}
+          </ScreenState>
+        </div>
+      ) : data ? (
         <>
+          {banner}
           <ReportBody
             data={data}
             mode={mode}
@@ -238,6 +262,7 @@ export function ReportDraftView({
               />
             }
             why={why}
+            retro={<RetroList data={data} text={null} units={units} />}
             ai={ai}
             weight={weight}
             meals={meals}
@@ -378,9 +403,8 @@ function Draft({
   const unavailable =
     status?.recognition === 'not_configured' || error === 'ai_not_configured';
   const tooFew = !!data && data.summary.daysWithMeals < REPORT_MIN_DAYS;
-  const ai: AiCardState = unavailable
-    ? { kind: 'unavailable' }
-    : error === 'too_many_attempts'
+  const ai: AiCardState =
+    error === 'too_many_attempts'
       ? { kind: 'error', busy: true }
       : { kind: 'idle' };
   const reason = tooFew
@@ -392,7 +416,8 @@ function Draft({
         : null;
   return (
     <ReportDraftView
-      ai={<AiReportCard state={ai} />}
+      banner={unavailable && <NoAiBanner />}
+      ai={!unavailable && <AiReportCard state={ai} />}
       meals={meals}
       units={units}
       why={
@@ -500,6 +525,8 @@ type SavedProps = {
   meals?: readonly ReportMeal[];
   today: string;
   card: AiCardState;
+  /** Above the cards: no AI, or it failed. */
+  banner?: ReactNode;
   bar?: ReactNode;
   onRegenerate: () => void;
   regenerateDisabled?: boolean;
@@ -507,13 +534,23 @@ type SavedProps = {
   onSetNorm: () => void;
 };
 
-/** The v2 text of a report; a v1 text or none gives null. */
-const textV2 = (report: ReportResponse): ReviewTextV2 | null =>
-  report.text && 'v' in report.text ? report.text : null;
+/** The v2 text of a report; while it is written anew or has failed, the old one is not shown. */
+const textV2 = (
+  report: ReportResponse,
+  card: AiCardState,
+): ReviewTextV2 | null =>
+  card.kind === 'done' && report.text && 'v' in report.text
+    ? report.text
+    : null;
 
 /** Made before ADR-0059: the old blocks and an offer to create it again (E-2.3). */
-const isOld = ({ data, text }: ReportResponse) =>
-  data.v === 1 || (!!text && !('v' in text));
+const isOld = ({ data, text, status }: ReportResponse) =>
+  data.v === 1 || (status === 'ready' && !!text && !('v' in text));
+
+function NoAiBanner() {
+  const { t } = useT();
+  return <Banner>{t('report.no_ai.note')}</Banner>;
+}
 
 /** A saved report (OCT-153 2.1–2.6): the snapshot's numbers and the AI text. */
 export function ReportSavedView({
@@ -524,6 +561,7 @@ export function ReportSavedView({
   card,
   weight,
   meals,
+  banner,
   bar,
   onRegenerate,
   regenerateDisabled,
@@ -534,6 +572,9 @@ export function ReportSavedView({
   const desktop = useDesktop();
   const { from, to, data } = report;
   const old = isOld(report);
+  const v2 = !old && data.v === 2 ? data : null;
+  const text = textV2(report, card);
+  const writing = card.kind === 'busy';
   const mode = reportMode(from, to, today);
   const created = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
@@ -541,7 +582,7 @@ export function ReportSavedView({
   }).format(report.createdAt);
   return (
     <div className="report">
-      {(old || report.stale) && report.status !== 'pending' && (
+      {(old || (report.stale && !banner)) && report.status !== 'pending' && (
         <Banner
           tone="notice"
           icon={old ? undefined : <RefreshCw aria-hidden="true" />}
@@ -567,23 +608,30 @@ export function ReportSavedView({
         />
         {desktop && bar}
       </div>
+      {banner}
       <ReportBody
         data={data}
         mode={mode}
         end={mode === 'custom' ? to : periodOf(mode, from).to}
         takeaway={
-          !old &&
-          data.v === 2 && (
+          v2 && (
             <TakeawayCard
-              data={data}
-              text={textV2(report)}
+              data={v2}
+              text={text}
               units={units}
+              writing={writing}
               onSetNorm={onSetNorm}
             />
           )
         }
         why={why}
-        ai={<AiReportCard state={card} />}
+        retro={
+          v2 && (
+            <RetroList data={v2} text={text} units={units} writing={writing} />
+          )
+        }
+        // v2 says the other states in its own blocks; what is left is who wrote the text.
+        ai={(!v2 || card.kind === 'done') && <AiReportCard state={card} />}
         weight={weight}
         meals={meals}
         onOpenDay={onOpenDay}
@@ -730,6 +778,25 @@ export function SavedReportScreen({ id }: { id: number }) {
       ? null
       : (error ?? loadError);
   const reason = !online ? t('report.offline') : code && t(`errors.${code}`);
+  const old = isOld(report);
+  const retry = (
+    <Button
+      variant={old ? undefined : 'tonal'}
+      small={!old}
+      onClick={() => void regenerate()}
+      loading={sending}
+      disabled={!online || error === 'report_limit_reached'}
+    >
+      {t('report.retry')}
+    </Button>
+  );
+  const banner = old ? null : card.kind === 'error' ? (
+    <Banner tone="warning" title={t('report.error.note')} actions={retry}>
+      {reason ?? (card.busy && t('report.error.busy'))}
+    </Banner>
+  ) : (
+    card.kind === 'unavailable' && <NoAiBanner />
+  );
   const bar =
     card.kind === 'busy' ? (
       <ReportBar reason={reason}>
@@ -737,22 +804,15 @@ export function SavedReportScreen({ id }: { id: number }) {
           {t('report.cancel')}
         </Button>
       </ReportBar>
-    ) : card.kind === 'error' ? (
-      <ReportBar reason={reason}>
-        <Button
-          onClick={() => void regenerate()}
-          loading={sending}
-          disabled={!online || error === 'report_limit_reached'}
-        >
-          {t('report.retry')}
-        </Button>
-      </ReportBar>
+    ) : old && card.kind === 'error' ? (
+      <ReportBar reason={reason}>{retry}</ReportBar>
     ) : (
-      card.kind === 'done' && (
-        <ReportBar reason={reason}>
+      (!old || card.kind === 'done') && (
+        // Without AI the banner above tells the reason.
+        <ReportBar reason={card.kind === 'done' && reason}>
           <ShareButton
             data={report.data}
-            review={report.text}
+            review={card.kind === 'done' ? report.text : null}
             units={units}
             title={periodTitle(report.from, report.to, mode, locale)}
             mode={mode}
@@ -766,12 +826,12 @@ export function SavedReportScreen({ id }: { id: number }) {
       meals={meals}
       units={units}
       why={
-        !isOld(report) &&
+        !old &&
         report.data.v === 2 && (
           <WeightWhyCard
             saved
             data={report.data}
-            text={textV2(report)}
+            text={textV2(report, card)}
             units={units}
             onEnableWeight={() => void enableWeight()}
             enableDisabled={off || report.status === 'pending'}
@@ -795,6 +855,7 @@ export function SavedReportScreen({ id }: { id: number }) {
       }
       today={today}
       card={card}
+      banner={banner}
       bar={bar}
       onRegenerate={() => void regenerate()}
       regenerateDisabled={off}

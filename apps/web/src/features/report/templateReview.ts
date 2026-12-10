@@ -165,10 +165,14 @@ function takeawayText(data: ReportDataV2, f: ReviewFormat) {
   );
 }
 
-/** The report's text without AI (ADR-0059 §4): the findings in words, no steps. Never stored. */
+/**
+ * The report's text without AI (ADR-0059 §4): the findings in words, no steps. Never stored.
+ * `ai`: the text these words stand in for; what its weight block names is left out too.
+ */
 export function templateReview(
   data: ReportDataV2,
   f: ReviewFormat,
+  ai?: ReviewTextV2 | null,
 ): ReviewTextV2 {
   const { weightBlock: block } = data;
   const item = (x: Finding) => ({
@@ -178,7 +182,12 @@ export function templateReview(
   });
   const helped = block.verdict === 'on_plan' ? block.helped.slice(0, 3) : [];
   // Named in the weight block, not repeated below (AC-W.6).
-  const taken = new Set(helped.map((x) => x.id));
+  const taken = new Set([
+    ...helped.map((x) => x.id),
+    ...(ai?.weight?.items ?? []).map(({ ref }) =>
+      'finding' in ref ? ref.finding : '',
+    ),
+  ]);
   const of = (kind: Finding['kind']) =>
     data.findings
       .filter((x) => x.kind === kind && !taken.has(x.id))
