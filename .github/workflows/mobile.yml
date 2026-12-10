@@ -165,6 +165,16 @@ jobs:
           xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App -sdk iphonesimulator \
             -configuration Debug -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGN_IDENTITY=- -quiet build
+      # iOS 26 offers to save the password in a dialog that Maestro cannot see. The setting file
+      # appears on the first boot and is read on the next one.
+      - name: Turn off password autofill
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl shutdown "$UDID"
+          plist="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
+          key=:restrictedBool:allowPasswordAutoFill:value
+          /usr/libexec/PlistBuddy -c "Add $key bool false" "$plist" || /usr/libexec/PlistBuddy -c "Set $key false" "$plist"
+          xcrun simctl boot "$UDID"
       - run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"

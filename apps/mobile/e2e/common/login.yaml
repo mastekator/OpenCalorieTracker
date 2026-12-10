@@ -6,8 +6,17 @@ appId: io.github.mastekator.opencalorietracker
 # The field starts as https://
 - eraseText
 - inputText: 'http://localhost:3310'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: 'Continue'
 # The iOS keyboard covers the button.
-- pressKey: Enter
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
 - tapOn: 'Connect anyway'
 - tapOn: 'Sign in with browser'
 # iOS asks before it opens the sign-in page.
@@ -50,15 +59,6 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 15000
 - inputText: ${ADMIN_PASSWORD}
 - pressKey: Enter
-# iOS may offer to save the password before the sheet closes.
-- extendedWaitUntil:
-    visible: 'Today|Not Now'
-    timeout: 30000
-- runFlow:
-    when:
-      visible: 'Not Now'
-    commands:
-      - tapOn: 'Not Now'
 - extendedWaitUntil:
     visible: 'Today'
     timeout: 30000
