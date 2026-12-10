@@ -134,7 +134,9 @@ jobs:
           retention-days: 7
 
   ios:
-    runs-on: macos-latest
+    # Not macos-latest: on the virtual GPU of the runner the iOS 26 simulator spins on IOSurface errors until
+    # XCTest stops answering. iOS 18 comes with macOS 15 only.
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
@@ -145,13 +147,16 @@ jobs:
       - *java
       - *install
       - *admin
-      # The flows match English texts. iOS 26 offers to save the password in a dialog that Maestro cannot
+      # The flows match English texts. iOS offers to save the password in a dialog that Maestro cannot
       # see; the setting file appears on the first boot and is read on the next one. The simulator is off
       # during the builds: it starves the 3-core runner.
-      - name: Prepare an iPhone on the newest iOS
+      - name: Prepare an iPhone on the newest iOS 18
         run: |
+          # Capacitor 8 needs Xcode 26, the image defaults to an older one.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+          xcrun simctl list runtimes
           udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains(".iOS-"))
+            [.devices | to_entries[] | select(.key | contains(".iOS-18-"))
               | {v: (.key | [scan("[0-9]+") | tonumber]), d: (.value[] | select(.name | test("^iPhone [0-9]+")))}]
             | max_by(.v).d.udid')
           prefs="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences"
