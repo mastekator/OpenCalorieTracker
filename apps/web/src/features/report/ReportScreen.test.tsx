@@ -519,6 +519,21 @@ describe('report states (OCT-954)', () => {
     );
   });
 
+  it('ready, then no AI on «Create again»: the text stays', async () => {
+    gets = ['ready'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+    await renderAt('/reports/7');
+    const again = await screen.findByRole('button', { name: 'Create again' });
+    fetch.mockImplementationOnce(async () =>
+      json({ error: { code: 'ai_not_configured' } }, 503),
+    );
+    fireEvent.click(again);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.report-bar p')?.textContent).toBeTruthy(),
+    );
+    expect(screen.getByText(REVIEW_RETRO.takeaway)).toBeTruthy();
+  });
+
   it('an old report that failed keeps «Try again» at the bottom', async () => {
     gets = ['failed'];
     patch = { data: V1, text: null };

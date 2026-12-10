@@ -48,7 +48,7 @@ export function TakeawayCard({ data, text, units, writing, onSetNorm }: Props) {
   const of = (k: number, n: number) =>
     t('report.three.of', { k: num(k), n: num(n) });
   return (
-    <section className="takeaway" aria-labelledby={titleId} aria-busy={writing}>
+    <section className="takeaway" aria-labelledby={titleId}>
       <h2 id={titleId} className="takeaway__title">
         {(text || writing) && <Sparkles aria-hidden="true" />}
         {t('report.hero')}

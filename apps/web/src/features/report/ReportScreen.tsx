@@ -749,7 +749,8 @@ export function SavedReportScreen({ id }: { id: number }) {
   const mode = reportMode(report.from, report.to, today);
   const text = report.text && 'happened' in report.text ? report.text : null;
   const card: AiCardState =
-    error === 'ai_not_configured'
+    // A finished text stays when only the new attempt found no AI.
+    error === 'ai_not_configured' && report.status !== 'ready'
       ? { kind: 'unavailable' }
       : report.status === 'pending'
         ? { kind: 'busy' }

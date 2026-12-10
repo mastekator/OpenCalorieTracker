@@ -1,9 +1,10 @@
-import type {
-  Finding,
-  ReportDataV2,
-  ReviewTextV2,
-  Units,
-  WeightReason,
+import {
+  namedFindings,
+  type Finding,
+  type ReportDataV2,
+  type ReviewTextV2,
+  type Units,
+  type WeightReason,
 } from '@oct/shared';
 import { useT } from '../../i18n';
 import type { Key, Params } from '../../i18n/translate';
@@ -182,8 +183,9 @@ export function templateReview(
   });
   const helped = block.verdict === 'on_plan' ? block.helped.slice(0, 3) : [];
   // Named in the weight block, not repeated below (AC-W.6).
-  const taken = new Set([
+  const taken = namedFindings([
     ...helped.map((x) => x.id),
+    ...('reasons' in block ? block.reasons.map((r) => r.id) : []),
     ...(ai?.weight?.items ?? []).map(({ ref }) =>
       'finding' in ref ? ref.finding : '',
     ),
