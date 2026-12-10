@@ -2,6 +2,7 @@ import { CircleAlert, CloudOff, Trash2 } from 'lucide-react';
 import type { DrinkEntry, Units } from '@oct/shared';
 import { useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
+import { NATIVE } from '../../native/flag';
 import { Badge } from '../../ui/Badge/Badge';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Sheet } from '../../ui/Sheet/Sheet';
@@ -94,7 +95,11 @@ export function WaterDaySheet({
           </p>
         )}
         {sorted.length > 0 && !online && (
-          <p className="water-day__note">{t('water.day_note_offline')}</p>
+          <p className="water-day__note">
+            {t(
+              NATIVE ? 'water.day_note_offline_app' : 'water.day_note_offline',
+            )}
+          </p>
         )}
       </div>
     </Sheet>

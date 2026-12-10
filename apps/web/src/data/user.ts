@@ -26,6 +26,11 @@ export function setLastUser({ id, email }: LastUser) {
  */
 export async function clearLocal(userId: number) {
   await deleteDB(dbName(userId));
+  // Inline, not NATIVE from native/flag: Rollup drops a dead dynamic import only when the test is in place.
+  if (import.meta.env.MODE === 'native')
+    await import('../native/outboxMirror')
+      .then((m) => m.clearMirror())
+      .catch(() => {});
   clearConsents(userId);
   if (typeof caches !== 'undefined') await caches.delete(THUMBS_CACHE);
   if (getLastUser()?.id === userId) localStorage.removeItem(LAST_USER_KEY);

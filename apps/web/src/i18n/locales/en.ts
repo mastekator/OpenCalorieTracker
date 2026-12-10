@@ -2916,9 +2916,13 @@ export const en = {
     edited: 'Entry updated',
     edit_save_err: 'Couldn’t save. Check your connection and try again.',
     edit_gone: 'This entry was already deleted',
+    edit_unsent:
+      'This entry can be edited once it’s synced. You can delete it now.',
     edit_offline: 'Sent entries can be edited once you’re back online',
     day_note_offline:
       'Entries logged offline can be edited or deleted right away. Sent ones — once you’re back online.',
+    day_note_offline_app:
+      'Entries logged offline can be deleted right away. Editing waits until you’re back online.',
     day_empty: 'No entries today',
     day_empty_past: 'No entries that day',
     logged: '+{amount} · {name}',

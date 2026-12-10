@@ -44,6 +44,14 @@ vi.mock('../../data/outbox', async (original) => {
   };
 });
 
+// One test runs as the app build.
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('../../native/flag', () => ({
+  get NATIVE() {
+    return native.on;
+  },
+}));
+
 const USER = { id: 7 } as MeResponse;
 const TODAY = '2026-11-14';
 
@@ -172,6 +180,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  native.on = false;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -880,6 +889,77 @@ describe('Water on Today (OCT-147)', () => {
     fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Entry updated')).toBeTruthy();
     await within(day).findByRole('button', { name: /^Edit: Tea, .*330\sml$/ });
+  });
+
+  it('the app, «Water today»: an entry waiting to sync can’t be edited offline, but can be deleted (OCT-734)', async () => {
+    native.on = true;
+    serve({ offline: true });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const tea = entry({ drinkKey: 'tea', illustration: 'drinks' });
+    const water = entry({
+      clientId: '00000000-0000-4000-8000-0000000000d2',
+    });
+    await seed(true, [tea, water]);
+    const db = await openUserDb(USER.id);
+    await db.add('outbox', {
+      kind: 'createDrinkEntry',
+      clientId: `drink:${tea.clientId}`,
+      body: {
+        clientId: tea.clientId,
+        drinkKey: 'tea',
+        ml: 250,
+        date: TODAY,
+        takenAt: tea.takenAt,
+      },
+      // The background runner has it.
+      sent: true,
+    });
+    db.close();
+    renderToday();
+    fireEvent.click(
+      await screen.findByRole('button', { name: /of 2,000\sml/ }),
+    );
+    const day = await screen.findByRole('dialog', { name: 'Water today' });
+    within(day).getByText(
+      'Entries logged offline can be deleted right away. Editing waits until you’re back online.',
+    );
+
+    // A sent one: nothing can change.
+    fireEvent.click(
+      await within(day).findByRole('button', { name: /^Edit: Water,/ }),
+    );
+    let edit = await screen.findByRole('dialog', { name: 'Drink' });
+    await within(edit).findByText(
+      'Sent entries can be edited once you’re back online',
+    );
+    expect(
+      within(edit)
+        .getByRole('button', { name: 'Delete entry' })
+        .matches(':disabled'),
+    ).toBe(true);
+    fireEvent.click(within(edit).getByRole('button', { name: 'Close' }));
+
+    fireEvent.click(within(day).getByRole('button', { name: /^Edit: Tea,/ }));
+    edit = await screen.findByRole('dialog', { name: 'Drink' });
+    await within(edit).findByText(
+      'This entry can be edited once it’s synced. You can delete it now.',
+    );
+    expect(
+      within(edit)
+        .getByRole('textbox', { name: 'Amount' })
+        .matches(':disabled'),
+    ).toBe(true);
+    fireEvent.click(within(edit).getByRole('button', { name: 'Delete entry' }));
+    await waitFor(() =>
+      expect(
+        within(day).queryByRole('button', { name: /^Edit: Tea,/ }),
+      ).toBeNull(),
+    );
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(async () =>
+      expect((await localEntries()).map((e) => e.drinkKey)).toEqual(['water']),
+    );
   });
 
   it('«Water today»: an entry the server refused says «not saved» and deletes offline (OCT-573)', async () => {

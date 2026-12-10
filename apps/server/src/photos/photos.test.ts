@@ -125,6 +125,25 @@ describe('photos', () => {
     expect(meta.orientation).toBeUndefined();
   });
 
+  it('takes base64 from the background runner of the app (ADR-0048 §5)', async () => {
+    const { app, cookie } = await setup();
+    const jpeg = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: 'red' },
+    })
+      .jpeg()
+      .toBuffer();
+    const res = await app.request('/api/photos', {
+      method: 'POST',
+      headers: {
+        'content-type': 'image/jpeg',
+        'content-transfer-encoding': 'base64',
+        cookie,
+      },
+      body: jpeg.toString('base64'),
+    });
+    expect(res.status).toBe(201);
+  });
+
   it('rejects a non-image with 400 and stores nothing', async () => {
     const { upload, cookie, dataDir } = await setup();
     const res = await upload(cookie, new TextEncoder().encode('not a photo'));

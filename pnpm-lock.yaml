@@ -46,6 +46,9 @@ importers:
       '@capacitor/app':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.1.1)
+      '@capacitor/background-runner':
+        specifier: ^4.1.0
+        version: 4.1.0(@capacitor/core@9.1.1)
       '@capacitor/camera':
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.1.1)
@@ -131,6 +134,9 @@ importers:
       '@capacitor/app':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.1.1)
+      '@capacitor/background-runner':
+        specifier: ^4.1.0
+        version: 4.1.0(@capacitor/core@9.1.1)
       '@capacitor/camera':
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.1.1)
@@ -782,6 +788,11 @@ packages:
 
   '@capacitor/app@9.0.2':
     resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
+  '@capacitor/background-runner@4.1.0':
+    resolution: {integrity: sha512-ZllnWZuTkNIftH4zH4Ad2LJkkOtsZhp3roGYmEbmsrkBwTIDSHX6ugwdteiOhJDDb4YIu0VYpb13ujWOcK3u9w==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
@@ -4896,6 +4907,10 @@ snapshots:
       '@capacitor/core': 9.1.1
 
   '@capacitor/app@9.0.2(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
+
+  '@capacitor/background-runner@4.1.0(@capacitor/core@9.1.1)':
     dependencies:
       '@capacitor/core': 9.1.1
 
