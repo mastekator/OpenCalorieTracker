@@ -134,6 +134,35 @@ describe('drawBlock', () => {
   );
 });
 
+describe('a table row', () => {
+  const lines = (label: string, value: string) =>
+    drawBlock(
+      fakeContext(), // 7.2 px a character, 292 px inside the card
+      {
+        type: 'table',
+        id: 'dishes',
+        title: 'T',
+        rows: [[label, value]],
+        note: null,
+      },
+      theme,
+      f,
+    ).fragments.map((x) => x.text);
+
+  it('the value takes what the label leaves', () => {
+    const value = '112 times and 62,368 kcal'; // 25 characters, over a half
+    expect(lines('Oatmeal', value)).toEqual(['T', 'Oatmeal', value]);
+  });
+
+  it('a value that does not fit beside its label gets a half', () => {
+    const got = lines('Oatmeal with berries', '112 times and 62,368 kcal');
+    expect(got).toContain('112 times and 62,368');
+    expect(got).toContain('kcal');
+    const dot = lines('Oatmeal with berries', '112 times · 62,368 kcal');
+    expect(dot.slice(-2)).toEqual(['112 times', '62,368 kcal']);
+  });
+});
+
 describe('the long image', () => {
   // 92 days, all but the first above the target, with the longest names and the whole AI text.
   const { data: month } = weightMonth(-0.2, lose(0.4), true, PERSON);
@@ -225,7 +254,20 @@ describe('the long image', () => {
       },
     ];
     expect(sections(doc)).toEqual([['cover'], ['calendar'], ['dishes']]);
+    // Short neighbours share a frame.
+    const list = (kind: 'good' | 'improve'): Block => ({
+      type: 'list',
+      kind,
+      title: kind,
+      items: [{ text: 'a', step: null }],
+    });
+    expect(sections([doc[0]!, list('good'), list('improve')])).toEqual([
+      ['cover'],
+      ['list', 'list'],
+    ]);
     const personal = sections(exportDoc(month, null, { personal: true }, f));
+    expect(personal).toContainEqual(['kcal', 'macros']);
+    expect(personal).toContainEqual(['dishes', 'meals']);
     const without = sections(exportDoc(month, null, { personal: false }, f));
     expect(personal.flat()).toContain('why');
     expect(without.flat()).not.toContain('why');

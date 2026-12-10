@@ -3991,7 +3991,7 @@ const ru: DeepPartial<typeof en> = {
         },
         stories: {
           title: 'Серия сторис',
-          sub: 'Кадры 9:16, по разделу на кадр',
+          sub: 'Кадры 9:16 с разделами отчёта',
         },
         text: {
           title: 'Текстом',

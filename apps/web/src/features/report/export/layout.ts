@@ -609,12 +609,19 @@ export function drawBlock(
         block.rows.forEach(([label, value], i) => {
           if (i) line(x, w);
           const start = y + 8;
-          const vw = Math.min(w / 2, widthOf(value, 12, 600) + 1);
+          // The value takes what the label leaves; half when they don't fit together.
+          const full = widthOf(value, 12, 600) + 1;
+          const vw = Math.min(
+            Math.max(w / 2, w - 13 - widthOf(label, 12, 400)),
+            full,
+          );
           y = start;
           text(label, x, w - vw - 12);
           const under = y;
           y = start;
-          text(value, x + w - vw, vw, { weight: 600, align: 'right' });
+          // A line break takes the place of a dot, so none hangs at a line's end.
+          for (const part of full > vw ? value.split(' · ') : [value])
+            text(part, x + w - vw, vw, { weight: 600, align: 'right' });
           y = Math.max(y, under) + 8;
         });
         if (block.note) {

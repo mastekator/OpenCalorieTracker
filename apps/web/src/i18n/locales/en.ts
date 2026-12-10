@@ -3700,7 +3700,7 @@ export const en = {
         },
         stories: {
           title: 'Story series',
-          sub: '9:16 frames, one section each',
+          sub: '9:16 frames with the report sections',
         },
         text: {
           title: 'As text',

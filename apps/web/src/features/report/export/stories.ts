@@ -30,14 +30,13 @@ export interface Frame {
 /** Sections that share a frame, in order; a section the report doesn't have makes no frame. */
 const SECTIONS: ((b: Block) => boolean)[] = [
   (b) => b.type === 'calendar',
-  (b) => b.type === 'list' && b.kind === 'good',
-  (b) => b.type === 'list' && b.kind === 'improve',
+  (b) => b.type === 'list' && (b.kind === 'good' || b.kind === 'improve'),
   (b) =>
     b.type === 'list'
       ? b.kind === 'gap'
       : b.type === 'table' && b.id === 'above',
-  (b) => b.type === 'table' && ['kcal', 'macros', 'meals'].includes(b.id),
-  (b) => b.type === 'table' && b.id === 'dishes',
+  (b) => b.type === 'table' && ['kcal', 'macros'].includes(b.id),
+  (b) => b.type === 'table' && ['meals', 'dishes'].includes(b.id),
   // An old report's lists.
   (b) => b.type === 'list' && (b.kind === 'dot' || b.kind === 'number'),
   (b) => b.type === 'why' || (b.type === 'table' && b.id === 'weight'),
