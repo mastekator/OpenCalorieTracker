@@ -173,6 +173,8 @@ export * from './streaks/facts.js';
 export * from './drinks/drinks.js';
 export * from './fridge/fridge.js';
 export * from './supplements/supplements.js';
+export * from './supplements/substances.js';
+export * from './supplements/composition.js';
 export * from './edible/refuse.js';
 export * from './imports/schema.js';
 export * from './ideas/ideas.js';
