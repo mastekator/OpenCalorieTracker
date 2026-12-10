@@ -21,7 +21,6 @@ type Props = {
   /** A saved report without weight says so; the draft names the setting. */
   saved?: boolean;
   onEnableWeight: () => void;
-  enableDisabled?: boolean;
   onOpenWeight: () => void;
   onSetGoal: () => void;
 };
@@ -115,7 +114,6 @@ export function WeightWhyCard({
   units,
   saved,
   onEnableWeight,
-  enableDisabled,
   onOpenWeight,
   onSetGoal,
 }: Props) {
@@ -149,12 +147,7 @@ export function WeightWhyCard({
         }
         action={
           off ? (
-            <Button
-              variant="plain"
-              small
-              onClick={onEnableWeight}
-              disabled={enableDisabled}
-            >
+            <Button variant="plain" small onClick={onEnableWeight}>
               {t('report.why.enable')}
             </Button>
           ) : (

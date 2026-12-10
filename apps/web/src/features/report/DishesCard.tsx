@@ -59,11 +59,11 @@ export function DishesCard({ dishes, mode, meals, onOpenDay }: Props) {
   );
 
   return (
-    <section className="wcard" aria-label={t('report.dishes.title')}>
-      <div className="wcard__head">
-        <h2 className="wcard__title">{t('report.dishes.title')}</h2>
-        <span className="wcard__note">{t(`report.dishes.period.${mode}`)}</span>
-      </div>
+    <section
+      className="report-details__card"
+      aria-label={t('report.dishes.title')}
+    >
+      <p className="wcard__note">{t(`report.dishes.period.${mode}`)}</p>
       {favorite && (
         <button
           type="button"

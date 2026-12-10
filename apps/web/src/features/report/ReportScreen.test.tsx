@@ -12,6 +12,7 @@ import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import type {
   AccountSettings,
+  AccountSettingsPatch,
   ReportDataV1,
   ReportMeal,
   ReportResponse,
@@ -365,17 +366,15 @@ describe('report v2 (OCT-953)', () => {
     expect(regenerated()).toHaveLength(1);
   });
 
-  const answer = (patchStatus: number, regenerateStatus = 202) =>
+  /** `kept`: what the server has after the PATCH. */
+  const answer = (patchStatus: number, kept: object = settingsBody) =>
     fetch.mockImplementation(async (url, init) => {
       const method = init?.method ?? 'GET';
       if (url === '/api/account/settings')
-        return patchStatus === 200
-          ? json(settingsBody)
+        return method === 'GET' || patchStatus === 200
+          ? json(kept)
           : json({ error: { code: 'internal' } }, patchStatus);
-      if (url === '/api/reports/7/regenerate')
-        return regenerateStatus === 202
-          ? json({ id: 7 }, 202)
-          : json({ error: { code: 'report_limit_reached' } }, regenerateStatus);
+      if (url === '/api/reports/7/regenerate') return json({ id: 7 }, 202);
       if (url === '/api/reports/7' && method === 'GET')
         return json(report('ready'));
       // The pull after the queue is none of this test's business.
@@ -387,15 +386,42 @@ describe('report v2 (OCT-953)', () => {
     await db.clear('outbox');
   });
 
-  it('«Include weight»: the setting reaches the server, then the report is created again', async () => {
+  it('«Include weight» opens the report settings', async () => {
     patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
-    answer(200);
-    await renderAt('/reports/7');
+    gets = ['ready'];
+    const memory = await renderAt('/reports/7');
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Include weight in the report',
       }),
     );
+    expect(memory.history!.at(-1)).toBe('/settings/report');
+  });
+
+  /** Not patchSettings(): that one starts sending at once. */
+  const queue = (
+    body: Pick<
+      AccountSettingsPatch,
+      'reportWeight' | 'reportProfile' | 'theme'
+    >,
+  ) =>
+    db.add('outbox', {
+      kind: 'patchSettings',
+      clientId: 'settings',
+      body: { ...body, editedAt: Date.now() },
+    });
+  const again = async () => {
+    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+    await renderAt('/reports/7');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create again' }),
+    );
+  };
+
+  it('an unsent switch reaches the server before the report is created again', async () => {
+    await queue(settingsBody);
+    answer(200);
+    await again();
     await vi.waitFor(() => expect(regenerated()).toHaveLength(1));
     const order = fetch.mock.calls.map(([u]) => u);
     expect(order.indexOf('/api/account/settings')).toBeLessThan(
@@ -408,36 +434,42 @@ describe('report v2 (OCT-953)', () => {
     ).toMatchObject(settingsBody);
   });
 
-  it('the setting did not reach the server: no new report, the old one stays', async () => {
-    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+  it.each([
+    // Refused: it left the queue, but the server has not taken it. Before 500, which leaves a retry timer.
+    [400, /went wrong/i],
+    [500, /connection|network/i],
+  ])(
+    'the switch got %s: no new report, the old one stays',
+    async (status, text) => {
+      await queue(settingsBody);
+      answer(status, { reportWeight: false });
+      await again();
+      await vi.waitFor(() =>
+        expect(document.querySelector('.report-bar p')?.textContent).toMatch(
+          text,
+        ),
+      );
+      expect(regenerated()).toHaveLength(0);
+      expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
+    },
+  );
+
+  it('a draft with an unsent switch: no report', async () => {
+    await queue({ reportProfile: false });
     answer(500);
-    await renderAt('/reports/7');
+    await renderAt(`/report?from=${FROM}&to=${TO}`);
     fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Include weight in the report',
-      }),
+      await screen.findByRole('button', { name: 'Create report' }),
     );
     expect(await screen.findByText(/connection|network/i)).toBeTruthy();
-    expect(regenerated()).toHaveLength(0);
-    expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
+    expect(calls('POST', '/api/reports')).toHaveLength(0);
   });
 
-  it('the daily limit: the old report stays with the reason', async () => {
-    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
-    answer(200, 429);
-    await renderAt('/reports/7');
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Include weight in the report',
-      }),
-    );
-    expect(
-      await screen.findByText(
-        'You’ve made 10 reports today. Try again tomorrow',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(REVIEW_V2.takeaway)).toBeTruthy();
-    expect(calls('PATCH', '/api/account/settings')).toHaveLength(1);
+  it('another unsent setting does not hold the report up', async () => {
+    await queue({ theme: 'dark' });
+    answer(500);
+    await again();
+    await vi.waitFor(() => expect(regenerated()).toHaveLength(1));
   });
 });
 
@@ -619,6 +651,68 @@ describe('draft by the account settings (OCT-953)', () => {
   });
 });
 
+describe('«Details» (OCT-938)', () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    scroll.mockClear();
+    Element.prototype.scrollIntoView = scroll;
+    patch = {
+      data: BY_WEIGHT.slower,
+      text: REVIEW_RETRO,
+    };
+    gets = ['ready'];
+  });
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('an item opens its section, scrolls to it and takes the focus there', async () => {
+    const finding = BY_WEIGHT.slower.findings.find(
+      (x) => x.details === 'calories',
+    )!;
+    patch.text = {
+      ...REVIEW_RETRO,
+      good: [{ ref: { finding: finding.id }, text: 'To the kcal', step: null }],
+    };
+    await renderAt('/reports/7');
+    const row = (await screen.findByText('Details'))
+      .closest('section')!
+      .querySelector<HTMLDetailsElement>('[data-section="calories"]')!;
+    expect(row.open).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'To the kcal' }));
+    expect(row.open).toBe(true);
+    expect(scroll.mock.contexts).toEqual([row]);
+    expect(document.activeElement).toBe(row.querySelector('summary'));
+    expect(document.querySelectorAll('details[open]')).toHaveLength(1);
+  });
+
+  it('days without entries lead to the calendar', async () => {
+    await renderAt('/reports/7');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^3 days without entries/ }),
+    );
+    const calendar = document.querySelector('[data-section="calendar"]');
+    expect(scroll.mock.contexts).toEqual([calendar]);
+    expect(document.activeElement).toBe(calendar);
+    expect(document.querySelector('details[open]')).toBeNull();
+  });
+
+  it('the order: conclusion, calendar, weight and review, «Details»', async () => {
+    await renderAt('/reports/7');
+    await screen.findByText('Details');
+    expect(
+      [...document.querySelector('.report__cols')!.children].map(
+        (x) => x.classList[x.classList.length - 1],
+      ),
+    ).toEqual([
+      'report__lead',
+      'report__calendar',
+      'report__review',
+      'report-numbers',
+    ]);
+  });
+});
+
 describe('desktop layout (OCT-765)', () => {
   const desktop = (matches: boolean) =>
     vi.stubGlobal(
@@ -632,7 +726,7 @@ describe('desktop layout (OCT-765)', () => {
     );
   const top = (el: Element) => el.closest('.report__top');
 
-  it('draft: Create report and the offline reason sit in the head, the dishes under the AI card', async () => {
+  it('draft: Create report and the offline reason sit in the head', async () => {
     desktop(true);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await renderAt(`/report?from=${FROM}&to=${TO}`);
@@ -642,9 +736,6 @@ describe('desktop layout (OCT-765)', () => {
     expect(
       screen.getAllByRole('button', { name: 'Create report' }),
     ).toHaveLength(1);
-    expect(
-      screen.getByText('Dishes in the period').closest('.report__col'),
-    ).toBeTruthy();
     vi.restoreAllMocks();
   });
 
@@ -661,13 +752,10 @@ describe('desktop layout (OCT-765)', () => {
     );
   });
 
-  it('phone: the actions follow the cards, the dishes stay in the numbers', async () => {
+  it('phone: the actions follow the cards', async () => {
     desktop(false);
     await renderAt(`/report?from=${FROM}&to=${TO}`);
     const button = await screen.findByRole('button', { name: 'Create report' });
     expect(top(button)).toBeNull();
-    expect(
-      screen.getByText('Dishes in the period').closest('.report__col'),
-    ).toBeNull();
   });
 });

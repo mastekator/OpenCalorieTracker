@@ -33,7 +33,7 @@ import {
   type WeighingDeleteResponse,
   type WeighingPutResponse,
 } from '@oct/shared';
-import { api, ApiError } from '../api/client';
+import { api, ApiError, type ClientErrorCode } from '../api/client';
 import { emitChange } from './changes';
 import { refreshMyProducts } from './products';
 import type { Choices, Conflict, Db, Op, OctDb, StoredPhoto } from './db';
@@ -443,6 +443,39 @@ export function patchSettings(
         body: { ...patch, editedAt },
       });
   });
+}
+
+/**
+ * The server builds a report by its own copy of «Data in the report», so an unsent switch must get
+ * there first. Why it did not; null when it did or there was nothing to send.
+ */
+export async function reportSettingsError(
+  db: Db,
+): Promise<ClientErrorCode | null> {
+  const wanted: Partial<AccountSettings> = {};
+  const seqs: number[] = [];
+  for (const op of await db.getAll('outbox')) {
+    if (op.kind !== 'patchSettings') continue;
+    const { reportWeight, reportProfile } = op.body;
+    if (reportWeight === undefined && reportProfile === undefined) continue;
+    seqs.push(op.seq!);
+    if (reportWeight !== undefined) wanted.reportWeight = reportWeight;
+    if (reportProfile !== undefined) wanted.reportProfile = reportProfile;
+  }
+  if (!seqs.length) return null;
+  await flush(db).catch(() => {});
+  for (const seq of seqs) if (await db.get('outbox', seq)) return 'network';
+  // A refused op leaves the queue as well as a delivered one: ask the server what it has.
+  try {
+    const server = await api('/api/account/settings', settingsSchema);
+    return (Object.keys(wanted) as (keyof AccountSettings)[]).every(
+      (key) => server[key] === wanted[key],
+    )
+      ? null
+      : 'internal';
+  } catch (err) {
+    return err instanceof ApiError ? err.code : 'internal';
+  }
 }
 
 /** Remembers an illustration for a dish name; null = back to automatic. */

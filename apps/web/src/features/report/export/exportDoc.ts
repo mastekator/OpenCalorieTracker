@@ -1,12 +1,13 @@
-import type {
-  DayState,
-  Finding,
-  Likelihood,
-  ReportData,
-  ReportDataV2,
-  ReviewText,
-  ReviewTextV2,
-  Units,
+import {
+  sharesOf,
+  type DayState,
+  type Finding,
+  type Likelihood,
+  type ReportData,
+  type ReportDataV2,
+  type ReviewText,
+  type ReviewTextV2,
+  type Units,
 } from '@oct/shared';
 import { NB } from '../../weight/format';
 import { capital, dateFormat, utc } from '../format';
@@ -267,6 +268,7 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
     ]),
   );
   if (average) {
+    const shares = sharesOf(mealTimes.byType);
     const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
     table(
       'meals',
@@ -279,7 +281,7 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
               [
                 t(`meal.type.${type}`),
                 `${num(k)}${NB}${t('report.meals.share', {
-                  p: num(Math.round((k / average.kcal) * 100)),
+                  p: num(shares?.[type] ?? 0),
                 })}`,
               ] as [string, string],
             ];

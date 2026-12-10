@@ -1,0 +1,45 @@
+import { useDb, useSettings } from '../../data/DataContext';
+import { patchSettings } from '../../data/outbox';
+import { useT } from '../../i18n';
+import { List, ListRow } from '../../ui/List/List';
+import { Switch } from '../../ui/Switch/Switch';
+import './settings.css';
+
+export const REPORT_SETTINGS_PATH = '/settings/report';
+
+/** «Data in the report» (OCT-925 §8): applies to the next report, works offline. */
+export function ReportSettingsScreen() {
+  const { t } = useT();
+  const db = useDb();
+  const settings = useSettings();
+  if (!settings) return null;
+  return (
+    <div className="settings">
+      <List
+        title={t('settings.report.data')}
+        footer={t('settings.report.hint')}
+      >
+        {(
+          [
+            ['reportWeight', 'weight'],
+            ['reportProfile', 'profile'],
+          ] as const
+        ).map(([key, name]) => (
+          <ListRow
+            key={key}
+            description={t(`settings.report.${name}_hint`)}
+            value={
+              <Switch
+                checked={settings[key] !== false}
+                onChange={(on) => void patchSettings(db, { [key]: on })}
+                label={t(`settings.report.${name}`)}
+              />
+            }
+          >
+            {t(`settings.report.${name}`)}
+          </ListRow>
+        ))}
+      </List>
+    </div>
+  );
+}

@@ -39,6 +39,10 @@ import { ExportScreen } from '../features/settings/ExportScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
 import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
+import {
+  REPORT_SETTINGS_PATH,
+  ReportSettingsScreen,
+} from '../features/settings/ReportSettingsScreen';
 import { WebhookScreen } from '../features/settings/WebhookScreen';
 import { WebhooksScreen } from '../features/settings/WebhooksScreen';
 import { McpScreen } from '../features/settings/McpScreen';
@@ -430,6 +434,11 @@ export function AppScreens() {
       <Route path={DRINKS_PATH}>
         <Screen title={t('drink_list.title')} back={toSettings}>
           <DrinksScreen />
+        </Screen>
+      </Route>
+      <Route path={REPORT_SETTINGS_PATH}>
+        <Screen title={t('settings.report.title')} back={toSettings}>
+          <ReportSettingsScreen />
         </Screen>
       </Route>
       <Route path="/settings/passkeys">

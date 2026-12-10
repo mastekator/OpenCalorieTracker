@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import {
@@ -112,7 +112,7 @@ export const EmptyNarrow: Story = {
 };
 export const EmptyDesktop: Story = { ...Empty, globals: desktop };
 
-function Note({ kind }: { kind: 'no_ai' | 'error' }) {
+function Note({ kind }: { kind: 'no_ai' | 'error' | 'offline' }) {
   const { t } = useT();
   return kind === 'no_ai' ? (
     <Banner>{t('report.no_ai.note')}</Banner>
@@ -121,11 +121,13 @@ function Note({ kind }: { kind: 'no_ai' | 'error' }) {
       tone="warning"
       title={t('report.error.note')}
       actions={
-        <Button variant="tonal" small>
+        <Button variant="tonal" small disabled={kind === 'offline'}>
           {t('report.retry')}
         </Button>
       }
-    />
+    >
+      {kind === 'offline' && t('report.offline')}
+    </Banner>
   );
 }
 
@@ -320,8 +322,20 @@ export const SavedV2: StoryObj<typeof ReportSavedView> = {
         onSetGoal={fn()}
       />
     ),
-    weight: undefined,
+    weight: (
+      <WeightPeriodCard
+        data={BY_WEIGHT.slower}
+        weighings={OCT_WEIGHT.weighings}
+        units="metric"
+        onOpenWeight={fn()}
+        onSetGoal={fn()}
+      />
+    ),
   },
+};
+export const SavedV2DesktopDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  globals: { ...desktop, ...dark, locale: 'ru' },
 };
 export const SavedV2Dark: StoryObj<typeof ReportSavedView> = {
   ...SavedV2,
@@ -385,6 +399,30 @@ export const SavedV2FailedDark: StoryObj<typeof ReportSavedView> = {
 export const SavedV2FailedRussian: StoryObj<typeof ReportSavedView> = {
   ...SavedV2Failed,
   globals: { ...w320, locale: 'ru' },
+};
+/** «Try again» is off: no background under it. */
+export const SavedV2FailedOffline: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Failed,
+  args: { ...SavedV2Failed.args, banner: <Note kind="offline" /> },
+};
+export const SavedV2FailedOfflineDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2FailedOffline,
+  globals: { ...dark, locale: 'ru' },
+};
+/** A tap on an item opens the section behind it. */
+export const SavedV2Jump: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  play: async ({ canvasElement }) => {
+    const item = await waitFor(() => {
+      const link = canvasElement.querySelector('.retro__link');
+      if (!link) throw new Error('loading');
+      return link;
+    });
+    await userEvent.click(item);
+    await expect(
+      document.activeElement?.closest('[data-section]'),
+    ).toBeTruthy();
+  },
 };
 /** Nothing to improve. */
 export const SavedV2Even: StoryObj<typeof ReportSavedView> = {

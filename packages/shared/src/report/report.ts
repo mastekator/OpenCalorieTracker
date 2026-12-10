@@ -99,6 +99,8 @@ export interface ReportDishes {
   frequent: ReportDish[];
   /** Most frequent with ≥ 3 times, ties by total kcal. */
   favorite: ReportDish | null;
+  /** How many different dishes there were; absent in older snapshots. */
+  count?: number;
   /** Top 3 by total kcal among dishes eaten ≥ 2 times. */
   topKcal: ReportDish[];
 }
@@ -278,6 +280,7 @@ function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
   // E-2.4: fewer than 2 repeated dishes — only "Frequent".
   const enough = repeated.length >= 2;
   return {
+    count: all.length,
     frequent: byTimes.slice(0, 10),
     favorite: enough && byTimes[0]!.times >= 3 ? byTimes[0]! : null,
     topKcal: enough

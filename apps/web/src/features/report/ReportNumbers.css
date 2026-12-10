@@ -48,14 +48,7 @@
   color: var(--color-text);
 }
 
-.report-numbers__gaps {
-  margin: 0;
-  font-size: var(--text-subhead-size);
-  line-height: var(--text-subhead-lh);
-  color: var(--color-text-secondary);
-}
-
-/* Rows inside a card (OCT-153 2.6–2.7): the card is the surface, row text lines up with the title. */
+/* Rows inside a section: the list is the surface, row text lines up with its name. */
 .report-numbers__rows {
   margin-inline: calc(-1 * var(--space-4));
   background: transparent;
@@ -63,4 +56,75 @@
 
 .report-numbers__foot {
   margin: 0;
+}
+
+.report-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.report-details__list {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.report-details__section {
+  scroll-margin-block-start: var(--report-scroll-margin);
+}
+
+.report-details__section + .report-details__section {
+  border-top: 1px solid var(--color-separator);
+}
+
+.report-details__section > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-4);
+  list-style: none;
+  cursor: pointer;
+}
+
+.report-details__section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.report-details__section > summary:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.report-details__section > summary span {
+  flex: 1;
+  min-width: min-content;
+}
+
+.report-details__section > summary small {
+  color: var(--color-text-secondary);
+  font-size: var(--text-subhead-size);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.report-details__section > summary .lucide {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.report-details__section[open] > summary .lucide {
+  transform: rotate(180deg);
+}
+
+.report-details__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-details__section > .report-details__card {
+  padding: 0 var(--space-4) var(--space-4);
 }
