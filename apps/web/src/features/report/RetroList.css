@@ -1,0 +1,109 @@
+.retro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.retro__title {
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.retro__list {
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.retro__list--writing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.retro__item {
+  display: grid;
+  grid-template-columns: var(--retro-icon-size) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.retro__item + .retro__item {
+  border-top: 1px solid var(--color-separator);
+}
+
+/* The kind is told by shape, not by colour: a filled, a solid and a dashed circle. */
+.retro__mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--retro-icon-size);
+  height: var(--retro-icon-size);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-full);
+}
+
+.retro__mark--good {
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.retro__mark--gap {
+  border: 2px dashed var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.retro__mark .lucide {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.retro__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.retro__text {
+  margin: 0;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Heard by screen readers, not shown. */
+.retro__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.retro__even {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.retro__even .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-accent);
+}

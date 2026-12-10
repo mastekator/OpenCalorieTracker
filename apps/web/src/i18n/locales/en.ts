@@ -3275,6 +3275,13 @@ export const en = {
       protein_bar: 'Protein',
       of: '{k} of {n}',
     },
+    hero_writing: 'Writing the summary — numbers are ready',
+    even: 'A steady period: everything is on target',
+    empty: {
+      title: 'There are no entries in this period',
+      body: 'Nothing to draw conclusions from. Pick a period when you kept the diary.',
+      pick: 'Pick another period',
+    },
     low_intake:
       'Your average calories are below the safe minimum, don’t cut them further. Talk to a doctor before eating less.',
     takeaway: {
@@ -3671,11 +3678,13 @@ export const en = {
       regenerate: 'Create again',
     },
     error: {
+      note: 'The AI didn’t respond. Showing conclusions from the numbers, without steps.',
       title: 'Couldn’t get the review',
       body: 'The provider didn’t respond. The numbers below are ready.',
       busy: 'The provider is busy, try again in a minute',
     },
     no_ai: {
+      note: 'Report without AI: conclusions are built from your numbers, without steps.',
       title: 'AI review isn’t available',
       body: 'Reports work with an AI provider; the admin hasn’t set one up.',
     },

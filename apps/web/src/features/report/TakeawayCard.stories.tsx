@@ -50,3 +50,8 @@ export const NoNorm: Story = { args: { data: NO_NORM } };
 export const NoNormDark: Story = { ...NoNorm, globals: dark };
 export const NoNormRussian: Story = { ...NoNorm, globals: ru };
 export const NoNormNarrow: Story = { ...NoNorm, globals: w320 };
+/** The AI is writing. */
+export const Writing: Story = { args: { writing: true } };
+export const WritingDark: Story = { ...Writing, globals: dark };
+export const WritingRussian: Story = { ...Writing, globals: ru };
+export const WritingNarrow: Story = { ...Writing, globals: w320 };

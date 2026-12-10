@@ -34,6 +34,15 @@ export interface WeightReason {
   values: Record<string, number | string>;
 }
 
+/** A finding under the id of a weight reason says the same thing (AC-W.6). */
+const REASON_FINDINGS: Record<string, string[]> = {
+  undercount: ['gap.undercount'],
+  gaps: ['gap.empty', 'gap.partial'],
+};
+/** The findings already told by the weight block's items with these ids. */
+export const namedFindings = (ids: readonly string[]) =>
+  new Set(ids.flatMap((id) => [id, ...(REASON_FINDINGS[id] ?? [])]));
+
 export type WeightBlock =
   | { verdict: 'on_plan'; helped: Finding[] }
   | { verdict: 'slower' | 'against'; reasons: WeightReason[] }
