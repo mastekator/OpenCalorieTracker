@@ -1,15 +1,25 @@
-# Signs in from the address screen: the server runs on the host, `adb reverse tcp:3310 tcp:3310`
-# makes it localhost on the device (ADR-0061 §4). ADMIN_EMAIL and ADMIN_PASSWORD come from `-e`.
+# Signs in from the address screen: the server runs on the host, where the iOS simulator reaches it as
+# localhost and Android needs `adb reverse tcp:3310 tcp:3310` (ADR-0061 §4). ADMIN_EMAIL and ADMIN_PASSWORD come from `-e`.
 appId: io.github.mastekator.opencalorietracker
 ---
 - tapOn: 'Server address'
 # The field starts as https://
 - eraseText
 - inputText: 'http://localhost:3310'
-- tapOn: 'Continue'
+# The iOS keyboard covers the button.
+- pressKey: Enter
 - tapOn: 'Connect anyway'
 - tapOn: 'Sign in with browser'
-# The server's sign-in page in a Custom Tab.
+# iOS asks before it opens the sign-in page.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Continue'
+          timeout: 30000
+      - tapOn: 'Continue'
+# The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
 - extendedWaitUntil:
     visible: 'Email'
     timeout: 30000
@@ -22,7 +32,17 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 15000
 - inputText: ${ADMIN_EMAIL}
 # The keyboard can cover the field, so a tap would hit the keyboard.
-- pressKey: Tab
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Tab
+# Maestro has no Tab key on iOS; there the sheet keeps the field above the keyboard.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: 'Password'
 - extendedWaitUntil:
     visible:
       text: 'Password'
@@ -30,6 +50,15 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 15000
 - inputText: ${ADMIN_PASSWORD}
 - pressKey: Enter
+# iOS may offer to save the password before the sheet closes.
+- extendedWaitUntil:
+    visible: 'Today|Not Now'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Not Now'
+    commands:
+      - tapOn: 'Not Now'
 - extendedWaitUntil:
     visible: 'Today'
     timeout: 30000
