@@ -52,6 +52,12 @@ describe('upperLevel', () => {
 describe('searchSubstances', () => {
   it.each<[string, SubstanceKey]>([
     ['D3', 'vitDMcg'],
+    ['Vitamin D3', 'vitDMcg'],
+    ['витамин Д', 'vitDMcg'],
+    ['Витамин Д3', 'vitDMcg'],
+    ['витамин К2', 'vitKMcg'], // Cyrillic К
+    ['витамин РР', 'vitB3Mg'], // Cyrillic Р
+    ['витамин Н', 'vitB7Mcg'], // Cyrillic Н
     ['ХОЛЕКАЛЬЦИФЕРОЛ', 'vitDMcg'],
     ['Cholecalciferol', 'vitDMcg'],
     ['folic ACID', 'folateMcg'],

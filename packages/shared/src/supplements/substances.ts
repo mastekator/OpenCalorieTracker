@@ -96,15 +96,14 @@ export const SUBSTANCES: Record<SubstanceKey, Substance> = {
     unit: 'mcg',
     maxPerServing: 2500,
     synonyms: [
-      'vitamin d',
-      'd2',
-      'd3',
+      'vitamin d2',
+      'vitamin d3',
       'cholecalciferol',
       'ergocalciferol',
-      'витамин d',
-      'витамин д',
-      'д2',
-      'д3',
+      'витамин d2',
+      'витамин d3',
+      'витамин д2',
+      'витамин д3',
       'холекальциферол',
       'эргокальциферол',
     ],
@@ -135,13 +134,13 @@ export const SUBSTANCES: Record<SubstanceKey, Substance> = {
     unit: 'mcg',
     maxPerServing: 50_000,
     synonyms: [
-      'vitamin k',
-      'k1',
-      'k2',
+      'vitamin k1',
+      'vitamin k2',
       'mk-7',
       'phylloquinone',
       'menaquinone',
-      'витамин k',
+      'витамин k1',
+      'витамин k2',
       'филлохинон',
       'менахинон',
     ],
@@ -315,12 +314,14 @@ const LOOKALIKES: Record<string, string> = {
   е: 'e',
   ё: 'e',
   к: 'k',
+  н: 'h',
+  р: 'p',
 };
 const fold = (s: string) =>
   s
     .toLowerCase()
     .replace(/[\s-]+/g, '')
-    .replace(/[авсеёк]/g, (c) => LOOKALIKES[c]!);
+    .replace(/[авсеёкнр]/g, (c) => LOOKALIKES[c]!);
 
 /** Substances with the query in a name or synonym, in catalog order; an empty query finds all. */
 export function searchSubstances(query: string): SubstanceKey[] {
