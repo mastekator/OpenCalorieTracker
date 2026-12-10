@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { API_VERSION } from '@oct/shared';
+import { API_VERSION, MIN_CLIENT_VERSION } from '@oct/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ApiError, onError } from './http/errors.js';
@@ -26,7 +26,7 @@ describe('GET /api/config', () => {
     expect(await res.json()).toEqual({
       version: expect.any(String),
       apiVersion: API_VERSION,
-      minClientVersion: '0.8.0',
+      minClientVersion: MIN_CLIENT_VERSION,
       publicUrl: 'http://localhost:3000',
       authMethods: ['password', 'passkey'],
       registration: 'open',

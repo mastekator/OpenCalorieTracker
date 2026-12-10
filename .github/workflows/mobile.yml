@@ -23,6 +23,14 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env:
+      # The fresh server of the native e2e, as in playwright.config.ts (ADR-0061 §4).
+      PORT: 3310
+      HOST: 127.0.0.1
+      PUBLIC_URL: http://localhost:3310
+      AUTH_METHODS: password
+      DATA_DIR: .e2e-data
+      MAESTRO_VERSION: 2.13.0
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -35,7 +43,16 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @oct/shared build
+      # Generated and masked before they reach the env, so the log never prints them.
+      - name: Admin of the e2e server
+        run: |
+          id=$(openssl rand -hex 8)
+          for v in "ADMIN_EMAIL=e2e-$id@example.com" "ADMIN_PASSWORD=E2e-$(openssl rand -hex 8)"; do
+            echo "::add-mask::${v#*=}"
+            echo "$v" >> "$GITHUB_ENV"
+          done
+      # The server serves /native-login, so it needs the web build too.
+      - run: pnpm build
       - run: pnpm --filter @oct/mobile sync android
       - run: ./gradlew assembleDebug
         working-directory: apps/mobile/android
@@ -45,3 +62,61 @@ jobs:
           unzip -l "$apk" | grep -q 'assets/public/index.html'
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
           "$aapt2" dump badging "$apk" | grep -q "minSdkVersion:'28'"
+      - name: Start the server
+        run: |
+          rm -rf "$DATA_DIR"
+          WEB_DIST=apps/web/dist nohup node apps/server/dist/index.js > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf "$PUBLIC_URL/api/config" > /dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/cache@v6
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-4cores
+      - if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "AVD snapshot for the cache"
+      # The emulator's default locale is en-US: the flows match English texts.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb reverse tcp:3310 tcp:3310
+            adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+            adb shell am set-debug-app --persistent com.android.chrome
+            maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro
+          path: |
+            ~/.maestro/tests
+            server.log
+          retention-days: 7

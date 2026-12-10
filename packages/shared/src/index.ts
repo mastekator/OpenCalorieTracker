@@ -8,7 +8,7 @@ export const API_VERSION = 13;
  * The oldest native app this server works with; raised only when the native part breaks
  * (ADR-0048 §3). The app compares it with its own version from /api/config.
  */
-export const MIN_CLIENT_VERSION = '0.8.0';
+export const MIN_CLIENT_VERSION = '0.7.0';
 
 /** Stable error codes in `{ error: { code } }` bodies; clients translate them (ADR-0001). */
 export type ErrorCode =
@@ -173,6 +173,8 @@ export * from './streaks/facts.js';
 export * from './drinks/drinks.js';
 export * from './fridge/fridge.js';
 export * from './supplements/supplements.js';
+export * from './supplements/substances.js';
+export * from './supplements/composition.js';
 export * from './edible/refuse.js';
 export * from './imports/schema.js';
 export * from './ideas/ideas.js';
