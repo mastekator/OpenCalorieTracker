@@ -20,31 +20,39 @@ concurrency:
   group: mobile-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The fresh server of the native e2e, as in playwright.config.ts (ADR-0061 §4).
+  PORT: 3310
+  HOST: 127.0.0.1
+  PUBLIC_URL: http://localhost:3310
+  AUTH_METHODS: password
+  DATA_DIR: .e2e-data
+  MAESTRO_VERSION: 2.13.0
+
 jobs:
   android:
     runs-on: ubuntu-latest
-    env:
-      # The fresh server of the native e2e, as in playwright.config.ts (ADR-0061 §4).
-      PORT: 3310
-      HOST: 127.0.0.1
-      PUBLIC_URL: http://localhost:3310
-      AUTH_METHODS: password
-      DATA_DIR: .e2e-data
-      MAESTRO_VERSION: 2.13.0
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - &checkout
+        uses: actions/checkout@v7
+      - &pnpm
+        uses: pnpm/action-setup@v6
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: actions/setup-java@v6
+      - &java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - run: pnpm install --frozen-lockfile
+      - &install
+        run: pnpm install --frozen-lockfile
       # Generated and masked before they reach the env, so the log never prints them.
-      - name: Admin of the e2e server
+      - &admin
+        name: Admin of the e2e server
         run: |
           id=$(openssl rand -hex 8)
           for v in "ADMIN_EMAIL=e2e-$id@example.com" "ADMIN_PASSWORD=E2e-$(openssl rand -hex 8)"; do
@@ -52,7 +60,8 @@ jobs:
             echo "$v" >> "$GITHUB_ENV"
           done
       # The server serves /native-login, so it needs the web build too.
-      - run: pnpm build
+      - &build
+        run: pnpm build
       - run: pnpm --filter @oct/mobile sync android
       - run: ./gradlew assembleDebug
         working-directory: apps/mobile/android
@@ -62,13 +71,15 @@ jobs:
           unzip -l "$apk" | grep -q 'assets/public/index.html'
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
           "$aapt2" dump badging "$apk" | grep -q "minSdkVersion:'28'"
-      - name: Start the server
+      - &server
+        name: Start the server
         run: |
           rm -rf "$DATA_DIR"
           WEB_DIST=apps/web/dist nohup node apps/server/dist/index.js > server.log 2>&1 &
           for i in $(seq 60); do curl -sf "$PUBLIC_URL/api/config" > /dev/null && exit 0; sleep 1; done
           exit 1
-      - name: Install Maestro
+      - &maestro
+        name: Install Maestro
         run: |
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
@@ -112,11 +123,65 @@ jobs:
             adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
             adb shell am set-debug-app --persistent com.android.chrome
             maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e
-      - if: failure()
+      - &report
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: maestro
+          name: maestro-${{ github.job }}
           path: |
             ~/.maestro/tests
             server.log
           retention-days: 7
+
+  ios:
+    # Not macos-latest: on the virtual GPU of the runner the iOS 26 simulator spins on IOSurface errors until
+    # XCTest stops answering. iOS 18 comes with macOS 15 only.
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *java
+      - *install
+      - *admin
+      # The flows match English texts. iOS offers to save the password in a dialog that Maestro cannot
+      # see; the setting file appears on the first boot and is read on the next one. The simulator is off
+      # during the builds: it starves the 3-core runner.
+      - name: Prepare an iPhone on the newest iOS 18
+        run: |
+          # Capacitor 8 needs Xcode 26, the image defaults to an older one.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+          xcrun simctl list runtimes
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains(".iOS-18-"))
+              | {v: (.key | [scan("[0-9]+") | tonumber]), d: (.value[] | select(.name | test("^iPhone [0-9]+")))}]
+            | max_by(.v).d.udid')
+          prefs="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences"
+          mkdir -p "$prefs"
+          defaults write "$prefs/.GlobalPreferences.plist" AppleLanguages -array en-US
+          defaults write "$prefs/.GlobalPreferences.plist" AppleLocale en_US
+          xcrun simctl bootstatus "$udid" -b
+          # On the runner the push daemon reconnects ~10 times a second and starves the app and the server.
+          xcrun simctl spawn "$udid" launchctl disable user/foreground/com.apple.apsd
+          xcrun simctl shutdown "$udid"
+          plist="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
+          key=:restrictedBool:allowPasswordAutoFill:value
+          /usr/libexec/PlistBuddy -c "Add $key bool false" "$plist" || /usr/libexec/PlistBuddy -c "Set $key false" "$plist"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - *build
+      - run: pnpm --filter @oct/mobile sync ios
+      # Ad-hoc signing needs no certificate; an unsigned app cannot write its token to the Keychain.
+      - run: |
+          xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App -sdk iphonesimulator \
+            -configuration Debug -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_IDENTITY=- -quiet build
+      - run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+      - *server
+      - *maestro
+      - run: maestro --device "$UDID" test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e
+      - *report
