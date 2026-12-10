@@ -1,12 +1,19 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { ReportData, Units } from '@oct/shared';
-import { FileText, Lock, RectangleVertical, Share } from 'lucide-react';
+import {
+  FileText,
+  GalleryHorizontalEnd,
+  Lock,
+  RectangleVertical,
+  Share,
+} from 'lucide-react';
 import { saveFile } from '../../api/export';
 import { useT } from '../../i18n';
 import { useDesktop } from '../../styles/breakpoints';
 import { Button } from '../../ui/Button/Button';
 import { CopySheet, copyText } from '../../ui/CopySheet/CopySheet';
+import { ProgressBar } from '../../ui/ProgressBar/ProgressBar';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
@@ -17,6 +24,7 @@ import {
   type ReportText,
 } from './export/exportDoc';
 import { renderImage } from './export/image';
+import { renderStories } from './export/stories';
 import type { ReportMode } from './period';
 import { personalLine } from './ReportHeader';
 import { useReviewFormat } from './templateReview';
@@ -28,8 +36,11 @@ export const PERSONAL_KEY = 'oct.report.share.personal';
 
 const WAYS = [
   ['image', RectangleVertical],
+  ['stories', GalleryHorizontalEnd],
   ['text', FileText],
 ] as const;
+/** Between the downloads of the frames. */
+const SAVE_PAUSE_MS = 400;
 type Way = (typeof WAYS)[number][0];
 
 type Props = {
@@ -42,11 +53,12 @@ type Props = {
   units: Units;
   /** Test seam: the picture without Canvas. */
   render?: typeof renderImage;
+  /** Test seam: the frames without Canvas. */
+  renderFrames?: typeof renderStories;
 };
 
-const canShareFiles = (file: File) =>
-  typeof navigator.share === 'function' &&
-  !!navigator.canShare?.({ files: [file] });
+const canShareFiles = (files: File[]) =>
+  typeof navigator.share === 'function' && !!navigator.canShare?.({ files });
 
 /** «Share report»: the way, what goes out, and the system menu or a download (OCT-925 §4). */
 export function ShareSheet({
@@ -58,19 +70,24 @@ export function ShareSheet({
   mode,
   units,
   render = renderImage,
+  renderFrames = renderStories,
 }: Props & { open: boolean; onClose: () => void }) {
   const f = useReviewFormat(units);
   const { t, locale } = f;
   const desktop = useDesktop();
   const toast = useToast();
   const hintId = useId();
-  const [way, setWay] = useState<Way>(() =>
-    localStorage.getItem(WAY_KEY) === 'text' ? 'text' : 'image',
-  );
+  const [way, setWay] = useState<Way>(() => {
+    const saved = localStorage.getItem(WAY_KEY);
+    return WAYS.find(([key]) => key === saved)?.[0] ?? 'image';
+  });
   const [on, setOn] = useState(
     () => localStorage.getItem(PERSONAL_KEY) !== '0',
   );
-  const [file, setFile] = useState<File | null>(null);
+  /** The picture, or all the frames of the series. */
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [progress, setProgress] = useState({ k: 0, n: 0 });
+  const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState<string | null>(null);
   const canHide = hasPersonal(data, review);
@@ -83,25 +100,50 @@ export function ShareSheet({
       format,
     };
   }, [data, review, personal, units, title, mode, locale, t]);
-  const name = `report-${data.from}_${data.to}.png`;
+  const name = `report-${data.from}_${data.to}`;
 
   // Drawn ahead: iOS opens the menu only within the tap itself.
   useEffect(() => {
-    if (!open || way !== 'image') return;
-    let live = true;
-    setFile(null);
-    setFailed(false);
-    render(doc.blocks, doc.format).then(
-      (blob) => live && setFile(new File([blob], name, { type: 'image/png' })),
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
+    if (!open || way === 'text') return;
+    const abort = new AbortController();
+    const { signal } = abort;
+    const png = (blob: Blob, suffix = '') =>
+      new File([blob], `${name}${suffix}.png`, { type: 'image/png' });
+    const draw = async () => {
+      if (way === 'image') return [png(await render(doc.blocks, doc.format))];
+      const frames = await renderFrames(
+        doc.blocks,
+        doc.format,
+        (k, n) => !signal.aborted && setProgress({ k, n }),
+        signal,
+      );
+      return frames.map((blob, i) =>
+        png(blob, `-${String(i + 1).padStart(2, '0')}`),
+      );
     };
-  }, [open, way, doc, name, render]);
+    setFiles(null);
+    setProgress({ k: 0, n: 0 });
+    setFailed(false);
+    draw().then(
+      (made) => !signal.aborted && setFiles(made),
+      () => !signal.aborted && setFailed(true),
+    );
+    return () => abort.abort();
+  }, [open, way, doc, name, render, renderFrames]);
 
   // The desktop always downloads or copies.
-  const shareFile = !!file && !desktop && canShareFiles(file);
+  const stories = way === 'stories';
+  const preparing = way !== 'text' && !files && !failed;
+  // Until the frames are ready two empty files ask whether several can go.
+  const shareFile =
+    !desktop &&
+    canShareFiles(
+      files ??
+        Array.from(
+          { length: stories ? 2 : 1 },
+          (_, i) => new File(['x'], `${i}.png`, { type: 'image/png' }),
+        ),
+    );
   const shareText = !desktop && typeof navigator.share === 'function';
   const send = async (message: ShareData, fallback: () => void) => {
     try {
@@ -125,13 +167,19 @@ export function ShareSheet({
       else void copy(text);
       return;
     }
-    if (!file) return;
-    const save = () => {
-      saveFile(file);
+    if (!files || saving) return;
+    const save = async () => {
+      setSaving(true);
+      for (const [i, file] of files.entries()) {
+        // Browsers drop downloads that start all at once.
+        if (i) await new Promise((done) => setTimeout(done, SAVE_PAUSE_MS));
+        saveFile(file);
+      }
+      setSaving(false);
       onClose();
     };
-    if (shareFile) void send({ files: [file] }, save);
-    else save();
+    if (shareFile) void send({ files }, () => void save());
+    else void save();
   };
   const me = personalLine(data, units, f);
 
@@ -142,21 +190,40 @@ export function ShareSheet({
         onClose={onClose}
         title={t('report.share.title')}
         footer={
-          <Button
-            onClick={go}
-            loading={way === 'image' && !file && !failed}
-            disabled={way === 'image' && failed}
-          >
-            {t(
-              way === 'text'
-                ? shareText
-                  ? 'report.share.send'
-                  : 'report.share.copy'
-                : shareFile
-                  ? 'report.share.send'
-                  : 'report.share.download',
+          <>
+            {stories && preparing && progress.n > 0 && (
+              <div className="share-sheet__progress">
+                <span role="status">
+                  {t('report.share.preparing', progress)}
+                </span>
+                <ProgressBar
+                  value={progress.k}
+                  max={progress.n}
+                  label={t('report.share.way.stories.title')}
+                />
+              </div>
             )}
-          </Button>
+            <Button
+              onClick={go}
+              loading={preparing || saving}
+              disabled={way !== 'text' && failed}
+            >
+              {t(
+                way === 'text'
+                  ? shareText
+                    ? 'report.share.send'
+                    : 'report.share.copy'
+                  : shareFile
+                    ? 'report.share.send'
+                    : stories && !desktop
+                      ? 'report.share.download_all'
+                      : 'report.share.download',
+              )}
+            </Button>
+            {stories && !desktop && !preparing && !failed && !shareFile && (
+              <p className="share-sheet__hint">{t('report.share.no_multi')}</p>
+            )}
+          </>
         }
       >
         <div className="share-sheet">
@@ -214,7 +281,7 @@ export function ShareSheet({
             <Lock aria-hidden="true" />
             {t('report.share.note')}
           </p>
-          {failed && way === 'image' && (
+          {failed && way !== 'text' && (
             <p className="share-sheet__note" role="alert">
               {t('report.share.failed')}
             </p>

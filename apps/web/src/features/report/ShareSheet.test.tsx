@@ -6,11 +6,18 @@ import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { BY_WEIGHT } from './fixtures';
-import { ShareButton } from './ShareSheet';
+import type { renderStories } from './export/stories';
+import { ShareButton, WAY_KEY } from './ShareSheet';
 
 vi.mock('../../api/export', () => ({ saveFile: vi.fn() }));
 
 const render = vi.fn(async () => new Blob(['png'], { type: 'image/png' }));
+const renderFrames = vi.fn<typeof renderStories>(
+  async (_blocks, _format, onProgress) => {
+    onProgress(1, 2);
+    return [new Blob(['1']), new Blob(['2'])];
+  },
+);
 const button = (name: string) => screen.findByRole('button', { name });
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
 
@@ -25,6 +32,7 @@ const open = async (data: ReportDataV2 = BY_WEIGHT.slower) => {
           mode="month"
           units="metric"
           render={render}
+          renderFrames={renderFrames}
         />
       </ToastProvider>
     </I18nProvider>,
@@ -90,6 +98,57 @@ describe('ShareSheet (OCT-925 §4)', () => {
     fireEvent.click(await button('Send'));
     await act(async () => {});
     expect(saveFile).toHaveBeenCalledOnce();
+  });
+
+  it('sends all the frames at once and remembers the series', async () => {
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+    restore = stub({ share, canShare: () => true });
+    localStorage.setItem(WAY_KEY, 'stories');
+    await open();
+    fireEvent.click(await button('Send'));
+    await act(async () => {});
+    expect(share.mock.calls[0]![0].files!.map((x) => x.name)).toEqual([
+      'report-2026-10-01_2026-10-31-01.png',
+      'report-2026-10-01_2026-10-31-02.png',
+    ]);
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('«Download all frames» where several files cannot be shared, offline and without the AI', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    restore = stub({
+      share: vi.fn(),
+      canShare: ({ files }: ShareData) => files!.length < 2,
+    });
+    await open();
+    fireEvent.click(radio(/Story series/));
+    await act(async () => {});
+    expect(screen.getByText(/can’t send several files/)).toBeTruthy();
+    vi.useFakeTimers();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download all frames' }),
+    );
+    expect(saveFile).toHaveBeenCalledOnce();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    vi.useRealTimers();
+    expect(saveFile).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('shows the progress; another way stops the series', async () => {
+    renderFrames.mockImplementationOnce(async (_b, _f, onProgress) => {
+      onProgress(4, 9);
+      return new Promise(() => {});
+    });
+    await open();
+    fireEvent.click(radio(/Story series/));
+    await act(async () => {});
+    expect(screen.getByText(/Preparing/).textContent).toBe(
+      'Preparing frames: 4 of 9',
+    );
+    fireEvent.click(radio(/As text/));
+    expect(renderFrames.mock.lastCall![3].aborted).toBe(true);
+    expect(screen.queryByText(/Preparing/)).toBeNull();
   });
 
   it('copies the text and remembers the way', async () => {

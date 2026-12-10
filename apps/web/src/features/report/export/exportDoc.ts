@@ -35,6 +35,8 @@ export type Block =
     }
   | {
       type: 'calendar';
+      /** A title of its own, on a frame of the story series. */
+      head?: { title: string; meta: string | null };
       days: { date: string; state: DayState }[];
       /** Without a norm there are two states: has entries or not. */
       norm: boolean;

@@ -92,3 +92,17 @@
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
 }
+
+.share-sheet__progress {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.share-sheet__progress,
+.share-sheet__hint {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
