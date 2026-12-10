@@ -4,6 +4,7 @@ import {
   ageYears,
   nameKey,
   reviewTextV2Schema,
+  toldByWeight,
   type Locale,
   type Macros,
   type MealItem,
@@ -22,7 +23,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 2;
+export const REPORT_PROMPT_VERSION = 3;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -132,6 +133,8 @@ export function reviewInput(
             ),
       ]),
     ]);
+  // A model that does not see the weight block cannot know that a finding repeats it.
+  const told = useWeight ? null : toldByWeight(data.weightBlock);
   const base = {
     period: { from: data.from, to: data.to },
     goal: profile.goal,
@@ -141,7 +144,7 @@ export function reviewInput(
     daysWithMeals: data.summary.daysWithMeals,
     average: macros(data.summary.average),
     takeaway: data.takeaway,
-    findings: data.findings,
+    findings: data.findings.filter((f) => !told?.has(f.id)),
     weightBlock: useWeight ? data.weightBlock : null,
     dishes: data.dishes.frequent.map((d) => [d.name, d.times]),
     days: days(0),
@@ -178,15 +181,15 @@ The code already found what matters: "findings" (each with "id", "kind" good / i
 "days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. "weighings" are [date, kg].
 Answer:
 - "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.
-- "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item. Each item has "ref", "text" and "step".
+- "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".
 - "ref" is {"finding": "<id>"} for a finding. At most 2 items in the whole answer may be your own observation instead: {"days": [dates], "dishes": [names]} with dates and dish names exactly as in "days".
 - "text": one or two sentences that word the finding. Totals, averages and shares come only from "findings": copy their numbers, never compute new ones. You may cite a day, a meal time or a dish from "days".
 - "step" for "improve" is required; for "good" and "gaps" it may be null. A step is one concrete action at a place in the day, built on the person's own meals and dishes: "add 2 eggs to the 08:30 breakfast", not "watch your protein". Never "keep an eye on", "be mindful of" or "try to eat better".
 - "weight": ${
     withWeight
-      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties.`
+      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
       : 'always null.'
-  } A finding named in "weight" is not repeated in the other lists.
+  }
 Tone: calm, supportive and factual, like a coach who respects the person. No blame, no praise of the body, no exclamation marks.
 Never: suggest eating under 1200 kcal (women) or 1500 kcal (men) a day, fasting, skipping meals, medicines or supplements, diagnoses, or judgements about the body or appearance.${
     low
@@ -254,18 +257,14 @@ export function sanitizeReview(
           }),
         }
       : null;
-  const inWeight = new Set(
-    weight?.items.flatMap((it) =>
-      'finding' in it.ref ? [it.ref.finding] : [],
-    ),
-  );
+  const told = toldByWeight(data.weightBlock, weight?.items);
 
   let owned = 0;
   const clean = (items: ReviewAnswerV2['good']) =>
     items.flatMap((it) => {
       if ('finding' in it.ref) {
         const id = it.ref.finding;
-        if (!findings.has(id) || inWeight.has(id)) return [];
+        if (!findings.has(id) || told.has(id)) return [];
         return data.lowIntake && LOW_INTAKE_IDS.has(id)
           ? [{ ...it, step: null }]
           : [it];

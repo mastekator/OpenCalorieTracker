@@ -1,14 +1,9 @@
 import { useId } from 'react';
-import {
-  REPORT_MIN_DAYS,
-  type ReportDataV2,
-  type ReviewTextV2,
-  type Units,
-} from '@oct/shared';
+import type { ReportDataV2, ReviewTextV2, Units } from '@oct/shared';
 import { ArrowUpRight, Check, Minus } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import { templateReview, useReviewFormat } from './templateReview';
+import { reviewLists, useReviewFormat } from './templateReview';
 import { StepNote } from './WeightWhyCard';
 import './RetroList.css';
 
@@ -81,16 +76,7 @@ export function RetroList({ data, text, units, writing }: Props) {
         ))}
       </div>
     );
-  const template = templateReview(data, f, text);
-  // The AI may skip every «improve» finding: the templates name them, or the period would look even.
-  const improve = text?.improve.length ? text.improve : template.improve;
-  const even =
-    !!data.norm &&
-    !data.lowIntake &&
-    data.summary.daysWithMeals >= REPORT_MIN_DAYS &&
-    !data.findings.some((x) => x.kind === 'improve');
-  const good = text?.good ?? template.good;
-  const gaps = text?.gaps ?? template.gaps;
+  const { good, improve, gaps, even } = reviewLists(data, text, f);
   return (
     <>
       {good.length > 0 && <Part kind="good" items={good} />}
