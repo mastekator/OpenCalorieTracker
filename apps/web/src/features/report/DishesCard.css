@@ -29,6 +29,7 @@
 }
 
 .dishes-card__fav-name {
+  overflow-wrap: anywhere;
   font-size: var(--text-headline-size);
   line-height: var(--text-headline-lh);
   font-weight: 600;
@@ -62,11 +63,6 @@
   flex-direction: column;
   gap: var(--space-3);
   font-variant-numeric: tabular-nums;
-}
-
-.dishes-sheet__rows {
-  margin: 0 calc(-1 * var(--space-4));
-  background: transparent;
 }
 
 .dishes-sheet__meal {

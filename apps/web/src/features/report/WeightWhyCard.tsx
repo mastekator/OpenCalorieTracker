@@ -21,7 +21,9 @@ type Props = {
   /** A saved report without weight says so; the draft names the setting. */
   saved?: boolean;
   onEnableWeight: () => void;
-  enableDisabled?: boolean;
+  /** The saved report has no weight, but it is on by now: create the report again. */
+  onRegenerate?: () => void;
+  regenerateDisabled?: boolean;
   onOpenWeight: () => void;
   onSetGoal: () => void;
 };
@@ -115,7 +117,8 @@ export function WeightWhyCard({
   units,
   saved,
   onEnableWeight,
-  enableDisabled,
+  onRegenerate,
+  regenerateDisabled,
   onOpenWeight,
   onSetGoal,
 }: Props) {
@@ -144,7 +147,13 @@ export function WeightWhyCard({
         title={t('report.why.no_data')}
         sub={
           off
-            ? t(saved ? 'report.why.off_saved' : 'report.why.off')
+            ? t(
+                onRegenerate
+                  ? 'report.why.on_again'
+                  : saved
+                    ? 'report.why.off_saved'
+                    : 'report.why.off',
+              )
             : t('report.why.few', { count: weight?.count ?? 0 })
         }
         action={
@@ -152,10 +161,10 @@ export function WeightWhyCard({
             <Button
               variant="plain"
               small
-              onClick={onEnableWeight}
-              disabled={enableDisabled}
+              onClick={onRegenerate ?? onEnableWeight}
+              disabled={!!onRegenerate && regenerateDisabled}
             >
-              {t('report.why.enable')}
+              {t(onRegenerate ? 'report.ai.regenerate' : 'report.why.enable')}
             </Button>
           ) : (
             <Button variant="plain" small onClick={onOpenWeight}>

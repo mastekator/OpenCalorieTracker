@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import type { ReportDataV2, ReviewTextV2, Units } from '@oct/shared';
-import { ArrowUpRight, Check, Minus } from 'lucide-react';
+import type { Finding, ReportDataV2, ReviewTextV2, Units } from '@oct/shared';
+import { ArrowUpRight, Check, ChevronRight, Minus } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { reviewLists, useReviewFormat } from './templateReview';
@@ -14,12 +14,27 @@ type Props = {
   units: Units;
   /** The AI is writing: a placeholder instead of the items. */
   writing?: boolean;
+  /** The sections a tap can lead to; without it the items are plain text. */
+  targets?: ReadonlySet<ReportTarget>;
+  onOpen?: (target: ReportTarget) => void;
 };
+
+export type ReportTarget = Finding['details'];
+type Item = ReviewTextV2['good'][number];
 
 const ICONS = { good: Check, improve: ArrowUpRight, gap: Minus };
 type Kind = keyof typeof ICONS;
 
-function Part({ kind, items }: { kind: Kind; items: ReviewTextV2['good'] }) {
+function Part({
+  kind,
+  items,
+  open,
+}: {
+  kind: Kind;
+  items: Item[];
+  /** What a tap on the item does; null: it leads nowhere. */
+  open: (item: Item) => (() => void) | null;
+}) {
   const { t } = useT();
   const titleId = useId();
   const Icon = ICONS[kind];
@@ -31,29 +46,45 @@ function Part({ kind, items }: { kind: Kind; items: ReviewTextV2['good'] }) {
       </h2>
       {items.length ? (
         <ul className="retro__list">
-          {items.map(({ text, step }, i) => (
-            <li key={i} className="retro__item">
-              <span className={`retro__mark retro__mark--${kind}`}>
-                <Icon aria-hidden="true" />
-              </span>
-              {step ? (
-                <div className="retro__body">
-                  {/* One phrase for a screen reader: «{text}. Step: {step}». */}
-                  <span className="retro__spoken">
-                    {`${text.replace(/[^.!?…]$/, '$&.')} ${t('report.why.step')}: ${step}`}
-                  </span>
-                  <p className="retro__text" aria-hidden="true">
-                    {text}
-                  </p>
-                  <div aria-hidden="true">
-                    <StepNote>{step}</StepNote>
+          {items.map((item, i) => {
+            const { text, step } = item;
+            const onOpen = open(item);
+            return (
+              <li key={i} className="retro__item">
+                <span className={`retro__mark retro__mark--${kind}`}>
+                  <Icon aria-hidden="true" />
+                </span>
+                {onOpen ? (
+                  <div className="retro__body">
+                    <button
+                      type="button"
+                      className="retro__text retro__link"
+                      onClick={onOpen}
+                    >
+                      <span>{text}</span>
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                    {step && <StepNote>{step}</StepNote>}
                   </div>
-                </div>
-              ) : (
-                <p className="retro__text">{text}</p>
-              )}
-            </li>
-          ))}
+                ) : step ? (
+                  <div className="retro__body">
+                    {/* One phrase for a screen reader: «{text}. Step: {step}». */}
+                    <span className="retro__spoken">
+                      {`${text.replace(/[^.!?…]$/, '$&.')} ${t('report.why.step')}: ${step}`}
+                    </span>
+                    <p className="retro__text" aria-hidden="true">
+                      {text}
+                    </p>
+                    <div aria-hidden="true">
+                      <StepNote>{step}</StepNote>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="retro__text">{text}</p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="retro__even">
@@ -66,7 +97,14 @@ function Part({ kind, items }: { kind: Kind; items: ReviewTextV2['good'] }) {
 }
 
 /** What went well, what to improve, the gaps in the diary (OCT-925 §1). */
-export function RetroList({ data, text, units, writing }: Props) {
+export function RetroList({
+  data,
+  text,
+  units,
+  writing,
+  targets,
+  onOpen,
+}: Props) {
   const f = useReviewFormat(units);
   if (writing)
     return (
@@ -77,11 +115,23 @@ export function RetroList({ data, text, units, writing }: Props) {
       </div>
     );
   const { good, improve, gaps, even } = reviewLists(data, text, f);
+  // An observation of the AI's own names days: they are in the calendar.
+  const open = ({ ref }: Item) => {
+    const target =
+      'finding' in ref
+        ? data.findings.find((x) => x.id === ref.finding)?.details
+        : 'calendar';
+    return target && onOpen && targets?.has(target)
+      ? () => onOpen(target)
+      : null;
+  };
   return (
     <>
-      {good.length > 0 && <Part kind="good" items={good} />}
-      {(improve.length > 0 || even) && <Part kind="improve" items={improve} />}
-      {gaps.length > 0 && <Part kind="gap" items={gaps} />}
+      {good.length > 0 && <Part kind="good" items={good} open={open} />}
+      {(improve.length > 0 || even) && (
+        <Part kind="improve" items={improve} open={open} />
+      )}
+      {gaps.length > 0 && <Part kind="gap" items={gaps} open={open} />}
     </>
   );
 }

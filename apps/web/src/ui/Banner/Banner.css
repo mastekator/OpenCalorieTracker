@@ -87,6 +87,7 @@
 }
 
 .banner__actions button:disabled {
+  background: none;
   opacity: 0.5;
   cursor: default;
 }

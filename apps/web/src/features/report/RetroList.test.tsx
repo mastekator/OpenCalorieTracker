@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReportDataV2, ReviewTextV2 } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
@@ -85,5 +85,56 @@ describe('RetroList (OCT-954)', () => {
   it('being written: nothing to read yet', async () => {
     await show(BY_WEIGHT.off, null, true);
     expect(titles()).toEqual([]);
+  });
+
+  it('a tap leads to the numbers behind the item (OCT-938)', async () => {
+    const onOpen = vi.fn();
+    const step = 'Plan Saturday dinner ahead';
+    const item = (ref: ReviewTextV2['good'][number]['ref'], text: string) => ({
+      ref,
+      text,
+      step: null as string | null,
+    });
+    const any = BY_WEIGHT.off.findings[0]!;
+    await renderLoaded(
+      <I18nProvider>
+        <RetroList
+          data={{
+            ...BY_WEIGHT.off,
+            takeaway: null,
+            findings: [
+              { ...any, id: 'macro.protein', details: 'macros' },
+              { ...any, id: 'meal.late', details: 'meals' },
+              ...BY_WEIGHT.off.findings.filter((f) => f.kind === 'gap'),
+            ],
+          }}
+          text={{
+            ...REVIEW_RETRO,
+            good: [item({ finding: 'unknown' }, 'Unknown')],
+            improve: [
+              { ...item({ finding: 'macro.protein' }, 'Protein'), step },
+              item({ finding: 'meal.late' }, 'Late'),
+            ],
+            gaps: [
+              item({ finding: 'gap.empty' }, 'Empty days'),
+              item({ days: ['2026-10-10'] }, 'Own'),
+            ],
+          }}
+          units="metric"
+          targets={new Set(['macros', 'calendar'])}
+          onOpen={onOpen}
+        />
+      </I18nProvider>,
+    );
+    const buttons = screen.getAllByRole('button');
+    // The step is not a part of the button's name.
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Protein',
+      'Empty days',
+      'Own',
+    ]);
+    expect(screen.getByText(step)).toBeTruthy();
+    buttons.forEach((b) => fireEvent.click(b));
+    expect(onOpen.mock.calls).toEqual([['macros'], ['calendar'], ['calendar']]);
   });
 });

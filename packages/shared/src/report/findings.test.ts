@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { MealType } from '../meals.js';
-import { mealShares, type Finding } from './findings.js';
+import { mealShares, sharesOf, type Finding } from './findings.js';
 import {
   buildReport,
   type ReportData,
@@ -121,6 +121,10 @@ describe('findings: meals', () => {
     ])!;
     expect(shares).toEqual({ breakfast: 33, lunch: 33, dinner: 34, snack: 0 });
     expect(mealShares([])).toBeNull();
+    // The same from the snapshot's averages, with a type never logged.
+    expect(
+      sharesOf({ breakfast: 50, lunch: 50, dinner: 50.5, snack: null }),
+    ).toEqual(shares);
   });
 
   it('flags a meal type at 45 % of the kcal or more, with the peak hour', () => {
@@ -277,7 +281,10 @@ describe('findings: the control case (product OCT-917 §2)', () => {
       kind: 'improve',
       values: { eaten: 83, norm: 124, diff: -41 },
     });
-    expect(find(r, 'days.below')).toMatchObject({ values: { k: 15, n: 23 } });
+    expect(find(r, 'days.below')).toMatchObject({
+      values: { k: 15, n: 23 },
+      details: 'calories',
+    });
     expect(find(r, 'meal.lunch.share')).toMatchObject({
       values: { share: 50, peak: '13:00' },
     });

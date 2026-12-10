@@ -60,6 +60,17 @@ export const Off: Story = { args: { data: BY_WEIGHT.off } };
 export const OffDark: Story = { ...Off, globals: dark };
 export const OffRussian: Story = { ...Off, globals: ru };
 export const OffNarrow: Story = { ...Off, globals: w320 };
+/** A report saved without weight, weight on by now. */
+export const OnAgain: Story = {
+  args: { data: BY_WEIGHT.off, saved: true, onRegenerate: fn() },
+};
+export const OnAgainDark: Story = { ...OnAgain, globals: dark };
+export const OnAgainRussian: Story = { ...OnAgain, globals: ru };
+export const OnAgainNarrow: Story = { ...OnAgain, globals: w320 };
+/** No network or the daily limit is reached. */
+export const OnAgainDisabled: Story = {
+  args: { ...OnAgain.args, regenerateDisabled: true },
+};
 /** Too few weigh-ins. */
 export const Few: Story = { args: { data: BY_WEIGHT.few } };
 export const FewDark: Story = { ...Few, globals: dark };

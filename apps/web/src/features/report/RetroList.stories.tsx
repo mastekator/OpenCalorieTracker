@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
 import { BY_WEIGHT, EVEN, REVIEW_RETRO } from './fixtures';
 import { RetroList } from './RetroList';
 import './ReportScreen.css';
@@ -27,6 +28,16 @@ export const WithAi: Story = { args: { text: REVIEW_RETRO } };
 export const WithAiDark: Story = { ...WithAi, globals: dark };
 export const WithAiRussian: Story = { ...WithAi, globals: ru };
 export const WithAiNarrow: Story = { ...WithAi, globals: w320 };
+/** The items lead to «Details» and the calendar. */
+export const Links: Story = {
+  args: {
+    text: REVIEW_RETRO,
+    targets: new Set(['calories', 'macros', 'calendar']),
+    onOpen: fn(),
+  },
+};
+export const LinksDark: Story = { ...Links, globals: dark };
+export const LinksNarrow: Story = { ...Links, globals: w320 };
 /** Without AI: no steps. */
 export const Template: Story = {};
 export const TemplateDark: Story = { globals: dark };
