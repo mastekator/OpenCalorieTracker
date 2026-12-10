@@ -310,11 +310,7 @@ describe('findings: the control case (product OCT-917 §2)', () => {
 
 describe('weight block', () => {
   const block = (r: ReturnType<typeof control>) =>
-    r.weightBlock.verdict === 'slower' ||
-    r.weightBlock.verdict === 'against' ||
-    r.weightBlock.verdict === 'steady'
-      ? r.weightBlock.reasons
-      : [];
+    'reasons' in r.weightBlock ? r.weightBlock.reasons : [];
 
   it('undercount is high from 300 kcal a day', () => {
     expect(block(control({ kg: 1.1 }))[0]).toMatchObject({
@@ -411,6 +407,24 @@ describe('weight block', () => {
       r.weightBlock.verdict === 'slower' &&
         r.weightBlock.reasons.find((x) => x.id === 'water'),
     ).toMatchObject({ likelihood: 'low', values: { days: 11 } });
+  });
+
+  it('is on plan without reasons when «maintain» holds the weight', () => {
+    const r = report({
+      to: '2026-11-15',
+      today: '2026-11-15',
+      meals: days(Array<number>(14).fill(1800)),
+      weighings: [0, 4, 9, 13].map((i) => ({
+        date: addDays(FROM, i),
+        weightKg: 80,
+      })),
+      plan: { goal: 'maintain', kgPerWeek: 0 },
+    });
+    expect(r.weight?.verdict).toBe('steady');
+    expect(r.weightBlock).toMatchObject({ verdict: 'on_plan' });
+    expect(r.weightBlock).not.toHaveProperty('reasons');
+    expect(r.takeaway).toBe('weight');
+    expect(find(r, 'weight.on_plan')?.kind).toBe('good');
   });
 
   it('is none: few weighings, no plan', () => {

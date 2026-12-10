@@ -28,6 +28,10 @@ const preview: Preview = {
   parameters: {
     viewport: {
       options: {
+        phone320: {
+          name: 'Phone 320',
+          styles: { width: '320px', height: '640px' },
+        },
         phone360: {
           name: 'Phone 360',
           styles: { width: '360px', height: '780px' },

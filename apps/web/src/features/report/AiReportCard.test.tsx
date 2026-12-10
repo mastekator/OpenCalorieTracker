@@ -20,18 +20,14 @@ const show = (state: AiCardState) =>
   );
 
 describe('AiReportCard (OCT-743)', () => {
-  it('idle: says what is sent and toggles the profile switch', async () => {
-    const onUseProfile = vi.fn();
-    await show({ kind: 'idle', useProfile: true, onUseProfile });
+  it('idle: says what is sent, no switch of its own (ADR-0059 §2)', async () => {
+    await show({ kind: 'idle' });
     expect(
       screen.getByText(
         /dishes, grams and times.*No photos, notes, name or email/,
       ),
     ).toBeTruthy();
-    const sw = screen.getByRole('switch', { name: /Use my profile/ });
-    expect(sw.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(sw);
-    expect(onUseProfile).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it('busy: a status line and aria-busy', async () => {

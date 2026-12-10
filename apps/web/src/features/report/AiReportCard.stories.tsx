@@ -8,7 +8,7 @@ const meta = {
   component: AiReportCard,
   decorators: [(Story) => <div style={{ maxWidth: 480 }}>{Story()}</div>],
   args: {
-    state: { kind: 'idle', useProfile: true, onUseProfile: fn() },
+    state: { kind: 'idle' },
   },
 } satisfies Meta<typeof AiReportCard>;
 export default meta;

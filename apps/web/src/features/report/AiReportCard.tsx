@@ -5,12 +5,11 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import { Switch } from '../../ui/Switch/Switch';
 import './AiReportCard.css';
 
 export type AiCardState =
-  /** Before sending (1.2): what goes to the provider and the profile switch. */
-  | { kind: 'idle'; useProfile: boolean; onUseProfile: (on: boolean) => void }
+  /** Before sending (1.2): what goes to the provider. */
+  | { kind: 'idle' }
   /** Being written (1.4). */
   | { kind: 'busy' }
   /** The provider failed (1.7); `busy`: it answered 429. */
@@ -20,7 +19,7 @@ export type AiCardState =
   /** The review (2.2); `lowIntake` puts the dictionary's fixed step first (AC-3.5). */
   | {
       kind: 'done';
-      /** Null for a v2 text, drawn by the v2 screen (OCT-937). */
+      /** Null for a v2 report: its text is in the cards above, only the foot stays. */
       text: ReviewText | null;
       lowIntake: boolean;
       /** «Text: Ollama, llama3.1 · 1 Nov»; null when unknown. */
@@ -33,6 +32,7 @@ export type AiCardState =
 export function AiReportCard({ state }: { state: AiCardState }) {
   const { t } = useT();
   const titleId = useId();
+  const footOnly = state.kind === 'done' && !state.text;
   let body: ReactNode;
   switch (state.kind) {
     case 'idle':
@@ -43,14 +43,6 @@ export function AiReportCard({ state }: { state: AiCardState }) {
             <Lock aria-hidden="true" />
             {t('report.ai.sent_data')}
           </p>
-          <div className="ai-report__switch">
-            <span aria-hidden="true">{t('report.ai.use_profile')}</span>
-            <Switch
-              checked={state.useProfile}
-              onChange={state.onUseProfile}
-              label={t('report.ai.use_profile')}
-            />
-          </div>
         </>
       );
       break;
@@ -127,13 +119,15 @@ export function AiReportCard({ state }: { state: AiCardState }) {
   return (
     <section
       className="wcard ai-report"
-      aria-labelledby={titleId}
+      aria-labelledby={footOnly ? undefined : titleId}
       aria-busy={state.kind === 'busy'}
     >
-      <h2 id={titleId} className="ai-report__title">
-        <Sparkles aria-hidden="true" />
-        {t('report.ai.title')}
-      </h2>
+      {!footOnly && (
+        <h2 id={titleId} className="ai-report__title">
+          <Sparkles aria-hidden="true" />
+          {t('report.ai.title')}
+        </h2>
+      )}
       {body}
     </section>
   );

@@ -98,9 +98,9 @@
 
 .report__period {
   margin: 0;
-  font-size: var(--text-large-title-size);
-  line-height: var(--text-large-title-lh);
-  font-weight: var(--text-large-title-weight);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
 }
 
 .report__head--saved .report__meta {
