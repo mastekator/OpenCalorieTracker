@@ -159,6 +159,8 @@ jobs:
           defaults write "$prefs/.GlobalPreferences.plist" AppleLanguages -array en-US
           defaults write "$prefs/.GlobalPreferences.plist" AppleLocale en_US
           xcrun simctl bootstatus "$udid" -b
+          # On the runner the push daemon reconnects ~10 times a second and starves the app and the server.
+          xcrun simctl spawn "$udid" launchctl disable user/foreground/com.apple.apsd
           xcrun simctl shutdown "$udid"
           plist="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
           key=:restrictedBool:allowPasswordAutoFill:value
