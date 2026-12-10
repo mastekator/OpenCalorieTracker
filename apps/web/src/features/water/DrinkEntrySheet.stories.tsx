@@ -68,6 +68,9 @@ export const PastDay: Story = {
 /** A sent entry offline: the fields are off, the note says why. */
 export const Offline: Story = { args: { locked: true } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
+/** The app, an entry waiting to sync: the fields are off, the delete is on. */
+export const Unsent: Story = { args: { locked: true, deletable: true } };
+export const UnsentDark: Story = { ...Unsent, globals: dark };
 /** The save failed: an alert on top, the sheet stays. */
 export const SaveError: Story = {
   args: { onSave: async () => 'offline' },

@@ -22,7 +22,11 @@ export function photoRoutes({ config }: AppDeps) {
         },
       }),
       async (c) => {
-        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        // The app's background runner sends text only (ADR-0048 §5).
+        const bytes =
+          c.req.header('content-transfer-encoding') === 'base64'
+            ? Buffer.from(await c.req.text(), 'base64')
+            : new Uint8Array(await c.req.arrayBuffer());
         const photoId = await savePhoto(config.dataDir, c.var.user.id, bytes);
         return c.json({ photoId }, 201);
       },

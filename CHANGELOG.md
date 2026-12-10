@@ -8,6 +8,20 @@ All notable changes to this project are documented in this file.
 - Server: sign-in for the mobile app — the `/native-login` page gives the app a one-time code, and `POST /api/auth/native/token` exchanges it (PKCE) for a session
 - Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
 
+## 0.7.1 — 2026-12-10
+
+### Fixed
+
+- Long dish, supplement and food names no longer widen Today, Diary, Week and Profile past the screen.
+- The week line of the «Left» card on Today is centred again when the micronutrients line follows it.
+- A package whose nutrition table was read from a photo offers shares of the package.
+- Products from Open Food Facts: the drink volume and package size are also read from free text, and a leading code is removed from the name. A product looked up before the upgrade can keep its old data for up to 30 days.
+- Period reports: averages per meal type are counted over all days with meals.
+
+### Upgrade from 0.7.0
+
+Change the image tag to `0.7.1`. No migrations and no new environment variables.
+
 ## 0.7.0 — 2026-12-08
 
 A fridge, meal ideas for what is left of the day, fiber and micronutrients, supplements, period reports, dietary restrictions and a fallback AI model.

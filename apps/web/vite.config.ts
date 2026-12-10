@@ -75,6 +75,19 @@ export default defineConfig(({ mode }) => {
             `${unsupported(`${base}../`)}<div id="root">`,
           ),
       },
+      // The background sender of the app, next to its web layer (ADR-0048 §5).
+      native && {
+        name: 'native-runner',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'runner.js',
+            source: readFileSync(
+              new URL('../mobile/runner/outbox.js', import.meta.url),
+            ),
+          });
+        },
+      },
       // The sample photos at demo/<file>, where demoPhotoUrl looks (ADR-0043 §3); the normal build has none.
       demo && {
         name: 'demo-samples',

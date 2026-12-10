@@ -44,6 +44,8 @@ type Props = {
   today: string;
   /** A sent entry without a network: nothing can change (AC-1.9). */
   locked: boolean;
+  /** Locked, but still waiting to sync (the app): it can be deleted. */
+  deletable?: boolean;
   onSave: (patch: DrinkPatch) => Promise<DrinkEditResult>;
   onDelete: () => void;
   onClose: () => void;
@@ -73,6 +75,7 @@ function Form({
   units,
   today,
   locked,
+  deletable = false,
   onSave,
   onDelete,
   onClose,
@@ -187,7 +190,11 @@ function Form({
         void save();
       }}
     >
-      {locked && <Banner tone="warning">{t('water.edit_offline')}</Banner>}
+      {locked && (
+        <Banner tone="warning">
+          {t(deletable ? 'water.edit_unsent' : 'water.edit_offline')}
+        </Banner>
+      )}
       {failed === 'save' && (
         <Banner tone="danger">{t('water.edit_save_err')}</Banner>
       )}
@@ -343,7 +350,7 @@ function Form({
         <Button
           type="button"
           variant="danger-plain"
-          disabled={locked}
+          disabled={locked && !deletable}
           onClick={onDelete}
         >
           {t('water.edit_delete')}
