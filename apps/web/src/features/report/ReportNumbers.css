@@ -37,6 +37,9 @@
 .report-numbers__over,
 .report-numbers__meal {
   font-variant-numeric: tabular-nums;
+}
+
+.report-numbers__date {
   white-space: nowrap;
 }
 
@@ -52,6 +55,32 @@
 .report-numbers__rows {
   margin-inline: calc(-1 * var(--space-4));
   background: transparent;
+}
+
+/* The value goes under the name when the name's longest word leaves it no room (large text). */
+.report-numbers__rows .list-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.report-numbers__rows .list-row__label {
+  flex-basis: min-content;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Beside both lines, not on the value's one. */
+.report-numbers__rows .list-row:has(> .list-row__chevron) {
+  padding-inline-end: calc(
+    var(--space-4) + var(--icon-size-sm) + var(--space-3)
+  );
+}
+
+.report-numbers__rows .list-row__chevron {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-4);
+  margin-block: auto;
 }
 
 .report-numbers__foot {
@@ -127,4 +156,12 @@
 
 .report-details__section > .report-details__card {
   padding: 0 var(--space-4) var(--space-4);
+}
+
+/* Two tiles in a row; large text leaves one, or the number spills out. */
+.report-details__card .stat-grid {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(7rem, 40%)), 1fr)
+  );
 }

@@ -276,7 +276,9 @@ export function ReportNumbers({
                         </span>
                       }
                     >
-                      {capital(dayLabel.format(utc(d.date)))}
+                      <span className="report-numbers__date">
+                        {capital(dayLabel.format(utc(d.date)))}
+                      </span>
                     </ListRow>
                   ))}
                   {!allAbove && above.length > ABOVE_SHOWN && (

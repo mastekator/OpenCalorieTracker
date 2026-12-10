@@ -3455,6 +3455,8 @@ export const en = {
         'Without weigh-ins there is no way to tell why the weight moved or stalled',
       off: 'Weight is turned off in report settings.',
       off_saved: 'This report was made without weight.',
+      on_again:
+        'Weight is on. It will appear once the report is created again.',
       few: {
         one: '{count} weigh-in this period. The trend needs at least 3, with 7 days between the first and the last.',
         other:

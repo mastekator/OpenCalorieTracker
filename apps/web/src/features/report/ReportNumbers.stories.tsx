@@ -80,6 +80,20 @@ export const OpenLong: Story = {
   },
   globals: w320,
 };
+/** 320 px, text at 150 %: the number goes under the date or the name, neither breaks. */
+export const OpenLargeText: Story = {
+  ...Open,
+  args: OpenLong.args,
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '150%';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  globals: { ...w320, locale: 'ru' },
+};
+export const OpenLargeTextDark: Story = {
+  ...OpenLargeText,
+  globals: { ...w320, ...dark },
+};
 /** No weight: five rows. */
 export const NoWeight: Story = { args: { data: OCTOBER, weight: null } };
 export const Week: Story = {

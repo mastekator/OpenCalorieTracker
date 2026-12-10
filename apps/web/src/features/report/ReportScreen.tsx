@@ -46,7 +46,7 @@ import { useDesktop } from '../../styles/breakpoints';
 import { DayPager } from '../diary/DayPager';
 import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
-import { REPORT_SETTINGS_PATH } from '../settings/ReportSettingsScreen';
+import { reportSettingsFrom } from '../settings/ReportSettingsScreen';
 import { NormInvite } from '../diary/NormInvite';
 import { AiReportCard, ReportBar, type AiCardState } from './AiReportCard';
 import { PeriodCalendar } from './PeriodCalendar';
@@ -476,7 +476,9 @@ function Draft({
             data={data}
             text={null}
             units={units}
-            onEnableWeight={() => navigate(REPORT_SETTINGS_PATH)}
+            onEnableWeight={() =>
+              navigate(reportSettingsFrom(reportPath(from, to)))
+            }
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate('/profile')}
           />
@@ -707,6 +709,8 @@ export function SavedReportScreen({ id }: { id: number }) {
   const today = useToday();
   const online = useOnline();
   const [, navigate] = useLocation();
+  const search = useSearch();
+  const settings = useSettings();
   const weighings = useWeighings();
   const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
@@ -878,7 +882,21 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             text={textV2(report, card)}
             units={units}
-            onEnableWeight={() => navigate(REPORT_SETTINGS_PATH)}
+            onEnableWeight={() =>
+              navigate(
+                reportSettingsFrom(
+                  `${REPORTS_PATH}/${id}${search && `?${search}`}`,
+                ),
+              )
+            }
+            onRegenerate={
+              settings && settings.reportWeight !== false
+                ? () => void regenerate()
+                : undefined
+            }
+            regenerateDisabled={
+              off || card.kind === 'busy' || error === 'report_limit_reached'
+            }
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate('/profile')}
           />

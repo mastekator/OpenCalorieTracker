@@ -7,6 +7,16 @@ import './settings.css';
 
 export const REPORT_SETTINGS_PATH = '/settings/report';
 
+/** The settings opened from a report: «Back» returns to it. */
+export const reportSettingsFrom = (report: string) =>
+  `${REPORT_SETTINGS_PATH}?from=${encodeURIComponent(report)}`;
+
+/** The report to go back to; null: opened from the settings. */
+export const reportOf = (search: URLSearchParams) => {
+  const from = search.get('from');
+  return from && /^\/reports?[/?]/.test(from) ? from : null;
+};
+
 /** «Data in the report» (OCT-925 §8): applies to the next report, works offline. */
 export function ReportSettingsScreen() {
   const { t } = useT();

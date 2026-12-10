@@ -128,7 +128,7 @@
 .retro__link::after {
   content: '';
   position: absolute;
-  inset-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+  inset-block: calc(-1 * var(--space-3));
   inset-inline: calc(-1 * (var(--retro-icon-size) + var(--space-3))) 0;
 }
 

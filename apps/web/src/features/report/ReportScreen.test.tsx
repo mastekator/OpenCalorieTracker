@@ -7,7 +7,13 @@ import {
   it,
   vi,
 } from 'vitest';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import type {
@@ -20,6 +26,7 @@ import type {
 import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
+import { reportOf } from '../settings/ReportSettingsScreen';
 import { BY_WEIGHT, EVEN, REVIEW_RETRO, REVIEW_V2, WEEK } from './fixtures';
 import { POLL_MS, ReportScreen, SavedReportScreen } from './ReportScreen';
 
@@ -389,13 +396,36 @@ describe('report v2 (OCT-953)', () => {
   it('«Include weight» opens the report settings', async () => {
     patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
     gets = ['ready'];
-    const memory = await renderAt('/reports/7');
+    const memory = await renderAt('/reports/7?from=profile');
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Include weight in the report',
       }),
     );
-    expect(memory.history!.at(-1)).toBe('/settings/report');
+    // «Back» of the settings leads here again.
+    const url = new URL(memory.history!.at(-1)!, 'http://x');
+    expect(url.pathname).toBe('/settings/report');
+    expect(reportOf(url.searchParams)).toBe('/reports/7?from=profile');
+  });
+
+  it('weight is on by now: «Create again» instead', async () => {
+    settings = { reportWeight: true };
+    patch = { data: BY_WEIGHT.off, text: REVIEW_V2 };
+    gets = ['ready'];
+    await renderAt('/reports/7');
+    const note = await screen.findByText(/^Weight is on\./);
+    fireEvent.click(
+      within(note.parentElement!).getByRole('button', { name: 'Create again' }),
+    );
+    await vi.waitFor(() => expect(regenerated()).toHaveLength(1));
+  });
+
+  it('«Back» of the report settings leads only to a report', () => {
+    const back = (from: string) => reportOf(new URLSearchParams({ from }));
+    expect(back('/report?from=2026-10-01&to=2026-10-31')).toBeTruthy();
+    expect(back('//evil.example')).toBeNull();
+    expect(back('profile')).toBeNull();
+    expect(reportOf(new URLSearchParams())).toBeNull();
   });
 
   /** Not patchSettings(): that one starts sending at once. */
