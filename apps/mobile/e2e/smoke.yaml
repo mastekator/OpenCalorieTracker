@@ -7,3 +7,4 @@ appId: io.github.mastekator.opencalorietracker
     visible: 'Connect your server'
     timeout: 60000
 - runFlow: common/login.yaml
+- assertVisible: 'OCT-949 deliberately broken'
