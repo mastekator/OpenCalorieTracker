@@ -508,16 +508,16 @@ describe('desktop layout (OCT-765)', () => {
     vi.restoreAllMocks();
   });
 
-  it('saved: the share buttons sit in the head', async () => {
+  it('saved: the share button sits in the head', async () => {
     desktop(true);
     gets = ['ready'];
     await renderAt('/reports/7');
-    const download = await screen.findByRole('button', {
-      name: 'Download image',
+    const share = await screen.findByRole('button', {
+      name: 'Share',
     });
-    expect(top(download)).toBeTruthy();
+    expect(top(share)).toBeTruthy();
     expect(top(screen.getByRole('heading', { level: 2, name: /Nov/ }))).toBe(
-      top(download),
+      top(share),
     );
   });
 

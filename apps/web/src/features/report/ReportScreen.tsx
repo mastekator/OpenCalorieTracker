@@ -45,7 +45,7 @@ import { RangePickerSheet } from './RangePickerSheet';
 import { ReportHeader, ReportMeta } from './ReportHeader';
 import { ReportNumbers } from './ReportNumbers';
 import { SeriesList } from './SeriesList';
-import { ShareBar } from './ShareBar';
+import { ShareButton } from './ShareSheet';
 import { TakeawayCard } from './TakeawayCard';
 import { WeightPeriodCard } from './WeightPeriodCard';
 import { WeightWhyCard } from './WeightWhyCard';
@@ -426,9 +426,10 @@ function Draft({
         unavailable ? (
           data && (
             <ReportBar>
-              <ShareBar
+              <ShareButton
                 data={data}
                 review={null}
+                units={units}
                 title={periodTitle(
                   from,
                   to,
@@ -749,9 +750,10 @@ export function SavedReportScreen({ id }: { id: number }) {
     ) : (
       card.kind === 'done' && (
         <ReportBar reason={reason}>
-          <ShareBar
+          <ShareButton
             data={report.data}
-            review={card.text}
+            review={report.text}
+            units={units}
             title={periodTitle(report.from, report.to, mode, locale)}
             mode={mode}
           />

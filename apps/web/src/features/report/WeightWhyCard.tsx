@@ -8,8 +8,8 @@ import type {
 import { ArrowRight, Check, Scale, Target, TriangleAlert } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
-import { capital } from './format';
-import { reasonTitle, templateReview, useReviewFormat } from './templateReview';
+import { useReviewFormat } from './templateReview';
+import { weightWhy } from './weightWhy';
 import '../week/WeekCards.css';
 import './WeightWhyCard.css';
 
@@ -27,8 +27,6 @@ type Props = {
 };
 
 const BARS: Record<Likelihood, number> = { high: 3, medium: 2, low: 1 };
-/** A pace this slow reads as «stalled», the tolerance of `weightVerdict`; kg a week. */
-const STALLED = 0.1;
 
 /** Plausibility as a word and three bars, never by colour alone. */
 function LikelihoodMark({ value }: { value: Likelihood }) {
@@ -155,10 +153,8 @@ export function WeightWhyCard({
     );
   }
 
-  const change = weight?.change ?? 0;
-  const perWeek = weight?.perWeek ?? 0;
-  if (block.verdict === 'faster') {
-    const gain = weight?.goal === 'gain';
+  const why = weightWhy(data, text, f)!;
+  if (why.warn)
     return (
       <section
         className="wcard weight-why weight-why--warn"
@@ -166,67 +162,29 @@ export function WeightWhyCard({
       >
         <h2 id={titleId} className="weight-why__title">
           <TriangleAlert aria-hidden="true" />
-          {t(gain ? 'report.why.fast_gain' : 'report.why.fast_lose')}
+          {why.title}
         </h2>
-        <p className="weight-why__text">
-          {[
-            t('report.why.fast_change', { change: f.signed(change) }),
-            weight?.fastWarn && t('report.why.fast_percent'),
-            t(gain ? 'report.why.fast_gain_text' : 'report.why.fast_lose_text'),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
+        <p className="weight-why__text">{why.text}</p>
       </section>
     );
-  }
-
-  const ai = text?.weight;
-  const template = templateReview(data, f).weight!.items;
-  const maintain = weight?.goal === 'maintain';
-  const onPlan = block.verdict === 'on_plan';
-  const title = onPlan
-    ? t(maintain ? 'report.why.holds' : 'report.why.helped')
-    : block.verdict === 'against'
-      ? t('report.why.against')
-      : t(
-          Math.abs(perWeek) < STALLED
-            ? 'report.why.stalled'
-            : 'report.why.slower',
-        );
-  // The planned change over the same span as the trend's.
-  const planned =
-    weight?.planKgPerWeek && perWeek
-      ? (weight.planKgPerWeek * change) / perWeek
-      : null;
-  const expected = onPlan
-    ? planned !== null && { label: t('report.why.plan'), kg: planned }
-    : weight?.diary
-      ? { label: t('report.why.from_kcal'), kg: weight.diary.expectedKg }
-      : planned !== null && { label: t('report.why.plan'), kg: planned };
 
   return (
     <section className="wcard weight-why" aria-labelledby={titleId}>
       <h2 id={titleId} className="weight-why__title">
         <i className="weight-why__dot" aria-hidden="true" />
-        {title}
+        {why.title}
       </h2>
-      {expected && (
-        <Compare
-          rows={[expected, { label: t('report.why.by_trend'), kg: change }]}
-          signed={f.signed}
-        />
-      )}
-      {block.verdict === 'on_plan' ? (
-        <ul className="weight-why__list">
-          {(ai?.items.length ? ai.items : template).map((it, i) => (
+      {why.bars.length > 0 && <Compare rows={why.bars} signed={f.signed} />}
+      <ul className="weight-why__list">
+        {why.items.map((it, i) =>
+          it.title === null ? (
             <li key={i} className="weight-why__good">
               <span className="weight-why__check" aria-hidden="true">
                 <Check />
               </span>
               <span>
                 {it.text}
-                {'days' in it.ref && (
+                {it.own && (
                   <small className="weight-why__own">
                     {' · '}
                     {t('report.why.own')}
@@ -234,49 +192,27 @@ export function WeightWhyCard({
                 )}
               </span>
             </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="weight-why__list">
-          {block.reasons.map((r, i) => (
-            <li key={r.id} className="weight-why__reason">
-              <h3 className="weight-why__reason-title">{reasonTitle(r, f)}</h3>
-              <LikelihoodMark value={r.likelihood} />
-              <p className="weight-why__text">
-                {ai?.items.find(
-                  (it) => 'finding' in it.ref && it.ref.finding === r.id,
-                )?.text ?? template[i]!.text}
-              </p>
+          ) : (
+            <li key={i} className="weight-why__reason">
+              <h3
+                className={`weight-why__reason-title${it.own ? ' weight-why__reason-title--own' : ''}`}
+              >
+                {it.title}
+              </h3>
+              {it.likelihood && <LikelihoodMark value={it.likelihood} />}
+              <p className="weight-why__text">{it.text}</p>
             </li>
-          ))}
-          {/* Reasons the AI added itself: the code has no title for them. */}
-          {ai?.items
-            .filter(
-              ({ ref }) =>
-                'days' in ref ||
-                !block.reasons.some((r) => r.id === ref.finding),
-            )
-            .map((it, i) => (
-              <li key={`own-${i}`} className="weight-why__reason">
-                <h3 className="weight-why__reason-title weight-why__reason-title--own">
-                  {capital(t('report.why.own'))}
-                </h3>
-                <LikelihoodMark value={it.likelihood} />
-                <p className="weight-why__text">{it.text}</p>
-              </li>
-            ))}
-        </ul>
-      )}
-      {'reasons' in block && !block.reasons.length && !ai?.items.length && (
-        <p className="weight-why__text">{t('report.why.no_reasons')}</p>
-      )}
-      {ai?.step && (
+          ),
+        )}
+      </ul>
+      {why.text && <p className="weight-why__text">{why.text}</p>}
+      {why.step && (
         <p className="weight-why__step">
           <strong>
             <ArrowRight aria-hidden="true" />
             {t('report.why.step')}
           </strong>
-          <span>{ai.step}</span>
+          <span>{why.step}</span>
         </p>
       )}
     </section>

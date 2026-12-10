@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { ReportData } from '@oct/shared';
+import { en } from '../../../i18n/locales/en';
+import { translate, type Key, type Params } from '../../../i18n/translate';
+import { BY_WEIGHT, draftOf, REVIEW_V2, WEEK } from '../fixtures';
+import {
+  exportDoc,
+  hasPersonal,
+  reportText,
+  type ExportFormat,
+  type ReportText,
+} from './exportDoc';
+
+const f: ExportFormat = {
+  t: (key: Key, params?: Params) => translate('en', en, key, params),
+  num: (n) => String(Math.round(n)),
+  locale: 'en',
+  weight: (kg) => `${kg.toFixed(1)} kg`,
+  signed: (kg) => `${kg.toFixed(1)} kg`,
+  units: 'metric',
+  title: 'October 2026',
+  mode: 'month',
+};
+const doc = (data: ReportData, text: ReportText, personal = true) =>
+  exportDoc(data, text, { personal }, f);
+const plain = (data: ReportData, text: ReportText, personal = true) =>
+  reportText(doc(data, text, personal), f);
+
+const { slower } = BY_WEIGHT;
+const AI = {
+  ...REVIEW_V2,
+  takeaway: 'AI: you weigh 80 kg',
+  good: [{ ref: { finding: 'kcal.in' }, text: 'AI: kcal', step: 'AI: walk' }],
+  gaps: [
+    { ref: { finding: 'gap.undercount' }, text: 'AI: 80 kg gap', step: null },
+  ],
+};
+const OLD = { ...slower, v: 1, macros: { ...slower.macros, skewed: [] } };
+const OLD_TEXT = {
+  happened: ['One', 'Two', 'Three', 'Four'],
+  weight: 'Down 0.8 kg',
+  toTry: ['Plan Saturdays', 'Vegetables', 'Less pasta', 'Walk'],
+};
+
+describe('exportDoc (ADR-0059 §6)', () => {
+  it('has the weight and the personal line by default, in the screen order', () => {
+    const blocks = doc(slower, AI);
+    expect(blocks.map((b) => (b.type === 'table' ? b.id : b.type))).toEqual([
+      'head',
+      'takeaway',
+      'calendar',
+      'why',
+      'list',
+      'list',
+      'kcal',
+      'weight',
+      'macros',
+      'above',
+      'dishes',
+      'meals',
+      'note',
+    ]);
+    const text = plain(slower, AI);
+    expect(text).toContain('Male, 34, 180 cm, 80.2 kg');
+    expect(text).toContain('AI: you weigh 80 kg');
+    expect(text).toContain('AI: kcal\n  → Next step: AI: walk');
+  });
+
+  it('switched off: no weight, no personal line, the takeaway is the template one', () => {
+    for (const review of [AI, null])
+      for (const data of Object.values(BY_WEIGHT)) {
+        const text = plain(data, review, false);
+        expect(text).not.toMatch(/\bkg\b|weigh|180|Male|AI: you/i);
+        expect(doc(data, review, false).map((b) => b.type)).not.toContain(
+          'why',
+        );
+      }
+    expect(plain(slower, AI, false)).toContain('AI: kcal');
+  });
+
+  it('turned off in «Data in the report»: nothing to show and nothing to hide', () => {
+    expect(plain(WEEK, null)).not.toMatch(/Male|180/);
+    expect(plain(BY_WEIGHT.off, null)).not.toMatch(/\bkg\b|weigh/i);
+    expect(hasPersonal(BY_WEIGHT.off, null)).toBe(false);
+    expect(hasPersonal(slower, null)).toBe(true);
+  });
+
+  it('never carries a name, an email or a photo, even if a snapshot did', () => {
+    const data = {
+      ...slower,
+      name: 'Bob',
+      email: 'bob@example.com',
+      personal: { ...slower.personal, name: 'Bob', photo: 'bob.jpg' },
+    };
+    expect(JSON.stringify(doc(data, AI))).not.toMatch(/bob/i);
+  });
+
+  it('works without the AI: the templates, no steps', () => {
+    const text = plain(slower, null);
+    expect(text).toContain('Key takeaway');
+    expect(text).not.toContain('→ Next step');
+  });
+
+  it('an old report keeps the old blocks, without the weight', () => {
+    for (const data of [OLD as unknown as ReportData, slower]) {
+      const blocks = doc(data, OLD_TEXT);
+      expect(blocks.map((b) => b.type)).toEqual([
+        'head',
+        'calendar',
+        'table',
+        'table',
+        'list',
+        'list',
+        'list',
+        'note',
+      ]);
+      const text = reportText(blocks, f);
+      expect(text).toContain('What happened\n• One\n• Two\n• Three\n\n');
+      expect(text).toContain('What to try\n1. Plan Saturdays');
+      expect(text).not.toMatch(/Down 0.8|Male|\bkg\b/);
+      expect(hasPersonal(data, OLD_TEXT)).toBe(false);
+    }
+  });
+
+  it('without a norm or entries there are no targets', () => {
+    const text = plain(
+      draftOf('2026-11-02', [2000, null], { norm: null }),
+      null,
+    );
+    expect(text).not.toMatch(/On target|days on target/);
+    expect(
+      doc(draftOf('2026-11-02', [null, null]), null).map((b) => b.type),
+    ).not.toContain('table');
+  });
+});
