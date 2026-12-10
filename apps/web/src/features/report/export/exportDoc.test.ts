@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { ReportData } from '@oct/shared';
 import { en } from '../../../i18n/locales/en';
 import { translate, type Key, type Params } from '../../../i18n/translate';
-import { BY_WEIGHT, draftOf, REVIEW_V2, WEEK } from '../fixtures';
+import {
+  BY_WEIGHT,
+  draftOf,
+  EVEN,
+  REVIEW_RETRO,
+  REVIEW_V2,
+  WEEK,
+} from '../fixtures';
 import { seriesItems } from '../SeriesList';
 import { templateReview } from '../templateReview';
 import {
@@ -52,6 +59,7 @@ describe('exportDoc (ADR-0059 §6)', () => {
       'takeaway',
       'calendar',
       'why',
+      'list',
       'list',
       'list',
       'kcal',
@@ -104,6 +112,26 @@ describe('exportDoc (ADR-0059 §6)', () => {
     const text = plain(slower, review, false);
     expect(text).toContain(templateReview(slower, f).improve[0]!.text);
     expect(text).not.toMatch(/At 34/);
+  });
+
+  it('AC-4.2: the AI returned nothing to improve: the template items, as on the screen', () => {
+    const items = templateReview(BY_WEIGHT.off, f).improve;
+    expect(items.length).toBeGreaterThan(0);
+    expect(doc(BY_WEIGHT.off, { ...REVIEW_RETRO, improve: [] })).toContainEqual(
+      {
+        type: 'list',
+        kind: 'improve',
+        title: 'What to improve',
+        items: items.map(({ text, step }) => ({ text, step })),
+      },
+    );
+  });
+
+  it('an even period says so, as on the screen', () => {
+    const line = 'What to improve\n• A steady period: everything is on target';
+    for (const review of [null, { ...REVIEW_RETRO, improve: [] }])
+      expect(plain(EVEN, review)).toContain(line);
+    expect(plain(EVEN, REVIEW_RETRO)).not.toContain('steady');
   });
 
   it('has the series of the calendar, with and without the weight', () => {

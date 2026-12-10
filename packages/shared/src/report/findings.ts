@@ -3,6 +3,7 @@ import { bmrOf } from '../norm/calculate.js';
 import { ACTIVITY_FACTORS, type Activity, type Sex } from '../norm/schemas.js';
 import type { Weighing } from '../weight/schemas.js';
 import type { ReportDataBase, ReportMeal } from './report.js';
+import type { ReviewRef } from './review.js';
 import type { ReportPlan } from './weight.js';
 
 /** A fact the code found in the period (ADR-0059 §1); the model only words it. */
@@ -39,15 +40,34 @@ const REASON_FINDINGS: Record<string, string[]> = {
   undercount: ['gap.undercount'],
   gaps: ['gap.empty', 'gap.partial'],
 };
-/** The findings already told by the weight block's items with these ids. */
-export const namedFindings = (ids: readonly string[]) =>
-  new Set(ids.flatMap((id) => [id, ...(REASON_FINDINGS[id] ?? [])]));
-
 export type WeightBlock =
   | { verdict: 'on_plan'; helped: Finding[] }
   | { verdict: 'slower' | 'against'; reasons: WeightReason[] }
   | { verdict: 'faster' }
   | { verdict: 'none'; why: 'off' | 'no_profile' | 'few' };
+
+/** Findings of «What helped» the weight, in the templates. */
+export const HELPED_MAX = 3;
+
+/**
+ * The findings the weight block already tells on the screen, not repeated below it (AC-W.6).
+ * `ai`: the items of the AI's weight text. Reasons are always shown; what helped, only without them.
+ */
+export function toldByWeight(
+  block: WeightBlock,
+  ai: readonly { ref: ReviewRef }[] = [],
+) {
+  const named = ai.flatMap(({ ref }) => ('finding' in ref ? ref.finding : []));
+  const ids =
+    block.verdict === 'on_plan'
+      ? ai.length
+        ? named
+        : block.helped.slice(0, HELPED_MAX).map((f) => f.id)
+      : 'reasons' in block
+        ? [...block.reasons.map((r) => r.id), ...named]
+        : [];
+  return new Set(ids.flatMap((id) => [id, ...(REASON_FINDINGS[id] ?? [])]));
+}
 
 /** Only the fields switched on in "Data in the report" (E-P.1). */
 export interface ReportPersonal {

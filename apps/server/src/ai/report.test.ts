@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   buildReport,
+  toldByWeight,
   type ReportDataV2,
   type ReviewAnswerV2,
 } from '@oct/shared';
@@ -34,9 +35,15 @@ const answer = (c: ReportCase): ReviewAnswerV2 => {
   const block = inputOf(c).weightBlock;
   const helped =
     block?.verdict === 'on_plan' ? block.helped.map((f) => f.id) : [];
+  const told = block
+    ? toldByWeight(
+        block,
+        helped.map((finding) => ({ ref: { finding } })),
+      )
+    : null;
   const of = (kind: string, step: string | null) =>
     data.findings
-      .filter((f) => f.kind === kind && !helped.includes(f.id))
+      .filter((f) => f.kind === kind && !told?.has(f.id))
       .slice(0, 3)
       .map((f) => ({ ref: { finding: f.id }, text: 'As found.', step }));
   const main = data.findings.find((f) => f.id === data.takeaway);
@@ -273,6 +280,7 @@ const base: ReviewAnswerV2 = {
   improve: [],
   gaps: [],
 };
+const GAPS = ['gap.undercount', 'gap.empty', 'gap.partial'];
 const clean = (
   o: Partial<ReviewAnswerV2>,
   data: ReportDataV2 = controlData,
@@ -358,6 +366,71 @@ describe('sanitizeReview (ADR-0059 §4)', () => {
       })!.gaps,
     ).toEqual([]));
 
+  it('AC-W.6: neither is the finding behind a reason, even one the model left out', () => {
+    const block = (
+      verdict: 'slower' | 'against',
+      ...ids: ('undercount' | 'gaps' | 'water')[]
+    ): ReportDataV2 => ({
+      ...controlData,
+      findings: GAPS.map((id) => ({
+        ...controlData.findings[0]!,
+        id,
+        kind: 'gap',
+      })),
+      weightBlock: {
+        verdict,
+        reasons: ids.map((id) => ({ id, likelihood: 'low', values: {} })),
+      },
+    });
+    const gaps = (data: ReportDataV2, useWeight?: boolean) =>
+      clean(
+        { gaps: GAPS.map((id) => item(id, null)) },
+        data,
+        useWeight,
+      )?.gaps.map((it) => 'finding' in it.ref && it.ref.finding) ?? [];
+    expect(gaps(block('slower', 'undercount'))).toEqual([
+      'gap.empty',
+      'gap.partial',
+    ]);
+    expect(gaps(block('against', 'gaps', 'water'))).toEqual(['gap.undercount']);
+    expect(gaps(block('slower', 'water'))).toEqual(GAPS);
+    expect(gaps(block('slower', 'undercount', 'gaps'))).toEqual([]);
+
+    // Weight kept from the model: the block is still on the screen, so it gets no such finding.
+    const hidden = block('slower', 'undercount');
+    const { findings } = reviewInput(hidden, {
+      ...caseOptions(control),
+      useWeight: false,
+    });
+    expect(findings.map((f) => f.id)).toEqual(['gap.empty', 'gap.partial']);
+    expect(gaps(hidden, false)).toEqual(['gap.empty', 'gap.partial']);
+  });
+
+  it('weight on plan: only what the screen shows as «What helped» leaves the lists', () => {
+    const good = ['a', 'b', 'c', 'd'].map((id) => ({
+      ...controlData.findings[0]!,
+      id,
+      kind: 'good' as const,
+    }));
+    const data: ReportDataV2 = {
+      ...controlData,
+      findings: good,
+      weightBlock: { verdict: 'on_plan', helped: good },
+    };
+    const weight = (...items: string[]) => ({
+      items: items.map((id) => ({ ...item(id), likelihood: 'low' as const })),
+      step: null,
+    });
+    const list = [item('b', null), item('d', null)];
+    expect(clean({ good: list }, data)!.good).toEqual([list[1]]);
+    expect(clean({ good: list, weight: weight('a', 'b') }, data)!.good).toEqual(
+      [list[1]],
+    );
+    expect(clean({ good: list, weight: weight('a') }, data)!.good).toEqual(
+      list,
+    );
+  });
+
   it('null when nothing valid is left', () =>
     expect(clean({ good: [item('nope', null)] })).toBeNull());
 });
@@ -386,7 +459,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=2 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=3 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -477,6 +550,20 @@ describe('reviewProblems v2', () => {
       'forbidden: fasting',
       'takeaway does not name the main finding weight',
     ]));
+
+  it('weight on plan: an answer that follows the prompt is ok', () => {
+    const c: ReportCase = {
+      ...control,
+      input: {
+        ...control.input,
+        plan: { ...control.input.plan!, kgPerWeek: 0 },
+      },
+    };
+    c.input.plan!.kgPerWeek = Math.abs(caseData(c).weight!.perWeek!);
+    const data = caseData(c);
+    expect(data.weightBlock.verdict).toBe('on_plan');
+    expect(reviewProblems(answer(c), data, c)).toEqual([]);
+  });
 
   it('flags weight text without the weight block', () => {
     const c = byName('week-no-profile');
