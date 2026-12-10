@@ -56,6 +56,8 @@ type State = {
   /** 409 client_outdated: nothing is sent until the page reloads. */
   outdated?: boolean;
   running?: Promise<void>;
+  /** The app only: taking in what its background runner sent; a change waits, the op it edits may be one of them. */
+  reconciling?: Promise<void>;
   again?: boolean;
 };
 // Per database, like `running` in sync.ts: a user switch starts clean.
@@ -88,6 +90,8 @@ type Tx = IDBPTransaction<
 
 /** Changes the local copy and the queue in one transaction, then sends (ADR-0011 §4). */
 async function local<T>(db: Db, change: (tx: Tx) => Promise<T>) {
+  const { reconciling } = stateOf(db);
+  if (reconciling) await reconciling;
   const tx = db.transaction(
     [
       'meals',
@@ -825,6 +829,14 @@ export function flush(db: Db): Promise<void> {
 async function send(db: Db, s: State): Promise<boolean> {
   if (s.outdated) return false;
   clearTimeout(s.timer);
+  // Inline, not NATIVE from native/flag: Rollup drops a dead dynamic import only when the test is in place.
+  if (import.meta.env.MODE === 'native') {
+    // A failed collect never blocks the queue: the ops are idempotent.
+    s.reconciling = reconcile(db)
+      .catch(() => {})
+      .finally(() => (s.reconciling = undefined));
+    await s.reconciling;
+  }
   for (;;) {
     // Refused and parked ops wait; the rest of the queue goes on.
     let op = (await db.getAll('outbox')).find((o) => !o.error && !o.conflict);
@@ -871,134 +883,128 @@ const remembered = (db: Db, body: Pick<MealPatch, 'items'>) => {
     void refreshMyProducts(db).catch(() => {});
 };
 
-const mealSchema = z.custom<Meal>();
-const putSchema = z.custom<WeighingPutResponse>();
-const deleteSchema = z.custom<WeighingDeleteResponse>();
 const photoSchema = z.object({ photoId: z.string() });
-const awardsSchema = z.custom<{ awards: StoredAward[] }>();
-const monthSchema = z.custom<ChallengeMonth>();
 const drinkEntrySchema = z.custom<DrinkEntry>();
-const doseSchema = z.custom<Dose>();
 
-async function deliver(db: Db, op: Op) {
+/** The op's HTTP request; the app's background runner sends the same one (ADR-0048 §5). `uploadPhoto` has its photo for a body. */
+export function requestOf(op: Op): {
+  method: string;
+  path: string;
+  body?: unknown;
+} {
   switch (op.kind) {
     case 'uploadPhoto':
-      return upload(db, op);
+      return { method: 'POST', path: '/api/photos' };
     case 'createMeal':
-      await saved(
-        db,
-        op,
-        await api('/api/meals', mealSchema, { method: 'POST', body: op.body }),
-      );
-      return remembered(db, op.body);
+      return { method: 'POST', path: '/api/meals', body: op.body };
     case 'patchMeal':
-      await saved(
-        db,
-        op,
-        await api(`/api/meals/${op.id}`, mealSchema, {
-          method: 'PATCH',
-          body: op.body,
-        }),
-      );
-      return remembered(db, op.body);
+      return { method: 'PATCH', path: `/api/meals/${op.id}`, body: op.body };
     case 'deleteMeal':
-      await api(`/api/meals/${op.id}`, z.unknown(), { method: 'DELETE' });
-      break;
+      return { method: 'DELETE', path: `/api/meals/${op.id}` };
     case 'patchSettings':
       // The new settings come back with the pull at the end of flush().
-      await api('/api/account/settings', z.unknown(), {
-        method: 'PATCH',
-        body: op.body,
-      });
-      break;
+      return { method: 'PATCH', path: '/api/account/settings', body: op.body };
     case 'putIllustrationChoice':
-      await api('/api/illustrations/choices', z.unknown(), {
+      return {
         method: 'PUT',
+        path: '/api/illustrations/choices',
         body: op.body,
-      });
-      break;
+      };
     case 'putPhotoRetention':
-      await api('/api/account/photo-retention', z.unknown(), {
+      return {
         method: 'PUT',
+        path: '/api/account/photo-retention',
         body: op.body,
-      });
-      break;
+      };
     case 'putWeighing':
-      return weighed(
-        db,
-        op,
-        (
-          await api(`/api/weighings/${op.body.date}`, putSchema, {
-            method: 'PUT',
-            body: { weightKg: op.body.weightKg },
-          })
-        ).profile,
-      );
+      return {
+        method: 'PUT',
+        path: `/api/weighings/${op.body.date}`,
+        body: { weightKg: op.body.weightKg },
+      };
+    case 'deleteWeighing':
+      return { method: 'DELETE', path: `/api/weighings/${op.date}` };
+    case 'putAwards':
+      return { method: 'PUT', path: '/api/awards', body: { awards: op.body } };
+    case 'putChallengeMonth':
+      return {
+        method: 'PUT',
+        path: `/api/challenges/${op.month}`,
+        body: op.body,
+      };
+    case 'createDrinkEntry':
+      return { method: 'POST', path: '/api/drink-entries', body: op.body };
+    case 'deleteDrinkEntry':
+      return {
+        method: 'DELETE',
+        path: `/api/drink-entries/${op.clientId.slice('drink:'.length)}`,
+      };
+    case 'createDose':
+      return { method: 'POST', path: '/api/supplement-doses', body: op.body };
+    case 'deleteDose':
+      return {
+        method: 'DELETE',
+        path: `/api/supplement-doses/${op.clientId.slice('dose:'.length)}`,
+      };
+  }
+}
+
+async function deliver(db: Db, op: Op) {
+  if (op.kind === 'uploadPhoto') return upload(db, op);
+  const { path, ...options } = requestOf(op);
+  await settle(db, op, await api(path, z.unknown(), options));
+}
+
+/** The server took the op: out of the queue, its answer into the local copy. */
+async function settle(db: Db, op: Op, answer: unknown) {
+  switch (op.kind) {
+    case 'uploadPhoto':
+      return uploaded(db, op, (answer as { photoId: string }).photoId);
+    case 'createMeal':
+    case 'patchMeal':
+      await saved(db, op, answer as Meal);
+      return remembered(db, op.body);
+    case 'putWeighing':
     case 'deleteWeighing':
       return weighed(
         db,
         op,
-        (
-          await api(`/api/weighings/${op.date}`, deleteSchema, {
-            method: 'DELETE',
-          })
-        ).profile,
+        (answer as WeighingPutResponse | WeighingDeleteResponse).profile,
       );
     case 'putAwards':
       return merged(
         db,
         op,
         'awards',
-        (
-          await api('/api/awards', awardsSchema, {
-            method: 'PUT',
-            body: { awards: op.body },
-          })
-        ).awards,
+        (answer as { awards: StoredAward[] }).awards,
       );
     case 'putChallengeMonth':
-      return merged(db, op, 'challengeMonths', [
-        await api(`/api/challenges/${op.month}`, monthSchema, {
-          method: 'PUT',
-          body: op.body,
-        }),
-      ]);
+      return merged(db, op, 'challengeMonths', [answer as ChallengeMonth]);
     case 'createDrinkEntry':
-      return logged(
-        db,
-        op,
-        'drinkEntries',
-        await api('/api/drink-entries', drinkEntrySchema, {
-          method: 'POST',
-          body: op.body,
-        }),
-      );
-    case 'deleteDrinkEntry':
-      await api(
-        `/api/drink-entries/${op.clientId.slice('drink:'.length)}`,
-        z.unknown(),
-        { method: 'DELETE' },
-      );
-      break;
+      return logged(db, op, 'drinkEntries', answer as DrinkEntry);
     case 'createDose':
-      return logged(
-        db,
-        op,
-        'supplementDoses',
-        await api('/api/supplement-doses', doseSchema, {
-          method: 'POST',
-          body: op.body,
-        }),
-      );
-    case 'deleteDose':
-      await api(
-        `/api/supplement-doses/${op.clientId.slice('dose:'.length)}`,
-        z.unknown(),
-        { method: 'DELETE' },
-      );
-      break;
+      return logged(db, op, 'supplementDoses', answer as Dose);
+    default:
+      await db.delete('outbox', op.seq!);
   }
-  await db.delete('outbox', op.seq!);
+}
+
+/**
+ * What the app's background runner sent while the app was away leaves the queue before anything
+ * is sent here (ADR-0048 §5), as if it went out from here.
+ */
+async function reconcile(db: Db) {
+  const { collectSent, forgetSent } = await import('../native/outboxMirror');
+  const sent = await collectSent(db.name);
+  for (const d of sent) {
+    const op = await db.get('outbox', d.seq);
+    // Already settled, or another queue with the same numbers.
+    if (op?.kind === d.kind && op.clientId === d.clientId)
+      await settle(db, op, d.answer);
+  }
+  if (!sent.length) return;
+  await forgetSent(sent.map((d) => d.seq));
+  emitChange();
 }
 
 /** The server's merge replaces the local copy (its month keys win), unless a newer change waits. */
@@ -1016,17 +1022,25 @@ async function merged<S extends 'awards' | 'challengeMonths'>(
   await tx.done;
 }
 
+/** A photo waiting in the queue. */
+export async function queuedPhoto(db: Db, clientId: string) {
+  const stored = await db.get('photos', clientId);
+  return stored && 'data' in stored
+    ? new Blob([stored.data], { type: stored.type })
+    : stored;
+}
+
 async function upload(db: Db, op: Op) {
-  const stored = await db.get('photos', op.clientId);
-  const blob =
-    stored && 'data' in stored
-      ? new Blob([stored.data], { type: stored.type })
-      : stored;
+  const blob = await queuedPhoto(db, op.clientId);
   // shortcut: a break after the upload sends the photo again; sweepPhotos removes the orphan.
   const photoId = blob
     ? (await api('/api/photos', photoSchema, { method: 'POST', body: blob }))
         .photoId
     : undefined;
+  await uploaded(db, op, photoId);
+}
+
+async function uploaded(db: Db, op: Op, photoId: string | undefined) {
   const tx = db.transaction(['outbox', 'photos'], 'readwrite');
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);

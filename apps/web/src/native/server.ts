@@ -9,6 +9,8 @@ export function setServerUrl(url: string) {
   localStorage.setItem(KEY, url.trim().replace(/\/+$/, ''));
 }
 
+export const sessionToken = () => token;
+
 /** The session from the app's secure storage; never written to localStorage. */
 export function setToken(value: string | undefined) {
   token = value;

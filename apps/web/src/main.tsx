@@ -12,6 +12,8 @@ import { loadToken } from './native/server';
 
 startUpdates();
 listenInstallPrompt();
+// Unsent changes live in IndexedDB: the OS must not clear the app's (ADR-0048 §5).
+if (NATIVE) void navigator.storage?.persist?.().catch(() => {});
 
 // The demo's server opens (and seeds) first: photo URLs must be ready for the first render (ADR-0043 §3).
 // Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.

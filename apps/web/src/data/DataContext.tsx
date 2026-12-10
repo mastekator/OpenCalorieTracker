@@ -118,10 +118,20 @@ export function DataProvider({
         !updateApplied() &&
         void flush(d).catch(() => {});
       document.addEventListener('visibilitychange', onVisible);
-      unlisten = () =>
+      let stopMirror = () => {};
+      unlisten = () => {
         document.removeEventListener('visibilitychange', onVisible);
+        stopMirror();
+      };
       try {
-        await flush(d); // pulls at the end
+        const flushed = flush(d); // pulls at the end
+        // The app's background runner gets a copy of the queue (ADR-0048 §5). Inline, as in outbox.ts.
+        if (import.meta.env.MODE === 'native') {
+          const { startMirror } = await import('../native/outboxMirror');
+          if (closed) return;
+          stopMirror = startMirror(d);
+        }
+        await flushed;
         await sendTimeZone(d).catch(() => {});
         await refreshMyProducts(d).catch(() => {});
         if (!closed)
