@@ -5,10 +5,11 @@ import {
   addDays,
   ageYears,
   buildReport,
-  calculateNorm,
   daysBetween,
   effectiveNorm,
   isLowIntake,
+  reportPlan,
+  withoutFalsePace,
   REPORT_DAILY_LIMIT,
   REPORT_MAX_DAYS,
   REPORT_MIN_DAYS,
@@ -103,13 +104,6 @@ export function reportInput(
     fatG: n.fatG,
     carbsG: n.carbsG,
   };
-  const calculated = calculateNorm(profile, today);
-  const plan = profile.goal && {
-    goal: profile.goal,
-    kgPerWeek:
-      calculated.status === 'ok' ? (calculated.pace?.kgPerWeek ?? 0) : 0,
-    targetKg: profile.targetWeightKg,
-  };
   const updatedAt = db
     .prepare('SELECT updated_at FROM profiles WHERE user_id = ?')
     .pluck()
@@ -121,7 +115,7 @@ export function reportInput(
     meals,
     weighings,
     norm,
-    plan,
+    plan: reportPlan(profile, today),
     profileUpdatedOn:
       updatedAt === undefined
         ? null
@@ -407,7 +401,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         useProfile: r.use_profile === 1,
         status: r.status,
         error: r.error,
-        data: JSON.parse(r.data) as ReportData,
+        data: withoutFalsePace(JSON.parse(r.data) as ReportData),
         text: r.text === null ? null : JSON.parse(r.text),
         provider: r.provider,
         model: r.model,

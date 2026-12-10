@@ -30,7 +30,7 @@ const days = (kcal: number, logged = 28): DayTotals[] =>
     meals: i < logged ? 1 : 0,
   }));
 
-const lose = (kgPerWeek: number): ReportPlan => ({ goal: 'lose', kgPerWeek });
+const lose = (kgPerWeek: number) => ({ goal: 'lose' as const, kgPerWeek });
 const run = (
   weighings: ReturnType<typeof series>,
   plan: ReportPlan | null,
@@ -76,7 +76,7 @@ describe('weightOf: verdict against the plan (AC-2.12)', () => {
   });
 
   it('maintains within ±0.5 kg a month', () => {
-    const keep: ReportPlan = { goal: 'maintain', kgPerWeek: 0 };
+    const keep = { goal: 'maintain' as const, kgPerWeek: 0 };
     expect(weightVerdict(-0.11, keep)).toBe('steady');
     expect(weightVerdict(0.12, keep)).toBe('against');
   });

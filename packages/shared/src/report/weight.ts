@@ -1,7 +1,7 @@
 import { daysBetween } from '../dates.js';
 import type { DayTotals } from '../diary/summarize.js';
-import type { Macros } from '../norm/calculate.js';
-import type { Goal } from '../norm/schemas.js';
+import { calculateNorm, type Macros } from '../norm/calculate.js';
+import type { Goal, Profile } from '../norm/schemas.js';
 import { weightJumps } from '../weight/jump.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weightTrend } from '../weight/trend.js';
@@ -9,9 +9,20 @@ import { weightTrend } from '../weight/trend.js';
 /** The goal and `NormPace.kgPerWeek` (always positive); `kgPerWeek` is 0 for "maintain". */
 export interface ReportPlan {
   goal: Goal;
-  kgPerWeek: number;
+  /** Null: the goal is to lose or gain, but the profile is not enough to calculate the pace. */
+  kgPerWeek: number | null;
   /** `profiles.target_weight_kg`. */
   targetKg?: number | null;
+}
+
+/** The plan a report compares the weight with; null without a goal. */
+export function reportPlan(profile: Profile, today: string): ReportPlan | null {
+  const { goal, targetWeightKg: targetKg } = profile;
+  if (!goal) return null;
+  if (goal === 'maintain') return { goal, kgPerWeek: 0, targetKg };
+  const norm = calculateNorm(profile, today);
+  const pace = norm.status === 'ok' ? norm.pace : null;
+  return { goal, kgPerWeek: pace?.kgPerWeek ?? null, targetKg };
 }
 
 export type WeightVerdict =
@@ -33,13 +44,13 @@ export interface ReportWeight {
   change: number | null;
   /** kg a week over the span; null when `few`. */
   perWeek: number | null;
-  /** Null without a plan or when `few`. */
+  /** Null without a plan or its pace, or when `few`. */
   verdict: WeightVerdict | null;
   /** `faster` and |pace| above 1 % of the trend weight a week. */
   fastWarn: boolean;
   /**
    * Weight against the diary: expected = ±kgPerWeek × weeks + Σ(kcal − norm)/7700 over logged
-   * days. Null without a norm, when `few`, or with fewer logged days than half the period (E-2.3).
+   * days. Null without a norm or a known pace, when `few`, or with fewer logged days than half the period (E-2.3).
    */
   diary: { expectedKg: number; missedKcalPerDay: number | null } | null;
   jumps: ReportJump[];
@@ -51,7 +62,7 @@ export interface ReportWeight {
   endKg?: number | null;
   /** Weighings from `from` to the last day. */
   count?: number;
-  /** Planned kg a week with its sign (−0.4 to lose); null without a plan. */
+  /** Planned kg a week with its sign (−0.4 to lose); null without a plan or its pace. */
   planKgPerWeek?: number | null;
   goal?: Goal | null;
   targetKg?: number | null;
@@ -65,7 +76,7 @@ const signOf = (plan: ReportPlan | null) =>
 
 export function weightVerdict(
   perWeek: number,
-  plan: ReportPlan,
+  plan: ReportPlan & { kgPerWeek: number },
 ): WeightVerdict {
   // ±0.5 kg a month; drifting further while maintaining is against the plan.
   if (plan.goal === 'maintain')
@@ -108,9 +119,11 @@ export function weightOf(
     const b = trendAt.get(j.to)!;
     return { ...j, trendKg: a === null || b === null ? null : b - a };
   });
+  // An unknown pace is not a zero one: nothing to compare the weight with.
+  const pace = plan?.kgPerWeek ?? null;
   const extra = {
     count: points.filter((p) => p.date >= from).length,
-    planKgPerWeek: plan && signOf(plan) * plan.kgPerWeek,
+    planKgPerWeek: pace === null ? null : signOf(plan) * pace,
     goal: plan?.goal ?? null,
     targetKg: plan?.targetKg ?? null,
   };
@@ -133,12 +146,15 @@ export function weightOf(
   const startKg = trend![base]!;
   const change = endKg - startKg;
   const perWeek = (change / span) * 7;
-  const verdict = plan && weightVerdict(perWeek, plan);
+  const verdict =
+    plan && pace !== null
+      ? weightVerdict(perWeek, { ...plan, kgPerWeek: pace })
+      : null;
   const logged = days.filter((d) => d.meals > 0);
   let diary: ReportWeight['diary'] = null;
-  if (norm && logged.length * 2 >= days.length) {
+  if (norm && (!plan || pace !== null) && logged.length * 2 >= days.length) {
     const expectedKg =
-      (signOf(plan) * (plan?.kgPerWeek ?? 0) * span) / 7 +
+      (signOf(plan) * (pace ?? 0) * span) / 7 +
       logged.reduce((s, d) => s + d.kcal - norm.kcal, 0) / KCAL_PER_KG;
     const over = change - expectedKg;
     diary = {

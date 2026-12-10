@@ -6870,5 +6870,670 @@
       },
       "profileUpdatedOn": null
     }
+  },
+  {
+    "name": "no-pace-ru",
+    "locale": "ru",
+    "useProfile": true,
+    "useWeight": true,
+    "profile": {
+      "sex": null,
+      "birthDate": "1992-06-01",
+      "heightCm": null,
+      "weightKg": 90,
+      "activity": "light",
+      "goal": "lose",
+      "targetWeightKg": 80,
+      "deadline": null
+    },
+    "input": {
+      "from": "2026-11-30",
+      "to": "2026-12-09",
+      "today": "2026-12-09",
+      "meals": [
+        {
+          "localDate": "2026-11-30",
+          "eatenAt": "2026-11-30T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Сырники со сметаной",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-30",
+          "eatenAt": "2026-11-30T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Гречка с курицей",
+              "grams": 300,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-30",
+          "eatenAt": "2026-11-30T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Омлет с овощами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-01",
+          "eatenAt": "2026-12-01T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Овсянка с ягодами",
+              "grams": 250,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-01",
+          "eatenAt": "2026-12-01T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 1100.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 154.8,
+          "items": [
+            {
+              "name": "Борщ",
+              "grams": 350,
+              "kcal": 1100.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 154.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-01",
+          "eatenAt": "2026-12-01T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Творог с мёдом",
+              "grams": 200,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "eatenAt": "2026-12-02T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Сырники со сметаной",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "eatenAt": "2026-12-02T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Гречка с курицей",
+              "grams": 300,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "eatenAt": "2026-12-02T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Омлет с овощами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-03",
+          "eatenAt": "2026-12-03T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Овсянка с ягодами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-03",
+          "eatenAt": "2026-12-03T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Борщ",
+              "grams": 350,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-03",
+          "eatenAt": "2026-12-03T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Творог с мёдом",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-04",
+          "eatenAt": "2026-12-04T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Сырники со сметаной",
+              "grams": 200,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-04",
+          "eatenAt": "2026-12-04T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 1100.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 154.8,
+          "items": [
+            {
+              "name": "Гречка с курицей",
+              "grams": 300,
+              "kcal": 1100.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 154.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-04",
+          "eatenAt": "2026-12-04T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Омлет с овощами",
+              "grams": 250,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-05",
+          "eatenAt": "2026-12-05T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Овсянка с ягодами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-05",
+          "eatenAt": "2026-12-05T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Борщ",
+              "grams": 350,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-05",
+          "eatenAt": "2026-12-05T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Творог с мёдом",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-06",
+          "eatenAt": "2026-12-06T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Сырники со сметаной",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-06",
+          "eatenAt": "2026-12-06T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Гречка с курицей",
+              "grams": 300,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-06",
+          "eatenAt": "2026-12-06T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Омлет с овощами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-07",
+          "eatenAt": "2026-12-07T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Овсянка с ягодами",
+              "grams": 250,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-07",
+          "eatenAt": "2026-12-07T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 1100.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 154.8,
+          "items": [
+            {
+              "name": "Борщ",
+              "grams": 350,
+              "kcal": 1100.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 154.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-07",
+          "eatenAt": "2026-12-07T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 550.0,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 77.4,
+          "items": [
+            {
+              "name": "Творог с мёдом",
+              "grams": 200,
+              "kcal": 550.0,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 77.4
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-08",
+          "eatenAt": "2026-12-08T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Сырники со сметаной",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-08",
+          "eatenAt": "2026-12-08T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Гречка с курицей",
+              "grams": 300,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-08",
+          "eatenAt": "2026-12-08T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Омлет с овощами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-09",
+          "eatenAt": "2026-12-09T05:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Овсянка с ягодами",
+              "grams": 250,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-09",
+          "eatenAt": "2026-12-09T10:00:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 895.0,
+          "proteinG": 41.5,
+          "fatG": 35.0,
+          "carbsG": 103.5,
+          "items": [
+            {
+              "name": "Борщ",
+              "grams": 350,
+              "kcal": 895.0,
+              "proteinG": 41.5,
+              "fatG": 35.0,
+              "carbsG": 103.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-09",
+          "eatenAt": "2026-12-09T16:30:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 447.5,
+          "proteinG": 20.8,
+          "fatG": 17.5,
+          "carbsG": 51.8,
+          "items": [
+            {
+              "name": "Творог с мёдом",
+              "grams": 200,
+              "kcal": 447.5,
+              "proteinG": 20.8,
+              "fatG": 17.5,
+              "carbsG": 51.8
+            }
+          ]
+        }
+      ],
+      "weighings": [
+        {
+          "date": "2026-11-17",
+          "weightKg": 90.0
+        },
+        {
+          "date": "2026-11-20",
+          "weightKg": 89.82
+        },
+        {
+          "date": "2026-11-24",
+          "weightKg": 89.58
+        },
+        {
+          "date": "2026-11-27",
+          "weightKg": 89.4
+        },
+        {
+          "date": "2026-12-01",
+          "weightKg": 89.17
+        },
+        {
+          "date": "2026-12-04",
+          "weightKg": 88.99
+        },
+        {
+          "date": "2026-12-08",
+          "weightKg": 88.75
+        }
+      ],
+      "norm": {
+        "kcal": 2000,
+        "proteinG": 124,
+        "fatG": 67,
+        "carbsG": 250
+      },
+      "plan": {
+        "goal": "lose",
+        "kgPerWeek": null,
+        "targetKg": 80
+      },
+      "profileUpdatedOn": null
+    }
   }
 ]

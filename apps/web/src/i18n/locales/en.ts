@@ -3453,6 +3453,8 @@ export const en = {
       },
       no_goal: 'Set a goal to compare your weight with the plan',
       set_goal: 'Set a goal',
+      no_pace: 'Fill in your profile to compare your weight with the plan',
+      fill_profile: 'Fill in profile',
       enable: 'Include weight in the report',
       log: 'Log weight',
     },

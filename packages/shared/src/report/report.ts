@@ -11,6 +11,7 @@ import { KCAL_FLOOR, type Sex } from '../norm/schemas.js';
 import type { Weighing } from '../weight/schemas.js';
 import {
   buildFindings,
+  takeawayOf,
   type Finding,
   type ReportPerson,
   type ReportPersonal,
@@ -156,6 +157,40 @@ export interface ReportDataV2 extends ReportDataBase {
 }
 
 export type ReportData = ReportDataV1 | ReportDataV2;
+
+/**
+ * A stored snapshot without its false weight verdict (OCT-971): an unknown pace was once saved as
+ * zero, while a real pace to lose or gain is never zero.
+ */
+export function withoutFalsePace(data: ReportData): ReportData {
+  const { weight } = data;
+  if (
+    !weight ||
+    (weight.goal !== 'lose' && weight.goal !== 'gain') ||
+    weight.planKgPerWeek !== 0
+  )
+    return data;
+  const clean = {
+    ...weight,
+    planKgPerWeek: null,
+    verdict: null,
+    fastWarn: false,
+    diary: null,
+  };
+  if (data.v === 1) return { ...data, weight: clean };
+  const findings = data.findings.filter((f) => f.topic !== 'weight');
+  const weightBlock: WeightBlock =
+    data.weightBlock.verdict === 'none'
+      ? data.weightBlock
+      : { verdict: 'none', why: 'no_pace' };
+  return {
+    ...data,
+    weight: clean,
+    findings,
+    weightBlock,
+    takeaway: takeawayOf(findings, weightBlock),
+  };
+}
 
 /** AC-3.5: the average over the days with meals is below 1200 (female) / 1500 kcal (male or unknown). */
 export const isLowIntake = (average: Macros | null, sex: Sex | null) =>

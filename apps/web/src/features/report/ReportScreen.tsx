@@ -3,8 +3,8 @@ import { CalendarX2, ChevronDown, RefreshCw } from 'lucide-react';
 import {
   ageYears,
   buildReport,
-  calculateNorm,
   isLowIntake,
+  reportPlan,
   REPORT_MIN_DAYS,
   type ReportData,
   type ReportDataV2,
@@ -335,7 +335,6 @@ function Draft({
     if (!meals || !weighings || !profile || norm === undefined)
       return undefined;
     const p = profile.profile;
-    const calc = calculateNorm(p, today);
     // The same input as the server's snapshot (reports/routes.ts reportInput).
     const report = buildReport({
       from,
@@ -349,13 +348,7 @@ function Draft({
         fatG: norm.fatG,
         carbsG: norm.carbsG,
       },
-      plan: p.goal
-        ? {
-            goal: p.goal,
-            kgPerWeek: calc.status === 'ok' ? (calc.pace?.kgPerWeek ?? 0) : 0,
-            targetKg: p.targetWeightKg,
-          }
-        : null,
+      plan: reportPlan(p, today),
       // shortcut: the local profile has no updated_at, so the draft never marks «norm changed»; the saved report does (OCT-743).
       profileUpdatedOn: null,
       weight: withWeight,

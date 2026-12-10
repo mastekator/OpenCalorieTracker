@@ -44,7 +44,25 @@ export type WeightBlock =
   | { verdict: 'on_plan'; helped: Finding[] }
   | { verdict: 'slower' | 'against'; reasons: WeightReason[] }
   | { verdict: 'faster' }
-  | { verdict: 'none'; why: 'off' | 'no_profile' | 'few' };
+  | {
+      verdict: 'none';
+      /**
+       * `no_profile`: no goal. `no_pace`: the goal is set, the profile is not enough for its pace.
+       * `minor`: under 18, no pace even with a full profile.
+       */
+      why: 'off' | 'few' | 'no_profile' | 'no_pace' | 'minor';
+    };
+
+/** AC-1.6: the weight block when it has a verdict, else the first "improve", else the first "good". */
+export const takeawayOf = (
+  findings: readonly Finding[],
+  weightBlock: WeightBlock,
+) =>
+  weightBlock.verdict !== 'none'
+    ? 'weight'
+    : (findings.find((f) => f.kind === 'improve')?.id ??
+      findings.find((f) => f.kind === 'good')?.id ??
+      null);
 
 /** Findings of «What helped» the weight, in the templates. */
 export const HELPED_MAX = 3;
@@ -323,7 +341,15 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
   let weightBlock: WeightBlock;
   if (!input.weight) weightBlock = { verdict: 'none', why: 'off' };
   else if (!w || w.few) weightBlock = { verdict: 'none', why: 'few' };
-  else if (!w.verdict) weightBlock = { verdict: 'none', why: 'no_profile' };
+  else if (!w.verdict)
+    weightBlock = {
+      verdict: 'none',
+      why: !w.goal
+        ? 'no_profile'
+        : (input.person?.age ?? 18) < 18
+          ? 'minor'
+          : 'no_pace',
+    };
   else if (w.verdict === 'on_plan' || w.verdict === 'steady')
     weightBlock = {
       verdict: 'on_plan',
@@ -432,14 +458,6 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
     };
   }
 
-  // AC-1.6: the weight block when it has a verdict, else the first "improve", else the first "good".
-  const takeaway =
-    weightBlock.verdict !== 'none'
-      ? 'weight'
-      : (findings.find((f) => f.kind === 'improve')?.id ??
-        findings.find((f) => f.kind === 'good')?.id ??
-        null);
-
   const person = input.person;
   const lastWeighing = input.weighings
     .filter((p) => p.date <= last)
@@ -459,7 +477,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
     findings,
     weightBlock,
     /** A finding id, 'weight' for the weight block, or null without findings. */
-    takeaway,
+    takeaway: takeawayOf(findings, weightBlock),
     personal: Object.keys(personal).length ? personal : null,
   };
 }
