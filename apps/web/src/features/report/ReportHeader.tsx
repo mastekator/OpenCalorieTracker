@@ -1,8 +1,44 @@
 import { cmToFtIn, type ReportData, type Units } from '@oct/shared';
 import { UserRound } from 'lucide-react';
-import { useT } from '../../i18n';
-import { NB, useWeightFormat } from '../weight/format';
+import { NB } from '../weight/format';
+import { useReviewFormat, type ReviewFormat } from './templateReview';
 import './ReportHeader.css';
+
+/** «31 days · 28 with entries · 3 without entries» */
+export function metaLine(data: ReportData, { t }: ReviewFormat) {
+  const gaps = data.days.length - data.summary.daysWithMeals;
+  return [
+    t('report.meta', {
+      count: data.days.length,
+      n: data.summary.daysWithMeals,
+    }),
+    gaps > 0 && t('report.meta_gaps', { n: gaps }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** «Male, 34, 180 cm, 82.4 kg»; null when the report has none of it. */
+export function personalLine(data: ReportData, units: Units, f: ReviewFormat) {
+  const personal = data.v === 2 ? data.personal : null;
+  if (!personal) return null;
+  const height = (cm: number) => {
+    if (units !== 'us') return `${f.num(cm)}${NB}${f.t('unit.cm')}`;
+    const { ft, in: inches } = cmToFtIn(cm);
+    return `${ft}′${NB}${inches}″`;
+  };
+  return (
+    [
+      personal.sex && f.t(`report.personal.${personal.sex}`),
+      personal.age !== undefined &&
+        f.t('report.personal.age', { count: personal.age }),
+      personal.heightCm !== undefined && height(personal.heightCm),
+      personal.weightKg !== undefined && f.weight(personal.weightKg),
+    ]
+      .filter(Boolean)
+      .join(', ') || null
+  );
+}
 
 /** The days of the period and, when the settings allow, the line about the user (E-P.1). */
 export function ReportMeta({
@@ -12,40 +48,15 @@ export function ReportMeta({
   data: ReportData;
   units: Units;
 }) {
-  const { t, num } = useT();
-  const f = useWeightFormat(units);
-  const personal = data.v === 2 ? data.personal : null;
-  const gaps = data.days.length - data.summary.daysWithMeals;
-  const height = (cm: number) => {
-    if (units !== 'us') return `${num(cm)}${NB}${t('unit.cm')}`;
-    const { ft, in: inches } = cmToFtIn(cm);
-    return `${ft}′${NB}${inches}″`;
-  };
+  const f = useReviewFormat(units);
+  const personal = personalLine(data, units, f);
   return (
     <>
-      <p className="report__meta">
-        {[
-          t('report.meta', {
-            count: data.days.length,
-            n: data.summary.daysWithMeals,
-          }),
-          gaps > 0 && t('report.meta_gaps', { n: gaps }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
+      <p className="report__meta">{metaLine(data, f)}</p>
       {personal && (
         <p className="report__personal">
           <UserRound aria-hidden="true" />
-          {[
-            personal.sex && t(`report.personal.${personal.sex}`),
-            personal.age !== undefined &&
-              t('report.personal.age', { count: personal.age }),
-            personal.heightCm !== undefined && height(personal.heightCm),
-            personal.weightKg !== undefined && f.weight(personal.weightKg),
-          ]
-            .filter(Boolean)
-            .join(', ')}
+          {personal}
         </p>
       )}
     </>

@@ -18,7 +18,7 @@ import {
 import { AiReportCard, ReportBar } from './AiReportCard';
 import { Button } from '../../ui/Button/Button';
 import { ReportDraftView, ReportSavedView } from './ReportScreen';
-import { ShareBar } from './ShareBar';
+import { ShareButton } from './ShareSheet';
 import { WeightWhyCard } from './WeightWhyCard';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
@@ -188,10 +188,11 @@ export const Saved: StoryObj<typeof ReportSavedView> = {
     },
     bar: (
       <ReportBar>
-        <ShareBar
+        <ShareButton
           data={OCT_WEIGHT.data}
           review={SAVED.text}
           title="October 2026"
+          units="metric"
           mode="month"
         />
       </ReportBar>
