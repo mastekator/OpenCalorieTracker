@@ -46,7 +46,7 @@ const TONE = {
   against: 'warn',
 } as const satisfies Record<WeightVerdict, string>;
 
-/** «Weight» on the report (OCT-153 2.8, 2W): verdict, chart, tiles, the diary check, jumps. */
+/** «Weight» under «Details» (OCT-153 2.8, 2W): verdict, chart, tiles, the diary check, jumps. */
 export function WeightPeriodCard({
   data,
   weighings,
@@ -72,10 +72,9 @@ export function WeightPeriodCard({
   const points = first < 0 ? [] : all.slice(first);
   const kg = (v: number) => `${f.signed(f.shown(v))}${NB}${f.unit}`;
 
-  const head = (verdict: WeightVerdict | null) => (
-    <div className="wcard__head">
-      <h2 className="wcard__title">{t('report.weight.title')}</h2>
-      {verdict && (
+  const head = (verdict: WeightVerdict | null) =>
+    verdict && (
+      <div>
         <Badge tone={TONE[verdict]}>
           {verdict === 'on_plan' || verdict === 'steady' ? (
             <Check aria-hidden="true" />
@@ -88,9 +87,8 @@ export function WeightPeriodCard({
           )}
           {t(`report.weight.verdict.${verdict}`)}
         </Badge>
-      )}
-    </div>
-  );
+      </div>
+    );
   const aiText = text && <p className="report-weight__text">{text}</p>;
   const add = (
     <Button variant="tonal" small onClick={onOpenWeight}>
@@ -101,8 +99,10 @@ export function WeightPeriodCard({
 
   if (!w || (w.count ?? points.length) === 0)
     return (
-      <section className="wcard" aria-label={t('report.weight.title')}>
-        {head(null)}
+      <section
+        className="report-details__card"
+        aria-label={t('report.weight.title')}
+      >
         <p className="report-weight__muted">{t('report.weight.none')}</p>
         {aiText}
         {add}
@@ -111,8 +111,10 @@ export function WeightPeriodCard({
 
   if (w.few)
     return (
-      <section className="wcard" aria-label={t('report.weight.title')}>
-        {head(null)}
+      <section
+        className="report-details__card"
+        aria-label={t('report.weight.title')}
+      >
         {points.length > 0 && (
           <p>
             {t('report.weight.few', {
@@ -151,7 +153,10 @@ export function WeightPeriodCard({
   ].filter(Boolean);
 
   return (
-    <section className="wcard" aria-label={t('report.weight.title')}>
+    <section
+      className="report-details__card"
+      aria-label={t('report.weight.title')}
+    >
       {head(w.verdict)}
       {points.length > 0 && trend && (
         <>

@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { EMPTY, NO_NORM, OCTOBER, SKEWED } from './fixtures';
+import {
+  BY_WEIGHT,
+  dishesOf,
+  EMPTY,
+  MONTH_DISH_MEALS,
+  NO_NORM,
+  OCTOBER,
+  SKEWED,
+} from './fixtures';
 import { ReportDraftView } from './ReportScreen';
 import { ReportNumbers } from './ReportNumbers';
 
@@ -11,7 +19,12 @@ afterEach(cleanup);
 const numbers = (data: typeof OCTOBER, onOpenDay = vi.fn()) =>
   renderLoaded(
     <I18nProvider>
-      <ReportNumbers data={data} mode="month" onOpenDay={onOpenDay} />
+      <ReportNumbers
+        data={data}
+        mode="month"
+        units="metric"
+        onOpenDay={onOpenDay}
+      />
     </I18nProvider>,
   );
 
@@ -48,14 +61,59 @@ describe('ReportNumbers', () => {
     ).toBeTruthy();
   });
 
-  it('shows only «No data» and the disclaimer for an empty period', async () => {
+  it('has only the disclaimer for an empty period: no «Details», no «No data» card', async () => {
     await numbers(EMPTY);
-    expect(screen.getByRole('heading', { name: 'No data: 7 d' })).toBeTruthy();
-    expect(screen.queryByText('Calories')).toBeNull();
-    expect(screen.queryByText('By meal')).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText(/No data/)).toBeNull();
     expect(
       screen.getByText('Not medical advice. Targets are approximate.'),
     ).toBeTruthy();
+  });
+
+  it('six folded rows with one number each, opened one by one', async () => {
+    await renderLoaded(
+      <I18nProvider>
+        <ReportNumbers
+          data={{ ...BY_WEIGHT.slower, dishes: dishesOf(MONTH_DISH_MEALS) }}
+          mode="month"
+          units="metric"
+          onOpenDay={vi.fn()}
+          weight={<p>Weight card</p>}
+        />
+      </I18nProvider>,
+    );
+    const rows = [...document.querySelectorAll('details')];
+    expect(rows.map((r) => r.querySelector('summary')!.textContent)).toEqual([
+      expect.stringMatching(/^Calories[\d,\u202f]+ a day$/),
+      expect.stringMatching(/^Weight−[\d.]+\u00a0kg$/),
+      expect.stringMatching(/^MacrosP \d+ · F \d+ · C \d+$/),
+      expect.stringMatching(/^Days above target\d+$/),
+      // Every dish of the period, not only the ten listed.
+      'Dishes11',
+      expect.stringMatching(/^Mealspeak at \d\d:00$/),
+    ]);
+    expect(rows.some((r) => r.open)).toBe(false);
+    fireEvent.click(rows[2]!.querySelector('summary')!);
+    expect(rows.map((r) => r.open)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('the shares of the meals add up to 100 %', async () => {
+    const thirds = { breakfast: 100, lunch: 100, dinner: 100, snack: null };
+    await numbers({
+      ...OCTOBER,
+      mealTimes: { ...OCTOBER.mealTimes, byType: thirds },
+    });
+    const shares = [...document.querySelectorAll('.report-numbers__meal')].map(
+      (x) => Number(/(\d+)%/.exec(x.textContent)![1]),
+    );
+    expect(shares).toEqual([34, 33, 33]);
   });
 
   it('compares nothing without a norm and invites to set one', async () => {

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { CalendarX2, ChevronDown, RefreshCw } from 'lucide-react';
 import {
   ageYears,
@@ -16,7 +23,7 @@ import {
 import { Redirect, useLocation, useSearch } from 'wouter';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { createReport, getReport, regenerateReport } from '../../api/reports';
-import { flush, patchSettings } from '../../data/outbox';
+import { reportSettingsError } from '../../data/outbox';
 import { cacheReport, cachedReport, removeReport } from '../../data/reports';
 import {
   useAiStatus,
@@ -39,13 +46,14 @@ import { useDesktop } from '../../styles/breakpoints';
 import { DayPager } from '../diary/DayPager';
 import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
+import { reportSettingsFrom } from '../settings/ReportSettingsScreen';
 import { NormInvite } from '../diary/NormInvite';
 import { AiReportCard, ReportBar, type AiCardState } from './AiReportCard';
 import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
 import { ReportHeader, ReportMeta } from './ReportHeader';
-import { ReportNumbers } from './ReportNumbers';
-import { RetroList } from './RetroList';
+import { ReportNumbers, reportSections } from './ReportNumbers';
+import { RetroList, type ReportTarget } from './RetroList';
 import { SeriesList } from './SeriesList';
 import { ShareButton } from './ShareSheet';
 import { TakeawayCard } from './TakeawayCard';
@@ -88,67 +96,100 @@ type ViewProps = {
 type BodyProps = {
   data: ReportData;
   mode: ReportMode;
+  units: Units;
   /** The calendar's last cell: the end of the week or month, or `to` of a custom period. */
   end: string;
   /** v2: the main conclusion and «why the weight moved» around the calendar. */
   takeaway?: ReactNode;
   why?: ReactNode;
-  retro?: ReactNode;
+  /** The review; `nav` makes its items lead to the numbers below. */
+  retro?: (nav: RetroNav) => ReactNode;
   ai?: ReactNode;
+  /** Under the numbers: who wrote the text. */
+  foot?: ReactNode;
   weight?: ReactNode;
   meals?: readonly ReportMeal[];
   onOpenDay: (date: string) => void;
   onSetNorm: () => void;
 };
+type RetroNav = Pick<ComponentProps<typeof RetroList>, 'targets' | 'onOpen'>;
 
-/** Calendar, series, the AI card and the numbers: the same in the draft and the saved report. */
+/** The same in the draft and the saved report, in the phone's order; the desktop's columns are CSS. */
 function ReportBody({
   data,
   mode,
+  units,
   end,
   takeaway,
   why,
   retro,
   ai,
+  foot,
   weight,
   meals,
   onOpenDay,
   onSetNorm,
 }: BodyProps) {
   const { t } = useT();
-  const desktop = useDesktop();
-  const numbers = (part: 'all' | 'main' | 'side') => (
-    <ReportNumbers
-      data={data}
-      mode={mode}
-      onOpenDay={onOpenDay}
-      weight={weight}
-      meals={meals}
-      part={part}
-    />
+  const root = useRef<HTMLDivElement>(null);
+  const open = (target: ReportTarget) => {
+    const el = root.current?.querySelector<HTMLElement>(
+      `[data-section="${target}"]`,
+    );
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    (el.querySelector('summary') ?? el).focus({ preventScroll: true });
+    el.scrollIntoView({
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    });
+  };
+  const invite = data.v === 1 && !data.norm && (
+    <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
   );
   return (
-    <div className="report__cols">
-      <div className="report__col">
-        {takeaway}
-        {data.v === 1 && !data.norm && (
-          <NormInvite onSet={onSetNorm} text={t('report.set_norm')} />
-        )}
-        <section className="wcard" aria-label={t('report.calendar.label')}>
-          <PeriodCalendar
-            days={data.days}
-            end={end}
-            norm={data.norm && data.norm.kcal}
-            onOpenDay={onOpenDay}
-          />
-          <SeriesList {...data} />
-        </section>
+    <div className="report__cols" ref={root}>
+      {(takeaway || invite) && (
+        <div className="report__lead">
+          {takeaway}
+          {invite}
+        </div>
+      )}
+      <section
+        className="wcard report__calendar"
+        aria-label={t('report.calendar.label')}
+        data-section="calendar"
+        tabIndex={-1}
+      >
+        <PeriodCalendar
+          days={data.days}
+          end={end}
+          norm={data.norm && data.norm.kcal}
+          onOpenDay={onOpenDay}
+        />
+        <SeriesList {...data} />
+      </section>
+      <div className="report__review">
         {why}
-        {retro}
+        {retro?.({
+          targets: new Set([
+            ...reportSections(data, !!weight),
+            'calendar',
+          ]) as ReadonlySet<ReportTarget>,
+          onOpen: open,
+        })}
         {ai}
-        {desktop && numbers('side')}
       </div>
-      {numbers(desktop ? 'main' : 'all')}
+      <ReportNumbers
+        data={data}
+        mode={mode}
+        units={units}
+        onOpenDay={onOpenDay}
+        weight={weight}
+        meals={meals}
+        foot={foot}
+      />
     </div>
   );
 }
@@ -262,7 +303,10 @@ export function ReportDraftView({
               />
             }
             why={why}
-            retro={<RetroList data={data} text={null} units={units} />}
+            units={units}
+            retro={(nav) => (
+              <RetroList data={data} text={null} units={units} {...nav} />
+            )}
             ai={ai}
             weight={weight}
             meals={meals}
@@ -381,6 +425,11 @@ function Draft({
     setSending(true);
     setError(null);
     try {
+      const unsent = await reportSettingsError(db);
+      if (unsent) {
+        setError(unsent);
+        return setSending(false);
+      }
       const { id } = await createReport({
         from,
         to,
@@ -421,7 +470,7 @@ function Draft({
             text={null}
             units={units}
             onEnableWeight={() =>
-              void patchSettings(db, { reportWeight: true })
+              navigate(reportSettingsFrom(reportPath(from, to)))
             }
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate('/profile')}
@@ -618,13 +667,21 @@ export function ReportSavedView({
           )
         }
         why={why}
-        retro={
+        units={units}
+        retro={(nav) =>
           v2 && (
-            <RetroList data={v2} text={text} units={units} writing={writing} />
+            <RetroList
+              data={v2}
+              text={text}
+              units={units}
+              writing={writing}
+              {...nav}
+            />
           )
         }
         // v2 says the other states in its own blocks; what is left is who wrote the text.
-        ai={(!v2 || card.kind === 'done') && <AiReportCard state={card} />}
+        ai={!v2 && <AiReportCard state={card} />}
+        foot={v2 && card.kind === 'done' && <AiReportCard state={card} />}
         weight={weight}
         meals={meals}
         onOpenDay={onOpenDay}
@@ -645,6 +702,8 @@ export function SavedReportScreen({ id }: { id: number }) {
   const today = useToday();
   const online = useOnline();
   const [, navigate] = useLocation();
+  const search = useSearch();
+  const settings = useSettings();
   const weighings = useWeighings();
   const units = useUnits();
   const [report, setReport] = useState<ReportResponse>();
@@ -705,6 +764,8 @@ export function SavedReportScreen({ id }: { id: number }) {
     setSending(true);
     setError(null);
     try {
+      const unsent = await reportSettingsError(db);
+      if (unsent) return setError(unsent);
       await regenerateReport(id, today);
       setReport({ ...report, status: 'pending', stale: false });
       setRound((r) => r + 1);
@@ -713,19 +774,6 @@ export function SavedReportScreen({ id }: { id: number }) {
     } finally {
       setSending(false);
     }
-  };
-  /** The server reads the setting when it builds the snapshot, so it must get there first. */
-  const enableWeight = async () => {
-    setSending(true);
-    setError(null);
-    await patchSettings(db, { reportWeight: true });
-    await flush(db).catch(() => {});
-    const queued = (await db.getAll('outbox')).find(
-      (op) => op.kind === 'patchSettings',
-    );
-    if (!queued) return regenerate();
-    setError((queued.error as ClientErrorCode | undefined) ?? 'network');
-    setSending(false);
   };
   const cancel = async () => {
     setSending(true);
@@ -827,8 +875,21 @@ export function SavedReportScreen({ id }: { id: number }) {
             data={report.data}
             text={textV2(report, card)}
             units={units}
-            onEnableWeight={() => void enableWeight()}
-            enableDisabled={off || report.status === 'pending'}
+            onEnableWeight={() =>
+              navigate(
+                reportSettingsFrom(
+                  `${REPORTS_PATH}/${id}${search && `?${search}`}`,
+                ),
+              )
+            }
+            onRegenerate={
+              settings && settings.reportWeight !== false
+                ? () => void regenerate()
+                : undefined
+            }
+            regenerateDisabled={
+              off || card.kind === 'busy' || error === 'report_limit_reached'
+            }
             onOpenWeight={() => navigate('/weight')}
             onSetGoal={() => navigate('/profile')}
           />

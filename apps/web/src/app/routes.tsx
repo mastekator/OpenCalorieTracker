@@ -39,6 +39,11 @@ import { ExportScreen } from '../features/settings/ExportScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
 import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
+import {
+  REPORT_SETTINGS_PATH,
+  reportOf,
+  ReportSettingsScreen,
+} from '../features/settings/ReportSettingsScreen';
 import { WebhookScreen } from '../features/settings/WebhookScreen';
 import { WebhooksScreen } from '../features/settings/WebhooksScreen';
 import { McpScreen } from '../features/settings/McpScreen';
@@ -231,6 +236,7 @@ export function AppScreens() {
   const [, navigate] = useLocation();
   const search = new URLSearchParams(useSearch());
   const how = search.has('how');
+  const fromReport = reportOf(search);
   const toSettings = { href: '/settings', label: t('nav.settings') };
   if (!user) return null;
   return (
@@ -430,6 +436,18 @@ export function AppScreens() {
       <Route path={DRINKS_PATH}>
         <Screen title={t('drink_list.title')} back={toSettings}>
           <DrinksScreen />
+        </Screen>
+      </Route>
+      <Route path={REPORT_SETTINGS_PATH}>
+        <Screen
+          title={t('settings.report.title')}
+          back={
+            fromReport
+              ? { href: fromReport, label: t('report.title') }
+              : toSettings
+          }
+        >
+          <ReportSettingsScreen />
         </Screen>
       </Route>
       <Route path="/settings/passkeys">

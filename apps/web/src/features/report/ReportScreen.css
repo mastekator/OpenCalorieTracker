@@ -66,21 +66,68 @@
 }
 
 .report__cols,
-.report__col {
+.report__col,
+.report__lead,
+.report__review {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-/* Desktop (OCT-153 §5): calendar and series on the left, the numbers on the right;
-   the head's actions line up with the right column (OCT-765). */
+.report__review:empty {
+  display: none;
+}
+
+.report {
+  /* Under the sticky bar, where an item of the review scrolls to. */
+  --report-scroll-margin: calc(
+    var(--offline-bar-height, 0px) + var(--navbar-height) +
+      var(--safe-top, env(safe-area-inset-top)) + var(--space-4)
+  );
+}
+
+.report__calendar {
+  scroll-margin-block-start: var(--report-scroll-margin);
+}
+
+/* Desktop (OCT-925 §9): the conclusion and the review on the left, the calendar and the numbers
+   on the right; the head's actions line up with the right column (OCT-765). */
 @media (min-width: 1024px) {
   .report__top,
   .report__cols {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
     align-items: start;
     gap: var(--space-6);
+  }
+
+  /* The DOM keeps the phone's order. The rows: the conclusion, what the calendar needs past it,
+     the numbers, and what the review needs past all that, so neither column gaps the other. */
+  .report__cols {
+    grid-template-rows: minmax(min-content, 0) auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .report__lead {
+    grid-area: 1 / 1;
+    padding-block-end: var(--space-4);
+  }
+
+  .report__calendar {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .report__review {
+    grid-area: 1 / 1 / 5;
+  }
+
+  .report__lead ~ .report__review {
+    grid-row-start: 2;
+  }
+
+  .report__cols > .report-numbers {
+    grid-area: 3 / 2;
+    padding-block-start: var(--space-4);
   }
 }
 

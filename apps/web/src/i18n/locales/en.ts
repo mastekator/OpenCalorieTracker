@@ -220,6 +220,15 @@ export const en = {
     },
   },
   settings: {
+    report: {
+      title: 'Reports',
+      data: 'Data in the report',
+      weight: 'Weight',
+      weight_hint: 'Weigh-ins of the period and why the weight moved',
+      profile: 'Height, age and sex',
+      profile_hint: 'The header line and the energy use estimate',
+      hint: 'This data is shown in the report and sent to the AI provider when a report is created. Your name, email, photos and notes never are.',
+    },
     title: 'Settings',
     group: {
       admin: 'Admin',
@@ -3446,6 +3455,8 @@ export const en = {
         'Without weigh-ins there is no way to tell why the weight moved or stalled',
       off: 'Weight is turned off in report settings.',
       off_saved: 'This report was made without weight.',
+      on_again:
+        'Weight is on. It will appear once the report is created again.',
       few: {
         one: '{count} weigh-in this period. The trend needs at least 3, with 7 days between the first and the last.',
         other:
@@ -3636,9 +3647,14 @@ export const en = {
         other: 'Late snacks (00:00–03:59): {count} times, {k} kcal on average.',
       },
     },
-    gaps: {
-      title: 'No data: {n} d',
-      body: '{dates} — no entries. That’s not 0 kcal: these days aren’t averaged.',
+    details: {
+      title: 'Details',
+      per_day: '{n} a day',
+      pfc: 'P {p} · F {f} · C {c}',
+      macros: 'Macros',
+      dishes: 'Dishes',
+      meals: 'Meals',
+      peak: 'peak at {at}',
     },
     set_norm: 'Set a daily goal to compare against',
     create: 'Create report',
@@ -3669,7 +3685,7 @@ export const en = {
       title: 'What happened and what to try',
       lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
       sent_data:
-        'The provider gets your meals by day: dishes, grams and times. Also your weighings, height, age and sex — turn them off in Settings → Data in the report. No photos, notes, name or email.',
+        'The provider gets your meals by day: dishes, grams and times. Also your weighings, height, age and sex — turn them off in Settings → Reports. No photos, notes, name or email.',
       generating: 'Writing the review…',
       hint: 'Usually under a minute. You can leave — the report will appear in My reports.',
       happened: 'What happened',

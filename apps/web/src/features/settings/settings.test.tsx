@@ -27,6 +27,7 @@ import { ToastProvider } from '../../ui/Toast/Toast';
 import { isLastMethod } from './methods';
 import { PasskeySheet, PasskeysScreen } from './PasskeysScreen';
 import { PasswordScreen } from './PasswordScreen';
+import { ReportSettingsScreen } from './ReportSettingsScreen';
 import { hintClosedKey, SettingsScreen } from './SettingsScreen';
 
 const user: MeResponse = {
@@ -84,6 +85,45 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   await clearLocal(user.id);
+});
+
+describe('ReportSettingsScreen (OCT-938)', () => {
+  it('both switches are on; a change is kept and queued', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const db = await openUserDb(user.id);
+    await db.put(
+      'kv',
+      { units: 'metric', locale: 'en' } as AccountSettings,
+      'settings',
+    );
+    await wrap(<ReportSettingsScreen />, true);
+    const weight = await screen.findByRole('switch', { name: 'Weight' });
+    const profile = screen.getByRole('switch', { name: 'Height, age and sex' });
+    expect(weight.getAttribute('aria-checked')).toBe('true');
+    expect(profile.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(weight);
+    await waitFor(() =>
+      expect(weight.getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(profile);
+    await waitFor(() =>
+      expect(profile.getAttribute('aria-checked')).toBe('false'),
+    );
+    expect(await db.get('kv', 'settings')).toMatchObject({
+      reportWeight: false,
+      reportProfile: false,
+    });
+    const bodies = (await db.getAll('outbox')).map(
+      (op) => 'body' in op && op.body,
+    );
+    expect(Object.assign({}, ...bodies)).toMatchObject({
+      reportWeight: false,
+      reportProfile: false,
+    });
+    db.close();
+  });
 });
 
 describe('SettingsScreen', () => {

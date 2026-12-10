@@ -4,6 +4,7 @@ import {
   Droplet,
   Pill,
   Wheat,
+  FileText,
   Flame,
   Globe,
   GlobeLock,
@@ -77,6 +78,7 @@ import { AI_STATUS_PATH } from './AiProviderScreen';
 import { ABOUT_PATH } from './AboutScreen';
 import { DRINKS_PATH } from './DrinksScreen';
 import { AI_SETTINGS_PATH } from './AiScreen';
+import { REPORT_SETTINGS_PATH } from './ReportSettingsScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
 import { enabledMethods } from './methods';
 import { useSignOut } from './useSignOut';
@@ -406,6 +408,9 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
             onClick={() => setRetentionOpen(true)}
           >
             {t('settings.photos.keep')}
+          </ListRow>
+          <ListRow icon={<FileText />} onClick={go(REPORT_SETTINGS_PATH)}>
+            {t('settings.report.title')}
           </ListRow>
           <SegmentedRow
             icon={<Ruler />}

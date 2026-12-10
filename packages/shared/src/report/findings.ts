@@ -152,9 +152,21 @@ const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 export function mealShares(
   meals: readonly Pick<ReportMeal, 'mealType' | 'kcal'>[],
 ): Record<MealType, number> | null {
-  const sums = MEAL_TYPES.map((t) =>
-    meals.reduce((s, m) => s + (m.mealType === t ? m.kcal : 0), 0),
+  return sharesOf(
+    Object.fromEntries(
+      MEAL_TYPES.map((t) => [
+        t,
+        meals.reduce((s, m) => s + (m.mealType === t ? m.kcal : 0), 0),
+      ]),
+    ) as Record<MealType, number>,
   );
+}
+
+/** The same from kcal by type, e.g. a snapshot's `mealTimes.byType`; null: never logged. */
+export function sharesOf(
+  byType: Record<MealType, number | null>,
+): Record<MealType, number> | null {
+  const sums = MEAL_TYPES.map((t) => byType[t] ?? 0);
   const total = sums.reduce((a, b) => a + b, 0);
   if (total <= 0) return null;
   const pct = sums.map((s) => r((s / total) * 100));
@@ -198,7 +210,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
           topic: 'diet',
           values: { k, n },
           score: k / n,
-          details: 'calendar',
+          details: 'calories',
         });
     }
     for (const [key, id] of Object.entries(MACRO_IDS) as [
