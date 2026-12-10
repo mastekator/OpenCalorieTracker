@@ -2,7 +2,7 @@ import { BackgroundRunner } from '@capacitor/background-runner';
 import { API_VERSION } from '@oct/shared';
 import { onChange } from '../data/changes';
 import type { Db, Op } from '../data/db';
-import { queuedPhoto, requestOf } from '../data/outbox';
+import { markSent, queuedPhoto, requestKey, requestOf } from '../data/outbox';
 import { serverUrl, sessionToken } from './server';
 
 /**
@@ -18,6 +18,8 @@ export const MAX_PHOTOS_BASE64 = 8 * 1024 * 1024;
 
 // The plugin may never answer (Android stops its engine with the app); the app must not wait for it.
 const TIMEOUT_MS = 5_000;
+// Saving a change waits for this one.
+const COLLECT_TIMEOUT_MS = 2_000;
 
 type MirroredOp = {
   seq: number;
@@ -26,31 +28,40 @@ type MirroredOp = {
   method: string;
   path: string;
   body?: unknown;
+  /** The request as mirrored: a later edit goes into the same op (`reconcile`). Text: the bridge changes objects. */
+  request: string;
   /** The photo's MIME type; its base64 is kept apart from the queue. */
   type?: string;
 };
 
 /** One op the runner sent, with the server's answer (null for 204). */
-export type SentOp = Pick<MirroredOp, 'seq' | 'kind' | 'clientId'> & {
+export type SentOp = Pick<
+  MirroredOp,
+  'seq' | 'kind' | 'clientId' | 'request'
+> & {
   answer: unknown;
 };
+
+function within<T>(ms: number, call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('background runner: no answer')),
+      ms,
+    );
+  });
+  return Promise.race([call, timeout]).finally(() => clearTimeout(timer));
+}
 
 // One call at a time, in order: a mirror must not land after the sign-out's clear.
 let last: Promise<unknown> = Promise.resolve();
 function dispatch<T = void>(event: string, details: object = {}): Promise<T> {
-  const run = last.then(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`background runner: no answer to ${event}`)),
-        TIMEOUT_MS,
-      );
-    });
-    return Promise.race([
+  const run = last.then(() =>
+    within(
+      TIMEOUT_MS,
       BackgroundRunner.dispatchEvent<T>({ label: LABEL, event, details }),
-      timeout,
-    ]).finally(() => clearTimeout(timer));
-  });
+    ),
+  );
   last = run.catch(() => {});
   return run;
 }
@@ -60,13 +71,17 @@ export async function mirrorOf(db: Db) {
   const ops: MirroredOp[] = [];
   const photos = new Map<number, Blob>();
   let size = 0;
-  for (const op of await db.getAll('outbox')) {
-    if (op.error || op.conflict) continue;
+  for (const queued of await db.getAll('outbox')) {
+    if (queued.error || queued.conflict) continue;
+    // The runner may send it at any moment: an edit must not go into the body of a create from now on.
+    const op = await markSent(db, queued);
+    if (!op) continue;
     const mirrored: MirroredOp = {
       seq: op.seq!,
       kind: op.kind,
       clientId: op.clientId,
       ...requestOf(op),
+      request: requestKey(op),
     };
     if (op.kind === 'uploadPhoto') {
       const photo = await queuedPhoto(db, op.clientId);
@@ -153,7 +168,10 @@ export function startMirror(db: Db) {
 
 /** What the runner sent from this database's queue; it also holds the runner back while the app is open. */
 export async function collectSent(user: string): Promise<SentOp[]> {
-  const { sent } = await dispatch<{ sent: string }>('collect', { user });
+  const { sent } = await within(
+    COLLECT_TIMEOUT_MS,
+    dispatch<{ sent: string }>('collect', { user }),
+  );
   return JSON.parse(sent);
 }
 

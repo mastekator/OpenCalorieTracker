@@ -328,6 +328,52 @@ describe('background runner', () => {
     expect(writes()).toEqual(['POST /api/meals', 'DELETE /api/meals/40']);
   });
 
+  it('an edit the runner never saw goes out from the app', async () => {
+    await createMeal(db, input(A));
+    await flush(db).catch(() => {});
+    await patchMeal(db, A, { mealType: 'dinner' });
+    await away();
+    // The new mirror does not land.
+    stop();
+    await patchMeal(db, A, { mealType: 'breakfast' });
+    await flush(db).catch(() => {});
+    kv.set('oct.outbox.active', '0');
+    online = true;
+    await runner('send');
+    await flush(db);
+    expect(writes('app')).toEqual(['PATCH /api/meals/40']);
+    // Built on the runner's edit: no conflict with the user's own.
+    expect(calls.at(-1)!.body).toMatchObject({
+      mealType: 'breakfast',
+      baseRev: 2,
+    });
+    expect(await db.count('outbox')).toBe(0);
+  });
+
+  it.each(['edit', 'delete'])(
+    '%s of a create the runner sent is kept when the app cannot learn of it',
+    async (change) => {
+      await createMeal(db, input(B));
+      await createMeal(db, input(A));
+      await away();
+      online = true;
+      await runner('send');
+      online = false;
+      engine.dispatchEvent.mockRejectedValue(new Error('no answer'));
+      if (change === 'edit') await patchMeal(db, A, { mealType: 'dinner' });
+      else await deleteMeal(db, A);
+      await flush(db).catch(() => {});
+      online = true;
+      await flush(db);
+      expect(writes('app')).toEqual([
+        'POST /api/meals',
+        'POST /api/meals',
+        `${change === 'edit' ? 'PATCH' : 'DELETE'} /api/meals/41`,
+      ]);
+      expect(await db.count('outbox')).toBe(0);
+    },
+  );
+
   it('sign-out empties its storage', async () => {
     await createWithPhoto(A, new TextEncoder().encode('jpeg'));
     await away();

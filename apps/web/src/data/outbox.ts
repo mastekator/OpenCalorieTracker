@@ -949,6 +949,29 @@ export function requestOf(op: Op): {
   }
 }
 
+/** Whether two requests are the same one. */
+export const requestKey = (op: Op) => {
+  const { path, body } = requestOf(op);
+  return JSON.stringify([path, body]);
+};
+
+/** A create that may reach the server from now on: an edit of it becomes an op of its own. Undefined when the op is gone. */
+export async function markSent(db: Db, op: Op): Promise<Op | undefined> {
+  if (
+    op.kind !== 'createMeal' &&
+    op.kind !== 'createDrinkEntry' &&
+    op.kind !== 'createDose'
+  )
+    return op;
+  // Read again with the mark: an edit could have gone into its body meanwhile.
+  const tx = db.transaction('outbox', 'readwrite');
+  const now = await tx.store.get(op.seq!);
+  const next = now && ({ ...now, sent: true } as Op);
+  if (next) await tx.store.put(next);
+  await tx.done;
+  return next;
+}
+
 async function deliver(db: Db, op: Op) {
   if (op.kind === 'uploadPhoto') return upload(db, op);
   const { path, ...options } = requestOf(op);
@@ -996,13 +1019,26 @@ async function settle(db: Db, op: Op, answer: unknown) {
 async function reconcile(db: Db) {
   const { collectSent, forgetSent } = await import('../native/outboxMirror');
   const sent = await collectSent(db.name);
+  if (!sent.length) return;
+  // Settling rewrites later ops, so what each one asked for is noted first.
+  const requests = new Map(
+    (await db.getAll('outbox')).map((o) => [o.seq, requestKey(o)]),
+  );
   for (const d of sent) {
     const op = await db.get('outbox', d.seq);
     // Already settled, or another queue with the same numbers.
-    if (op?.kind === d.kind && op.clientId === d.clientId)
-      await settle(db, op, d.answer);
+    if (op?.kind !== d.kind || op.clientId !== d.clientId) continue;
+    if (requests.get(d.seq) === d.request) await settle(db, op, d.answer);
+    // Edited after the runner got its copy: it goes again, on top of what the runner sent.
+    else if (op.kind === 'patchMeal') {
+      const meal = d.answer as Meal;
+      await db.put('outbox', {
+        ...op,
+        id: meal.id,
+        body: { ...op.body, baseRev: meal.editRev ?? op.body.baseRev },
+      });
+    }
   }
-  if (!sent.length) return;
   await forgetSent(sent.map((d) => d.seq));
   emitChange();
 }

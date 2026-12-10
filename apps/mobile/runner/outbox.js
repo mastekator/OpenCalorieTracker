@@ -70,8 +70,9 @@ async function send() {
     const answer = res.status === 204 ? null : await res.json();
     // Signed out meanwhile: nothing to remember.
     if (load(QUEUE)?.user !== queue.user) return;
-    const { seq, kind, clientId } = op;
-    save(SENT, [...(load(SENT) ?? []), { seq, kind, clientId, answer }]);
+    const { seq, kind, clientId, request: asked } = op;
+    const done = { seq, kind, clientId, request: asked, answer };
+    save(SENT, [...(load(SENT) ?? []), done]);
   }
 }
 
