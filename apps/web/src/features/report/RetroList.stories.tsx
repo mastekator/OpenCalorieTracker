@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BY_WEIGHT, EVEN, REVIEW_RETRO } from './fixtures';
 import { RetroList } from './RetroList';
+import './ReportScreen.css';
 
 const meta = {
   title: 'Report/RetroList',
