@@ -27,3 +27,9 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// `assembleDebug` also packs each plugin as an AAR, and background-runner's cannot be packed: it
+// depends on a local .aar. The app does not need that package.
+project(':capacitor-background-runner') {
+    tasks.matching { it.name ==~ /bundle(Debug|Release)Aar/ }.configureEach { enabled = false }
+}
