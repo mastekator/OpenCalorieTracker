@@ -176,7 +176,7 @@ describe('ShareSheet (OCT-925 §4)', () => {
   it('downloads the PDF offline where it cannot be shared, with the progress by pages', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     restore = stub({ share: vi.fn(), canShare: () => false });
-    let done = (_: Blob) => {};
+    let done: (blob: Blob) => void = () => {};
     renderPages.mockImplementationOnce((_b, _f, onProgress) => {
       onProgress(2, 4);
       return new Promise((resolve) => {
