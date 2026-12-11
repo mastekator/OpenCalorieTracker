@@ -189,7 +189,7 @@ export const weighingsOf = (perWeek: number, jump = false): Weighing[] =>
   })).filter((_, i) => !(jump && i === 6));
 
 const KCALS = OCTOBER.days.map((d) => (d.meals ? d.kcal : null));
-export const lose = (kgPerWeek: number): ReportPlan => ({
+export const lose = (kgPerWeek: number | null): ReportPlan => ({
   goal: 'lose',
   kgPerWeek,
   targetKg: 73,
@@ -280,6 +280,8 @@ export const BY_WEIGHT = {
   faster: weightMonth(-0.9, lose(0.4)).data,
   holds: weightMonth(0, { goal: 'maintain', kgPerWeek: 0 }).data,
   noGoal: weightMonth(-0.4, null).data,
+  noPace: weightMonth(-0.4, lose(null)).data,
+  minor: weightMonth(-0.4, lose(null), false, { ...PERSON, age: 16 }).data,
   few: draftOf('2026-10-01', KCALS, { plan: lose(0.4), person: PERSON }),
   off: draftOf('2026-10-01', KCALS, { weight: false }),
 } satisfies Record<string, ReportDataV2>;

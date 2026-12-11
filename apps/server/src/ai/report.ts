@@ -23,7 +23,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 3;
+export const REPORT_PROMPT_VERSION = 4;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -135,6 +135,11 @@ export function reviewInput(
     ]);
   // A model that does not see the weight block cannot know that a finding repeats it.
   const told = useWeight ? null : toldByWeight(data.weightBlock);
+  // Not `why`: «minor» tells the age, which may be switched off.
+  const block =
+    data.weightBlock.verdict === 'none'
+      ? { verdict: 'none' as const }
+      : data.weightBlock;
   const base = {
     period: { from: data.from, to: data.to },
     goal: profile.goal,
@@ -145,7 +150,7 @@ export function reviewInput(
     average: macros(data.summary.average),
     takeaway: data.takeaway,
     findings: data.findings.filter((f) => !told?.has(f.id)),
-    weightBlock: useWeight ? data.weightBlock : null,
+    weightBlock: useWeight ? block : null,
     dishes: data.dishes.frequent.map((d) => [d.name, d.times]),
     days: days(0),
     weighings: useWeight
@@ -188,7 +193,7 @@ Answer:
 - "weight": ${
     withWeight
       ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
-      : 'always null.'
+      : 'always null. Do not judge the weight or its pace against the goal, and never suggest changing calories because of the weight.'
   }
 Tone: calm, supportive and factual, like a coach who respects the person. No blame, no praise of the body, no exclamation marks.
 Never: suggest eating under 1200 kcal (women) or 1500 kcal (men) a day, fasting, skipping meals, medicines or supplements, diagnoses, or judgements about the body or appearance.${

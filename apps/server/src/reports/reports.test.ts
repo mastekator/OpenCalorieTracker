@@ -381,6 +381,51 @@ describe('reports (ADR-0030 §2–3)', () => {
     expect(again.data.weight).toBeNull();
   });
 
+  it('no weight verdict when the plan cannot be calculated; an old snapshot is cleaned on reading (OCT-971)', async () => {
+    const t = await setup();
+    t.db
+      .prepare(
+        "INSERT INTO profiles (user_id, goal, updated_at) VALUES (1, 'lose', 1)",
+      )
+      .run();
+    for (const [d, weightKg] of [
+      [-13, 81.1],
+      [-6, 80.5],
+      [-3, 80.2],
+      [0, 80],
+    ] as const)
+      await t.call('PUT', `/weighings/${addDays(TODAY, d)}`, { weightKg });
+    // A week of weighings needs the period from the base weighing on.
+    const { id } = (await (
+      await t.create({ from: addDays(TODAY, -13) })
+    ).json()) as { id: number };
+    await t.flush();
+    const report = await t.read(id);
+    expect(report.data.weight).toMatchObject({
+      few: false,
+      verdict: null,
+      planKgPerWeek: null,
+    });
+    expect(report.data).toMatchObject({
+      weightBlock: { verdict: 'none', why: 'no_pace' },
+    });
+
+    const old = structuredClone(report.data);
+    Object.assign(old.weight!, {
+      planKgPerWeek: 0,
+      verdict: 'faster',
+      fastWarn: true,
+    });
+    Object.assign(old, {
+      weightBlock: { verdict: 'faster' },
+      takeaway: 'weight',
+    });
+    t.db
+      .prepare('UPDATE reports SET data = ? WHERE id = ?')
+      .run(JSON.stringify(old), id);
+    expect((await t.read(id)).data).toEqual(report.data);
+  });
+
   it('turns stale when a meal of the period or a weighing is deleted', async () => {
     const t = await setup();
     expect(

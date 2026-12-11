@@ -128,18 +128,22 @@ export function WeightWhyCard({
   const { weightBlock: block, weight } = data;
 
   if (block.verdict === 'none') {
-    if (block.why === 'no_profile')
+    // Under 18 there is no pace to compare with, and nothing to fill in.
+    if (block.why === 'minor') return null;
+    if (block.why === 'no_profile' || block.why === 'no_pace') {
+      const noPace = block.why === 'no_pace';
       return (
         <Nothing
           icon={<Target aria-hidden="true" />}
-          title={t('report.why.no_goal')}
+          title={t(noPace ? 'report.why.no_pace' : 'report.why.no_goal')}
           action={
             <Button variant="plain" small onClick={onSetGoal}>
-              {t('report.why.set_goal')}
+              {t(noPace ? 'report.why.fill_profile' : 'report.why.set_goal')}
             </Button>
           }
         />
       );
+    }
     const off = block.why === 'off';
     return (
       <Nothing
