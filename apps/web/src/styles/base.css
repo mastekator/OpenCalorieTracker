@@ -20,6 +20,11 @@ html {
   html {
     min-height: 100lvh;
   }
+
+  /* With the keyboard over a sheet that extra height puts the caret below its field. */
+  html:has(dialog[open] :is(input, textarea):read-write:focus) {
+    min-height: 0;
+  }
 }
 
 body {
