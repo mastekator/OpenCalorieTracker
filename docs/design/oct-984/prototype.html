@@ -15,9 +15,10 @@ h1{font-size:var(--text-title-size)} h2{font-size:var(--text-headline-size);marg
 .lead{max-width:76ch;color:var(--color-text-secondary);font-size:var(--text-subhead-size);margin-bottom:var(--space-4)}
 .frames{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:flex-start}
 figure{max-width:100%} figcaption{margin-top:var(--space-2);font-size:var(--text-footnote-size);color:var(--color-text-secondary);max-width:100%}
-@media(max-width:600px){body{padding:var(--space-10) var(--space-4)}.pv-bar{margin-inline:calc(-1*var(--space-4))!important;padding-inline:var(--space-4)!important}.frames{flex-wrap:nowrap;overflow-x:auto}figure{flex:none;max-width:none}#live .frames{overflow:visible}#live .phone{width:100%!important}#live figure{width:100%!important}}
-.phone{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--color-bg);border:1px solid var(--color-border-strong);border-radius:var(--radius-xl)}
-.phone.desk{background:var(--color-surface-2);align-items:center;justify-content:center;border-radius:var(--radius-lg)}
+@media(max-width:600px){body{padding:var(--space-10) var(--space-4)}.pv-bar{margin-inline:calc(-1*var(--space-4))!important;padding-inline:var(--space-4)!important}.frames{flex-wrap:nowrap;overflow-x:auto}figure{flex:none;max-width:none}#live .frames{overflow:visible}#live .phone{width:100%!important}#live figure{width:100%!important}#live .phone{height:min(780px,calc(100svh - 24px))!important;border-radius:32px}#live .st{display:none}#live .hd{padding-top:var(--space-4)}}
+.phone{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--color-bg);outline:1px solid var(--color-border-strong);border-radius:48px}
+.phone.sm{border-radius:40px}
+.phone.desk{outline:none;border:1px solid var(--color-separator);background:var(--color-surface-2);align-items:center;justify-content:center;border-radius:var(--radius-lg)}
 .phone.desk>.win{width:720px;height:88%;display:flex;flex-direction:column;background:var(--color-bg);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-toast)}
 .win{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
 .phone.desk>.win{flex:none}
@@ -28,13 +29,12 @@ figure{max-width:100%} figcaption{margin-top:var(--space-2);font-size:var(--text
 .bd>.chat-feed{margin-top:auto}
 .ft{flex:none;display:grid;gap:var(--space-2);padding:var(--space-2) var(--screen-gutter) calc(var(--space-4) + 18px)}
 .kbopen .ft,.desk .ft{padding-bottom:var(--space-3)}
-.st{height:34px;flex:none}
+.st{height:54px;flex:none;display:flex;align-items:center;justify-content:center;position:relative;font-weight:600}.st:before{content:'9:41';position:absolute;inset-inline-start:40px;font-size:17px}.st:after{content:'';width:120px;height:34px;border-radius:999px;background:#000}
+.phone.sm .st,.phone.android .st{height:28px}.phone.sm .st:before,.phone.android .st:before{font-size:13px;inset-inline-start:28px}.phone.sm .st:after{display:none}.phone.android .st:after{width:16px;height:16px}
 svg.lucide{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .kb{flex:none;height:216px;background:var(--color-surface-2);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 6px 24px}
 .kb i{display:grid;place-items:center;font:500 22px var(--font-sans);border-radius:var(--radius-sm);background:var(--color-surface)} .kb i:empty,.kb i.p{background:none}
 .kb.txt{grid-template-columns:repeat(10,1fr)} .kb.txt i{font-size:16px}
-.wheel{flex:none;height:230px;background:var(--color-surface);border-top:1px solid var(--color-separator);display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--color-text-secondary)}
-.wheel b{background:var(--color-surface-2);color:var(--color-text);border-radius:var(--radius-sm);padding:6px 24px;font-weight:500}
 .big{--text-title-size:29px;--text-headline-size:23px;--text-body-size:23px;--text-subhead-size:20px;--text-footnote-size:18px;--text-caption-size:16px}
 table{border-collapse:collapse;max-width:1100px;font-size:var(--text-footnote-size)} th,td{text-align:left;vertical-align:top;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-separator)}
 .tw{overflow-x:auto}
@@ -63,6 +63,24 @@ table{border-collapse:collapse;max-width:1100px;font-size:var(--text-footnote-si
 .chat-answer__note{padding-inline-start:calc(var(--tap-min) + var(--space-4));font-size:var(--text-footnote-size);line-height:var(--text-footnote-lh);color:var(--color-text-secondary);overflow-wrap:anywhere}
 .chat-answer__note--error{color:var(--color-danger)}
 .chat-answer>.chat-composer{flex:1;min-width:0}
+
+/* ==== wheel picker: new ui/WheelPicker. Tokens only. Row height is in em so it follows large system text. ==== */
+.wheel{flex:none;position:relative;display:flex;justify-content:center;gap:var(--space-2);padding:var(--space-2) var(--screen-gutter) calc(var(--space-2) + 26px);background:var(--color-surface);border-top:1px solid var(--color-separator);font-size:var(--text-headline-size);--row:2.2em;user-select:none;-webkit-user-select:none}
+.wheel::before{content:'';position:absolute;left:var(--screen-gutter);right:var(--screen-gutter);top:calc(var(--space-2) + var(--row)*2);height:var(--row);border-radius:var(--radius-md);background:var(--color-surface-2)}
+.wheel__col{position:relative;height:calc(var(--row)*5);overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;padding-block:calc(var(--row)*2);box-sizing:border-box;min-width:2.6em;text-align:center;cursor:grab;touch-action:pan-y;-webkit-mask:linear-gradient(transparent -15%,#000 40%,#000 60%,transparent 115%);mask:linear-gradient(transparent -15%,#000 40%,#000 60%,transparent 115%)}
+.wheel__col::-webkit-scrollbar{display:none}
+.wheel__col:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus-ring);outline-offset:calc(-1*var(--focus-ring-width));border-radius:var(--radius-md)}
+.wheel__col[data-p=b].wheel__col--start{min-width:1.3em;margin-inline-start:calc(-1*var(--space-2))}.wheel__col--start{text-align:start}.wheel__col--end{text-align:end}
+.wheel__row{height:var(--row);line-height:var(--row);scroll-snap-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.wheel__row span{display:block;will-change:transform}
+.wheel__unit{position:relative;align-self:center;color:var(--color-text-secondary)}
+.wheel--off{opacity:.45;pointer-events:none}
+.chat-answer__submit{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height-lg);padding:0 var(--space-5);border:0;border-radius:var(--radius-full);background:var(--color-accent);color:var(--color-on-accent);font:600 var(--text-body-size)/1.2 var(--font-sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.chat-answer__submit:disabled{background:var(--color-surface-2);color:var(--color-text-secondary);cursor:default}
+.chat-answer__submit span{min-width:0;overflow-wrap:anywhere}.chat-answer__submit .lucide{flex:none;width:var(--icon-size-sm);height:var(--icon-size-sm)}.chat-answer__submit:disabled .lucide{display:none}
+.chat-answer__submit:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus-ring);outline-offset:2px}
+/* page chrome: a drawing of Android's own date dialog */
+.mat{position:absolute;inset:0;background:rgb(0 0 0/.4);display:grid;place-items:center}.mat>div{width:328px;padding:20px 12px 12px;border-radius:28px;background:var(--color-surface)}.mat h4{margin:4px 12px 16px;font-size:30px;font-weight:400}.mat small{margin-inline-start:12px;color:var(--color-text-secondary)}.mat .g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:14px}.mat .g i{font-style:normal;line-height:40px}.mat .g .on{background:var(--color-accent);color:var(--color-on-accent);border-radius:50%;aspect-ratio:1}.mat .m{margin:0 12px 4px;font-weight:600;font-size:14px}.mat .act{text-align:end;color:var(--color-accent);font-weight:600;font-size:14px;padding:12px;word-spacing:20px}
 </style>
 </head>
 <body><main id="app"></main>
@@ -70,12 +88,12 @@ table{border-collapse:collapse;max-width:1100px;font-size:var(--text-footnote-si
 const $=(s,r=document)=>r.querySelector(s);
 let L=new URLSearchParams(location.search).get('lang')||'ru', U=new URLSearchParams(location.search).get('units')||'metric';
 const TODAY='2026-12-11', MIN='2026-12-25', MAX='2028-12-11';
-const T={ru:{title:'Норма с агентом',ph:'Ответьте своими словами',send:'Отправить',dk:'Не знаю',birth:'Дата рождения',age:'Возраст',h:'Рост',w:'Вес',tw:'Целевой вес',dl:'Срок',add:'Указать',pick:'Выбрать',onlyAge:'Указать только возраст',toDate:'Указать дату',toText:'Ответить текстом',toNum:'Ввести число',ft:'футов',inch:'дюймов',cm:'см',kg:'кг',lb:'lb',yrs:'лет',
+const T={ru:{title:'Норма с агентом',ph:'Ответьте своими словами',send:'Отправить',dk:'Не знаю',birth:'Дата рождения',age:'Возраст',h:'Рост',w:'Вес',tw:'Целевой вес',dl:'Срок',add:'Указать',pick:'Выбрать',onlyAge:'Указать только возраст',spin:'Прокрутите колесо',toDate:'Указать дату',toText:'Ответить текстом',toNum:'Ввести число',ft:'футов',inch:'дюймов',cm:'см',kg:'кг',lb:'lb',yrs:'лет',
  qb:'Когда вы родились?',qh:'Какой у вас рост?',qw:'Сколько вы весите?',qt:'Хорошо, цель — похудеть. К какому весу стремитесь?',qd:'К какой дате хотите прийти к этому весу?',
  eb:'Проверьте дату рождения: возраст не похож на настоящий.',ea:'Возраст: от 1 до 100 лет.',er:(f,a,b,u)=>`${f}: от ${a} до ${b}${u?' '+u:''}.`,et:m=>`Чтобы похудеть, целевой вес должен быть меньше ${m}.`,ed:(a,b)=>`Выберите дату с ${a} по ${b}.`.replace("..","."),
  off:'Офлайн · диалог сохранён',offd:'Без сети агент не ответит',retry:'Не получилось, попробуйте ещё раз',again:'Повторить',down:'ИИ сейчас недоступен',downb:'Всё, что уже рассказали, перенесём в форму.',form:'Заполнить форму',typed:'мне примерно 34, точно не скажу',known:(w)=>`У меня записано: мужская формула, 36 лет, ${hStr(180)}, ${w}, цель — похудеть до ${wStr(78)}.\nЧто-нибудь изменилось?`,k:['Всё верно','Изменился вес','Другая цель'],kw:'Изменился вес: ',thanks:'Спасибо! Дальше — вопросы про питание и карточка итога, как сейчас.',restart:'Начать заново',
  long:'Понял, спасибо! Чтобы посчитать норму точнее, мне нужно знать ваш вес. Если давно не взвешивались, назовите примерный.'},
-en:{title:'Goal assistant',ph:'Answer in your own words',send:'Send',dk:'I don’t know',birth:'Date of birth',age:'Age',h:'Height',w:'Weight',tw:'Target weight',dl:'Deadline',add:'Add',pick:'Choose',onlyAge:'Just give my age',toDate:'Give a date',toText:'Answer in text',toNum:'Enter a number',ft:'feet',inch:'inches',cm:'cm',kg:'kg',lb:'lb',yrs:'years',
+en:{title:'Goal assistant',ph:'Answer in your own words',send:'Send',dk:'I don’t know',birth:'Date of birth',age:'Age',h:'Height',w:'Weight',tw:'Target weight',dl:'Deadline',add:'Add',pick:'Choose',onlyAge:'Just give my age',spin:'Scroll the wheel',toDate:'Give a date',toText:'Answer in text',toNum:'Enter a number',ft:'feet',inch:'inches',cm:'cm',kg:'kg',lb:'lb',yrs:'years',
  qb:'When were you born?',qh:'How tall are you?',qw:'How much do you weigh?',qt:'Got it, you want to lose weight. What weight are you aiming for?',qd:'By what date do you want to reach that weight?',
  eb:'Check the date of birth: that age doesn’t look right.',ea:'Age should be 1 to 100.',er:(f,a,b,u)=>`${f} should be ${a} to ${b}${u?' '+u:''}.`,et:m=>`To lose weight, the target must be below ${m}.`,ed:(a,b)=>`Pick a date between ${a} and ${b}.`,
  off:'Offline · chat saved',offd:'The assistant can’t reply offline',retry:'Something went wrong, please try again',again:'Try again',down:'The AI isn’t available right now',downb:'We’ll move what you’ve told us into the form.',form:'Fill in the form',typed:'about 34, not quite sure',known:(w)=>`I have: male formula, 36 years, ${hStr(180)}, ${w}, goal — lose to ${wStr(78)}.\nHas anything changed?`,k:['All correct','My weight changed','Different goal'],kw:'My weight changed: ',thanks:'Thank you! Next come the diet question and the summary card, as today.',restart:'Start over',
@@ -95,6 +113,42 @@ const ic=n=>`<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">${I[n]}<
 /* field spec: date | num | ftin */
 const spec=q=>({birth:{k:'date',l:t.birth},age:{k:'num',l:t.age,u:t.yrs},height:U==='us'?{k:'ftin',l:t.h}:{k:'num',l:t.h,u:t.cm},weight:{k:'num',l:t.w,u:U==='us'?'lb':t.kg,d:1},target:{k:'num',l:t.tw,u:U==='us'?'lb':t.kg,d:1},deadline:{k:'date',l:t.dl}})[q];
 function input(label,part,v,unit,o,dec){const s=v??'';return `<span class="inline-field"><input class="inline-field__input" data-part="${part}" inputmode="${dec?'decimal':'numeric'}" enterkeyhint="send" autocomplete="off" aria-label="${label}" placeholder="${part==='in'?'0':t.add}" size="${Math.max((s||(part==='in'?'0':t.add)).length,2)}" value="${esc(s)}" ${o.err?'aria-invalid="true"':''} ${o.dis?'disabled':''}>${unit&&(s||part!=='a')?`<span class="inline-field__unit">${unit}</span>`:''}</span>`}
+const ans=(q,v,v2)=>({birth:()=>dMed(v)+' · '+ageStr(ageOf(v)),deadline:()=>dMed(v),age:()=>ageStr(+v),height:()=>U==='us'?`${v}′${N}${v2}″`:v+N+t.cm,weight:()=>v+N+W()[2],target:()=>v+N+W()[2]})[q]();
+const W=()=>U==='us'?[67,661,'lb']:[30,300,t.kg];
+let CUR=null; /* weight from the profile, limits the target wheel */
+const START=q=>({birth:'1990-01-01',deadline:'2027-03-11',age:'30',height:U==='us'?'5':'170',weight:U==='us'?'150':'70',target:String(Math.floor((CUR||(U==='us'?188.5:85.5))-1))})[q];
+const span=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const pad=n=>String(n).padStart(2,'0');
+function cols(q){ // [{p,label,al,opts:[[value,text]],unit}]
+ const n=(p,label,a,b,al,unit)=>({p,label,al,unit,opts:span(a,b).map(x=>[x,x])}), sep=L==='ru'?',':'.';
+ if(q==='birth'||q==='deadline'){const [y0,y1]=q==='birth'?[1926,2025]:[2026,2028];
+  const mn=span(1,12).map(m=>[m,new Intl.DateTimeFormat(L,{day:'numeric',month:'long',timeZone:'UTC'}).formatToParts(new Date(Date.UTC(2020,m-1,1))).find(x=>x.type==='month').value]);
+  const c={day:n('d',R('День','Day'),1,31,'end'),month:{p:'m',label:R('Месяц','Month'),al:'start',opts:mn},year:n('y',R('Год','Year'),y0,y1,'end')};
+  return new Intl.DateTimeFormat(L,{dateStyle:'long'}).formatToParts(0).map(x=>c[x.type]).filter(Boolean)}
+ if(q==='age')return [n('a',t.age,1,100,'center',t.yrs)];
+ if(q==='height')return U==='us'?[n('a',t.h+', '+t.ft,3,8,'end','′'),n('b',t.h+', '+t.inch,0,11,'end','″')]:[n('a',t.h,100,250,'end',t.cm)];
+ const hi=q==='target'?Math.floor((CUR||(U==='us'?188.5:85.5))-.1):W()[1]; // a «lose» target cannot reach the current weight
+ return [n('a',q==='weight'?t.w:t.tw,W()[0],hi,'end'),{p:'b',label:R('Десятые','Tenths'),al:'start',unit:W()[2],opts:span(0,9).map(x=>[x,sep+x])}]}
+function split(q,v,v2){if(q==='birth'||q==='deadline'){const [y,m,d]=v.split('-').map(Number);return{y,m,d}}if(q==='height')return{a:+v,b:+(v2||(v==='5'&&v2===''?7:0))};const [a,b]=String(v).split(/[.,]/);return{a:+a,b:+(b||0)}}
+function join(q,x){if(q==='birth'||q==='deadline'){const d=Math.min(x.d,new Date(Date.UTC(x.y,x.m,0)).getUTCDate());let v=`${x.y}-${pad(x.m)}-${pad(d)}`;const [lo,hi]=q==='birth'?['1926-01-01','2025-12-11']:[MIN,MAX];return{v:v<lo?lo:v>hi?hi:v}}
+ if(q==='height')return U==='us'?{v:String(x.a),v2:String(x.b)}:{v:String(x.a)};if(q==='age')return{v:String(x.a)};if(q==='target'){const m=Math.round(((CUR||(U==='us'?188.5:85.5))-.1)*10);if(x.a*10+x.b>m)x={a:Math.floor(m/10),b:m%10}}return{v:x.b?x.a+(L==='ru'?',':'.')+x.b:String(x.a)}}
+const isWheel=o=>!o.desk&&!o.foot&&spec(o.q)&&o.text===undefined&&!(o.android&&spec(o.q).k==='date');
+const wheel=o=>{const cur=split(o.q,o.v||START(o.q),o.v?o.v2:'');return `<div class="wheel${o.dis?' wheel--off':''}" data-q="${o.q}">${cols(o.q).map(c=>`<div class="wheel__col wheel__col--${c.al}" role="spinbutton" tabindex="${o.dis?-1:0}" aria-label="${c.label}" data-p="${c.p}" data-i="${Math.max(0,c.opts.findIndex(x=>x[0]===cur[c.p]))}">${c.opts.map(([v,s])=>`<div class="wheel__row" data-v="${v}"><span>${s}</span></div>`).join('')}</div>${c.unit?`<span class="wheel__unit">${c.unit}</span>`:''}`).join('')}</div>`};
+function initWheels(root,onPick){root.querySelectorAll('.wheel').forEach(w=>{const q=w.dataset.q,cs=[...w.querySelectorAll('.wheel__col')];let touched=false,tm;
+ const rh=c=>c.firstElementChild.getBoundingClientRect().height, idx=c=>Math.max(0,Math.min(c.children.length-1,Math.round(c.scrollTop/rh(c))));
+ const draw=c=>{const h=rh(c),i=idx(c),pos=c.scrollTop/h;for(let k=Math.max(0,i-5);k<Math.min(c.children.length,i+6);k++){const a=(k-pos)*24,sp=c.children[k].firstElementChild;sp.style.transform=`perspective(600px) rotateX(${-a}deg) scale(${1-Math.min(Math.abs(k-pos),3)*.05})`;sp.style.opacity=Math.max(.25,1-Math.abs(k-pos)*.3)}c.setAttribute('aria-valuenow',c.children[i].dataset.v);c.setAttribute('aria-valuetext',c.children[i].textContent)};
+ const to=(c,i,b='smooth')=>c.scrollTo({top:i*rh(c),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':b});
+ const pick=()=>{if(!touched)return;const x={};cs.forEach(c=>x[c.dataset.p]=+c.children[idx(c)].dataset.v);const out=join(q,x),fix=split(q,out.v,out.v2);cs.forEach(c=>{const i=[...c.children].findIndex(e=>+e.dataset.v===fix[c.dataset.p]);if(i>=0&&i!==idx(c))to(c,i)});
+  const b=w.parentElement.querySelector('.chat-answer__submit');if(b){b.disabled=false;b.firstElementChild.textContent=ans(q,out.v,out.v2);b.setAttribute('aria-label',t.send+': '+b.firstElementChild.textContent)}onPick&&onPick(out)};
+ cs.forEach(c=>{c.scrollTop=c.dataset.i*rh(c);draw(c);
+  c.addEventListener('scroll',()=>{draw(c);if(touched&&!drag){clearTimeout(tm);tm=setTimeout(pick,90)}});
+  c.addEventListener('wheel',()=>touched=true,{passive:true});
+  c.addEventListener('keydown',e=>{const d={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5}[e.key];if(d){e.preventDefault();touched=true;to(c,Math.max(0,Math.min(c.children.length-1,idx(c)+d)),'auto');setTimeout(pick,100)}});
+  let drag=null,moved=false;
+  c.addEventListener('pointerdown',e=>{touched=true;moved=false;if(e.pointerType==='mouse'){drag={y:e.clientY,s:c.scrollTop};c.setPointerCapture(e.pointerId);c.style.scrollSnapType='none'}});
+  c.addEventListener('pointermove',e=>{if(drag){if(Math.abs(e.clientY-drag.y)>4)moved=true;c.scrollTop=drag.s+drag.y-e.clientY}});
+  c.addEventListener('pointerup',e=>{if(drag){drag=null;to(c,idx(c),'auto');c.style.scrollSnapType='';pick()}});
+  c.addEventListener('click',e=>{if(moved)return;const r=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('wheel__row'));if(r)to(c,[...c.children].indexOf(r));setTimeout(pick,120)})})})}
 function dock(o){ // o:{q,v,v2,err,dis,text,note}
  const q=o.q,s=spec(q),val=o.v;
  const sendDis=o.dis||(o.text!==undefined?!o.text:!(val||(s&&s.k==='ftin'&&o.v2)));
@@ -102,6 +156,7 @@ function dock(o){ // o:{q,v,v2,err,dis,text,note}
  if(!s||o.text!==undefined){
   const back=s?`<button type="button" class="chat-answer__mode" data-act="mode" aria-label="${s.k==='date'?t.toDate:t.toNum}" ${o.dis?'disabled':''}>${ic(s.k==='date'?'cal':'hash')}</button>`:'';
   return `<div class="chat-answer">${back}<form class="chat-composer" onsubmit="return false"><textarea class="chat-composer__field" rows="1" maxlength="500" aria-label="${t.ph}" placeholder="${o.dis?t.offd:t.ph}" ${o.dis?'disabled':''}>${esc(o.text||'')}</textarea>${send}</form></div>`}
+ if(!o.desk&&!(o.android&&s.k==='date'))return (o.err?`<p class="chat-answer__note chat-answer__note--error" role="alert">${o.err}</p>`:o.note?`<p class="chat-answer__note">${o.note}</p>`:'')+`<div class="chat-answer" role="group" tabindex="-1" aria-label="${s.l}"><button type="button" class="chat-answer__mode" data-act="mode" aria-label="${t.toText}" ${o.dis?'disabled':''}>${ic('kb')}</button><button type="button" class="chat-answer__submit" data-act="send" ${sendDis?'disabled':''}><span>${val?ans(q,val,o.v2):t.spin}</span>${ic('up')}</button></div>`;
  let label=s.l,body;
  if(s.k==='date'){ if(q==='birth'&&val)label+=' · '+ageStr(ageOf(val));
   body=`<span class="inline-field inline-field--date ${val?'':'inline-field--empty'}"><span class="inline-field__text" aria-hidden="true">${val?dMed(val):t.pick}</span><input type="date" class="inline-field__date" aria-label="${s.l}" value="${val||''}" ${q==='birth'?`max="${TODAY}"`:`min="${MIN}" max="${MAX}"`} ${o.dis?'disabled':''}></span>`}
@@ -113,53 +168,60 @@ const user=s=>`<p class="chat-msg chat-msg--user">${esc(s)}</p>`;
 const caps=a=>a&&a.length?`<div class="chat-replies">${a.map(x=>`<button type="button" class="chat-reply" data-cap="${esc(x)}">${x}</button>`).join('')}</div>`:'';
 const typing=()=>`<div class="chat-msg chat-msg--agent"><span class="chat-msg__avatar">${ic('sp')}</span><div class="chat-typing" role="status"><i></i><i></i><i></i></div></div>`;
 const banner=(tone,title,b,act)=>`<div class="banner banner--${tone}"><div class="banner__body"><span class="banner__icon">${ic('warn')}</span><div class="banner__text"><p class="banner__title">${title}</p>${b?`<p>${b}</p>`:''}${act?`<div class="banner__actions"><button>${act}</button></div>`:''}</div></div></div>`;
-const kbd=k=>k==='date'?`<div class="wheel"><span>${L==='ru'?'11 февраля 1989':'February 11, 1989'}</span><b>${L==='ru'?'12 марта 1990':'March 12, 1990'}</b><span>${L==='ru'?'13 апреля 1991':'April 13, 1991'}</span></div>`:k==='txt'?`<div class="kb txt">${[...(L==='ru'?'йцукенгшщзфывапролджячсмитьбюэ':'qwertyuiopasdfghjkl;zxcvbnm,.?')].map(c=>`<i>${c}</i>`).join('')}</div>`:`<div class="kb">${[1,2,3,4,5,6,7,8,9,k==='dec'?(L==='ru'?',':'.'):'',0,'⌫'].map(c=>`<i${c==='⌫'?' class="p"':''}>${c}</i>`).join('')}</div>`;
-function screen(o){return `<div class="win"><div class="${o.desk||o.w<380?'':'st'}"></div><div class="hd"><b>${t.title}</b><span>${ic('dots')}</span><span>${ic('x')}</span></div>${o.off?`<div class="offline-bar" style="padding:8px 20px;position:static">${t.off}</div>`:''}<div class="bd"><div class="chat-feed">${o.feed}</div></div><div class="ft">${o.foot||dock(o)}</div></div>${o.kb?kbd(o.kb):''}`}
-function frame(o,cap){const w=o.w||390,h=o.h||(w<380?568:720);return `<figure style="width:${w}px"><div class="phone ${o.desk?'desk':''} ${o.kb?'kbopen':''} ${o.big?'big':''}" style="width:${w}px;height:${h}px;max-width:${o.desk?'none':'100%'}">${screen({...o,w})}</div><figcaption>${cap}</figcaption></figure>`}
+const kbd=k=>k==='txt'?`<div class="kb txt">${[...(L==='ru'?'йцукенгшщзфывапролджячсмитьбюэ':'qwertyuiopasdfghjkl;zxcvbnm,.?')].map(c=>`<i>${c}</i>`).join('')}</div>`:`<div class="kb">${[1,2,3,4,5,6,7,8,9,k==='dec'?(L==='ru'?',':'.'):'',0,'⌫'].map(c=>`<i${c==='⌫'?' class="p"':''}>${c}</i>`).join('')}</div>`;
+function screen(o){return `<div class="win"><div class="${o.desk?'':'st'}"></div><div class="hd"><b>${t.title}</b><span>${ic('dots')}</span><span>${ic('x')}</span></div>${o.off?`<div class="offline-bar" style="padding:8px 20px;position:static">${t.off}</div>`:''}<div class="bd"><div class="chat-feed">${o.feed}</div></div><div class="ft">${o.foot||dock(o)}</div></div>${isWheel(o)?wheel(o):o.kb==='txt'?kbd(o.kb):''}${o.over||''}`}
+function frame(o,cap){const w=o.w||390,h=o.h||(w<380?568:844);return `<figure style="width:${w}px"><div class="phone ${o.desk?'desk':''} ${o.kb||isWheel(o)?'kbopen':''} ${w<380?'sm':''} ${o.android?'android':''} ${o.big?'big':''}" style="width:${w}px;height:${h}px;max-width:${o.desk?'none':'100%'}">${screen({...o,w})}</div><figcaption>${cap}</figcaption></figure>`}
 const us=()=>U==='us';
 const Q=()=>({birth:{q:'birth',feed:agent(t.qb)+caps([t.onlyAge])},age:{q:'age',feed:agent(t.qb)+caps([t.toDate])},
  height:{q:'height',feed:user(dLong('1990-03-12'))+agent(t.qh)},weight:{q:'weight',feed:user(hStr(180))+agent(t.qw)},
  target:{q:'target',feed:user(t.k&&(L==='ru'?'Похудеть':'Lose'))+agent(t.qt)+caps([t.dk])},deadline:{q:'deadline',feed:user(wStr(78))+agent(t.qd)+caps([t.dk])}});
 const VAL=()=>({birth:{v:'1990-03-12'},age:{v:'36'},height:us()?{v:'5',v2:'11'}:{v:"180"},weight:{v:wN(85.5)},target:{v:wN(78)},deadline:{v:'2027-03-31'}});
-const KB={birth:'date',age:'num',height:'num',weight:'dec',target:'dec',deadline:null};
 const R=(ru,en)=>L==='ru'?ru:en;
+const mat=()=>`<div class="mat"><div><small>${R('Выберите дату','Select date')}</small><h4>${dMed('1990-03-12')}</h4><p class="m">${R('Март 1990','March 1990')}</p><div class="g">${(L==='ru'?[...'ПВСЧПСВ']:[...'SMTWTFS']).map(x=>`<i>${x}</i>`).join('')}${Array(L==='ru'?3:4).fill('<i></i>').join('')}${span(1,31).map(x=>`<i class="${x===12?'on':''}">${x}</i>`).join('')}</div><p class="act">${R('Отмена','Cancel')} OK</p></div></div>`;
 function page(){t=T[L];document.documentElement.lang=L;const q=Q(),v=VAL();const sec=(id,h,l,f)=>`<section id="${id}"><h2>${h}</h2><p class="lead">${l}</p><div class="frames">${f}</div></section>`;
  const five=['birth','height','weight','target','deadline'];const long=agent(t.long);
  $('#app').innerHTML=`<h1>${R('Контролы ответа в помощнике цели','Answer controls in the goal assistant')}</h1>`+
- sec('live',R('1. Попробуйте','1. Try it'),R('Контрол встаёт на место поля ввода внизу. Значок клавиатуры слева переключает на ответ текстом и обратно. Ответ уходит обычной репликой.','The control takes the place of the text field. The keyboard icon on the left switches to a text answer and back. The answer is sent as a normal message.'),'<figure style="width:390px"><div class="phone" id="demo" style="width:390px;height:640px;max-width:100%"></div></figure>')+
- sec('five',R('2. Пять вопросов, значения ещё нет','2. Five questions, no value yet'),R('Пустой контрол ничего не предлагает за человека: «Указать» или «Выбрать», отправка неактивна.','An empty control never suggests a value: “Add” or “Choose”, Send is off.'),five.map(k=>frame({...q[k],h:520},spec(k).l)).join('')+frame({...q.age,h:520},R('Только возраст','Age only')))+
- sec('filled',R('3. Заполнено, с клавиатурой','3. Filled in, keyboard open'),R('Цифровая клавиатура; дату выбирает системное окно. Поле и отправка всегда над клавиатурой.','Number keyboard; the system picker for dates. The field and Send always stay above the keyboard.'),five.map(k=>frame({...q[k],...v[k],kb:KB[k]},spec(k).l)).join('')+frame({...q.age,...v.age,kb:'num'},R('Только возраст','Age only')))+
- sec('small','4. 320 px',R('Маленький экран с клавиатурой; последний — крупный системный шрифт и длинный вопрос.','Small screen with the keyboard; the last one has large system text and a long question.'),five.map(k=>frame({...q[k],...v[k],kb:KB[k],w:320},spec(k).l)).join('')+frame({q:'weight',feed:long,...v.weight,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.height,...v.height,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.birth,...v.birth,w:320,h:640,big:1},R('Крупный шрифт','Large text')))+
+ sec('live',R('1. Попробуйте','1. Try it'),R('Прокрутите колесо и нажмите зелёную кнопку. Значок клавиатуры слева переключает на ответ текстом и обратно.','Scroll the wheel and press the green button. The keyboard icon on the left switches to a text answer and back.'),'<figure style="width:390px"><div class="phone" id="demo" style="width:390px;height:844px;max-width:100%"></div></figure>')+
+ sec('five',R('2. Вопрос только появился','2. The question has just appeared'),R('Колесо уже открыто. Пока его не прокрутили, отправить нельзя: случайное значение не уйдёт.','The wheel is already open. Nothing can be sent until it has been scrolled, so a starting value never goes out by accident.'),five.map(k=>frame({...q[k]},spec(k).l)).join('')+frame({...q.age},R('Только возраст','Age only')))+
+ sec('filled',R('3. Значение выбрано','3. Value chosen'),R('На кнопке видно, что именно уйдёт в ответ.','The button shows exactly what will be sent.'),five.map(k=>frame({...q[k],...v[k]},spec(k).l)).join('')+frame({...q.age,...v.age},R('Только возраст','Age only')))+
+ sec('small','4. 320 px',R('Маленький экран; последний — крупный системный шрифт и длинный вопрос.','Small screen; the last one has large system text and a long question.'),five.map(k=>frame({...q[k],...v[k],w:320},spec(k).l)).join('')+frame({q:'weight',feed:long,...v.weight,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.height,...v.height,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.birth,...v.birth,w:320,h:640,big:1},R('Крупный шрифт','Large text')))+
  sec('states',R('5. Состояния','5. States'),R('Что видно при ошибке, отправке и без сети.','Errors, sending and offline.'),
-  frame({...q.height,...(us()?{v:'9',v2:'0'}:{v:'18'}),err:us()?t.er(t.h,'3′'+N+'4″','8′'+N+'2″',''):t.er(t.h,100,250,t.cm),kb:'num'},R('<b>Вне пределов.</b> Проверяем до отправки: значение на месте, фокус в поле.','<b>Out of range.</b> Checked before sending: the value stays, focus is in the field.'))+
-  frame({...q.target,v:wN(92),err:t.et(wStr(85.5)),kb:'dec'},R('<b>Цель выше текущего веса.</b>','<b>Target above the current weight.</b>'))+
-  frame({...q.deadline,v:'2026-12-15',err:t.ed(dLong(MIN),dLong(MAX))},R('<b>Срок слишком близко.</b>','<b>Deadline too soon.</b>'))+
+  frame({...q.height,...(us()?{v:'9',v2:'0'}:{v:'18'}),err:us()?t.er(t.h,'3′'+N+'4″','8′'+N+'2″',''):t.er(t.h,100,250,t.cm),desk:1,w:900,h:420},R('<b>Компьютер: вне пределов.</b> Проверяем до отправки: значение на месте, фокус в поле.','<b>Desktop: out of range.</b> Checked before sending: the value stays, focus is in the field.'))+
+  frame({...q.target,v:wN(92),err:t.et(wStr(85.5)),desk:1,w:900,h:420},R('<b>Цель выше текущего веса.</b>','<b>Target above the current weight.</b>'))+
+  frame({...q.deadline,v:'2026-12-15',err:t.ed(dLong(MIN),dLong(MAX)),desk:1,w:900,h:420},R('<b>Срок слишком близко.</b>','<b>Deadline too soon.</b>'))+
   frame({q:'height',feed:user(R('рост 18','height 18'))+agent(us()?t.er(t.h,40,98,'in'):t.er(t.h,100,250,t.cm))},R('<b>Ошибка в ответе текстом.</b> Контрол нужного поля встаёт под ответ агента.','<b>Error in a text answer.</b> The control for that field comes back.'))+
   frame({...q.birth,text:t.typed,kb:'txt'},R('<b>Ответ текстом.</b> Слева — обратно к дате.','<b>Text answer.</b> The left icon goes back to the date.'))+
   frame({q:'weight',...v.weight,dis:1,feed:user(hStr(180))+agent(t.qw)+user(wStr(85.5))+typing()},R('<b>Ждём ответа.</b> Контрол не прыгает, значение серое.','<b>Waiting.</b> The control stays put, the value is grey.'))+
   frame({q:'weight',...v.weight,feed:agent(t.qw)+user(wStr(85.5))+banner('danger',t.retry,'',t.again)},R('<b>Не получилось.</b> «Повторить» или исправить значение и отправить.','<b>Failed.</b> Retry, or change the value and send.'))+
   frame({q:'weight',...v.weight,dis:1,off:1,note:t.offd,feed:user(hStr(180))+agent(t.qw)},R('<b>Нет сети.</b> Введённое сохраняется на экране.','<b>Offline.</b> What was typed stays on screen.'))+
   frame({feed:agent(t.qw)+user(wStr(85.5)),foot:banner('notice',t.down,t.downb)+`<button class="button button--primary">${t.form}</button>`},R('<b>ИИ недоступен.</b> Как сейчас, контрола нет.','<b>AI unavailable.</b> As today, no control.'))+
-  frame({q:'weight',...v.weight,kb:'dec',feed:agent(t.known(wStr(85.5)))+caps(t.k)},R('<b>«Изменился вес».</b> Открывает контрол с весом из профиля, ничего не отправляя.','<b>“My weight changed”.</b> Opens the control with the profile’s weight; nothing is sent yet.')))+
- sec('desk',R('6. Компьютер','6. Desktop'),R('То же место, фокус сразу в поле, Enter отправляет.','Same place, focus goes straight to the field, Enter sends.'),five.map(k=>frame({...q[k],...v[k],desk:1,w:900,h:520},spec(k).l)).join(''))+
- `<section id="spec"><h2>7. For the developer</h2><div class="tw"><table>
- <tr><th>Screen reader</th><td>Dock: role=group, named after the field («Height»). Number input: its label plus unit via aria-describedby (InlineNumber does it); also describedby the id of the last assistant message and, on error, the note. US height: «Height, feet» / «Height, inches». Mode button: «Answer in text» / «Enter a number» / «Give a date». Send: «Send».</td></tr>
+  frame({q:'weight',...v.weight,feed:agent(t.known(wStr(85.5)))+caps(t.k)},R('<b>«Изменился вес».</b> Открывает контрол с весом из профиля, ничего не отправляя.','<b>“My weight changed”.</b> Opens the control with the profile’s weight; nothing is sent yet.')))+
+ sec('android','6. Android',R('Дата — системный календарь Android, рост и вес — то же колесо.','Dates use Android’s own calendar; height and weight use the same wheel.'),frame({...q.birth,...v.birth,android:1,over:mat()},t.birth)+frame({...q.height,...v.height,android:1},t.h)+frame({...q.weight,...v.weight,android:1},t.w))+
+ sec('desk',R('7. Компьютер','7. Desktop'),R('Здесь колеса нет: число вводится с клавиатуры, дата — в поле или календаре. Enter отправляет.','No wheel here: numbers are typed, dates are typed or picked from the calendar. Enter sends.'),five.map(k=>frame({...q[k],...v[k],desk:1,w:900,h:520},spec(k).l)).join(''))+
+ `<section id="spec"><h2>8. For the developer</h2><div class="tw"><table>
+ <tr><th>Wheel: where</th><td>Touch devices (pointer: coarse): wheel, open under the dock as soon as the question arrives; no keyboard. Exception: dates on Android use input type=date (system calendar). On iPhone dates use the wheel too, because the browser’s date input opens a calendar there. Fine pointer: the fields from section 7.</td></tr>
+ <tr><th>Wheel: columns</th><td>Dates: day, month, year in locale order. Height: cm, or feet + inches. Weight and target: whole + tenths. Age: years. Five rows, the middle one is the value; native scrolling with scroll-snap, rows tilt with distance (off with reduced motion).</td></tr>
+ <tr><th>Wheel: start</th><td>Birth 1 January 1990, height 170 cm / 5′ 7″, weight 70 kg / 150 lb, target one below the current weight, deadline in three months, age 30. This is only a scroll position: Send stays off («Scroll the wheel») until the wheel is scrolled or its middle row is tapped. With a known value («My weight changed») Send is on at once.</td></tr>
+ <tr><th>Wheel: limits</th><td>The wheel has no values outside the limits. Target: stops at the current weight. Dates: an impossible or out-of-range date rolls to the nearest valid one, so there is no error. Errors remain for text answers and desktop.</td></tr>
+ <tr><th>Wheel: accessibility</th><td>Each column is a spinbutton with its own name (Day, Month…) and value text; VoiceOver swipe up/down, arrow keys and PageUp/PageDown change it. Send is read as «Send: 180 cm».</td></tr>
+ <tr><th>Screen reader (desktop fields)</th><td>Dock: role=group, named after the field («Height»). Number input: its label plus unit via aria-describedby (InlineNumber does it); also describedby the id of the last assistant message and, on error, the note. US height: «Height, feet» / «Height, inches». Mode button: «Answer in text» / «Enter a number» / «Give a date». Send: «Send».</td></tr>
  <tr><th>Focus order</th><td>Feed (capsules) → mode button → field (feet → inches) → Send.</td></tr>
- <tr><th>After Send</th><td>Focus goes to the dock group, so the phone keyboard closes and the reply is visible. When the next control arrives and focus is still in the group, it moves to the field (number or date; the picker is not opened). If the user moved focus, leave it. A question with capsules only: focus stays in the group. Error: focus back to the field, value kept and selected.</td></tr>
+ <tr><th>After Send</th><td>Focus goes to the dock group, so the reply is visible. When the next control arrives and focus is still in the group, it moves to the first wheel column, or to the field on desktop. If the user moved focus, leave it. A question with capsules only: focus stays in the group. Error: focus back to the field, value kept and selected.</td></tr>
  <tr><th>Mode button</th><td>Focus goes to the field that appears. Text and value survive switching. Each new question opens in control mode unless the text field holds unsent text.</td></tr>
  <tr><th>Which control</th><td>text.ask, opening’s first missing field, invalid.field (the last message wins); «My weight changed» opens weight locally. No field → today’s Composer, no mode button.</td></tr>
  <tr><th>Text sent</th><td>«85.5 kg», «187.4 lb», «180 cm», «5′ 11″», «36 years», long date. After «My weight changed»: «My weight changed: 84 kg» (capsule text + value).</td></tr>
  <tr><th>Local checks</th><td>Same limits as the server: unitRanges, birthDateError, targetWeightError, deadlineError. The Russian deadline message must not end with «г..»: the long date already has a dot. Height in US units shows the limits in feet and inches. Plus: a birth date less than a year ago is an error, because iOS puts today into an empty picker. Under 18 is sent as is.</td></tr>
  <tr><th>Prefill</th><td>A field is asked only when it is empty, so prefill happens in two cases: «My weight changed» and a value that failed. A target or deadline from an old goal is not prefilled.</td></tr>
  </table></div></section>`;
- live();$$bar()}
+ initWheels($('#app'));document.querySelectorAll('.bd').forEach(e=>e.scrollTop=e.scrollHeight);live();$$bar()}
 function $$bar(){document.querySelectorAll('.x-seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(s.dataset.k==='l'?L:U))))}
 /* live demo */
 let S;
 function live(reset=true){const el=$('#demo'),q=['birth','height','weight','target','deadline'];
- if(reset)S={i:0,q:'birth',v:'',v2:'',feed:[agent(t.qb)]};
- const c=S.dis||S.done?[]:S.q==='birth'?[t.onlyAge]:S.q==='age'?[t.toDate]:S.i>2?[t.dk]:[];
+ if(reset)CUR=null;if(reset)S={i:0,q:'birth',v:'',v2:'',feed:[agent(t.qb)]};
+ el.classList.toggle('kbopen',!!isWheel(S));const c=S.dis||S.done?[]:S.q==='birth'?[t.onlyAge]:S.q==='age'?[t.toDate]:S.i>2?[t.dk]:[];
  el.innerHTML=screen({w:390,q:S.q,v:S.v,v2:S.v2,err:S.err,dis:S.dis,text:S.text,feed:S.feed.join('')+(S.done?caps([t.restart]):caps(c))+(S.dis?typing():'')});
+ initWheels(el,o=>{S.v=o.v;if(o.v2!==undefined)S.v2=o.v2});
  const bd=$('.bd',el);bd.scrollTop=bd.scrollHeight;
  const sendB=()=>$('[data-act=send]',el);
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -170,11 +232,11 @@ function live(reset=true){const el=$('#demo'),q=['birth','height','weight','targ
  el.onkeydown=e=>{if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();go()}};
  const d=$('input[type=date]',el);if(d)d.onclick=()=>{try{d.showPicker()}catch(e){}};
  function focusField(){const f=$('textarea,.chat-answer__field input',el);if(f){f.focus({preventScroll:true});if(f.setSelectionRange&&f.type!=='date')f.setSelectionRange(f.value.length,f.value.length)}}
- function go(){if(S.dis)return;if(S.text!==undefined)return S.text.trim()&&say(S.text.trim());if(!S.v)return;const n=+S.v.replace(',','.');let err='',out;const W=us()?[66.2,661.3,'lb']:[30,300,t.kg];
+ function go(){if(S.dis)return;if(S.text!==undefined)return S.text.trim()&&say(S.text.trim());if(!S.v)return;const n=+S.v.replace(',','.');let err='',out;const WL=us()?[66.2,661.3,'lb']:[30,300,t.kg];
   if(S.q==='birth'){if(S.v>TODAY||ageOf(S.v)<1||ageOf(S.v)>100)err=t.eb;out=dLong(S.v)}
   if(S.q==='age'){if(n<1||n>100||n%1)err=t.ea;out=ageStr(n)}
   if(S.q==='height'){if(us()){const i=n*12+(+S.v2||0);if(i<40||i>98||+S.v2>11)err=t.er(t.h,'3′'+N+'4″','8′'+N+'2″','');out=`${n}′${N}${+S.v2||0}″`}else{if(n<100||n>250)err=t.er(t.h,100,250,t.cm);out=nf(n)+N+t.cm}}
-  if(S.q==='weight'||S.q==='target'){if(!(n>=W[0]&&n<=W[1]))err=t.er(S.q==='weight'?t.w:t.tw,nf(W[0]),nf(W[1]),W[2]);else if(S.q==='target'&&S.cur&&n>=S.cur)err=t.et(nf(S.cur)+N+W[2]);out=nf(n)+N+W[2];if(!err&&S.q==='weight')S.cur=n}
+  if(S.q==='weight'||S.q==='target'){if(!(n>=WL[0]&&n<=WL[1]))err=t.er(S.q==='weight'?t.w:t.tw,nf(WL[0]),nf(WL[1]),WL[2]);else if(S.q==='target'&&S.cur&&n>=S.cur)err=t.et(nf(S.cur)+N+WL[2]);out=nf(n)+N+WL[2];if(!err&&S.q==='weight')S.cur=CUR=n}
   if(S.q==='deadline'){if(S.v<MIN||S.v>MAX)err=t.ed(dLong(MIN),dLong(MAX));out=dLong(S.v)}
   if(err){S.err=err;live(false);return focusField()}say(out)}
  function say(x){S.feed.push(user(x));S.dis=1;S.text=undefined;S.keep='';live(false);const run=S;setTimeout(()=>{if(S!==run)return;S.dis=0;S.v=S.v2='';S.i++;if(S.i>4||(S.i===4&&x===t.dk)){S.done=1;S.q='none';S.feed.push(agent(t.thanks))}else{S.q=q[S.i];S.feed.push(agent({height:t.qh,weight:t.qw,target:t.qt,deadline:t.qd}[S.q]))}live(false);if(!S.done&&matchMedia('(hover:hover)').matches)focusField()},900)}
