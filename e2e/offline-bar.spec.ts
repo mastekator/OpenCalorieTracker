@@ -244,10 +244,13 @@ test('editing and cooking: the bar spans the window (OCT-980)', async ({
   for (const width of widths) {
     await barOnTop(page, TEXT.en.offline, '.meal-edit__window', [width]);
     await noScroll(page);
-    const win = (await page.locator('.meal-edit__window').boundingBox())!;
-    expect(win.y + win.height).toBeLessThanOrEqual(HEIGHT);
-    const nav = (await page.locator('.navbar').boundingBox())!;
-    expect(nav.y, `header at ${width}px`).toBeCloseTo(win.y, 0);
+    // Retried: the bar's height follows a resize a moment later.
+    await expect(async () => {
+      const win = (await page.locator('.meal-edit__window').boundingBox())!;
+      expect(win.y + win.height).toBeLessThanOrEqual(HEIGHT);
+      const nav = (await page.locator('.navbar').boundingBox())!;
+      expect(nav.y, `header at ${width}px`).toBeCloseTo(win.y, 0);
+    }).toPass({ timeout: 5000 });
   }
 
   await context.setOffline(false);
