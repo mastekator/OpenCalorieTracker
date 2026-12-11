@@ -1,0 +1,20 @@
+# Temporary OCT-994 probe: the cold starts of links-signed-out, without DevTools.
+appId: io.github.mastekator.opencalorietracker
+---
+- stopApp
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+      location: never
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 20000
+- stopApp
+- runFlow:
+    file: ../apps/mobile/e2e/common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2F%5Bbad'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 20000
