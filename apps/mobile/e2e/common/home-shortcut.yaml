@@ -16,6 +16,10 @@ appId: io.github.mastekator.opencalorietracker
           timeout: 15000
       - waitForAnimationToEnd
       - longPressOn: 'OpenCalorieTracker'
+      # By id: the drawer behind the menu has the system camera, also «Camera».
+      - tapOn:
+          id: '.*bubble_text'
+          text: 'Camera'
 - runFlow:
     when:
       platform: iOS
@@ -27,10 +31,10 @@ appId: io.github.mastekator.opencalorietracker
       # longPressOn holds for 3 seconds and starts editing the home screen; a swipe in place holds for one.
       # The place of the icon on a fresh simulator.
       - swipe:
-          start: '84%,25%'
-          end: '84%,25%'
+          start: '61%,24%'
+          end: '61%,24%'
           duration: 1000
-- extendedWaitUntil:
-    visible: 'Camera'
-    timeout: 15000
-- tapOn: 'Camera'
+      - extendedWaitUntil:
+          visible: 'Camera'
+          timeout: 15000
+      - tapOn: 'Camera'
