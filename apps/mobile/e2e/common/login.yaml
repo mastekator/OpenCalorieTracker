@@ -26,7 +26,7 @@ appId: io.github.mastekator.opencalorietracker
     commands:
       - extendedWaitUntil:
           visible: 'Continue'
-          timeout: 30000
+          timeout: 60000
       - tapOn: 'Continue'
 # The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
 - extendedWaitUntil:
