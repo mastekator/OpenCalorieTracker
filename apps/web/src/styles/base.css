@@ -15,6 +15,13 @@ html {
   text-size-adjust: 100%;
 }
 
+/* iOS home-screen app: a document shorter than the screen makes the window lose the status bar height (OCT-983). */
+@media (display-mode: standalone) {
+  html {
+    min-height: 100lvh;
+  }
+}
+
 body {
   min-height: var(--app-height);
   background: var(--color-bg);
