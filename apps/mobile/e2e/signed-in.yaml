@@ -2,6 +2,8 @@
 # from a cold start and from the background: the app’s own server opens Today, another one asks first.
 # Starts with a clean app: the address screen, then sign-in.
 appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
 ---
 # Clearing the data of an open app makes Android kill its next process too, a second later.
 - stopApp
