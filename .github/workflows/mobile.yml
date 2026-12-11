@@ -63,7 +63,12 @@ jobs:
       - &build
         run: pnpm build
       - run: pnpm --filter @oct/mobile sync android
-      - run: ./gradlew assembleDebug
+      # One retry: downloading the dependencies fails now and then, e.g. Maven Central answers 429.
+      - run: |
+          ./gradlew assembleDebug && exit
+          echo "::warning::The Gradle build failed, retrying in 30 seconds"
+          sleep 30
+          ./gradlew assembleDebug
         working-directory: apps/mobile/android
       # The APK carries the web build and keeps the minimum OS of ADR-0048 §1 (Android 9, API 28).
       - run: |
