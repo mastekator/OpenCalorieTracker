@@ -1,0 +1,36 @@
+# Opens the «Camera» shortcut from the app's icon. Starts on the home screen that «Home» shows after the
+# app: one more «Home» would leave the iOS page with the icon.
+appId: io.github.mastekator.opencalorietracker
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The app drawer.
+      - swipe:
+          start: '50%,85%'
+          end: '50%,15%'
+          duration: 250
+      - extendedWaitUntil:
+          visible: 'OpenCalorieTracker'
+          timeout: 15000
+      - waitForAnimationToEnd
+      - longPressOn: 'OpenCalorieTracker'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'OpenCalorieTracker'
+          timeout: 15000
+      - waitForAnimationToEnd
+      # longPressOn holds for 3 seconds and starts editing the home screen; a swipe in place holds for one.
+      # The place of the icon on a fresh simulator.
+      - swipe:
+          start: '84%,25%'
+          end: '84%,25%'
+          duration: 1000
+- extendedWaitUntil:
+    visible: 'Camera'
+    timeout: 15000
+- tapOn: 'Camera'
