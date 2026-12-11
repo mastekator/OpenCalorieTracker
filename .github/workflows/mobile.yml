@@ -100,7 +100,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-x86_64-4cores
+          key: avd-34-google_apis-x86_64-4cores-camera
       - if: steps.avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -109,7 +109,7 @@ jobs:
           arch: x86_64
           cores: 4
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
           script: echo "AVD snapshot for the cache"
       # The emulator's default locale is en-US: the flows match English texts.
@@ -121,8 +121,12 @@ jobs:
           cores: 4
           force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          # Google Play services restart themselves a minute after the boot, and Android kills the apps that use
+          # their fonts, ours among them. Only root turns the fonts off.
           script: |
+            adb root && adb wait-for-device
+            adb shell pm disable com.google.android.gms/.fonts.provider.FontsProvider
             adb reverse tcp:3310 tcp:3310
             adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
