@@ -3,6 +3,8 @@
 # Starts with a clean app: the address screen, then sign-in.
 appId: io.github.mastekator.opencalorietracker
 ---
+# Clearing the data of an open app makes Android kill its next process too, a second later.
+- stopApp
 - launchApp:
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.

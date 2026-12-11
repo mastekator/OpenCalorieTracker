@@ -1,6 +1,8 @@
 # Links of a signed-out app: they end on the address screen, from a cold start and from the background. No server runs.
 appId: io.github.mastekator.opencalorietracker
 ---
+# Clearing the data of an open app makes Android kill its next process too, a second later.
+- stopApp
 - launchApp:
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.
