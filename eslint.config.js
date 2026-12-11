@@ -9,6 +9,7 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       '.e2e-data/**',
+      '.e2e-data-width/**',
       'graphify-out/**',
       'apps/mobile/ios/**',
       'apps/mobile/android/**',

@@ -13,5 +13,6 @@ dist-native
 !/apps/server/data/foods-ru.tsv
 storybook-static
 /.e2e-data
+/.e2e-data-width
 /playwright-report
 /test-results

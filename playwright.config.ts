@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { ADMIN } from './e2e/app';
+import { ADMIN, WIDTH_ADMIN } from './e2e/app';
 
 // The built server with the built web app, as in production: `pnpm build` first.
 const PORT = 3310;
@@ -25,10 +25,33 @@ export const webServer = {
   },
 };
 
+// routes-width.spec.ts fills every screen with long names and switches the language: its own
+// server, so the other specs do not see them.
+const WIDTH_PORT = 3311;
+const WIDTH_DIR = resolve('.e2e-data-width');
+const WIDTH_SPEC = 'routes-width.spec.ts';
+const widthServer = {
+  ...webServer,
+  command: `rm -rf "${WIDTH_DIR}" && node apps/server/dist/index.js`,
+  url: `http://localhost:${WIDTH_PORT}/api/config`,
+  env: {
+    ...webServer.env,
+    DATA_DIR: WIDTH_DIR,
+    PORT: String(WIDTH_PORT),
+    PUBLIC_URL: `http://localhost:${WIDTH_PORT}`,
+    AUTH_METHODS: 'password,passkey',
+    REGISTRATION: 'open',
+    ADMIN_EMAIL: WIDTH_ADMIN.email,
+    ADMIN_PASSWORD: WIDTH_ADMIN.password,
+  },
+};
+
+// README screenshots and the demo run through their own configs.
+const NOT_HERE = ['readme/**', 'demo.spec.ts'];
+
 export default defineConfig({
   testDir: 'e2e',
-  // README screenshots and the demo run through their own configs.
-  testIgnore: ['readme/**', 'demo.spec.ts'],
+  testIgnore: NOT_HERE,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -38,8 +61,24 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    {
+      name: 'chromium',
+      testIgnore: [...NOT_HERE, WIDTH_SPEC],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'webkit',
+      testIgnore: [...NOT_HERE, WIDTH_SPEC],
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'width',
+      testMatch: WIDTH_SPEC,
+      use: {
+        ...devices['Desktop Safari'],
+        baseURL: `http://localhost:${WIDTH_PORT}`,
+      },
+    },
   ],
-  webServer,
+  webServer: [webServer, widthServer],
 });

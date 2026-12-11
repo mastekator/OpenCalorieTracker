@@ -3,18 +3,20 @@
 .provider__side,
 .provider__details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   align-content: start;
 }
 
 .provider {
   gap: var(--space-6);
+  overflow-wrap: anywhere;
 }
 
 /* D.2: state and check on the left, «Where your data goes» on the right. */
 @media (min-width: 1024px) {
   .provider {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .provider__wide {
@@ -24,6 +26,7 @@
 
 .provider__state {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -64,6 +67,7 @@
 
 .provider__name {
   display: grid;
+  min-width: 0;
   gap: 2px;
 }
 
