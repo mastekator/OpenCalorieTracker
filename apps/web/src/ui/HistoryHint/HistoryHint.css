@@ -1,5 +1,6 @@
 .history-hint {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   padding: var(--space-2) var(--space-4) var(--space-1);
   background: var(--color-accent-soft);
@@ -12,6 +13,7 @@
   margin: 0;
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
 }
 
 .history-hint__actions {

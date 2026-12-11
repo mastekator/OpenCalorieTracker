@@ -4,6 +4,7 @@ LICENSE
 apps/web/src/styles/tokens.css
 storybook-static
 .e2e-data
+.e2e-data-width
 playwright-report
 test-results
 graphify-out

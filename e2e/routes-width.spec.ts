@@ -1,0 +1,622 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from '@playwright/test';
+import {
+  BY_WEIGHT,
+  LONG_DISH,
+  REPORT_LIST,
+  REVIEW_V2,
+} from '../apps/web/src/features/report/fixtures';
+import { WIDTH_ADMIN } from './app';
+import { expectFitsWidth } from './width';
+
+// The service worker would answer the API itself, past page.route.
+test.use({ serviceWorkers: 'block' });
+
+// The longest name of a dish, with a 40-letter word in it, and the word alone.
+const LONG = LONG_DISH.slice(0, 80);
+const WORD = 'Donaudampfschifffahrtselektrizitaetenhau';
+// The longest name a token or a webhook may have.
+const NAME = LONG.slice(0, 60);
+const NOTE = `${LONG}. ${LONG}.`;
+const HOST = `${'calories'.repeat(5)}.${'kitchen'.repeat(6)}.example.com`;
+const MODEL = 'm'.repeat(80);
+const DAY_MS = 86_400_000;
+
+/** A local day, `ago` days back. */
+const day = (ago: number) =>
+  new Date(Date.now() - ago * DAY_MS).toLocaleDateString('sv');
+const YESTERDAY = day(1);
+const REPORT_URL = `/report?from=${day(7)}&to=${YESTERDAY}`;
+
+/** Ids and links of the seeded data. */
+let seeded: Awaited<ReturnType<typeof seed>>;
+
+type Opened = {
+  /** The address. */
+  open: string | (() => string);
+  /** Only in the content of this screen: not while it loads, not in its error state. */
+  ready: string;
+  /** Content with this text. */
+  text?: string;
+  /** Where it ends up, if not at `open`. */
+  at?: RegExp;
+  /** `history.state` of the address, for a screen that opens only from another one. */
+  state?: unknown;
+  signedOut?: true;
+};
+/** [the `path` of a <Route> as routes.tsx spells it, what to open or why it is skipped] */
+type Row = [path: string, screen: Opened | { skip: string }];
+
+const NO_PATH = '(no path)';
+const REDIRECT = { skip: 'redirect' };
+const DEMO_ONLY = { skip: 'demo only, demo.spec.ts' };
+const settings = (
+  path: string,
+  ready = '.settings',
+  text?: string,
+): Opened => ({
+  open: `/settings/${path}`,
+  ready,
+  text,
+});
+const recipe = (path: string, ready: string, text?: string): Opened => ({
+  open: () => `/kitchen/${seeded.recipe}${path}`,
+  ready,
+  text,
+});
+
+/** Every <Route> of routes.tsx, one row each: a new one needs a row here. */
+const ROUTES: Row[] = [
+  // Outside the app.
+  ['DEMO_HIDDEN_AUTH', DEMO_ONLY],
+  ['/login', { open: '/login', ready: '.login__form', signedOut: true }],
+  [
+    '/native-login',
+    {
+      open: `/native-login?challenge=${'a'.repeat(43)}`,
+      ready: '.login__form',
+      signedOut: true,
+    },
+  ],
+  [
+    '/invite',
+    {
+      open: () => `/invite${seeded.invite}`,
+      ready: '.register__form',
+      signedOut: true,
+    },
+  ],
+  [
+    '/recover',
+    {
+      open: () => `/recover${seeded.recover}`,
+      ready: '.register__form',
+      signedOut: true,
+    },
+  ],
+  ['/setup', { open: '/setup', ready: '.setup__form', signedOut: true }],
+  [
+    '/register',
+    { open: '/register', ready: '.register__form', signedOut: true },
+  ],
+  [NO_PATH, { skip: 'the signed-in app' }],
+
+  // Over the whole screen.
+  [
+    'MEAL_NEW_PATH',
+    // The server's AI does not answer.
+    {
+      open: () => `/meal/new?photo=${seeded.photos[0]}`,
+      ready: '.recog--done button',
+    },
+  ],
+  [
+    'MEAL_EDIT_PATH',
+    // The AI answers, and the recognition goes on to the edit screen.
+    {
+      open: () => `/meal/new?photo=${seeded.photos[1]}`,
+      at: /\/meal\/new\/edit\?photo=/,
+      ready: '.meal-edit',
+      text: WORD,
+    },
+  ],
+  [
+    '/meal/:clientId',
+    { open: () => `/meal/${seeded.meal}`, ready: '.meal-edit', text: WORD },
+  ],
+  [
+    '/meal/:clientId/recalc',
+    {
+      open: () => `/meal/${seeded.meal}/recalc`,
+      state: { draft: { rows: [], mealType: 'lunch', when: '' } },
+      ready: '.recog--done button',
+    },
+  ],
+  ['/kitchen/:id/cook', recipe('/cook', '.cook__step', WORD)],
+  [NO_PATH, { skip: 'the screens with the tab bar' }],
+
+  // With the tab bar.
+  ['DEMO_HIDDEN_SETTINGS', DEMO_ONLY],
+  ['/', { open: '/', ready: '.meal-row', text: WORD }],
+  ['/diary', REDIRECT],
+  [
+    '/diary/:date',
+    { open: `/diary/${YESTERDAY}`, ready: '.meal-row', text: WORD },
+  ],
+  ['/week', REDIRECT],
+  ['STREAKS_PATH', { open: '/week/streaks', ready: '.wcard.streak' }],
+  ['AWARDS_PATH', { open: '/week/streaks/awards', ready: '.aw-cat' }],
+  [
+    '/week/:id',
+    { open: '/week', at: /\/week\/\d{4}-W\d\d$/, ready: '.week__cards' },
+  ],
+  [
+    '/month/:id',
+    { open: `/month/${YESTERDAY.slice(0, 7)}`, ready: '.week__cards' },
+  ],
+  ['REPORT_PATH', { open: REPORT_URL, ready: '.report__cols', text: WORD }],
+  ['REPORTS_PATH', { open: '/reports', ready: '.report-row__open' }],
+  [
+    '`${REPORTS_PATH}/:id`',
+    { open: '/reports/7', ready: '.report__cols', text: WORD },
+  ],
+  ['/weight', { open: '/weight', ready: '.weight-screen__list' }],
+  ['/profile', { open: '/profile', ready: '.profile__diet-custom' }],
+  [
+    'SUPPLEMENTS_PATH',
+    { open: '/supplements', ready: '.supp-list', text: WORD },
+  ],
+  ['/kitchen', { open: '/kitchen', ready: '.kitchen .list-row', text: WORD }],
+  [
+    'NEW_RECIPE_PATH',
+    { open: '/kitchen/new', ready: '.recipe-editor__ingredients' },
+  ],
+  ['PASTE_PATH', { open: '/kitchen/paste', ready: '.ai-paste__text' }],
+  ['/kitchen/:id/edit', recipe('/edit', '.recipe-editor__ingredients', WORD)],
+  ['/kitchen/:id/lighter', recipe('/lighter', '.lighter__card', WORD)],
+  ['/kitchen/:id', recipe('', '.recipe__name', WORD)],
+  ['/settings', { open: '/settings', ready: '.settings--columns' }],
+  ['AI_SETTINGS_PATH', settings('ai', '.settings--columns', MODEL)],
+  ['ABOUT_PATH', settings('about', '.about')],
+  ['DRINKS_PATH', settings('drinks', '.drinks-screen', WORD)],
+  ['REPORT_SETTINGS_PATH', settings('report')],
+  ['/settings/passkeys', settings('passkeys', '.settings', WORD)],
+  ['/settings/password', settings('password', 'form.settings')],
+  ['INTEGRATIONS_PATH', settings('integrations', '.settings__lead')],
+  ['BARCODE_PATH', settings('integrations/barcode')],
+  ['IMPORT_PATH', settings('integrations/import', '.import__note')],
+  ['EXPORT_PATH', settings('integrations/export', '.import__actions')],
+  ['TOKENS_PATH', settings('integrations/tokens', '.settings', WORD)],
+  ['WEBHOOKS_PATH', settings('integrations/webhooks', '.settings', WORD)],
+  ['MCP_PATH', settings('integrations/mcp', '.mcp__group', HOST)],
+  [
+    '`${WEBHOOKS_PATH}/:id`',
+    {
+      open: () => `/settings/integrations/webhooks/${seeded.webhook}`,
+      ready: '.webhook__actions',
+    },
+  ],
+  ['/settings/admin/*', REDIRECT],
+  ['/settings/admin/ai', settings('admin/ai', '.settings__limit')],
+  ['INVITES_PATH', settings('admin/invites', '.settings', WORD.toLowerCase())],
+  ['/settings/admin/users', settings('admin/users', '.settings', WORD)],
+  ['/settings/admin/integrations', settings('admin/integrations')],
+  ['/settings/admin/blocks', settings('admin/blocks', '.settings', WORD)],
+  ['/settings/admin/*', REDIRECT],
+  [NO_PATH, REDIRECT],
+];
+
+/** Screens with an address but no <Route> of their own. */
+const VIEWS: Row[] = [
+  ['/kitchen?ideas', { open: '/kitchen?ideas', ready: '.fridge', text: WORD }],
+  ['/profile?how', { open: '/profile?how', ready: '.screen__body > *' }],
+];
+
+const item = {
+  name: LONG,
+  grams: 100,
+  kcal: 1234,
+  proteinG: 10,
+  fatG: 10,
+  carbsG: 10,
+  source: 'manual',
+};
+
+/** The longest names an own account may have. Runs again in the worker that retries a failed test. */
+async function seed(api: APIRequestContext, anon: APIRequestContext) {
+  const send = async (
+    method: 'POST' | 'PUT' | 'PATCH',
+    path: string,
+    data: unknown = {},
+    by = api,
+  ) => {
+    const res = await by.fetch(`/api${path}`, { method, data });
+    expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBe(true);
+    return res;
+  };
+  const post = async <T>(path: string, data?: unknown, by = api) =>
+    (await send('POST', path, data, by)).json() as Promise<T>;
+  /** A fresh address, as one can be invited only once. */
+  const email = () => `${WORD}${randomUUID().slice(0, 8)}@${HOST}`;
+  const invite = async () =>
+    new URL(
+      (await post<{ url: string }>('/admin/invites', { email: email() })).url,
+    ).hash;
+
+  await send('POST', '/auth/login', WIDTH_ADMIN);
+  await send('PATCH', '/account/settings', {
+    mcpEnabled: true,
+    waterEnabled: true,
+    supplementsEnabled: true,
+    microsEnabled: true,
+    streaksEnabled: true,
+    offEnabled: true,
+  });
+  await send('PUT', '/profile', {
+    profile: {
+      sex: 'female',
+      birthDate: '1990-01-01',
+      heightCm: 170,
+      weightKg: 80,
+      activity: 'moderate',
+      goal: 'lose',
+      targetWeightKg: 70,
+      deadline: null,
+    },
+    manual: null,
+    diet: { type: 'vegetarian', avoid: ['gluten_free'], custom: LONG },
+  });
+
+  const photo = readFileSync('apps/server/test-photos/crepes-salad.jpg');
+  const photos: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const res = await api.post('/api/photos', {
+      data: photo,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    expect(res.ok(), 'POST /photos').toBe(true);
+    photos.push(((await res.json()) as { photoId: string }).photoId);
+  }
+
+  const meal = randomUUID();
+  for (const ago of [0, 1, 2, 3]) {
+    await send('POST', '/meals', {
+      clientId: ago ? randomUUID() : meal,
+      eatenAt: new Date(Date.now() - ago * DAY_MS).toISOString(),
+      tzOffsetMin: -new Date().getTimezoneOffset(),
+      localDate: day(ago),
+      mealType: 'lunch',
+      photoId: ago ? undefined : photos[2],
+      items: [item, { ...item, name: WORD }],
+    });
+    await send('PUT', `/weighings/${day(ago)}`, { weightKg: 80 + ago });
+  }
+  const { id: recipe } = await post<{ id: number }>('/recipes', {
+    name: LONG,
+    cookedG: 400,
+    servings: 2,
+    note: NOTE,
+    photoId: null,
+    ingredients: [item, { ...item, name: WORD }],
+    steps: [{ text: NOTE, photoId: null }],
+    per100: null,
+    servingG: null,
+  });
+  await post('/drinks', {
+    name: WORD,
+    illustration: 'drinks',
+    countsWater: true,
+    kcal: 40,
+    proteinG: 1,
+    fatG: 1,
+    carbsG: 5,
+  });
+  await post('/supplements', {
+    name: LONG,
+    doseAmount: 999999,
+    doseUnit: 'capsule',
+    timesPerDay: 4,
+    note: NOTE,
+    date: day(0),
+  });
+  await post('/fridge/items', {
+    items: [{ name: LONG, qty: 1000, unit: 'g', source: 'manual' }],
+  });
+  await post('/tokens', { name: NAME, scope: 'read', expiresInDays: null });
+  const { id: webhook } = await post<{ id: string | number }>('/webhooks', {
+    name: NAME,
+    url: `https://${HOST}/${'hook'.repeat(20)}`,
+    events: ['meal.saved', 'day.closed', 'day.empty'],
+    dayClosedAt: '23:59',
+    emptyBy: '21:00',
+    // Nothing is sent to that address.
+    enabled: false,
+  });
+
+  // A second user, for the list and for the recovery link.
+  await post(
+    '/auth/register',
+    { token: (await invite()).slice(1), name: LONG, password: 'Width-pass!7' },
+    anon,
+  );
+  const users = (await (await api.get('/api/admin/users')).json()) as {
+    id: string | number;
+    name: string | null;
+  }[];
+  const user = users.find((u) => u.name === LONG)!;
+  const link = await post<{ url: string }>(
+    `/admin/users/${user.id}/recovery-link`,
+  );
+  return {
+    photos,
+    meal,
+    recipe,
+    webhook,
+    invite: await invite(),
+    recover: new URL(link.url).hash,
+  };
+}
+
+/** Answers that need an AI provider, a passkey or a blocked device. */
+async function mockOutside(page: Page) {
+  const reply = (url: string, json: unknown, status = 200) =>
+    page.route(url, (r) => r.fulfill({ status, json }));
+  const now = Date.now();
+
+  await page.route('**/api/config', async (r) => {
+    const res = await r.fetch();
+    const json = (await res.json()) as object;
+    const { pathname } = new URL(page.url());
+    if (pathname === '/setup') Object.assign(json, { setupRequired: true });
+    // Elsewhere another address shows «open the app there» instead of the screen.
+    if (pathname.endsWith('/mcp'))
+      Object.assign(json, { publicUrl: `https://${HOST}` });
+    await r.fulfill({ response: res, json });
+  });
+
+  await reply('**/api/ai/status', {
+    recognition: 'ready',
+    interview: 'ready',
+    providerName: LONG,
+    baseUrlHost: HOST,
+    refineLimit: 3,
+    userKeysDisabledNotice: false,
+    serverAdminOnly: false,
+  });
+  await reply('**/api/ai/own', {
+    provider: 'openai-compatible',
+    model: MODEL,
+    baseUrl: `https://${HOST}/v1`,
+    keyLast4: '1234',
+    keyUnreadable: false,
+    serverFallback: true,
+    reportModel: MODEL,
+    state: 'ok',
+    checkedAt: now,
+  });
+  await page.route('**/api/admin/ai', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({
+      response: res,
+      json: {
+        ...((await res.json()) as object),
+        provider: 'openai-compatible',
+        providerName: LONG,
+        model: MODEL,
+        keySet: true,
+        baseUrlHost: HOST,
+        source: 'admin',
+        keyLast4: '1234',
+        state: 'ok',
+        reportModel: MODEL,
+      },
+    });
+  });
+  await page.route('**/api/photos/*/recognize', (r) =>
+    r.request().url().includes(seeded.photos[1]!)
+      ? r.fulfill({
+          json: {
+            dishes: [LONG, WORD].map((name) => ({
+              name,
+              grams: 320,
+              kcal: 1640,
+              proteinG: 30,
+              fatG: 28,
+              carbsG: 62,
+              confidence: 0.4,
+            })),
+          },
+        })
+      : r.fulfill({
+          status: 503,
+          json: { error: { code: 'ai_unavailable', message: '' } },
+        }),
+  );
+  await reply('**/api/ai/recipes/*/lighter', {
+    variants: [
+      {
+        ingredients: [item],
+        changes: [
+          { change: 'replaced', from: 0, name: LONG, grams: 50, why: NOTE },
+          { change: 'removed', from: 1, name: WORD, grams: 100, why: WORD },
+        ],
+      },
+    ],
+  });
+
+  const report = {
+    id: 7,
+    from: '2026-10-01',
+    to: '2026-10-31',
+    createdAt: now,
+    updatedAt: now,
+    useProfile: true,
+    status: 'ready',
+    error: null,
+    data: BY_WEIGHT.slower,
+    text: REVIEW_V2,
+    provider: LONG,
+    model: MODEL,
+    stale: true,
+  };
+  await reply('**/api/reports', { reports: REPORT_LIST });
+  await reply('**/api/reports/7', report);
+  await reply('**/api/account/passkeys', [
+    { id: 1, name: LONG, createdAt: now, lastUsedAt: now, thisDevice: true },
+    {
+      id: 2,
+      name: WORD,
+      createdAt: now,
+      lastUsedAt: null,
+      thisDevice: false,
+    },
+  ]);
+  await reply('**/api/admin/blocks', [
+    {
+      id: 1,
+      kind: 'device',
+      ip: '2001:0db8:0000:0000:0000:ff00:0042:8329',
+      device: LONG,
+      blockedAt: now,
+      failCount: 100,
+      lastEmail: WIDTH_ADMIN.email,
+    },
+  ]);
+}
+
+async function screenFits(
+  page: Page,
+  path: string,
+  screen: Opened,
+  locale: 'en' | 'ru',
+) {
+  const url = typeof screen.open === 'string' ? screen.open : screen.open();
+  await page.setViewportSize({ width: 320, height: 800 });
+  if (screen.state) {
+    await page.goto('/');
+    await page.evaluate(
+      ([state, url]) => {
+        history.pushState(state, '', url);
+        dispatchEvent(new PopStateEvent('popstate'));
+      },
+      [screen.state, url] as const,
+    );
+  } else await page.goto(url);
+
+  const where = `${path} (${locale})`;
+  let content = page.locator(screen.ready);
+  if (screen.text) content = content.filter({ hasText: screen.text });
+  await expect(content.first(), `${where} shows its content`).toBeVisible();
+  await expect(
+    page.locator(
+      '[aria-busy="true"], .skeleton, .today__skeleton, [class$="__loading"]',
+    ),
+    `${where} has loaded`,
+  ).toHaveCount(0);
+  expect(
+    new URL(page.url()).href.slice(new URL(page.url()).origin.length),
+    `${where} stays at its address`,
+  ).toEqual(screen.at ? expect.stringMatching(screen.at) : url);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  // The seeded text is Latin: Cyrillic is the interface itself.
+  const text = (await page.locator('body').innerText()).replace(/Русский/g, '');
+  expect(/[а-яё]/i.test(text), `${where} is in its language`).toBe(
+    locale === 'ru',
+  );
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    // Again only if it fails: a chart redraws a moment after the window has changed.
+    await expect(() => expectFitsWidth(page, { screen: path, locale })).toPass({
+      timeout: 1500,
+    });
+  }
+}
+
+test('every <Route> of routes.tsx is checked for width or has a reason not to be', () => {
+  const source = readFileSync(resolve('apps/web/src/app/routes.tsx'), 'utf8');
+  const spelled = [
+    ...source.matchAll(
+      /<Route(?=[\s/>])(?:\s+path=(?:"([^"]*)"|\{(`[^`]*`|\w+)\}))?/g,
+    ),
+  ].map((m) => m[1] ?? m[2] ?? NO_PATH);
+  // Repeats count: each <Route> takes one row.
+  const rows = ROUTES.map(([path]) => path);
+  const minus = (a: string[], b: string[]) => {
+    const rest = [...b];
+    return a.filter((path) => {
+      const i = rest.indexOf(path);
+      if (i >= 0) rest.splice(i, 1);
+      return i < 0;
+    });
+  };
+  expect(
+    {
+      'routes.tsx has them, ROUTES does not: add a row': minus(spelled, rows),
+      'ROUTES has them, routes.tsx does not: delete the row': minus(
+        rows,
+        spelled,
+      ),
+    },
+    'ROUTES in e2e/routes-width.spec.ts lists every <Route> of routes.tsx',
+  ).toEqual({
+    'routes.tsx has them, ROUTES does not: add a row': [],
+    'ROUTES has them, routes.tsx does not: delete the row': [],
+  });
+});
+
+test.describe('every screen fits the window', () => {
+  test.beforeAll(async ({ playwright, baseURL }) => {
+    const api = await playwright.request.newContext({ baseURL });
+    const anon = await playwright.request.newContext({ baseURL });
+    seeded = await seed(api, anon);
+    await api.dispose();
+    await anon.dispose();
+  });
+
+  for (const locale of ['en', 'ru'] as const)
+    for (const signedOut of [false, true])
+      test(`${signedOut ? 'signed out' : 'signed in'} (${locale})`, async ({
+        page,
+      }) => {
+        test.setTimeout(180_000);
+        page.setDefaultTimeout(10_000);
+        await page.addInitScript(
+          (l) => localStorage.setItem('oct.locale', l),
+          locale,
+        );
+        await mockOutside(page);
+        if (!signedOut) {
+          const login = await page.request.post('/api/auth/login', {
+            data: WIDTH_ADMIN,
+          });
+          expect(login.ok()).toBe(true);
+          const res = await page.request.patch('/api/account/settings', {
+            data: { locale },
+          });
+          expect(res.ok()).toBe(true);
+          // The first sync: an address of one recipe or meal is not found before it.
+          await page.goto('/');
+          await expect(page.locator('.meal-row').first()).toBeVisible();
+        }
+        // All of them at once: the first broken screen does not hide the rest.
+        const problems: string[] = [];
+        for (const [path, screen] of [...ROUTES, ...VIEWS]) {
+          if ('skip' in screen || !!screen.signedOut !== signedOut) continue;
+          try {
+            await test.step(path, () => screenFits(page, path, screen, locale));
+          } catch (error) {
+            problems.push((error as Error).message);
+          }
+        }
+        if (problems.length) throw new Error(problems.join('\n\n'));
+      });
+});
