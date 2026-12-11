@@ -30,6 +30,7 @@
   margin: 0;
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
 }
 

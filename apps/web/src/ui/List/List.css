@@ -9,6 +9,7 @@
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
   font-weight: var(--text-footnote-weight);
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
 }
 
