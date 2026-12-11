@@ -29,7 +29,7 @@ import { useT } from '../i18n';
 import { Banner } from '../ui/Banner/Banner';
 import { Button } from '../ui/Button/Button';
 import { Field } from '../ui/Field/Field';
-import { OfflineBar, useOnline } from '../ui/OfflineBar/OfflineBar';
+import { useOnline } from '../ui/OfflineBar/OfflineBar';
 import { README_URL } from '../ui/ProviderStatus/ProviderStatus';
 import { ScreenState } from '../ui/ScreenState/ScreenState';
 import { Sheet } from '../ui/Sheet/Sheet';
@@ -294,8 +294,6 @@ export function LoginScreen({
 
   return (
     <div className="login">
-      {/* Nothing is saved here, so not «everything is saved on this device» (OCT-13 1.9). */}
-      <OfflineBar variant={online ? null : 'no_network'} />
       <header className="login__header">
         {brand}
         <h1 className="login__title">{t('screens.login')}</h1>

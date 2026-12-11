@@ -17,12 +17,14 @@ import { DataContext } from '../../data/DataContext';
 import { keepProduct } from '../../data/products';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
+import { OfflineBar } from '../../ui/OfflineBar/OfflineBar';
 import { MEAL_NEW_PATH, useCapture, type Pending } from './CaptureContext';
 import {
   RecognitionState,
   type PhotoCodes,
   type RecognitionStateKind,
 } from './RecognitionState';
+import { useBarVariant } from '../../app/connection';
 import { useAiConsent } from '../ai/AiConsent';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import { usePhotoSrc } from '../../data/thumbs';
@@ -104,6 +106,7 @@ export function RecognitionScreen({
   recalc?: Recalc;
 }) {
   const { t } = useT();
+  const bar = useBarVariant();
   const withConsent = useAiConsent();
   const [, navigate] = useLocation();
   const capture = useCapture();
@@ -271,36 +274,40 @@ export function RecognitionScreen({
     state === 'key_bad' ||
     state === 'key_quota' ||
     state === 'server_down';
+  const shown =
+    !pending || pending.status === 'uploading' ? state : pending.status;
   return (
-    <div className="screen">
-      <NavBar
-        title={t(recalc ? 'recalc.action_photo' : 'nav.add_food')}
-        back={recalc ? undefined : { href: '/', label: t('common.cancel') }}
-        action={
-          recalc && {
-            icon: X,
-            label: t('common.cancel'),
-            onClick: recalc.onBack,
+    <>
+      {/* The flow sits outside AppShell, so it shows the connection bar itself, above the screen's gutters and header; an offline result shows it even if navigator.onLine lies. */}
+      <OfflineBar variant={shown === 'offline' ? 'offline' : bar} />
+      <div className="screen">
+        <NavBar
+          title={t(recalc ? 'recalc.action_photo' : 'nav.add_food')}
+          back={recalc ? undefined : { href: '/', label: t('common.cancel') }}
+          action={
+            recalc && {
+              icon: X,
+              label: t('common.cancel'),
+              onClick: recalc.onBack,
+            }
           }
-        }
-      />
-      <main className="screen__body">
-        <RecognitionState
-          state={
-            !pending || pending.status === 'uploading' ? state : pending.status
-          }
-          uploading={pending?.status === 'uploading'}
-          codes={codes}
-          ai={ai}
-          photoUrl={pending?.url ?? photoSrc}
-          onRetry={pending ? capture.retry : () => setAttempt((a) => a + 1)}
-          // A retake would start a new meal: recalculating keeps to the entry's photo.
-          onRetake={recalc ? undefined : capture.camera}
-          onManual={() => toEdit({ manual: aiDown ? 'ai_down' : 'user' })}
-          onClose={() => (recalc ? recalc.onBack() : navigate('/'))}
-          onAiSettings={() => navigate(AI_SETTINGS_PATH)}
         />
-      </main>
-    </div>
+        <main className="screen__body">
+          <RecognitionState
+            state={shown}
+            uploading={pending?.status === 'uploading'}
+            codes={codes}
+            ai={ai}
+            photoUrl={pending?.url ?? photoSrc}
+            onRetry={pending ? capture.retry : () => setAttempt((a) => a + 1)}
+            // A retake would start a new meal: recalculating keeps to the entry's photo.
+            onRetake={recalc ? undefined : capture.camera}
+            onManual={() => toEdit({ manual: aiDown ? 'ai_down' : 'user' })}
+            onClose={() => (recalc ? recalc.onBack() : navigate('/'))}
+            onAiSettings={() => navigate(AI_SETTINGS_PATH)}
+          />
+        </main>
+      </div>
+    </>
   );
 }
