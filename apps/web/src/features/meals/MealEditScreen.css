@@ -217,20 +217,28 @@
 
 @media (min-width: 1024px) {
   .meal-edit {
-    display: grid;
-    place-items: center;
     height: auto;
     min-height: var(--app-height);
-    padding: var(--desktop-gutter);
   }
 
   .meal-edit__window {
+    flex: none;
+    margin: auto;
+    width: calc(100% - 2 * var(--desktop-gutter));
     max-width: var(--modal-flow-max-width);
-    max-height: calc(var(--app-height) - 10dvh);
+    /* Centred in what the connection bar leaves. */
+    max-height: calc(
+      var(--app-height) - 10dvh - var(--offline-bar-height, 0px)
+    );
     border-radius: var(--radius-lg);
     background: var(--color-bg);
     box-shadow: var(--shadow-toast);
     overflow: hidden;
+  }
+
+  /* Sticks to this window, not to the page under the connection bar. */
+  .meal-edit__window .navbar {
+    top: 0;
   }
 
   .meal-edit__body {

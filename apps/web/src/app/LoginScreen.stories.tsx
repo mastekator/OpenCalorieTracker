@@ -21,7 +21,7 @@ const meta = {
   title: 'App/LoginScreen',
   component: LoginScreen,
   render: (args) => (
-    <AuthLayout>
+    <AuthLayout offlineBar>
       <LoginScreen {...args} />
     </AuthLayout>
   ),
@@ -186,3 +186,5 @@ export const Offline: Story = {
     };
   },
 };
+export const OfflineDark: Story = { ...Offline, globals: { theme: 'dark' } };
+export const OfflineDesktop: Story = { ...Offline, globals: desktop };

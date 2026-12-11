@@ -697,6 +697,11 @@ const offlineQuestions: Story = {
   },
 };
 export const QuestionsOffline: Story = offlineQuestions;
+/** The bar spans the window above the centred one (OCT-980). */
+export const OfflineDesktop: Story = {
+  ...offlineQuestions,
+  globals: desktop,
+};
 export const QuestionsOfflineDark: Story = {
   ...offlineQuestions,
   globals: dark,

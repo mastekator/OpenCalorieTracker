@@ -88,3 +88,17 @@ export const DesktopDark: Story = {
   globals: { ...desktop, ...dark },
 };
 export const DesktopDone: Story = { ...Done, globals: desktop };
+
+const goOffline = () => {
+  Object.defineProperty(navigator, 'onLine', {
+    configurable: true,
+    get: () => false,
+  });
+  return () => {
+    delete (navigator as { onLine?: boolean }).onLine;
+  };
+};
+/** The connection bar spans the window, not just the column (OCT-980). */
+export const Offline: Story = { beforeEach: goOffline };
+export const OfflineDark: Story = { ...Offline, globals: dark };
+export const OfflineDesktop: Story = { ...Offline, globals: desktop };
