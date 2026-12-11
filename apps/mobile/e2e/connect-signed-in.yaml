@@ -1,0 +1,83 @@
+# `connect` links of a signed-in app, from a cold start and from the background: its own server opens
+# Today, another one asks first. Starts with a clean app: the address screen, then sign-in.
+appId: io.github.mastekator.opencalorietracker
+---
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- runFlow: common/login.yaml
+
+# The same server, cold start.
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: 'Connect to another server.*'
+
+# From the background on another tab: going back to Today shows that the link worked.
+- tapOn: 'Profile'
+- extendedWaitUntil:
+    notVisible: 'Just kcal'
+    timeout: 15000
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: 'Connect to another server.*'
+
+# Another server, cold start, then from the background: «Cancel» keeps the server and the sign-in.
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2Ffood.example.com'
+- extendedWaitUntil:
+    visible: 'Connect to another server.*'
+    timeout: 60000
+- tapOn: 'Cancel'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: 'Connect to another server.*'
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2Ffood.example.com'
+- extendedWaitUntil:
+    visible: 'Connect to another server.*'
+    timeout: 60000
+- tapOn: 'Cancel'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: 'Connect to another server.*'
+
+# The app is still connected to the first server: its link asks nothing.
+- tapOn: 'Profile'
+- extendedWaitUntil:
+    notVisible: 'Just kcal'
+    timeout: 15000
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: 'Connect to another server.*'

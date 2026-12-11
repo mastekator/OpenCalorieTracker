@@ -1,0 +1,84 @@
+# Links of a signed-out app: they end on the address screen, from a cold start and from the background. No server runs.
+appId: io.github.mastekator.opencalorietracker
+---
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+
+# An address that does not parse, cold start: ignored.
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2F%5Bbad'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- assertVisible: 'https://'
+- waitForAnimationToEnd
+- assertNotVisible: '.*bad.*'
+
+# An address that does not parse, from the background: ignored.
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2F%5Bbad'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertNotVisible: '.*bad.*'
+
+# The camera link, cold start: no camera.
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://capture'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertVisible: 'Connect your server'
+
+# The camera link, from the background: no camera.
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://capture'
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertVisible: 'Connect your server'
+
+# An address that does not answer, cold start.
+- stopApp
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2Flocalhost%3A9'
+- extendedWaitUntil:
+    visible: 'https://localhost:9'
+    timeout: 60000
+- tapOn: 'Continue'
+- extendedWaitUntil:
+    visible: 'The server isn.t responding.*'
+    timeout: 30000
+
+# An address that does not answer, from the background: another port, as the same link changes nothing.
+- runFlow:
+    file: common/open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://connect?url=https%3A%2F%2Flocalhost%3A10'
+- extendedWaitUntil:
+    visible: 'https://localhost:10'
+    timeout: 60000
+- tapOn: 'Continue'
+- extendedWaitUntil:
+    visible: 'The server isn.t responding.*'
+    timeout: 30000
