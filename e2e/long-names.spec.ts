@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { signIn } from './app';
+import { expectFitsWidth } from './width';
 
 // An 80-char name with spaces and one without: neither may widen Today (OCT-932).
 const spaced = (tag: string) =>
@@ -79,10 +80,6 @@ test('long supplement, dish and drink names keep Today within the window (OCT-93
         name: new RegExp(`^${word.slice(0, 40)}, add`),
       }),
     ).toBeVisible();
-    const { scroll, inner } = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      inner: window.innerWidth,
-    }));
-    expect(scroll, `scrollWidth at ${width}px`).toBe(inner);
+    await expectFitsWidth(page, { screen: 'Today' });
   }
 });

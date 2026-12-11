@@ -1,6 +1,8 @@
 .settings,
 .settings__col {
   display: grid;
+  /* Not wider than the screen, whatever is inside: a long word or code scrolls or wraps. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   align-content: start;
 }
@@ -8,7 +10,7 @@
 /* D.1: the main Settings screen and Settings → AI (wide); other nested screens stay one column. */
 @media (min-width: 1024px) {
   .settings--columns {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     /* Cards keep their own height instead of stretching to the row. */
     align-items: start;
   }
@@ -345,6 +347,7 @@
 /* OCT-187 §6: MCP. A titled group that isn't a list of rows. */
 .mcp__group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 

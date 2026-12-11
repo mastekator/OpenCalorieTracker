@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './app';
+import { expectFitsWidth } from './width';
 
 // The service worker would answer /api/admin/ai itself, past page.route.
 test.use({ serviceWorkers: 'block' });
@@ -64,24 +65,9 @@ test('a long report model id and its check keep the AI settings within the windo
     await page.setViewportSize({ width, height: 800 });
     const id = page.getByTitle(ID);
     await expect(id).toBeVisible();
-    const { scroll, inner } = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      inner: window.innerWidth,
-    }));
-    expect(scroll, `scrollWidth at ${width}px`).toBe(inner);
-    // The list clips a widened row, hiding it from scrollWidth: the line around the id stays inside.
-    const box = (await id.locator('..').boundingBox())!;
-    expect(
-      box.x + box.width,
-      `id line right edge at ${width}px`,
-    ).toBeLessThanOrEqual(inner);
-    // Only the id is cut: the check line is whole and inside the window.
+    await expectFitsWidth(page, { screen: 'AI settings' });
+    // Only the id is cut: the check line is whole.
     await expect(check).toBeVisible();
-    const line = (await check.boundingBox())!;
-    expect(
-      line.x + line.width,
-      `check right edge at ${width}px`,
-    ).toBeLessThanOrEqual(inner);
     expect(
       await check.evaluate((e) => e.scrollWidth <= e.clientWidth),
       `check not clipped at ${width}px`,
