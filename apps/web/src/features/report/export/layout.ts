@@ -62,6 +62,7 @@ export const WIDTH = 360;
 export const PAD = 20;
 const CARD = 14;
 const LINE = 1.35;
+const COLUMN_GAP = 14;
 
 /** The first frame of a story series: the head and the takeaway, set large. */
 export interface Cover {
@@ -72,6 +73,12 @@ export interface Cover {
   note: string | null;
   stats: Stat[];
   disclaimer: string | null;
+}
+
+/** Two blocks side by side, on a page of the PDF; never cut. */
+export interface Columns {
+  type: 'columns';
+  blocks: Block[];
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -200,13 +207,14 @@ type Style = {
 /** The height of a block drawn at `top`, with its left edge at `left`, and its lines of text. */
 export function drawBlock(
   ctx: Ctx,
-  block: Block | Cover,
-  { color: c, font: family }: Theme,
+  block: Block | Cover | Columns,
+  theme: Theme,
   f: ExportFormat,
   left = PAD,
   top = 0,
   inner = WIDTH - PAD * 2,
 ): { height: number; fragments: Fragment[] } {
+  const { color: c, font: family } = theme;
   const fragments: Fragment[] = [];
   let y = top;
   /** While a card measures its content, nothing is painted. */
@@ -323,24 +331,47 @@ export function drawBlock(
     y += 6;
   };
 
+  /** A cell's fill and mark, as a key to the calendar. */
+  const swatch = (state: DayState, x: number, s: number, r: number) => {
+    cell(ctx, c, state, x, y, s, s, r);
+    ctx.strokeStyle = state === 'none' ? c['text-secondary'] : ink(c, state);
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    icon(ctx, state, x + s / 2, y + s / 2, 8);
+  };
+
   const calendarGrid = (
     days: { date: string; state: DayState }[],
     norm: boolean,
+    compact = false,
   ) => {
     const gap = 4;
+    /** A line of a given size around `cx`, with its middle at `cy`. */
+    const center = (s: string, size: number, cx: number, cy: number) => {
+      const width = ctx.measureText(s).width;
+      ctx.fillText(s, cx, cy);
+      fragments.push({
+        x: cx - width / 2,
+        y: cy - size / 2,
+        size,
+        text: s,
+        width,
+      });
+    };
     const cw = (inner - gap * 6) / 7;
-    const ch = 36;
+    const ch = compact ? 24 : 36;
     const weekday = dateFormat(f.locale, { weekday: 'short' });
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     font(9, 500);
     for (let i = 0; i < 7; i++) {
       const name = capital(weekday.format(utc(`2024-01-0${i + 1}`))); // a Monday
       ctx.fillStyle = c['text-secondary'];
-      ctx.fillText(name, left + i * (cw + gap) + cw / 2, y);
+      center(name, 9, left + i * (cw + gap) + cw / 2, y + 4.5);
     }
     y += 14;
     const lead = columnOf(days[0]!.date);
-    ctx.textBaseline = 'middle';
     days.forEach((d, i) => {
       const state = norm || d.state === 'none' ? d.state : 'has';
       const x = left + ((lead + i) % 7) * (cw + gap);
@@ -348,17 +379,22 @@ export function drawBlock(
       cell(ctx, c, state, x, cy, cw, ch, 6);
       ctx.fillStyle = state === 'none' ? c['text-secondary'] : ink(c, state);
       font(11, 600);
-      ctx.fillText(
+      // The mark is under the number; beside it in a low cell.
+      const marked = state !== 'has';
+      const dx = marked && compact ? 8 : 0;
+      const dy = marked && !compact ? ch : 0;
+      center(
         String(Number(d.date.slice(8))),
-        x + cw / 2,
-        cy + ch * (state === 'has' ? 0.5 : 0.36),
+        11,
+        x + cw / 2 - dx,
+        cy + ch / 2 - dy * 0.14,
       );
-      if (state !== 'has') {
+      if (marked) {
         ctx.strokeStyle = ctx.fillStyle;
         ctx.lineWidth = 1;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        icon(ctx, state, x + cw / 2, cy + ch * 0.72, 8);
+        icon(ctx, state, x + cw / 2 + dx, cy + ch / 2 + dy * 0.22, 8);
       }
     });
     ctx.textAlign = 'left';
@@ -370,19 +406,26 @@ export function drawBlock(
     let x = left;
     for (const state of legend) {
       const label = f.t(`report.legend.${state === 'has' ? 'plain' : state}`);
-      const w = 14 + widthOf(label, 9, 400);
+      const w = 18 + widthOf(label, 9, 400);
       if (x > left && x + w > left + inner) {
         x = left;
-        y += 14;
+        y += 18;
       }
       ctx.textBaseline = 'middle';
-      cell(ctx, c, state, x, y, 10, 10, 2);
+      swatch(state, x, 14, 3);
       ctx.fillStyle = c['text-secondary'];
-      ctx.fillText(label, x + 14, y + 5);
+      ctx.fillText(label, x + 18, y + 7);
+      fragments.push({
+        x: x + 18,
+        y: y + 2.5,
+        size: 9,
+        text: label,
+        width: w - 18,
+      });
       x += w + 10;
     }
     ctx.textBaseline = 'top';
-    y += 12;
+    y += 16;
   };
   /** Up to three numbers side by side. */
   const tiles = (stats: Stat[], x: number, w: number) => {
@@ -488,23 +531,28 @@ export function drawBlock(
       break;
 
     case 'calendar': {
-      const { days, norm } = block;
+      const { days, norm, compact } = block;
       if (block.head) {
         text(block.head.title, left, inner, { size: 14, weight: 700 });
         if (block.head.meta)
           text(block.head.meta, left, inner, { color: 'text-secondary' });
         y += 8;
       }
-      if (days.length) calendarGrid(days, norm);
-      for (const s of block.series) {
-        y += 6;
-        cell(ctx, c, s.state, left, y, 16, 16, 4);
-        ctx.strokeStyle =
-          s.state === 'none' ? c['text-secondary'] : ink(c, s.state);
-        ctx.lineWidth = 1;
-        icon(ctx, s.state, left + 8, y + 8, 8);
-        text(s.text, left + 24, inner - 24);
-      }
+      if (days.length) calendarGrid(days, norm, compact);
+      const columns = compact ? 2 : 1;
+      const w = (inner - COLUMN_GAP * (columns - 1)) / columns;
+      let start = y;
+      let end = y;
+      block.series.forEach((s, i) => {
+        const column = i % columns;
+        if (!column) start = end;
+        y = start + 6;
+        const x = left + column * (w + COLUMN_GAP);
+        swatch(s.state, x, 16, 4);
+        text(s.text, x + 24, w - 24);
+        end = Math.max(end, y);
+      });
+      y = end;
       break;
     }
 
@@ -633,6 +681,18 @@ export function drawBlock(
         y += 2;
       });
       break;
+
+    case 'columns': {
+      const w = (inner - COLUMN_GAP) / 2;
+      const ends = block.blocks.map((b, i) => {
+        const x = left + i * (w + COLUMN_GAP);
+        const drawn = drawBlock(ctx, b, theme, f, x, top, w);
+        fragments.push(...drawn.fragments);
+        return top + drawn.height;
+      });
+      y = Math.max(y, ...ends);
+      break;
+    }
 
     case 'note':
       text(block.text, left, inner, { size: 10, color: 'text-secondary' });

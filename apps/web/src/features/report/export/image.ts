@@ -1,7 +1,7 @@
 import type { Block, ExportFormat } from './exportDoc';
 import { drawBlock, lightTokens, PAD, WIDTH, type Theme } from './layout';
 
-const GAP = 14;
+export const GAP = 14;
 /** 1080 px wide. */
 const SCALE = 3;
 /** 1080 × 15 000 ≈ 16 Mpx, the canvas limit of Safari on iOS. */
@@ -66,10 +66,16 @@ export async function renderImage(blocks: Block[], f: ExportFormat) {
   return toPng(canvas);
 }
 
-export const toPng = (canvas: HTMLCanvasElement) =>
+export const toBlob = (
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality?: number,
+) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('toBlob'))),
-      'image/png',
+      type,
+      quality,
     ),
   );
+export const toPng = (canvas: HTMLCanvasElement) => toBlob(canvas, 'image/png');

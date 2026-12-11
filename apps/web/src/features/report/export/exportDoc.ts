@@ -45,6 +45,8 @@ export type Block =
       days: { date: string; state: DayState }[];
       /** Without a norm there are two states: has entries or not. */
       norm: boolean;
+      /** Low cells, and the series in two columns: a long period on a page of the PDF. */
+      compact?: boolean;
       /** Weekdays, runs and empty days, as under the screen's calendar. */
       series: { state: DayState; text: string }[];
     }
