@@ -99,6 +99,22 @@ appId: io.github.mastekator.opencalorietracker
 - runFlow: common/home-shortcut.yaml
 - runFlow: common/camera-once.yaml
 
+# Android ended the app in the background: the shortcut that started it must not open the camera again.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow: common/home.yaml
+      - killApp
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: 'Just kcal'
+          timeout: 60000
+      - waitForAnimationToEnd
+      - assertVisible: 'Just kcal'
+      - assertNotVisible: 'Shutter.*|Take Picture'
+
 # No access to photos, iOS only: the app asks for no permission in Android. Last, as a changed permission restarts the app.
 - runFlow:
     when:

@@ -8,3 +8,7 @@ overrides:
   'glob@>=9 <14.0.2': ^14.0.2
   'minimatch@>=7 <11.0.1': ^11.0.1
   '@capacitor/cli>tar': ^8.0.2
+
+# background-runner freed its Android JS engine on leaving the app, in the middle of a call too: a native crash.
+patchedDependencies:
+  '@capacitor/background-runner@4.1.0': patches/@capacitor__background-runner@4.1.0.patch
