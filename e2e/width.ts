@@ -1,0 +1,79 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Nothing on the screen is wider than the window. The message names the screen, the width, the language and what sticks out. */
+export async function expectFitsWidth(
+  page: Page,
+  { screen, locale = 'en' }: { screen: string; locale?: string },
+) {
+  const problems = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // An element past the edge sits on a fractional pixel at times.
+    const TOLERANCE = 1;
+
+    // Only a declared overflow-x is meant to scroll sideways: `overflow-y: auto` alone also computes to overflow-x: auto.
+    const sideways: string[] = [];
+    const collect = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (
+          rule instanceof CSSStyleRule &&
+          /^(auto|scroll)$/.test(rule.style.overflowX)
+        )
+          sideways.push(rule.selectorText);
+        if ('cssRules' in rule) collect(rule.cssRules as CSSRuleList);
+      }
+    };
+    for (const sheet of document.styleSheets) collect(sheet.cssRules);
+    const scrolls = (el: Element) =>
+      /^(auto|scroll)$/.test(getComputedStyle(el).overflowX) &&
+      sideways.some((selector) => el.matches(selector));
+
+    const inScroller = (el: Element) => {
+      for (let up = el.parentElement; up; up = up.parentElement)
+        if (scrolls(up)) return true;
+      return false;
+    };
+
+    const found: { text: string; by: number }[] = [];
+    const extra = document.documentElement.scrollWidth - width;
+    if (extra > 0)
+      found.push({
+        text: `the page scrolls sideways by ${extra}px`,
+        by: Infinity,
+      });
+    // scrollWidth misses what a parent with overflow: hidden has cut off.
+    for (const el of document.body.querySelectorAll('*')) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const right = box.right + scrollX - width;
+      const left = -(box.left + scrollX);
+      if (right <= TOLERANCE && left <= TOLERANCE) continue;
+      if (
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
+      if (el.closest('.sr-only') || inScroller(el)) continue;
+      // Shapes are cut off by their svg, which is checked itself.
+      if (el instanceof SVGElement && el.ownerSVGElement) continue;
+      const name = [el.tagName.toLowerCase(), ...el.classList].join('.');
+      for (const [side, by] of [
+        ['right', right],
+        ['left', left],
+      ] as const)
+        if (by > TOLERANCE)
+          found.push({
+            text: `${name}: ${Math.ceil(by)}px past the ${side} edge`,
+            by,
+          });
+    }
+    // A widened screen moves most of its elements: the farthest ones are enough.
+    return found
+      .sort((a, b) => b.by - a.by)
+      .slice(0, 10)
+      .map((f) => f.text);
+  });
+  const width = page.viewportSize()?.width;
+  expect(
+    problems,
+    `${screen} at ${width}px (${locale}) fits the window`,
+  ).toEqual([]);
+}

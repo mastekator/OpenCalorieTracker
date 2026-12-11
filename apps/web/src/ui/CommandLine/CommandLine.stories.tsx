@@ -22,3 +22,14 @@ export const Narrow: Story = {
       'docker compose exec opencalorietracker node dist/cli.js reset-admin-access',
   },
 };
+/** One word longer than the line: breaks inside, nothing is cut. */
+export const LongAddress: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  args: {
+    command: `https://${'calories'.repeat(5)}.kitchen.example.com/mcp`,
+  },
+};
+export const LongAddressDark: Story = {
+  ...LongAddress,
+  globals: { ...LongAddress.globals, theme: 'dark' },
+};

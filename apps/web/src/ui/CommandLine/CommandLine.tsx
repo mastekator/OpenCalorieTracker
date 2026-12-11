@@ -3,7 +3,7 @@ import { Check, Copy } from 'lucide-react';
 import { useT } from '../../i18n';
 import './CommandLine.css';
 
-/** A shell command in mono with a copy button; wraps only at spaces (OCT-244 1.2). */
+/** A shell command in mono with a copy button; wraps at spaces (OCT-244 1.2), inside a word only if it is longer than a line. */
 export function CommandLine({
   command,
   onCopy,
@@ -17,7 +17,7 @@ export function CommandLine({
   return (
     <div className="command-line">
       <code className="command-line__text">
-        {/* Words never break inside (at "-"); the plain spaces between keep the selection equal to the command. */}
+        {/* A word breaks inside (at "-" too) only if longer than a line; the plain spaces between keep the selection equal to the command. */}
         {command.split(' ').map((word, i) => (
           <Fragment key={i}>
             {i > 0 && ' '}

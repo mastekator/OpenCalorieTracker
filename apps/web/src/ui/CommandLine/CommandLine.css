@@ -15,12 +15,14 @@
   font-family: var(--font-mono);
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
-  overflow-wrap: normal;
   user-select: all;
 }
 
+/* A word moves to the next line whole; only one longer than the line breaks inside. */
 .command-line__word {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .command-line__copy {
