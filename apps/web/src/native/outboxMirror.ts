@@ -16,7 +16,7 @@ const LABEL = 'io.github.mastekator.opencalorietracker.outbox';
 // files and a native background upload if photos get stuck (ADR-0048 §5).
 export const MAX_PHOTOS_BASE64 = 8 * 1024 * 1024;
 
-// The plugin may never answer (Android stops its engine with the app); the app must not wait for it.
+// The plugin may never answer (a runner's reply can get lost); the app must not wait for it.
 const TIMEOUT_MS = 5_000;
 // Saving a change waits for this one.
 const COLLECT_TIMEOUT_MS = 2_000;

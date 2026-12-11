@@ -13,7 +13,7 @@ let package = Package(
     dependencies: [
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
         .package(name: "CapacitorApp", path: "../../../../../node_modules/.pnpm/@capacitor+app@9.0.2_@capacitor+core@9.1.1/node_modules/@capacitor/app"),
-        .package(name: "CapacitorBackgroundRunner", path: "../../../../../node_modules/.pnpm/@capacitor+background-runner@4.1.0_@capacitor+core@9.1.1/node_modules/@capacitor/background-runner"),
+        .package(name: "CapacitorBackgroundRunner", path: "../../../../../node_modules/.pnpm/@capacitor+background-runner@4.1.0_patch_hash=682e3b74cd7af2dd82cdf23f7a671b1d6f1a67586_61c6f47cf960d97006ae8d3b9e045eaa/node_modules/@capacitor/background-runner"),
         .package(name: "CapacitorCamera", path: "../../../../../node_modules/.pnpm/@capacitor+camera@9.0.0_@capacitor+core@9.1.1/node_modules/@capacitor/camera"),
         .package(name: "OctAuthSession", path: "../../../node_modules/@oct/auth-session")
     ],

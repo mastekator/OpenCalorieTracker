@@ -1,0 +1,32 @@
+# After the shortcut: the camera opens, and only once. On a simulator without a camera, as iOS 18, the app
+# answers that it cannot open the photo.
+appId: io.github.mastekator.opencalorietracker
+---
+- extendedWaitUntil:
+    visible: 'Shutter.*|Take Picture|Couldn.t open the photo'
+    timeout: 60000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: 'Close'
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+# A link handled twice would open the camera again on the way back to the app.
+- runFlow: home.yaml
+- launchApp:
+    stopApp: false
+    # Keeps the permissions: without it Maestro grants all of them, the location too.
+    permissions: {}
+- extendedWaitUntil:
+    visible: 'Just kcal'
+    timeout: 60000
+- waitForAnimationToEnd
+- assertVisible: 'Just kcal'
+- assertNotVisible: 'Shutter.*|Take Picture|Couldn.t open the photo'

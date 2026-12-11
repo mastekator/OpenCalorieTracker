@@ -1,11 +1,19 @@
-# `connect` links of a signed-in app, from a cold start and from the background: its own server opens
-# Today, another one asks first. Starts with a clean app: the address screen, then sign-in.
+# The signed-in app: `connect` links, the «Camera» shortcut and no access to photos. `connect` links come
+# from a cold start and from the background: the app’s own server opens Today, another one asks first.
+# Starts with a clean app: the address screen, then sign-in.
 appId: io.github.mastekator.opencalorietracker
 ---
+# Clearing the data of an open app makes Android kill its next process too, a second later.
+- stopApp
 - launchApp:
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.
     clearKeychain: true
+    # Maestro grants every permission, and the background runner crashes on an «Always» location in an app
+    # that has no such background mode. The app itself never asks for the location.
+    permissions:
+      all: allow
+      location: never
 - extendedWaitUntil:
     visible: 'Connect your server'
     timeout: 60000
@@ -81,3 +89,47 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
+
+# The «Camera» shortcut, cold start, then from the background.
+- runFlow: common/home.yaml
+- stopApp
+- runFlow: common/home-shortcut.yaml
+- runFlow: common/camera-once.yaml
+- runFlow: common/home.yaml
+- runFlow: common/home-shortcut.yaml
+- runFlow: common/camera-once.yaml
+
+# Android ended the app in the background: the shortcut that started it must not open the camera again.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow: common/home.yaml
+      - killApp
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible: 'Just kcal'
+          timeout: 60000
+      - waitForAnimationToEnd
+      - assertVisible: 'Just kcal'
+      - assertNotVisible: 'Shutter.*|Take Picture'
+
+# No access to photos, iOS only: the app asks for no permission in Android. Last, as a changed permission restarts the app.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          permissions:
+            photos: deny
+      - extendedWaitUntil:
+          visible: 'From library'
+          timeout: 60000
+      - tapOn: 'From library'
+      # The system alert is over the app's own hint, which stays for 8 seconds.
+      - extendedWaitUntil:
+          visible: 'Access to the photos has been prohibited.*'
+          timeout: 15000
+      - tapOn: 'OK'
+      - assertVisible: 'No access to the camera or photos.*'

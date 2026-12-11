@@ -7,7 +7,7 @@ include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../../../node_modules/.pnpm/@capacitor+app@9.0.2_@capacitor+core@9.1.1/node_modules/@capacitor/app/android')
 
 include ':capacitor-background-runner'
-project(':capacitor-background-runner').projectDir = new File('../../../node_modules/.pnpm/@capacitor+background-runner@4.1.0_@capacitor+core@9.1.1/node_modules/@capacitor/background-runner/android')
+project(':capacitor-background-runner').projectDir = new File('../../../node_modules/.pnpm/@capacitor+background-runner@4.1.0_patch_hash=682e3b74cd7af2dd82cdf23f7a671b1d6f1a67586_61c6f47cf960d97006ae8d3b9e045eaa/node_modules/@capacitor/background-runner/android')
 
 include ':capacitor-camera'
 project(':capacitor-camera').projectDir = new File('../../../node_modules/.pnpm/@capacitor+camera@9.0.0_@capacitor+core@9.1.1/node_modules/@capacitor/camera/android')

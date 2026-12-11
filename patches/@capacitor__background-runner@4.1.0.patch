@@ -1,0 +1,27 @@
+diff --git a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt b/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
+index d1054a30660f79411446628d1f0e960127a33570..09a7e865f48a72ab09239f6e08be17653db64bd0 100644
+--- a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
++++ b/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
+@@ -36,6 +36,7 @@ class BackgroundRunner(context: android.content.Context) {
+     }
+ 
+     fun start() {
++        if (runner != null) return
+         this.runner = Runner()
+     }
+ 
+diff --git a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunnerPlugin.kt b/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunnerPlugin.kt
+index 9c7b75b402d3e6dac917f19ce23b90c5e64ea3ca..6b33c0d3f890ead0cd6e9bb732f249491d1c1730 100644
+--- a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunnerPlugin.kt
++++ b/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunnerPlugin.kt
+@@ -54,9 +54,8 @@ class BackgroundRunnerPlugin: Plugin() {
+ 
+     override fun handleOnStop() {
+         super.handleOnStop()
+-        Log.d("Background Runner", "shutting down foreground runner")
+         appState.isActive = false
+-        impl?.shutdown()
++        // The runner stays: a dispatchEvent on another thread may be using it, and freeing it crashes the app.
+     }
+ 
+     override fun handleOnResume() {
