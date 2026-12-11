@@ -1,8 +1,9 @@
-/** The OS refused the camera or the photo library; the user turns it on in the system settings. */
+/** Android refused the camera or the photo library; the user turns it on in the system settings. */
 export class PhotoAccessDenied extends Error {}
 
 /**
- * A photo from the app's camera or library (ADR-0048 §1), or null when the user closes it.
+ * A photo from the app's camera or library (ADR-0048 §1), or null when the user closes it or iOS
+ * refuses the access: there the plugin shows its own alert with a link to the settings.
  * The OS asks for access on the first tap.
  */
 export async function nativePhoto(source: 'camera' | 'gallery') {
@@ -19,8 +20,14 @@ export async function nativePhoto(source: 'camera' | 'gallery') {
     path = photo?.webPath;
   } catch (err) {
     const code = (err as { code?: string }).code;
-    if (code === E.CameraPermissionDenied || code === E.GalleryPermissionDenied)
+    if (
+      code === E.CameraPermissionDenied ||
+      code === E.GalleryPermissionDenied
+    ) {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.getPlatform() === 'ios') return null;
       throw new PhotoAccessDenied();
+    }
     if (code === E.TakePhotoCancelled || code === E.ChooseMediaCancelled)
       return null;
     throw err;

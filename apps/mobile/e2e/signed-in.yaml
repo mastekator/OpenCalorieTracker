@@ -127,9 +127,17 @@ appId: io.github.mastekator.opencalorietracker
           visible: 'From library'
           timeout: 60000
       - tapOn: 'From library'
-      # The system alert is over the app's own hint, which stays for 8 seconds.
+      # The system alert only, without the app's own hint, and again on the next tap.
       - extendedWaitUntil:
-          visible: 'Access to the photos has been prohibited.*'
+          visible: 'No access to your photos.*'
           timeout: 15000
       - tapOn: 'OK'
-      - assertVisible: 'No access to the camera or photos.*'
+      - extendedWaitUntil:
+          visible: 'From library'
+          timeout: 15000
+      - assertNotVisible: 'No access to the camera or photos.*'
+      - tapOn: 'From library'
+      - extendedWaitUntil:
+          visible: 'No access to your photos.*'
+          timeout: 15000
+      - tapOn: 'OK'
