@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCT-984 · Answer controls in the goal assistant</title>
+<!-- tokens/base/app.css are copies of the app's own styles; new rules are in «answer dock» below -->
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="app.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* page chrome, not part of the UI */
+body{padding:var(--space-10) var(--space-8)}
+.pv-bar{flex-wrap:wrap}
+h1{font-size:var(--text-title-size)} h2{font-size:var(--text-headline-size);margin:var(--space-12) 0 var(--space-1)}
+.lead{max-width:76ch;color:var(--color-text-secondary);font-size:var(--text-subhead-size);margin-bottom:var(--space-4)}
+.frames{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:flex-start}
+figure{max-width:100%} figcaption{margin-top:var(--space-2);font-size:var(--text-footnote-size);color:var(--color-text-secondary);max-width:100%}
+@media(max-width:600px){body{padding:var(--space-10) var(--space-4)}.pv-bar{margin-inline:calc(-1*var(--space-4))!important;padding-inline:var(--space-4)!important}.frames{flex-wrap:nowrap;overflow-x:auto}figure{flex:none;max-width:none}#live .frames{overflow:visible}#live .phone{width:100%!important}#live figure{width:100%!important}}
+.phone{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--color-bg);border:1px solid var(--color-border-strong);border-radius:var(--radius-xl)}
+.phone.desk{background:var(--color-surface-2);align-items:center;justify-content:center;border-radius:var(--radius-lg)}
+.phone.desk>.win{width:720px;height:88%;display:flex;flex-direction:column;background:var(--color-bg);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-toast)}
+.win{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
+.phone.desk>.win{flex:none}
+.hd{display:flex;align-items:center;padding:var(--space-2) var(--space-2) var(--space-2) var(--screen-gutter)}
+.hd b{flex:1;min-width:0;font-size:var(--text-title-size);line-height:var(--text-title-lh);font-weight:600}
+.hd span{display:grid;place-items:center;width:var(--tap-min);height:var(--tap-min);color:var(--color-text-secondary)}
+.bd{flex:1;min-height:0;overflow-y:auto;padding:0 var(--screen-gutter) var(--space-4);display:flex;flex-direction:column}
+.bd>.chat-feed{margin-top:auto}
+.ft{flex:none;display:grid;gap:var(--space-2);padding:var(--space-2) var(--screen-gutter) calc(var(--space-4) + 18px)}
+.kbopen .ft,.desk .ft{padding-bottom:var(--space-3)}
+.st{height:34px;flex:none}
+svg.lucide{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.kb{flex:none;height:216px;background:var(--color-surface-2);display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 6px 24px}
+.kb i{display:grid;place-items:center;font:500 22px var(--font-sans);border-radius:var(--radius-sm);background:var(--color-surface)} .kb i:empty,.kb i.p{background:none}
+.kb.txt{grid-template-columns:repeat(10,1fr)} .kb.txt i{font-size:16px}
+.wheel{flex:none;height:230px;background:var(--color-surface);border-top:1px solid var(--color-separator);display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--color-text-secondary)}
+.wheel b{background:var(--color-surface-2);color:var(--color-text);border-radius:var(--radius-sm);padding:6px 24px;font-weight:500}
+.big{--text-title-size:29px;--text-headline-size:23px;--text-body-size:23px;--text-subhead-size:20px;--text-footnote-size:18px;--text-caption-size:16px}
+table{border-collapse:collapse;max-width:1100px;font-size:var(--text-footnote-size)} th,td{text-align:left;vertical-align:top;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-separator)}
+.tw{overflow-x:auto}
+
+/* ==== answer dock: the new part, goes to ui/AgentChat/AgentChat.css. Tokens only. ==== */
+.chat-answer{display:flex;align-items:center;gap:var(--space-2)}
+.chat-answer__mode{flex:none;display:grid;place-items:center;width:var(--tap-min);height:var(--tap-min);margin-inline-start:calc(-1*var(--space-2));padding:0;border:none;border-radius:var(--radius-full);background:transparent;color:var(--color-text-secondary);cursor:pointer}
+.chat-answer__mode:disabled{color:var(--color-text-disabled);cursor:default}
+.chat-answer__field{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height-lg);padding:var(--space-1) var(--space-4);border:1px solid var(--color-border-strong);border-radius:calc(var(--control-height-lg)/2);background:var(--color-surface);cursor:text}
+.chat-answer__body{flex:1;min-width:0}
+.chat-answer__label{display:block;font-size:var(--text-caption-size);line-height:var(--text-caption-lh);color:var(--color-text-secondary);overflow-wrap:anywhere}
+.chat-answer__value{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--space-3);font-variant-numeric:tabular-nums}
+.chat-answer__field .inline-field{flex:0 1 auto;min-width:0}
+.chat-answer__field .inline-field__input{min-width:1ch;max-width:100%;padding:0;background:none;text-align:start;border-radius:0;field-sizing:content}
+.chat-answer__field .inline-field__input:focus,.chat-answer__field .inline-field__input:focus-visible{outline:none;box-shadow:none}
+.chat-answer__field .inline-field--date{position:static}
+.chat-answer__field .inline-field__text{padding:0;overflow:hidden;text-overflow:ellipsis}
+.chat-answer__field .inline-field__date{cursor:pointer}
+.chat-answer__field .lucide{width:var(--icon-size-sm);height:var(--icon-size-sm);color:var(--color-text-secondary)}
+.chat-answer__field:focus-within{outline:var(--focus-ring-width) solid var(--color-focus-ring);outline-offset:calc(-1*var(--focus-ring-width))}
+.chat-answer__field--error{border-color:var(--color-danger)}
+.chat-answer__field--disabled{border-color:transparent;background:var(--color-surface-2);cursor:default}
+.chat-answer__field--disabled .inline-field,.chat-answer__field--disabled .inline-field__unit{color:var(--color-text-secondary)}
+.chat-answer__field--disabled input{-webkit-text-fill-color:currentColor;opacity:1}
+.chat-answer__field--disabled .inline-field__date{opacity:0}
+.chat-answer__note{padding-inline-start:calc(var(--tap-min) + var(--space-4));font-size:var(--text-footnote-size);line-height:var(--text-footnote-lh);color:var(--color-text-secondary);overflow-wrap:anywhere}
+.chat-answer__note--error{color:var(--color-danger)}
+.chat-answer>.chat-composer{flex:1;min-width:0}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+let L=new URLSearchParams(location.search).get('lang')||'ru', U=new URLSearchParams(location.search).get('units')||'metric';
+const TODAY='2026-12-11', MIN='2026-12-25', MAX='2028-12-11';
+const T={ru:{title:'Норма с агентом',ph:'Ответьте своими словами',send:'Отправить',dk:'Не знаю',birth:'Дата рождения',age:'Возраст',h:'Рост',w:'Вес',tw:'Целевой вес',dl:'Срок',add:'Указать',pick:'Выбрать',onlyAge:'Указать только возраст',toDate:'Указать дату',toText:'Ответить текстом',toNum:'Ввести число',ft:'футов',inch:'дюймов',cm:'см',kg:'кг',lb:'lb',yrs:'лет',
+ qb:'Когда вы родились?',qh:'Какой у вас рост?',qw:'Сколько вы весите?',qt:'Хорошо, цель — похудеть. К какому весу стремитесь?',qd:'К какой дате хотите прийти к этому весу?',
+ eb:'Проверьте дату рождения: возраст не похож на настоящий.',ea:'Возраст: от 1 до 100 лет.',er:(f,a,b,u)=>`${f}: от ${a} до ${b}${u?' '+u:''}.`,et:m=>`Чтобы похудеть, целевой вес должен быть меньше ${m}.`,ed:(a,b)=>`Выберите дату с ${a} по ${b}.`.replace("..","."),
+ off:'Офлайн · диалог сохранён',offd:'Без сети агент не ответит',retry:'Не получилось, попробуйте ещё раз',again:'Повторить',down:'ИИ сейчас недоступен',downb:'Всё, что уже рассказали, перенесём в форму.',form:'Заполнить форму',typed:'мне примерно 34, точно не скажу',known:(w)=>`У меня записано: мужская формула, 36 лет, ${hStr(180)}, ${w}, цель — похудеть до ${wStr(78)}.\nЧто-нибудь изменилось?`,k:['Всё верно','Изменился вес','Другая цель'],kw:'Изменился вес: ',thanks:'Спасибо! Дальше — вопросы про питание и карточка итога, как сейчас.',restart:'Начать заново',
+ long:'Понял, спасибо! Чтобы посчитать норму точнее, мне нужно знать ваш вес. Если давно не взвешивались, назовите примерный.'},
+en:{title:'Goal assistant',ph:'Answer in your own words',send:'Send',dk:'I don’t know',birth:'Date of birth',age:'Age',h:'Height',w:'Weight',tw:'Target weight',dl:'Deadline',add:'Add',pick:'Choose',onlyAge:'Just give my age',toDate:'Give a date',toText:'Answer in text',toNum:'Enter a number',ft:'feet',inch:'inches',cm:'cm',kg:'kg',lb:'lb',yrs:'years',
+ qb:'When were you born?',qh:'How tall are you?',qw:'How much do you weigh?',qt:'Got it, you want to lose weight. What weight are you aiming for?',qd:'By what date do you want to reach that weight?',
+ eb:'Check the date of birth: that age doesn’t look right.',ea:'Age should be 1 to 100.',er:(f,a,b,u)=>`${f} should be ${a} to ${b}${u?' '+u:''}.`,et:m=>`To lose weight, the target must be below ${m}.`,ed:(a,b)=>`Pick a date between ${a} and ${b}.`,
+ off:'Offline · chat saved',offd:'The assistant can’t reply offline',retry:'Something went wrong, please try again',again:'Try again',down:'The AI isn’t available right now',downb:'We’ll move what you’ve told us into the form.',form:'Fill in the form',typed:'about 34, not quite sure',known:(w)=>`I have: male formula, 36 years, ${hStr(180)}, ${w}, goal — lose to ${wStr(78)}.\nHas anything changed?`,k:['All correct','My weight changed','Different goal'],kw:'My weight changed: ',thanks:'Thank you! Next come the diet question and the summary card, as today.',restart:'Start over',
+ long:'Got it, thanks! To work out your goal more precisely I need your weight. If you haven’t weighed yourself lately, a rough number is fine.'}};
+let t; const N=' ';
+const nf=n=>new Intl.NumberFormat(L,{maximumFractionDigits:1,useGrouping:false}).format(n);
+const wStr=kg=>U==='us'?nf(Math.round(kg*2.20462*10)/10)+N+'lb':nf(kg)+N+t.kg;
+const hStr=cm=>U==='us'?`${Math.floor(Math.round(cm/2.54)/12)}′${N}${Math.round(cm/2.54)%12}″`:cm+N+t.cm;
+const wN=kg=>U==='us'?nf(Math.round(kg*2.20462*10)/10):nf(kg);
+const dLong=d=>new Intl.DateTimeFormat(L,{dateStyle:'long',timeZone:'UTC'}).format(new Date(d));
+const dMed=d=>{const p=new Intl.DateTimeFormat(L,{dateStyle:'medium',timeZone:'UTC'}).formatToParts(new Date(d));while(p.at(-1).type==='literal')p.pop();return p.map(x=>x.value).join('')};
+const ageOf=d=>{let a=+TODAY.slice(0,4)-+d.slice(0,4);return TODAY.slice(5)<d.slice(5)?a-1:a};
+const ageStr=n=>{if(L==='en')return n+(n===1?' year':' years');const f={one:'год',few:'года',many:'лет',other:'года'};return n+' '+f[new Intl.PluralRules('ru').select(n)]};
+const esc=s=>String(s).replace(/[<&"]/g,c=>({'<':'&lt;','&':'&amp;','"':'&quot;'}[c]));
+const I={kb:'<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',cal:'<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/>',hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',up:'<path d="m5 12 7-7 7 7M12 19V5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',dots:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',sp:'<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',warn:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'};
+const ic=n=>`<svg class="lucide" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+/* field spec: date | num | ftin */
+const spec=q=>({birth:{k:'date',l:t.birth},age:{k:'num',l:t.age,u:t.yrs},height:U==='us'?{k:'ftin',l:t.h}:{k:'num',l:t.h,u:t.cm},weight:{k:'num',l:t.w,u:U==='us'?'lb':t.kg,d:1},target:{k:'num',l:t.tw,u:U==='us'?'lb':t.kg,d:1},deadline:{k:'date',l:t.dl}})[q];
+function input(label,part,v,unit,o,dec){const s=v??'';return `<span class="inline-field"><input class="inline-field__input" data-part="${part}" inputmode="${dec?'decimal':'numeric'}" enterkeyhint="send" autocomplete="off" aria-label="${label}" placeholder="${part==='in'?'0':t.add}" size="${Math.max((s||(part==='in'?'0':t.add)).length,2)}" value="${esc(s)}" ${o.err?'aria-invalid="true"':''} ${o.dis?'disabled':''}>${unit&&(s||part!=='a')?`<span class="inline-field__unit">${unit}</span>`:''}</span>`}
+function dock(o){ // o:{q,v,v2,err,dis,text,note}
+ const q=o.q,s=spec(q),val=o.v;
+ const sendDis=o.dis||(o.text!==undefined?!o.text:!(val||(s&&s.k==='ftin'&&o.v2)));
+ const send=`<button type="button" class="chat-composer__send" data-act="send" aria-label="${t.send}" ${sendDis?'disabled':''}>${ic('up')}</button>`;
+ if(!s||o.text!==undefined){
+  const back=s?`<button type="button" class="chat-answer__mode" data-act="mode" aria-label="${s.k==='date'?t.toDate:t.toNum}" ${o.dis?'disabled':''}>${ic(s.k==='date'?'cal':'hash')}</button>`:'';
+  return `<div class="chat-answer">${back}<form class="chat-composer" onsubmit="return false"><textarea class="chat-composer__field" rows="1" maxlength="500" aria-label="${t.ph}" placeholder="${o.dis?t.offd:t.ph}" ${o.dis?'disabled':''}>${esc(o.text||'')}</textarea>${send}</form></div>`}
+ let label=s.l,body;
+ if(s.k==='date'){ if(q==='birth'&&val)label+=' · '+ageStr(ageOf(val));
+  body=`<span class="inline-field inline-field--date ${val?'':'inline-field--empty'}"><span class="inline-field__text" aria-hidden="true">${val?dMed(val):t.pick}</span><input type="date" class="inline-field__date" aria-label="${s.l}" value="${val||''}" ${q==='birth'?`max="${TODAY}"`:`min="${MIN}" max="${MAX}"`} ${o.dis?'disabled':''}></span>`}
+ else if(s.k==='ftin')body=input(s.l+', '+t.ft,'a',val,'′',o)+(val||o.v2?input(s.l+', '+t.inch,'in',o.v2,'″',o):'');
+ else body=input(s.l,'a',val,q==='age'?(val?ageStr(+val).split(' ')[1]:''):s.u,o,s.d);
+ return `<div class="chat-answer" role="group" tabindex="-1" aria-label="${s.l}"><button type="button" class="chat-answer__mode" data-act="mode" aria-label="${t.toText}" ${o.dis?'disabled':''}>${ic('kb')}</button><label class="chat-answer__field${o.err?' chat-answer__field--error':''}${o.dis?' chat-answer__field--disabled':''}"><span class="chat-answer__body"><span class="chat-answer__label">${label}</span><span class="chat-answer__value">${body}</span></span>${s.k==='date'&&!val?ic('cal'):''}</label>${send}</div>`+(o.err?`<p class="chat-answer__note chat-answer__note--error" role="alert">${o.err}</p>`:o.note?`<p class="chat-answer__note">${o.note}</p>`:'')}
+const agent=s=>`<div class="chat-msg chat-msg--agent"><span class="chat-msg__avatar">${ic('sp')}</span><div class="chat-msg__text">${esc(s).split('\n').map(x=>`<p>${x}</p>`).join('')}</div></div>`;
+const user=s=>`<p class="chat-msg chat-msg--user">${esc(s)}</p>`;
+const caps=a=>a&&a.length?`<div class="chat-replies">${a.map(x=>`<button type="button" class="chat-reply" data-cap="${esc(x)}">${x}</button>`).join('')}</div>`:'';
+const typing=()=>`<div class="chat-msg chat-msg--agent"><span class="chat-msg__avatar">${ic('sp')}</span><div class="chat-typing" role="status"><i></i><i></i><i></i></div></div>`;
+const banner=(tone,title,b,act)=>`<div class="banner banner--${tone}"><div class="banner__body"><span class="banner__icon">${ic('warn')}</span><div class="banner__text"><p class="banner__title">${title}</p>${b?`<p>${b}</p>`:''}${act?`<div class="banner__actions"><button>${act}</button></div>`:''}</div></div></div>`;
+const kbd=k=>k==='date'?`<div class="wheel"><span>${L==='ru'?'11 февраля 1989':'February 11, 1989'}</span><b>${L==='ru'?'12 марта 1990':'March 12, 1990'}</b><span>${L==='ru'?'13 апреля 1991':'April 13, 1991'}</span></div>`:k==='txt'?`<div class="kb txt">${[...(L==='ru'?'йцукенгшщзфывапролджячсмитьбюэ':'qwertyuiopasdfghjkl;zxcvbnm,.?')].map(c=>`<i>${c}</i>`).join('')}</div>`:`<div class="kb">${[1,2,3,4,5,6,7,8,9,k==='dec'?(L==='ru'?',':'.'):'',0,'⌫'].map(c=>`<i${c==='⌫'?' class="p"':''}>${c}</i>`).join('')}</div>`;
+function screen(o){return `<div class="win"><div class="${o.desk||o.w<380?'':'st'}"></div><div class="hd"><b>${t.title}</b><span>${ic('dots')}</span><span>${ic('x')}</span></div>${o.off?`<div class="offline-bar" style="padding:8px 20px;position:static">${t.off}</div>`:''}<div class="bd"><div class="chat-feed">${o.feed}</div></div><div class="ft">${o.foot||dock(o)}</div></div>${o.kb?kbd(o.kb):''}`}
+function frame(o,cap){const w=o.w||390,h=o.h||(w<380?568:720);return `<figure style="width:${w}px"><div class="phone ${o.desk?'desk':''} ${o.kb?'kbopen':''} ${o.big?'big':''}" style="width:${w}px;height:${h}px;max-width:${o.desk?'none':'100%'}">${screen({...o,w})}</div><figcaption>${cap}</figcaption></figure>`}
+const us=()=>U==='us';
+const Q=()=>({birth:{q:'birth',feed:agent(t.qb)+caps([t.onlyAge])},age:{q:'age',feed:agent(t.qb)+caps([t.toDate])},
+ height:{q:'height',feed:user(dLong('1990-03-12'))+agent(t.qh)},weight:{q:'weight',feed:user(hStr(180))+agent(t.qw)},
+ target:{q:'target',feed:user(t.k&&(L==='ru'?'Похудеть':'Lose'))+agent(t.qt)+caps([t.dk])},deadline:{q:'deadline',feed:user(wStr(78))+agent(t.qd)+caps([t.dk])}});
+const VAL=()=>({birth:{v:'1990-03-12'},age:{v:'36'},height:us()?{v:'5',v2:'11'}:{v:"180"},weight:{v:wN(85.5)},target:{v:wN(78)},deadline:{v:'2027-03-31'}});
+const KB={birth:'date',age:'num',height:'num',weight:'dec',target:'dec',deadline:null};
+const R=(ru,en)=>L==='ru'?ru:en;
+function page(){t=T[L];document.documentElement.lang=L;const q=Q(),v=VAL();const sec=(id,h,l,f)=>`<section id="${id}"><h2>${h}</h2><p class="lead">${l}</p><div class="frames">${f}</div></section>`;
+ const five=['birth','height','weight','target','deadline'];const long=agent(t.long);
+ $('#app').innerHTML=`<h1>${R('Контролы ответа в помощнике цели','Answer controls in the goal assistant')}</h1>`+
+ sec('live',R('1. Попробуйте','1. Try it'),R('Контрол встаёт на место поля ввода внизу. Значок клавиатуры слева переключает на ответ текстом и обратно. Ответ уходит обычной репликой.','The control takes the place of the text field. The keyboard icon on the left switches to a text answer and back. The answer is sent as a normal message.'),'<figure style="width:390px"><div class="phone" id="demo" style="width:390px;height:640px;max-width:100%"></div></figure>')+
+ sec('five',R('2. Пять вопросов, значения ещё нет','2. Five questions, no value yet'),R('Пустой контрол ничего не предлагает за человека: «Указать» или «Выбрать», отправка неактивна.','An empty control never suggests a value: “Add” or “Choose”, Send is off.'),five.map(k=>frame({...q[k],h:520},spec(k).l)).join('')+frame({...q.age,h:520},R('Только возраст','Age only')))+
+ sec('filled',R('3. Заполнено, с клавиатурой','3. Filled in, keyboard open'),R('Цифровая клавиатура; дату выбирает системное окно. Поле и отправка всегда над клавиатурой.','Number keyboard; the system picker for dates. The field and Send always stay above the keyboard.'),five.map(k=>frame({...q[k],...v[k],kb:KB[k]},spec(k).l)).join('')+frame({...q.age,...v.age,kb:'num'},R('Только возраст','Age only')))+
+ sec('small','4. 320 px',R('Маленький экран с клавиатурой; последний — крупный системный шрифт и длинный вопрос.','Small screen with the keyboard; the last one has large system text and a long question.'),five.map(k=>frame({...q[k],...v[k],kb:KB[k],w:320},spec(k).l)).join('')+frame({q:'weight',feed:long,...v.weight,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.height,...v.height,w:320,h:640,big:1},R('Крупный шрифт','Large text'))+frame({...q.birth,...v.birth,w:320,h:640,big:1},R('Крупный шрифт','Large text')))+
+ sec('states',R('5. Состояния','5. States'),R('Что видно при ошибке, отправке и без сети.','Errors, sending and offline.'),
+  frame({...q.height,...(us()?{v:'9',v2:'0'}:{v:'18'}),err:us()?t.er(t.h,'3′'+N+'4″','8′'+N+'2″',''):t.er(t.h,100,250,t.cm),kb:'num'},R('<b>Вне пределов.</b> Проверяем до отправки: значение на месте, фокус в поле.','<b>Out of range.</b> Checked before sending: the value stays, focus is in the field.'))+
+  frame({...q.target,v:wN(92),err:t.et(wStr(85.5)),kb:'dec'},R('<b>Цель выше текущего веса.</b>','<b>Target above the current weight.</b>'))+
+  frame({...q.deadline,v:'2026-12-15',err:t.ed(dLong(MIN),dLong(MAX))},R('<b>Срок слишком близко.</b>','<b>Deadline too soon.</b>'))+
+  frame({q:'height',feed:user(R('рост 18','height 18'))+agent(us()?t.er(t.h,40,98,'in'):t.er(t.h,100,250,t.cm))},R('<b>Ошибка в ответе текстом.</b> Контрол нужного поля встаёт под ответ агента.','<b>Error in a text answer.</b> The control for that field comes back.'))+
+  frame({...q.birth,text:t.typed,kb:'txt'},R('<b>Ответ текстом.</b> Слева — обратно к дате.','<b>Text answer.</b> The left icon goes back to the date.'))+
+  frame({q:'weight',...v.weight,dis:1,feed:user(hStr(180))+agent(t.qw)+user(wStr(85.5))+typing()},R('<b>Ждём ответа.</b> Контрол не прыгает, значение серое.','<b>Waiting.</b> The control stays put, the value is grey.'))+
+  frame({q:'weight',...v.weight,feed:agent(t.qw)+user(wStr(85.5))+banner('danger',t.retry,'',t.again)},R('<b>Не получилось.</b> «Повторить» или исправить значение и отправить.','<b>Failed.</b> Retry, or change the value and send.'))+
+  frame({q:'weight',...v.weight,dis:1,off:1,note:t.offd,feed:user(hStr(180))+agent(t.qw)},R('<b>Нет сети.</b> Введённое сохраняется на экране.','<b>Offline.</b> What was typed stays on screen.'))+
+  frame({feed:agent(t.qw)+user(wStr(85.5)),foot:banner('notice',t.down,t.downb)+`<button class="button button--primary">${t.form}</button>`},R('<b>ИИ недоступен.</b> Как сейчас, контрола нет.','<b>AI unavailable.</b> As today, no control.'))+
+  frame({q:'weight',...v.weight,kb:'dec',feed:agent(t.known(wStr(85.5)))+caps(t.k)},R('<b>«Изменился вес».</b> Открывает контрол с весом из профиля, ничего не отправляя.','<b>“My weight changed”.</b> Opens the control with the profile’s weight; nothing is sent yet.')))+
+ sec('desk',R('6. Компьютер','6. Desktop'),R('То же место, фокус сразу в поле, Enter отправляет.','Same place, focus goes straight to the field, Enter sends.'),five.map(k=>frame({...q[k],...v[k],desk:1,w:900,h:520},spec(k).l)).join(''))+
+ `<section id="spec"><h2>7. For the developer</h2><div class="tw"><table>
+ <tr><th>Screen reader</th><td>Dock: role=group, named after the field («Height»). Number input: its label plus unit via aria-describedby (InlineNumber does it); also describedby the id of the last assistant message and, on error, the note. US height: «Height, feet» / «Height, inches». Mode button: «Answer in text» / «Enter a number» / «Give a date». Send: «Send».</td></tr>
+ <tr><th>Focus order</th><td>Feed (capsules) → mode button → field (feet → inches) → Send.</td></tr>
+ <tr><th>After Send</th><td>Focus goes to the dock group, so the phone keyboard closes and the reply is visible. When the next control arrives and focus is still in the group, it moves to the field (number or date; the picker is not opened). If the user moved focus, leave it. A question with capsules only: focus stays in the group. Error: focus back to the field, value kept and selected.</td></tr>
+ <tr><th>Mode button</th><td>Focus goes to the field that appears. Text and value survive switching. Each new question opens in control mode unless the text field holds unsent text.</td></tr>
+ <tr><th>Which control</th><td>text.ask, opening’s first missing field, invalid.field (the last message wins); «My weight changed» opens weight locally. No field → today’s Composer, no mode button.</td></tr>
+ <tr><th>Text sent</th><td>«85.5 kg», «187.4 lb», «180 cm», «5′ 11″», «36 years», long date. After «My weight changed»: «My weight changed: 84 kg» (capsule text + value).</td></tr>
+ <tr><th>Local checks</th><td>Same limits as the server: unitRanges, birthDateError, targetWeightError, deadlineError. The Russian deadline message must not end with «г..»: the long date already has a dot. Height in US units shows the limits in feet and inches. Plus: a birth date less than a year ago is an error, because iOS puts today into an empty picker. Under 18 is sent as is.</td></tr>
+ <tr><th>Prefill</th><td>A field is asked only when it is empty, so prefill happens in two cases: «My weight changed» and a value that failed. A target or deadline from an old goal is not prefilled.</td></tr>
+ </table></div></section>`;
+ live();$$bar()}
+function $$bar(){document.querySelectorAll('.x-seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(s.dataset.k==='l'?L:U))))}
+/* live demo */
+let S;
+function live(reset=true){const el=$('#demo'),q=['birth','height','weight','target','deadline'];
+ if(reset)S={i:0,q:'birth',v:'',v2:'',feed:[agent(t.qb)]};
+ const c=S.dis||S.done?[]:S.q==='birth'?[t.onlyAge]:S.q==='age'?[t.toDate]:S.i>2?[t.dk]:[];
+ el.innerHTML=screen({w:390,q:S.q,v:S.v,v2:S.v2,err:S.err,dis:S.dis,text:S.text,feed:S.feed.join('')+(S.done?caps([t.restart]):caps(c))+(S.dis?typing():'')});
+ const bd=$('.bd',el);bd.scrollTop=bd.scrollHeight;
+ const sendB=()=>$('[data-act=send]',el);
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.cap){const x=b.dataset.cap;if(x===t.restart)return live();if(x===t.onlyAge||x===t.toDate){S.q=x===t.onlyAge?'age':'birth';S.v='';S.err='';S.text=undefined;live(false);return focusField()}return say(x)}
+  if(b.dataset.act==='mode'){if(S.text===undefined)S.text=S.keep||'';else{S.keep=S.text;S.text=undefined}S.err='';live(false);focusField()}
+  if(b.dataset.act==='send')go()};
+ el.oninput=e=>{const x=e.target;S.err='';if(x.tagName==='TEXTAREA')S.text=x.value;else if(x.type==='date'){S.v=x.value;live(false);return focusField()}else{if(!/^\d*[.,]?\d*$/.test(x.value))x.value=x.value.replace(/[^\d.,]/g,'');const first=!S.v&&x.dataset.part==='a';S[x.dataset.part==='a'?'v':'v2']=x.value;if(S.q==='height'&&us()&&first||S.q==='age'){live(false);focusField()}else x.size=Math.max(x.value.length,2)}sendB().disabled=!(S.text!==undefined?S.text.trim():S.v)};
+ el.onkeydown=e=>{if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();go()}};
+ const d=$('input[type=date]',el);if(d)d.onclick=()=>{try{d.showPicker()}catch(e){}};
+ function focusField(){const f=$('textarea,.chat-answer__field input',el);if(f){f.focus({preventScroll:true});if(f.setSelectionRange&&f.type!=='date')f.setSelectionRange(f.value.length,f.value.length)}}
+ function go(){if(S.dis)return;if(S.text!==undefined)return S.text.trim()&&say(S.text.trim());if(!S.v)return;const n=+S.v.replace(',','.');let err='',out;const W=us()?[66.2,661.3,'lb']:[30,300,t.kg];
+  if(S.q==='birth'){if(S.v>TODAY||ageOf(S.v)<1||ageOf(S.v)>100)err=t.eb;out=dLong(S.v)}
+  if(S.q==='age'){if(n<1||n>100||n%1)err=t.ea;out=ageStr(n)}
+  if(S.q==='height'){if(us()){const i=n*12+(+S.v2||0);if(i<40||i>98||+S.v2>11)err=t.er(t.h,'3′'+N+'4″','8′'+N+'2″','');out=`${n}′${N}${+S.v2||0}″`}else{if(n<100||n>250)err=t.er(t.h,100,250,t.cm);out=nf(n)+N+t.cm}}
+  if(S.q==='weight'||S.q==='target'){if(!(n>=W[0]&&n<=W[1]))err=t.er(S.q==='weight'?t.w:t.tw,nf(W[0]),nf(W[1]),W[2]);else if(S.q==='target'&&S.cur&&n>=S.cur)err=t.et(nf(S.cur)+N+W[2]);out=nf(n)+N+W[2];if(!err&&S.q==='weight')S.cur=n}
+  if(S.q==='deadline'){if(S.v<MIN||S.v>MAX)err=t.ed(dLong(MIN),dLong(MAX));out=dLong(S.v)}
+  if(err){S.err=err;live(false);return focusField()}say(out)}
+ function say(x){S.feed.push(user(x));S.dis=1;S.text=undefined;S.keep='';live(false);const run=S;setTimeout(()=>{if(S!==run)return;S.dis=0;S.v=S.v2='';S.i++;if(S.i>4||(S.i===4&&x===t.dk)){S.done=1;S.q='none';S.feed.push(agent(t.thanks))}else{S.q=q[S.i];S.feed.push(agent({height:t.qh,weight:t.qw,target:t.qt,deadline:t.qd}[S.q]))}live(false);if(!S.done&&matchMedia('(hover:hover)').matches)focusField()},900)}
+}
+addEventListener('DOMContentLoaded',()=>{const bar=$('.pv-bar');const add=(k,o)=>{const s=document.createElement('div');s.className='pv-seg x-seg';s.dataset.k=k;o.forEach(([v,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.dataset.v=v;b.onclick=()=>{k==='l'?L=v:U=v;page()};s.append(b)});bar.append(s)};
+ add('l',[['ru','RU'],['en','EN']]);add('u',[['metric','см · кг'],['us','ft · lb']]);page()});
+</script></body></html>
