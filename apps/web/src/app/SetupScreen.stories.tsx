@@ -61,7 +61,7 @@ const meta = {
   title: 'App/SetupScreen',
   component: SetupScreen,
   render: (args) => (
-    <AuthLayout>
+    <AuthLayout offlineBar>
       <SetupScreen {...args} />
     </AuthLayout>
   ),
@@ -188,6 +188,8 @@ export const Offline: Story = {
     };
   },
 };
+export const OfflineDark: Story = { ...Offline, globals: { theme: 'dark' } };
+export const OfflineDesktop: Story = { ...Offline, globals: desktop };
 /** A right code opens step 2. */
 export const Accepted: Story = { play: submit('K7QM3XRP') };
 export const DesktopDone: Story = {

@@ -27,7 +27,7 @@ import { CommandLine } from '../ui/CommandLine/CommandLine';
 import { Field } from '../ui/Field/Field';
 import { LocaleToggle } from '../ui/LocaleToggle/LocaleToggle';
 import { Mark } from '../ui/Mark/Mark';
-import { OfflineBar, useOnline } from '../ui/OfflineBar/OfflineBar';
+import { useOnline } from '../ui/OfflineBar/OfflineBar';
 import { AI_STATES, StatusLine } from '../ui/ProviderStatus/ProviderStatus';
 import { ScreenState } from '../ui/ScreenState/ScreenState';
 import { loginLayout } from './LoginScreen';
@@ -276,7 +276,6 @@ export function SetupScreen({
 
   return (
     <div className="setup">
-      <OfflineBar variant={online ? null : 'no_network'} />
       {header(1)}
       <h1 className="setup__title">{t('setup.wizard.welcome')}</h1>
       <p className="setup__lead">{t('setup.wizard.lead')}</p>

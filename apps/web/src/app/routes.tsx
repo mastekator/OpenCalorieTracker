@@ -613,7 +613,7 @@ function Login() {
     );
   return (
     <ConfigProvider>
-      <AuthLayout>
+      <AuthLayout offlineBar>
         <LoginForm onSignedIn={signedIn} expired={params.has('expired')} />
       </AuthLayout>
     </ConfigProvider>
@@ -641,7 +641,7 @@ function NativeLogin() {
   const challenge = new URLSearchParams(useSearch()).get('challenge') ?? '';
   return (
     <ConfigProvider>
-      <AuthLayout>
+      <AuthLayout offlineBar>
         <LoginForm
           onSignedIn={async () => {}}
           expired={false}
@@ -771,7 +771,7 @@ function Setup() {
   // The config is read once: after step 2 the wizard stays for step 3, a reload goes to the app.
   if (!setupPending(config)) return <Redirect to="/login" replace />;
   return (
-    <AuthLayout>
+    <AuthLayout offlineBar>
       <SetupScreen config={config} onSignedIn={signedIn} />
     </AuthLayout>
   );

@@ -295,110 +295,112 @@ export function CookMode({
   };
 
   return (
-    <div className="cook">
+    <>
       <OfflineBar variant={useBarVariant()} />
-      <NavBar
-        title={t('cook.step', { i: i + 1, n })}
-        start={{ icon: X, label: t('cook.exit'), onClick: onExit }}
-        action={{
-          icon: ListOrdered,
-          label: t('cook.all_steps'),
-          onClick: () => setSheet('steps'),
-        }}
-      />
-      <main className="cook__body" {...swipe}>
-        <div className="cook__progress" aria-hidden="true">
-          {recipe.steps.map((_, k) => (
-            <span
-              key={k}
-              className={`cook__segment${k <= i ? ' cook__segment--on' : ''}`}
-            />
-          ))}
-        </div>
-        <section
-          className="cook__step"
-          aria-label={t('cook.step', { i: i + 1, n })}
-        >
-          <p className="cook__kicker">{recipe.name}</p>
-          <p ref={text} className="cook__text" tabIndex={-1}>
-            {step.text}
-          </p>
-          {stepSrc && !broken.has(i) && (
-            <img
-              key={step.photoId}
-              className="cook__photo"
-              src={stepSrc}
-              alt=""
-              onError={() => setBroken((b) => new Set(b).add(i))}
-            />
-          )}
-        </section>
-      </main>
-      <footer className="cook__bar">
-        {awake && (
-          <p className="cook__awake">
-            <Sun aria-hidden="true" />
-            {t('cook.awake')}
-          </p>
-        )}
-        <div className="cook__nav">
-          <Button variant="tonal" disabled={i === 0} onClick={back}>
-            <ChevronLeft aria-hidden="true" />
-            {t('cook.back')}
-          </Button>
-          <Button onClick={next}>
-            {last ? (
-              t('cook.done')
-            ) : (
-              <>
-                {t('cook.next')}
-                <ChevronRight aria-hidden="true" />
-              </>
+      <div className="cook">
+        <NavBar
+          title={t('cook.step', { i: i + 1, n })}
+          start={{ icon: X, label: t('cook.exit'), onClick: onExit }}
+          action={{
+            icon: ListOrdered,
+            label: t('cook.all_steps'),
+            onClick: () => setSheet('steps'),
+          }}
+        />
+        <main className="cook__body" {...swipe}>
+          <div className="cook__progress" aria-hidden="true">
+            {recipe.steps.map((_, k) => (
+              <span
+                key={k}
+                className={`cook__segment${k <= i ? ' cook__segment--on' : ''}`}
+              />
+            ))}
+          </div>
+          <section
+            className="cook__step"
+            aria-label={t('cook.step', { i: i + 1, n })}
+          >
+            <p className="cook__kicker">{recipe.name}</p>
+            <p ref={text} className="cook__text" tabIndex={-1}>
+              {step.text}
+            </p>
+            {stepSrc && !broken.has(i) && (
+              <img
+                key={step.photoId}
+                className="cook__photo"
+                src={stepSrc}
+                alt=""
+                onError={() => setBroken((b) => new Set(b).add(i))}
+              />
             )}
-          </Button>
-        </div>
-      </footer>
-      <Sheet
-        open={sheet === 'steps'}
-        title={t('cook.all_steps')}
-        onClose={() => setSheet(null)}
-      >
-        <List>
-          {recipe.steps.map((s, k) => (
-            <ListRow
-              key={k}
-              chevron={false}
-              current={k === i ? 'step' : undefined}
-              description={t(k === i ? 'cook.step_now' : 'cook.step', {
-                i: k + 1,
-                n,
-              })}
-              onClick={() => {
-                setSheet(null);
-                setI(k);
-              }}
-            >
-              {s.text}
-            </ListRow>
-          ))}
-        </List>
-      </Sheet>
-      <FinishSheet
-        open={sheet === 'done'}
-        recipe={recipe}
-        online={online}
-        units={units}
-        onClose={() => setSheet(null)}
-        onExit={onExit}
-        onSave={onSaveWeight}
-        onLog={onLog}
-        onKeep={onKeep}
-        onDiscard={onDiscard}
-        ready={ready}
-        fridge={fridge}
-        onCook={onCook}
-        onUndoCook={onUndoCook}
-      />
-    </div>
+          </section>
+        </main>
+        <footer className="cook__bar">
+          {awake && (
+            <p className="cook__awake">
+              <Sun aria-hidden="true" />
+              {t('cook.awake')}
+            </p>
+          )}
+          <div className="cook__nav">
+            <Button variant="tonal" disabled={i === 0} onClick={back}>
+              <ChevronLeft aria-hidden="true" />
+              {t('cook.back')}
+            </Button>
+            <Button onClick={next}>
+              {last ? (
+                t('cook.done')
+              ) : (
+                <>
+                  {t('cook.next')}
+                  <ChevronRight aria-hidden="true" />
+                </>
+              )}
+            </Button>
+          </div>
+        </footer>
+        <Sheet
+          open={sheet === 'steps'}
+          title={t('cook.all_steps')}
+          onClose={() => setSheet(null)}
+        >
+          <List>
+            {recipe.steps.map((s, k) => (
+              <ListRow
+                key={k}
+                chevron={false}
+                current={k === i ? 'step' : undefined}
+                description={t(k === i ? 'cook.step_now' : 'cook.step', {
+                  i: k + 1,
+                  n,
+                })}
+                onClick={() => {
+                  setSheet(null);
+                  setI(k);
+                }}
+              >
+                {s.text}
+              </ListRow>
+            ))}
+          </List>
+        </Sheet>
+        <FinishSheet
+          open={sheet === 'done'}
+          recipe={recipe}
+          online={online}
+          units={units}
+          onClose={() => setSheet(null)}
+          onExit={onExit}
+          onSave={onSaveWeight}
+          onLog={onLog}
+          onKeep={onKeep}
+          onDiscard={onDiscard}
+          ready={ready}
+          fridge={fridge}
+          onCook={onCook}
+          onUndoCook={onUndoCook}
+        />
+      </div>
+    </>
   );
 }
