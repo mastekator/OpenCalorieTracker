@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1001 · Ingredient by photo</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="../preview-bar.js"></script>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+document.documentElement.lang = lang;
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  back: sv('<path d="M15 18l-6-6 6-6"/>'),
+  close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+  chev: sv('<path d="M9 6l6 6-6 6"/>'),
+  camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  pencil: sv('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  barcode: sv('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/>'),
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'),
+  cloud: sv('<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-1 8.5z"/><path d="M4 4l16 16"/>'),
+  db: sv('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.5),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  upload: sv('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+};
+const CODE = '4 607 001 234 567';
+const PACK = `<svg viewBox="0 0 168 210" aria-hidden="true">
+  <rect x="34" y="14" width="100" height="18" rx="4" fill="var(--color-border-strong)"/>
+  <rect x="22" y="30" width="124" height="176" rx="18" fill="var(--color-surface)"/>
+  <rect x="34" y="46" width="100" height="74" rx="4" fill="var(--color-bg)" stroke="var(--color-text-secondary)" stroke-width="1"/>
+  <rect x="40" y="52" width="60" height="6" rx="2" fill="var(--color-text)"/>
+  ${[66, 76, 86, 96, 106].map(y => `<rect x="40" y="${y}" width="44" height="4" rx="2" fill="var(--color-text-secondary)"/><rect x="104" y="${y}" width="24" height="4" rx="2" fill="var(--color-text-secondary)"/>`).join('')}
+  <g fill="var(--color-text)">${[0,3,5,9,11,14,18,20,23,27,29,33,36,38,42,45,47,51,54,57].map((x, i) => `<rect x="${52 + x}" y="140" width="${i % 3 ? 1.6 : 2.6}" height="36"/>`).join('')}</g>
+  <rect x="50" y="180" width="64" height="5" rx="2" fill="var(--color-text-secondary)"/>
+</svg>`;
+
+Object.assign(I, {
+  fridge: sv('<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v1.5M9 13v2"/>'),
+  sparkle: sv('<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>'),
+  alert: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>'),
+  minus: sv('<path d="M6 12h12"/>'), plus: sv('<path d="M12 6v12M6 12h12"/>'),
+});
+const X = { close: () => L('Закрыть', 'Close') };
+const N = { curd: () => L('Творог 5 %, 400 г', 'Cottage cheese 5%, 400 g'),
+  long: () => L('Паста из твёрдых сортов пшеницы цельнозерновая органическая с базиликом, пачка XL', 'Organic whole-grain durum wheat pasta with basil and sun-dried tomatoes, family XL'),
+  word: () => L('Мультивитаминизированныйсупербезглютеновый'.slice(0, 40), 'Supermultivitaminizedglutenfreewholegrain'.slice(0, 40)) };
+const T = { retake: () => L('Переснять', 'Retake'), digits: () => L('Ввести цифры штрихкода', 'Enter barcode digits'),
+  manual: () => L('Ввести вручную', 'Enter manually'), retry: () => L('Повторить', 'Try again'), add: () => L('Добавить', 'Add'), save: () => L('Сохранить', 'Save') };
+const btn = (t, k = '', icon = '') => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}">${icon}${t}</button>`;
+const row = (icon, t, s, k = '', end = '') => `<button class="way${k ? ' way--' + k : ''}"${k === 'off' ? ' aria-disabled="true"' : ''}>${icon ? `<span class="way__i">${icon}</span>` : ''}<span class="way__t"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${end}</button>`;
+const list = (rows, title, foot) => `<div class="group">${title ? `<small>${title}</small>` : ''}<div class="ways">${rows}</div>${foot ? `<p class="note">${foot}</p>` : ''}</div>`;
+const inp = (label, v, o = {}) => `<div class="field"><span class="lbl">${label}</span><div class="input${o.focus ? ' input--focus' : ''}${o.act ? ' input--act' : ''}${o.area ? ' input--area' : ''}"><span class="${v ? '' : 'input--ph'}">${v || o.ph || ''}</span>${o.suf ? `<small>${o.suf}</small>` : ''}${o.act || ''}</div>${o.hint ? `<p class="hint${o.warn ? ' hint--warn' : ''}">${o.hint}</p>` : ''}</div>`;
+const banner = (icon, t, w) => `<div class="banner${w ? ' banner--warn' : ''}" role="status">${icon}<span>${t}</span></div>`;
+const bg = () => `<div class="scroll"><h1 class="bg-h">${L('Новый рецепт', 'New recipe')}</h1><div class="supp"><span>${L('Гречка', 'Buckwheat')}<small>200 ${L('г', 'g')}</small></span></div></div>`;
+const bgF = () => `<div class="scroll"><h1 class="bg-h">${L('Холодильник', 'Fridge')}</h1><div class="supp"><span>${L('Молоко 2,5 %', 'Milk 2.5%')}<small>900 ${L('мл', 'ml')}</small></span></div></div>`;
+const head = (t, back) => `<div class="flow__h">${back ? `<button class="ibtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2>${t}</h2><button class="ibtn" aria-label="${X.close()}">${I.close}</button></div>`;
+const phone = (inner, b = bg) => `<div class="phone">${b()}<div class="dim"></div>${inner}</div>`;
+const sheetBox = (t, body, o = {}) => `<div class="sheet${o.full ? ' flow' : ''}" role="dialog" aria-label="${t}"><div class="sheet__grab"></div>${head(t, o.back)}<div class="sheet__scroll">${body}</div>${o.foot ? `<div class="sheet__f">${o.foot}</div>` : ''}${o.kbd || ''}</div>`;
+const KBD = () => `<div class="kbd kbd--abc" aria-hidden="true">${L('клавиатура iPhone', 'iPhone keyboard')}</div>`;
+const NUM = () => `<div class="kbd" aria-hidden="true">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k => `<span>${k}</span>`).join('')}</div>`;
+
+/* 1 picker */
+const photoRow = (k) => ({
+  ai: () => row(I.camera, L('Сфотографировать', 'Take a photo'), L('Упаковку, штрихкод или сами продукты', 'A package, a barcode or the food itself'), 'acc'),
+  bc: () => row(I.camera, L('Сфотографировать штрихкод', 'Photograph a barcode'), L('Найдём продукт в открытой базе', 'We look the product up in an open database'), 'acc'),
+  off: () => row(I.camera, L('Сфотографировать', 'Take a photo'), L('Нужен интернет', 'Needs internet'), 'off'),
+  none: () => '' }[k])();
+const manualRow = (q) => row(I.pencil, q ? L(`Ввести «${q}» вручную`, `Enter “${q}” manually`) : T.manual(), '', 'acc');
+const note = () => L('Дальше — граммы.', 'Next — the grams.');
+const homeList = () => list(row('', L('Молоко 2,5 %', 'Milk 2.5%'), L('900 мл дома · 52 ккал/100 г', '900 ml at home · 52 kcal/100 g')) + row('', L('Яйца С1', 'Eggs'), L('8 шт дома · 157 ккал/100 г', '8 pcs at home · 157 kcal/100 g')), L('Из холодильника', 'From the fridge'));
+const pickBody = (k, o = {}) => inp(L('Поиск', 'Search'), o.q || '', { focus: true }) + (o.q
+  ? list(row('', o.hit, L('121 ккал/100 г · 8 дек', '121 kcal/100 g · Dec 8')), L('Из истории', 'From history')) + list(photoRow(k) + manualRow(o.q))
+  : list(photoRow(k) + manualRow(), '', o.fridge ? '' : note()) + (o.fridge ? '' : homeList()));
+const picker = (k, o = {}) => phone(sheetBox(L('Ингредиент', 'Ingredient'), pickBody(k, o), { full: true, kbd: KBD() }), o.fridge ? bgF : bg);
+
+/* 2 waiting */
+const flow = (t, body, foot, o = {}) => phone(`<div class="sheet flow" role="dialog" aria-label="${t}"><div class="sheet__grab"></div>${head(t, o.back)}<div class="flow__b${o.top ? ' top' : ''}"${o.status ? ' role="status"' : ''}>${body}</div>${foot ? `<div class="flow__f">${foot}</div>` : ''}${o.kbd || ''}</div>`, o.bg);
+const step = (t, s) => `<ul class="steps"><li class="now"><span class="spin" aria-hidden="true"></span><span>${t}${s ? `<br><small class="muted">${s}</small>` : ''}</span></li></ul>`;
+const PT = () => L('Фото продукта', 'Photo of an ingredient');
+const waiting = (ai) => flow(PT(), `<div class="shot">${PACK}<span class="glint" aria-hidden="true"></span></div><p class="flow__t">${ai ? L('Ищем продукты…', 'Looking for the ingredients…') : L('Ищем штрихкод…', 'Looking for the barcode…')}</p>
+  ${ai ? step(L('ИИ ищет продукты и вес', 'AI looks for ingredients and weights'), L('Штрихкод, этикетка, весы, на глаз', 'Barcode, label, scale, by eye')) : step(L('Ищем в открытой базе', 'Checking the open database'))}
+  <p class="muted">${ai ? L('Обычно до 15 секунд', 'Usually under 15 seconds') : L('Обычно пара секунд', 'Usually a couple of seconds')}</p><p class="muted">${L('Фото нужно только для распознавания — не сохраняем.', 'The photo is used for recognition only — we don’t keep it.')}</p>`, btn(T.manual(), 'plain'), { status: true });
+
+/* 3 results */
+const nums = (k, p, f, c) => `${inp(L('Ккал · обязательно', 'Calories · required'), k)}<div class="row3">${inp(L('Белки', 'Protein'), p, { suf: L('г', 'g') })}${inp(L('Жиры', 'Fat'), f, { suf: L('г', 'g') })}${inp(L('Углев.', 'Carbs'), c, { suf: L('г', 'g') })}</div>`;
+const per = () => `<div class="field"><span class="lbl">${L('Ккал и БЖУ указаны', 'Calories and macros are')}</span><div class="segm"><span class="on">${L('На 100 г', 'Per 100 g')}</span><span>${L('На порцию', 'Per serving')}</span></div></div>`;
+const W = () => L('Вес · обязательно', 'Weight · required');
+const byBarcode = (name) => phone(sheetBox(L('Ингредиент', 'Ingredient'), banner(I.check, L('Нашли по штрихкоду', 'Found by barcode'))
+  + `<div class="locked"><b>${name || N.curd()}</b><small>${L('121 ккал/100 г · Б 17 · Ж 5 · У 1,8', '121 kcal/100 g · P 17 · F 5 · C 1.8')}</small></div>
+  <div class="field"><span class="lbl">${L('Сколько использовали', 'How much you used')}</span><div class="segm"><span>${L('Упаковка', 'Package')}</span><span class="on">${L('Вес', 'Weight')}</span></div></div>
+  <div class="stepper"><button class="ibtn" aria-label="−10">${I.minus}</button><b>100 ${L('г', 'g')}</b><button class="ibtn" aria-label="+10">${I.plus}</button></div><p class="hint">${L('121 ккал · В упаковке 400 г', '121 kcal · The package is 400 g')}</p>`,
+  { full: true, back: true, foot: btn(T.add(), 'primary') }));
+const byAI = (o = {}) => phone(sheetBox(L('Ингредиент', 'Ingredient'), banner(I.sparkle, o.eye ? L('ИИ узнал продукт и прикинул вес — проверьте.', 'AI named the food and guessed the weight — please check.') : L('Заполнил ИИ по фото — сверьте с упаковкой и укажите вес.', 'AI filled this in from the photo — check it against the package and enter the weight.'))
+  + inp(L('Название · обязательно', 'Name · required'), o.name || (o.eye ? L('Помидоры', 'Tomatoes') : N.curd().split(',')[0]))
+  + inp(W(), o.eye ? '330' : '', { focus: !o.eye, ph: L('Сколько идёт в рецепт', 'How much goes in'), suf: L('г', 'g'), hint: o.eye ? L('3 шт, на глаз', '3 pcs, by eye') : L('В упаковке 400 г', 'The package is 400 g') })
+  + per() + (o.eye ? nums('18', '0,9', '0,2', '3,9') : nums(o.k || '121', '17', '5', '1,8')), { full: true, back: true, foot: btn(T.add(), 'primary') }));
+const g = (v, c) => `<span class="way__g${c || ''}">${v} ${L('г', 'g')}</span>`;
+const tag = (t, e) => ` <span class="tag${e ? ' tag--est' : ''}">${t}</span>`;
+const LI = () => [row('', L('Творог 5 %', 'Cottage cheese 5%'), L('484 ккал', '484 kcal') + tag(L('по штрихкоду', 'barcode')), '', g(400)), row('', L('Сметана 15 %', 'Sour cream 15%'), L('324 ккал', '324 kcal') + tag(L('с упаковки', 'from package')), '', g(200)), row('', L('Помидоры', 'Tomatoes'), L('59 ккал · 3 шт', '59 kcal · 3 pcs') + tag(L('оценка', 'estimate'), 1), '', g(330))];
+const many = (o = {}) => phone(sheetBox(o.fridge ? L('Фото продуктов', 'Grocery photo') : L('Продукты с фото', 'Ingredients from photo'),
+  `<div class="shots"><div class="pic">${PACK}</div><button class="ibtn" style="border-radius:var(--radius-md);width:64px;height:64px" aria-label="${L('Ещё фото', 'Another photo')}">${I.camera}</button></div>
+  <p class="hint">${o.fridge ? L('Проверьте количество — по умолчанию вес с упаковки или оценка ИИ. Касание продукта — не добавлять.', 'Check the amounts — defaults come from the pack or an AI estimate. Tap an item to skip it.') : o.extra ? L('Проверьте граммы.', 'Check the grams.') : L('Проверьте граммы у строк «оценка». Ккал считаем по сырым продуктам.', 'Check the grams on “estimate” rows. Calories are counted from the raw ingredients.')}</p>` + list(o.rows || LI().join('')) + (o.extra || ''),
+  { full: true, foot: btn(o.fridge ? L('Добавить 3 продукта', 'Add 3 items') : `${T.add()} · ${o.n || 3}`, 'primary') }), o.fridge ? bgF : bg);
+
+/* 4 misses */
+const miss = (icon, t, p, foot, warn) => flow(PT(), `<span class="badge${warn ? ' badge--warn' : ''}" aria-hidden="true">${icon}</span><p class="flow__t">${t}</p><p class="flow__p">${p}</p>`, foot);
+const three = () => btn(T.retake(), 'primary', I.camera) + btn(T.digits(), 'tonal', I.barcode) + btn(T.manual(), 'plain');
+const code = `<span class="code">${CODE}</span>`;
+const M = {
+  nothing: () => miss(I.camera, L('Не нашли продуктов на фото', 'No ingredients found in the photo'), L('Снимите упаковку, штрихкод или сами продукты ближе и при хорошем свете.', 'Shoot the package, the barcode or the food itself closer and in good light.'), three()),
+  noCode: () => miss(I.barcode, L('Штрихкод не прочитался', 'Couldn’t read the barcode'), L('Снимите полоски ближе, ровно и без бликов. Или введите цифры под ними.', 'Shoot the stripes closer, straight on and without glare. Or type the digits under them.'), three()),
+  notInBase: () => miss(I.search, L('В базе такого продукта нет', 'This product isn’t in the database'), L(`Штрихкод ${code} прочитали, но в открытой базе его нет. Заполните по упаковке — в следующий раз найдём сами.`, `We read barcode ${code}, but it isn’t in the open database. Fill it in from the package — next time we’ll find it.`), btn(T.manual(), 'primary', I.pencil) + btn(T.retake(), 'plain')),
+  down: () => miss(I.db, L('Не удалось проверить штрихкод', 'Couldn’t check the barcode'), L(`Открытая база не ответила. Штрихкод ${code} запомнили — повторим только поиск.`, `The open database didn’t answer. We kept barcode ${code} — only the lookup runs again.`), btn(T.retry(), 'primary') + btn(T.manual(), 'plain'), 1),
+  ai: () => miss(I.alert, L('Не получилось распознать', 'Couldn’t recognize the photo'), L('ИИ не ответил или ответил непонятно. Рецепт и добавленные ингредиенты на месте.', 'The AI didn’t answer or the answer made no sense. The recipe and its ingredients are safe.'), btn(T.retry(), 'primary') + btn(T.digits(), 'tonal', I.barcode) + btn(T.manual(), 'plain'), 1),
+  offline: () => miss(I.cloud, L('Нет сети', 'No connection'), L('Фото не отправилось. Повторите, когда появится сеть.', 'The photo wasn’t sent. Try again once you’re online.'), btn(T.retry(), 'primary') + btn(T.manual(), 'plain'), 1),
+};
+const digits = () => flow(L('Цифры штрихкода', 'Barcode digits'), inp(L('Штрихкод', 'Barcode'), '4607001234567', { focus: true, act: `<button class="btn btn--tonal btn--sm">${L('Найти', 'Find')}</button>`, hint: L('Цифры под штрихкодом — найдём продукт и заполним остальное', 'Digits under the barcode — we’ll find the product and fill in the rest') }), '', { back: true, top: true, kbd: NUM() });
+
+/* 5 fridge, 6 manual */
+const fridgeForm = (ai, o = {}) => phone(sheetBox(L('Продукт', 'Item'), inp(L('Название', 'Name'), o.name || N.curd().split(',')[0], { hint: ai ? L('Оценка ИИ · 121 ккал/100 г', 'AI estimate · 121 kcal/100 g') : L('Штрихкод · 121 ккал/100 г', 'Barcode · 121 kcal/100 g') })
+  + `<div class="field"><span class="lbl">${L('Сколько дома', 'How much you have')}</span><div class="segm"><span class="on">${L('г', 'g')}</span><span>${L('мл', 'ml')}</span><span>${L('шт', 'pcs')}</span></div></div>` + inp(L('Вес', 'Weight'), '400', { focus: true, suf: L('г', 'g') })
+  + list(row('', L('Ккал и БЖУ на 100 г', 'Kcal and macros per 100 g'), L('121 · Б 17 · Ж 5 · У 1,8', '121 · P 17 · F 5 · C 1.8'))), { full: true, foot: btn(T.save(), 'primary') }), bgF);
+const bcField = (st) => { const cam = `<button class="ibtn ibtn--acc" aria-label="${L('Сфотографировать упаковку', 'Photograph the package')}">${I.camera}</button>`;
+  return { idle: () => inp(L('Штрихкод', 'Barcode'), '', { ph: L('Цифры под штрихкодом', 'Digits under the barcode'), act: cam, hint: L('Снимите упаковку или введите цифры — заполним остальное', 'Photograph the package or type the digits — we’ll fill in the rest') }),
+  digits: () => inp(L('Штрихкод', 'Barcode'), '4607001', { focus: true, act: `<button class="btn btn--tonal btn--sm">${L('Найти', 'Find')}</button>` }),
+  wait: () => inp(L('Штрихкод', 'Barcode'), '', { ph: L('Читаем упаковку…', 'Reading the package…'), act: '<span class="ibtn" style="background:none"><span class="spin"></span></span>' }),
+  fail: () => inp(L('Штрихкод', 'Barcode'), '', { ph: L('Цифры под штрихкодом', 'Digits under the barcode'), act: cam, warn: 1, hint: L('Не получилось прочитать упаковку. Снимите ближе или введите цифры.', 'Couldn’t read the package. Shoot closer or type the digits.') }),
+  many: () => inp(L('Штрихкод', 'Barcode'), '', { ph: L('Цифры под штрихкодом', 'Digits under the barcode'), act: cam, warn: 1, hint: L('На фото несколько продуктов. Снимите один.', 'There are several products in the photo. Shoot just one.') }),
+  done: () => inp(L('Штрихкод', 'Barcode'), '', { ph: L('Цифры под штрихкодом', 'Digits under the barcode'), act: cam }) + banner(I.sparkle, L('Заполнил ИИ по фото — сверьте с упаковкой.', 'AI filled this in from the photo — check it against the package.')) }[st](); };
+const manual = (st) => phone(sheetBox(L('Ингредиент вручную', 'Ingredient, manually'), bcField(st) + inp(L('Название · обязательно', 'Name · required'), st === 'done' ? N.curd().split(',')[0] : '', { ph: L('Например, творог 5 %', 'e.g. Greek yogurt 2%') }) + inp(W(), '', { suf: L('г', 'g'), focus: st === 'done' }) + per() + (st === 'done' ? nums('121', '17', '5', '1,8') : nums('', '', '', '')), { full: true, foot: btn(T.add(), 'primary') }));
+
+/* desktop */
+const desk = (dlg) => `<div class="desk">${bg()}<div class="dim"></div><div class="dlg" role="dialog">${dlg}</div></div>`;
+const dh = (t) => `<div class="sheet__h"><h2 class="sheet__t" style="margin:0">${t}</h2><button class="ibtn" aria-label="${X.close()}">${I.close}</button></div>`;
+const deskPick = () => desk(dh(L('Ингредиент', 'Ingredient')) + `<div class="sheet__scroll">${inp(L('Поиск', 'Search'), '', { focus: true })}<button class="drop">${I.upload}<b>${L('Фото упаковки, штрихкода или продуктов', 'Photo of a package, a barcode or the food')}</b>${L('Перетащите файл, вставьте ⌘V или выберите', 'Drag a file here, paste with ⌘V or choose one')}</button><button class="btn btn--sm" style="justify-self:center">${I.barcode}${T.digits()}</button>${list(manualRow())}${homeList()}</div>`);
+const deskMiss = () => desk(dh(PT()) + `<div class="flow__b"><span class="badge">${I.camera}</span><p class="flow__t">${L('Не нашли продуктов на фото', 'No ingredients found in the photo')}</p><p class="flow__p">${L('Выберите фото, где упаковка, штрихкод или продукты крупнее.', 'Choose a photo where the package, the barcode or the food is larger.')}</p></div><div class="flow__f"><button class="btn">${T.manual()}</button><button class="btn btn--tonal">${I.barcode}${T.digits()}</button><button class="btn btn--primary">${L('Другое фото', 'Another photo')}</button></div>`);
+const deskForm = () => desk(dh(L('Ингредиент', 'Ingredient')) + `<div class="sheet__scroll">${banner(I.sparkle, L('Заполнил ИИ по фото — сверьте с упаковкой и укажите вес.', 'AI filled this in from the photo — check it against the package and enter the weight.'))}${inp(L('Название · обязательно', 'Name · required'), N.long())}${inp(W(), '', { focus: true, ph: L('Сколько идёт в рецепт', 'How much goes in'), suf: L('г', 'g'), hint: L('В упаковке 400 г', 'The package is 400 g') })}${per()}${nums('121', '17', '5', '1,8')}</div>${btn(T.add(), 'primary')}`);
+
+function render() {
+  const fig = (html, b, t, cls = '') => `<figure class="${cls}">${html}<figcaption><b>${b}</b>${t ? ' — ' + t : ''}</figcaption></figure>`;
+  const sec = (id, h, lead, figs, w) => `<section id="${id}"><h2 class="doc-h2">${h}</h2>${lead ? `<p class="doc-lead">${lead}</p>` : ''}<div class="frames${w ? ' wide' : ''}">${figs.join('')}</div></section>`;
+  const spec = lang === 'en' ? [
+    '<b>One camera row.</b> “Scan a barcode” and “Photograph the ingredients” become “Take a photo”. One tap opens the system photo menu (camera, library, file). Same name as in supplements.',
+    '<b>What the row says.</b> AI connected: “A package, a barcode or the food itself”. No AI, barcode lookup on: “Photograph a barcode” — no promise of labels. Neither: no row. Offline: disabled, “Needs internet”.',
+    '<b>Row order.</b> While the search is empty, “Take a photo” and “Enter manually” sit right under it: the search takes focus, and at the bottom of the list the keyboard covered them. Once something is typed, results come first and both rows move below, as today.',
+    '<b>One product</b> → the ingredient form. Barcode: the current amount step, starting at 100 g. AI: the manual form filled in, weight focused. The package weight is only a hint, never the value: a recipe rarely takes the whole pack. Weight from a scale (“Weight from the scale”) or by eye is prefilled.',
+    '<b>“AI filled this in”, not “from the label”.</b> The server doesn’t say whether the numbers were read or estimated, so the form doesn’t claim it. No vitamins are promised.',
+    '<b>Several products</b> → the current list, unchanged. Without AI, barcodes that weren’t found are a line under the list: tap opens the manual form with the code.',
+    '<b>Nothing read</b> → Retake / Enter barcode digits / Enter manually. “Not in the database” has no digits button: they are already read. Try again re-sends the same photo; when the database is down, only the lookup is repeated. With AI on, a missing or silent database is not an error: the AI’s result is used.',
+    '<b>Digits</b> live inside: on the miss screen, and by typing them in the search (as today). Back returns to the miss screen.',
+    '<b>Fridge.</b> Same sheet, same misses. One product → the Item form: package weight is prefilled here, since the whole pack is at home. Already at home → same merge as in the list. “Photograph the groceries” on the fridge screen stays and always opens the list. In fridge error texts use “Nothing in the fridge changed”.',
+    '<b>Manual form (dish and ingredient).</b> A camera button inside the Barcode field; digits typed → it becomes “Find”. Fills this same form, as Find does. Errors show under the field, no extra screens. Shown under the same conditions as the row; offline it answers “Needs internet”.',
+    '<b>Desktop.</b> A drop zone instead of the row (drag, ⌘V, choose) and a quiet “Enter barcode digits”.',
+    '<b>Accessibility.</b> Targets ≥ 44 pt; miss screens focus the title; waiting is role=status; the camera button is labelled “Photograph the package”; long names wrap in lists and scroll inside the field.',
+  ] : [
+    '<b>Одна строка про камеру.</b> «Сканировать штрихкод» и «Сфотографировать продукты» превращаются в «Сфотографировать». Касание сразу открывает системное меню фото (камера, медиатека, файл). Название то же, что у добавок.',
+    '<b>Что обещает строка.</b> Есть ИИ: «Упаковку, штрихкод или сами продукты». ИИ нет, поиск по штрихкоду включён: «Сфотографировать штрихкод», про этикетку молчим. Ни того, ни другого: строки нет. Без сети: неактивна, «Нужен интернет».',
+    '<b>Порядок.</b> Пока поиск пустой, «Сфотографировать» и «Ввести вручную» стоят сразу под ним: поиск берёт фокус, и внизу списка их закрывала клавиатура. Начали печатать — сверху результаты, обе строки ниже, как сейчас.',
+    '<b>Один продукт</b> → форма ингредиента. По штрихкоду: нынешний шаг «Сколько использовали», начинается со 100 г. По ИИ: заполненная ручная форма, фокус в весе. Вес упаковки — только подсказка, в поле его не ставим: в рецепт редко идёт вся пачка. Вес с весов («Вес с весов») или на глаз подставляем.',
+    '<b>«Заполнил ИИ», а не «с этикетки».</b> Сервер не сообщает, прочитаны числа или оценены, поэтому форма этого не утверждает. Витамины не обещаем.',
+    '<b>Несколько продуктов</b> → нынешний список без изменений. Без ИИ ненайденные штрихкоды — строкой под списком: касание открывает ручную форму с этим кодом.',
+    '<b>Ничего не прочиталось</b> → «Переснять», «Ввести цифры штрихкода», «Ввести вручную». В «Нет в базе» кнопки цифр нет: они уже прочитаны. «Повторить» шлёт то же фото; если не ответила база — повторяет только поиск. С ИИ отсутствие в базе или её молчание — не ошибка: берём результат ИИ.',
+    '<b>Ввод цифр</b> — внутри: на экране «не нашли» и прямо в поиске (как сейчас). «Назад» возвращает на «не нашли».',
+    '<b>Холодильник.</b> Тот же лист и те же экраны «не нашли». Один продукт → форма «Продукт»: здесь вес упаковки подставляем, ведь дома вся пачка. Уже есть дома → складываем так же, как в списке. «Сфотографировать продукты» на экране холодильника остаётся и всегда открывает список. В ошибках холодильника текст «В холодильнике ничего не изменилось».',
+    '<b>Ручной ввод (блюдо и ингредиент).</b> Кнопка камеры внутри поля «Штрихкод»; начали вводить цифры — вместо неё «Найти». Заполняет эту же форму, как «Найти». Ошибки — под полем, без новых экранов. Видна при тех же условиях, что строка; без сети отвечает «Нужен интернет».',
+    '<b>Десктоп.</b> Вместо строки — зона для файла (перетащить, ⌘V, выбрать) и тихая «Ввести цифры штрихкода».',
+    '<b>Доступность.</b> Зоны от 44 pt; на «не нашли» фокус на заголовок; ожидание — role=status; у кнопки камеры подпись «Сфотографировать упаковку»; длинные названия в списке переносятся, в поле прокручиваются.',
+  ];
+  const copy = [
+    ['Сфотографировать', 'Take a photo', 'editor.photo_row: changed'], ['Упаковку, штрихкод или сами продукты', 'A package, a barcode or the food itself', 'editor.photo_row_sub: changed'],
+    ['Сфотографировать штрихкод', 'Photograph a barcode', 'new'], ['Найдём продукт в открытой базе', 'We look the product up in an open database', 'new'], ['Сканировать штрихкод', 'Scan a barcode', 'editor.scan_row: remove'],
+    ['Дальше — граммы.', 'Next — the grams.', 'editor.picker_note: changed'],
+    ['Фото продукта', 'Photo of an ingredient', 'new'], ['Ищем штрихкод…', 'Looking for the barcode…', 'as supplements'], ['Штрихкод, этикетка, весы, на глаз', 'Barcode, label, scale, by eye', 'wait caption: changed'],
+    ['Нашли по штрихкоду', 'Found by barcode', 'new'], ['Заполнил ИИ по фото — сверьте с упаковкой и укажите вес.', 'AI filled this in from the photo — check it against the package and enter the weight.', 'new'], ['Заполнил ИИ по фото — сверьте с упаковкой.', 'AI filled this in from the photo — check it against the package.', 'new'], ['ИИ узнал продукт и прикинул вес — проверьте.', 'AI named the food and guessed the weight — please check.', 'new'],
+    ['Сколько идёт в рецепт', 'How much goes in', 'new placeholder'], ['В упаковке {w}', 'The package is {w}', 'new'], ['{n} шт, на глаз / Вес с весов', '{n} pcs, by eye / Weight from the scale', 'new'],
+    ['Снимите упаковку, штрихкод или сами продукты ближе и при хорошем свете.', 'Shoot the package, the barcode or the food itself closer and in good light.', 'changed'], ['В базе такого продукта нет', 'This product isn’t in the database', 'new'], ['Штрихкод {code} прочитали, но в открытой базе его нет. Заполните по упаковке — в следующий раз найдём сами.', 'We read barcode {code}, but it isn’t in the open database. Fill it in from the package — next time we’ll find it.', 'new'],
+    ['Штрихкод {code} — нет в базе', 'Barcode {code} isn’t in the database', 'new'], ['Заполнить вручную', 'Fill in manually', 'new'],
+    ['Снимите упаковку или введите цифры — заполним остальное', 'Photograph the package or type the digits — we’ll fill in the rest', 'new'], ['Читаем упаковку…', 'Reading the package…', 'new'], ['Не получилось прочитать упаковку. Снимите ближе или введите цифры.', 'Couldn’t read the package. Shoot closer or type the digits.', 'new'], ['На фото несколько продуктов. Снимите один.', 'There are several products in the photo. Shoot just one.', 'new'], ['Сфотографировать упаковку', 'Photograph the package', 'new, aria-label'],
+    ['Фото упаковки, штрихкода или продуктов', 'Photo of a package, a barcode or the food', 'new, desktop'],
+  ].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const extra = () => list(row('', L(`Штрихкод ${CODE} — нет в базе`, `Barcode ${CODE} isn’t in the database`), L('Заполнить вручную', 'Fill in manually')));
+  const longRows = [row('', N.long(), L('14 520 ккал', '14,520 kcal') + tag(L('с упаковки', 'from package')), '', g(4000)), row('', N.word(), L('484 ккал', '484 kcal') + tag(L('оценка', 'estimate'), 1), '', g(1250)), ...LI()].join('');
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">${L('Ингредиент по фото', 'Ingredient by photo')}</h1>
+<p class="doc-lead">${L('Одна строка «Сфотографировать» вместо двух. Один продукт — сразу форма, несколько — список.', 'One “Take a photo” row instead of two. One product opens the form, several open the list.')}</p>`
+  + sec('pick', L('1 · Лист «Ингредиент»', '1 · The Ingredient sheet'), '', [
+    fig(picker('ai'), L('Есть ИИ', 'AI connected'), L('камера сразу под поиском, над клавиатурой.', 'the camera is right under the search, above the keyboard.')),
+    fig(picker('bc'), L('ИИ нет, штрихкоды ищем', 'No AI, barcode lookup on'), L('обещаем только штрихкод.', 'only the barcode is promised.')),
+    fig(picker('none'), L('Ни того, ни другого', 'Neither'), L('строки нет.', 'no row.')),
+    fig(picker('off'), L('Нет сети', 'Offline'), ''),
+    fig(picker('ai', { q: L('творог', 'cottage'), hit: L('Творог 5 %', 'Cottage cheese 5%') }), L('Печатаем', 'Typing'), L('сначала результаты.', 'results first.'))])
+  + sec('wait', L('2 · Ожидание', '2 · Waiting'), '', [fig(waiting(1), L('С ИИ', 'With AI'), ''), fig(waiting(0), L('Без ИИ', 'Without AI'), '')])
+  + sec('result', L('3 · Результат', '3 · Result'), '', [
+    fig(byBarcode(), L('Один, по штрихкоду', 'One, by barcode'), L('осталось указать вес.', 'only the weight is left.')),
+    fig(byAI(), L('Один, по упаковке', 'One, from the package'), L('вес упаковки — подсказка, не значение.', 'the package weight is a hint, not the value.')),
+    fig(byAI({ eye: 1 }), L('Один, без упаковки', 'One, no package'), L('вес на глаз уже стоит.', 'the guessed weight is filled in.')),
+    fig(many(), L('Несколько', 'Several'), L('нынешний список.', 'the current list.')),
+    fig(many({ rows: LI()[0] + LI()[1].replace(L('с упаковки', 'from package'), L('по штрихкоду', 'barcode')), n: 2, extra: extra() }), L('Несколько, без ИИ', 'Several, no AI'), L('ненайденный штрихкод — отдельной строкой.', 'a barcode that wasn’t found gets its own line.'))])
+  + sec('miss', L('4 · Не получилось', '4 · Didn’t work'), '', [
+    fig(M.nothing(), L('Ничего не нашли', 'Nothing found'), L('с ИИ.', 'with AI.')), fig(M.noCode(), L('Штрихкод не прочитался', 'Barcode not read'), L('без ИИ.', 'no AI.')), fig(M.notInBase(), L('Нет в базе', 'Not in the database'), L('без ИИ.', 'no AI.')),
+    fig(M.down(), L('База не ответила', 'Database down'), L('без ИИ.', 'no AI.')), fig(M.ai(), L('ИИ не ответил', 'AI didn’t answer'), ''), fig(M.offline(), L('Сеть пропала', 'Connection lost'), ''), fig(digits(), L('Ввод цифр', 'Digits'), L('«Назад» — к «не нашли».', 'Back goes to the miss screen.'))])
+  + sec('fridge', L('5 · Холодильник', '5 · Fridge'), L('Тот же лист. Один продукт ведёт в форму «Продукт», вес упаковки уже стоит.', 'The same sheet. One product opens the Item form with the package weight filled in.'), [fig(picker('ai', { fridge: 1 }), L('Лист', 'Sheet'), ''), fig(fridgeForm(0), L('По штрихкоду', 'By barcode'), ''), fig(fridgeForm(1), L('По упаковке', 'From the package'), ''), fig(many({ fridge: 1 }), L('Несколько', 'Several'), '')])
+  + sec('manual', L('6 · Ручной ввод', '6 · Manual entry'), L('Камера внутри поля «Штрихкод». Ни одной новой строки.', 'The camera sits inside the Barcode field. No new rows.'), [fig(manual('idle'), L('Обычный вид', 'Default'), ''), fig(manual('digits'), L('Вводим цифры', 'Typing digits'), L('камера уступает место «Найти».', 'Find replaces the camera.')), fig(manual('wait'), L('Читаем', 'Reading'), ''), fig(manual('done'), L('Заполнили', 'Filled in'), ''), fig(manual('fail'), L('Не прочитали', 'Not read'), ''), fig(manual('many'), L('Несколько продуктов', 'Several products'), '')])
+  + sec('edge', L('7 · Крайние данные', '7 · Edge cases'), '', [fig(picker('ai', { q: N.word(), hit: N.long() }), '320 px', L('длинные названия.', 'long names.'), 'w320'), fig(byAI({ name: N.long(), k: '12345' }), '320 px', '', 'w320'), fig(many({ rows: longRows, n: 5 }), '320 px', '', 'w320'), fig(M.notInBase(), '320 px', '', 'w320'), fig(manual('fail'), '320 px', '', 'w320'), fig(picker('bc'), L('Крупный шрифт', 'Large text'), '', 'big'), fig(byBarcode(N.long()), L('Крупный шрифт', 'Large text'), '', 'big'), fig(M.noCode(), L('Крупный шрифт', 'Large text'), '', 'big'), fig(M.nothing(), L('Крупный шрифт, 320 px', 'Large text, 320 px'), '', 'big w320')])
+  + sec('desk', L('8 · Компьютер', '8 · Desktop'), '', [fig(deskPick(), L('Лист', 'Sheet'), ''), fig(deskForm(), L('Форма', 'Form'), ''), fig(deskMiss(), L('Не нашли', 'Not found'), '')], 1)
+  + `<h2 class="doc-h2">${L('Правила', 'Rules')}</h2><ul class="doc-list">${spec.map(s => `<li>${s}</li>`).join('')}</ul><h2 class="doc-h2">${L('Тексты', 'Copy')}</h2><div class="tablewrap"><table><tr><th>RU</th><th>EN</th><th></th></tr>${copy}</table></div>`;
+}
+render();
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+  const seg = document.createElement('div'); seg.className = 'pv-seg';
+  ['ru', 'en'].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.toUpperCase(); b.setAttribute('aria-pressed', String(v === lang));
+    b.onclick = () => { lang = v; document.documentElement.lang = v; try { localStorage.setItem(KEY, v); } catch (e) {} seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); }; seg.append(b); });
+  document.querySelector('.pv-bar').append(seg);
+}));
+</script>
+</body>
+</html>
