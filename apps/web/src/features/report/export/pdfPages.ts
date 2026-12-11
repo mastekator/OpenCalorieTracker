@@ -1,3 +1,4 @@
+import { columnOf } from '../format';
 import type { Block, ExportFormat } from './exportDoc';
 import { GAP, toBlob } from './image';
 import {
@@ -30,6 +31,10 @@ export interface Page {
 }
 type Table = Extract<Block, { type: 'table' }>;
 
+/** More than the six weeks of a month. */
+const isLong = ({ days }: Extract<Block, { type: 'calendar' }>) =>
+  days.length > 0 && columnOf(days[0]!.date) + days.length > 42;
+
 /** The report by A4 pages: the cover, the calendar and the weight, then the rest (ADR-0059 §6). */
 export function pdfPages(
   ctx: CanvasRenderingContext2D,
@@ -45,7 +50,10 @@ export function pdfPages(
   const pair = (blocks: Block[]): Piece[] =>
     blocks.length === 2 ? [{ type: 'columns', blocks }] : blocks;
   const why = of('why');
-  const calendar = of('calendar');
+  const calendar = of('calendar').map((b) =>
+    b.type === 'calendar' && isLong(b) ? { ...b, compact: true } : b,
+  );
+  const long = calendar.some((b) => b.type === 'calendar' && b.compact);
   const cover = of('head', 'takeaway');
   const rest = [
     ...of('list'),
@@ -66,10 +74,12 @@ export function pdfPages(
       (title) => f.t('report.share.cont', { title }),
     ).map((page) => ({ blocks: page, zoom: 1 }));
 
-  for (const [first, next] of [
+  const firsts: [first: Piece[], next: Piece[]][] = [
     [[...cover, ...pair([...calendar, ...why])], []],
     [[...cover, ...calendar], why],
-  ] as [Piece[], Piece[]][])
+  ];
+  // A long calendar needs the page's width.
+  for (const [first, next] of long ? firsts.slice(1) : firsts)
     for (const zoom of ZOOMS) {
       const used = first.reduce((sum, b) => sum + height(b, zoom) + GAP, -GAP);
       if (used * zoom > BODY) continue;

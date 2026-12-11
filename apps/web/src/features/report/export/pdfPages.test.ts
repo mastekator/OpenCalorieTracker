@@ -128,6 +128,28 @@ describe('pdfPages (OCT-925 §7)', () => {
         expect(x.y + x.size).toBeLessThanOrEqual(A4.height - 20);
   });
 
+  it.each([true, false])(
+    '92 days: the calendar is whole on the first page, personal: %s',
+    (personal) => {
+      const states: DayState[] = ['above', 'below', 'in', 'above', 'none'];
+      const long = {
+        ...slower,
+        from: '2026-08-01',
+        to: '2026-10-31',
+        days: days(92).map((d, i) => ({ ...d, state: states[i % 5]! })),
+      };
+      const blocks = doc(long, personal);
+      const { pages } = draw(blocks);
+      expect(names(pages[0]!)).toEqual(['head', 'takeaway', 'calendar']);
+      const calendars = pages
+        .flatMap((p) => p.blocks)
+        .filter((b) => b.type === 'calendar');
+      const whole = blocks.find((b) => b.type === 'calendar')!;
+      expect(calendars).toEqual([{ ...whole, compact: true }]);
+      expect(pages[1]!.blocks[0]!.type === 'why').toBe(personal);
+    },
+  );
+
   it('a block longer than the page leaves the first one, the calendar follows it', () => {
     const blocks = doc({ ...slower, days: days(92) }).map((b): Block =>
       b.type === 'why' ? { ...b, text: 'word '.repeat(700) } : b,
