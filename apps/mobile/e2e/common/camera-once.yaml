@@ -22,6 +22,8 @@ appId: io.github.mastekator.opencalorietracker
 - runFlow: home.yaml
 - launchApp:
     stopApp: false
+    # Keeps the permissions: without it Maestro grants all of them, the location too.
+    permissions: {}
 - extendedWaitUntil:
     visible: 'Just kcal'
     timeout: 60000

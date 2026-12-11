@@ -9,6 +9,11 @@ appId: io.github.mastekator.opencalorietracker
     clearState: true
     # On iOS the token is in the Keychain, which clearState keeps.
     clearKeychain: true
+    # Maestro grants every permission, and the background runner crashes on an «Always» location in an app
+    # that has no such background mode. The app itself never asks for the location.
+    permissions:
+      all: allow
+      location: never
 - extendedWaitUntil:
     visible: 'Connect your server'
     timeout: 60000
