@@ -58,7 +58,7 @@ appId: io.github.mastekator.opencalorietracker
 - waitForAnimationToEnd
 - assertVisible: 'Connect your server'
 
-# An address that does not answer, cold start.
+# An address that does not answer, cold start. The Android WebView may read the error together with the field's label.
 - stopApp
 - runFlow:
     file: common/open-link.yaml
@@ -69,7 +69,7 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 60000
 - tapOn: 'Continue'
 - extendedWaitUntil:
-    visible: 'The server isn.t responding.*'
+    visible: '.*The server isn.t responding.*'
     timeout: 30000
 
 # An address that does not answer, from the background: another port, as the same link changes nothing.
@@ -82,5 +82,5 @@ appId: io.github.mastekator.opencalorietracker
     timeout: 60000
 - tapOn: 'Continue'
 - extendedWaitUntil:
-    visible: 'The server isn.t responding.*'
+    visible: '.*The server isn.t responding.*'
     timeout: 30000
