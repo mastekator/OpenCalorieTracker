@@ -6,16 +6,21 @@ appId: io.github.mastekator.opencalorietracker
     when:
       platform: Android
     commands:
-      # The app drawer.
+      # The app drawer. A slow swipe from an empty part of the home screen: a quick one was sometimes ignored.
       - swipe:
-          start: '50%,85%'
-          end: '50%,15%'
-          duration: 250
+          start: '50%,65%'
+          end: '50%,5%'
+          duration: 1000
       - extendedWaitUntil:
-          visible: 'OpenCalorieTracker'
+          visible:
+            id: '.*apps_view'
           timeout: 15000
       - waitForAnimationToEnd
-      - longPressOn: 'OpenCalorieTracker'
+      # In the drawer only: the launcher suggests the icon on the home screen too.
+      - longPressOn:
+          text: 'OpenCalorieTracker'
+          childOf:
+            id: '.*apps_list_view'
       # By id: the drawer behind the menu has the system camera, also «Camera».
       - tapOn:
           id: '.*bubble_text'
