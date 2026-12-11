@@ -7,10 +7,6 @@ appId: io.github.mastekator.opencalorietracker
       platform: Android
     commands:
       # The app drawer. A slow swipe from an empty part of the home screen: a quick one was sometimes ignored.
-      - swipe:
-          start: '50%,65%'
-          end: '50%,5%'
-          duration: 1000
       - extendedWaitUntil:
           visible:
             id: '.*apps_view'
