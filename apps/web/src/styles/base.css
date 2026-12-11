@@ -15,6 +15,18 @@ html {
   text-size-adjust: 100%;
 }
 
+/* iOS home-screen app: a document shorter than the screen makes the window lose the status bar height (OCT-983). */
+@media (display-mode: standalone) {
+  html {
+    min-height: 100lvh;
+  }
+
+  /* With the keyboard over a sheet that extra height puts the caret below its field. */
+  html:has(dialog[open] :is(input, textarea):read-write:focus) {
+    min-height: 0;
+  }
+}
+
 body {
   min-height: var(--app-height);
   background: var(--color-bg);
