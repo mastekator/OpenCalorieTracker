@@ -1,0 +1,10 @@
+# Opens LINK, from `env`; in iOS the system may ask «Open in “OpenCalorieTracker”?» first.
+appId: io.github.mastekator.opencalorietracker
+---
+- openLink: ${LINK}
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'

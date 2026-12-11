@@ -43,6 +43,25 @@ describe('parseDeepLink', () => {
     'https://capture',
     'not a link',
   ])('ignores %s', (raw) => expect(parseDeepLink(raw)).toBeNull());
+
+  it('reads links in an Android WebView before 130', () => {
+    const Url = URL;
+    vi.stubGlobal(
+      'URL',
+      class extends Url {
+        override get host() {
+          return this.protocol.startsWith('http') ? super.host : '';
+        }
+      },
+    );
+    try {
+      expect(parseDeepLink('opencalorietracker://capture')).toEqual({
+        kind: 'capture',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('listenDeepLinks', () => {

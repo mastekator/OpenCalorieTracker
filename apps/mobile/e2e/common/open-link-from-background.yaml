@@ -1,0 +1,9 @@
+# Leaves the app in the background, then opens LINK.
+appId: io.github.mastekator.opencalorietracker
+---
+- pressKey: Home
+# Both the address screen and the signed-in app are gone.
+- extendedWaitUntil:
+    notVisible: 'Connect your server|Profile'
+    timeout: 15000
+- runFlow: open-link.yaml

@@ -3,15 +3,18 @@ import { isLanAddress, normalizeAddress } from './connect';
 /** `opencalorietracker://capture` and `opencalorietracker://connect?url=…` (ADR-0048 §8). */
 export type DeepLink = { kind: 'capture' } | { kind: 'connect'; url: string };
 
+const SCHEME = /^opencalorietracker:\/\//i;
+
 /** null for the sign-in callback, other hosts and an address the app would not connect to. */
 export function parseDeepLink(raw: string): DeepLink | null {
   let link: URL;
   try {
-    link = new URL(raw);
+    if (!SCHEME.test(raw)) return null;
+    // As https: Android WebView before 130 finds no host in a URL of another scheme.
+    link = new URL(raw.replace(SCHEME, 'https://'));
   } catch {
     return null;
   }
-  if (link.protocol !== 'opencalorietracker:') return null;
   if (link.host === 'capture') return { kind: 'capture' };
   if (link.host !== 'connect') return null;
   const url = normalizeAddress(link.searchParams.get('url') ?? '');
