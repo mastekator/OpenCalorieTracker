@@ -3,6 +3,11 @@ import { expect, type Page } from '@playwright/test';
 
 /** Seeded by playwright.config.ts as the env admin. */
 export const ADMIN = { email: 'e2e@example.com', password: 'E2e-test-pass!7' };
+/** The same on the server of routes-width.spec.ts, with a long address. */
+export const WIDTH_ADMIN = {
+  email: `${'m'.repeat(40)}@${'calories'.repeat(5)}.example.com`,
+  password: ADMIN.password,
+};
 
 export async function signIn(page: Page) {
   await page.goto('/login');
