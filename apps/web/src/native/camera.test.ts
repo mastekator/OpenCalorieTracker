@@ -6,6 +6,8 @@ const camera = vi.hoisted(() => ({
   takePhoto: vi.fn(),
   chooseFromGallery: vi.fn(),
 }));
+const getPlatform = vi.hoisted(() => vi.fn());
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform } }));
 vi.mock('@capacitor/camera', () => {
   camera.loaded();
   return {
@@ -52,18 +54,25 @@ it('reads the camera and library photo from its webPath', async () => {
   ]);
 });
 
-it('a closed picker is null, a refused access is PhotoAccessDenied', async () => {
+it('a closed picker is null, another error is thrown', async () => {
   vi.stubEnv('MODE', 'native');
   camera.takePhoto.mockRejectedValueOnce(fail('cancel-camera'));
   camera.chooseFromGallery.mockResolvedValueOnce({ results: [] });
   expect(await nativePhoto('camera')).toBeNull();
   expect(await nativePhoto('gallery')).toBeNull();
-  camera.takePhoto.mockRejectedValueOnce(fail('denied-camera'));
-  camera.chooseFromGallery.mockRejectedValueOnce(fail('denied-gallery'));
-  await expect(nativePhoto('camera')).rejects.toBeInstanceOf(PhotoAccessDenied);
-  await expect(nativePhoto('gallery')).rejects.toBeInstanceOf(
-    PhotoAccessDenied,
-  );
   camera.takePhoto.mockRejectedValueOnce(fail('other'));
   await expect(nativePhoto('camera')).rejects.toThrow('other');
 });
+
+it.each(['camera', 'gallery'] as const)(
+  'a refused %s is PhotoAccessDenied in Android, null in iOS with its own alert',
+  async (source) => {
+    vi.stubEnv('MODE', 'native');
+    camera.takePhoto.mockRejectedValue(fail('denied-camera'));
+    camera.chooseFromGallery.mockRejectedValue(fail('denied-gallery'));
+    getPlatform.mockReturnValue('android');
+    await expect(nativePhoto(source)).rejects.toBeInstanceOf(PhotoAccessDenied);
+    getPlatform.mockReturnValue('ios');
+    expect(await nativePhoto(source)).toBeNull();
+  },
+);

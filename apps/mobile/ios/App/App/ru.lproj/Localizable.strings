@@ -1,0 +1,18 @@
+/* Screens of the camera plugin. The keys are its own English texts (ion-ios-camera 2.0.1): a changed one
+   loses its translation without an error, so check them when the plugin is updated. */
+/* No access to the camera or photos. */
+"Access to the camera has been prohibited. Please enable it in the Settings app to continue." = "Нет доступа к камере. Включите его в настройках, чтобы сфотографировать еду.";
+"Access to the photos has been prohibited. Please enable it in the Settings app to continue." = "Нет доступа к фото. Включите его в настройках, чтобы выбрать снимок еды.";
+"OK" = "ОК";
+"Settings" = "Настройки";
+
+/* The photo library. %@ is the app name. */
+"Cancel" = "Отмена";
+"Done" = "Готово";
+"You've given %@ access to only a selected number of media. " = "Для %@ открыта только часть фото. ";
+"Manage" = "Изменить";
+"Please select your option" = "Доступ к фото";
+"Change multimedia selection" = "Выбрать другие фото";
+"Change settings" = "Открыть настройки";
+"No Content" = "Нет фото";
+"Currently, %@ doesn't have access to any media." = "Для %@ пока нет доступных фото.";
