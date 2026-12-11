@@ -81,3 +81,12 @@ export const NoGoal: Story = { args: { data: BY_WEIGHT.noGoal } };
 export const NoGoalDark: Story = { ...NoGoal, globals: dark };
 export const NoGoalRussian: Story = { ...NoGoal, globals: ru };
 export const NoGoalNarrow: Story = { ...NoGoal, globals: w320 };
+/** A goal, but the profile is not enough for a planned pace. */
+export const NoPace: Story = { args: { data: BY_WEIGHT.noPace } };
+export const NoPaceDark: Story = { ...NoPace, globals: dark };
+export const NoPaceRussian: Story = { ...NoPace, globals: ru };
+export const NoPaceNarrow: Story = { ...NoPace, globals: w320 };
+export const NoPaceNarrowRussian: Story = {
+  ...NoPace,
+  globals: { ...w320, ...ru },
+};

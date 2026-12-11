@@ -80,6 +80,16 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(onSetGoal).toHaveBeenCalled();
   });
 
+  it('a goal without the pace: no verdict, no plan, no invite to set a goal (OCT-971)', async () => {
+    const { data, weighings } = weightMonth(-0.9, lose(null));
+    const el = await card(data, weighings);
+    expect(screen.queryByText(/than plan|on plan/)).toBeNull();
+    expect(screen.queryByText(/^plan /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set goal' })).toBeNull();
+    expect(el.textContent).not.toMatch(/More than 1%|By calories/);
+    expect(screen.getByText('By trend')).toBeTruthy();
+  });
+
   it('few: lists the weigh-ins and offers to log one', async () => {
     const onOpenWeight = vi.fn();
     const weighings = [

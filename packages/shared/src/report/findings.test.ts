@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { MealType } from '../meals.js';
+import type { Profile } from '../norm/schemas.js';
 import { mealShares, sharesOf, type Finding } from './findings.js';
 import {
   buildReport,
+  withoutFalsePace,
   type ReportData,
   type ReportDataV1,
   type ReportInput,
   type ReportMeal,
 } from './report.js';
 import { reviewTextSchema, reviewTextV2Schema } from './review.js';
+import { reportPlan, type ReportPlan } from './weight.js';
 
 const NORM = { kcal: 2000, proteinG: 100, fatG: 70, carbsG: 250 };
 const FROM = '2026-11-02';
@@ -527,5 +530,151 @@ describe('reviewTextV2Schema', () => {
     expect(ok({ gaps: [{ ...item, ref: { days: ['20.11'] } }] })).toBe(false);
     expect(ok({ gaps: [{ ...item, ref: {} }] })).toBe(false);
     expect(ok({ v: 1 })).toBe(false);
+  });
+});
+
+describe('unknown pace of the plan (OCT-971)', () => {
+  const FULL: Profile = {
+    sex: 'female',
+    birthDate: '1992-06-01',
+    heightCm: 168,
+    weightKg: 90,
+    activity: 'light',
+    goal: 'lose',
+    targetWeightKg: 80,
+    deadline: null,
+  };
+  const TODAY = '2026-12-09';
+  const weighed = (
+    plan: ReportPlan | null,
+    kg: number,
+    more: Partial<ReportInput> = {},
+  ) =>
+    report({
+      to: '2026-11-15',
+      today: '2026-11-15',
+      meals: days(Array<number>(14).fill(1800)),
+      weighings: [0, 3, 6, 9, 13].map((d) => ({
+        date: addDays(FROM, d),
+        weightKg: 80 + (kg * d) / 13,
+      })),
+      plan,
+      ...more,
+    });
+
+  it.each(['lose', 'gain'] as const)(
+    '%s: the plan has no pace without the profile, and a positive one with it',
+    (goal) => {
+      const full = { ...FULL, goal };
+      expect(reportPlan({ ...full, sex: null, heightCm: null }, TODAY)).toEqual(
+        { goal, kgPerWeek: null, targetKg: 80 },
+      );
+      expect(
+        reportPlan({ ...full, birthDate: '2012-01-01' }, TODAY)!.kgPerWeek,
+      ).toBeNull();
+      expect(reportPlan(full, TODAY)!.kgPerWeek).toBeGreaterThan(0);
+    },
+  );
+
+  it('maintain is 0 without the profile, no goal is no plan', () => {
+    expect(
+      reportPlan({ ...FULL, goal: 'maintain', sex: null }, TODAY)!.kgPerWeek,
+    ).toBe(0);
+    expect(reportPlan({ ...FULL, goal: null }, TODAY)).toBeNull();
+  });
+
+  it.each([
+    ['lose', -1.1],
+    ['lose', 1.1],
+    ['lose', 0],
+    ['gain', -1.1],
+    ['gain', 1.1],
+    ['gain', 0],
+  ] as const)('%s and %s kg: no verdict from the weight', (goal, kg) => {
+    const r = weighed({ goal, kgPerWeek: null }, kg);
+    expect(r.weight).toMatchObject({
+      verdict: null,
+      fastWarn: false,
+      diary: null,
+      planKgPerWeek: null,
+      goal,
+      few: false,
+    });
+    expect(r.weight!.perWeek).not.toBeNull();
+    expect(r.weightBlock).toEqual({ verdict: 'none', why: 'no_pace' });
+    expect(r.findings.filter((f) => f.topic === 'weight')).toEqual([]);
+    expect(r.takeaway).not.toBe('weight');
+    expect(r.takeaway).not.toBeNull();
+  });
+
+  it('few weighings and weight off come first; under 18 is told apart', () => {
+    const plan = { goal: 'lose', kgPerWeek: null } as const;
+    const why = (more: Partial<ReportInput>) =>
+      weighed(plan, -1.1, more).weightBlock;
+    expect(why({ weighings: [] })).toMatchObject({ why: 'few' });
+    expect(why({ weight: false })).toMatchObject({ why: 'off' });
+    const person = {
+      sex: null,
+      age: 17,
+      heightCm: null,
+      weightKg: null,
+      activity: null,
+    };
+    expect(why({ person, profile: false })).toMatchObject({ why: 'minor' });
+    expect(why({ person: { ...person, age: 18 } })).toMatchObject({
+      why: 'no_pace',
+    });
+  });
+
+  describe('withoutFalsePace: a stored snapshot', () => {
+    const stored = (r: ReportData) =>
+      JSON.parse(JSON.stringify(r)) as ReportData;
+    const bad = (goal: 'lose' | 'gain') =>
+      weighed({ goal, kgPerWeek: 0 }, goal === 'lose' ? -1.1 : 1.1);
+
+    it.each(['lose', 'gain'] as const)('v2, %s: as made today', (goal) => {
+      const old = bad(goal);
+      expect(old.weightBlock.verdict).toBe('faster');
+      expect(withoutFalsePace(stored(old))).toEqual(
+        weighed({ goal, kgPerWeek: null }, goal === 'lose' ? -1.1 : 1.1),
+      );
+    });
+
+    it('v2 on a missed-kcal finding: it goes too', () => {
+      const old = weighed({ goal: 'lose', kgPerWeek: 0 }, 1.5, {
+        meals: days(Array<number>(14).fill(1500)),
+      });
+      expect(find(old, 'gap.undercount')).toBeTruthy();
+      const r = withoutFalsePace(stored(old)) as typeof old;
+      expect(find(r, 'gap.undercount')).toBeUndefined();
+      expect(r.takeaway).not.toBe('weight');
+    });
+
+    it('v1: the verdict, the warning, the plan and the diary check go', () => {
+      const old = { ...bad('lose'), v: 1 } as unknown as ReportDataV1;
+      old.weight!.fastWarn = true;
+      const r = withoutFalsePace(stored(old));
+      expect(r.v).toBe(1);
+      expect(r.weight).toMatchObject({
+        verdict: null,
+        fastWarn: false,
+        diary: null,
+        planKgPerWeek: null,
+        change: old.weight!.change,
+      });
+    });
+
+    it('leaves a real pace, «maintain», no weight and snapshots without the field', () => {
+      const noField = stored(bad('lose'));
+      delete noField.weight!.planKgPerWeek;
+      for (const data of [
+        weighed({ goal: 'lose', kgPerWeek: 0.5 }, -1.1),
+        weighed({ goal: 'maintain', kgPerWeek: 0 }, 0),
+        weighed(null, -1.1),
+        weighed({ goal: 'lose', kgPerWeek: 0 }, -1.1, { weight: false }),
+        noField,
+      ])
+        expect(withoutFalsePace(data)).toBe(data);
+    });
   });
 });

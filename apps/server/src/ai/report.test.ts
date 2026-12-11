@@ -459,7 +459,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=3 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=4 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },
@@ -488,6 +488,18 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
     const other = mockModel(answer(normal));
     await review(normal, other);
     expect(prompt(other).system).not.toMatch(/never suggest eating less/);
+  });
+
+  it('without the pace of the plan the model gets no verdict and is told not to judge the weight (OCT-971)', async () => {
+    const c = byName('no-pace-ru');
+    expect(caseData(c).weight).toMatchObject({ few: false, verdict: null });
+    const model = mockModel({ ...answer(c), weight: answer(control).weight });
+    expect((await review(c, model)).weight).toBeNull();
+    const { system, user } = prompt(model);
+    // The reason stays here: «minor» would tell the age.
+    expect(user).toContain('"weightBlock":{"verdict":"none"}');
+    expect(user).not.toContain('gap.undercount');
+    expect(system).toContain('never suggest changing calories because of');
   });
 
   it('the weight is dropped with the weight off, even when the model writes it', async () => {
