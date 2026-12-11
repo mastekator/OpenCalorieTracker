@@ -3720,6 +3720,10 @@ export const en = {
           title: 'Story series',
           sub: '9:16 frames with the report sections',
         },
+        pdf: {
+          title: 'PDF',
+          sub: 'A4 pages: for a doctor, a coach or print',
+        },
         text: {
           title: 'As text',
           sub: 'For chat: takeaway, review, numbers',
@@ -3736,10 +3740,11 @@ export const en = {
       download_all: 'Download all frames',
       no_multi: 'This browser can’t send several files at once',
       preparing: 'Preparing frames: {k} of {n}',
+      preparing_pages: 'Preparing pages: {k} of {n}',
       cont: '{title} · cont.',
       copy: 'Copy text',
       copied: 'Copied',
-      failed: 'Couldn’t make the image. Share the report as text.',
+      failed: 'Couldn’t make the file. Share the report as text.',
       title_line: 'Period report: {period}',
       days_line:
         'On target {in}\u00a0d · above {above} · below {below} · no data {none}',
