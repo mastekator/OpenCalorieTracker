@@ -452,7 +452,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         onEdit={setSheet}
         onSetGoal={onSetGoal}
         days={days}
-        offer={<NormOffer today={today} days={days} inBlock />}
+        offer={<NormOffer today={today} days={days} />}
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         onMaintain={() =>
           profile

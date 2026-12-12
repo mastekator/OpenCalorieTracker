@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   actualExpenditure,
   addDays,
@@ -9,7 +9,6 @@ import {
   type DayTotals,
   type NormSuggestion,
 } from '@oct/shared';
-import { useSession } from '../../app/SessionContext';
 import {
   useDb,
   useDrinkEntries,
@@ -26,7 +25,6 @@ import { useToast } from '../../ui/Toast/Toast';
 import { UNDO_MS } from '../diary/undoDelete';
 import { saveProfile } from '../profile/ProfileScreen';
 import { periodDays } from '../week/period';
-import { HowItWorksSheet } from './BurnCard';
 import { OfferCard } from './OfferCard';
 
 /** Day totals of the «Actual expenditure» window; undefined while loading. */
@@ -81,29 +79,22 @@ export function useNormActions(today: string) {
   return { apply, keep };
 }
 
-/**
- * The norm offer with its actions (ADR-0045 §3), or nothing when there is none to show.
- * `inBlock`: inside BurnCard, which has its own «How it works» and disclaimer.
- */
+/** The norm offer inside BurnCard with its actions (ADR-0045 §3), or nothing to show. */
 export function NormOffer({
   today,
   days,
-  inBlock = false,
 }: {
   today: string;
   days: readonly DayTotals[] | undefined;
-  inBlock?: boolean;
 }) {
   const { t } = useT();
   const toast = useToast();
   const online = useOnline();
   const { apply, keep } = useNormActions(today);
-  const { user } = useSession();
   const settings = useSettings();
   const profile = useProfile();
   const weighings = useWeighings();
   const norm = useNorm(today);
-  const [how, setHow] = useState(false);
   const currentKcal = norm?.kcal ?? null;
   const expenditure = useMemo(
     () => days && weighings && actualExpenditure(days, weighings, today),
@@ -132,24 +123,13 @@ export function NormOffer({
   };
 
   return (
-    <>
-      <OfferCard
-        suggestion={s}
-        currentKcal={currentKcal!}
-        burnKcal={expenditure.kcal}
-        online={online}
-        onApply={() => apply(s)}
-        onLater={later}
-        onHow={inBlock ? undefined : () => setHow(true)}
-      />
-      {!inBlock && (
-        <HowItWorksSheet
-          open={how}
-          onClose={() => setHow(false)}
-          expenditure={expenditure}
-          units={settings.units ?? user?.units ?? 'metric'}
-        />
-      )}
-    </>
+    <OfferCard
+      suggestion={s}
+      currentKcal={currentKcal!}
+      burnKcal={expenditure.kcal}
+      online={online}
+      onApply={() => apply(s)}
+      onLater={later}
+    />
   );
 }
