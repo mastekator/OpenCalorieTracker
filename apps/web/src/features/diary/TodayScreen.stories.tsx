@@ -97,7 +97,6 @@ const WEIGHT = (
     onAdd={() => {}}
     onOpen={() => {}}
     onSetGoal={() => {}}
-    onMaintain={async () => {}}
     onRetry={() => {}}
   />
 );

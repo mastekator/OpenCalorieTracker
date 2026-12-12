@@ -54,7 +54,7 @@ const meta = {
     onAdd: () => {},
     onOpen: () => {},
     onSetGoal: () => {},
-    onMaintain: async () => {},
+    maintenance: { kcal: 2340, maintain: async () => {} },
     onRetry: () => {},
   },
 } satisfies Meta<typeof WeightCard>;
@@ -76,6 +76,22 @@ export const OneWeighingDark: Story = { ...OneWeighing, globals: dark };
 /** 1.4: «Not now» leaves «Goal 73 kg · reached» (until the profile changes). */
 export const GoalReached: Story = { args: { weighings: REACHED } };
 export const GoalReachedDark: Story = { ...GoalReached, globals: dark };
+/** A long target in Russian at 320 px. */
+export const GoalReachedRussian: Story = {
+  args: {
+    weighings: REACHED,
+    maintenance: { kcal: 12345, maintain: async () => {} },
+  },
+  globals: { locale: 'ru' },
+};
+/** «Switch» waits for the expenditure (ADR-0057 §5). */
+export const GoalReachedLoading: Story = {
+  args: { weighings: REACHED, maintenance: undefined },
+};
+export const GoalReachedLoadingDark: Story = {
+  ...GoalReachedLoading,
+  globals: dark,
+};
 export const GoalReachedOffline: Story = {
   args: { weighings: REACHED, online: false },
 };

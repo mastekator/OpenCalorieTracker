@@ -26,7 +26,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
-import { maintenancePlan } from '../weight/NormOffer';
+import { maintenancePlan } from '../profile/goalReached';
 import { CheckinScreen, CheckinView } from './CheckinScreen';
 import {
   CHECKIN_NORM,

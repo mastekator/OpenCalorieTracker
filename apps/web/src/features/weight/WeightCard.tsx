@@ -53,11 +53,15 @@ type Props = {
   onOpen: () => void;
   /** «Set goal»: the profile screen. */
   onSetGoal: () => void;
-  /** «Switch» on «Goal reached»: the goal becomes «Maintain». */
-  onMaintain: () => Promise<void>;
+  /** «Switch» on «Goal reached» (ADR-0057 §5): undefined while loading, null without a plan. */
+  maintenance?: Maintenance;
   /** Sends a refused weighing again. */
   onRetry: (w: Weighing) => void;
 };
+
+/** The «Switch to maintenance» plan from useMaintenance. */
+export type Maintenance =
+  { kcal: number; maintain: () => Promise<void> } | null | undefined;
 
 /** The «Weight» card, last on Today (OCT-189 §1). */
 export function WeightCard({
@@ -69,7 +73,7 @@ export function WeightCard({
   onAdd,
   onOpen,
   onSetGoal,
-  onMaintain,
+  maintenance,
   onRetry,
 }: Props) {
   const { t } = useT();
@@ -199,7 +203,7 @@ export function WeightCard({
         latest={latest}
         online={online}
         onSetGoal={onSetGoal}
-        onMaintain={onMaintain}
+        maintenance={maintenance}
       />
       {add}
     </section>
@@ -217,7 +221,7 @@ export function goalTarget(profile: ProfileResponse, today: string) {
 
 type GoalProps = Pick<
   Props,
-  'today' | 'units' | 'online' | 'onSetGoal' | 'onMaintain'
+  'today' | 'units' | 'online' | 'onSetGoal' | 'maintenance'
 > & { profile: ProfileResponse; latest: CardWeighing };
 
 /** The goal row under the weight: goal and what is left, «Set goal», or «Goal reached» (OCT-189 §1). */
@@ -228,9 +232,9 @@ export function WeightGoal({
   latest,
   online,
   onSetGoal,
-  onMaintain,
+  maintenance,
 }: GoalProps) {
-  const { t } = useT();
+  const { t, num } = useT();
   const f = useWeightFormat(units);
   const [laterRev, later] = useReachedLater();
   const [saving, setSaving] = useState(false);
@@ -287,10 +291,11 @@ export function WeightGoal({
           <>
             <button
               type="button"
-              disabled={!online || saving}
+              // Without the expenditure yet the manual target would be dropped by mistake.
+              disabled={!online || saving || !maintenance}
               onClick={() => {
                 setSaving(true);
-                void onMaintain().finally(() => setSaving(false));
+                void maintenance!.maintain().finally(() => setSaving(false));
               }}
             >
               {t('reached.go')}
@@ -301,7 +306,9 @@ export function WeightGoal({
           </>
         }
       >
-        {t('weight_card.reached_body')}
+        {maintenance
+          ? t('weight_card.reached_kcal', { n: num(maintenance.kcal) })
+          : t('weight_card.reached_body')}
       </Banner>
     ) : (
       <p className="weight-card__goal">

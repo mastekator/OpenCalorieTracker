@@ -58,7 +58,12 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { MACROS, fillMacros, type Macro, type Pct } from './fillMacros';
-import { offerMaintain, useReachedLater } from './goalReached';
+import {
+  adaptiveManual,
+  maintenancePlan,
+  offerMaintain,
+  useReachedLater,
+} from './goalReached';
 import { MacroFillDialog } from './MacroFillDialog';
 import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
@@ -505,13 +510,8 @@ export function ProfileForm({
     offerMaintain(ok, profile, saved.rev, laterRev) &&
     profile.targetWeightKg !== null
   ) {
-    const maintain: Profile = {
-      ...profile,
-      goal: 'maintain',
-      targetWeightKg: null,
-      deadline: null,
-    };
-    const next = calculateNorm(maintain, today);
+    // The same plan as «Switch to maintenance» on the weekly check-in (ADR-0057 §5).
+    const plan = expenditure && maintenancePlan(profile, expenditure, today);
     const before = saved;
     reached = (
       <Banner
@@ -524,10 +524,16 @@ export function ProfileForm({
           <>
             <button
               type="button"
-              disabled={saving}
+              // Without the expenditure yet the manual target would be dropped by mistake.
+              disabled={saving || !plan}
               onClick={() =>
-                save({ profile: maintain, manual: saved.manual }, () =>
-                  save({ profile: before.profile, manual: before.manual }),
+                save(
+                  {
+                    profile: plan!.profile,
+                    manual: adaptiveManual(plan!.suggestion, today),
+                  },
+                  () =>
+                    save({ profile: before.profile, manual: before.manual }),
                 )
               }
             >
@@ -539,9 +545,9 @@ export function ProfileForm({
           </>
         }
       >
-        {next.status === 'ok' &&
+        {plan &&
           t('reached.body', {
-            n: new Intl.NumberFormat(locale).format(next.kcal),
+            n: new Intl.NumberFormat(locale).format(plan.kcal),
           })}
       </Banner>
     );
