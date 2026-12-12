@@ -7,11 +7,21 @@ test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 test.setTimeout(90_000);
 
 const DAY_MS = 86_400_000;
+
+declare function lineCount(node: Node): number;
+declare function brokenWords(node: Node): string[];
 const day = (ago: number) =>
   new Date(Date.now() - ago * DAY_MS).toLocaleDateString('sv');
 
 /** A user of its own: three weeks of food and weigh-ins make the suggestion. */
-async function seed(page: Page, name: string, targetWeightKg = 80) {
+async function seed(
+  page: Page,
+  name: string,
+  targetWeightKg = 80,
+  locale: 'en' | 'ru' = 'en',
+  /** No weigh-ins in the last `noWeighDays` days. */
+  noWeighDays = 0,
+) {
   await signIn(page);
   const invite = await page.request.post('/api/admin/invites', {
     data: { email: `${name}-${Date.now()}@example.com` },
@@ -25,7 +35,7 @@ async function seed(page: Page, name: string, targetWeightKg = 80) {
         .pop()!
         .replace(/^token=/, ''),
       password: ADMIN.password,
-      locale: 'en',
+      locale,
     },
   });
   expect(registered.ok()).toBe(true);
@@ -46,10 +56,12 @@ async function seed(page: Page, name: string, targetWeightKg = 80) {
   });
   expect(profile.ok()).toBe(true);
   for (let ago = 1; ago <= 30; ago++) {
-    const w = await page.request.put(`/api/weighings/${day(ago)}`, {
-      data: { weightKg: 88 + ago * 0.05 },
-    });
-    expect(w.ok()).toBe(true);
+    if (ago > noWeighDays) {
+      const w = await page.request.put(`/api/weighings/${day(ago)}`, {
+        data: { weightKg: 88 + ago * 0.05 },
+      });
+      expect(w.ok()).toBe(true);
+    }
     if (ago > 21) continue;
     const meal = await page.request.post('/api/meals', {
       data: {
@@ -147,3 +159,93 @@ test('Goal reached: switch to maintenance, then undo (OCT-906)', async ({
     conclusion.getByRole('button', { name: 'Continue as is' }),
   ).toBeVisible();
 });
+
+// OCT-1032: 320 px and 130 % text, no weigh-ins this week: no word breaks, the dates stay on one line.
+for (const locale of ['en', 'ru'] as const)
+  test(`Check-in at 320 px with 130 % text (${locale})`, async ({
+    page,
+    browserName,
+  }) => {
+    await seed(page, `checkin-narrow-${locale}-${browserName}`, 80, locale, 14);
+    await page.addInitScript(
+      (l) => localStorage.setItem('oct.locale', l),
+      locale,
+    );
+    const fits = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      );
+    await page.addInitScript(() => {
+      // Lines of a node's text: its boxes at distinct heights.
+      (window as unknown as { lineCount: (n: Node) => number }).lineCount = (
+        node,
+      ) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((r) => r.top)).size;
+      };
+      // Words of a text split over two lines.
+      (
+        window as unknown as { brokenWords: (n: Node) => string[] }
+      ).brokenWords = (node) => {
+        const text = node.firstChild!;
+        const words = [...text.textContent!.matchAll(/\S+/g)];
+        return words
+          .filter((w) => {
+            const range = document.createRange();
+            range.setStart(text, w.index);
+            range.setEnd(text, w.index + w[0].length);
+            const tops = [...range.getClientRects()].map((r) => r.top);
+            return new Set(tops).size > 1;
+          })
+          .map((w) => w[0]);
+      };
+    });
+    const big = async () => {
+      await page.addStyleTag({ content: 'html { font-size: 130% }' });
+      await page.evaluate(() => document.fonts.ready);
+    };
+    const name = locale === 'ru' ? 'Итог недели' : 'Weekly check-in';
+    const none = locale === 'ru' ? 'Взвешиваний не было' : /^No weigh.-.ins$/;
+    const log = locale === 'ru' ? 'Записать вес' : 'Log weight';
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/');
+    const card = page.getByRole('region', { name });
+    await expect(card).toBeVisible();
+    await big();
+    expect(await fits()).toBe(true);
+    // «Weekly check-in · 16–22 Nov»: the title may wrap, the range may not.
+    // The range is the caption's last text node.
+    expect(
+      await card
+        .locator('.offer__cap')
+        .evaluate((cap) => lineCount(cap.lastChild!)),
+    ).toBe(1);
+
+    await page.goto('/weight/checkin');
+    const value = page.locator('.checkin__v', { hasText: none });
+    await expect(value).toBeVisible();
+    await big();
+    expect(await fits()).toBe(true);
+    expect(
+      await page.locator('.checkin__dates').evaluate((el) => lineCount(el)),
+    ).toBe(1);
+    expect(await value.evaluate((el) => brokenWords(el))).toEqual([]);
+    // «Взвешиваний» is too long for both on one line: the action goes under the value.
+    const row = page.locator('.list__item--action', { has: value });
+    const below = async () => {
+      const [r, b] = await Promise.all([
+        row.locator('.list-row').boundingBox(),
+        row.getByRole('button', { name: log }).boundingBox(),
+      ]);
+      return b!.y >= r!.y + r!.height - 1;
+    };
+    expect(await below()).toBe(locale === 'ru');
+
+    // A usual phone and text: the action stays on the value's line.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(value).toBeVisible();
+    expect(await below()).toBe(false);
+  });

@@ -7,7 +7,7 @@ import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { useToast } from '../../ui/Toast/Toast';
-import { NB } from '../weight/format';
+import { nbRange } from '../weight/format';
 import '../weight/OfferCard.css';
 import { CHECKIN_PATH } from './CheckinScreen';
 import { useWeekCheckin } from './useWeekCheckin';
@@ -36,13 +36,13 @@ export function CheckinCard({ from, to, state, onOpen, onDismiss }: Props) {
   const { t, locale } = useT();
   const [Icon, line] = LINE[state ?? 'insufficient'];
   const at = (s: string) => new Date(`${s}T00:00:00Z`);
-  const dates = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  })
-    .formatRange(at(from), at(to))
-    .replaceAll(' ', NB);
+  const dates = nbRange(
+    new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).formatRange(at(from), at(to)),
+  );
   const dismiss = (e: MouseEvent) => {
     e.stopPropagation();
     onDismiss();

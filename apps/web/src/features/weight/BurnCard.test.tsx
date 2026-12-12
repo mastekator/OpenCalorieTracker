@@ -35,7 +35,9 @@ describe('BurnCard', () => {
     expect(text()).toContain('200 kcal above your target');
     // The bars are aria-hidden; screen readers get both numbers in one line.
     expect(text()).toContain('Burned 2,000 kcal, target 1,800 kcal');
-    expect(text()).toMatch(/Nov\s1\s*–\s*21 · Not medical advice/);
+    expect(text()).toMatch(
+      /Nov\s1[\s\u2060]*–[\s\u2060]*21 · Not medical advice/,
+    );
     expect(screen.getByRole('button', { name: /How it works/ })).toBeTruthy();
   });
 
@@ -95,7 +97,7 @@ describe('BurnCard', () => {
     await show({ online: false });
     expect(text()).toContain('2,000');
     expect(text()).toContain('Offline · calculated today');
-    expect(text()).not.toMatch(/Nov\s1\s*–\s*21/);
+    expect(text()).not.toMatch(/Nov\s1[\s\u2060]*–[\s\u2060]*21/);
     expect(text()).toContain('Not medical advice');
   });
 

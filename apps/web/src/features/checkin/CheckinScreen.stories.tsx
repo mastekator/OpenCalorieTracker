@@ -184,3 +184,21 @@ export const HowItWorks: Story = {
   },
 };
 export const HowItWorksDark: Story = { ...HowItWorks, globals: dark };
+/** OCT-1032: five-digit kcal and no weigh-ins this week at 320 px; «Log weight» wraps under the value. */
+export const Extreme320: Story = {
+  args: {
+    c: checkinOf({
+      days: checkinDays(12345),
+      weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
+    }),
+    weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
+    normKcal: 10000,
+  },
+  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+};
+export const Extreme320Dark: Story = { ...Extreme320, globals: dark };
+export const Extreme320Russian: Story = { ...Extreme320, globals: ru };
+export const Extreme320RussianDark: Story = {
+  ...Extreme320,
+  globals: { ...dark, ...ru },
+};

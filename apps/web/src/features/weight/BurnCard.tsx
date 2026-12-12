@@ -22,7 +22,7 @@ import {
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
-import { NB, useWeightFormat } from './format';
+import { NB, nbRange, useWeightFormat } from './format';
 import './BurnCard.css';
 
 type Props = {
@@ -62,9 +62,9 @@ const useRange = () => {
     timeZone: 'UTC',
   });
   return (from: string, to: string) =>
-    f
-      .formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`))
-      .replaceAll(' ', NB);
+    nbRange(
+      f.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`)),
+    );
 };
 
 /** «Actual expenditure» on the weight screen (ADR-0045 §1, §4; OCT-590): local data only. */
