@@ -66,12 +66,13 @@ export const FULL_DAY: Meal[] = [
   ]),
 ];
 
-/** A recipe portion where part of the ingredients lack data: its values are lower bounds (ADR-0063 §1). */
+/** A recipe portion where part of the ingredients lack data: its values are lower bounds (ADR-0063 §1);
+ * the name has 80 characters with a 40-character word. */
 export const PARTIAL_DAY: Meal[] = [
   ...FULL_DAY,
   meal('d', 'dinner', [
     dish(
-      "Grandma's slow-cooked beef and vegetable stew with herbs, garlic and sour cream",
+      "Grandma's slow beefstew with sour cream Rindfleischgemüseeintopfmitkräuternundkn",
       520,
       350,
       {
