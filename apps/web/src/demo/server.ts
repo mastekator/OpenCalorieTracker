@@ -67,7 +67,7 @@ import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
-export const DEMO_DATA_VERSION = 3;
+export const DEMO_DATA_VERSION = 4;
 /** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
 const DEMO_USER_ID = 1;
 
@@ -102,6 +102,12 @@ type Kv = {
   profile: ProfileResponse;
   choices: Record<string, Choice>;
   weighings: Rows<{ date: string; weightKg: number | null }>;
+  /** Today's active energy, as a phone would send it (ADR-0048 §7). */
+  energyDays: Rows<{
+    date: string;
+    activeKcal: number | null;
+    updatedAt: string;
+  }>;
   awards: Rows<StoredAward>;
   challengeMonths: Rows<ChallengeMonth>;
   drinkEntries: Rows<DrinkEntry>;
@@ -259,6 +265,7 @@ async function seedAll(db: ServerDb) {
   await put(db, 'profile', { ...data.profile, rev: await bump(db) });
   for (const key of [
     'weighings',
+    'energyDays',
     'awards',
     'challengeMonths',
     'drinkEntries',
@@ -276,6 +283,15 @@ async function seedAll(db: ServerDb) {
     [recipeId]: {
       ...data.recipe,
       id: recipeId,
+      updatedAt: new Date().toISOString(),
+      rev: await bump(db),
+    },
+  });
+  const date = today();
+  await put(db, 'energyDays', {
+    [date]: {
+      date,
+      activeKcal: 420,
       updatedAt: new Date().toISOString(),
       rev: await bump(db),
     },
@@ -441,6 +457,7 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
       })),
     }),
     weighings: newer(await get(db, 'weighings'), since),
+    energyDays: newer(await get(db, 'energyDays'), since),
     awards: newer(await get(db, 'awards'), since),
     challengeMonths: newer(await get(db, 'challengeMonths'), since),
     drinkEntries: newer(await get(db, 'drinkEntries'), since),

@@ -4,6 +4,7 @@ import { fn } from 'storybook/test';
 import { atPath } from '../../ui/navStory';
 import { FULL_DAY } from '../micros/fixtures';
 import { MicrosLine } from '../micros/MicrosLine';
+import { BurnedLine } from './BurnedLine';
 import { RemainingCard } from './RemainingCard';
 
 const NORM: Macros = { kcal: 2100, proteinG: 120, fatG: 70, carbsG: 240 };
@@ -98,3 +99,10 @@ export const WithMicrosDark: Story = {
 export const WeekOverWithMicros: Story = {
   args: { ...WithMicros.args, weekRemainingKcal: -1350 },
 };
+/** Today's total from the phone at the bottom, «Left» unchanged (ADR-0048 §7). */
+export const Burned: Story = {
+  args: {
+    burned: <BurnedLine kcal={420} updatedAt="2026-12-09T06:20:00.000Z" />,
+  },
+};
+export const BurnedDark: Story = { ...Burned, globals: { theme: 'dark' } };

@@ -1,0 +1,104 @@
+/* Same bleed as the micros line: full card width, the card's bottom corners when last. */
+.burned-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  min-height: var(--control-height);
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  border-top: 1px solid var(--color-separator);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  text-align: start;
+  cursor: pointer;
+}
+
+.burned-line:not(:last-child) {
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
+.burned-line b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.burned-line small {
+  margin-inline-start: auto;
+  font-size: var(--text-footnote-size);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.burned-line > .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .burned-line:hover {
+    background: var(--color-hover);
+  }
+}
+
+.burned-line:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.burned-line:active {
+  background: var(--color-surface-2);
+}
+
+.burned-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.burned-sheet p {
+  margin: 0;
+}
+
+.burned-sheet__big {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-lh);
+  font-weight: var(--text-display-weight);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.burned-sheet__big small {
+  font-size: var(--text-subhead-size);
+  font-weight: normal;
+  letter-spacing: normal;
+  color: var(--color-text-secondary);
+}
+
+.burned-sheet__body {
+  color: var(--color-text-secondary);
+}
+
+.burned-sheet__note {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+.burned-sheet__note svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 1px;
+}

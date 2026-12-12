@@ -312,6 +312,43 @@ describe('TodayScreen', () => {
     ).toEqual(['/api/sync']);
   });
 
+  it('«Burned» shows only with today’s total and leaves «Left» as it was (ADR-0048 §7, AC-7.8)', async () => {
+    serve(profile(2000));
+    await seed(meal('lunch', '2026-11-14', 12));
+    renderToday();
+    await screen.findByText('Dish lunch');
+    const left = () =>
+      document.querySelector('.remaining__number')?.textContent;
+    expect(left()).toBe('1,500');
+    expect(screen.queryByRole('button', { name: /^Burned/ })).toBeNull();
+
+    const db = await openUserDb(USER.id);
+    await db.put('energyDays', {
+      date: '2026-11-13',
+      activeKcal: 600,
+      updatedAt: '2026-11-13T12:00:00.000Z',
+    });
+    await act(async () => emitChange());
+    // Yesterday's total is not today's: still no line, never «0» (E-9.9).
+    expect(screen.queryByRole('button', { name: /^Burned/ })).toBeNull();
+
+    await db.put('energyDays', {
+      date: '2026-11-14',
+      activeKcal: 420,
+      updatedAt: '2026-11-14T03:20:00.000Z',
+    });
+    db.close();
+    await act(async () => emitChange());
+    const row = await screen.findByRole('button', {
+      name: /^Burned 420 kcal, from Health, updated at .+\. Details$/,
+    });
+    expect(left()).toBe('1,500');
+    fireEvent.click(row);
+    expect(
+      await screen.findByText(/already counts the activity level/),
+    ).toBeTruthy();
+  });
+
   it('ends with the weight card; «Log weight» opens the weigh-in sheet (OCT-189 §1)', async () => {
     serve(profile(2000));
     renderToday();

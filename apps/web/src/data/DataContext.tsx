@@ -663,6 +663,13 @@ export const useProducts = () =>
       new Map((await db.getAll('products')).map((p) => [p.code, p])),
   );
 
+/** A day's active energy (ADR-0048 §7); null when the phone sent none. */
+export const useEnergyDay = (date: string) =>
+  useLocal(
+    `energy:${date}`,
+    async (db) => (await db.get('energyDays', date)) ?? null,
+  );
+
 /** One recipe; null when it is not in the local copy (deleted, wrong id). */
 export const useRecipe = (id: number) =>
   useLocal(`recipe:${id}`, async (db) => (await db.get('recipes', id)) ?? null);
