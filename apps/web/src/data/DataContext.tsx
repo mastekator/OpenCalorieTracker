@@ -870,6 +870,26 @@ export const isRecipeChanged = (err: unknown) =>
   err instanceof ApiError && err.code === 'recipe_changed';
 
 /**
+ * «Estimate fiber and vitamins» (ADR-0063 §3): POST /api/ai/recipes/:id/micros, then the
+ * server's recipe into the local copy; on 409 the newer version is pulled first.
+ */
+export async function estimateRecipeMicros(db: Db, id: number) {
+  let recipe: Recipe;
+  try {
+    recipe = await api(
+      `/api/ai/recipes/${id}/micros`,
+      z.custom<Recipe>((v) => typeof (v as Recipe | null)?.id === 'number'),
+      { method: 'POST' },
+    );
+  } catch (err) {
+    if (isRecipeChanged(err)) await pull(db).catch(() => {});
+    throw err;
+  }
+  await db.put('recipes', recipe);
+  emitChange();
+}
+
+/**
  * POST (new) or PUT (`base`, the version the edit started from) /api/recipes, then the
  * server's recipe into the local copy. A failure throws and leaves the copy as it is;
  * a newer version on the server is pulled first.

@@ -25,6 +25,7 @@ import {
 import {
   deleteRecipe,
   cook,
+  estimateRecipeMicros,
   saveReadyDish,
   undoCook,
   saveRecipe,
@@ -43,7 +44,9 @@ import {
   deleteMeal,
 } from '../../data/outbox';
 import { usePhotoSrc } from '../../data/thumbs';
+import { ApiError } from '../../api/client';
 import { useT } from '../../i18n';
+import { useAiConsent } from '../ai/AiConsent';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -86,6 +89,7 @@ export function RecipeScreen({ id }: { id: string }) {
   const entries = useDrinkEntries(addDays(today, -29), today);
   const ready = useReadyDishes(Number(id));
   const fridge = useFridge();
+  const withConsent = useAiConsent();
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
   const key = `recipe:${recipe.id}`;
@@ -134,6 +138,14 @@ export function RecipeScreen({ id }: { id: string }) {
       lighter={
         online && !!ai.status && ai.status.recognition !== 'not_configured'
       }
+      onMicros={
+        settings?.microsEnabled &&
+        !!ai.status &&
+        ai.status.recognition !== 'not_configured' &&
+        missingFiber(recipe)
+          ? () => withConsent('text', () => estimateRecipeMicros(db, recipe.id))
+          : undefined
+      }
       onLog={(item, when) => logPortion(db, item, when, recipe.photoId)}
       onUndoLog={(clientId) => deleteMeal(db, clientId)}
       ready={ready}
@@ -157,6 +169,14 @@ export function RecipeScreen({ id }: { id: string }) {
   );
 }
 
+/** ADR-0063 §3: a weighed ingredient without fiber; barcode ones keep the label's data. */
+export const missingFiber = (recipe: Recipe) =>
+  !recipe.per100 &&
+  recipe.ingredients.some(
+    (i) =>
+      i.grams > 0 && i.source !== 'barcode' && i.micros?.fiberG === undefined,
+  );
+
 type Props = {
   recipe: Recipe;
   /** `YYYY-MM-DD`, for «logged yesterday». */
@@ -167,6 +187,8 @@ type Props = {
   units?: Units;
   /** «Make it lighter» entries: AI is set up and online (OCT-160 §9). */
   lighter: boolean;
+  /** «Estimate fiber and vitamins» (ADR-0063 §3): no link without it; online only. */
+  onMicros?: () => Promise<void>;
   onDelete: () => Promise<void>;
   /** Water tracking is on: a drink recipe's serving is a drink entry (ADR-0046 §2). */
   water?: boolean;
@@ -202,6 +224,7 @@ export function RecipeView({
   online,
   units,
   lighter,
+  onMicros,
   onDelete,
   onLog,
   onUndoLog,
@@ -224,6 +247,23 @@ export function RecipeView({
   const { u } = w;
   const volume = useVolume(units ?? 'metric');
   const [saving, setSaving] = useState(false);
+  const [estimating, setEstimating] = useState(false);
+  const estimate = () => {
+    if (!onMicros) return;
+    setEstimating(true);
+    onMicros().then(
+      () => {
+        setEstimating(false);
+        toast({ text: t('recipe.micros_done') });
+      },
+      (err: unknown) => {
+        setEstimating(false);
+        toast({
+          text: t(`errors.${err instanceof ApiError ? err.code : 'internal'}`),
+        });
+      },
+    );
+  };
   const [askClosed, setAskClosed] = useState(
     () => !!localStorage.getItem(drinkAskKey(recipe.id)),
   );
@@ -393,6 +433,17 @@ export function RecipeView({
             units={units}
             unit={isDrink ? 'ml' : 'g'}
           />
+          {onMicros && (
+            <Button
+              variant="plain"
+              small
+              disabled={!online}
+              loading={estimating}
+              onClick={estimate}
+            >
+              {t(estimating ? 'recipe.micros_busy' : 'recipe.micros')}
+            </Button>
+          )}
         </div>
         {onDrink && (
           <div className="recipe__drink">

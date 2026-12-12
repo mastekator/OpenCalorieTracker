@@ -4009,6 +4009,9 @@ export const en = {
     drink_ask_yes: 'Yes, it’s a drink',
     drink_ask_no: 'No',
     drink_error: 'Couldn’t save the recipe. Try again.',
+    micros: 'Estimate fiber and vitamins',
+    micros_busy: 'Estimating…',
+    micros_done: 'Fiber and vitamins added',
     zero_kcal: 'not counted in kcal',
     delete: {
       action: 'Delete recipe',
@@ -4738,6 +4741,8 @@ export const en = {
     ai_unavailable: 'The AI provider is unavailable. Try later',
     ai_invalid_response: 'The AI returned an unreadable answer. Try again',
     ai_empty_result: 'The AI removed every dish — the list is unchanged',
+    ai_no_data:
+      'The AI couldn’t estimate anything new — the recipe is unchanged',
     fridge_empty: 'The fridge is empty — add some foods first',
     ai_consent_required: 'Allow sending your data to the AI provider to use AI',
     ai_user_keys_disabled: 'The admin turned off personal keys',

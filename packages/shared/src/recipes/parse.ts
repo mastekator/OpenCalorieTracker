@@ -39,6 +39,13 @@ export const recipeParseModelSchema = z.object({
 export type RecipeParseModel = z.infer<typeof recipeParseModelSchema>;
 export type RecipeParseModelRow = RecipeParseModel['ingredients'][number];
 
+/** «Estimate fiber and vitamins» (ADR-0063 §3): per asked ingredient, by its index in the recipe. */
+export const recipeMicrosModelSchema = z.object({
+  ingredients: z.array(
+    z.object({ index: z.number(), fiber100: looseNumber, food: looseFood }),
+  ),
+});
+
 /** The draft for the editor; `unsure` are indexes of ingredients the user should check (AC-6.4). */
 export interface RecipeParseResponse {
   draft: RecipeInput;

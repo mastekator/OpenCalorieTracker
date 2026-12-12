@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { ApiError } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -18,7 +19,7 @@ import {
   SALAD,
   SHAKE,
 } from './fixtures';
-import { RecipeView } from './RecipeScreen';
+import { missingFiber, RecipeView } from './RecipeScreen';
 
 afterEach(cleanup);
 
@@ -128,6 +129,59 @@ describe('RecipeView', () => {
     expect(
       screen.queryByRole('button', { name: 'Make it lighter' }),
     ).toBeNull();
+  });
+
+  it('«Estimate fiber and vitamins»: a weighed ingredient without fiber, not from a barcode (ADR-0063 §3)', () => {
+    expect(missingFiber(PILAF)).toBe(true);
+    expect(missingFiber(CHEESECAKE)).toBe(false);
+    const ingredients = PILAF.ingredients.map((i) =>
+      i.grams > 0 ? { ...i, micros: { fiberG: 1 } } : i,
+    );
+    expect(missingFiber({ ...PILAF, ingredients })).toBe(false);
+    const barcode = ingredients.map((i, n) =>
+      n === 0 ? { ...i, source: 'barcode' as const, micros: undefined } : i,
+    );
+    expect(missingFiber({ ...PILAF, ingredients: barcode })).toBe(false);
+  });
+
+  it('«Estimate fiber and vitamins»: waits, then says done; an error toasts; offline disabled', async () => {
+    let finish!: () => void;
+    const onMicros = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    await view({ onMicros }).result;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Estimate fiber and vitamins' }),
+    );
+    expect(onMicros).toHaveBeenCalledOnce();
+    const busy = screen.getByRole('button', { name: /Estimating/ });
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    await act(async () => finish());
+    expect(await screen.findByText('Fiber and vitamins added')).toBeTruthy();
+    cleanup();
+
+    await view({
+      onMicros: async () => {
+        throw new ApiError(422, 'ai_no_data');
+      },
+    }).result;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Estimate fiber and vitamins' }),
+    );
+    expect(
+      await screen.findByText(/couldn’t estimate anything new/),
+    ).toBeTruthy();
+    cleanup();
+
+    await view({ onMicros, online: false }).result;
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Estimate fiber and vitamins',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    cleanup();
+    await view().result;
+    expect(screen.queryByText('Estimate fiber and vitamins')).toBeNull();
   });
 
   it('without ingredients: «No ingredients listed», no «Whole», «Make it lighter» unavailable (AC-1.4, 1.6)', async () => {
