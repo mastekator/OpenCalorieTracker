@@ -33,15 +33,18 @@ import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
 import { EDIBLE_PROMPT, edibleHints } from './edible.js';
 import {
   QUESTIONS_PROMPT,
+  DRINKS_PROMPT,
+  drinksTag,
   RECIPES_PROMPT,
   recipesTag,
   sanitizeQuestions,
+  type OwnDrink,
   type RecipeName,
 } from './questions.js';
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 18;
+export const RECOGNIZE_PROMPT_VERSION = 20;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -81,6 +84,7 @@ export function recognizePrompt(
   locale: string,
   hasRecipes = false,
   withDiet = false,
+  hasDrinks = false,
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
@@ -103,7 +107,7 @@ For a dish that is one of these packages set barcode to its number exactly as li
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
 For a package set packG to the net weight of the whole package printed on it, in grams or ml as in unit, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed on the package.
-${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
+${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
 }
 
 /** `?mode=label` (ADR-0034 §2): only the nutrition table of one package. */
@@ -122,7 +126,8 @@ Do not ask questions: return an empty questions list.`;
  * 60 s for the whole operation. Provider failures become ApiError; aborting `signal`
  * rethrows the abort error as is. `onUsage` gets the tokens of all attempts, failed ones included.
  * `barcodes` read from the photo go to the model in a `<barcodes>` tag (ADR-0034 §2),
- * the user's recipe names in a `<recipes>` tag (ADR-0035 §4), restrictions in `<user_diet>` (ADR-0029 §3).
+ * the user's recipe names in a `<recipes>` tag (ADR-0035 §4), drink names in `<drinks>` (ADR-0062 §3),
+ * restrictions in `<user_diet>` (ADR-0029 §3).
  */
 export function recognizeMeal(
   ai: AiCall,
@@ -133,11 +138,13 @@ export function recognizeMeal(
   barcodes: string[] = [],
   recipes: RecipeName[] = [],
   diet: Diet = NO_DIET,
+  drinks: OwnDrink[] = [],
 ): Promise<ModelRecognition> {
   const withDiet = hasDiet(diet);
   const text = [
     barcodes.length ? `<barcodes>${barcodes.join(' ')}</barcodes>` : '',
     recipes.length ? recipesTag(recipes) : '',
+    drinks.length ? drinksTag(drinks) : '',
     withDiet ? dietTag(diet) : '',
   ]
     .filter(Boolean)
@@ -147,7 +154,12 @@ export function recognizeMeal(
     jpeg,
     {
       op: 'recognize',
-      system: recognizePrompt(locale, recipes.length > 0, withDiet),
+      system: recognizePrompt(
+        locale,
+        recipes.length > 0,
+        withDiet,
+        drinks.length > 0,
+      ),
       text: text || undefined,
       // Without restrictions the schema stays as before (ADR-0049 §1); the output type is the wider one.
       schema: (withDiet
@@ -180,6 +192,8 @@ export function recognizeMeal(
           dishes,
           undefined,
           recipes,
+          drinks,
+          locale,
         ),
       };
     },

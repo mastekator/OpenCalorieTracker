@@ -6,7 +6,7 @@ import {
   type Meal,
   type MicroKey,
 } from '@oct/shared';
-import { ChevronLeft, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -104,6 +104,8 @@ export function MicrosSheet({
           {top.map(({ item, value, share: part }, i) => {
             const meal = t(`meal.type.${item.meal.mealType}`);
             const v = amount(key, value);
+            // A recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
+            const partial = item.micros?.known?.[key] !== undefined;
             return (
               <ListRow
                 key={i}
@@ -115,7 +117,27 @@ export function MicrosSheet({
                         grams: `${num(item.grams)}\u00a0${t(`unit.${item.unit ?? 'g'}`)}`,
                       })
                 }
-                value={t('micros.dish_share', { value: v, pct: pct(part) })}
+                value={
+                  <>
+                    {/* Two lines, so a long dish name keeps its width at 320 px (OCT-998 design review). */}
+                    <span className="micros__src" aria-hidden="true">
+                      <span>{partial ? `≥\u00a0${v}` : v}</span>
+                      <span>{pct(part)}</span>
+                    </span>
+                    <span className="micros-sr">
+                      {t('micros.dish_share', {
+                        value: partial ? t('micros.at_least', { pct: v }) : v,
+                        pct: pct(part),
+                      })}
+                    </span>
+                    {/* The chevron wraps with the value, never alone (OCT-998 design review). */}
+                    <ChevronRight
+                      className="list-row__chevron"
+                      aria-hidden="true"
+                    />
+                  </>
+                }
+                chevron={false}
                 onClick={() => {
                   close();
                   onMeal(item.meal);

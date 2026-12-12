@@ -694,6 +694,12 @@ export function applyRefine(
     marks[row.id] = changedMark(old);
     return row;
   });
+  // The user named the dish: its name is theirs, so it is not asked about again (ADR-0062 §4).
+  dishes.forEach((dish, i) => {
+    const row = next[i]!;
+    if (dish.named && row.source === 'ai')
+      next[i] = { ...row, fixed: withFixed(row.fixed, 'name') };
+  });
   return result(
     rows,
     [...withQuestions(next, questions), ...rows.filter((r) => !forAi(r))],

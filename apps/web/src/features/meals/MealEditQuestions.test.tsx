@@ -163,6 +163,21 @@ describe('AI questions under a dish (OCT-262)', () => {
     expect(total()).toContain('458');
   });
 
+  it('«What is it?»: a tap renames the drink, Undo brings the latte back (ADR-0062)', async () => {
+    const { what } = QUESTION_CASES;
+    await setup({
+      dishes: what.dishes.slice(0, 1),
+      questions: what.questions.slice(0, 1),
+    });
+    const g = group('Not sure: What is it?');
+    fireEvent.click(chip(g, 'Magic'));
+    expect(names()).toEqual(['Magic']);
+    expect(checked(g)).toEqual(['Magic']);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(names()).toEqual(['Latte']);
+    expect(checked(g)).toEqual(['Latte']);
+  });
+
   it('the answer can be switched before saving; it is saved as a corrected AI dish', async () => {
     const { onSave } = await setup();
     fireEvent.click(chip(group(SALAD), 'Yogurt'));

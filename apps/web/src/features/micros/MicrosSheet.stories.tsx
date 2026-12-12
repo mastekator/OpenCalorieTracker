@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, userEvent, within } from 'storybook/test';
-import { FULL_DAY, LOW_DAY } from './fixtures';
+import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
 import { MicrosSheet } from './MicrosSheet';
 
 const meta = {
@@ -53,3 +53,14 @@ export const TopSources: Story = {
 };
 export const TopSourcesDark: Story = { ...TopSources, globals: dark };
 export const TopSourcesDesktop: Story = { ...TopSources, globals: desktop };
+
+/** A recipe portion with a gap in its data: «≥» on its value, an 80-character name, 320 px. */
+export const TopSourcesPartial: Story = {
+  ...TopSources,
+  args: { meals: PARTIAL_DAY },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const TopSourcesPartialDark: Story = {
+  ...TopSourcesPartial,
+  globals: { ...TopSourcesPartial.globals, ...dark },
+};

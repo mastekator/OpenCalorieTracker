@@ -234,13 +234,18 @@ describe('meals', () => {
     ).json()) as { meals: Meal[] };
     expect(sync.meals[0]!.items[0]!.micros).toEqual(micros);
 
-    const half = { fiberG: 1.25, sodiumMg: 150 };
+    // `known` is kept as sent (ADR-0063 §1); an entry without its value is dropped, not refused.
+    const half = { fiberG: 1.25, sodiumMg: 150, known: { fiberG: 0.6 } };
     const edited = (await (
       await t.call(t.cookie, 'PATCH', `/meals/${meal.id}`, {
         items: [
-          { ...base.items[1]!, grams: 100, micros: half },
-          // An empty snapshot is stored as unknown.
-          { ...base.items[0]!, micros: {} },
+          {
+            ...base.items[1]!,
+            grams: 100,
+            micros: { ...half, known: { fiberG: 0.6, ironMg: 0.5 } },
+          },
+          // An empty snapshot is stored as unknown, so is one with only orphan shares.
+          { ...base.items[0]!, micros: { known: { fiberG: 0.5 } } },
         ],
       })
     ).json()) as Meal;

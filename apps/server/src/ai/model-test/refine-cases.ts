@@ -46,6 +46,8 @@ export const refineCaseSchema = z
       absent: z.array(pattern).optional(),
       kept: z.array(z.string()).optional(),
       question: pattern.optional(),
+      /** No «What is it?» question: the user already named the dish (ADR-0062 §5). */
+      noWhat: z.literal(true).optional(),
     }),
   })
   .refine((c) => c.mode === 'again' || c.text.trim().length > 0, {
@@ -111,6 +113,7 @@ export function checkCase(c: RefineCase, got: Refined): string | null {
     )
   )
     return 'question';
+  if (expect.noWhat && got.questions.some((q) => q.what)) return 'what';
   return null;
 }
 
@@ -129,6 +132,7 @@ export function expectedCaseText({ expect: e }: RefineCase) {
     ...(e.absent ?? []).map((a) => `-${a}`),
     ...(e.kept ?? []).map((id) => `kept ${id}`),
     ...(e.question ? [`?${e.question}`] : []),
+    ...(e.noWhat ? ['no «What is it?»'] : []),
   ].join('; ');
 }
 

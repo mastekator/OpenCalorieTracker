@@ -2222,6 +2222,8 @@ export const en = {
         empty: 'Expected empty',
         nothing: 'Nothing found',
         no_question: 'Expected a question',
+        what: 'Unexpected “What is it?”',
+        no_what: 'Expected “What is it?” with another option',
         grams: '{dish}: {grams}\u00a0g, out of range',
         barcode: '{dish}: barcode not read',
         may_contain: '{dish}: “May contain” lacks {items}',

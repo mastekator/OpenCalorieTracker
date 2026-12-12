@@ -1,5 +1,5 @@
 {
-  "set": 6,
+  "set": 7,
   "photos": [
     {
       "file": "banana.jpg",
@@ -7,6 +7,7 @@
       "ref": 105,
       "simple": true,
       "food": "usda:173944",
+      "what": false,
       "dishes": [{ "words": ["banana"], "count": 1 }]
     },
     {
@@ -15,6 +16,7 @@
       "ref": 215,
       "simple": true,
       "food": "usda:173424",
+      "what": false,
       "dishes": [{ "words": ["egg"], "count": 3 }]
     },
     {
@@ -171,6 +173,13 @@
         { "words": ["toast", "bread", "peanut"], "mayContain": ["арахис"] }
       ]
     },
+    {
+      "file": "coffee-milk.jpg",
+      "level": "notExact",
+      "ref": 150,
+      "what": true,
+      "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
+    },
     { "file": "chair.jpg", "empty": true }
   ],
   "awaiting": [
@@ -241,12 +250,6 @@
       "level": "notExact",
       "ref": 220,
       "dishes": [{ "words": ["cutlet", "patty", "burger"], "mayContain": [] }]
-    },
-    {
-      "file": "coffee-milk.jpg",
-      "level": "notExact",
-      "ref": 70,
-      "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
     },
     {
       "file": "coffee-milk-vegan.jpg",

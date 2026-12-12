@@ -42,6 +42,7 @@ import {
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipe, recipeNames } from '../recipes/read.js';
+import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
@@ -277,6 +278,7 @@ export function aiRoutes({
               codes,
               recipeNames(db, user.id),
               readProfile(db, user.id).diet,
+              ownDrinks(db, user.id),
             );
             const by = answeredBy();
             rememberPhotoAi(user.id, photoId, by);
@@ -402,6 +404,7 @@ export function aiRoutes({
             text,
             locale: user.locale,
             recipes: recipeNames(db, user.id),
+            drinks: ownDrinks(db, user.id),
             diet: readProfile(db, user.id).diet,
           });
           // Thrown inside the call so an empty answer is never cached (ADR-0020 §5).

@@ -362,10 +362,17 @@ export function ManualDishSheet({
       ...(prod && merged && { amount, pack, product: merged }),
       ...(foodId && (!merged || food) && { foodId }),
       ...((micros || fiberG !== null) && {
-        micros: {
-          ...micros,
-          ...(fiberG !== null && { fiberG: round1(fiberG) }),
-        },
+        // Typed fiber is exact: share 1, which scaleMicros drops from `known`.
+        micros: scaleMicros(
+          {
+            ...micros,
+            ...(fiberG !== null && {
+              fiberG: round1(fiberG),
+              known: { ...micros?.known, fiberG: 1 },
+            }),
+          },
+          (v) => v,
+        ),
       }),
       kcal: round1(totals.kcal),
       proteinG: round1(totals.proteinG),

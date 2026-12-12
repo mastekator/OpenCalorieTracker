@@ -6,6 +6,7 @@ import {
   recipeUpdateSchema,
   type RecipeInput,
 } from '@oct/shared';
+import { storedMicros } from '../meals/read.js';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
@@ -100,9 +101,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
           : ((liveItem.get(i.fridgeItemId, userId) as number | undefined) ??
               null),
         // An empty object is stored as unknown, like a dish's.
-        i.micros && Object.keys(i.micros).length
-          ? JSON.stringify(i.micros)
-          : null,
+        storedMicros(i.micros),
       );
       remember(userId, i, now);
     });

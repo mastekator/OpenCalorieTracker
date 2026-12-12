@@ -54,3 +54,15 @@ export const PhotoNoFiber: Story = {
 const none = { source: 'manual', micros: undefined };
 export const NoData: Story = { args: none };
 export const NoDataDark: Story = { args: none, globals: dark };
+
+/** A recipe with a gap in its data: «≥» on the values it has (ADR-0063 §1). */
+const partial = {
+  source: 'recipe',
+  micros: {
+    fiberG: 5.2,
+    potassiumMg: 1240,
+    known: { fiberG: 0.8, potassiumMg: 0.8 },
+  },
+};
+export const RecipePartial: Story = { args: partial };
+export const RecipePartialDark: Story = { args: partial, globals: dark };

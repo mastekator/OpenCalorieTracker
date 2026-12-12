@@ -6,6 +6,7 @@ import {
   microOverGrams,
   microReference,
   microsSchema,
+  scaleMicros,
   topContributors,
   type Micros,
 } from './micros.js';
@@ -45,7 +46,49 @@ describe('microsSchema', () => {
   });
 });
 
+describe('known (ADR-0063 §1)', () => {
+  it('the schema takes shares 0..1 of known keys and ignores an orphan one', () => {
+    const ok = (m: unknown) => microsSchema.safeParse(m).success;
+    expect(ok({ fiberG: 2, known: { fiberG: 0.5 } })).toBe(true);
+    expect(ok({ fiberG: 2, known: { fiberG: 0 } })).toBe(true);
+    expect(ok({ fiberG: 2, known: { ironMg: 0.5 } })).toBe(true);
+    expect(ok({ fiberG: 2, known: { fiberG: 1.1 } })).toBe(false);
+    expect(ok({ fiberG: 2, known: { zincMg: 0.5 } })).toBe(false);
+  });
+
+  it('scaleMicros keeps shares as they are, only for kept keys', () => {
+    const m: Micros = {
+      fiberG: 2,
+      ironMg: 1,
+      known: { fiberG: 0.5, ironMg: 1, vitDMcg: 0.3 },
+    };
+    expect(scaleMicros(m, (v) => v * 3)).toEqual({
+      fiberG: 6,
+      ironMg: 3,
+      known: { fiberG: 0.5 },
+    });
+    expect(scaleMicros(m, (v, k) => (k === 'fiberG' ? undefined : v))).toEqual({
+      ironMg: 1,
+    });
+    expect(scaleMicros({ known: { fiberG: 0.5 } }, (v) => v)).toBeUndefined();
+  });
+});
+
 describe('dayMicros', () => {
+  it('a partly known dish covers its known share of kcal', () => {
+    const d = dayMicros([
+      { kcal: 600, micros: { fiberG: 4, known: { fiberG: 0.5 } } },
+      { kcal: 400, micros: { fiberG: 2 } },
+    ]);
+    expect(d.totals.fiberG).toBe(6);
+    expect(d.coverage.fiberG).toBeCloseTo(0.7);
+    // Below 50 %: the sum stays, the % goes.
+    expect(
+      dayMicros([{ kcal: 500, micros: { fiberG: 4, known: { fiberG: 0.4 } } }])
+        .coverage.fiberG,
+    ).toBeCloseTo(0.4);
+  });
+
   it('no dish has data: no totals, coverage 0', () => {
     const d = dayMicros([{ kcal: 500 }, { kcal: 300, micros: null }]);
     expect(d.totals).toEqual({});
@@ -107,6 +150,16 @@ describe('topContributors', () => {
     expect(r.top[0]!.share).toBe(0.5);
     expect(r.top[1]!.value).toBe(2);
     expect(r.missing).toBe(2);
+  });
+
+  it('a partly known dish is a source, not missing', () => {
+    const r = topContributors(
+      [{ kcal: 100, micros: { fiberG: 2, known: { fiberG: 0.5 } } }],
+      'fiberG',
+      3,
+    );
+    expect(r.top[0]!.value).toBe(2);
+    expect(r.missing).toBe(0);
   });
 
   it('nothing known', () => {
