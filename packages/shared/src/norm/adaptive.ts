@@ -58,6 +58,22 @@ const windowOf = (today: string) => ({
   to: addDays(today, -1),
 });
 
+/** The weight requirements of the window (ADR-0057 §2); `weighDates` sorted ascending. */
+const weightShortfall = (weighDates: readonly string[], today: string) => {
+  const { from, to } = windowOf(today);
+  const inWindow = weighDates.filter((d) => d >= from && d <= to);
+  const spread = inWindow.length
+    ? daysBetween(inWindow[0]!, inWindow.at(-1)!)
+    : 0;
+  return {
+    enough: inWindow.length >= MIN_WEIGHINGS && spread >= MIN_SPREAD_DAYS,
+    weighings: inWindow.length,
+    weighingsNeeded: Math.max(0, MIN_WEIGHINGS - inWindow.length),
+    /** The weighings in the window are less than 10 days apart. */
+    tooClose: inWindow.length > 0 && spread < MIN_SPREAD_DAYS,
+  };
+};
+
 /** Data requirements on dates only; `weighDates` sorted ascending. */
 const shortfall = (
   mealDates: ReadonlySet<string>,
@@ -69,22 +85,88 @@ const shortfall = (
   for (let d = from; d <= to; d = addDays(d, 1))
     if (mealDates.has(d)) mealDays++;
   const upTo = weighDates.filter((d) => d <= to);
-  const inWindow = upTo.filter((d) => d >= from);
-  const enough =
-    mealDays >= MIN_MEAL_DAYS &&
-    inWindow.length >= MIN_WEIGHINGS &&
-    upTo.length > 0 &&
-    daysBetween(upTo[0]!, today) >= MIN_HISTORY_DAYS &&
-    daysBetween(inWindow[0]!, inWindow.at(-1)!) >= MIN_SPREAD_DAYS;
+  const weight = weightShortfall(upTo, today);
   return {
-    enough,
+    ...weight,
+    enough:
+      mealDays >= MIN_MEAL_DAYS &&
+      weight.enough &&
+      daysBetween(upTo[0]!, today) >= MIN_HISTORY_DAYS,
     mealDays,
-    weighings: inWindow.length,
-    tooClose:
-      inWindow.length > 0 &&
-      daysBetween(inWindow[0]!, inWindow.at(-1)!) < MIN_SPREAD_DAYS,
     mealDaysNeeded: Math.max(0, MIN_MEAL_DAYS - mealDays),
-    weighingsNeeded: Math.max(0, MIN_WEIGHINGS - inWindow.length),
+  };
+};
+
+/** The weighings up to yesterday, sorted by date: what the window and the expenditure use. */
+const pointsOf = (weighings: readonly Weighing[], today: string) =>
+  [...weighings]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .filter((p) => p.date < today);
+
+export type WeightWindow =
+  | {
+      status: 'ok';
+      /** Trend change per day over the window. */
+      kgPerDay: number;
+      /** Trend change over 21 days at the window's rate, negative when losing. */
+      trendChangeKg: number;
+      /** The trend at the last weighing. */
+      trendKg: number;
+    }
+  | {
+      status: 'insufficient';
+      /** Weighings in the window. */
+      weighings: number;
+      weighingsNeeded: number;
+      /** The weighings in the window are less than 10 days apart. */
+      tooClose: boolean;
+      /** Lower bound: the earliest day it can be ready if there is a weighing every day from today. */
+      readyOn: string;
+    };
+
+/**
+ * The weight trend over the 21 days before `today` (ADR-0057 §2): at least 4 weighings at
+ * least 10 days apart, then the trend change between the last weighing on or before the
+ * window's start (else the first) and the last one. Shared by the expenditure and the pace.
+ */
+export const weightWindow = (
+  weighings: readonly Weighing[],
+  today: string,
+): WeightWindow => {
+  const points = pointsOf(weighings, today);
+  const dates = points.map((p) => p.date);
+  const now = weightShortfall(dates, today);
+  if (!now.enough) {
+    let readyOn = today;
+    for (let k = 1; k <= WINDOW; k++) {
+      const added = addDays(today, k - 1);
+      if (dates.at(-1) !== added) dates.push(added);
+      readyOn = addDays(today, k);
+      if (weightShortfall(dates, readyOn).enough) break;
+    }
+    const { weighings: n, weighingsNeeded, tooClose } = now;
+    return {
+      status: 'insufficient',
+      weighings: n,
+      weighingsNeeded,
+      tooClose,
+      readyOn,
+    };
+  }
+  const { from } = windowOf(today);
+  const trend = weightTrend(points)!;
+  const start = Math.max(
+    points.findLastIndex((p) => p.date <= from),
+    0,
+  );
+  const kgPerDay =
+    (trend.at(-1)! - trend[start]!) /
+    daysBetween(points[start]!.date, points.at(-1)!.date);
+  return {
+    status: 'ok',
+    kgPerDay,
+    trendChangeKg: kgPerDay * WINDOW,
+    trendKg: trend.at(-1)!,
   };
 };
 
@@ -99,9 +181,7 @@ export const actualExpenditure = (
   today: string,
 ): Expenditure => {
   const { from, to } = windowOf(today);
-  const points = [...weighings]
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .filter((p) => p.date <= to);
+  const points = pointsOf(weighings, today);
   const mealDates = new Set(days.filter((d) => d.meals > 0).map((d) => d.date));
   const weighDates = points.map((p) => p.date);
   const now = shortfall(mealDates, weighDates, today);
@@ -129,17 +209,9 @@ export const actualExpenditure = (
   }
   const window = days.filter((d) => d.date >= from && d.date <= to);
   const avgKcal = summarize(window, null, today).average!.kcal;
-  // Trend per day between the last weighing on or before `from` (else the first) and the last one.
-  const trend = weightTrend(points)!;
-  const start = Math.max(
-    points.findLastIndex((p) => p.date <= from),
-    0,
-  );
-  const perDay =
-    (trend.at(-1)! - trend[start]!) /
-    daysBetween(points[start]!.date, points.at(-1)!.date);
-  const trendChangeKg = perDay * WINDOW;
-  const kcal = round10(avgKcal - perDay * KCAL_PER_KG);
+  const w = weightWindow(weighings, today);
+  if (w.status !== 'ok') throw new Error('unreachable: the weight is enough');
+  const kcal = round10(avgKcal - w.kgPerDay * KCAL_PER_KG);
   if (kcal < PLAUSIBLE.min || kcal > PLAUSIBLE.max)
     return { status: 'implausible', kcal };
   return {
@@ -147,8 +219,8 @@ export const actualExpenditure = (
     kcal,
     avgKcal,
     mealDays: now.mealDays,
-    trendChangeKg,
-    trendKg: trend.at(-1)!,
+    trendChangeKg: w.trendChangeKg,
+    trendKg: w.trendKg,
     from,
     to,
   };
@@ -210,7 +282,7 @@ export const suggestNorm = (
 };
 
 /** Smaller differences from the current norm are not offered (ADR-0045 §3). */
-const MIN_OFFER_DIFF = 100;
+export const MIN_OFFER_DIFF = 100;
 /** Days between offers: after «Apply» and after «Not now». */
 export const OFFER_PAUSE_DAYS = 7;
 
