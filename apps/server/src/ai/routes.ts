@@ -49,7 +49,7 @@ import { lighterRecipe } from './lighter.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
 import { userAi } from './consents.js';
-import { withBase } from './base.js';
+import { aiMicros, withBase } from './base.js';
 import { applyEdible } from './edible.js';
 import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
 import type { AiCall } from './common.js';
@@ -174,10 +174,29 @@ export function aiRoutes({
       }
     });
     // The user's shares go on after the cache, like in meal recognition (ADR-0039 §4).
+    const items = applyIngredientEdible(rows, (keys) =>
+      readEdiblePrefs(db, user.id, keys),
+    );
+    const index = foodIndex();
     return {
-      items: applyIngredientEdible(rows, (keys) =>
-        readEdiblePrefs(db, user.id, keys),
-      ),
+      // Micronutrients for the edible grams; a product found by its code keeps its own data.
+      items: items.map((item, i) => {
+        const { row } = rows[i]!;
+        const micros =
+          item.source === 'ai'
+            ? aiMicros(
+                {
+                  food: row.food,
+                  fiber100: row.fiber100,
+                  kcal100: item.per100.kcal,
+                  grams: item.grams,
+                  unit: item.unit,
+                },
+                index,
+              )
+            : undefined;
+        return micros ? { ...item, micros } : item;
+      }),
     };
   };
 

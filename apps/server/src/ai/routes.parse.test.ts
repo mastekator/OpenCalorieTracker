@@ -104,3 +104,63 @@ it('is 409 ai_not_configured without AI', async () => {
   expect(res.status).toBe(409);
   expect(await res.json()).toEqual({ error: { code: 'ai_not_configured' } });
 });
+
+// The recipe from OCT-996: 5 servings, fiber mostly from cabbage (ADR-0063 §2).
+const slaw = {
+  name: 'Chicken slaw',
+  servings: 5,
+  cookedG: null,
+  ingredients: (
+    [
+      ['Cabbage', 340, [25, 1.3, 0.1, 5.8], 2.5, 'cabbage, raw'],
+      ['Cucumber', 180, [15, 0.7, 0.1, 3.6], 0.5, 'cucumber, raw'],
+      ['Chicken breast', 400, [120, 22.5, 2.6, 0], 0, 'chicken breast, raw'],
+      ['Greek yogurt', 110, [97, 9, 5, 3.6], 0, null],
+      ['Mustard', 20, [66, 4, 3.3, 5.8], 4, null],
+      ['Mayonnaise', 30, [680, 1, 75, 0.6], 0, null],
+      ['Garlic powder', 3, [331, 16.6, 0.7, 72.7], 9, null],
+      ['Salt', 3, [0, 0, 0, 0], 0, 'salt, raw'],
+    ] as const
+  ).map(([name, grams, [kcal, proteinG, fatG, carbsG], fiber100, food]) => ({
+    name,
+    grams,
+    per100: { kcal, proteinG, fatG, carbsG },
+    fiber100,
+    food,
+  })),
+  steps: [],
+};
+
+it('adds micronutrients by the food database and the model fiber; kcal and macros as without them (ADR-0063 §2)', async () => {
+  const bare = {
+    ...slaw,
+    ingredients: slaw.ingredients.map(({ name, grams, per100 }) => ({
+      name,
+      grams,
+      per100,
+    })),
+  };
+  const t = await setup(mockModel(slaw, bare));
+  const withMicros = (await (
+    await t.ask({ text: 'slaw' })
+  ).json()) as RecipeParseResponse;
+  const without = (await (
+    await t.ask({ text: 'slaw, again' })
+  ).json()) as RecipeParseResponse;
+  const rows = withMicros.draft.ingredients;
+  expect(rows.map((r) => ({ ...r, micros: undefined }))).toEqual(
+    without.draft.ingredients,
+  );
+  expect(without.draft.ingredients.some((r) => r.micros)).toBe(false);
+
+  const [cabbage, , chicken, yogurt, , , , salt] = rows;
+  expect(cabbage!.micros!.vitCMg).toBeCloseTo(125.8);
+  expect(chicken!.micros).toMatchObject({ fiberG: 0 });
+  expect(chicken!.micros!.sodiumMg).toBeCloseTo(264);
+  expect(yogurt!.micros).toEqual({ fiberG: 0 });
+  expect(salt!.micros!.fiberG).toBe(0);
+  expect(salt!.micros!.sodiumMg).toBeCloseTo(1162.74);
+  const fiber = rows.reduce((s, r) => s + (r.micros?.fiberG ?? 0), 0) / 5;
+  expect(fiber).toBeGreaterThan(1.8);
+  expect(fiber).toBeLessThan(2.4);
+});

@@ -51,6 +51,18 @@ exports[`model response schemas (OCT-437) > ingredients: no optional fields or l
               "null",
             ],
           },
+          "fiber100": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
           "kcal100": {
             "type": [
               "number",
@@ -147,6 +159,8 @@ exports[`model response schemas (OCT-437) > ingredients: no optional fields or l
           "printedBarcode",
           "edibleRef",
           "ediblePct",
+          "fiber100",
+          "food",
         ],
         "type": "object",
       },
@@ -567,6 +581,18 @@ exports[`model response schemas (OCT-437) > parse: no optional fields or length 
       "items": {
         "additionalProperties": false,
         "properties": {
+          "fiber100": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
           "grams": {
             "type": [
               "number",
@@ -605,6 +631,8 @@ exports[`model response schemas (OCT-437) > parse: no optional fields or length 
           "name",
           "grams",
           "per100",
+          "fiber100",
+          "food",
         ],
         "type": "object",
       },

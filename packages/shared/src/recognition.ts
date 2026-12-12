@@ -141,9 +141,16 @@ export const orNull = <T extends z.ZodType>(schema: T) =>
 export const lengthIn = (min: number, max: number) => (v: { length: number }) =>
   v.length >= min && v.length <= max;
 
-const looseNumber = z.preprocess(
+/** A finite number, anything else (a missing field too) null: one odd value must not fail the answer. */
+export const looseNumber = z.preprocess(
   (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null),
   z.number().nullable(),
+);
+
+/** ADR-0056 §1 `food`: garbage becomes null, i.e. no match with the food database. */
+export const looseFood = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() ? v.trim() : null),
+  z.string().nullable(),
 );
 
 const modelDish = {
@@ -182,11 +189,7 @@ const modelDish = {
   ediblePct: looseNumber,
   /** ADR-0053 §3: garbage becomes null, the server bounds it. */
   fiberG: looseNumber,
-  /** ADR-0056 §1: garbage becomes null, i.e. no match with the food database. */
-  food: z.preprocess(
-    (v) => (typeof v === 'string' && v.trim() ? v.trim() : null),
-    z.string().nullable(),
-  ),
+  food: looseFood,
 };
 
 const modelQuestionSchema = z.object({

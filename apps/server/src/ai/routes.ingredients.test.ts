@@ -225,3 +225,38 @@ it('takes nutrients from the product by barcode; one lookup per code; a failed l
   });
   expect(off).toHaveBeenCalledTimes(1);
 });
+
+it('adds micronutrients to products the model read, for their grams (ADR-0063 §2)', async () => {
+  const t = await setup(
+    mockModel({
+      items: [
+        {
+          ...row,
+          name: 'Cabbage',
+          kcal100: 25,
+          fiber100: 3,
+          food: 'cabbage, raw',
+        },
+        { ...row, name: 'Mayonnaise', kcal100: 680, fiber100: 0, food: null },
+        { ...row, name: 'Salt', kcal100: 12, fiber100: 0, food: 'salt, raw' },
+        { ...row, name: 'Carrot' },
+      ],
+    }),
+  );
+  const id = await t.upload();
+  const { items } = (await (await t.ingredients(id)).json()) as {
+    items: { grams: number; kcal: number; micros?: Record<string, number> }[];
+  };
+  expect(items.map((i) => [i.grams, i.kcal])).toEqual([
+    [500, 125],
+    [500, 3400],
+    [500, 60],
+    [500, 205],
+  ]);
+  expect(items[0]!.micros!.fiberG).toBeCloseTo(12.5);
+  expect(items[0]!.micros!.vitCMg).toBeCloseTo(185);
+  expect(items[1]!.micros).toEqual({ fiberG: 0 });
+  // 12 kcal per 100 g is not salt's 0: the database is not taken.
+  expect(items[2]!.micros).toEqual({ fiberG: 0 });
+  expect(items[3]).not.toHaveProperty('micros');
+});
