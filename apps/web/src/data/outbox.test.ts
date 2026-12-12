@@ -509,6 +509,18 @@ describe('flush', () => {
     expect(await mealStatus(db, A)).toBe('synced');
   });
 
+  it('weekly check-in answers saved offline reach the server', async () => {
+    await db.put('kv', { theme: 'light' } as never, 'settings');
+    const body = { checkinSeenWeek: '2026-12-14', goalKeptAtKg: 72.5 };
+    await patchSettings(db, body);
+    await settle();
+    expect(await db.get('kv', 'settings')).toMatchObject(body);
+    serve({ 'PATCH /api/account/settings': () => Response.json({}) });
+    await flush(db);
+    expect(calls[0]?.[1]).toMatchObject(body);
+    expect(await ops()).toEqual([]);
+  });
+
   it('a meal saved offline goes later with its own loggedAt and an AI dish marks the copy (ADR-0032 §2)', async () => {
     const loggedAt = '2026-11-14T12:05:00.000Z';
     const ai = { ...item('Rice', 200), source: 'ai' as const, aiGrams: 150 };

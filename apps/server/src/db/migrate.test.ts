@@ -12,11 +12,17 @@ const tables = (db: ReturnType<typeof openDb>) =>
     .pluck()
     .all();
 
+/** Undoes 0065 so a test can replay an older migration. */
+const dropCheckin = (db: ReturnType<typeof openDb>) =>
+  db.exec(
+    'ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
+  );
+
 describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(64);
+    expect(db.pragma('user_version', { simple: true })).toBe(65);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -112,7 +118,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(64);
+    expect(db.pragma('user_version', { simple: true })).toBe(65);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -124,6 +130,7 @@ describe('migrate', () => {
     db.exec(
       'ALTER TABLE ai_test_runs DROP COLUMN kind; ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX ready_dishes_recipe_id; DROP INDEX cooks_recipe_id',
     );
+    dropCheckin(db);
     db.pragma('user_version = 57');
     migrate(db);
     expect(
@@ -375,7 +382,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(64);
+    expect(db.pragma('user_version', { simple: true })).toBe(65);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -557,6 +564,7 @@ describe('migrate', () => {
     db.exec(
       'ALTER TABLE ai_test_runs DROP COLUMN kind; ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight',
     );
+    dropCheckin(db);
     db.pragma('user_version = 61');
     db.prepare(
       "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0)",
@@ -571,6 +579,7 @@ describe('migrate', () => {
     const db = openDb(':memory:');
     migrate(db);
     db.exec('ALTER TABLE ai_test_runs DROP COLUMN kind');
+    dropCheckin(db);
     db.pragma('user_version = 63');
     db.prepare(
       `INSERT INTO ai_test_runs (provider, model, status, app_version, prompt_version, started_at, photos)
