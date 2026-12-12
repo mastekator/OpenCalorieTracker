@@ -1238,7 +1238,8 @@ export const en = {
       one: 'Trend {from} → {to} {unit} · {count} weigh-in',
       other: 'Trend {from} → {to} {unit} · {count} weigh-ins',
     },
-    weight_none: 'No weigh-ins',
+    // A word joiner keeps «weigh-ins» whole on a narrow screen (OCT-1032).
+    weight_none: 'No weigh\u2060-\u2060ins',
     weight_log: 'Log weight',
     pace: 'Pace to goal',
     per_week: '{v} a week',

@@ -51,7 +51,9 @@ describe('CheckinCard (OCT-895 §1)', () => {
       </I18nProvider>,
     );
     const card = screen.getByRole('region', { name: 'Weekly check-in' });
-    expect(card.textContent).toMatch(/Weekly check-in · Nov\s16\s*–\s*22/);
+    expect(card.textContent).toMatch(
+      /Weekly check-in · Nov\s16[\s\u2060]*–[\s\u2060]*22/,
+    );
     expect(card.textContent).toContain(line);
     fireEvent.click(
       screen.getByRole('button', { name: 'Dismiss weekly check-in' }),
