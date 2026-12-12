@@ -143,9 +143,9 @@ describe('NormOffer (ADR-0045 §3)', () => {
     expect(puts[1]!.manual).toBeNull();
   });
 
-  it('«Not now» hides it until the next check-in Monday', async () => {
+  it('«Keep as is» hides it until the next check-in Monday', async () => {
     await show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep as is' }));
     await waitFor(() => expect(offer()).toBeNull());
     const db = await openUserDb(USER.id);
     expect(await db.get('kv', 'settings')).toMatchObject({

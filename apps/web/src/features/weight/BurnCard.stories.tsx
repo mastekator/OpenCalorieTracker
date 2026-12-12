@@ -116,3 +116,15 @@ export const HowItWorksPoundsRussian: Story = {
   play: openHow,
   globals: { locale: 'ru' },
 };
+/** With the link to the weekly check-in (OCT-895) and «Keep as is» in the offer. */
+export const WithCheckinLink: Story = {
+  args: { ...WithOffer.args, checkinHref: '/weight/checkin' },
+};
+export const WithCheckinLinkDark: Story = {
+  ...WithCheckinLink,
+  globals: dark,
+};
+export const WithCheckinLinkRussian: Story = {
+  ...WithCheckinLink,
+  globals: { locale: 'ru' },
+};
