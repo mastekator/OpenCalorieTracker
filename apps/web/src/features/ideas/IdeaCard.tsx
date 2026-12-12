@@ -12,7 +12,10 @@ export const MACROS = [
   ['c', 'carbsG'],
 ] as const;
 
-/** «Left after 160 kcal · P 15 · F +4 · C 16 g»: an overshoot reads as «+N», as text, not only colour (AC-C.3). */
+/**
+ * «Left after 160 kcal · P 15 · F +4 · C 16 g»: an overshoot reads as «+N», as text, not only colour
+ * (AC-C.3). Protein over the rest is no fault: «+N» in the plain colour (ADR-0054 §2a).
+ */
 export function LeftAfter({
   left,
   kcalOnly,
@@ -21,9 +24,11 @@ export function LeftAfter({
   kcalOnly: boolean;
 }) {
   const { t, num } = useT();
-  const leftOf = (n: number): ReactNode =>
+  const leftOf = (n: number, warn = true): ReactNode =>
     Math.round(n) < 0 ? (
-      <span className="ideas__over">+{num(Math.round(-n))}</span>
+      <span className={warn ? 'ideas__over' : undefined}>
+        +{num(Math.round(-n))}
+      </span>
     ) : (
       num(Math.round(n))
     );
@@ -37,7 +42,7 @@ export function LeftAfter({
           <span key={k}>
             {' · '}
             {t(`ideas.${k}`, { n: '' })}
-            {leftOf(left[key] ?? 0)}
+            {leftOf(left[key] ?? 0, key !== 'proteinG')}
           </span>
         ))}
       {!kcalOnly && `\u00a0${t('ideas.g')}`}

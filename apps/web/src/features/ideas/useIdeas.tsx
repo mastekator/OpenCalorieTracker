@@ -11,6 +11,7 @@ import {
   useAiStatus,
   useFrequentDishes,
   useFridge,
+  useProfile,
   useRecipes,
 } from '../../data/DataContext';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -71,6 +72,7 @@ export function useIdeas(
   const [form, setForm] = useState(() => kept ?? fresh(from));
   const dishes = useFrequentDishes();
   const recipes = useRecipes();
+  const goal = useProfile()?.profile.goal;
   // ADR-0055 §5: no chip while nothing was ever put in the fridge; N counts what is left at home.
   const stored = useFridge();
   const fridgeRows = useMemo(
@@ -153,7 +155,7 @@ export function useIdeas(
         fridge={fridge}
         own={
           !kitchen && open && dishes && recipes && remaining
-            ? ownIdeas(dishes, recipes, remaining)
+            ? ownIdeas(dishes, recipes, remaining, goal)
             : []
         }
         canCook={

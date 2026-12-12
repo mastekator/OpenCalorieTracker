@@ -114,6 +114,119 @@ describe('rankIdeas', () => {
   });
 });
 
+describe('rankIdeas penalty (ADR-0054 §2a)', () => {
+  /** One serving with these totals: 400 g of a food with a quarter of them per 100 g. */
+  const dish = (
+    name: string,
+    kcal: number,
+    proteinG: number,
+    fatG: number,
+    carbsG: number,
+  ): MealIdeaModel => ({
+    name,
+    steps: ['Cook'],
+    ingredients: [
+      {
+        name,
+        grams: 400,
+        per100: {
+          kcal: kcal / 4,
+          proteinG: proteinG / 4,
+          fatG: fatG / 4,
+          carbsG: carbsG / 4,
+        },
+        fridge: null,
+      },
+    ],
+    servings: null,
+  });
+  const pudding = dish('pudding', 271, 4, 6, 50);
+  const porridge = dish('porridge', 284, 3, 4, 70);
+  const chicken = dish('chicken', 400, 30, 15, 30);
+
+  it('protein almost reached: a protein meal beats starch and sweets, no «Most protein» on pudding', () => {
+    const r = rankIdeas([pudding, porridge, chicken], {
+      kcal: 475,
+      proteinG: 5,
+      fatG: 18,
+      carbsG: 90,
+    });
+    expect(names(r)).toEqual(['chicken', 'pudding', 'porridge']);
+    expect(r.find((x) => x.name === 'pudding')!.topProtein).toBe(false);
+    expect(r[0]!.topProtein).toBe(true);
+  });
+
+  it('no «Most protein» when no idea has ≥ 20 g and ≥ 25 % kcal of protein', () => {
+    const r = rankIdeas(
+      [dish('a', 400, 19, 10, 50), dish('b', 600, 30, 30, 50)],
+      { kcal: 700, proteinG: 40 },
+    );
+    expect(r.map((x) => x.topProtein)).toEqual([false, false]);
+  });
+
+  it('little protein eaten: more protein ranks higher, protein over the rest costs nothing', () => {
+    const r = rankIdeas(
+      [dish('lean', 500, 10, 10, 80), dish('rich', 500, 60, 10, 30)],
+      { kcal: 600, proteinG: 40, fatG: 30, carbsG: 80 },
+    );
+    expect(names(r)).toEqual(['rich', 'lean']);
+    expect(r[0]!.left?.proteinG).toBe(-20);
+  });
+
+  it('fat used up: the fattier idea goes down, the penalty stays finite', () => {
+    const r = rankIdeas(
+      [dish('fatty', 400, 30, 25, 20), dish('lean', 400, 30, 5, 50)],
+      { kcal: 500, proteinG: 30, fatG: 0, carbsG: 60 },
+    );
+    expect(names(r)).toEqual(['lean', 'fatty']);
+  });
+
+  it('carbs and fat below the rest cost nothing: the closer kcal wins a tie', () => {
+    const r = rankIdeas(
+      [dish('small', 300, 30, 5, 10), dish('big', 450, 30, 5, 10)],
+      { kcal: 500, proteinG: 20, fatG: 40, carbsG: 120 },
+    );
+    expect(names(r)).toEqual(['big', 'small']);
+  });
+
+  it('goal gain fills the kcal, maintain does not mind them short', () => {
+    const ideas = [
+      dish('light', 300, 40, 5, 20),
+      dish('full', 650, 40, 25, 60),
+    ];
+    const rest = { kcal: 700, proteinG: 30, fatG: 30, carbsG: 80 };
+    expect(names(rankIdeas(ideas, rest, undefined, 'gain'))).toEqual([
+      'full',
+      'light',
+    ]);
+    // Without gain the lighter one is not punished for the kcal it leaves.
+    const light = dish('light', 300, 40, 5, 20);
+    const sweet = dish('sweet', 650, 10, 25, 60);
+    expect(
+      names(rankIdeas([sweet, light], rest, undefined, 'maintain')),
+    ).toEqual(['light', 'sweet']);
+  });
+
+  it('kcal-only norm: the idea closest to the kcal left first', () => {
+    const r = rankIdeas(
+      [dish('far', 200, 40, 0, 0), dish('near', 480, 0, 0, 100)],
+      { kcal: 500 },
+    );
+    expect(names(r)).toEqual(['near', 'far']);
+  });
+
+  it('zero and over-eaten rests give a finite order', () => {
+    const r = rankIdeas([dish('a', 100, 10, 5, 5), dish('b', 110, 0, 0, 25)], {
+      kcal: 100,
+      proteinG: -10,
+      fatG: 0,
+      carbsG: 0,
+    });
+    expect(names(r)).toEqual(['a', 'b']);
+    expect(r.every((x) => Number.isFinite(x.left!.kcal))).toBe(true);
+  });
+});
+
 describe('rankOwn', () => {
   it('ranks saved totals the same way', () => {
     const own = (name: string, kcal: number) => ({
@@ -125,6 +238,19 @@ describe('rankOwn', () => {
         rankOwn([own('a', 100), own('b', 390), own('c', 700)], { kcal: 400 }),
       ),
     ).toEqual(['b', 'a']);
+  });
+
+  it('fills the kcal for goal gain: short counts, a little over is fine', () => {
+    const own = (name: string, kcal: number) => ({
+      name,
+      totals: { kcal, proteinG: 0, fatG: 0, carbsG: 0 },
+    });
+    const items = [own('over', 520), own('short', 440)];
+    expect(names(rankOwn(items, { kcal: 500 }))).toEqual(['short', 'over']);
+    expect(names(rankOwn(items, { kcal: 500 }, 'gain'))).toEqual([
+      'over',
+      'short',
+    ]);
   });
 });
 
