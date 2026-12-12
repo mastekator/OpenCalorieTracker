@@ -127,3 +127,39 @@ export const DrinkWithLeftoversDark: Story = { ...drinkLeft, globals: dark };
 export const DrinkOffline: Story = {
   args: { ...drink.args, online: false },
 };
+
+const phone320 = { viewport: { value: 'phone320' } };
+/** ADR-0063 §3: «Estimate fiber and vitamins» under the card, 320 px. */
+export const EstimateMicros: Story = {
+  args: { onMicros: fn(async () => {}) },
+  globals: phone320,
+};
+export const EstimateMicrosRussian: Story = {
+  ...EstimateMicros,
+  globals: { ...phone320, locale: 'ru' },
+};
+export const EstimateMicrosDark: Story = {
+  ...EstimateMicros,
+  globals: { ...phone320, ...dark },
+};
+/** Waiting for the AI: the button spins and takes no taps. */
+export const EstimateMicrosBusy: Story = {
+  args: { onMicros: fn(() => new Promise<void>(() => {})) },
+  globals: phone320,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    (
+      await canvas.findByRole('button', {
+        name: /Estimate fiber and vitamins|Оценить клетчатку и витамины/,
+      })
+    ).click();
+    await waitFor(() =>
+      canvas.getByRole('button', { name: /Estimating|Оцениваем/ }),
+    );
+  },
+};
+/** Offline: the AI can't be asked, the button is disabled. */
+export const EstimateMicrosOffline: Story = {
+  args: { onMicros: fn(async () => {}), online: false },
+  globals: phone320,
+};
