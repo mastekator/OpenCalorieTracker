@@ -89,6 +89,15 @@
   background: var(--color-surface-2);
 }
 
+/* «Estimate fiber and vitamins» under the card, a link-like button (ADR-0063 §3). */
+.recipe__nutrition {
+  display: grid;
+  gap: var(--space-1);
+}
+.recipe__nutrition > .button {
+  justify-self: start;
+}
+
 /* «Cook»: a tonal button the width of the column (OCT-160 §3). */
 .recipe__actions,
 .recipe__drink {

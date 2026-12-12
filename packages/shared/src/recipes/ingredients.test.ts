@@ -23,6 +23,8 @@ const row = (over: Partial<IngredientModelRow> = {}): IngredientModelRow => ({
   printedBarcode: null,
   edibleRef: null,
   ediblePct: null,
+  fiber100: null,
+  food: null,
   ...over,
 });
 

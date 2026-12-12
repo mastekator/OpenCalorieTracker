@@ -21,6 +21,7 @@ import {
   type Product,
   type RecognizedIngredient,
   type PackageRecognition,
+  type Recipe,
   type RecipeParseResponse,
   type RefineResponse,
   type AnsweredBy,
@@ -46,10 +47,13 @@ import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
+import { estimateRecipeMicros, askedIngredients } from './recipeMicros.js';
+import { storedMicros } from '../meals/read.js';
+import { bumpRev } from '../sync/rev.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
 import { userAi } from './consents.js';
-import { withBase } from './base.js';
+import { aiMicros, withBase } from './base.js';
 import { applyEdible } from './edible.js';
 import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
 import type { AiCall } from './common.js';
@@ -174,10 +178,29 @@ export function aiRoutes({
       }
     });
     // The user's shares go on after the cache, like in meal recognition (ADR-0039 §4).
+    const items = applyIngredientEdible(rows, (keys) =>
+      readEdiblePrefs(db, user.id, keys),
+    );
+    const index = foodIndex();
     return {
-      items: applyIngredientEdible(rows, (keys) =>
-        readEdiblePrefs(db, user.id, keys),
-      ),
+      // Micronutrients for the edible grams; a product found by its code keeps its own data.
+      items: items.map((item, i) => {
+        const { row } = rows[i]!;
+        const micros =
+          item.source === 'ai'
+            ? aiMicros(
+                {
+                  food: row.food,
+                  fiber100: row.fiber100,
+                  kcal100: item.per100.kcal,
+                  grams: item.grams,
+                  unit: item.unit,
+                },
+                index,
+              )
+            : undefined;
+        return micros ? { ...item, micros } : item;
+      }),
     };
   };
 
@@ -480,6 +503,58 @@ export function aiRoutes({
         `${user.id}:lighter:${id}:${rev}`,
         user.id,
         () => lighterRecipe(call, readRecipe(db, Number(id)), user.locale),
+      );
+      return c.json(await result);
+    })
+    .post('/ai/recipes/:id/micros', requireUser, async (c) => {
+      const { call } = await userAi(c, db, ai);
+      const user = c.var.user;
+      const id = c.req.param('id');
+      const version = db.prepare(
+        'SELECT rev, updated_at, per100_kcal FROM recipes WHERE id = ? AND user_id = ?',
+      );
+      type Version = {
+        rev: number;
+        updated_at: number;
+        per100_kcal: number | null;
+      };
+      const row = /^\d+$/.test(id)
+        ? (version.get(Number(id), user.id) as Version | undefined)
+        : undefined;
+      if (row === undefined) throw new ApiError(404, 'not_found');
+      // Typed in per 100 g: no ingredients to fill (ADR-0063 §3).
+      if (row.per100_kcal !== null)
+        throw new ApiError(400, 'validation_failed');
+      const result = once<Recipe>(
+        `${user.id}:micros:${id}:${row.rev}`,
+        user.id,
+        async () => {
+          const recipe = readRecipe(db, Number(id));
+          if (!askedIngredients(recipe).length)
+            throw new ApiError(422, 'ai_no_data');
+          const filled = await estimateRecipeMicros(call, recipe);
+          if (!filled.size) throw new ApiError(422, 'ai_no_data');
+          db.transaction(() => {
+            // Edited while the model answered: the answer is for an older version.
+            const now = version.get(Number(id), user.id) as Version | undefined;
+            if (now?.rev !== row.rev || now.updated_at !== row.updated_at)
+              throw new ApiError(409, 'recipe_changed');
+            const set = db.prepare(
+              'UPDATE recipe_ingredients SET micros = ? WHERE recipe_id = ? AND position = ?',
+            );
+            for (const [pos, m] of filled)
+              set.run(storedMicros(m), recipe.id, pos);
+            // A new rev sends the recipe to other devices; logged servings keep their snapshot.
+            db.prepare(
+              'UPDATE recipes SET rev = ?, updated_at = ? WHERE id = ?',
+            ).run(
+              bumpRev(db, user.id),
+              Math.max(Date.now(), row.updated_at + 1),
+              recipe.id,
+            );
+          })();
+          return readRecipe(db, recipe.id);
+        },
       );
       return c.json(await result);
     })
