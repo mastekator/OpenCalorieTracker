@@ -1268,6 +1268,16 @@ export const en = {
     kept_body: 'We’ll look again at the next check-in on Monday, {next}.',
     goal: 'Goal reached',
     goal_body: 'Trend {weight}: your goal weight is {goal}.',
+    goal_note_burn:
+      'On maintenance your target will be {n} kcal a day: your actual expenditure.',
+    goal_note_formula:
+      'On maintenance your target will be {n} kcal a day, by the formula: not enough data for expenditure yet.',
+    goal_maintain: 'Switch to maintenance',
+    goal_keep: 'Continue as is',
+    goal_done_toast: 'Switched to maintenance · target {n} kcal',
+    maint: 'You’re on maintenance',
+    maint_body:
+      'Goal: maintain weight, target {n} kcal a day. You can change it in Profile.',
     few: 'Not enough data yet to judge your target',
     few_body: 'It needs your actual expenditure. Still needed:',
     no_verdict: 'No conclusion on your target',

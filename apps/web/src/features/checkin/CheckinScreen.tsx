@@ -40,7 +40,7 @@ import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
 import { NB, useWeightFormat } from '../weight/format';
-import { useNormActions } from '../weight/NormOffer';
+import { maintenancePlan, useNormActions } from '../weight/NormOffer';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
@@ -67,6 +67,13 @@ type ViewProps = {
   online: boolean;
   onApply: (s: NormSuggestion) => void;
   onKeep: () => void;
+  /** The target «Switch to maintenance» would set, and whether it is from expenditure (E-10). */
+  maintenance: { kcal: number; burn: boolean } | null;
+  /** The switch was made this week: «You’re on maintenance» (OCT-895). */
+  maintained: boolean;
+  onMaintain: () => void;
+  /** «Continue as is» for this goal weight (E-11). */
+  onContinue: (targetKg: number) => void;
   onLogWeight: () => void;
   /** The profile: a goal or a target. */
   onProfile: () => void;
@@ -88,6 +95,10 @@ export function CheckinView({
   online,
   onApply,
   onKeep,
+  maintenance,
+  maintained,
+  onMaintain,
+  onContinue,
   onLogWeight,
   onProfile,
   onReport,
@@ -278,7 +289,15 @@ export function CheckinView({
     ((!!adaptiveAt && adaptiveAt >= thisMonday) ||
       (con?.kind === 'suggestion' && con.answered));
   let verdict: [icon: ReactNode, title: string, body: ReactNode];
-  if (reached) {
+  if (maintained && normKcal !== null)
+    verdict = [
+      <Check key="i" />,
+      t('checkin.maint'),
+      <p className="offer__p">
+        {t('checkin.maint_body', { n: num(normKcal) })}
+      </p>,
+    ];
+  else if (reached) {
     const trendKg =
       pace.status === 'ok' && pace.toGoalKg !== null
         ? con.targetKg - pace.toGoalKg
@@ -286,12 +305,45 @@ export function CheckinView({
     verdict = [
       <Flag key="i" />,
       t('checkin.goal'),
-      <p className="offer__p">
-        {t('checkin.goal_body', {
-          weight: f.weight(trendKg),
-          goal: f.weight(con.targetKg),
-        })}
-      </p>,
+      <>
+        <p className="offer__p">
+          {t('checkin.goal_body', {
+            weight: f.weight(trendKg),
+            goal: f.weight(con.targetKg),
+          })}
+        </p>
+        {maintenance && (
+          <p className="offer__note">
+            <Info aria-hidden="true" />
+            <span>
+              {t(
+                maintenance.burn
+                  ? 'checkin.goal_note_burn'
+                  : 'checkin.goal_note_formula',
+                { n: num(maintenance.kcal) },
+              )}
+            </span>
+          </p>
+        )}
+        <div className="offer__acts checkin__acts">
+          <Button small disabled={!online || !maintenance} onClick={onMaintain}>
+            {t('checkin.goal_maintain')}
+          </Button>
+          <Button
+            variant="plain"
+            small
+            onClick={() => onContinue(con.targetKg)}
+          >
+            {t('checkin.goal_keep')}
+          </Button>
+          {!online && (
+            <span className="offer__off">
+              <WifiOff aria-hidden="true" />
+              {t('adaptive.need_net')}
+            </span>
+          )}
+        </div>
+      </>,
     ];
   } else if (applied)
     verdict = [
@@ -579,8 +631,10 @@ export function CheckinScreen() {
   const profile = useProfile();
   const weighings = useWeighings();
   const norm = useNorm(today);
-  const { apply, keep } = useNormActions(today);
+  const { apply, keep, maintain, keepGoal } = useNormActions(today);
   const [logging, setLogging] = useState(false);
+  // Without expenditure the switch leaves no date behind, so this session remembers it.
+  const [switched, setSwitched] = useState(false);
   const c = useWeekCheckin(today);
   const from = c?.from;
   // Once per week: the Today card is gone after the screen was opened (ADR-0057 §3).
@@ -592,6 +646,11 @@ export function CheckinScreen() {
   if (c === null) return <Redirect to="/weight" replace />; // under 18 (E-7)
   if (!c || !profile || !weighings || !settings) return null;
   const units = settings.units ?? user?.units ?? 'metric';
+  const plan = maintenancePlan(profile.profile, c.expenditure, today);
+  const adaptiveAt = profile.manual?.adaptiveAt;
+  const maintained =
+    profile.profile.goal === 'maintain' &&
+    (switched || (!!adaptiveAt && adaptiveAt > c.to));
   return (
     <>
       <CheckinView
@@ -599,12 +658,24 @@ export function CheckinScreen() {
         today={today}
         weighings={weighings}
         normKcal={norm?.kcal ?? null}
-        adaptiveAt={profile.manual?.adaptiveAt}
+        adaptiveAt={adaptiveAt}
         snoozedUntil={settings.normSnoozedUntil}
         units={units}
         online={online}
         onApply={apply}
         onKeep={keep}
+        maintenance={
+          plan && {
+            kcal: plan.kcal,
+            burn: plan.suggestion !== null,
+          }
+        }
+        maintained={maintained}
+        onMaintain={() => {
+          setSwitched(true);
+          maintain(c.expenditure);
+        }}
+        onContinue={keepGoal}
         onLogWeight={() => setLogging(true)}
         onProfile={() => navigate('/profile')}
         onReport={() => navigate(reportPath(c.from, c.to))}

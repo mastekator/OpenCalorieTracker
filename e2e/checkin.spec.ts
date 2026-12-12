@@ -11,7 +11,7 @@ const day = (ago: number) =>
   new Date(Date.now() - ago * DAY_MS).toLocaleDateString('sv');
 
 /** A user of its own: three weeks of food and weigh-ins make the suggestion. */
-async function seed(page: Page, name: string) {
+async function seed(page: Page, name: string, targetWeightKg = 80) {
   await signIn(page);
   const invite = await page.request.post('/api/admin/invites', {
     data: { email: `${name}-${Date.now()}@example.com` },
@@ -38,7 +38,7 @@ async function seed(page: Page, name: string) {
         weightKg: 90,
         activity: 'moderate',
         goal: 'lose',
-        targetWeightKg: 80,
+        targetWeightKg,
         deadline: null,
       },
       manual: { kcal: 2400, proteinPct: 30, fatPct: 30, carbsPct: 40 },
@@ -116,4 +116,34 @@ test('Today card opens the check-in, then is gone until next Monday (OCT-905)', 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.remaining')).toBeVisible();
   await expect(card).toHaveCount(0);
+});
+
+test('Goal reached: switch to maintenance, then undo (OCT-906)', async ({
+  page,
+  browserName,
+}) => {
+  // The trend is ≈ 88.1 kg and losing: 89 kg is reached.
+  await seed(page, `checkin-goal-${browserName}`, 89);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/weight/checkin');
+  const conclusion = page.getByRole('region', { name: 'Conclusion' });
+  await expect(conclusion).toContainText('Goal reached');
+  await expect(conclusion).toContainText('your actual expenditure');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await conclusion
+    .getByRole('button', { name: 'Switch to maintenance' })
+    .click();
+  await expect(conclusion).toContainText('You’re on maintenance');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(conclusion).toContainText('Goal reached');
+  await expect(
+    conclusion.getByRole('button', { name: 'Switch to maintenance' }),
+  ).toBeEnabled();
+  await expect(
+    conclusion.getByRole('button', { name: 'Continue as is' }),
+  ).toBeVisible();
 });

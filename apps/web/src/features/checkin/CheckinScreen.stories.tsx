@@ -31,6 +31,10 @@ const meta = {
     online: true,
     onApply: () => {},
     onKeep: () => {},
+    maintenance: { kcal: 2390, burn: true },
+    maintained: false,
+    onMaintain: () => {},
+    onContinue: () => {},
     onLogWeight: () => {},
     onProfile: () => {},
     onReport: () => {},
@@ -87,13 +91,42 @@ export const Applied: Story = {
 };
 export const AppliedDark: Story = { ...Applied, globals: dark };
 export const AppliedRussian: Story = { ...Applied, globals: ru };
-/** Goal reached: an ordinary conclusion here, its buttons come with OCT-906. */
+/** Goal reached: the maintenance target from expenditure, Switch and Continue as is stacked. */
 export const GoalReached: Story = {
   args: {
     c: checkinOf({ profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 } }),
   },
 };
 export const GoalReachedDark: Story = { ...GoalReached, globals: dark };
+export const GoalReachedRussian: Story = { ...GoalReached, globals: ru };
+/** No expenditure yet: the maintenance target from the formula (E-10). */
+export const GoalReachedFormula: Story = {
+  args: { ...GoalReached.args, maintenance: { kcal: 2700, burn: false } },
+};
+export const GoalReachedFormulaDark: Story = {
+  ...GoalReachedFormula,
+  globals: dark,
+};
+/** Offline: Switch is off with the existing hint, Continue as is works (E-12). */
+export const GoalReachedOffline: Story = {
+  args: { ...GoalReached.args, online: false },
+};
+export const GoalReachedOfflineDark: Story = {
+  ...GoalReachedOffline,
+  globals: dark,
+};
+/** After the switch, for the rest of the week. */
+export const Maintenance: Story = {
+  args: {
+    c: checkinOf({
+      profile: { ...CHECKIN_PROFILE, goal: 'maintain', targetWeightKg: null },
+    }),
+    normKcal: 2390,
+    maintained: true,
+  },
+};
+export const MaintenanceDark: Story = { ...Maintenance, globals: dark };
+export const MaintenanceRussian: Story = { ...Maintenance, globals: ru };
 /** Not enough data: plain rows and what is still needed. */
 export const NotEnoughData: Story = {
   args: {
@@ -135,6 +168,11 @@ export const Narrow: Story = {
   args: { units: 'us', online: false },
   globals: ru,
   decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+};
+/** 320 px, Russian, offline: goal reached with the longest button labels. */
+export const NarrowGoalReached: Story = {
+  ...Narrow,
+  args: { ...GoalReachedFormula.args, units: 'us', online: false },
 };
 /** A row opens «How it works» in the user's numbers. */
 export const HowItWorks: Story = {
