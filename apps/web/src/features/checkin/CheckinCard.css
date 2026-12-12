@@ -1,0 +1,44 @@
+/* «Weekly check-in» on Today (OCT-895 §1): the offer's look, half its height. */
+.ci {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  cursor: pointer;
+}
+.ci__h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0;
+}
+.ci__x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.offer .ci__x svg,
+.offer .ci__t svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+.ci__t {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.ci__t svg {
+  margin-top: 1px;
+  color: var(--color-accent);
+}
+.ci > .button {
+  justify-self: start;
+  margin-top: var(--space-1);
+}

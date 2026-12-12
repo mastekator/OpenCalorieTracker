@@ -23,7 +23,6 @@ const meta = {
     online: true,
     onApply: () => {},
     onLater: () => {},
-    onHow: () => {},
   },
 } satisfies Meta<typeof OfferCard>;
 export default meta;
@@ -32,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const ru = { locale: 'ru' };
 
-/** On Today, under «Remaining». */
+/** Inside «Actual expenditure» on the weight screen. */
 export const Normal: Story = {};
 export const NormalDark: Story = { globals: dark };
 export const Russian: Story = { globals: ru };
@@ -60,6 +59,3 @@ export const FloorRussian: Story = { ...Floor, globals: ru };
 export const Offline: Story = { args: { online: false } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
 export const OfflineRussian: Story = { ...Offline, globals: ru };
-/** Inside «Actual expenditure» on the weight screen: no caption or disclaimer. */
-export const InBlock: Story = { args: { onHow: undefined } };
-export const InBlockDark: Story = { ...InBlock, globals: dark };

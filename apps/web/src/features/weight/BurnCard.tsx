@@ -6,11 +6,14 @@ import {
   TriangleAlert,
   WifiOff,
 } from 'lucide-react';
+import { Link } from 'wouter';
 import {
   actualExpenditure,
+  addDays,
   EXPENDITURE_RULES,
   KCAL_PER_KG,
   KG_PER_LB,
+  weekOf,
   type DayTotals,
   type Expenditure,
   type Units,
@@ -35,6 +38,8 @@ type Props = {
   onSetNorm: () => void;
   /** The norm offer, shown under the value when there is one (ADR-0045 §3). */
   offer?: ReactNode;
+  /** The weekly check-in screen (ADR-0057 §4); no link without it. */
+  checkinHref?: string;
 };
 
 const {
@@ -72,6 +77,7 @@ export function BurnCard({
   online,
   onSetNorm,
   offer,
+  checkinHref,
 }: Props) {
   const { t, num } = useT();
   const f = useWeightFormat(units);
@@ -220,6 +226,18 @@ export function BurnCard({
       </div>
       {body}
       {e.status === 'ok' && offer}
+      {checkinHref && (
+        <Link href={checkinHref} className="burn__link">
+          <span>{t('checkin.title')}</span>
+          <span>
+            {range(
+              weekOf(addDays(today, -7)).from,
+              weekOf(addDays(today, -7)).to,
+            )}
+            <ChevronRight aria-hidden="true" />
+          </span>
+        </Link>
+      )}
       <div className="burn__foot">
         {!online && (
           <p className="burn__off">

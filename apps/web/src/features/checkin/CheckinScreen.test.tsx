@@ -1,0 +1,415 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import {
+  actualExpenditure,
+  addDays,
+  calculateNorm,
+  suggestNorm,
+  weekOf,
+  type AccountSettings,
+  type MeResponse,
+  type ProfileRequest,
+  type ProfileResponse,
+} from '@oct/shared';
+import { SessionContext } from '../../app/SessionContext';
+import { DataProvider } from '../../data/DataContext';
+import { openUserDb } from '../../data/db';
+import { clearLocal } from '../../data/user';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { renderLoaded } from '../../test-utils';
+import { ToastProvider } from '../../ui/Toast/Toast';
+import { localToday } from '../diary/day';
+import { maintenancePlan } from '../weight/NormOffer';
+import { CheckinScreen, CheckinView } from './CheckinScreen';
+import {
+  CHECKIN_NORM,
+  CHECKIN_PROFILE,
+  CHECKIN_SETTINGS,
+  CHECKIN_TODAY,
+  checkinDays,
+  checkinOf,
+  checkinWeighings,
+} from './checkinFixtures';
+
+type Props = ComponentProps<typeof CheckinView>;
+const props = (over: Partial<Props> = {}): Props => ({
+  c: checkinOf(),
+  today: CHECKIN_TODAY,
+  weighings: checkinWeighings(60),
+  normKcal: CHECKIN_NORM.kcal,
+  adaptiveAt: null,
+  snoozedUntil: null,
+  units: 'metric',
+  online: true,
+  onApply: vi.fn(),
+  onKeep: vi.fn(),
+  maintenance: { kcal: 2390, burn: true },
+  maintained: false,
+  onMaintain: vi.fn(),
+  onContinue: vi.fn(),
+  onLogWeight: vi.fn(),
+  onProfile: vi.fn(),
+  onReport: vi.fn(),
+  ...over,
+});
+const show = (over: Partial<Props> = {}) =>
+  renderLoaded(
+    <I18nProvider>
+      <CheckinView {...props(over)} />
+    </I18nProvider>,
+  );
+const conclusion = () =>
+  screen.getByRole('region', { name: 'Conclusion' }).textContent ?? '';
+const page = () => document.body.textContent ?? '';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('CheckinView (OCT-895)', () => {
+  it('AC-1.5: four fact rows, then the suggestion with Apply and Keep as is', async () => {
+    const p = props();
+    await show(p);
+    expect(page()).toMatch(/November\s16\s*–\s*22/);
+    for (const label of [
+      'Week',
+      'Weight',
+      'Pace to goal',
+      'Actual expenditure',
+    ])
+      expect(
+        screen.getByRole('button', { name: new RegExp(label) }),
+      ).toBeTruthy();
+    expect(page()).toContain('2,000 kcal a day');
+    expect(page()).toContain('7 of 7 days · 400 kcal below target');
+    expect(page()).toMatch(/−0\.3\skg this week/);
+    expect(conclusion()).toContain('Suggested new target');
+    expect(conclusion()).toContain('You burn less than the formula assumes');
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(p.onApply).toHaveBeenCalledWith(
+      (p.c.conclusion as { suggestion: unknown }).suggestion,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Keep as is' }));
+    expect(p.onKeep).toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Detailed report for this week' }),
+    );
+    expect(p.onReport).toHaveBeenCalled();
+    expect(page()).toContain('Not medical advice. Targets are approximate.');
+  });
+
+  it('offline: Apply is off with the existing hint, the data line says so', async () => {
+    await show({ online: false });
+    expect(
+      (screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(conclusion()).toContain('Needs a connection');
+    expect(page()).toContain('Offline · from the data on this device');
+  });
+
+  it('after the answer: kept until Monday, or applied', async () => {
+    const snoozed = addDays(CHECKIN_TODAY, 7);
+    await show({
+      c: checkinOf({
+        settings: { ...CHECKIN_SETTINGS, normSnoozedUntil: snoozed },
+      }),
+      snoozedUntil: snoozed,
+    });
+    expect(conclusion()).toContain('Target stays at 2,400 kcal');
+    expect(conclusion()).toMatch(/Monday, November\s30/);
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    cleanup();
+
+    await show({
+      c: checkinOf({
+        norm: { ...CHECKIN_NORM, kcal: 2150 },
+        settings: { ...CHECKIN_SETTINGS, adaptiveAt: CHECKIN_TODAY },
+      }),
+      normKcal: 2150,
+      adaptiveAt: CHECKIN_TODAY,
+    });
+    expect(conclusion()).toContain('Target set to 2,150 kcal');
+    expect(conclusion()).toMatch(/Based on actual expenditure, November\s23/);
+  });
+
+  it('the target fits: no buttons', async () => {
+    const e = actualExpenditure(
+      checkinDays(2000),
+      checkinWeighings(60),
+      CHECKIN_TODAY,
+    );
+    const kcal = suggestNorm(e, CHECKIN_PROFILE, null, CHECKIN_TODAY)!.kcal;
+    await show({
+      c: checkinOf({ norm: { ...CHECKIN_NORM, kcal } }),
+      normKcal: kcal,
+    });
+    expect(conclusion()).toContain('Your target fits');
+    expect(conclusion()).toContain('planned deficit');
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+  });
+
+  it('not enough data: rows are plain text and the conclusion lists what is missing', async () => {
+    await show({
+      c: checkinOf({ weighings: checkinWeighings(6, -0.05, 3) }),
+    });
+    expect(screen.queryByRole('button', { name: /Pace to goal/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Actual expenditure/ }),
+    ).toBeNull();
+    expect(page()).toMatch(/Weigh in \d more time/);
+    expect(conclusion()).toContain('Not enough data yet to judge your target');
+    expect(conclusion()).toMatch(/Weigh in \d more time/);
+  });
+
+  it('no target, no goal, no weigh-ins: the action of each', async () => {
+    const p = props({
+      c: checkinOf({
+        norm: null,
+        profile: { ...CHECKIN_PROFILE, goal: null, targetWeightKg: null },
+        weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
+      }),
+      normKcal: null,
+    });
+    await show(p);
+    expect(conclusion()).toContain('No target set');
+    expect(page()).not.toContain('below target');
+    expect(page()).toContain('No goal set');
+    expect(page()).toContain('No weigh-ins');
+    fireEvent.click(screen.getByRole('button', { name: 'Set a target' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set a goal' }));
+    expect(p.onProfile).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
+    expect(p.onLogWeight).toHaveBeenCalled();
+  });
+
+  it('goal reached: the maintenance target, Switch and Continue as is (AC-3.5)', async () => {
+    const p = props({
+      c: checkinOf({ profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 } }),
+    });
+    await show(p);
+    expect(conclusion()).toContain('Goal reached');
+    expect(conclusion()).toContain('your goal weight is 88.0');
+    expect(conclusion()).toContain(
+      'On maintenance your target will be 2,390 kcal a day: your actual expenditure.',
+    );
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to maintenance' }),
+    );
+    expect(p.onMaintain).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as is' }));
+    expect(p.onContinue).toHaveBeenCalledWith(88);
+  });
+
+  it('goal reached without expenditure and offline: the formula, Switch off (E-10, E-12)', async () => {
+    await show({
+      c: checkinOf({ profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 } }),
+      maintenance: { kcal: 2700, burn: false },
+      online: false,
+    });
+    expect(conclusion()).toContain('by the formula');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Switch to maintenance',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(conclusion()).toContain('Needs a connection');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Continue as is',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it('after the switch: You’re on maintenance', async () => {
+    await show({
+      c: checkinOf({
+        profile: { ...CHECKIN_PROFILE, goal: 'maintain', targetWeightKg: null },
+      }),
+      normKcal: 2390,
+      maintained: true,
+    });
+    expect(conclusion()).toContain('You’re on maintenance');
+    expect(conclusion()).toContain('target 2,390 kcal a day');
+  });
+
+  it('AC-1.6: a row opens «How it works» in the user’s numbers', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: /^Week/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'How it works' });
+    expect(sheet.textContent).toContain('7 of 7');
+    expect(sheet.textContent).toContain('14,000 ÷ 7');
+  });
+});
+
+describe('maintenancePlan (ADR-0057 §5)', () => {
+  const maintain = {
+    ...CHECKIN_PROFILE,
+    goal: 'maintain' as const,
+    targetWeightKg: null,
+    deadline: null,
+  };
+  it('the target is the expenditure itself, past the ±250 step', () => {
+    const e = actualExpenditure(
+      checkinDays(2000),
+      checkinWeighings(60),
+      CHECKIN_TODAY,
+    );
+    if (e.status !== 'ok') throw new Error(e.status);
+    const plan = maintenancePlan(CHECKIN_PROFILE, e, CHECKIN_TODAY)!;
+    expect(plan.profile).toEqual(maintain);
+    expect(plan.kcal).toBe(Math.round(e.kcal / 10) * 10);
+    expect(plan.suggestion?.kcal).toBe(plan.kcal);
+  });
+  it('without expenditure: the maintenance formula, no manual target (E-10)', () => {
+    const e = actualExpenditure([], [], CHECKIN_TODAY);
+    const plan = maintenancePlan(CHECKIN_PROFILE, e, CHECKIN_TODAY)!;
+    const calc = calculateNorm(maintain, CHECKIN_TODAY);
+    expect(plan.suggestion).toBeNull();
+    expect(plan.kcal).toBe(calc.status === 'ok' ? calc.kcal : -1);
+  });
+});
+
+describe('CheckinScreen', () => {
+  const USER = { id: 7, units: 'metric' } as MeResponse;
+  const MANUAL = { kcal: 2500, proteinPct: 30, fatPct: 30, carbsPct: 40 };
+  const today = localToday();
+
+  let puts: ProfileRequest[] = [];
+
+  beforeEach(() => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
+    puts = [];
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/profile' && init?.method === 'PUT') {
+          const body = JSON.parse(init.body as string) as ProfileRequest;
+          puts.push(body);
+          return Response.json({ ...body, rev: 4 + puts.length });
+        }
+        throw new TypeError('no server in this test');
+      }),
+    );
+  });
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await clearLocal(USER.id);
+  });
+
+  const mount = async (
+    settings: Partial<AccountSettings> = {},
+    targetWeightKg = CHECKIN_PROFILE.targetWeightKg,
+  ) => {
+    const db = await openUserDb(USER.id);
+    const profile: ProfileResponse = {
+      profile: { ...CHECKIN_PROFILE, targetWeightKg },
+      manual: MANUAL,
+      rev: 3,
+    };
+    await db.put('kv', profile, 'profile');
+    await db.put('kv', 3, 'rev');
+    await db.put('kv', { locale: 'en', ...settings } as never, 'settings');
+    for (let i = 1; i <= 30; i++)
+      await db.put('weighings', {
+        date: addDays(today, -i),
+        weightKg: 85 + i * 0.05,
+      });
+    db.close();
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <DataProvider user={USER}>
+              <CheckinScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+  };
+  const stored = async () => {
+    const db = await openUserDb(USER.id);
+    const s = (await db.get('kv', 'settings')) as AccountSettings;
+    db.close();
+    return s;
+  };
+
+  it('opening it records the week as seen, once', async () => {
+    await mount({ normSuggestEnabled: false });
+    await screen.findByRole('region', { name: 'Conclusion' });
+    await waitFor(async () =>
+      expect((await stored()).checkinSeenWeek).toBe(
+        weekOf(addDays(today, -7)).from,
+      ),
+    );
+  });
+
+  // The trend is ≈ 85.1 kg, losing: 86 kg is reached. No meals here, so the formula (E-10).
+  const switchBtn = () =>
+    screen.findByRole('button', { name: 'Switch to maintenance' });
+
+  it('Switch to maintenance: one save, the formula, Undo brings the goal back', async () => {
+    await mount({}, 86);
+    await switchBtn();
+    // AC-3.6: nothing changes without a tap.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(puts).toEqual([]);
+
+    fireEvent.click(await switchBtn());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      profile: {
+        ...CHECKIN_PROFILE,
+        goal: 'maintain',
+        targetWeightKg: null,
+        deadline: null,
+      },
+      manual: null,
+    });
+    await waitFor(() =>
+      expect(conclusion()).toContain('You’re on maintenance'),
+    );
+    expect(page()).toMatch(/Switched to maintenance · target [\d,]+ kcal/);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toEqual({
+      profile: { ...CHECKIN_PROFILE, targetWeightKg: 86 },
+      manual: MANUAL,
+    });
+    await switchBtn();
+  });
+
+  it('Continue as is: queued offline, not asked again for this goal weight (E-11)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await mount({}, 86);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue as is' }),
+    );
+    await waitFor(async () => expect((await stored()).goalKeptAtKg).toBe(86));
+    await waitFor(() => expect(conclusion()).not.toContain('Goal reached'));
+    expect(puts).toEqual([]);
+  });
+});

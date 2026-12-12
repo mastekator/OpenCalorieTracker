@@ -168,6 +168,7 @@ const ROUTES: Row[] = [
     { open: '/reports/7', ready: '.report__cols', text: WORD },
   ],
   ['/weight', { open: '/weight', ready: '.weight-screen__list' }],
+  ['CHECKIN_PATH', { open: '/weight/checkin', ready: '.checkin' }],
   ['/profile', { open: '/profile', ready: '.profile__diet-custom' }],
   [
     'SUPPLEMENTS_PATH',

@@ -155,6 +155,33 @@
 .burn__cond--ok > span:last-child {
   color: var(--color-text-secondary);
 }
+/* The weekly check-in link (OCT-895): sits on the footer's separator. */
+.burn__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  margin-bottom: calc(-1 * var(--space-3));
+  border-top: 1px solid var(--color-separator);
+  font: 500 var(--text-subhead-size) var(--font-sans);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.burn__link span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.burn__link svg {
+  display: inline-block;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  flex: none;
+}
 .burn__foot {
   display: grid;
   gap: var(--space-1);
@@ -225,4 +252,7 @@
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
   margin-top: 1px;
+}
+.burn__link + .burn__foot {
+  border-top: 0;
 }

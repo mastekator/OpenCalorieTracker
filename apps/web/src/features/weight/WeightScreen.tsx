@@ -33,6 +33,7 @@ import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useToast } from '../../ui/Toast/Toast';
 import { useToday } from '../diary/useToday';
 import { saveProfile } from '../profile/ProfileScreen';
+import { CHECKIN_PATH } from '../checkin/CheckinScreen';
 import { BurnCard } from './BurnCard';
 import { NormOffer, useBurnDays } from './NormOffer';
 import { NB, useWeightFormat } from './format';
@@ -259,6 +260,7 @@ export function WeightView({
             online={online}
             onSetNorm={onSetGoal}
             offer={offer}
+            checkinHref={CHECKIN_PATH}
           />
         )}
       <WeightList
@@ -450,7 +452,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         onEdit={setSheet}
         onSetGoal={onSetGoal}
         days={days}
-        offer={<NormOffer today={today} days={days} inBlock />}
+        offer={<NormOffer today={today} days={days} />}
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         onMaintain={() =>
           profile

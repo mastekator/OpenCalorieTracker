@@ -107,7 +107,7 @@ describe('ProfileScreen offline (8.15)', () => {
 });
 
 describe('ProfileScreen, weight-based target suggestions (AC-3.3)', () => {
-  const SETTING = 'Suggest target adjustments from weight';
+  const SETTING = 'Weekly check-in and target suggestions';
   async function show(birthDate: string | null) {
     const db = await openUserDb(USER.id);
     await db.put(
