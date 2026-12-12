@@ -1,24 +1,42 @@
 name: Mobile
 
-# Not a required check: it only runs on changes that reach the app (ADR-0048 §9).
+# Not a required check (ADR-0048 §9). On a PR it runs only for what the native flows reach: the app, sign-in
+# and the link to the server, the camera and the links. Every app change on main runs it, so a break elsewhere
+# still shows up there.
 on:
   pull_request:
-    paths: &paths
+    paths:
       - apps/mobile/**
-      - apps/web/**
-      - packages/shared/**
-      - pnpm-lock.yaml
+      - apps/web/src/native/**
+      - apps/web/src/main.tsx
+      - apps/web/src/api/client.ts
+      - apps/web/src/app/ConnectScreen.*
+      - apps/web/src/app/LoginScreen.*
+      - apps/web/src/app/DeepLinks.*
+      - apps/web/src/app/SessionContext.*
+      - apps/web/src/app/connection.*
+      - apps/web/src/app/link.*
+      - apps/web/src/features/meals/CaptureContext.*
+      - apps/server/src/auth/**
+      - packages/shared/src/auth.ts
       - .github/workflows/mobile.yml
   push:
     branches: [main]
-    paths: *paths
+    paths:
+      - apps/mobile/**
+      - apps/web/**
+      - apps/server/**
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .github/workflows/mobile.yml
 
 permissions:
   contents: read
 
 concurrency:
   group: mobile-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a started run is not cancelled, so every few merges get a verdict.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # The fresh server of the native e2e, as in playwright.config.ts (ADR-0061 §4).
@@ -86,7 +104,7 @@ jobs:
       - &maestro
         name: Install Maestro
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
           echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
       - name: Enable KVM
