@@ -23,6 +23,14 @@ export const DefaultDesktop: Story = { globals: desktop };
 export const Over: Story = { args: { idea: IDEAS[2]! } };
 export const OverDark: Story = { ...Over, globals: dark };
 
+/** Over protein: «P +12» in the plain colour, it is no fault. */
+export const ProteinOver: Story = {
+  args: {
+    idea: { ...IDEAS[1]!, left: { ...IDEAS[1]!.left!, proteinG: -12 } },
+  },
+};
+export const ProteinOverDark: Story = { ...ProteinOver, globals: dark };
+
 /** Kcal-only norm: no P/F/C, no badge. */
 export const KcalOnly: Story = {
   args: { kcalOnly: true, idea: { ...IDEAS[0]!, left: { kcal: 132 } } },

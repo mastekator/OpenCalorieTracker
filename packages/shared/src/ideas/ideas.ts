@@ -4,6 +4,7 @@ import { fromPer100, type Nutrients } from '../nutrition.js';
 import { nutrientsSchema, validPer100 } from '../recipes/lighter.js';
 import { orNull } from '../recognition.js';
 import { matchIngredient, type FridgeItem } from '../fridge/fridge.js';
+import type { Goal } from '../norm/schemas.js';
 
 const amount = z.number().min(0).max(100_000);
 
@@ -72,7 +73,7 @@ export type Ranked<T> = T & {
   totals: Nutrients;
   /** Remaining minus the item for each nutrient in the request; negative = over. */
   left: IdeaRemaining;
-  /** The one item with the largest share of kcal from protein. */
+  /** The one item with the largest share of kcal from protein, of those with ≥ 20 g and ≥ 25 % (§2a). */
   topProtein: boolean;
 };
 export type MealIdeaIngredient = Omit<
@@ -127,24 +128,52 @@ export function ideaTotals(idea: {
   return sum;
 }
 
-/** Without `remaining`: no cap, no `left`, the input order. */
+/** Protein, fat and carbs as a share of the idea's kcal budget: the floors of §2a. */
+const FLOOR = { proteinG: 0.2 / 4, fatG: 0.3 / 9, carbsG: 0.45 / 4 } as const;
+/** An idea's protein must reach this, and this share of its kcal, for «Most protein». */
+const TOP_PROTEIN_G = 20;
+const TOP_PROTEIN_SHARE = 0.25;
+
+/**
+ * ADR-0054 §2a, lower is better: kcal, fat and carbs are ceilings, protein a minimum. Each term is
+ * divided by a floor from the kcal budget, so a small or zero rest stays finite. `gain` also counts
+ * kcal short of the budget.
+ */
+function penalty(
+  t: Nutrients,
+  rest: IdeaRemaining,
+  goal: Goal | null | undefined,
+) {
+  const budget = Math.max(1, Math.min(rest.kcal, IDEA_KCAL_CAP));
+  const over = (k: 'fatG' | 'carbsG') => {
+    const r = rest[k];
+    return r === undefined
+      ? 0
+      : Math.max(0, t[k] - r) / Math.max(r, FLOOR[k] * budget);
+  };
+  const p = rest.proteinG;
+  const goalP = p === undefined ? 0 : Math.max(p, FLOOR.proteinG * budget);
+  return (
+    (goalP ? (2 * Math.max(0, goalP - t.proteinG)) / goalP : 0) +
+    over('fatG') +
+    over('carbsG') +
+    Math.max(0, t.kcal - rest.kcal) / budget +
+    (goal === 'gain' ? Math.max(0, budget - t.kcal) / budget : 0)
+  );
+}
+
+/** Without `remaining`: no cap, no `left`, the input order. `goal` unknown = maintain. */
 function rank<T>(
   items: readonly T[],
   remaining: IdeaRemaining | undefined,
   totalsOf: (item: T) => Nutrients | null,
+  goal?: Goal | null,
 ): Ranked<T>[] {
   const keys = remaining ? KEYS.filter((k) => remaining[k] !== undefined) : [];
   const rest = Object.fromEntries(
     keys.map((k) => [k, Math.max(0, remaining?.[k] ?? 0)]),
   ) as IdeaRemaining;
   const limit = remaining ? ideaKcalLimit(rest.kcal) : Infinity;
-  const distance = (left: IdeaRemaining) =>
-    keys.reduce((d, k) => {
-      const r = rest[k] ?? 0;
-      return r > 0
-        ? d + ((k === 'proteinG' ? 2 : 1) * Math.abs(left[k] ?? 0)) / r
-        : d;
-    }, 0);
 
   const kept = items
     .map((item) => {
@@ -159,22 +188,28 @@ function rank<T>(
         totals,
         ...(remaining && { left }),
         topProtein: false,
-        d: distance(left),
+        d: remaining ? penalty(totals, rest, goal) : 0,
+        near: remaining ? Math.abs(left.kcal) : 0,
       };
     })
     .filter((x) => x !== null)
-    .sort((a, b) => a.d - b.d);
+    .sort((a, b) => a.d - b.d || a.near - b.near);
 
   const share = (n: Nutrients) => (n.kcal > 0 ? (n.proteinG * 4) / n.kcal : 0);
   const top = kept.reduce<(typeof kept)[number] | null>(
     (best, x) =>
-      x.totals.proteinG > 0 && (!best || share(x.totals) > share(best.totals))
+      x.totals.proteinG >= TOP_PROTEIN_G &&
+      share(x.totals) >= TOP_PROTEIN_SHARE &&
+      (!best || share(x.totals) > share(best.totals))
         ? x
         : best,
     null,
   );
   if (top) top.topProtein = true;
-  for (const x of kept) delete (x as { d?: number }).d;
+  for (const x of kept) {
+    delete (x as { d?: number }).d;
+    delete (x as { near?: number }).near;
+  }
   return kept as Ranked<T>[];
 }
 
@@ -194,14 +229,15 @@ function resolveIngredient(
 }
 
 /**
- * Model ideas recalculated per serving, filtered and sorted by closeness to what is left
- * (ADR-0054 §2), then fewer `missing` first (ADR-0055 §5). `fridge`: the list sent in <fridge>,
+ * Model ideas recalculated per serving, filtered and sorted by penalty against what is left
+ * (ADR-0054 §2a), then fewer `missing` first (ADR-0055 §5). `fridge`: the list sent in <fridge>,
  * in the same order; without it there is one serving and no fridge marks.
  */
 export function rankIdeas(
   ideas: readonly MealIdeaModel[],
   remaining: IdeaRemaining | undefined,
   fridge?: readonly FridgeItem[],
+  goal?: Goal | null,
 ): MealIdea[] {
   const resolved = ideas.map(({ servings, ingredients, ...idea }) => ({
     ...idea,
@@ -214,14 +250,20 @@ export function rankIdeas(
   }));
   const missing = (i: MealIdea) =>
     i.ingredients.filter((x) => x.missing).length;
-  return rank(resolved, remaining, (i) => {
-    const t = ideaTotals(i);
-    return t && fromPer100(t, 100 / i.servings); // per serving
-  }).sort((a, b) => missing(a) - missing(b));
+  return rank(
+    resolved,
+    remaining,
+    (i) => {
+      const t = ideaTotals(i);
+      return t && fromPer100(t, 100 / i.servings); // per serving
+    },
+    goal,
+  ).sort((a, b) => missing(a) - missing(b));
 }
 
 /** "From your dishes" (AC-C.10): the same filter and order over saved totals. */
 export const rankOwn = <T extends { totals: Nutrients }>(
   items: readonly T[],
   remaining: IdeaRemaining,
-) => rank(items, remaining, (i) => i.totals);
+  goal?: Goal | null,
+) => rank(items, remaining, (i) => i.totals, goal);

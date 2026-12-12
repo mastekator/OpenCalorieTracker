@@ -4,6 +4,7 @@ import {
   rankOwn,
   recipePortion,
   servingG,
+  type Goal,
   type IdeaRemaining,
   type Nutrients,
   type Recipe,
@@ -29,12 +30,13 @@ const totalsOf = ({ kcal, proteinG, fatG, carbsG }: Nutrients) => ({
 
 /**
  * «From your dishes»: the most eaten dishes and the latest recipes that fit what is left,
- * closest first (`rankOwn`), at most OWN_MAX. `dishes` most eaten first, `recipes` latest first.
+ * best first by the §2a penalty (`rankOwn`), at most OWN_MAX. `dishes` most eaten first, `recipes` latest first.
  */
 export function ownIdeas(
   dishes: readonly HistoryDish[],
   recipes: readonly Recipe[],
   remaining: IdeaRemaining,
+  goal?: Goal | null,
 ) {
   const own: OwnDish[] = recipes
     // Offered as «1 serving»: a recipe without servings has none to offer.
@@ -60,5 +62,5 @@ export function ownIdeas(
       totals: totalsOf(dish),
       dish,
     });
-  return rankOwn(own, remaining).slice(0, OWN_MAX);
+  return rankOwn(own, remaining, goal).slice(0, OWN_MAX);
 }

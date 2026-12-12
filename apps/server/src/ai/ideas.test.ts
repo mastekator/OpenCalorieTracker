@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import { ideasPrompt } from './ideas.js';
+
+it('treats fat and carbs as limits, protein as a minimum, balanced meals always (ADR-0054 §2a)', () => {
+  const p = ideasPrompt('en', 475, false);
+  expect(p).toContain('fat and carbohydrates are upper limits');
+  expect(p).toContain('at least the remaining protein');
+  expect(ideasPrompt('en', undefined, false)).toContain(
+    'balanced meals with a protein source and vegetables',
+  );
+});
+
+it('asks to get close to the cap only for goal gain', () => {
+  const gain = ideasPrompt('en', 475, false, false, true);
+  expect(gain).not.toBe(ideasPrompt('en', 475, false));
+  expect(gain).toContain('as close to that as fits');
+});
