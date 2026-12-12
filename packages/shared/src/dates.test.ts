@@ -5,6 +5,7 @@ import {
   isPeriod,
   monthOf,
   parsePeriodId,
+  nextCheckinDay,
   weekOf,
 } from './dates.js';
 
@@ -95,3 +96,11 @@ describe('entryDay', () => {
 });
 
 const at = (iso: string) => Date.parse(iso);
+
+describe('nextCheckinDay', () => {
+  it('is the Monday after the week, also on a Monday', () => {
+    expect(nextCheckinDay('2026-12-08')).toBe('2026-12-14');
+    expect(nextCheckinDay('2026-12-13')).toBe('2026-12-14');
+    expect(nextCheckinDay('2026-12-14')).toBe('2026-12-21');
+  });
+});

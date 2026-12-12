@@ -3,7 +3,7 @@ import {
   actualExpenditure,
   addDays,
   EXPENDITURE_RULES,
-  OFFER_PAUSE_DAYS,
+  nextCheckinDay,
   offerVisible,
   suggestNorm,
   type DayTotals,
@@ -112,7 +112,7 @@ export function NormOffer({
   };
   const later = () => {
     void patchSettings(db, {
-      normSnoozedUntil: addDays(today, OFFER_PAUSE_DAYS),
+      normSnoozedUntil: nextCheckinDay(today),
     });
     toast({ text: t('adaptive.later_toast') });
   };

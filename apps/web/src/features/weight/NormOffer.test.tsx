@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import {
   addDays,
+  nextCheckinDay,
   type AccountSettings,
   type MeResponse,
   type ProfileRequest,
@@ -142,13 +143,13 @@ describe('NormOffer (ADR-0045 §3)', () => {
     expect(puts[1]!.manual).toBeNull();
   });
 
-  it('«Not now» hides it for 7 days', async () => {
+  it('«Not now» hides it until the next check-in Monday', async () => {
     await show();
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(offer()).toBeNull());
     const db = await openUserDb(USER.id);
     expect(await db.get('kv', 'settings')).toMatchObject({
-      normSnoozedUntil: addDays(today, 7),
+      normSnoozedUntil: nextCheckinDay(today),
     });
     db.close();
     expect(puts).toEqual([]);
