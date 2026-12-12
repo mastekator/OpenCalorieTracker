@@ -99,6 +99,8 @@ export const aiQuestionSchema = z.object({
       recipe: z.string().nullable().optional(),
       /** From the server: the matched recipe; the option's numbers are then unused. */
       recipeId: z.number().optional(),
+      /** From the model: the name of one of the user's drinks this option is (ADR-0062 §3); never sent to the client. */
+      ownDrink: z.string().nullable().optional(),
       /** From the server: the share this option of «How much is edible?» applies. */
       edible: edibleSchema.optional(),
     }),
@@ -204,6 +206,8 @@ const modelQuestionSchema = z.object({
       carbsG: z.number(),
       /** The name of one of the user's recipes this option is (ADR-0035 §5). */
       recipe: orNull(z.string()),
+      /** The name of one of the user's drinks this option is (ADR-0062 §3). */
+      ownDrink: orNull(z.string()),
     }),
   ),
 });

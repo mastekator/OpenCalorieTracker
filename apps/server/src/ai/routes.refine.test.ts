@@ -379,6 +379,67 @@ it("sends the user's recipe names last logged first, never another user's (ADR-0
   );
 });
 
+it("offers the user's own drinks, never deleted or another user's, without `ownDrink` in the answer (ADR-0062 §3)", async () => {
+  const latte = { ...egg, name: 'Latte', grams: 250, drink: true, ref: 'd1' };
+  const option = { ...latte, confidence: undefined, ref: undefined };
+  const model = mockModel({
+    dishes: [latte],
+    questions: [
+      {
+        dish: 0,
+        text: 'What is it?',
+        guess: 0,
+        what: true,
+        options: [
+          { label: 'Latte', ...option, ownDrink: null },
+          { label: 'Mine', ...option, ownDrink: 'Magic' },
+        ],
+      },
+    ],
+  });
+  const t = await setup(model);
+  await t.signIn('b@example.com');
+  const userId = (email: string) =>
+    (
+      t.db.prepare('SELECT id FROM users WHERE email = ?').get(email) as {
+        id: number;
+      }
+    ).id;
+  const add = (email: string, name: string, deleted: number, at: number) =>
+    t.db
+      .prepare(
+        `INSERT INTO drinks (user_id, name, illustration, kcal, protein_g, fat_g, carbs_g,
+           counts_water, deleted, rev, created_at, updated_at)
+         VALUES (?, ?, 'drinks', 60, 3, 3.2, 4.8, 1, ?, 1, 0, ?)`,
+      )
+      .run(userId(email), name, deleted, at);
+  add('admin@example.com', 'Magic', 0, 1);
+  add('admin@example.com', 'Raf', 0, 2);
+  add('admin@example.com', 'Deleted', 1, 3);
+  add('b@example.com', 'Someone else', 0, 4);
+
+  const res = await t.refine();
+  expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).toContain(
+    JSON.stringify(
+      `<drinks>${JSON.stringify(['Raf', 'Magic'])}</drinks>`,
+    ).slice(1, -1),
+  );
+  const { questions } = (await res.json()) as {
+    questions: { guess: number; options: object[] }[];
+  };
+  expect(questions[0]!.guess).toBe(1);
+  expect(questions[0]!.options[0]).toEqual({
+    label: 'Mine',
+    name: 'Magic',
+    grams: 250,
+    kcal: 150,
+    proteinG: 7.5,
+    fatG: 8,
+    carbsG: 12,
+  });
+  expect(JSON.stringify(questions)).not.toContain('ownDrink');
+});
+
 it('asks «How much is edible?» about a read weight, but not about a dish the user set (ADR-0039 §3)', async () => {
   const fruit = { ...egg, name: 'Mamey', grossG: 400, confidence: 0.3 };
   const model = mockModel(
