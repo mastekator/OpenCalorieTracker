@@ -44,13 +44,9 @@
   color: var(--color-text-secondary);
 }
 
-/* Narrow column: «/ norm» moves under the number whole instead of overflowing. */
+/* Narrow column: «/ norm» moves under the number, and breaks after «/» if still too wide. */
 .macro--column .macro__value {
   white-space: normal;
-}
-
-.macro--column .macro__value small {
-  white-space: nowrap;
 }
 
 .macro--column .progress {
@@ -59,6 +55,7 @@
 
 .macro__rest {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   font-size: var(--text-footnote-size);

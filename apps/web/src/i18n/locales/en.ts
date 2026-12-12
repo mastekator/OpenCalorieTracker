@@ -2578,7 +2578,7 @@ export const en = {
     fat: 'Fat',
     carbs: 'Carbs',
     g: 'g',
-    of: '/ {norm} g',
+    of: '/ {norm}\u00a0g',
     row_of: 'of {norm}',
     value_text: '{value} of {norm} g',
   },

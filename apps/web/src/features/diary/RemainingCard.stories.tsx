@@ -141,3 +141,15 @@ export const LongValuesRuDark: Story = {
   ...LongValues,
   globals: { ...LongValues.globals, locale: 'ru', theme: 'dark' },
 };
+/** Over the norm at 320 px / 150 %: the warning icon may take its own line. */
+export const LongValuesOver: Story = {
+  ...LongValues,
+  args: day(
+    { kcal: 4150, proteinG: 300, fatG: 150, carbsG: 400 },
+    { kcal: 2000, proteinG: 120, fatG: 70, carbsG: 250 },
+  ),
+};
+export const LongValuesOverRuDark: Story = {
+  ...LongValuesOver,
+  globals: { ...LongValues.globals, locale: 'ru', theme: 'dark' },
+};
