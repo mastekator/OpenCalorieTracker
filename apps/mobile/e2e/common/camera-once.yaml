@@ -2,9 +2,10 @@
 # answers that it cannot open the photo.
 appId: io.github.mastekator.opencalorietracker
 ---
+# A cold start on the CI simulator sometimes takes about 60 s before the app process runs (OCT-1022).
 - extendedWaitUntil:
     visible: 'Shutter.*|Take Picture|Couldn.t open the photo'
-    timeout: 60000
+    timeout: 120000
 - runFlow:
     when:
       platform: Android
