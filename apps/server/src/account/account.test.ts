@@ -50,6 +50,8 @@ describe('PATCH /api/account/settings', () => {
       streaksEnabled: null,
       normSuggestEnabled: null,
       normSnoozedUntil: null,
+      checkinSeenWeek: null,
+      goalKeptAtKg: null,
     });
     expect(await (await patch({ theme: 'dark' })).json()).toMatchObject({
       theme: 'dark',
@@ -76,6 +78,8 @@ describe('PATCH /api/account/settings', () => {
       streaksEnabled: null,
       normSuggestEnabled: null,
       normSnoozedUntil: null,
+      checkinSeenWeek: null,
+      goalKeptAtKg: null,
     });
     expect(syncRev()).toBe(3);
   });
@@ -141,6 +145,22 @@ describe('PATCH /api/account/settings', () => {
       ).json(),
     ).toMatchObject({ normSuggestEnabled: null, normSnoozedUntil: null });
     expect((await patch({ normSnoozedUntil: '14.12.2026' })).status).toBe(400);
+  });
+
+  it('saves the weekly check-in answers and clears them (ADR-0057 §6)', async () => {
+    const { patch, syncRev } = await setup();
+    const before = syncRev();
+    const set = { checkinSeenWeek: '2026-12-14', goalKeptAtKg: 72.5 };
+    expect(await (await patch(set)).json()).toMatchObject(set);
+    expect(syncRev()).toBe(before + 1);
+    const cleared = { checkinSeenWeek: null, goalKeptAtKg: null };
+    expect(await (await patch(cleared)).json()).toMatchObject(cleared);
+    for (const bad of [
+      { checkinSeenWeek: '14.12.2026' },
+      { goalKeptAtKg: -1 },
+      { goalKeptAtKg: 0 },
+    ])
+      expect((await patch(bad)).status).toBe(400);
   });
 
   it('ignores an edit older than the stored one and answers with current values', async () => {

@@ -1,0 +1,198 @@
+import { addDays, ageYears, weekOf } from '../dates.js';
+import { summarize, type DayTotals, type Summary } from '../diary/summarize.js';
+import {
+  actualExpenditure,
+  MIN_OFFER_DIFF,
+  offerVisible,
+  suggestNorm,
+  weightWindow,
+  type Expenditure,
+  type NormSuggestion,
+  type WeightWindow,
+} from '../norm/adaptive.js';
+import type { Macros } from '../norm/calculate.js';
+import type { Profile } from '../norm/schemas.js';
+import {
+  reportPlan,
+  weightVerdict,
+  type WeightVerdict,
+} from '../report/weight.js';
+import type { Weighing } from '../weight/schemas.js';
+import { weightTrend } from '../weight/trend.js';
+
+export interface CheckinSettings {
+  /** `normSuggestEnabled`: the card's switch; null is on. */
+  normSuggestEnabled: boolean | null | undefined;
+  normSnoozedUntil: string | null | undefined;
+  /** `manual.adaptiveAt` of the profile: when a suggestion was last applied. */
+  adaptiveAt: string | null | undefined;
+  /** The Monday of the week whose check-in was opened or dismissed. */
+  checkinSeenWeek: string | null | undefined;
+  /** The target weight «Keep going» was chosen with. */
+  goalKeptAtKg: number | null | undefined;
+}
+
+export type CheckinWeight =
+  | {
+      status: 'ok';
+      /** Trend at the last weighing on or before Monday (else the first one) and at the week's end. */
+      startKg: number;
+      endKg: number;
+      changeKg: number;
+      /** Weighings in the week. */
+      count: number;
+    }
+  | { status: 'insufficient'; count: number };
+
+export type CheckinPace =
+  | {
+      status: 'ok';
+      /** Trend change over the 21-day window ÷ 3, with its sign. */
+      kgPerWeek: number;
+      /** Planned kg a week with its sign; null without a goal or its pace (E-2.1). */
+      planKgPerWeek: number | null;
+      verdict: WeightVerdict | null;
+      /** Target − the last trend value; null without a target. */
+      toGoalKg: number | null;
+    }
+  | Extract<WeightWindow, { status: 'insufficient' }>;
+
+export type CheckinConclusion =
+  | { kind: 'goal_reached'; targetKg: number }
+  /** `answered`: «Not now» or a recent «Apply» holds it back; the screen hides the buttons. */
+  | { kind: 'suggestion'; suggestion: NormSuggestion; answered: boolean }
+  | { kind: 'norm_fits' }
+  | { kind: 'insufficient' };
+
+export interface WeekCheckin {
+  /** The past Monday–Sunday week. */
+  from: string;
+  to: string;
+  week: Summary;
+  weight: CheckinWeight;
+  pace: CheckinPace;
+  expenditure: Expenditure;
+  /** Null without a norm or a profile and with no goal reached (E-6). */
+  conclusion: CheckinConclusion | null;
+  card: { show: boolean; state: CheckinConclusion['kind'] | null };
+}
+
+/**
+ * The weekly check-in (ADR-0057 §1–§2) from the same functions as the week, weight and report
+ * screens. `days`: every day from 21 days before `today` (as `periodDays` builds them, drinks
+ * as kcal); `weighings`: the whole history. Null for an under-18 user (E-7).
+ */
+export function weekCheckin({
+  days,
+  weighings,
+  profile,
+  norm,
+  settings,
+  today,
+}: {
+  days: readonly DayTotals[];
+  weighings: readonly Weighing[];
+  profile: Profile | null;
+  norm: Macros | null;
+  settings: CheckinSettings;
+  today: string;
+}): WeekCheckin | null {
+  if (profile?.birthDate && ageYears(profile.birthDate, today) < 18)
+    return null;
+  const { from, to } = weekOf(addDays(today, -7));
+  const weekDays = days.filter((d) => d.date >= from && d.date <= to);
+  const week = summarize(weekDays, norm, today);
+
+  const sorted = weighings.toSorted((a, b) => a.date.localeCompare(b.date));
+  const toSunday = sorted.filter((w) => w.date <= to);
+  const count = toSunday.filter((w) => w.date >= from).length;
+  const trend = weightTrend(toSunday);
+  let weight: CheckinWeight = { status: 'insufficient', count };
+  if (trend) {
+    const startKg =
+      trend[
+        Math.max(
+          toSunday.findLastIndex((p) => p.date <= from),
+          0,
+        )
+      ]!;
+    const endKg = trend.at(-1)!;
+    weight = { status: 'ok', startKg, endKg, changeKg: endKg - startKg, count };
+  }
+
+  // The goal and the pace use the trend up to yesterday, as the window does.
+  const lastTrend =
+    weightTrend(sorted.filter((w) => w.date < today))?.at(-1) ?? null;
+  const plan = profile && reportPlan(profile, today);
+  const targetKg = plan?.targetKg ?? null;
+  const window = weightWindow(weighings, today);
+  let pace: CheckinPace = window as CheckinPace;
+  if (window.status === 'ok') {
+    const kgPerWeek = window.trendChangeKg / 3;
+    const k = plan?.kgPerWeek ?? null;
+    pace = {
+      status: 'ok',
+      kgPerWeek,
+      planKgPerWeek:
+        k === null
+          ? null
+          : plan!.goal === 'lose'
+            ? -k
+            : plan!.goal === 'gain'
+              ? k
+              : 0,
+      verdict:
+        k === null
+          ? null
+          : weightVerdict(kgPerWeek, { ...plan!, kgPerWeek: k }),
+      toGoalKg: targetKg === null ? null : targetKg - window.trendKg,
+    };
+  }
+
+  const expenditure = actualExpenditure(days, weighings, today);
+  let conclusion: CheckinConclusion | null = null;
+  const reached =
+    targetKg !== null &&
+    lastTrend !== null &&
+    (plan!.goal === 'lose' ? lastTrend <= targetKg : lastTrend >= targetKg);
+  if (reached && settings.goalKeptAtKg !== targetKg)
+    conclusion = { kind: 'goal_reached', targetKg };
+  else if (profile && norm) {
+    const s = suggestNorm(expenditure, profile, norm.kcal, today);
+    if (!s) conclusion = { kind: 'insufficient' };
+    else if (Math.abs(s.kcal - norm.kcal) < MIN_OFFER_DIFF)
+      conclusion = { kind: 'norm_fits' };
+    else {
+      // The switch only hides the card; the screen opened from «Weight» still shows the offer.
+      const open = offerVisible(
+        s,
+        norm.kcal,
+        {
+          enabled: true,
+          snoozedUntil: settings.normSnoozedUntil,
+          adaptiveAt: settings.adaptiveAt,
+        },
+        today,
+      );
+      conclusion = { kind: 'suggestion', suggestion: s, answered: !open };
+    }
+  }
+
+  const empty = !count && weekDays.every((d) => d.meals === 0 && d.kcal === 0);
+  return {
+    from,
+    to,
+    week,
+    weight,
+    pace,
+    expenditure,
+    conclusion,
+    card: {
+      show:
+        settings.normSuggestEnabled !== false &&
+        !empty &&
+        settings.checkinSeenWeek !== from,
+      state: conclusion?.kind ?? null,
+    },
+  };
+}

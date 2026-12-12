@@ -33,6 +33,10 @@ export const weekOf = (date: string): Period => {
   return { from, to: addDays(from, 6) };
 };
 
+/** The Monday after the week holding `date`: the next weekly check-in day (ADR-0057 §3). */
+export const nextCheckinDay = (date: string): string =>
+  addDays(weekOf(date).from, 7);
+
 /** The calendar month holding `date`. */
 export const monthOf = (date: string): Period => {
   const [y, m] = date.split('-').map(Number) as [number, number];

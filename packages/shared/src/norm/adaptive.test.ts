@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays } from '../dates.js';
+import { addDays, nextCheckinDay } from '../dates.js';
 import type { DayTotals } from '../diary/summarize.js';
 import type { Weighing } from '../weight/schemas.js';
 import {
@@ -288,6 +288,15 @@ describe('offerVisible', () => {
       false,
     );
     expect(offerVisible(s, 1500, { ...on, snoozedUntil }, day)).toBe(true);
+  });
+
+  it('«Not now» on a Tuesday hides it until Monday (ADR-0057 §3)', () => {
+    const snoozedUntil = nextCheckinDay('2026-12-08');
+    const visible = (today: string) =>
+      offerVisible(s, 1500, { ...on, snoozedUntil }, today);
+    expect(visible('2026-12-08')).toBe(false);
+    expect(visible('2026-12-13')).toBe(false);
+    expect(visible('2026-12-14')).toBe(true);
   });
 
   it('waits a week after an applied suggestion', () => {

@@ -6,6 +6,7 @@ import {
 } from './drinks/drinks.js';
 import { LOCALES } from './locales.js';
 import { unitsSchema } from './units.js';
+import { weightKgSchema } from './weight/schemas.js';
 
 export const localeSchema = z.enum(LOCALES);
 export const themeSchema = z.enum(['system', 'light', 'dark']);
@@ -92,6 +93,10 @@ export const accountSettingsSchema = z.object({
   normSuggestEnabled: z.boolean().nullable().optional(),
   /** "Not now" on the norm suggestion: no suggestion until this day. Absent in settings stored by older clients. */
   normSnoozedUntil: z.iso.date().nullable().optional(),
+  /** Monday of the last weekly check-in the user has seen (ADR-0057 §6); null = none. Absent in settings stored by older clients. */
+  checkinSeenWeek: z.iso.date().nullable().optional(),
+  /** Target weight at which the user chose to keep the goal (ADR-0057 §6); null = never. Absent in settings stored by older clients. */
+  goalKeptAtKg: weightKgSchema.nullable().optional(),
 });
 export type AccountSettings = z.infer<typeof accountSettingsSchema>;
 
@@ -118,6 +123,8 @@ export const accountSettingsPatchSchema = z.object({
   streaksEnabled: z.boolean().nullable().optional(),
   normSuggestEnabled: z.boolean().nullable().optional(),
   normSnoozedUntil: z.iso.date().nullable().optional(),
+  checkinSeenWeek: z.iso.date().nullable().optional(),
+  goalKeptAtKg: weightKgSchema.nullable().optional(),
   /** A property of the device, not an edit: not subject to `editedAt`, does not move `settingsRev`. */
   timeZone: timeZoneSchema.optional(),
   editedAt: z.number().int().nonnegative().optional(),

@@ -253,6 +253,8 @@ async function seedAll(db: ServerDb) {
     streaksEnabled: true,
     normSuggestEnabled: null,
     normSnoozedUntil: null,
+    checkinSeenWeek: null,
+    goalKeptAtKg: null,
   });
   await put(db, 'profile', { ...data.profile, rev: await bump(db) });
   for (const key of [
