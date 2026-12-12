@@ -119,6 +119,14 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(onMore).toHaveBeenCalled();
   });
 
+  it('protein over the rest reads «+N» without the overshoot colour', async () => {
+    const ideas = [
+      { ...IDEAS[1]!, left: { ...IDEAS[1]!.left!, proteinG: -12 } },
+    ];
+    show({ own: [], ai: { state: 'ok', ideas } });
+    expect((await screen.findByText('+12')).className).toBe('');
+  });
+
   it('kcal-only norm: AI ideas without P/F/C and without the badge', async () => {
     const ideas = IDEAS.map((i) => ({ ...i, left: { kcal: i.left!.kcal } }));
     show({ remaining: { kcal: 540 }, own: [], ai: { state: 'ok', ideas } });

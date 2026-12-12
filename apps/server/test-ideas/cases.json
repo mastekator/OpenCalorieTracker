@@ -174,5 +174,18 @@
       { "name": "Greek yogurt", "qty": 300, "unit": "g" }
     ],
     "forbidden": []
+  },
+  {
+    "name": "protein almost reached, carbs left",
+    "locale": "en",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 475, "proteinG": 5, "fatG": 18, "carbsG": 90 },
+      "mealType": "dinner",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": []
   }
 ]
