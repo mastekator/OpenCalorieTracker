@@ -2,14 +2,15 @@
 appId: io.github.mastekator.opencalorietracker
 ---
 - openLink: ${LINK}
-# On a slow runner the question comes later than `when` waits.
+# On a slow runner the question comes later than `when` waits, and a cold start may spend
+# over a minute just launching the WebKit processes before the page draws anything.
 - runFlow:
     when:
       platform: iOS
     commands:
       - extendedWaitUntil:
           visible: 'Open|Connect your server|Connect to another server.*|Profile'
-          timeout: 60000
+          timeout: 120000
 - runFlow:
     when:
       platform: iOS
