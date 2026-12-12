@@ -19,26 +19,31 @@ import {
 import { DIET_PROMPT, dietTag, hasDiet } from './diet.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const MEAL_IDEAS_PROMPT_VERSION = 2;
+export const MEAL_IDEAS_PROMPT_VERSION = 3;
 export const MEAL_IDEAS_TIMEOUT_MS = 60_000;
 
 const FRIDGE_PROMPT = `
 - Build each idea from the foods in <fridge>: use no more of a food than its "qty" in its "unit"; a few basics not in <fridge> are fine. For an ingredient from <fridge> give "fridge": its "i", otherwise null.
 - An idea may make several servings: give "servings" (1-6); "grams" are for all of them.`;
 
-/** System prompt: rules only, never user data (ADR-0054 §1, ADR-0055 §5). No cap = no `remaining`. */
+/**
+ * System prompt: rules only, never user data (ADR-0054 §1, §2a, ADR-0055 §5). No cap = no
+ * `remaining`. The goal only switches a rule; its value goes in <request>.
+ */
 export function ideasPrompt(
   locale: string,
   cap: number | undefined,
   withDiet: boolean,
   withFridge = false,
+  gain = false,
 ) {
   const limit =
     cap === undefined
       ? ''
-      : `\n- Each idea is at most ${cap} kcal${withFridge ? ' per serving' : ''}; get close to the remaining protein, fat and carbohydrates, protein first.`;
+      : `\n- Each idea is at most ${cap} kcal${withFridge ? ' per serving' : ''}${gain ? ', as close to that as fits' : ''}. The remaining fat and carbohydrates are upper limits, not amounts to fill. Give at least the remaining protein; more protein is fine.`;
   return `You suggest 2-3 meal ideas ${cap === undefined ? 'for the user' : 'that fit what the user has left to eat today'}, given in <request>.
-- The ideas differ in their ingredients, not only in names.${limit}${withFridge ? FRIDGE_PROMPT : ''}
+- The ideas differ in their ingredients, not only in names.${limit}
+- Suggest ordinary balanced meals with a protein source and vegetables, not sweets or starch to use up what is left, unless "wish" asks for them.${withFridge ? FRIDGE_PROMPT : ''}
 - Fit the user's "goal" (lose, maintain or gain weight), "mealType" and "chips": "noCook" means no cooking, "quick" means quick to make.
 - Do not repeat the dishes in <history> or in "exclude"; suggest something similar instead.
 - Never advise to skip a meal, to eat less or that the user ate too much.
@@ -87,7 +92,13 @@ export async function mealIdeas(
     async (abortSignal, model) => {
       const { output } = await generateText({
         model,
-        system: ideasPrompt(locale, cap, withDiet, !!fridge),
+        system: ideasPrompt(
+          locale,
+          cap,
+          withDiet,
+          !!fridge,
+          profile.goal === 'gain',
+        ),
         messages: [{ role: 'user', content: text }],
         output: Output.object({ schema: mealIdeasModelSchema }),
         maxRetries: 0,
@@ -100,7 +111,9 @@ export async function mealIdeas(
           value: undefined,
           cause: new Error('no usable idea'),
         });
-      return { ideas: rankIdeas(output.ideas, req.remaining, fridge) };
+      return {
+        ideas: rankIdeas(output.ideas, req.remaining, fridge, profile.goal),
+      };
     },
   );
 }
