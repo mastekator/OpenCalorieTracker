@@ -739,6 +739,56 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
   });
 });
 
+describe('«What is it?» (ADR-0062)', () => {
+  const { what } = QUESTION_CASES;
+
+  it('latte 240 ml → magic 150 ml: name, volume, kcal and macros; still a drink in ml', () => {
+    const rows = toRows(what.dishes, what.questions);
+    const row = answer(rows, rows[0]!.id, 1).rows[0]!;
+    expect(row.shown).toBe(150);
+    expect(row.drink).toBe(true);
+    expect(itemOf(row)).toMatchObject({
+      name: 'Magic',
+      grams: 150,
+      kcal: 110,
+      proteinG: 6,
+      fatG: 6,
+      carbsG: 8,
+      unit: 'ml',
+    });
+  });
+
+  it('a volume set by hand stays', () => {
+    const [row] = toRows(what.dishes, what.questions);
+    const set: Row = { ...row!, grams: 200, shown: 200, fixed: ['grams'] };
+    const magic = answer([set], set.id, 1).rows[0]!;
+    expect(magic.shown).toBe(200);
+    expect(itemOf(magic)).toMatchObject({ name: 'Magic', unit: 'ml' });
+    expect(itemOf(magic).kcal).toBeCloseTo((110 * 200) / 150);
+  });
+
+  it('two identical coffees: the answer changes only its own', () => {
+    const rows = toRows(what.dishes, what.questions);
+    const res = answer(rows, rows[1]!.id, 2).rows;
+    expect(res.map((r) => r.original.name)).toEqual(['Latte', 'Cappuccino']);
+    expect(res[0]).toBe(rows[0]);
+  });
+
+  it('a dish the note named gets «name» fixed once, and the next request sends it', () => {
+    const rows = toRows(what.dishes);
+    const named = { ...ai('Magic', 150, 110, 'd1'), named: true };
+    const res = applyRefine(rows, [named, ai('Latte', 240, 130, 'd2')]);
+    expect(res.rows.map((r) => r.fixed)).toEqual([['name'], []]);
+    expect(toRequest(res.rows)[0]!.fixed).toEqual(['name']);
+    // Already the user's: not added twice, and an unchanged dish gets it too.
+    const again = applyRefine(res.rows, [
+      named,
+      { ...ai('Latte', 240, 130, 'd2'), named: true },
+    ]);
+    expect(again.rows.map((r) => r.fixed)).toEqual([['name'], ['name']]);
+  });
+});
+
 describe('a quick dish (ADR-0044 §1)', () => {
   const quick = () =>
     quickRow({ name: 'Cafe', kcal: 600, proteinG: 20, fatG: 30, carbsG: 50 });

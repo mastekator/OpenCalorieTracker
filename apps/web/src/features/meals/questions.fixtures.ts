@@ -130,6 +130,26 @@ export const QUESTION_CASES = {
       },
     ],
   },
+  /** ADR-0062: «What is it?» about two identical lattes; a magic comes in its own smaller cup. */
+  what: {
+    dishes: [0, 1].map(() => ({
+      ...d('Latte', 240, 130, 7, 7, 10),
+      confidence: 0.9,
+      unit: 'ml',
+      drink: true,
+    })),
+    questions: [0, 1].map((dish) => ({
+      dish,
+      text: 'What is it?',
+      guess: 0,
+      what: true,
+      options: [
+        o('Latte', 'Latte', 240, 130, 7, 7, 10),
+        o('Magic', 'Magic', 150, 110, 6, 6, 8),
+        o('Cappuccino', 'Cappuccino', 180, 90, 5, 5, 7),
+      ],
+    })),
+  },
   /** K7: «Is it your recipe?» (OCT-352 3.1): the user's cheesecake, the guess the usual one. */
   k7: {
     dishes: [{ ...d('Cheesecake', 150, 480, 9, 34, 35), confidence: 0.6 }],

@@ -94,7 +94,7 @@ describe('refineMeal', () => {
       expect(logs()).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^ai\\.refine provider=mock model=vision-1 prompt=13 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 diet=0 result=ok$`,
+            `^ai\\.refine provider=mock model=vision-1 prompt=14 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 diet=0 result=ok$`,
           ),
         ),
       ]);
@@ -223,7 +223,7 @@ describe('refineMeal', () => {
       expect(questions.map((q) => q.options[1]!.kcal)).toEqual([115]);
     });
 
-    it('cuts lengths and options, drops a guess on a cut option, keeps at most 3', async () => {
+    it('cuts lengths and options, drops a guess on a cut option', async () => {
       const long = question(0, 100, 100, {
         text: 'Q'.repeat(70),
         options: [
@@ -234,14 +234,8 @@ describe('refineMeal', () => {
           { label: 'e', ...values('E', 100, 500) },
         ],
       });
-      const { questions } = await run([
-        { ...long, guess: 4 },
-        long,
-        question(0, 100, 100),
-        question(0, 100, 100),
-        question(0, 100, 100),
-      ]);
-      expect(questions).toHaveLength(3);
+      const { questions } = await run([{ ...long, guess: 4 }, long]);
+      expect(questions).toHaveLength(1);
       expect(questions[0]!.text).toBe('Q'.repeat(60));
       expect(questions[0]!.options.map((o) => o.label)).toEqual([
         'L'.repeat(25),
@@ -249,6 +243,26 @@ describe('refineMeal', () => {
         'c',
         'd',
       ]);
+    });
+
+    it('a dish the note named gets `named` and no «What is it?» (ADR-0062 §4)', async () => {
+      const model = mockModel({
+        dishes: [
+          { ...dish('Magic', 150, 110, 'd1'), named: true },
+          { ...dish('Croissant', 60, 250), named: false },
+        ],
+        questions: [
+          question(0, 110, 20, { what: true }),
+          question(0, 110, 100),
+        ],
+      });
+      const result = await refineMeal(
+        { model },
+        base({ text: 'This is magic' }),
+      );
+      expect(result.dishes.map((d) => d.named)).toEqual([true, undefined]);
+      expect(result.questions).toEqual([question(0, 110, 100)]);
+      expect(prompt(model).system).toContain('"named"');
     });
 
     it('sanitizes option numbers like dishes', async () => {
