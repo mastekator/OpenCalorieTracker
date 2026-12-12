@@ -50,7 +50,6 @@ async function show(over: Partial<Props> = {}) {
     onAdd: vi.fn(),
     onEdit: vi.fn(),
     onSetGoal: vi.fn(),
-    onMaintain: vi.fn(async () => {}),
     ...over,
   };
   const r = render(
@@ -231,7 +230,6 @@ describe('WeightView', () => {
           onAdd={onAdd}
           onEdit={vi.fn()}
           onSetGoal={vi.fn()}
-          onMaintain={vi.fn(async () => {})}
         />
       </I18nProvider>,
     );

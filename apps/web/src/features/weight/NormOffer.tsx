@@ -89,11 +89,11 @@ export function useNormActions(today: string) {
         t('adaptive.applied', { n: num(s.kcal) }),
       );
   };
-  const maintain = (e: Expenditure) => {
+  const maintain = async (e: Expenditure) => {
     if (!profile) return;
     const plan = maintenancePlan(profile.profile, e, today);
     if (plan)
-      void save(
+      await save(
         profile,
         plan.profile,
         plan.suggestion,
@@ -106,6 +106,28 @@ export function useNormActions(today: string) {
   const keepGoal = (targetKg: number) =>
     void patchSettings(db, { goalKeptAtKg: targetKg });
   return { apply, keep, maintain, keepGoal };
+}
+
+/** «Actual expenditure» over the window from the local copy; undefined while loading. */
+function useExpenditure(today: string, days: readonly DayTotals[] | undefined) {
+  const weighings = useWeighings();
+  return useMemo(
+    () => days && weighings && actualExpenditure(days, weighings, today),
+    [days, weighings, today],
+  );
+}
+
+/**
+ * «Switch to maintenance» on the weight card: the same plan and save as the weekly check-in
+ * and the profile form (ADR-0057 §5). Undefined while the expenditure loads, null without a plan.
+ */
+export function useMaintenance(today: string) {
+  const profile = useProfile();
+  const e = useExpenditure(today, useBurnDays(today));
+  const { maintain } = useNormActions(today);
+  if (!e || !profile) return undefined;
+  const plan = maintenancePlan(profile.profile, e, today);
+  return plan && { kcal: plan.kcal, maintain: () => maintain(e) };
 }
 
 /** The norm offer inside BurnCard with its actions (ADR-0045 §3), or nothing to show. */
@@ -122,13 +144,9 @@ export function NormOffer({
   const { apply, keep } = useNormActions(today);
   const settings = useSettings();
   const profile = useProfile();
-  const weighings = useWeighings();
   const norm = useNorm(today);
   const currentKcal = norm?.kcal ?? null;
-  const expenditure = useMemo(
-    () => days && weighings && actualExpenditure(days, weighings, today),
-    [days, weighings, today],
-  );
+  const expenditure = useExpenditure(today, days);
   if (!expenditure || expenditure.status !== 'ok' || !profile || !settings)
     return null;
   const s = suggestNorm(expenditure, profile.profile, currentKcal, today);

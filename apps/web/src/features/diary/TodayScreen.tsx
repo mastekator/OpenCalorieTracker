@@ -76,7 +76,6 @@ import {
 } from '../../ui/QuickKcalSheet/QuickKcalSheet';
 import { useCapture } from '../meals/CaptureContext';
 import { DropZone } from '../meals/DropZone';
-import { saveProfile } from '../profile/ProfileScreen';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import { DrinksMealRow, kcalDrinks } from '../water/DrinksMealRow';
 import { useVolume } from '../water/format';
@@ -95,6 +94,7 @@ import { useAddSupplement } from '../supplements/useAddSupplement';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { TodayCheckin } from '../checkin/CheckinCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
+import { useMaintenance } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
 import { useIdeas } from '../ideas/useIdeas';
@@ -344,6 +344,7 @@ export function TodayScreen() {
   const db = useDb();
   const { t, num } = useT();
   const toast = useToast();
+  const maintenance = useMaintenance(today);
   const online = useOnline();
   const { user } = useSession();
   const [deviceAi] = useDeviceAi(user?.id);
@@ -466,22 +467,7 @@ export function TodayScreen() {
               onAdd={() => setWeighIn(true)}
               onOpen={() => navigate('/weight')}
               onSetGoal={() => navigate('/profile')}
-              onMaintain={() =>
-                profile
-                  ? saveProfile(db, {
-                      profile: {
-                        ...profile.profile,
-                        goal: 'maintain',
-                        targetWeightKg: null,
-                        deadline: null,
-                      },
-                      manual: profile.manual,
-                    }).then(
-                      () => toast({ text: t('save.done') }),
-                      () => toast({ text: t('save.error') }),
-                    )
-                  : Promise.resolve()
-              }
+              maintenance={maintenance}
               onRetry={(w) => void putWeighing(db, w.date, w.weightKg)}
             />
             {profile && weighings && (

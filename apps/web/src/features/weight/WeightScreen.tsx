@@ -30,15 +30,18 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import { useToast } from '../../ui/Toast/Toast';
 import { useToday } from '../diary/useToday';
-import { saveProfile } from '../profile/ProfileScreen';
 import { CHECKIN_PATH } from '../checkin/CheckinScreen';
 import { BurnCard } from './BurnCard';
-import { NormOffer, useBurnDays } from './NormOffer';
+import { NormOffer, useBurnDays, useMaintenance } from './NormOffer';
 import { NB, useWeightFormat } from './format';
 import { WeighInSheet } from './WeighInSheet';
-import { goalTarget, WeightGoal, type CardWeighing } from './WeightCard';
+import {
+  goalTarget,
+  WeightGoal,
+  type CardWeighing,
+  type Maintenance,
+} from './WeightCard';
 import { WeightChart } from './WeightChart';
 import {
   axisStart,
@@ -63,7 +66,7 @@ type Props = {
   /** Opens a weighing in the edit sheet. */
   onEdit: (date: string) => void;
   onSetGoal: () => void;
-  onMaintain: () => Promise<void>;
+  maintenance?: Maintenance;
   /** Day totals for «Actual expenditure»; undefined while loading or not shown. */
   days?: readonly DayTotals[];
   /** Today's kcal norm, null without one; undefined while loading. */
@@ -82,7 +85,7 @@ export function WeightView({
   onAdd,
   onEdit,
   onSetGoal,
-  onMaintain,
+  maintenance,
   days,
   normKcal,
   offer,
@@ -240,7 +243,7 @@ export function WeightView({
           latest={latest}
           online={online}
           onSetGoal={onSetGoal}
-          onMaintain={onMaintain}
+          maintenance={maintenance}
         />
       </section>
       <div className="weight-screen__add">{add}</div>
@@ -427,8 +430,6 @@ const WeightRow = memo(function WeightRow({
 export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const today = useToday();
   const db = useDb();
-  const { t } = useT();
-  const toast = useToast();
   const online = useOnline();
   const { user } = useSession();
   const settings = useSettings();
@@ -437,6 +438,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const weighings = useWeighings();
   const norm = useNorm(today);
   const days = useBurnDays(today);
+  const maintenance = useMaintenance(today);
   // undefined: closed; null: a new weighing; a date: that weighing.
   const [sheet, setSheet] = useState<string | null | undefined>();
 
@@ -454,22 +456,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         days={days}
         offer={<NormOffer today={today} days={days} />}
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
-        onMaintain={() =>
-          profile
-            ? saveProfile(db, {
-                profile: {
-                  ...profile.profile,
-                  goal: 'maintain',
-                  targetWeightKg: null,
-                  deadline: null,
-                },
-                manual: profile.manual,
-              }).then(
-                () => toast({ text: t('save.done') }),
-                () => toast({ text: t('save.error') }),
-              )
-            : Promise.resolve()
-        }
+        maintenance={maintenance}
       />
       {profile && weighings && (
         <WeighInSheet

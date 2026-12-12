@@ -1121,6 +1121,7 @@ export const en = {
     reached_title: 'Goal reached · {weight}',
     reached_body:
       'Switch to “Maintain weight”? Your target will change to maintenance.',
+    reached_kcal: 'Switch to “Maintain weight”? Your target will be {n} kcal.',
     empty_title: 'Log your weight',
     empty_body: 'Your daily target will update itself after each weigh-in.',
     add: 'Log weight',
