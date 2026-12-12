@@ -10,6 +10,7 @@ import type {
   DrinkEntry,
   DrinkEntryInput,
   Dose,
+  EnergyDay,
   DoseInput,
   Integrations,
   AccountSettingsPatch,
@@ -33,7 +34,10 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 10;
+export const DB_VERSION = 11;
+
+/** A day's active energy with when the phone sent it. */
+export type StoredEnergyDay = EnergyDay & { updatedAt: string };
 
 /** An offline photo; as bytes where the browser keeps no Blob (Safari private window, OCT-567). */
 export type StoredPhoto = Blob | { data: ArrayBuffer; type: string };
@@ -80,6 +84,8 @@ export interface OctDb extends DBSchema {
   photos: { key: string; value: StoredPhoto };
   /** The weight diary, one weighing per day (ADR-0016 §4). */
   weighings: { key: string; value: Weighing };
+  /** Active energy per day from the phone, read-only here (ADR-0048 §7). */
+  energyDays: { key: string; value: StoredEnergyDay };
   /** Recipes, read-only offline (ADR-0023 §4). */
   recipes: { key: number; value: Recipe };
   /** Cooked leftovers (ADR-0047); never deleted, a discarded one keeps `discardedAt`. */
@@ -212,6 +218,10 @@ export function openUserDb(userId: number) {
       if (oldVersion < 9) db.createObjectStore('reports');
       if (oldVersion < 10) {
         db.createObjectStore('fridgeItems', { keyPath: 'id' });
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
+      if (oldVersion < 11) {
+        db.createObjectStore('energyDays', { keyPath: 'date' });
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
     },

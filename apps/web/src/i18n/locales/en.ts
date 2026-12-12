@@ -2539,7 +2539,19 @@ export const en = {
     log_serving: 'Log a serving',
     can_cook: 'Your recipes: everything at home · {n}',
   },
+  burned: {
+    sheet: {
+      title: 'Burned today',
+      body: 'Active energy from Health: steps, workouts, movement. Updated today at {time} — the day isn’t over yet.',
+      note: 'Your remaining target doesn’t change: it already counts the activity level from your profile.',
+      note_adaptive:
+        'Your target comes from your weight trend and already includes what you burn.',
+    },
+  },
   today: {
+    burned: 'Burned',
+    burned_from: 'Health',
+    burned_label: 'Burned {kcal} kcal, from Health, updated at {time}. Details',
     ideas: 'What to eat?',
     ideas_label: 'What to eat? Meal ideas for what’s left',
     ideas_offline: 'Needs internet',

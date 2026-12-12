@@ -221,6 +221,16 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
+  it('energy: today’s total as a phone would send it (ADR-0048 §7)', async () => {
+    expect((await sync(0)).energyDays).toEqual([
+      {
+        date: expect.any(String),
+        activeKcal: 420,
+        updatedAt: expect.any(String),
+      },
+    ]);
+  });
+
   it('weighings: the latest by date is the profile weight; a deleted one is null', async () => {
     const { rev } = await sync(0);
     const saved = (await put(`/api/weighings/${today}`, {

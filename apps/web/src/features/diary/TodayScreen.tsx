@@ -44,6 +44,7 @@ import {
   useNorm,
   usePeriod,
   useProfile,
+  useEnergyDay,
   useReadyDishes,
   useSettings,
   useSupplements,
@@ -104,6 +105,7 @@ import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
 import { useMicros } from '../micros/useMicros';
+import { BurnedLine } from './BurnedLine';
 import { RemainingCard } from './RemainingCard';
 import { useToday } from './useToday';
 import { useUndoDelete } from './undoDelete';
@@ -156,6 +158,8 @@ type ViewProps = {
   ideas?: ComponentProps<typeof RemainingCard>['ideas'];
   /** Micronutrients module on: the line in the day total (OCT-786 B). */
   micros?: ReactNode;
+  /** Today's «Burned» line, when the phone sent a total (ADR-0048 §7). */
+  burned?: ReactNode;
 };
 
 const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
@@ -183,6 +187,7 @@ export function TodayView({
   onQuick,
   ideas,
   micros,
+  burned,
 }: ViewProps) {
   const { t, locale } = useT();
   const desktop = useDesktop();
@@ -229,6 +234,7 @@ export function TodayView({
           remaining={norm && remainingOf(norm, eaten)}
           weekRemainingKcal={norm ? weekRemainingKcal : undefined}
           ideas={ideas}
+          burned={burned}
           micros={micros}
         />
         {offer}
@@ -354,6 +360,7 @@ export function TodayScreen() {
   const allRecipes = useRecipes();
   const profile = useProfile();
   const weighings = useWeighings();
+  const energy = useEnergyDay(today);
   const [weighIn, setWeighIn] = useState(false);
   const [copyDay, setCopyDay] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -427,6 +434,15 @@ export function TodayScreen() {
         drinks={drinks}
         ideas={ideas.card}
         micros={micros.line}
+        burned={
+          energy && (
+            <BurnedLine
+              kcal={energy.activeKcal}
+              updatedAt={energy.updatedAt}
+              adaptive={!!profile?.manual?.adaptiveAt}
+            />
+          )
+        }
         norm={norm}
         weekRemainingKcal={weekRemainingKcal}
         highlight={highlight}

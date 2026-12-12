@@ -22,6 +22,8 @@ type Props = {
    * shows it with at least IDEA_MIN_KCAL left. Offline: disabled with «Needs internet».
    */
   ideas?: { onOpen: () => void; offline: boolean };
+  /** Today's «Burned» line (ADR-0048 §7): next to eaten, never in `remaining`. */
+  burned?: ReactNode;
   /** Micronutrients module on: its line at the card's bottom (OCT-786 B). */
   micros?: ReactNode;
 };
@@ -39,6 +41,7 @@ export function RemainingCard({
   remaining,
   weekRemainingKcal,
   ideas,
+  burned,
   micros,
 }: Props) {
   const { t, num } = useT();
@@ -132,6 +135,7 @@ export function RemainingCard({
           <ChevronRight aria-hidden="true" />
         </Link>
       )}
+      {burned}
       {micros}
     </section>
   );

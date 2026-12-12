@@ -62,6 +62,7 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
       'waterGoals',
       'readyDishes',
       'fridgeItems',
+      'energyDays',
       'supplements',
       'supplementDoses',
     ],
@@ -121,6 +122,12 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   const fridge = tx.objectStore('fridgeItems');
   for (const item of page.fridgeItems ?? [])
     await (item.deletedAt ? fridge.delete(item.id) : fridge.put(item));
+  // Read-only here: no outbox to wait for (ADR-0048 §7).
+  const energy = tx.objectStore('energyDays');
+  for (const { date, activeKcal, updatedAt } of page.energyDays ?? [])
+    await (activeKcal === null
+      ? energy.delete(date)
+      : energy.put({ date, activeKcal, updatedAt }));
   // Merged, not skipped while a putAwards is queued: the merge is idempotent (ADR-0032 §3).
   const awards = tx.objectStore('awards');
   for (const award of page.awards ?? [])
