@@ -89,7 +89,10 @@ export async function syncHealthMeals(
     });
   for (const meal of local) {
     const version = meal.editRev ?? 0;
-    if (new Date(meal.eatenAt) < from || versions.get(meal.clientId) === version)
+    if (
+      new Date(meal.eatenAt) < from ||
+      versions.get(meal.clientId) === version
+    )
       continue;
     await attempt(
       plugin.writeMeal({

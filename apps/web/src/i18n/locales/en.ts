@@ -365,11 +365,13 @@ export const en = {
       intro_title: 'Connect Apple Health',
       intro_meals: 'Write meals',
       intro_meals_desc: 'Energy, protein, fat, carbs and time of each meal.',
-      intro_system: 'Next, the system asks about each data type — you can pick just some.',
+      intro_system:
+        'Next, the system asks about each data type — you can pick just some.',
       continue: 'Continue',
       not_now: 'Not now',
       denied_title: 'No access to Apple Health',
-      denied_body: 'Meals aren’t written: writing is off in the settings. Allow it in Settings → Health → Data Access & Devices → OpenCalorieTracker. Your diary works as usual.',
+      denied_body:
+        'Meals aren’t written: writing is off in the settings. Allow it in Settings → Health → Data Access & Devices → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Settings',
     },
     export: {

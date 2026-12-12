@@ -484,7 +484,10 @@ export function AppScreens() {
         <Route path={HEALTH_PATH}>
           <Screen
             title={t('integr.health.screen_title')}
-            back={{ href: INTEGRATIONS_PATH, label: t('settings.integrations') }}
+            back={{
+              href: INTEGRATIONS_PATH,
+              label: t('settings.integrations'),
+            }}
           >
             <HealthScreen />
           </Screen>

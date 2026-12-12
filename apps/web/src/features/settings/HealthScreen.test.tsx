@@ -39,7 +39,9 @@ it('asks the OS only after our sheet and «Continue», then turns writing on', a
   expect(plugin.requestAuthorization).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await vi.waitFor(() => expect(readHealthMeals(736)).toBe(true));
-  expect(plugin.requestAuthorization).toHaveBeenCalledWith({ types: ['meals'] });
+  expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+    types: ['meals'],
+  });
 });
 
 it('«Not now» asks nothing and leaves the switch off', async () => {

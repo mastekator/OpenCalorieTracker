@@ -70,9 +70,7 @@ export function HealthView({
       <List
         title={t('integr.health.write')}
         footer={
-          available
-            ? t('integr.health.note')
-            : t('integr.health.unavailable')
+          available ? t('integr.health.note') : t('integr.health.unavailable')
         }
       >
         <ListRow
@@ -130,7 +128,10 @@ export function HealthScreen() {
     // Writing is the one thing iOS tells: refused, the switch stays off and the banner says where to allow it.
     const granted = await plugin
       ?.requestAuthorization({ types: ['meals'] })
-      .then((r) => r.meals, () => false);
+      .then(
+        (r) => r.meals,
+        () => false,
+      );
     setDenied(!granted);
     if (granted) setOn(true);
   };

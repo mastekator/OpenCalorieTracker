@@ -23,9 +23,9 @@ const meal = (clientId: string, day: number, editRev?: number) =>
   }) as unknown as Meal;
 
 const fake = (written: { id: string; version: number }[]) => ({
-  listMeals: vi.fn(async () => ({ meals: written })),
-  writeMeal: vi.fn(async () => {}),
-  deleteMeal: vi.fn(async () => {}),
+  listMeals: vi.fn<HealthPlugin['listMeals']>(async () => ({ meals: written })),
+  writeMeal: vi.fn<HealthPlugin['writeMeal']>(async () => {}),
+  deleteMeal: vi.fn<HealthPlugin['deleteMeal']>(async () => {}),
 });
 const run = (plugin: ReturnType<typeof fake>) =>
   syncHealthMeals(db, plugin as unknown as HealthPlugin, now);

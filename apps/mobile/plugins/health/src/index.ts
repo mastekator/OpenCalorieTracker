@@ -19,7 +19,9 @@ export type HealthMeal = {
 export interface HealthPlugin {
   isAvailable(): Promise<{ available: boolean }>;
   /** Shows the system screen for types not asked yet. `meals`: writing is allowed (reads are never told). */
-  requestAuthorization(options: { types: HealthType[] }): Promise<{ meals: boolean }>;
+  requestAuthorization(options: {
+    types: HealthType[];
+  }): Promise<{ meals: boolean }>;
   /** The latest weight and height, birth date (YYYY-MM-DD) and sex; absent when unknown or not allowed. */
   readProfile(): Promise<{
     weightKg?: number;
