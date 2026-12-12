@@ -140,6 +140,7 @@ export * from './norm/may-contain.js';
 export * from './norm/calculate.js';
 export * from './norm/adaptive.js';
 export * from './norm/interview.js';
+export * from './checkin/checkin.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
 export * from './report/report.js';
