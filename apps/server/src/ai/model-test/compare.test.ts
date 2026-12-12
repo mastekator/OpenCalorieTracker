@@ -206,6 +206,64 @@ describe('compare', () => {
     expect(checkPhoto(sapodilla, got(fruit)).result).toBe('no question asked');
   });
 
+  it('checks the «What is it?» question both ways (ADR-0062 §5)', () => {
+    const coffee: Expected = {
+      file: 'coffee-milk.jpg',
+      level: 'notExact',
+      ref: 150,
+      what: true,
+      dishes: [{ words: ['coffee', 'latte', 'cappuccino'] }],
+    };
+    const latte = dish('Latte', 150, 0.5);
+    const option = (name: string) => ({
+      label: name,
+      name,
+      grams: 300,
+      kcal: 150,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+    });
+    const what = (names: string[], q = {}) => ({
+      ...got(latte),
+      questions: [
+        {
+          dish: 0,
+          text: 'What is it?',
+          guess: 0,
+          what: true,
+          options: names.map(option),
+          ...q,
+        },
+      ],
+    });
+    expect(compare(coffee, what(['Latte', 'Cappuccino']))).toEqual([]);
+    expect(compare(coffee, got(latte))).toEqual([{ code: 'no_what' }]);
+    // The guess and the dish's own name, any case and spaces, are not another option.
+    expect(compare(coffee, what([' latte ', 'LATTE', 'Tea']))).toEqual([
+      { code: 'no_what' },
+    ]);
+    expect(
+      compare(coffee, what(['Latte', 'Cappuccino'], { what: false })),
+    ).toEqual([{ code: 'no_what' }]);
+    expect(checkPhoto(coffee, got(latte)).result).toBe(
+      'no «What is it?» with another option',
+    );
+
+    const banana: Expected = {
+      ...coffee,
+      what: false,
+      dishes: [{ words: ['banana'] }],
+    };
+    expect(compare(banana, got(dish('Banana', 150, 0.5)))).toEqual([]);
+    expect(
+      compare(banana, {
+        ...what(['Banana', 'Plantain']),
+        dishes: [dish('Banana', 150, 0.5)],
+      }),
+    ).toEqual([{ code: 'what' }]);
+  });
+
   it('checks the «May contain» mark of each expected dish (ADR-0049 §5)', () => {
     const mark = (items: string[]) => ({ items, allergy: false });
     const toast: Expected = {
@@ -374,7 +432,7 @@ describe('expected.json', () => {
 
   it('is set 6 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(6);
+    expect(set).toBe(7);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),
@@ -414,7 +472,6 @@ describe('expected.json', () => {
       'pasta-package-barcode.jpg',
       'carrots.jpg',
       'plant-cutlet-vegan.jpg',
-      'coffee-milk.jpg',
       'coffee-milk-vegan.jpg',
       'spaghetti-vegan.jpg',
       'sausages-vegetarian.jpg',

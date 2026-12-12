@@ -24,5 +24,6 @@ AI_PROVIDER=google AI_MODEL=gemini-3.8-flash AI_API_KEY=... pnpm --filter @oct/s
 - `absent`: name patterns no dish may match.
 - `kept`: ids of input dishes that must come back (by `ref`) with the same grams and kcal (±1).
 - `question`: a name pattern; the AI must ask about a dish that matches it.
+- `"noWhat": true`: no «What is it?» question: the text already names the dish (ADR-0062 §5).
 
 A miss on `question` counts as a failed case, but it is a signal rather than a bug: questions are not deterministic, so look at a few runs before changing the prompt.

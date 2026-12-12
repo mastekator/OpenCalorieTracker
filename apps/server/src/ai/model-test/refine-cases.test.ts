@@ -84,5 +84,9 @@ describe('checkCase', () => {
       'd1 not kept',
     );
     expect(miss(good.dishes, [])).toBe('question');
+    const noWhat = { ...c, expect: { noWhat: true as const } };
+    const asked = [{ ...good.questions[0]!, what: true }];
+    expect(checkCase(noWhat, { ...good, questions: asked })).toBe('what');
+    expect(checkCase(noWhat, good)).toBeNull();
   });
 });
