@@ -37,6 +37,9 @@ const open: Story['play'] = async ({ canvas }) =>
 /** 4.1: the row at the bottom of the day card. */
 export const Row: Story = {};
 export const RowDark: Story = { globals: dark };
+/** Five-digit burn: on 320 px with a large font the source wraps under the number. */
+export const RowLong: Story = { args: { kcal: 12345 } };
+export const RowLongDark: Story = { args: { kcal: 12345 }, globals: dark };
 /** Tapped: why «Left» doesn't change. */
 export const Sheet: Story = { play: open };
 export const SheetDark: Story = { play: open, globals: dark };

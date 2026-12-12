@@ -24,6 +24,15 @@
   border-radius: 0;
 }
 
+.burned-line__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+
 .burned-line b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;

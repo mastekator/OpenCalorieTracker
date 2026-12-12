@@ -31,15 +31,17 @@ export function BurnedLine({ kcal, updatedAt, adaptive = false }: Props) {
         onClick={() => setOpen(true)}
       >
         <Activity aria-hidden="true" />
-        <span>
-          {t('today.burned')}{' '}
-          <b>
-            {num(kcal)}
-            {' '}
-            {t('today.kcal')}
-          </b>
+        <span className="burned-line__text">
+          <span>
+            {t('today.burned')}{' '}
+            <b>
+              {num(kcal)}
+              {' '}
+              {t('today.kcal')}
+            </b>
+          </span>
+          <small>{t('today.burned_from')}</small>
         </span>
-        <small>{t('today.burned_from')}</small>
         <ChevronRight aria-hidden="true" />
       </button>
       <Sheet
