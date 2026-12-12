@@ -22,7 +22,7 @@ import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 import { rememberer } from '../barcodes/remember.js';
-import { parseMicros, readMeal, type MealRow } from './read.js';
+import { parseMicros, readMeal, storedMicros, type MealRow } from './read.js';
 import { deleteMeals } from './remove.js';
 import { enqueueMealSaved } from '../webhooks/outbox.js';
 
@@ -150,10 +150,8 @@ export function mealStore({
           : ((ownReady.get(d.readyDishId, userId) as number | undefined) ??
               null),
         d?.mayContain ? JSON.stringify(d.mayContain) : null,
-        // An empty object is stored as unknown.
-        d?.micros && Object.keys(d.micros).length
-          ? JSON.stringify(d.micros)
-          : null,
+        // An empty object is stored as unknown; scaleMicros drops `known` entries without a value.
+        storedMicros(d?.micros),
       );
       if (d) remember(userId, d, now);
     });

@@ -1,4 +1,5 @@
 import { MICRO_KEYS, type MicroKey, type Micros } from '@oct/shared';
+import { Spoken } from '../../features/micros/MicrosLine';
 import { microNum, microUnit } from '../../features/micros/share';
 import { useT } from '../../i18n';
 import './DishMicros.css';
@@ -60,7 +61,19 @@ export function DishMicros({ micros, source, amount }: Props) {
               <div key={k} className="dish-micros__row">
                 <dt>{t(`micros.key.${k}`)}</dt>
                 <dd>
-                  {micros?.[k] === undefined ? noData : value(k, micros[k])}
+                  {micros?.[k] === undefined ? (
+                    noData
+                  ) : micros.known?.[k] === undefined ? (
+                    value(k, micros[k])
+                  ) : (
+                    // Part of the recipe has no data: a lower bound (ADR-0063 §1).
+                    <Spoken
+                      shown={`≥\u00a0${value(k, micros[k])}`}
+                      spoken={t('micros.at_least', {
+                        pct: value(k, micros[k]),
+                      })}
+                    />
+                  )}
                 </dd>
               </div>
             ))}

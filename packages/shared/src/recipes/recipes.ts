@@ -165,13 +165,36 @@ type Calc = Pick<RecipeInput, 'cookedG' | 'servings'> & {
 
 const ZERO: Nutrients = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
 
-/** A key is summed only when every ingredient with grams has it: a gap is unknown, not 0 (ADR-0053 §3). */
+/** Below 1: a gap anywhere keeps the sum a lower bound, even a 0-kcal one like salt (ADR-0063 §1). */
+const KNOWN_MAX = 0.99;
+
+/**
+ * A key sums over the ingredients with grams that have it; a gap is unknown, not 0. With a gap the
+ * key gets `known`: the kcal share of the ingredients that have it (ADR-0063 §1).
+ */
 function sumMicros(ingredients: Calc['ingredients']): Micros | undefined {
   const weighed = ingredients.filter((i) => i.grams > 0);
+  const kcal = weighed.reduce((s, i) => s + Math.max(i.kcal, 0), 0);
   const out: Micros = {};
-  for (const key of MICRO_KEYS)
-    if (weighed.length && weighed.every((i) => i.micros?.[key] !== undefined))
-      out[key] = weighed.reduce((s, i) => s + i.micros![key]!, 0);
+  for (const key of MICRO_KEYS) {
+    let sum: number | undefined;
+    let knownKcal = 0;
+    let full = true;
+    for (const i of weighed) {
+      const v = i.micros?.[key];
+      const share = v === undefined ? 0 : (i.micros?.known?.[key] ?? 1);
+      if (v !== undefined) sum = (sum ?? 0) + v;
+      if (share < 1) full = false;
+      knownKcal += Math.max(i.kcal, 0) * share;
+    }
+    if (sum === undefined) continue;
+    out[key] = sum;
+    if (!full)
+      (out.known ??= {})[key] = Math.min(
+        kcal > 0 ? knownKcal / kcal : 1,
+        KNOWN_MAX,
+      );
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -207,10 +230,10 @@ export function per100(r: Calc): Nutrients {
   const { micros, ...out } = fromPer100(totals, 10000 / basis);
   // A cooked weight far below the raw one could concentrate micros past the cap the meals API
   // checks (OCT-856); such keys are unknown rather than a portion that cannot be logged.
-  const kept = scaleMicros(micros, (v) => v);
-  for (const k of MICRO_KEYS)
-    if (kept?.[k] !== undefined && kept[k] > MICRO_MAX_100[k]) delete kept[k];
-  return kept && Object.keys(kept).length ? { ...out, micros: kept } : out;
+  const kept = scaleMicros(micros, (v, k) =>
+    v > MICRO_MAX_100[k] ? undefined : v,
+  );
+  return kept ? { ...out, micros: kept } : out;
 }
 
 /** Grams in one serving, or null when the recipe has no servings (AC-2.4). */

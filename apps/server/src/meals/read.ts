@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3';
 import {
   mayContainSchema,
   microsSchema,
+  scaleMicros,
   type AnsweredSource,
   type MayContain,
   type Meal,
@@ -143,6 +144,12 @@ function parseMayContain(json: string | null): MayContain | null {
   } catch {
     return null;
   }
+}
+
+/** JSON for a `micros` column: nothing known stores NULL, a `known` entry without its value is dropped. */
+export function storedMicros(m: Micros | null | undefined) {
+  const kept = scaleMicros(m, (v) => v);
+  return kept ? JSON.stringify(kept) : null;
 }
 
 /** Same as the mark: a broken snapshot reads as unknown. */

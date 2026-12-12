@@ -9,7 +9,7 @@ import {
 import type { Meal } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { MicrosProfile } from './day';
-import { FULL_DAY, LOW_DAY } from './fixtures';
+import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
 import { MicrosSheet } from './MicrosSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -122,6 +122,18 @@ describe('MicrosSheet', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /^Buckwheat/ }));
     expect(onClose).toHaveBeenCalled();
     expect(onMeal).toHaveBeenCalledWith(FULL_DAY[1]);
+  });
+
+  it('a recipe portion with a gap in its data is a source with «≥» (ADR-0063 §1)', async () => {
+    show(PARTIAL_DAY);
+    fireEvent.click(await screen.findByRole('button', { name: /^Potassium/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Potassium' });
+    const stew = within(sheet).getByRole('button', { name: /^Grandma/ });
+    expect(stew.textContent).toContain('≥\u00a01,240\u00a0mg · 41%');
+    expect(stew.textContent).toContain('at least 1,240\u00a0mg · 41%');
+    expect(
+      within(sheet).getByRole('button', { name: /^Buckwheat/ }).textContent,
+    ).not.toContain('≥');
   });
 
   it('Back returns to the list', async () => {

@@ -66,6 +66,24 @@ export const FULL_DAY: Meal[] = [
   ]),
 ];
 
+/** A recipe portion where part of the ingredients lack data: its values are lower bounds (ADR-0063 §1). */
+export const PARTIAL_DAY: Meal[] = [
+  ...FULL_DAY,
+  meal('d', 'dinner', [
+    dish(
+      "Grandma's slow-cooked beef and vegetable stew with herbs, garlic and sour cream",
+      520,
+      350,
+      {
+        fiberG: 5.2,
+        potassiumMg: 1240,
+        ironMg: 4.1,
+        known: { fiberG: 0.8, potassiumMg: 0.8, ironMg: 0.8 },
+      },
+    ),
+  ]),
+];
+
 /** Mostly photo dishes: fiber only (OCT-786 E). */
 export const LOW_DAY: Meal[] = [
   meal('l', 'lunch', [

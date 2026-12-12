@@ -104,6 +104,8 @@ export function MicrosSheet({
           {top.map(({ item, value, share: part }, i) => {
             const meal = t(`meal.type.${item.meal.mealType}`);
             const v = amount(key, value);
+            const share = (value: string) =>
+              t('micros.dish_share', { value, pct: pct(part) });
             return (
               <ListRow
                 key={i}
@@ -115,7 +117,17 @@ export function MicrosSheet({
                         grams: `${num(item.grams)}\u00a0${t(`unit.${item.unit ?? 'g'}`)}`,
                       })
                 }
-                value={t('micros.dish_share', { value: v, pct: pct(part) })}
+                value={
+                  // A recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
+                  item.micros?.known?.[key] === undefined ? (
+                    share(v)
+                  ) : (
+                    <Spoken
+                      shown={share(`≥\u00a0${v}`)}
+                      spoken={share(t('micros.at_least', { pct: v }))}
+                    />
+                  )
+                }
                 onClick={() => {
                   close();
                   onMeal(item.meal);
