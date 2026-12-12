@@ -1,0 +1,74 @@
+/* The weekly check-in (OCT-895): fact rows, the conclusion in the offer shell, the report link. */
+.checkin {
+  display: grid;
+  gap: var(--space-4);
+}
+.checkin p {
+  margin: 0;
+}
+.checkin__dates {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__off {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__off svg {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.checkin__l {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.checkin__v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.checkin__v--txt {
+  font-weight: 400;
+  font-size: var(--text-body-size);
+}
+.checkin__v .badge {
+  font-weight: 400;
+}
+.checkin .list-row__description {
+  font-variant-numeric: tabular-nums;
+}
+.checkin__i {
+  display: block;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+.checkin__t {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.checkin .offer .checkin__t svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-top: 1px;
+  color: var(--color-accent);
+}
+.checkin .offer .burn__conds {
+  margin-top: 0;
+}

@@ -110,6 +110,7 @@ import {
 import { periodPath } from '../features/week/period';
 import { WeekNavHead, WeekScreen } from '../features/week/WeekScreen';
 import { WeightScreen } from '../features/weight/WeightScreen';
+import { CHECKIN_PATH, CheckinScreen } from '../features/checkin/CheckinScreen';
 import { AppShell } from './AppShell';
 import { AwardCelebration } from '../features/streaks/AwardCelebration';
 import { AuthGate } from './AuthGate';
@@ -353,6 +354,15 @@ export function AppScreens() {
             <SavedReportScreen key={id} id={Number(id)} />
           </Screen>
         )}
+      </Route>
+      <Route path={CHECKIN_PATH}>
+        <Screen
+          large
+          title={t('checkin.title')}
+          back={{ href: '/weight', label: t('weight_card.title') }}
+        >
+          <CheckinScreen />
+        </Screen>
       </Route>
       <Route path="/weight">
         {/* No tab: back to where it was opened, Today or the profile (OCT-189 §3). */}
