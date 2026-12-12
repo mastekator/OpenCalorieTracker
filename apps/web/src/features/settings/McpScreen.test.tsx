@@ -35,7 +35,7 @@ const SECRET = 'oct_mcp-secret-shown-once';
 type Call = { url: string; method: string; body?: unknown };
 
 /** /api/tokens and /api/integrations answer; anything else (sync) never settles. */
-function serve(blocked = false) {
+function serve(blocked = false, configDown = false) {
   const calls: Call[] = [];
   vi.stubGlobal(
     'fetch',
@@ -55,6 +55,8 @@ function serve(blocked = false) {
           webhooks: { count: 0, enabled: 0, failing: null, blocked },
           mcp: { enabled: true, blocked },
         });
+      if (url.endsWith('/api/config') && configDown)
+        throw new TypeError('Failed to fetch');
       if (url.endsWith('/api/config'))
         return Response.json({
           version: '1.0.0',
@@ -257,25 +259,46 @@ describe('IntegrationsScreen MCP card', () => {
   });
 });
 
+function renderAt(path: string) {
+  const location = memoryLocation({ path });
+  return wrap(
+    <Router hook={location.hook}>
+      <SessionContext.Provider
+        value={{
+          user,
+          refresh: async () => {},
+          signedIn: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <AppScreens />
+      </SessionContext.Provider>
+    </Router>,
+  );
+}
+
+describe('Settings route without ConfigProvider (OCT-739)', () => {
+  it('shows the Connect a phone card once /api/config answers', async () => {
+    serve();
+    await seed(true);
+    await renderAt('/settings');
+    expect(await screen.findByText('Connect a phone')).toBeTruthy();
+  });
+
+  it('opens offline without the card', async () => {
+    serve(false, true);
+    await seed(true);
+    await renderAt('/settings');
+    await screen.findByText('Integrations');
+    expect(screen.queryByText('Connect a phone')).toBeNull();
+  });
+});
+
 describe('MCP route', () => {
   it('opens with the address from /api/config', async () => {
     serve();
     await seed(true);
-    const location = memoryLocation({ path: '/settings/integrations/mcp' });
-    await wrap(
-      <Router hook={location.hook}>
-        <SessionContext.Provider
-          value={{
-            user,
-            refresh: async () => {},
-            signedIn: async () => {},
-            logout: async () => {},
-          }}
-        >
-          <AppScreens />
-        </SessionContext.Provider>
-      </Router>,
-    );
+    await renderAt('/settings/integrations/mcp');
     await screen.findByText('Address');
     expect(snippet()).toContain(`${PUBLIC_URL}/mcp`);
   });

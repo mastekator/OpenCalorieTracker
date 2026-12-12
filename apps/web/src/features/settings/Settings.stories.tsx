@@ -125,9 +125,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const dark = { globals: { theme: 'dark' } };
 
-const settings = (u: MeResponse, platform: 'safari' | null = null) => (
+const settings = (
+  u: MeResponse,
+  platform: 'safari' | null = null,
+  publicUrl?: string | null,
+) => (
   <DataProvider user={u}>
-    <SettingsScreen user={u} onLogout={async () => {}} platform={platform} />
+    <SettingsScreen
+      user={u}
+      onLogout={async () => {}}
+      platform={platform}
+      publicUrl={publicUrl}
+    />
   </DataProvider>
 );
 /** Forces navigator.onLine off; the real screen follows the browser's online/offline events. */
@@ -156,7 +165,8 @@ export const Desktop: Story = {
     localStorage.setItem(hintClosedKey(admin.id), '1');
     return serve([])();
   },
-  render: () => settings(admin),
+  // OCT-739: the Connect a phone card above the app group.
+  render: () => settings(admin, null, 'https://food.example.com'),
   globals: { viewport: { value: 'desktop' } },
 };
 export const DesktopDark: Story = {

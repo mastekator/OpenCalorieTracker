@@ -176,6 +176,10 @@
   --color-notice: #EEF3F0;
   --color-focus-ring: #13784A;
   --color-scrim: rgb(24 33 29 / 0.32);
+  /* QR stays dark on white in both themes: many cameras can't read an inverted code (OCT-739). */
+  --color-qr-ink: #000000;
+  --color-qr-paper: #FFFFFF;
+  --qr-size: 180px;
   --color-selection: rgb(19 120 74 / 0.2);
   /* macros (graphics, ≥ 3:1 on surface) — used by OCT-16/19/22 */
   --color-protein: #4766C4;

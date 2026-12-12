@@ -1,6 +1,12 @@
 import { Info, Settings2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
-import type { ConfigResponse } from '@oct/shared';
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
+import { configResponseSchema, type ConfigResponse } from '@oct/shared';
+import { api } from '../api/client';
 import { Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { openUserDb } from '../data/db';
 import { DEMO } from '../demo/flag';
@@ -420,7 +426,7 @@ export function AppScreens() {
           title={t('settings.title')}
           back={{ href: '/profile', label: t('nav.profile'), mobileOnly: true }}
         >
-          <SettingsScreen user={user} onLogout={logout} />
+          <SettingsRoute user={user} onLogout={logout} />
         </Screen>
       </Route>
       <Route path={AI_SETTINGS_PATH}>
@@ -578,6 +584,20 @@ export function AppScreens() {
 }
 
 /** Only the MCP screen needs the config, so other screens render without its provider. */
+function SettingsRoute(
+  props: Omit<ComponentProps<typeof SettingsScreen>, 'publicUrl'>,
+) {
+  // Not ConfigProvider: Settings opens offline too, the card waits for the answer instead.
+  const [publicUrl, setPublicUrl] = useState<string | null>();
+  useEffect(() => {
+    api('/api/config', configResponseSchema).then(
+      (config) => setPublicUrl(config.publicUrl),
+      () => {},
+    );
+  }, []);
+  return <SettingsScreen {...props} publicUrl={publicUrl} />;
+}
+
 function McpConfigScreen() {
   return <McpScreen publicUrl={useConfig().publicUrl} />;
 }
