@@ -42,6 +42,7 @@ import {
 } from '../../app/install';
 import { applyTheme } from '../../app/theme';
 import { DEMO } from '../../demo/flag';
+import { NATIVE } from '../../native/flag';
 import {
   useAiStatus,
   useCustomDrinks,
@@ -75,6 +76,7 @@ import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { BLOCKS_API, blocksSchema } from '../admin/BlocksScreen';
 import { AI_STATUS_PATH } from './AiProviderScreen';
+import { ConnectPhoneCard } from './ConnectPhoneCard';
 import { ABOUT_PATH } from './AboutScreen';
 import { DRINKS_PATH } from './DrinksScreen';
 import { AI_SETTINGS_PATH } from './AiScreen';
@@ -118,13 +120,20 @@ type Props = {
   onLogout: () => Promise<void>;
   /** iPhone install sheet; detected from the browser when omitted. */
   platform?: InstallPlatform | null;
+  /** The server's PUBLIC_URL for the Connect a phone QR (ADR-0048 §4); no card until it is known. */
+  publicUrl?: string | null;
 };
 
 /**
  * Screen 10 (OCT-25 §4): groups in the design's order, two columns on the desktop (D.1).
  * Language, theme and units apply at once and sync through the queue, also offline (4.8).
  */
-export function SettingsScreen({ user, onLogout, platform: given }: Props) {
+export function SettingsScreen({
+  user,
+  onLogout,
+  platform: given,
+  publicUrl,
+}: Props) {
   const { t, num, locale, setLocale } = useT();
   const db = useDb();
   const settings = useSettings();
@@ -481,6 +490,10 @@ export function SettingsScreen({ user, onLogout, platform: given }: Props) {
               </ListRow>
             )}
           </List>
+        )}
+
+        {!NATIVE && !DEMO && publicUrl !== undefined && (
+          <ConnectPhoneCard publicUrl={publicUrl} />
         )}
 
         <List title={t('settings.group.app')}>
