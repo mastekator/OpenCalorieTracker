@@ -50,6 +50,8 @@ export const recognizedDishSchema = z.object({
   confidence: z.number(),
   /** Refine mode only: id of the input dish this one replaces, null for a new dish (ADR-0020 §3). */
   ref: z.string().nullable().optional(),
+  /** Refine mode only: the user's note says what this dish is, so «What is it?» is not asked (ADR-0062 §4). */
+  named: z.boolean().nullable().optional(),
   /** 'ml' for drinks (ADR-0038 §3); loose so one odd value cannot fail the answer, the server narrows it. */
   unit: z.string().nullable().optional(),
   /** Something drunk, `grams` are millilitres (ADR-0028 §6); none: food, as in older answers. */
@@ -82,6 +84,8 @@ export const aiQuestionSchema = z.object({
   dish: z.number(),
   text: z.string(),
   guess: z.number(),
+  /** «What is it?»: options are different dishes, asked without the kcal threshold (ADR-0062 §1). */
+  what: z.boolean().nullable().optional(),
   options: z.array(
     z.object({
       label: z.string(),
@@ -187,6 +191,8 @@ const modelQuestionSchema = z.object({
   dish: z.number(),
   text: z.string(),
   guess: z.number(),
+  /** The question is which dish this is (ADR-0062 §1). */
+  what: orNull(z.boolean()),
   options: z.array(
     z.object({
       label: z.string(),
@@ -211,7 +217,13 @@ const modelQuestions = z.preprocess(
 /** What the model returns in refine (ADR-0020 §3): `ref` is the id of the input dish, null for a new one. */
 export const refineModelSchema = z.object({
   dishes: z
-    .array(z.object({ ...modelDish, ref: orNull(z.string()) }))
+    .array(
+      z.object({
+        ...modelDish,
+        ref: orNull(z.string()),
+        named: orNull(z.boolean()),
+      }),
+    )
     .refine(lengthIn(0, 20)),
   questions: modelQuestions,
 });
@@ -261,7 +273,12 @@ export const packageModelDietSchema = packageModelSchema.extend({
 export const refineModelDietSchema = refineModelSchema.extend({
   dishes: z
     .array(
-      z.object({ ...modelDish, ref: orNull(z.string()), ...mayContainField }),
+      z.object({
+        ...modelDish,
+        ref: orNull(z.string()),
+        named: orNull(z.boolean()),
+        ...mayContainField,
+      }),
     )
     .refine(lengthIn(0, 20)),
 });

@@ -839,11 +839,18 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "text": {
             "type": "string",
           },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
         },
         "required": [
           "dish",
           "text",
           "guess",
+          "what",
           "options",
         ],
         "type": "object",
@@ -928,6 +935,12 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "name": {
             "type": "string",
           },
+          "named": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
           "proteinG": {
             "type": "number",
           },
@@ -969,6 +982,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "fiberG",
           "food",
           "ref",
+          "named",
         ],
         "type": "object",
       },
@@ -1033,11 +1047,18 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "text": {
             "type": "string",
           },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
         },
         "required": [
           "dish",
           "text",
           "guess",
+          "what",
           "options",
         ],
         "type": "object",

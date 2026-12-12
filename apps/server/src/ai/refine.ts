@@ -37,7 +37,7 @@ import {
 } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 13;
+export const REFINE_PROMPT_VERSION = 14;
 export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {
@@ -77,6 +77,7 @@ The user already added the dishes listed in "user_dishes": do not list them agai
 - For each returned dish set "ref" to the id of the current dish it keeps or changes, or null for a new dish. Each id at most once.
 - Do not change dishes or fields listed in "fixed" unless the note is explicitly about them.
 - When the note gives a new weight, recalculate kcal and macros in proportion.
+- Set "named" to true for a dish when the note says what that dish is (for example "this is a magic"), otherwise false.
 - You may add and remove dishes.${hasPhoto ? '' : '\n- Estimate from the description; if the current list is empty, build it from the note.'}`;
   return `You estimate nutrition from ${source}.
 ${task}
@@ -178,7 +179,7 @@ export async function refineMeal(
         if (ref) used.add(ref);
         // A dish the model kept without a unit stays in its own unit (ADR-0038 §3).
         const unit = modelUnit(d.unit) ?? byId.get(ref ?? '')?.unit ?? 'g';
-        return { ...dish, ref, unit };
+        return { ...dish, ref, unit, ...(d.named && { named: true }) };
       });
       // A dish the user set (or answered a question about) is never asked about again (AC-10.8).
       const isFixed = (d: RecognizedDish) =>
