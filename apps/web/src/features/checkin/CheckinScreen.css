@@ -72,3 +72,8 @@
 .checkin .offer .burn__conds {
   margin-top: 0;
 }
+/* «Goal reached»: the labels are long, so the buttons stack (OCT-895). */
+.checkin__acts {
+  flex-direction: column;
+  align-items: stretch;
+}

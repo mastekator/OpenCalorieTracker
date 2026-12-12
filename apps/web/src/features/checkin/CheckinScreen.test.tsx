@@ -10,10 +10,12 @@ import type { ComponentProps } from 'react';
 import {
   actualExpenditure,
   addDays,
+  calculateNorm,
   suggestNorm,
   weekOf,
   type AccountSettings,
   type MeResponse,
+  type ProfileRequest,
   type ProfileResponse,
 } from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
@@ -24,6 +26,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
+import { maintenancePlan } from '../weight/NormOffer';
 import { CheckinScreen, CheckinView } from './CheckinScreen';
 import {
   CHECKIN_NORM,
@@ -47,6 +50,10 @@ const props = (over: Partial<Props> = {}): Props => ({
   online: true,
   onApply: vi.fn(),
   onKeep: vi.fn(),
+  maintenance: { kcal: 2390, burn: true },
+  maintained: false,
+  onMaintain: vi.fn(),
+  onContinue: vi.fn(),
   onLogWeight: vi.fn(),
   onProfile: vi.fn(),
   onReport: vi.fn(),
@@ -184,15 +191,59 @@ describe('CheckinView (OCT-895)', () => {
     expect(p.onLogWeight).toHaveBeenCalled();
   });
 
-  it('goal reached reads as an ordinary conclusion, without its own buttons', async () => {
-    await show({
-      c: checkinOf({
-        profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 },
-      }),
+  it('goal reached: the maintenance target, Switch and Continue as is (AC-3.5)', async () => {
+    const p = props({
+      c: checkinOf({ profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 } }),
     });
+    await show(p);
     expect(conclusion()).toContain('Goal reached');
     expect(conclusion()).toContain('your goal weight is 88.0');
-    expect(conclusion()).not.toContain('Apply');
+    expect(conclusion()).toContain(
+      'On maintenance your target will be 2,390 kcal a day: your actual expenditure.',
+    );
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to maintenance' }),
+    );
+    expect(p.onMaintain).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as is' }));
+    expect(p.onContinue).toHaveBeenCalledWith(88);
+  });
+
+  it('goal reached without expenditure and offline: the formula, Switch off (E-10, E-12)', async () => {
+    await show({
+      c: checkinOf({ profile: { ...CHECKIN_PROFILE, targetWeightKg: 88 } }),
+      maintenance: { kcal: 2700, burn: false },
+      online: false,
+    });
+    expect(conclusion()).toContain('by the formula');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Switch to maintenance',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(conclusion()).toContain('Needs a connection');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Continue as is',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it('after the switch: You’re on maintenance', async () => {
+    await show({
+      c: checkinOf({
+        profile: { ...CHECKIN_PROFILE, goal: 'maintain', targetWeightKg: null },
+      }),
+      normKcal: 2390,
+      maintained: true,
+    });
+    expect(conclusion()).toContain('You’re on maintenance');
+    expect(conclusion()).toContain('target 2,390 kcal a day');
   });
 
   it('AC-1.6: a row opens «How it works» in the user’s numbers', async () => {
@@ -204,16 +255,53 @@ describe('CheckinView (OCT-895)', () => {
   });
 });
 
+describe('maintenancePlan (ADR-0057 §5)', () => {
+  const maintain = {
+    ...CHECKIN_PROFILE,
+    goal: 'maintain' as const,
+    targetWeightKg: null,
+    deadline: null,
+  };
+  it('the target is the expenditure itself, past the ±250 step', () => {
+    const e = actualExpenditure(
+      checkinDays(2000),
+      checkinWeighings(60),
+      CHECKIN_TODAY,
+    );
+    if (e.status !== 'ok') throw new Error(e.status);
+    const plan = maintenancePlan(CHECKIN_PROFILE, e, CHECKIN_TODAY)!;
+    expect(plan.profile).toEqual(maintain);
+    expect(plan.kcal).toBe(Math.round(e.kcal / 10) * 10);
+    expect(plan.suggestion?.kcal).toBe(plan.kcal);
+  });
+  it('without expenditure: the maintenance formula, no manual target (E-10)', () => {
+    const e = actualExpenditure([], [], CHECKIN_TODAY);
+    const plan = maintenancePlan(CHECKIN_PROFILE, e, CHECKIN_TODAY)!;
+    const calc = calculateNorm(maintain, CHECKIN_TODAY);
+    expect(plan.suggestion).toBeNull();
+    expect(plan.kcal).toBe(calc.status === 'ok' ? calc.kcal : -1);
+  });
+});
+
 describe('CheckinScreen', () => {
   const USER = { id: 7, units: 'metric' } as MeResponse;
+  const MANUAL = { kcal: 2500, proteinPct: 30, fatPct: 30, carbsPct: 40 };
   const today = localToday();
+
+  let puts: ProfileRequest[] = [];
 
   beforeEach(() => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
+    puts = [];
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/profile' && init?.method === 'PUT') {
+          const body = JSON.parse(init.body as string) as ProfileRequest;
+          puts.push(body);
+          return Response.json({ ...body, rev: 4 + puts.length });
+        }
         throw new TypeError('no server in this test');
       }),
     );
@@ -223,11 +311,14 @@ describe('CheckinScreen', () => {
     await clearLocal(USER.id);
   });
 
-  const mount = async (settings: Partial<AccountSettings> = {}) => {
+  const mount = async (
+    settings: Partial<AccountSettings> = {},
+    targetWeightKg = CHECKIN_PROFILE.targetWeightKg,
+  ) => {
     const db = await openUserDb(USER.id);
     const profile: ProfileResponse = {
-      profile: CHECKIN_PROFILE,
-      manual: null,
+      profile: { ...CHECKIN_PROFILE, targetWeightKg },
+      manual: MANUAL,
       rev: 3,
     };
     await db.put('kv', profile, 'profile');
@@ -273,5 +364,52 @@ describe('CheckinScreen', () => {
         weekOf(addDays(today, -7)).from,
       ),
     );
+  });
+
+  // The trend is ≈ 85.1 kg, losing: 86 kg is reached. No meals here, so the formula (E-10).
+  const switchBtn = () =>
+    screen.findByRole('button', { name: 'Switch to maintenance' });
+
+  it('Switch to maintenance: one save, the formula, Undo brings the goal back', async () => {
+    await mount({}, 86);
+    await switchBtn();
+    // AC-3.6: nothing changes without a tap.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(puts).toEqual([]);
+
+    fireEvent.click(await switchBtn());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      profile: {
+        ...CHECKIN_PROFILE,
+        goal: 'maintain',
+        targetWeightKg: null,
+        deadline: null,
+      },
+      manual: null,
+    });
+    await waitFor(() =>
+      expect(conclusion()).toContain('You’re on maintenance'),
+    );
+    expect(page()).toMatch(/Switched to maintenance · target [\d,]+ kcal/);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toEqual({
+      profile: { ...CHECKIN_PROFILE, targetWeightKg: 86 },
+      manual: MANUAL,
+    });
+    await switchBtn();
+  });
+
+  it('Continue as is: queued offline, not asked again for this goal weight (E-11)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await mount({}, 86);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue as is' }),
+    );
+    await waitFor(async () => expect((await stored()).goalKeptAtKg).toBe(86));
+    await waitFor(() => expect(conclusion()).not.toContain('Goal reached'));
+    expect(puts).toEqual([]);
   });
 });

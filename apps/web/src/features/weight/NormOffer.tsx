@@ -2,12 +2,16 @@ import { useMemo } from 'react';
 import {
   actualExpenditure,
   addDays,
+  calculateNorm,
   EXPENDITURE_RULES,
   nextCheckinDay,
   offerVisible,
   suggestNorm,
   type DayTotals,
+  type Expenditure,
   type NormSuggestion,
+  type Profile,
+  type ProfileResponse,
 } from '@oct/shared';
 import {
   useDb,
@@ -40,6 +44,27 @@ export function useBurnDays(today: string) {
 }
 
 /**
+ * «Switch to maintenance» (ADR-0057 §5): goal «maintain», the target from expenditure without
+ * the step limit, or the maintenance formula (manual target dropped) when there is none (E-10).
+ */
+export function maintenancePlan(
+  profile: Profile,
+  expenditure: Expenditure,
+  today: string,
+) {
+  const p: Profile = {
+    ...profile,
+    goal: 'maintain',
+    targetWeightKg: null,
+    deadline: null,
+  };
+  const s = suggestNorm(expenditure, p, null, today, { capStep: false });
+  const calc = calculateNorm(p, today);
+  const kcal = s?.kcal ?? (calc.status === 'ok' ? calc.kcal : null);
+  return kcal === null ? null : { profile: p, suggestion: s, kcal };
+}
+
+/**
  * «Apply» and «Keep as is» of a norm suggestion, shared by the weight screen and the weekly
  * check-in, so an answer in one place hides the offer in the other (OCT-892 AC-3.4).
  */
@@ -49,17 +74,26 @@ export function useNormActions(today: string) {
   const toast = useToast();
   const profile = useProfile();
   const failed = () => toast({ text: t('save.error') });
-  const apply = (s: NormSuggestion) => {
-    if (!profile) return;
-    const before = profile;
-    const { kcal, proteinPct, fatPct, carbsPct } = s;
+  // One profile save, then a toast whose Undo puts back the profile and target as they were.
+  const save = (
+    before: ProfileResponse,
+    next: Profile,
+    s: NormSuggestion | null,
+    text: string,
+  ) =>
     saveProfile(db, {
-      profile: before.profile,
-      manual: { kcal, proteinPct, fatPct, carbsPct, adaptiveAt: today },
+      profile: next,
+      manual: s && {
+        kcal: s.kcal,
+        proteinPct: s.proteinPct,
+        fatPct: s.fatPct,
+        carbsPct: s.carbsPct,
+        adaptiveAt: today,
+      },
     }).then(
       () =>
         toast({
-          text: t('adaptive.applied', { n: num(kcal) }),
+          text,
           ms: UNDO_MS,
           action: {
             label: t('diary.undo'),
@@ -73,10 +107,32 @@ export function useNormActions(today: string) {
         }),
       failed,
     );
+  const apply = (s: NormSuggestion) => {
+    if (profile)
+      void save(
+        profile,
+        profile.profile,
+        s,
+        t('adaptive.applied', { n: num(s.kcal) }),
+      );
+  };
+  const maintain = (e: Expenditure) => {
+    if (!profile) return;
+    const plan = maintenancePlan(profile.profile, e, today);
+    if (plan)
+      void save(
+        profile,
+        plan.profile,
+        plan.suggestion,
+        t('checkin.goal_done_toast', { n: num(plan.kcal) }),
+      );
   };
   const keep = () =>
     void patchSettings(db, { normSnoozedUntil: nextCheckinDay(today) });
-  return { apply, keep };
+  // «Continue as is» on «Goal reached»: asked again only for another goal weight (E-11).
+  const keepGoal = (targetKg: number) =>
+    void patchSettings(db, { goalKeptAtKg: targetKg });
+  return { apply, keep, maintain, keepGoal };
 }
 
 /** The norm offer inside BurnCard with its actions (ADR-0045 §3), or nothing to show. */
