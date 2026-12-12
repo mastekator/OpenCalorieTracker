@@ -274,6 +274,17 @@ export const en = {
         'Only days with entries count — not calories. Turn it on and the whole history shows up at once.',
     },
     install: 'Add to Home Screen',
+    connect_phone: {
+      title: 'Connect a phone',
+      step_install: 'Install OpenCalorieTracker on your phone.',
+      step_scan: 'Point your phone’s camera at the code and open the link.',
+      step_signin: 'Sign in with the same password or passkey.',
+      manual: 'Or type the address:',
+      note: 'The QR holds only the server address — no password, no sign-in.',
+      qr_label: 'QR code with the server address',
+      no_url:
+        'To connect a phone, the server needs its address. An admin sets it in PUBLIC_URL.',
+    },
     ai: 'AI',
     ai_server: 'Through the server · {provider}',
     ai_device_off: 'Off on this device',

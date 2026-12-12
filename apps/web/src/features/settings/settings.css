@@ -453,3 +453,86 @@
   gap: var(--space-2);
   align-items: flex-start;
 }
+
+/* Settings → Connect a phone (OCT-739): QR beside the text, stacked and centred when narrow. */
+.connect-phone {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.connect-phone__qr {
+  flex: none;
+  inline-size: var(--qr-size);
+  block-size: var(--qr-size);
+  border-radius: var(--radius-md);
+  background: var(--color-qr-paper);
+  outline: 1px solid var(--color-separator);
+  overflow: hidden;
+}
+
+.connect-phone__qr svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: var(--color-qr-ink);
+}
+
+.connect-phone__text {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.connect-phone__title {
+  margin: 0;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
+
+.connect-phone__steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.connect-phone__muted,
+.connect-phone__note {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.connect-phone__code {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.connect-phone__url {
+  user-select: text;
+}
+
+.connect-phone__note {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.connect-phone__note svg {
+  flex: none;
+  inline-size: var(--icon-size-xs);
+  block-size: var(--icon-size-xs);
+  margin-block-start: 1px;
+}

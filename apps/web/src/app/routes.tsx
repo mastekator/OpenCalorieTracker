@@ -1,5 +1,10 @@
 import { Info, Settings2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import type { ConfigResponse } from '@oct/shared';
 import { Redirect, Route, Switch, useLocation, useSearch } from 'wouter';
 import { openUserDb } from '../data/db';
@@ -420,7 +425,7 @@ export function AppScreens() {
           title={t('settings.title')}
           back={{ href: '/profile', label: t('nav.profile'), mobileOnly: true }}
         >
-          <SettingsScreen user={user} onLogout={logout} />
+          <SettingsConfigScreen user={user} onLogout={logout} />
         </Screen>
       </Route>
       <Route path={AI_SETTINGS_PATH}>
@@ -578,6 +583,12 @@ export function AppScreens() {
 }
 
 /** Only the MCP screen needs the config, so other screens render without its provider. */
+function SettingsConfigScreen(
+  props: Omit<ComponentProps<typeof SettingsScreen>, 'publicUrl'>,
+) {
+  return <SettingsScreen {...props} publicUrl={useConfig().publicUrl} />;
+}
+
 function McpConfigScreen() {
   return <McpScreen publicUrl={useConfig().publicUrl} />;
 }
