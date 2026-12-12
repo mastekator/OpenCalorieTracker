@@ -1,9 +1,4 @@
-import {
-  ArrowDownToLine,
-  ChevronRight,
-  TrendingUp,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowDownToLine, TrendingUp, WifiOff } from 'lucide-react';
 import type { NormSuggestion } from '@oct/shared';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -17,11 +12,9 @@ type Props = {
   online: boolean;
   onApply: () => void;
   onLater: () => void;
-  /** «How it works»; without it the card sits inside BurnCard: no caption, link or disclaimer. */
-  onHow?: () => void;
 };
 
-/** «New target» offer (ADR-0045 §3, OCT-590 §4): on Today and inside «Actual expenditure». */
+/** «New target» offer (ADR-0045 §3, OCT-590 §4) inside «Actual expenditure». */
 export function OfferCard({
   suggestion: s,
   currentKcal,
@@ -29,25 +22,14 @@ export function OfferCard({
   online,
   onApply,
   onLater,
-  onHow,
 }: Props) {
   const { t, num } = useT();
   return (
     <section className="offer" aria-label={t('adaptive.offer_label')}>
-      {onHow && (
-        <div className="offer__h">
-          <p className="offer__cap">{t('adaptive.offer_cap')}</p>
-          <button type="button" className="offer__how" onClick={onHow}>
-            {t('adaptive.how')}
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-      )}
       <OfferPair suggestion={s} currentKcal={currentKcal} />
       <p className="offer__p">{t('adaptive.offer', { kcal: num(burnKcal) })}</p>
       <OfferNote suggestion={s} />
       <OfferActs online={online} onApply={onApply} onLater={onLater} />
-      {onHow && <p className="offer__dis">{t('adaptive.disclaimer')}</p>}
     </section>
   );
 }

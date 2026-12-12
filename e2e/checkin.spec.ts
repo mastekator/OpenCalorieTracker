@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, signIn } from './app';
 
 // The service worker would answer the API itself, past page.route.
@@ -10,14 +10,11 @@ const DAY_MS = 86_400_000;
 const day = (ago: number) =>
   new Date(Date.now() - ago * DAY_MS).toLocaleDateString('sv');
 
-test('Weekly check-in from Weight: apply the suggested target, then undo (OCT-904)', async ({
-  page,
-  browserName,
-}) => {
-  // A user of its own: three weeks of food and weigh-ins make the suggestion.
+/** A user of its own: three weeks of food and weigh-ins make the suggestion. */
+async function seed(page: Page, name: string) {
   await signIn(page);
   const invite = await page.request.post('/api/admin/invites', {
-    data: { email: `checkin-${browserName}-${Date.now()}@example.com` },
+    data: { email: `${name}-${Date.now()}@example.com` },
   });
   expect(invite.ok()).toBe(true);
   const { url } = (await invite.json()) as { url: string };
@@ -76,7 +73,13 @@ test('Weekly check-in from Weight: apply the suggested target, then undo (OCT-90
     });
     expect(meal.ok()).toBe(true);
   }
+}
 
+test('Weekly check-in from Weight: apply the suggested target, then undo (OCT-904)', async ({
+  page,
+  browserName,
+}) => {
+  await seed(page, `checkin-${browserName}`);
   await page.goto('/weight');
   await page.getByRole('link', { name: /Weekly check-in/ }).click();
   await expect(page).toHaveURL(/\/weight\/checkin$/);
@@ -87,4 +90,30 @@ test('Weekly check-in from Weight: apply the suggested target, then undo (OCT-90
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(conclusion).toContainText('Suggested new target');
   await expect(conclusion.getByRole('button', { name: 'Apply' })).toBeEnabled();
+});
+
+test('Today card opens the check-in, then is gone until next Monday (OCT-905)', async ({
+  page,
+  browserName,
+}) => {
+  await seed(page, `checkin-card-${browserName}`);
+  // The narrowest phone: the card fits without a sideways scroll.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Weekly check-in' });
+  await expect(card).toContainText('A target suggestion is ready');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await card.getByRole('button', { name: 'Open' }).click();
+  await expect(page).toHaveURL(/\/weight\/checkin$/);
+  await expect(page.getByRole('region', { name: 'Conclusion' })).toContainText(
+    'Suggested new target',
+  );
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('.remaining')).toBeVisible();
+  await expect(card).toHaveCount(0);
 });

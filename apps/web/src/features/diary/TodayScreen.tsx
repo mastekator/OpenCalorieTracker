@@ -93,8 +93,8 @@ import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
 import { SupplementsCard } from '../supplements/SupplementsCard';
 import { useAddSupplement } from '../supplements/useAddSupplement';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
+import { TodayCheckin } from '../checkin/CheckinCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
-import { NormOffer, useBurnDays } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
 import { useIdeas } from '../ideas/useIdeas';
@@ -133,7 +133,7 @@ type ViewProps = {
   onSetNorm: () => void;
   /** The weight card: last on the phone, above the drop zone on desktop (OCT-189 §1). */
   weight?: ReactNode;
-  /** The norm offer under «Remaining» (ADR-0045 §3). */
+  /** The weekly check-in card under «Remaining» (ADR-0057 §3). */
   offer?: ReactNode;
   /** The water card, module on: under the day total on the phone, atop the side column on desktop (OCT-147). */
   water?: ReactNode;
@@ -359,7 +359,6 @@ export function TodayScreen() {
   const editDrink = useDrinkEdit(units);
   const water = useWater(today, units, editDrink.open);
   const supplements = useSupplementsCard(today);
-  const burnDays = useBurnDays(today);
   // Read once: a reload or coming back later doesn't flash again.
   const [highlight, setHighlight] = useState(
     () => (history.state as TodayState | null)?.saved,
@@ -451,7 +450,7 @@ export function TodayScreen() {
             />
           )
         }
-        offer={<NormOffer today={today} days={burnDays} />}
+        offer={<TodayCheckin today={today} />}
         waterOn={settings?.waterEnabled ?? false}
         onEditDrink={editDrink.open}
         aiOff={!deviceAi}

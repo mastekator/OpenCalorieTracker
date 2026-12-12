@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Check,
   Clock,
@@ -13,7 +13,6 @@ import {
   addDays,
   EXPENDITURE_RULES,
   nextCheckinDay,
-  weekCheckin,
   weightFromKg,
   weightWindow,
   type NormSuggestion,
@@ -41,11 +40,12 @@ import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
 import { NB, useWeightFormat } from '../weight/format';
-import { useBurnDays, useNormActions } from '../weight/NormOffer';
+import { useNormActions } from '../weight/NormOffer';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
 import '../weight/OfferCard.css';
+import { useWeekCheckin } from './useWeekCheckin';
 import './CheckinScreen.css';
 
 /** The weekly check-in (ADR-0057 §4): opened from «Weight», so it lives under it. */
@@ -579,29 +579,9 @@ export function CheckinScreen() {
   const profile = useProfile();
   const weighings = useWeighings();
   const norm = useNorm(today);
-  const days = useBurnDays(today);
   const { apply, keep } = useNormActions(today);
   const [logging, setLogging] = useState(false);
-  const c = useMemo(
-    () =>
-      days && weighings && settings && profile && norm !== undefined
-        ? weekCheckin({
-            days,
-            weighings,
-            profile: profile.profile,
-            norm,
-            settings: {
-              normSuggestEnabled: settings.normSuggestEnabled,
-              normSnoozedUntil: settings.normSnoozedUntil,
-              adaptiveAt: profile.manual?.adaptiveAt,
-              checkinSeenWeek: settings.checkinSeenWeek,
-              goalKeptAtKg: settings.goalKeptAtKg,
-            },
-            today,
-          })
-        : undefined,
-    [days, weighings, settings, profile, norm, today],
-  );
+  const c = useWeekCheckin(today);
   const from = c?.from;
   // Once per week: the Today card is gone after the screen was opened (ADR-0057 §3).
   useEffect(() => {
