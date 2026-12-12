@@ -47,7 +47,7 @@ function show(
     onAdd: vi.fn(),
     onOpen: vi.fn(),
     onSetGoal: vi.fn(),
-    onMaintain: vi.fn(async () => {}),
+    maintenance: { kcal: 2340, maintain: vi.fn(async () => {}) },
     onRetry: vi.fn(),
     ...rest,
   };
@@ -177,13 +177,26 @@ describe('WeightCard', () => {
       weighings: [w('2026-11-12', 73.4), w('2026-11-16', 72.8)],
     });
     expect(await screen.findByText('Goal reached · 73 kg')).toBeTruthy();
+    // The target from the maintenance plan, not the formula (ADR-0057 §5).
+    screen.getByText(
+      'Switch to “Maintain weight”? Your target will be 2,340 kcal.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
-    expect(p.onMaintain).toHaveBeenCalled();
+    expect(p.maintenance!.maintain).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByText('Goal reached · 73 kg')).toBeNull();
     expect(screen.getByText('· reached')).toBeTruthy();
     // The same «Not now» the profile form reads (8.13).
     expect(localStorage.getItem('oct.goalReached.laterRev')).toBe('4');
+  });
+
+  it('«Switch» waits for the expenditure', async () => {
+    show({ maintenance: undefined, weighings: [w('2026-11-16', 72.8)] });
+    await screen.findByText('Goal reached · 73 kg');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Switch' })
+        .disabled,
+    ).toBe(true);
   });
 
   it('«Switch» is greyed out offline', async () => {

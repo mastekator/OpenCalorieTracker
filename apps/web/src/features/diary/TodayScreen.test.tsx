@@ -8,11 +8,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type {
-  AccountSettings,
-  Meal,
-  MeResponse,
-  ProfileResponse,
+import {
+  actualExpenditure,
+  type AccountSettings,
+  type Meal,
+  type MeResponse,
+  type Profile,
+  type ProfileRequest,
+  type ProfileResponse,
 } from '@oct/shared';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -26,6 +29,7 @@ import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { renderLoaded } from '../../test-utils';
+import { maintenancePlan } from '../profile/goalReached';
 import { FRIDGE, RECIPES } from '../kitchen/fixtures';
 import { KitchenView } from '../kitchen/KitchenScreen';
 import { TodayScreen } from './TodayScreen';
@@ -314,6 +318,62 @@ describe('TodayScreen', () => {
     expect(await screen.findByText('Log your weight')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Log weight' }));
     expect(await screen.findByRole('slider')).toBeTruthy();
+  });
+
+  it('«Goal reached» on the weight card: the maintenance plan of the check-in and the profile form, «Undo» reverts (ADR-0057 §5)', async () => {
+    const today = '2026-11-14';
+    const reached: Profile = {
+      sex: 'male',
+      birthDate: '1996-01-01',
+      heightCm: 180,
+      weightKg: 79.5,
+      activity: 'moderate',
+      goal: 'lose',
+      targetWeightKg: 80,
+      deadline: null,
+    };
+    const weighings = [{ date: today, weightKg: 79.5 }];
+    const saved: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init?: RequestInit) => {
+        if (path.startsWith('/api/sync'))
+          return Response.json({
+            rev: 1,
+            more: false,
+            meals: [],
+            deletedMealClientIds: [],
+            weighings: saved.length ? [] : weighings,
+            profile: { profile: reached, manual: null, rev: 1 },
+          });
+        if (path === '/api/profile' && init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as ProfileRequest;
+          saved.push(body);
+          return Response.json({ ...body, rev: saved.length + 1 });
+        }
+        return new Response(null, { status: 404 });
+      }),
+    );
+    renderToday();
+    // No expenditure yet: the manual target dropped, the maintenance formula (E-10).
+    const plan = maintenancePlan(
+      reached,
+      actualExpenditure([], weighings, today),
+      today,
+    )!;
+    expect(plan.suggestion).toBeNull();
+    await screen.findByText(
+      `Switch to “Maintain weight”? Your target will be ${plan.kcal.toLocaleString('en')} kcal.`,
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Switch' })),
+    );
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toEqual({ profile: plan.profile, manual: null });
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await act(async () => fireEvent.click(undo));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[1]).toEqual({ profile: reached, manual: null });
   });
 });
 
