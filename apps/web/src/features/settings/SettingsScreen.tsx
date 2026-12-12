@@ -120,7 +120,7 @@ type Props = {
   onLogout: () => Promise<void>;
   /** iPhone install sheet; detected from the browser when omitted. */
   platform?: InstallPlatform | null;
-  /** The server's PUBLIC_URL for the Connect a phone QR (ADR-0048 §4). */
+  /** The server's PUBLIC_URL for the Connect a phone QR (ADR-0048 §4); no card until it is known. */
   publicUrl?: string | null;
 };
 
@@ -132,7 +132,7 @@ export function SettingsScreen({
   user,
   onLogout,
   platform: given,
-  publicUrl = null,
+  publicUrl,
 }: Props) {
   const { t, num, locale, setLocale } = useT();
   const db = useDb();
@@ -492,7 +492,9 @@ export function SettingsScreen({
           </List>
         )}
 
-        {!NATIVE && !DEMO && <ConnectPhoneCard publicUrl={publicUrl} />}
+        {!NATIVE && !DEMO && publicUrl !== undefined && (
+          <ConnectPhoneCard publicUrl={publicUrl} />
+        )}
 
         <List title={t('settings.group.app')}>
           {DEMO ? null : platform ? (
