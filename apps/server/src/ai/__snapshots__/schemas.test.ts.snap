@@ -812,6 +812,12 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
                 "name": {
                   "type": "string",
                 },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
                 "proteinG": {
                   "type": "number",
                 },
@@ -831,6 +837,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
                 "fatG",
                 "carbsG",
                 "recipe",
+                "ownDrink",
               ],
               "type": "object",
             },
@@ -1020,6 +1027,12 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
                 "name": {
                   "type": "string",
                 },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
                 "proteinG": {
                   "type": "number",
                 },
@@ -1039,6 +1052,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
                 "fatG",
                 "carbsG",
                 "recipe",
+                "ownDrink",
               ],
               "type": "object",
             },

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
   addDays,
@@ -15,6 +16,7 @@ import {
   type DrinkSnapshot,
   type IllustrationId,
 } from '@oct/shared';
+import type { OwnDrink } from '../ai/questions.js';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
@@ -22,6 +24,15 @@ import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
 import { bumpRev } from '../sync/rev.js';
+
+/** Drinks sent to the model for «What is it?» options: last changed first, at most 100 (ADR-0062 §3). */
+export const ownDrinks = (db: Database, userId: number) =>
+  db
+    .prepare(
+      `SELECT name, kcal, protein_g AS proteinG, fat_g AS fatG, carbs_g AS carbsG
+       FROM drinks WHERE user_id = ? AND deleted = 0 ORDER BY updated_at DESC, id DESC LIMIT 100`,
+    )
+    .all(userId) as OwnDrink[];
 
 export interface DrinkRow {
   id: number;

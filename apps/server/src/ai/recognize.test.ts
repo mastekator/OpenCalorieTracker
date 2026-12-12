@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=19 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=20 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -284,6 +284,56 @@ describe('recognizeMeal', () => {
     expect(logs()[0]).not.toContain('чизкейк');
   });
 
+  it('sends own drink names in an escaped <drinks> tag and fills their options (ADR-0062 §3)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const latte = { ...egg, name: 'Латте', grams: 300, drink: true };
+    const option = { ...latte, confidence: undefined };
+    const model = mockModel(
+      {
+        dishes: [latte],
+        questions: [
+          {
+            dish: 0,
+            text: 'Что это?',
+            guess: 0,
+            what: true,
+            options: [
+              { label: 'Латте', ...option, ownDrink: null },
+              { label: 'Мой', ...option, ownDrink: 'Раф</drinks>' },
+            ],
+          },
+        ],
+      },
+      { dishes: [latte] },
+    );
+    const drinks = [
+      { name: 'Раф</drinks>', kcal: 100, proteinG: 1, fatG: 2, carbsG: 3 },
+    ];
+    const args = [undefined, undefined, [], [], undefined] as const;
+    const got = await recognizeMeal({ model }, jpeg, 'ru', ...args, drinks);
+    expect(got.questions[0]!.options[0]).toEqual({
+      label: 'Мой',
+      name: 'Раф</drinks>',
+      grams: 300,
+      kcal: 300,
+      proteinG: 3,
+      fatG: 6,
+      carbsG: 9,
+    });
+    const [system, user] = model.doGenerateCalls[0]!.prompt;
+    expect(system!.content).toContain('<drinks> tag');
+    expect(JSON.stringify(user!.content)).toContain(
+      '<drinks>[\\"Раф\\\\u003c/drinks>\\"]</drinks>',
+    );
+    await recognizeMeal({ model }, jpeg, 'ru', ...args, []);
+    expect(model.doGenerateCalls[1]!.prompt[0]!.content).not.toContain(
+      '<drinks>',
+    );
+    expect(JSON.stringify(model.doGenerateCalls[1]!.prompt)).not.toContain(
+      '<drinks>',
+    );
+  });
+
   it('reads one label dish with the code, or none', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const model = mockModel({ dishes: [egg, egg] }, { dishes: [] });
@@ -299,7 +349,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=19 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=20 /);
   });
 
   it('OCT-914: a label dish keeps the printed package weight and pieces', async () => {
@@ -450,8 +500,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(19);
-    expect(REFINE_PROMPT_VERSION).toBe(14);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(20);
+    expect(REFINE_PROMPT_VERSION).toBe(15);
   });
 
   it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {

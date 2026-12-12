@@ -94,7 +94,7 @@ describe('refineMeal', () => {
       expect(logs()).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^ai\\.refine provider=mock model=vision-1 prompt=14 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 diet=0 result=ok$`,
+            `^ai\\.refine provider=mock model=vision-1 prompt=15 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 questions=0 recipes=0 diet=0 result=ok$`,
           ),
         ),
       ]);
@@ -223,7 +223,7 @@ describe('refineMeal', () => {
       expect(questions.map((q) => q.options[1]!.kcal)).toEqual([115]);
     });
 
-    it('cuts lengths and options, drops a guess on a cut option', async () => {
+    it('cuts lengths and options, keeps a guess past the cut (ADR-0062 §3)', async () => {
       const long = question(0, 100, 100, {
         text: 'Q'.repeat(70),
         options: [
@@ -234,15 +234,16 @@ describe('refineMeal', () => {
           { label: 'e', ...values('E', 100, 500) },
         ],
       });
-      const { questions } = await run([{ ...long, guess: 4 }, long]);
+      const { questions } = await run([{ ...long, guess: 4 }]);
       expect(questions).toHaveLength(1);
       expect(questions[0]!.text).toBe('Q'.repeat(60));
       expect(questions[0]!.options.map((o) => o.label)).toEqual([
         'L'.repeat(25),
         'b',
         'c',
-        'd',
+        'e',
       ]);
+      expect(questions[0]!.guess).toBe(3);
     });
 
     it('a dish the note named gets `named` and no «What is it?» (ADR-0062 §4)', async () => {
