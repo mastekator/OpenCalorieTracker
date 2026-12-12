@@ -44,6 +44,15 @@
   color: var(--color-text-secondary);
 }
 
+/* Narrow column: «/ norm» moves under the number whole instead of overflowing. */
+.macro--column .macro__value {
+  white-space: normal;
+}
+
+.macro--column .macro__value small {
+  white-space: nowrap;
+}
+
 .macro--column .progress {
   margin-block: var(--space-1);
 }

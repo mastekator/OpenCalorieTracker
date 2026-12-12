@@ -41,9 +41,8 @@ export function MacroStat({
         </span>
       ) : (
         <span className="macro__value">
-          {num(value)}
+          {num(value)}{' '}
           <small>
-            {' '}
             {norm === null ? t('macro.g') : t('macro.of', { norm: num(norm) })}
           </small>
         </span>

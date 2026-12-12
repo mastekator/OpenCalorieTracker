@@ -620,4 +620,55 @@ test.describe('every screen fits the window', () => {
         }
         if (problems.length) throw new Error(problems.join('\n\n'));
       });
+
+  // OCT-1034: large text on a narrow phone, «/ norm» of each macro wraps instead of overlapping.
+  for (const locale of ['en', 'ru'] as const)
+    test(`Today macros at 320 px with 150 % text (${locale})`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (l) => localStorage.setItem('oct.locale', l),
+        locale,
+      );
+      await mockOutside(page);
+      const login = await page.request.post('/api/auth/login', {
+        data: WIDTH_ADMIN,
+      });
+      expect(login.ok()).toBe(true);
+      const res = await page.request.patch('/api/account/settings', {
+        data: { locale },
+      });
+      expect(res.ok()).toBe(true);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/');
+      await expect(page.locator('.remaining__macros .progress')).toHaveCount(3);
+      // The award toast at 150 % is its own bug, not this card's.
+      await page.addStyleTag({
+        content: 'html { font-size: 150% } .award-toast { display: none }',
+      });
+      await page.evaluate(() => document.fonts.ready);
+      await expectFitsWidth(page, { screen: '/ at 150 %', locale });
+      // The text of each value, not its box: overflowing text leaves the box as is.
+      const spans = await page.$$eval('.remaining__macros .macro', (macros) =>
+        macros.map((macro) => {
+          const range = document.createRange();
+          range.selectNodeContents(macro.querySelector('.macro__value')!);
+          const text = range.getBoundingClientRect();
+          const box = macro.getBoundingClientRect();
+          return {
+            text: [text.left, text.right] as const,
+            column: [box.left, box.right] as const,
+          };
+        }),
+      );
+      for (const { text, column } of spans) {
+        expect(
+          text[0],
+          'value starts inside its column',
+        ).toBeGreaterThanOrEqual(column[0] - 0.5);
+        expect(text[1], 'value ends inside its column').toBeLessThanOrEqual(
+          column[1] + 0.5,
+        );
+      }
+    });
 });

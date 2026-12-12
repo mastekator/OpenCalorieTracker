@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { remainingOf, type Macros } from '@oct/shared';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { fn } from 'storybook/test';
 import { atPath } from '../../ui/navStory';
 import { FULL_DAY } from '../micros/fixtures';
@@ -106,3 +107,37 @@ export const Burned: Story = {
   },
 };
 export const BurnedDark: Story = { ...Burned, globals: { theme: 'dark' } };
+
+/** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** 4-digit grams and norms at 320 px with 150 % text: «/ norm» moves under the number (OCT-1034). */
+export const LongValues: Story = {
+  args: day(
+    { kcal: 12400, proteinG: 1068, fatG: 952, carbsG: 1141 },
+    { kcal: 21000, proteinG: 1200, fatG: 1700, carbsG: 2400 },
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [(Story) => <LargeText>{Story()}</LargeText>],
+};
+export const LongValuesDark: Story = {
+  ...LongValues,
+  globals: { ...LongValues.globals, theme: 'dark' },
+};
+export const LongValuesRu: Story = {
+  ...LongValues,
+  globals: { ...LongValues.globals, locale: 'ru' },
+};
+export const LongValuesRuDark: Story = {
+  ...LongValues,
+  globals: { ...LongValues.globals, locale: 'ru', theme: 'dark' },
+};
