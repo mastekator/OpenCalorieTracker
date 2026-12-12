@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import {
   actualExpenditure,
   addDays,
-  calculateNorm,
   EXPENDITURE_RULES,
   nextCheckinDay,
   offerVisible,
@@ -27,6 +26,7 @@ import { useT } from '../../i18n';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useToast } from '../../ui/Toast/Toast';
 import { UNDO_MS } from '../diary/undoDelete';
+import { adaptiveManual, maintenancePlan } from '../profile/goalReached';
 import { saveProfile } from '../profile/ProfileScreen';
 import { periodDays } from '../week/period';
 import { OfferCard } from './OfferCard';
@@ -41,27 +41,6 @@ export function useBurnDays(today: string) {
     () => meals && drinks && periodDays(meals, from, today, drinks),
     [meals, drinks, from, today],
   );
-}
-
-/**
- * «Switch to maintenance» (ADR-0057 §5): goal «maintain», the target from expenditure without
- * the step limit, or the maintenance formula (manual target dropped) when there is none (E-10).
- */
-export function maintenancePlan(
-  profile: Profile,
-  expenditure: Expenditure,
-  today: string,
-) {
-  const p: Profile = {
-    ...profile,
-    goal: 'maintain',
-    targetWeightKg: null,
-    deadline: null,
-  };
-  const s = suggestNorm(expenditure, p, null, today, { capStep: false });
-  const calc = calculateNorm(p, today);
-  const kcal = s?.kcal ?? (calc.status === 'ok' ? calc.kcal : null);
-  return kcal === null ? null : { profile: p, suggestion: s, kcal };
 }
 
 /**
@@ -83,13 +62,7 @@ export function useNormActions(today: string) {
   ) =>
     saveProfile(db, {
       profile: next,
-      manual: s && {
-        kcal: s.kcal,
-        proteinPct: s.proteinPct,
-        fatPct: s.fatPct,
-        carbsPct: s.carbsPct,
-        adaptiveAt: today,
-      },
+      manual: adaptiveManual(s, today),
     }).then(
       () =>
         toast({

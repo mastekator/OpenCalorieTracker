@@ -157,9 +157,21 @@ export const BmiCheck: Story = {
 };
 /** 8.12: under 18, the disclaimer has no close button. */
 export const Minor: Story = { args: withProfile({ birthDate: '2010-05-01' }) };
-/** 8.13: target reached. */
+/** 8.13: target reached; «Switch» sets the target from expenditure (ADR-0057 §5). */
 export const GoalReached: Story = {
-  args: withProfile({ weightKg: 74.5 }),
+  args: {
+    ...withProfile({ weightKg: 74.5 }),
+    expenditure: {
+      status: 'ok',
+      kcal: 2480,
+      avgKcal: 2300,
+      mealDays: 19,
+      trendChangeKg: -0.4,
+      trendKg: 74.5,
+      from: '2026-10-24',
+      to: '2026-11-13',
+    },
+  },
 };
 const manual = { kcal: 2000, proteinPct: 26, fatPct: 30, carbsPct: 44 };
 /** 8.9: a manual goal is in effect, «From your profile» and «Reset to calculated». */
