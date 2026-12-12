@@ -163,3 +163,25 @@ export const EstimateMicrosOffline: Story = {
   args: { onMicros: fn(async () => {}), online: false },
   globals: phone320,
 };
+/** Edge data at 320 px: an 80-character name and a 40-character word, no horizontal scroll. */
+export const EstimateMicrosLongNames: Story = {
+  args: {
+    onMicros: fn(async () => {}),
+    recipe: {
+      ...PILAF,
+      name: 'Slow-cooked homemade lamb pilaf with carrots, chickpea, raisins and whole garlic',
+      ingredients: [
+        { ...PILAF.ingredients[0]!, name: 'Longgrainbasmatirice'.repeat(2) },
+        ...PILAF.ingredients.slice(1),
+      ],
+    },
+  },
+  globals: phone320,
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await waitFor(() => {
+      if (root.scrollWidth > root.clientWidth)
+        throw new Error(`horizontal scroll: ${root.scrollWidth}px`);
+    });
+  },
+};
