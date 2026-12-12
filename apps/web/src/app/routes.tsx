@@ -33,9 +33,11 @@ import {
   MCP_PATH,
   IMPORT_PATH,
   INTEGRATIONS_PATH,
+  HEALTH_PATH,
   IntegrationsScreen,
 } from '../features/settings/IntegrationsScreen';
 import { ExportScreen } from '../features/settings/ExportScreen';
+import { HealthScreen, HealthSync } from '../features/settings/HealthScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
 import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
@@ -478,6 +480,16 @@ export function AppScreens() {
           <IntegrationsScreen />
         </Screen>
       </Route>
+      {NATIVE && (
+        <Route path={HEALTH_PATH}>
+          <Screen
+            title={t('integr.health.screen_title')}
+            back={{ href: INTEGRATIONS_PATH, label: t('settings.integrations') }}
+          >
+            <HealthScreen />
+          </Screen>
+        </Route>
+      )}
       <Route path={BARCODE_PATH}>
         <Screen
           title={t('integr.barcode.title')}
@@ -808,6 +820,7 @@ function SignedIn() {
               <Route>
                 <AppShell email={user?.email}>
                   <AwardCelebration />
+                  {NATIVE && <HealthSync />}
                   <AppScreens />
                 </AppShell>
               </Route>

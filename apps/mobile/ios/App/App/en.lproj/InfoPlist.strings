@@ -3,3 +3,5 @@
 "NSCameraUsageDescription" = "To photograph your food and count its calories.";
 "NSPhotoLibraryUsageDescription" = "To choose a food photo and count its calories.";
 "NSPhotoLibraryAddUsageDescription" = "To save food photos to your library.";
+"NSHealthShareUsageDescription" = "To offer updating weight, height, birth date and sex in your profile and to show calories burned next to what you eat.";
+"NSHealthUpdateUsageDescription" = "To save the calories and macros of your meals.";

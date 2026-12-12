@@ -3,3 +3,5 @@
 "NSCameraUsageDescription" = "Чтобы сфотографировать еду и посчитать калории.";
 "NSPhotoLibraryUsageDescription" = "Чтобы выбрать фото еды и посчитать калории.";
 "NSPhotoLibraryAddUsageDescription" = "Чтобы сохранять фото еды в галерею.";
+"NSHealthShareUsageDescription" = "Чтобы предложить обновить вес, рост, дату рождения и пол в профиле и показывать потраченные калории рядом со съеденными.";
+"NSHealthUpdateUsageDescription" = "Чтобы записывать калории и БЖУ ваших приёмов пищи.";
