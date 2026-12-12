@@ -324,6 +324,10 @@ export const aiTestMissSchema = z.discriminatedUnion('code', [
       'empty',
       'nothing',
       'no_question',
+      /** A «What is it?» question where none was expected (ADR-0062 §5). */
+      'what',
+      /** No «What is it?» question offering another dish of the case. */
+      'no_what',
     ]),
   }),
 ]);

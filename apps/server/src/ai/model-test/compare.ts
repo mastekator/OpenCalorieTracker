@@ -37,6 +37,8 @@ const foodSchema = z
     per100: kcalPair.optional(),
     /** The answer must ask at least one question, of any kind (ADR-0039 §6). */
     question: z.literal(true).optional(),
+    /** true: a «What is it?» question with another dish named by `words`; false: none (ADR-0062 §5). */
+    what: z.boolean().optional(),
     /** The user's restrictions passed to the recognition (ADR-0029 §5). */
     diet: dietSchema.optional(),
     /** One plain product: its deviation counts in the base summary (ADR-0056 §4). */
@@ -217,7 +219,31 @@ export function compare(
     misses.push({ code: 'approx' });
   if (expected.question && !got.questions?.length)
     misses.push({ code: 'no_question' });
+  const whats = got.questions?.filter((q) => q.what) ?? [];
+  if (expected.what === false && whats.length) misses.push({ code: 'what' });
+  if (expected.what && !whats.some((q) => otherOption(expected, got, q)))
+    misses.push({ code: 'no_what' });
   return misses;
+}
+
+const same = (a: string, b?: string) =>
+  a.trim().toLowerCase() === b?.trim().toLowerCase();
+
+/** An option named by the case's words that is not the guess itself (ADR-0062 §5). */
+function otherOption(
+  expected: ExpectedMeal,
+  got: Recognition,
+  q: NonNullable<Recognition['questions']>[number],
+) {
+  const guess = q.options[q.guess]?.name;
+  return q.options.some(
+    (o) =>
+      !same(o.name, guess) &&
+      !same(o.name, got.dishes[q.dish]?.name) &&
+      expected.dishes.some((e) =>
+        e.words.some((w) => matches(norm(o.name), w)),
+      ),
+  );
 }
 
 /** A recognized raw product with every code the answer gave for it. */
@@ -279,6 +305,10 @@ function missText(m: AiTestMiss) {
       return 'no dishes';
     case 'no_question':
       return 'no question asked';
+    case 'what':
+      return 'unexpected «What is it?»';
+    case 'no_what':
+      return 'no «What is it?» with another option';
     case 'grams':
       return `${m.dish}: ${m.got} g out of range`;
     case 'barcode':

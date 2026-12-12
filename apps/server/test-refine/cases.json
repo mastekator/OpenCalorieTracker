@@ -127,5 +127,23 @@
     "locale": "ru",
     "dishes": [],
     "expect": { "dishes": [{ "name": "овся|овёс|овес" }, { "name": "банан" }] }
+  },
+  {
+    "name": "magic-not-latte",
+    "mode": "refine",
+    "text": "This is magic, not latte",
+    "dishes": [
+      {
+        "id": "d1",
+        "name": "Latte",
+        "grams": 300,
+        "kcal": 150,
+        "proteinG": 8,
+        "fatG": 8,
+        "carbsG": 12,
+        "fixed": []
+      }
+    ],
+    "expect": { "dishes": [{ "name": "magic" }], "noWhat": true }
   }
 ]

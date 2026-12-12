@@ -2357,6 +2357,8 @@ const ru: DeepPartial<typeof en> = {
         empty: 'Ждали пусто',
         nothing: 'Ничего не нашла',
         no_question: 'Ждали вопрос',
+        what: 'Лишний вопрос «Что это?»',
+        no_what: 'Ждали «Что это?» с\u00a0другим вариантом',
         grams: '{dish}: {grams}\u00a0г, вне диапазона',
         barcode: '{dish}: штрихкод не прочитан',
         may_contain: '{dish}: в «Может содержать» нет {items}',
