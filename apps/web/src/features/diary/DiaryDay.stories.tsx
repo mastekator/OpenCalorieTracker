@@ -112,7 +112,7 @@ export const EmptyDark: Story = {
 };
 export const Russian: Story = { globals: { locale: 'ru' } };
 export const Narrow: Story = { globals: { viewport: { value: 'iphoneSE' } } };
-/** 320 px, Russian: the macros' «осталось …» wraps instead of running together. */
+/** 320 px, Russian: the macros' «ещё …» wraps instead of running together. */
 export const NarrowRussian: Story = {
   globals: { viewport: { value: 'iphoneSE' }, locale: 'ru' },
 };

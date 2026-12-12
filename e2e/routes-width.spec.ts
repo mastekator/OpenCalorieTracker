@@ -620,4 +620,84 @@ test.describe('every screen fits the window', () => {
         }
         if (problems.length) throw new Error(problems.join('\n\n'));
       });
+
+  // OCT-1034: large text on a narrow phone, «/ norm» of each macro wraps instead of overlapping.
+  for (const locale of ['en', 'ru'] as const)
+    test(`Today macros at 320 px with 150 % text (${locale})`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (l) => localStorage.setItem('oct.locale', l),
+        locale,
+      );
+      await mockOutside(page);
+      const login = await page.request.post('/api/auth/login', {
+        data: WIDTH_ADMIN,
+      });
+      expect(login.ok()).toBe(true);
+      const res = await page.request.patch('/api/account/settings', {
+        data: { locale },
+      });
+      expect(res.ok()).toBe(true);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/');
+      // Over the norm: the widest «/ norm» and «… over» lines.
+      const day = await page.evaluate(() =>
+        new Date().toLocaleDateString('sv'),
+      );
+      const big = {
+        grams: 2000,
+        kcal: 4150,
+        proteinG: 300,
+        fatG: 150,
+        carbsG: 400,
+        source: 'manual',
+      };
+      const meal = await page.request.post('/api/meals', {
+        data: {
+          clientId: randomUUID(),
+          eatenAt: new Date().toISOString(),
+          tzOffsetMin: -new Date().getTimezoneOffset(),
+          localDate: day,
+          mealType: 'snack',
+          items: [{ ...big, name: 'OCT-1034' }],
+        },
+      });
+      expect(meal.ok(), await meal.text()).toBe(true);
+      const { id } = (await meal.json()) as { id: string };
+      await page.goto('/');
+      await expect(page.locator('.remaining__macros .progress')).toHaveCount(3);
+      // The award toast at 150 % is its own bug, not this card's.
+      await page.addStyleTag({
+        content: 'html { font-size: 150% } .award-toast { display: none }',
+      });
+      await page.evaluate(() => document.fonts.ready);
+      await expectFitsWidth(page, { screen: '/ at 150 %', locale });
+      // The text of each line, not its box: overflowing text leaves the box as is.
+      const outside = await page.$$eval(
+        '.remaining__macros .macro, .remaining__big',
+        (boxes) =>
+          boxes.flatMap((box) => {
+            const column = box.getBoundingClientRect();
+            const lines = box.matches('.macro')
+              ? [
+                  ...box.querySelectorAll(
+                    '.macro__value, .macro__value small, .macro__rest',
+                  ),
+                ]
+              : [box];
+            return lines.flatMap((line) => {
+              const range = document.createRange();
+              range.selectNodeContents(line);
+              const text = range.getBoundingClientRect();
+              return text.left < column.left - 0.5 ||
+                text.right > column.right + 0.5
+                ? [`${line.className || line.tagName}: «${line.textContent}»`]
+                : [];
+            });
+          }),
+      );
+      await page.request.delete(`/api/meals/${id}`);
+      expect(outside, 'lines outside their column').toEqual([]);
+    });
 });
