@@ -17,16 +17,23 @@ appId: io.github.mastekator.opencalorietracker
       platform: iOS
     commands:
       - pressKey: Enter
+# Closing the keyboard shifts the screen; a tap aimed before it settles misses the button.
+- extendedWaitUntil:
+    visible: 'Connect anyway'
+    timeout: 15000
+- waitForAnimationToEnd
 - tapOn: 'Connect anyway'
+- waitForAnimationToEnd
 - tapOn: 'Sign in with browser'
 # iOS asks before it opens the sign-in page.
 - runFlow:
     when:
       platform: iOS
     commands:
+      # A cold start of SafariViewService on a slow runner took 70 s.
       - extendedWaitUntil:
           visible: 'Continue'
-          timeout: 60000
+          timeout: 120000
       - tapOn: 'Continue'
 # The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
 - extendedWaitUntil:

@@ -15,4 +15,6 @@ appId: io.github.mastekator.opencalorietracker
       platform: iOS
       visible: 'Open'
     commands:
+      # The question is still sliding in; a tap aimed at it too early misses «Open».
+      - waitForAnimationToEnd
       - tapOn: 'Open'
