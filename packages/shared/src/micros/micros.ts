@@ -15,8 +15,13 @@ export const MICRO_KEYS = [
 ] as const;
 export type MicroKey = (typeof MICRO_KEYS)[number];
 
-/** A missing key is "no data"; `0` is a known zero. */
-export type Micros = Partial<Record<MicroKey, number>>;
+/**
+ * A missing key is "no data"; `0` is a known zero. `known[key]` below 1 is the kcal share of the
+ * dish the value covers, so the value is a lower bound (ADR-0063 §1); absent means 1.
+ */
+export type Micros = Partial<Record<MicroKey, number>> & {
+  known?: Partial<Record<MicroKey, number>>;
+};
 
 /** Above these per 100 g/ml a source value is broken and dropped (ADR-0053 §3, E-2). */
 export const MICRO_MAX_100: Record<MicroKey, number> = {
@@ -34,18 +39,24 @@ export const MICRO_MAX_100: Record<MicroKey, number> = {
 const DISH_FACTOR = 50;
 
 /** Dish totals at the API boundary. */
-export const microsSchema = z.strictObject(
-  Object.fromEntries(
-    MICRO_KEYS.map((k) => [
-      k,
-      z
-        .number()
-        .nonnegative()
-        .max(MICRO_MAX_100[k] * DISH_FACTOR)
-        .optional(),
-    ]),
-  ) as Record<MicroKey, z.ZodOptional<z.ZodNumber>>,
-);
+const microKeysSchema = <S extends z.ZodType>(of: (k: MicroKey) => S) =>
+  Object.fromEntries(MICRO_KEYS.map((k) => [k, of(k).optional()])) as Record<
+    MicroKey,
+    z.ZodOptional<S>
+  >;
+
+/** Dish totals at the API boundary; a `known` entry without its value is ignored, not refused. */
+export const microsSchema = z.strictObject({
+  ...microKeysSchema((k) =>
+    z
+      .number()
+      .nonnegative()
+      .max(MICRO_MAX_100[k] * DISH_FACTOR),
+  ),
+  known: z
+    .strictObject(microKeysSchema(() => z.number().min(0).max(1)))
+    .optional(),
+});
 
 /**
  * The first key above the per-100 cap for this amount, or `undefined` (OCT-856).
@@ -71,16 +82,23 @@ export function checkMicrosGrams(
     ctx.addIssue({ code: 'custom', path: ['micros', k], message: 'too_big' });
 }
 
-/** Known keys multiplied by `k`; nothing known gives `undefined`, so an empty object never travels. */
+/**
+ * Known keys multiplied by `k` (`undefined` drops the key); `known` shares carry over as they are,
+ * only for kept keys. Nothing known gives `undefined`, so an empty object never travels.
+ */
 export function scaleMicros(
   m: Micros | null | undefined,
-  k: (v: number) => number,
+  k: (v: number, key: MicroKey) => number | undefined,
 ): Micros | undefined {
   if (!m) return undefined;
   const out: Micros = {};
   for (const key of MICRO_KEYS) {
     const v = m[key];
-    if (v !== undefined) out[key] = k(v);
+    const scaled = v === undefined ? undefined : k(v, key);
+    if (scaled === undefined) continue;
+    out[key] = scaled;
+    const share = m.known?.[key];
+    if (share !== undefined && share < 1) (out.known ??= {})[key] = share;
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -105,7 +123,10 @@ export interface DayMicros {
   fiberCoverage?: number;
 }
 
-/** Day totals and coverage; dishes with 0 kcal add to totals but not to coverage (ADR-0053 §5). */
+/**
+ * Day totals and coverage; dishes with 0 kcal add to totals but not to coverage (ADR-0053 §5).
+ * A partly known dish covers only its `known` share of its kcal (ADR-0063 §1).
+ */
 export function dayMicros(items: readonly MicrosDish[]): DayMicros {
   const kcal = items.reduce((s, i) => s + Math.max(i.kcal, 0), 0);
   const totals: Micros = {};
@@ -116,7 +137,7 @@ export function dayMicros(items: readonly MicrosDish[]): DayMicros {
       const v = i.micros?.[key];
       if (v === undefined) continue;
       totals[key] = (totals[key] ?? 0) + v;
-      known += Math.max(i.kcal, 0);
+      known += Math.max(i.kcal, 0) * (i.micros?.known?.[key] ?? 1);
     }
     if (kcal > 0) coverage[key] = known / kcal;
   }

@@ -6,6 +6,7 @@ import {
   type DishUnit,
   type MealType,
 } from '@oct/shared';
+import { storedMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
 import { csvRecords, readOct, type Draft } from './draft.js';
 import { octDish } from './rules.js';
@@ -155,9 +156,7 @@ export async function commitMeals(
           d.quick ? 'quick' : 'import',
           d.quick ? null : (d.illustration ?? null),
           d.quick ? null : (d.foodId ?? null),
-          !d.quick && d.micros && Object.keys(d.micros).length
-            ? JSON.stringify(d.micros)
-            : null,
+          d.quick ? null : storedMicros(d.micros),
         ),
       );
       untomb.run(userId, clientId);

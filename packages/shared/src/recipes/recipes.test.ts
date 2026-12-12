@@ -179,19 +179,71 @@ describe('micros (ADR-0053 §3)', () => {
     ...(micros !== undefined && { micros }),
   });
 
-  it('sums a key only when every weighed ingredient has it', () => {
+  it('sums a key over the ingredients that have it, the rest as its known share (ADR-0063 §1)', () => {
+    // kcal = grams: 100 of 300 kcal know vitD, 200 know iron.
     const t = recipeTotals([
       m(100, { fiberG: 2, vitDMcg: 1 }),
       m(200, { fiberG: 3, ironMg: 1 }),
     ]);
-    expect(t.micros).toEqual({ fiberG: 5 });
+    expect(t.micros).toEqual({
+      fiberG: 5,
+      vitDMcg: 1,
+      ironMg: 1,
+      known: { vitDMcg: 1 / 3, ironMg: 2 / 3 },
+    });
   });
 
-  it('an ingredient without micros at all leaves the recipe with none', () => {
+  it('an ingredient without micros at all makes every key partial', () => {
+    expect(recipeTotals([m(100, { fiberG: 2 }), m(50, null)]).micros).toEqual({
+      fiberG: 2,
+      known: { fiberG: 2 / 3 },
+    });
+    expect(recipeTotals([m(100, { fiberG: 2 }), m(50)]).micros).toEqual({
+      fiberG: 2,
+      known: { fiberG: 2 / 3 },
+    });
+  });
+
+  it('no ingredient with the key: the key stays unknown', () => {
+    expect(recipeTotals([m(100), m(50, null)]).micros).toBeUndefined();
+  });
+
+  it('salt without data (0 kcal) keeps sodium partial, at most 0.99', () => {
+    const salt = { ...ing(5, 0), micros: null };
     expect(
-      recipeTotals([m(100, { fiberG: 2 }), m(50, null)]).micros,
-    ).toBeUndefined();
-    expect(recipeTotals([m(100, { fiberG: 2 }), m(50)]).micros).toBeUndefined();
+      recipeTotals([m(100, { sodiumMg: 50, fiberG: 1 }), salt]).micros,
+    ).toEqual({
+      sodiumMg: 50,
+      fiberG: 1,
+      known: { sodiumMg: 0.99, fiberG: 0.99 },
+    });
+    // A recipe of 0 kcal: nothing to share by, still partial.
+    expect(
+      recipeTotals([{ ...ing(100, 0), micros: { sodiumMg: 1 } }, salt]).micros
+        ?.known,
+    ).toEqual({ sodiumMg: 0.99 });
+  });
+
+  it('known ingredients of 0 kcal give a share of 0', () => {
+    expect(
+      recipeTotals([{ ...ing(5, 0), micros: { sodiumMg: 2000 } }, m(100)])
+        .micros,
+    ).toEqual({ sodiumMg: 2000, known: { sodiumMg: 0 } });
+  });
+
+  it('an ingredient that is itself partial counts by its own share', () => {
+    expect(
+      recipeTotals([
+        m(100, { fiberG: 2, known: { fiberG: 0.5 } }),
+        m(100, { fiberG: 1 }),
+      ]).micros,
+    ).toEqual({ fiberG: 3, known: { fiberG: 0.75 } });
+  });
+
+  it('all ingredients known: exact, no `known`', () => {
+    expect(
+      recipeTotals([m(100, { fiberG: 2 }), m(200, { fiberG: 3 })]).micros,
+    ).toEqual({ fiberG: 5 });
   });
 
   it('a 0 g ingredient without data does not get in the way', () => {
@@ -199,6 +251,24 @@ describe('micros (ADR-0053 §3)', () => {
       fiberG: 2,
     });
     expect(recipeTotals([m(0)]).micros).toBeUndefined();
+  });
+
+  it('a portion, all servings and 100 g keep `known`, whatever the grams', () => {
+    const r = {
+      ...recipe([m(300, { fiberG: 6 }), m(100)], 200, 4),
+      id: 1,
+    };
+    const known = { fiberG: 0.75 };
+    expect(per100(r).micros).toEqual({ fiberG: 3, known });
+    expect(recipePortion(r, servingG(r)!).micros).toEqual({
+      fiberG: 1.5,
+      known,
+    });
+    expect(recipePortion(r, 200).micros).toEqual({ fiberG: 6, known });
+    expect(recipePortion(r, 100).micros).toEqual({ fiberG: 3, known });
+    expect(mealItemInputSchema.safeParse(recipePortion(r, 50)).success).toBe(
+      true,
+    );
   });
 
   it('a recipe typed per 100 g has no micros', () => {
@@ -231,6 +301,12 @@ describe('micros (ADR-0053 §3)', () => {
     };
     // 80 g fiber in 40 g cooked would be 200 g per 100 g.
     expect(per100(r).micros).toEqual({ sodiumMg: 1000 });
+    // A dropped key takes its `known` with it.
+    const partial = recipe([m(400, { fiberG: 80, sodiumMg: 400 }), m(100)], 40);
+    expect(per100(partial).micros).toEqual({
+      sodiumMg: 1000,
+      known: { sodiumMg: 0.8 },
+    });
     expect(mealItemInputSchema.safeParse(recipePortion(r, 20)).success).toBe(
       true,
     );
