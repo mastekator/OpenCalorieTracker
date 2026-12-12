@@ -6,7 +6,7 @@ import {
   type Meal,
   type MicroKey,
 } from '@oct/shared';
-import { ChevronLeft, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -130,8 +130,14 @@ export function MicrosSheet({
                         pct: pct(part),
                       })}
                     </span>
+                    {/* The chevron wraps with the value, never alone (OCT-998 design review). */}
+                    <ChevronRight
+                      className="list-row__chevron"
+                      aria-hidden="true"
+                    />
                   </>
                 }
+                chevron={false}
                 onClick={() => {
                   close();
                   onMeal(item.meal);
