@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react';
 import {
+  actualExpenditure,
   calculateNorm,
   suggestNorm,
   type Expenditure,
@@ -21,6 +22,7 @@ import {
 import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { adaptiveManual, maintenancePlan } from './goalReached';
 import { ProfileForm } from './ProfileForm';
 
 const today = '2026-01-01';
@@ -495,30 +497,73 @@ describe('ProfileForm', () => {
     ).toBeNull();
   });
 
-  it('goal reached: «Switch» saves, «Undo» reverts', async () => {
-    const reached = {
-      ...base,
-      weightKg: 79.5,
-      goal: 'lose' as const,
-      targetWeightKg: 80,
-      deadline: '2026-03-12',
-    };
-    setup(reached);
-    await screen.findByText('You’ve reached 80 kg');
-    const keep = calculateNorm({ ...base, weightKg: 79.5 }, today);
-    if (keep.status !== 'ok') throw new Error(keep.status);
-    screen.getByText(new RegExp(`Your goal will be ${kcal(keep.kcal)} kcal`));
+  const reached = {
+    ...base,
+    weightKg: 79.5,
+    goal: 'lose' as const,
+    targetWeightKg: 80,
+    deadline: '2026-03-12',
+  };
+  const burned: Expenditure = {
+    status: 'ok',
+    kcal: 2840,
+    avgKcal: 2600,
+    mealDays: 19,
+    trendChangeKg: -0.4,
+    trendKg: 79.5,
+    from: '2025-12-11',
+    to: '2025-12-31',
+  };
+  const switchTo = async () => {
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Switch' })),
     );
-    expect(echo.mock.calls[0]![0].profile).toMatchObject({
+    return echo.mock.calls[0]![0];
+  };
+
+  it('goal reached: «Switch» sets the target from expenditure like the check-in, «Undo» reverts (ADR-0057 §5)', async () => {
+    setup(reached, { expenditure: burned });
+    await screen.findByText('You’ve reached 80 kg');
+    // The check-in's «maintain» saves exactly this for the same profile, expenditure and day.
+    const plan = maintenancePlan(reached, burned, today)!;
+    expect(plan.suggestion).not.toBeNull();
+    screen.getByText(new RegExp(`Your goal will be ${kcal(plan.kcal)} kcal`));
+    expect(await switchTo()).toEqual({
+      profile: plan.profile,
+      manual: adaptiveManual(plan.suggestion, today),
+    });
+    expect(plan.profile).toMatchObject({
       goal: 'maintain',
       targetWeightKg: null,
       deadline: null,
     });
+    expect(echo.mock.calls[0]![0].manual).toMatchObject({
+      kcal: plan.kcal,
+      adaptiveAt: today,
+    });
     const undo = await screen.findByRole('button', { name: 'Undo' });
     await act(async () => fireEvent.click(undo));
-    expect(echo.mock.calls[1]![0].profile).toEqual(reached);
+    expect(echo.mock.calls[1]![0]).toEqual({ profile: reached, manual: null });
+  });
+
+  it('goal reached without expenditure: the manual target dropped, the formula (E-10)', async () => {
+    setup(reached, { expenditure: actualExpenditure([], [], today) });
+    await screen.findByText('You’ve reached 80 kg');
+    const keep = calculateNorm({ ...base, weightKg: 79.5 }, today);
+    if (keep.status !== 'ok') throw new Error(keep.status);
+    screen.getByText(new RegExp(`Your goal will be ${kcal(keep.kcal)} kcal`));
+    expect(await switchTo()).toEqual({
+      profile: maintenancePlan(reached, burned, today)!.profile,
+      manual: null,
+    });
+  });
+
+  it('goal reached: «Switch» waits for the expenditure to load', async () => {
+    setup(reached);
+    await screen.findByText('You’ve reached 80 kg');
+    const btn = screen.getByRole('button', { name: 'Switch' });
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText(/Your goal will be/)).toBeNull();
   });
 
   it('goal reached: «Not now» holds for the same profile rev', async () => {
