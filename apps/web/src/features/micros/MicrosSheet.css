@@ -114,3 +114,31 @@
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+/* A top-sources row: the name gets at least ~6 letters' width (em, so it grows with
+   the text size); short of that the value and chevron wrap under it, so names break
+   only between words (OCT-998 design review). */
+.list-row:has(.micros__src) {
+  flex-wrap: wrap;
+}
+
+.list-row:has(.micros__src) .list-row__label {
+  flex: 999 1 6em;
+  overflow-wrap: break-word;
+}
+
+.list-row:has(.micros__src) .list-row__value {
+  flex: 1 0 auto;
+}
+
+.micros__src {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+/* Wrapped alone at a large text size, the chevron still sits at the row end. */
+.list-row:has(.micros__src) .list-row__chevron {
+  margin-inline-start: auto;
+}
