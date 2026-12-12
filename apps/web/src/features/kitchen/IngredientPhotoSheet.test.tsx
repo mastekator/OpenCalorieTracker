@@ -399,6 +399,24 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     expect(screen.queryByText('estimate')).toBeNull();
   });
 
+  it('micronutrients of a found row go into the recipe for the grams typed (ADR-0063 §2)', async () => {
+    stub([found({ ...FLOUR, micros: { fiberG: 15.36, sodiumMg: 10.24 } })]);
+    const onSave = await view();
+    await shoot();
+    const field = await screen.findByRole('textbox', { name: /Wheat flour/ });
+    fireEvent.change(field, { target: { value: '256' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add · 1' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Ingredients from photo')).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const row = onSave.mock.calls[0]![0].ingredients.at(-1)!;
+    expect(row).toMatchObject({ name: 'Wheat flour', grams: 256 });
+    expect(row.micros!.fiberG).toBeCloseTo(7.68);
+    expect(row.micros!.sodiumMg).toBeCloseTo(5.12);
+  });
+
   const EGGS: RecognizedIngredient = {
     ...CARROTS,
     name: 'Eggs',

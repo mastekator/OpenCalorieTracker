@@ -293,6 +293,7 @@ export function IngredientPhotoSheet({
                 proteinG: round1(v.proteinG),
                 fatG: round1(v.fatG),
                 carbsG: round1(v.carbsG),
+                ...(v.micros && { micros: v.micros }),
                 source: r.item.source,
               },
               ...(r.item.weight === 'scale' || r.item.weight === 'package'

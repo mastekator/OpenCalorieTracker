@@ -80,6 +80,10 @@ export const FIBER_RULE =
 export const FOOD_RULE =
   'Set "food" only when the dish is one plain food, not a mix or a recipe: its common English name in the singular, a comma and its state, one of raw, boiled, fried, baked, grilled, dried, dry — "buckwheat, boiled", "banana, raw", "rice, dry". For a composite or home-made dish, a packaged product, or when unsure: null.';
 
+/** FOOD_RULE for one ingredient of a recipe (ADR-0063 §2); salt and water have no state of their own, so raw. */
+export const INGREDIENT_FOOD_RULE =
+  'Set "food" only when the ingredient is one plain food, not a mix, a sauce or a packaged product: its common English name in the singular, a comma and its state, one of raw, boiled, fried, baked, grilled, dried, dry, as it goes into the recipe — "cabbage, raw", "chicken breast, raw", "rice, dry", "salt, raw", "water, raw". For mayonnaise, ketchup, a spice mix, a packaged product or when unsure: null.';
+
 export function recognizePrompt(
   locale: string,
   hasRecipes = false,

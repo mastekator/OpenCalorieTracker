@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import { amountGrams, defaultAmount } from '../barcodes/amount.js';
 import { productSchema, type Product } from '../barcodes/barcodes.js';
-import { edibleSchema, lengthIn, orNull } from '../recognition.js';
+import { microsSchema } from '../micros/micros.js';
+import {
+  edibleSchema,
+  lengthIn,
+  looseFood,
+  looseNumber,
+  orNull,
+} from '../recognition.js';
 import { DISH_GRAMS, G_PER_OZ, KG_PER_LB, round1 } from '../units.js';
 
-const looseNumber = z.preprocess(
-  (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null),
-  z.number().nullable(),
-);
 /** A value from `values` (case-insensitive), anything else null: one odd value must not fail the answer. */
 const looseEnum = <T extends string>(values: readonly [T, ...T[]]) =>
   z.preprocess(
@@ -44,6 +47,9 @@ export const ingredientModelSchema = z.object({
     z.string().nullable(),
   ),
   ediblePct: looseNumber,
+  /** Fiber, g per 100 g; null when the model can't tell (ADR-0063 §2). */
+  fiber100: looseNumber,
+  food: looseFood,
 });
 export type IngredientModelRow = z.infer<typeof ingredientModelSchema>;
 
@@ -79,6 +85,8 @@ export const recognizedIngredientSchema = z.object({
   edible: edibleSchema.optional(),
   /** How many whole items the estimate is for («3 pcs ≈ 55 g»); only with weight 'estimate'. */
   pieces: z.number().int().positive().optional(),
+  /** For `grams`: the built-in food's values and the model's fiber (ADR-0063 §2); only with source 'ai'. */
+  micros: microsSchema.optional(),
 });
 export type RecognizedIngredient = z.infer<typeof recognizedIngredientSchema>;
 
