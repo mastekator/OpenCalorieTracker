@@ -55,6 +55,15 @@ export const timeZoneSchema = z
     }
   });
 
+/** Views of the burned share on the week and month chart (design OCT-164). */
+export const burnedChartStyleSchema = z.enum([
+  'inBar',
+  'mirror',
+  'bands',
+  'lines',
+]);
+export type BurnedChartStyle = z.infer<typeof burnedChartStyleSchema>;
+
 export const accountSettingsSchema = z.object({
   locale: localeSchema,
   theme: themeSchema,
@@ -97,6 +106,8 @@ export const accountSettingsSchema = z.object({
   checkinSeenWeek: z.iso.date().nullable().optional(),
   /** Target weight at which the user chose to keep the goal (ADR-0057 §6); null = never. Absent in settings stored by older clients. */
   goalKeptAtKg: weightKgSchema.nullable().optional(),
+  /** How the burned share shows on the week and month chart; null = in the bar. An unknown value (a newer client's) reads as null. Absent in settings stored by older clients. */
+  burnedChartStyle: burnedChartStyleSchema.nullable().optional().catch(null),
 });
 export type AccountSettings = z.infer<typeof accountSettingsSchema>;
 
@@ -125,6 +136,7 @@ export const accountSettingsPatchSchema = z.object({
   normSnoozedUntil: z.iso.date().nullable().optional(),
   checkinSeenWeek: z.iso.date().nullable().optional(),
   goalKeptAtKg: weightKgSchema.nullable().optional(),
+  burnedChartStyle: burnedChartStyleSchema.nullable().optional(),
   /** A property of the device, not an edit: not subject to `editedAt`, does not move `settingsRev`. */
   timeZone: timeZoneSchema.optional(),
   editedAt: z.number().int().nonnegative().optional(),

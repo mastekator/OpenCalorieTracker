@@ -260,6 +260,7 @@ async function seedAll(db: ServerDb) {
     normSuggestEnabled: null,
     normSnoozedUntil: null,
     checkinSeenWeek: null,
+    burnedChartStyle: null,
     goalKeptAtKg: null,
   });
   await put(db, 'profile', { ...data.profile, rev: await bump(db) });

@@ -197,3 +197,102 @@ export const Burned320: Story = {
   globals: { viewport: { value: 'phone320' } },
 };
 export const BurnedRussian: Story = { ...Burned, globals: { locale: 'ru' } };
+/** Design OCT-164 «Mirror»: eaten up, burned down from the same baseline, each on its own scale. */
+export const Mirror: Story = { args: { ...Burned.args, style: 'mirror' } };
+export const MirrorDark: Story = { ...Mirror, globals: { theme: 'dark' } };
+export const MirrorMonth: Story = {
+  args: { ...BurnedMonth.args, style: 'mirror' },
+};
+export const MirrorMonthDark: Story = {
+  ...MirrorMonth,
+  globals: { theme: 'dark' },
+};
+export const Mirror320: Story = {
+  ...Mirror,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MirrorMonth320: Story = {
+  ...MirrorMonth,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MirrorDesktop: Story = {
+  ...Mirror,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** A month with a long run of days without Health data and a 3,100 kcal day. */
+const GAPPY_MONTH = burnedOf('2026-11-01', [
+  450,
+  520,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  410,
+  3100,
+  480,
+  600,
+]);
+
+/** Design OCT-164 «Two bands»: eaten as before, burned in its own band below on its own scale. */
+export const Bands: Story = { args: { ...Burned.args, style: 'bands' } };
+export const BandsDark: Story = { ...Bands, globals: { theme: 'dark' } };
+export const BandsMonth: Story = {
+  args: { ...BurnedMonth.args, style: 'bands' },
+};
+export const BandsMonthDark: Story = {
+  ...BandsMonth,
+  globals: { theme: 'dark' },
+};
+export const Bands320: Story = {
+  ...Bands,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const BandsMonth320: Story = {
+  ...BandsMonth,
+  globals: { viewport: { value: 'phone320' } },
+};
+/** Big burned days stay inside their band; days without data are grey dashes. */
+export const BandsGaps: Story = {
+  args: { ...BandsMonth.args, burned: GAPPY_MONTH },
+};
+export const BandsGapsDark: Story = {
+  ...BandsGaps,
+  globals: { theme: 'dark' },
+};
+export const BandsDesktop: Story = {
+  ...Bands,
+  globals: { viewport: { value: 'desktop' } },
+};
+
+/** Design OCT-164 «Lines»: the trend of eaten and of burned; today is a dashed point apart. */
+export const Lines: Story = { args: { ...Burned.args, style: 'lines' } };
+export const LinesDark: Story = { ...Lines, globals: { theme: 'dark' } };
+export const LinesMonth: Story = {
+  args: { ...BurnedMonth.args, style: 'lines' },
+};
+export const LinesMonthDark: Story = {
+  ...LinesMonth,
+  globals: { theme: 'dark' },
+};
+export const Lines320: Story = {
+  ...Lines,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const LinesMonth320: Story = {
+  ...LinesMonth,
+  globals: { viewport: { value: 'phone320' } },
+};
+/** Days without data break the line and have no point. */
+export const LinesGaps: Story = {
+  args: { ...LinesMonth.args, burned: GAPPY_MONTH },
+};
+export const LinesGapsDark: Story = {
+  ...LinesGaps,
+  globals: { theme: 'dark' },
+};
+export const LinesDesktop: Story = {
+  ...Lines,
+  globals: { viewport: { value: 'desktop' } },
+};

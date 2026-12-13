@@ -3941,6 +3941,22 @@ export const en = {
     },
   },
   chart: {
+    style: {
+      title: 'Chart style',
+      button: 'Style',
+      card: 'Eaten and burned',
+      inBar: {
+        name: 'Inside the bar',
+        desc: 'How much of what you ate went to activity',
+      },
+      mirror: { name: 'Mirror', desc: 'Eaten up, burned down' },
+      bands: {
+        name: 'Two bands',
+        desc: 'Burned as a separate chart',
+        band: 'Burned',
+      },
+      lines: { name: 'Lines', desc: 'The trend over a week or month' },
+    },
     a11y_burned: 'Calories eaten and burned by day, goal {norm} per day',
     a11y_burned_no_norm: 'Calories eaten and burned by day',
     bar_burned: '{bar}, burned {b} kcal',

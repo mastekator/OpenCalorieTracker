@@ -7,12 +7,13 @@ import {
 import {
   burnedAverage,
   burnedBar,
+  type BurnedChartStyle,
   type DayTotals,
   type EnergyDay,
 } from '@oct/shared';
 import { ChartColumn } from 'lucide-react';
 import { useT } from '../../i18n';
-import { barOf, chartScale } from './chartScale';
+import { barOf, chartScale, trend } from './chartScale';
 import './KcalChart.css';
 
 type Props = {
@@ -27,6 +28,8 @@ type Props = {
   onOpenDay: (date: string) => void;
   /** Active energy of the period's days that have it (ADR-0048 §7); none keeps the chart as before. */
   burned?: readonly EnergyDay[];
+  /** View of the burned share (design OCT-164); none draws it inside the bar. */
+  style?: BurnedChartStyle;
 };
 
 /** Month ticks; ticks within 2 days of today give way to today's own (OCT-19 §4). */
@@ -58,6 +61,7 @@ export function KcalChart({
   mode,
   onOpenDay,
   burned = [],
+  style,
 }: Props) {
   const { t, num, locale } = useT();
   const [tip, setTip] = useState<string | null>(null);
@@ -88,10 +92,35 @@ export function KcalChart({
   const burnedOf = new Map(burned.map((d) => [d.date, d.activeKcal]));
   const hasBurned = burned.length > 0;
   const average = burnedAverage(burned, today);
+  // Every view but «inside the bar» draws burned in its own band on its own scale.
+  const view = hasBurned ? (style ?? 'inBar') : 'inBar';
+  const apart = view !== 'inBar';
+  const lines = view === 'lines';
   const top = chartScale(
-    [...past.map((d) => d.kcal), ...burned.map((d) => d.activeKcal)],
+    [
+      ...past.map((d) => d.kcal),
+      ...(apart ? [] : burned.map((d) => d.activeKcal)),
+    ],
     norm,
   );
+  const burnedTop = Math.max(1, ...burned.map((d) => d.activeKcal)) * 1.08;
+  // «Lines»: a day without meals or burned data is a gap, today a point apart (still in progress).
+  const eatenAt = (d: DayTotals) =>
+    d.date > today || d.meals === 0 ? null : barOf(d.kcal, norm, top).height;
+  const burnedAt = (d: DayTotals) => {
+    const b = d.date > today ? undefined : burnedOf.get(d.date);
+    return b === undefined ? null : b / burnedTop;
+  };
+  const beforeToday = (at: (d: DayTotals) => number | null) =>
+    days.map((d) => (d.date < today ? at(d) : null));
+  const dot = (d: DayTotals, at: number | null, burnedDot = false) =>
+    at !== null && (
+      <span
+        className={`kchart__dot${burnedDot ? ' kchart__dot--burned' : ''}${d.date === today ? ' kchart__dot--today' : ''}`}
+        style={{ bottom: `${at * 100}%` }}
+      />
+    );
+  const trendBox = `0 0 ${days.length} 100`;
   const empty = past.every((d) => d.meals === 0);
   const format = (date: string, options: Intl.DateTimeFormatOptions) => {
     const s = new Intl.DateTimeFormat(locale, {
@@ -123,7 +152,7 @@ export function KcalChart({
   };
 
   return (
-    <div ref={root} className={`kchart kchart--${mode}`}>
+    <div ref={root} className={`kchart kchart--${mode} kchart--${view}`}>
       <div
         className="kchart__plot"
         onPointerDown={(e) => {
@@ -160,6 +189,20 @@ export function KcalChart({
           lastDown.current = null;
         }}
       >
+        {lines && (
+          <svg
+            className="kchart__trend"
+            viewBox={trendBox}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              className="kchart__trend-area"
+              d={trend(beforeToday(eatenAt), 100, 100, true)}
+            />
+            <path d={trend(beforeToday(eatenAt), 100, 100)} />
+          </svg>
+        )}
         {norm !== null && (
           <span
             className="kchart__norm"
@@ -190,7 +233,7 @@ export function KcalChart({
             const bar = barOf(d.kcal, norm, top);
             const k = num(d.kcal);
             const b = burnedOf.get(d.date);
-            const layer = burnedBar(d.kcal, b, top);
+            const layer = apart ? null : burnedBar(d.kcal, b, top);
             const eatenLabel =
               norm === null
                 ? t('chart.bar_no_norm', { day, k })
@@ -226,7 +269,9 @@ export function KcalChart({
                     if (e.pointerType === 'mouse') setTip(null);
                   }}
                 >
+                  {lines && dot(d, eatenAt(d))}
                   <span
+                    hidden={lines}
                     className={`kchart__bar${d.kcal > 0 ? '' : ' kchart__bar--zero'}`}
                     style={{ height: `${bar.height * 100}%` }}
                   >
@@ -289,6 +334,46 @@ export function KcalChart({
           </span>
         )}
       </div>
+      {view === 'bands' && (
+        <p className="kchart__band-title" aria-hidden="true">
+          {t('chart.style.bands.band')}
+        </p>
+      )}
+      {apart && (
+        // The bar buttons above already read out burned per day.
+        <div
+          className={`kchart__band kchart__band--${view}`}
+          aria-hidden="true"
+        >
+          {lines && (
+            <svg
+              className="kchart__trend kchart__trend--burned"
+              viewBox={trendBox}
+              preserveAspectRatio="none"
+            >
+              <path d={trend(beforeToday(burnedAt), 100, 100)} />
+            </svg>
+          )}
+          <ol className="kchart__down">
+            {days.map((d) => {
+              const at = burnedAt(d);
+              return (
+                <li key={d.date} className="kchart__col">
+                  {lines
+                    ? dot(d, at, true)
+                    : d.date <= today &&
+                      (at !== null || view === 'bands') && (
+                        <span
+                          className={`kchart__down-bar${at === null ? ' kchart__down-bar--none' : ''}`}
+                          style={{ height: `${(at ?? 0) * 100}%` }}
+                        />
+                      )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
       <ol className="kchart__axis" aria-hidden="true">
         {days.map((d) => {
           const state =
