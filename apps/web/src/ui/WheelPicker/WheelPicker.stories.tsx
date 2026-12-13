@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
 import { addDays, addYears, unitRanges } from '@oct/shared';
 import { useT } from '../../i18n';
 import { WheelPicker, type WheelColumn } from './WheelPicker';
@@ -101,9 +102,9 @@ function Demo({ kind, disabled }: { kind: Kind; disabled?: boolean }) {
 }
 
 /** iOS «Larger Text» scales the root font size; rem tokens follow it. */
-function LargeText({ children }: { children: ReactNode }) {
+function LargeText({ size, children }: { size: string; children: ReactNode }) {
   useLayoutEffect(() => {
-    document.documentElement.style.fontSize = '150%';
+    document.documentElement.style.fontSize = size;
     return () => {
       document.documentElement.style.fontSize = '';
     };
@@ -154,7 +155,19 @@ export const DateLargeText: Story = {
   globals: { locale: 'ru' },
   decorators: [
     (S) => (
-      <LargeText>
+      <LargeText size="150%">
+        <S />
+      </LargeText>
+    ),
+  ],
+};
+/** 200% text at 320 px: the wheel shrinks, a long month ends with an ellipsis. */
+export const DateHugeText320: Story = {
+  args: { kind: 'birth' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [
+    (S) => (
+      <LargeText size="200%">
         <S />
       </LargeText>
     ),
@@ -162,5 +175,7 @@ export const DateLargeText: Story = {
 };
 export const Disabled: Story = { args: { kind: 'birth', disabled: true } };
 export const FocusVisible: Story = {
-  parameters: { pseudo: { focusVisible: true } },
+  play: async ({ canvasElement }) => {
+    (await within(canvasElement).findByRole('spinbutton')).focus();
+  },
 };
