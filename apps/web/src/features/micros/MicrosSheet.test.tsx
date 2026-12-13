@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import type { Meal } from '@oct/shared';
+import type { Dose, Meal, Supplement } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { MicrosProfile } from './day';
 import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
@@ -146,5 +146,167 @@ describe('MicrosSheet', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Micronutrients today' }),
     ).toBeTruthy();
+  });
+});
+
+describe('MicrosSheet with supplements (OCT-969)', () => {
+  const supp = (id: number, name: string): Supplement => ({
+    id,
+    name,
+    doseAmount: 1,
+    doseUnit: 'capsule',
+    timesPerDay: 1,
+    note: null,
+    barcode: null,
+    position: id,
+    activeFrom: '2026-11-01',
+    stoppedOn: null,
+    rev: 1,
+  });
+  const dose = (
+    supplementId: number,
+    composition: Dose['composition'],
+    deleted = false,
+  ): Dose => ({
+    clientId: `00000000-0000-4000-8000-00000000000${supplementId}`,
+    supplementId,
+    date: '2026-12-03',
+    takenAt: '2026-12-03T08:10:00.000Z',
+    doseAmount: 1,
+    doseUnit: 'capsule',
+    composition,
+    deleted,
+  });
+  const LIST = [supp(1, 'Vitamin D3'), supp(2, 'Multivitamin Daily')];
+  const DOSES = [
+    dose(1, [{ key: 'vitDMcg', amount: 125, unit: 'mcg' }]),
+    dose(2, [
+      { key: 'vitCMg', amount: 500, unit: 'mg' },
+      { key: 'zincMg', amount: 15, unit: 'mg' },
+      { key: 'vitEMg', amount: 30, unit: 'iu' },
+      { name: 'Lutein', amount: 10, unit: 'mg' },
+    ]),
+  ];
+
+  function showWith(meals: Meal[], doses: Dose[]) {
+    const onSupplement = vi.fn();
+    render(
+      <I18nProvider>
+        <MicrosSheet
+          open
+          onClose={vi.fn()}
+          day={null}
+          date="2026-12-03"
+          meals={meals}
+          profile={FEMALE}
+          onProfile={vi.fn()}
+          onMeal={vi.fn()}
+          supplements={{ doses, list: LIST }}
+          onSupplement={onSupplement}
+        />
+      </I18nProvider>,
+    );
+    return { onSupplement };
+  }
+
+  it('total is food plus supplements with the split, the UL note, «More from supplements» and the footer', async () => {
+    showWith(FULL_DAY, DOSES);
+    const sheet = await screen.findByRole('dialog');
+    const d = rowOf(/^Vitamin D/);
+    expect(d.textContent).toContain('125 / 15\u00a0µg');
+    expect(d.textContent).toContain(
+      'from food — · from supplements 125\u00a0µg',
+    );
+    expect(d.textContent).toContain('Above the EFSA upper level (100\u00a0µg)');
+    expect(rowOf(/^Vitamin C/).textContent).toContain('from supplements 500');
+    // Fiber has nothing from supplements: no split, no note.
+    expect(rowOf(/^Fiber/).textContent).not.toContain('from food');
+    const more = within(sheet)
+      .getByText('More from supplements')
+      .closest('section')!;
+    expect(more.textContent).toContain('Zinc');
+    expect(more.textContent).toContain('15\u00a0mg');
+    expect(more.textContent).toContain('Vitamin E');
+    expect(more.textContent).toContain('in IU, not added up');
+    expect(more.textContent).toContain('Lutein');
+    expect(more.textContent).toContain('custom ingredient');
+    expect(more.textContent).toContain('Supplements only: no data from food.');
+    expect(more.textContent).not.toMatch(/%|from food [—\d]/);
+    expect(sheet.textContent).not.toContain(
+      'Vitamins and supplements not included.',
+    );
+    expect(sheet.textContent).toContain(
+      'The upper level is an EFSA reference for adults, not medical advice.',
+    );
+  });
+
+  it('a supplement is a top source and opens the supplement; the detail repeats the split', async () => {
+    const { onSupplement } = showWith(FULL_DAY, DOSES);
+    await screen.findByRole('dialog');
+    fireEvent.click(rowOf(/^Vitamin C/));
+    const row = await screen.findByRole('button', {
+      name: /^Multivitamin Daily/,
+    });
+    expect(row.textContent).toMatch(/Supplement · 1\scapsule, /);
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'from supplements 500\u00a0mg',
+    );
+    fireEvent.click(row);
+    expect(onSupplement).toHaveBeenCalledWith(2);
+  });
+
+  it('a deleted mark adds nothing: the screen is as without supplements', async () => {
+    showWith(
+      FULL_DAY,
+      DOSES.map((d) => ({ ...d, deleted: true })),
+    );
+    const sheet = await screen.findByRole('dialog');
+    expect(screen.queryByRole('button', { name: /^Vitamin D/ })).toBeNull();
+    expect(sheet.textContent).not.toContain('More from supplements');
+    expect(sheet.textContent).toContain(
+      'Vitamins and supplements not included.',
+    );
+  });
+
+  it('no meals, supplements only: the list instead of the empty state', async () => {
+    showWith([], DOSES);
+    const sheet = await screen.findByRole('dialog');
+    expect(sheet.textContent).not.toContain('Nothing to count yet');
+    expect(rowOf(/^Vitamin D/).textContent).toContain('from food —');
+  });
+
+  it('an 80-char name and a 40-char word show in full (width: EdgeSupplements story at 320 px)', async () => {
+    const long =
+      'Vitamin complex with an extra long name for testing a very narrow screen width';
+    const word = 'Superlongingredientnamewithoutanyspaces1';
+    const { container } = render(
+      <div>
+        <I18nProvider>
+          <MicrosSheet
+            open
+            onClose={vi.fn()}
+            day={null}
+            date="2026-12-03"
+            meals={FULL_DAY}
+            profile={FEMALE}
+            onProfile={vi.fn()}
+            onMeal={vi.fn()}
+            supplements={{
+              doses: [
+                dose(1, [
+                  { name: long, amount: 120, unit: 'mg' },
+                  { name: word, amount: 12500, unit: 'mg' },
+                ]),
+              ],
+              list: LIST,
+            }}
+          />
+        </I18nProvider>
+      </div>,
+    );
+    await screen.findByRole('dialog');
+    expect(container.ownerDocument.body.textContent).toContain(long);
+    expect(screen.getByText(word)).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain('12,500\u00a0mg');
   });
 });
