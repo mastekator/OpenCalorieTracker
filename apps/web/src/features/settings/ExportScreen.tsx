@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExportFormat, ExportSummary } from '@oct/shared';
 import { downloadExport, exportSummary, saveFile } from '../../api/export';
+import { NATIVE } from '../../native/flag';
+import { nativeShare } from '../../native/share';
 import { ApiError } from '../../api/client';
 import { useIntegrations, usePendingCount } from '../../data/DataContext';
 import { localToday } from '../diary/useToday';
@@ -96,8 +98,12 @@ export function ExportScreen() {
         total: summary?.bytes,
         onProgress: setPercent,
       });
-      saveFile(file);
-      toast({ text: t('integr.export.saved', { name: file.name }) });
+      // The app has no downloads: the share menu, where the user also saves the file.
+      if (NATIVE) await nativeShare([file]);
+      else {
+        saveFile(file);
+        toast({ text: t('integr.export.saved', { name: file.name }) });
+      }
     } catch (err) {
       if (ctl.signal.aborted) return;
       setError(

@@ -10,6 +10,8 @@ import {
   Share,
 } from 'lucide-react';
 import { saveFile } from '../../api/export';
+import { NATIVE } from '../../native/flag';
+import { nativeShare } from '../../native/share';
 import { useT } from '../../i18n';
 import { useDesktop } from '../../styles/breakpoints';
 import { Button } from '../../ui/Button/Button';
@@ -149,15 +151,17 @@ export function ShareSheet({
   // Until the files are ready empty ones ask whether such can go.
   const [ext, type] =
     way === 'pdf' ? ['pdf', 'application/pdf'] : ['png', 'image/png'];
+  // The app always has the system share menu (nativeShare).
   const shareFile =
-    !desktop &&
-    canShareFiles(
-      files ??
-        Array.from(
-          { length: stories ? 2 : 1 },
-          (_, i) => new File(['x'], `${i}.${ext}`, { type }),
-        ),
-    );
+    NATIVE ||
+    (!desktop &&
+      canShareFiles(
+        files ??
+          Array.from(
+            { length: stories ? 2 : 1 },
+            (_, i) => new File(['x'], `${i}.${ext}`, { type }),
+          ),
+      ));
   const shareText = !desktop && typeof navigator.share === 'function';
   const send = async (message: ShareData, fallback: () => void) => {
     try {
@@ -182,6 +186,21 @@ export function ShareSheet({
       return;
     }
     if (!files || saving) return;
+    if (NATIVE) {
+      setSaving(true);
+      nativeShare(files).then(
+        (sent) => {
+          setSaving(false);
+          if (sent) onClose();
+        },
+        () => {
+          setSaving(false);
+          flushSync(onClose);
+          toast({ text: t('report.share.send_failed') });
+        },
+      );
+      return;
+    }
     const save = async () => {
       setSaving(true);
       for (const [i, file] of files.entries()) {
