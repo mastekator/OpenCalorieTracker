@@ -1105,6 +1105,7 @@ async function route(
                 name: 'Vitamin D3 2000 IU',
                 doseAmount: 2000,
                 doseUnit: 'iu',
+                composition: [{ key: 'vitDMcg', amount: 2000, unit: 'iu' }],
               },
               source: 'base',
               barcode: { code: '4006381333931', status: 'found' },

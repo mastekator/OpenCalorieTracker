@@ -47,7 +47,10 @@ type Times = '1' | '2' | '3' | '4' | 'need';
  * `noBarcode` — a label draft whose barcode is not in the base.
  */
 export type SupplementDraft = Partial<
-  Pick<SupplementLabel, 'name' | 'doseAmount' | 'doseUnit'>
+  Pick<
+    SupplementLabel,
+    'name' | 'doseAmount' | 'doseUnit' | 'composition' | 'dropped' | 'truncated'
+  >
 > & {
   /** The code read from the photo or typed; saved with the supplement (OCT-1041). */
   barcode?: string;
@@ -131,7 +134,11 @@ export function SupplementForm({
   // Why the last label photo from this form failed (4.8).
   const [photoError, setPhotoError] = useState<ClientErrorCode>();
   const refs = useRef<Record<string, HTMLElement | null>>({});
-  const [rows, setRows] = useState<CompositionRow[]>(s?.composition ?? []);
+  const [rows, setRows] = useState<CompositionRow[]>(
+    s?.composition ?? draft?.composition ?? [],
+  );
+  // The label the composition came from: its dropped rows and the row limit (ADR-0060 §6).
+  const [label, setLabel] = useState(s ? undefined : draft);
   // The composition sheet: a row's index, null — a new row, undefined — closed.
   const [row, setRow] = useState<number | null>();
   const toast = useToast();
@@ -215,6 +222,11 @@ export function SupplementForm({
       setAmount(f.amount.toLocaleString(locale, { useGrouping: false }));
     setUnit(f.unit ?? '');
     setGuess({ name: false, dose: d.mode === 'guess' && f.amount !== null });
+    // Rows typed by hand stay; the label fills only an empty composition.
+    if (!rows.length) {
+      setRows(d.composition ?? []);
+      setLabel(d);
+    }
   };
   const errorCode =
     photoError ?? (draft?.mode === 'error' ? draft.error : undefined);
@@ -347,6 +359,10 @@ export function SupplementForm({
                 : null
             }
             editing={!!s}
+            dropped={label?.dropped}
+            truncatedAt={
+              label?.truncated ? label.composition?.length : undefined
+            }
             onAdd={() => setRow(null)}
             onEdit={setRow}
             onRemove={(i) => {

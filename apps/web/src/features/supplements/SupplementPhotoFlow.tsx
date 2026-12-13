@@ -14,7 +14,8 @@ import type { SupplementDraft } from './SupplementForm';
 import '../meals/RecognitionState.css';
 import './SupplementPhotoFlow.css';
 
-type Draft = SupplementPhoto['draft'] & { barcode?: string };
+type Draft = SupplementPhoto['draft'] &
+  Pick<SupplementPhoto, 'dropped' | 'truncated'> & { barcode?: string };
 export type Step =
   | { at: 'wait'; url: string }
   | { at: 'check'; url: string; draft: Draft }
@@ -28,7 +29,12 @@ export function photoStep(
 ): SupplementDraft | Step {
   const { barcode, label } = r;
   // OCT-1041: a read code goes with the draft and is saved with the supplement.
-  const draft = { ...r.draft, barcode: barcode.code ?? undefined };
+  const draft = {
+    ...r.draft,
+    dropped: r.dropped,
+    truncated: r.truncated,
+    barcode: barcode.code ?? undefined,
+  };
   if (r.source === 'base')
     return label && draft.doseAmount != null
       ? { mode: 'both', ...draft }

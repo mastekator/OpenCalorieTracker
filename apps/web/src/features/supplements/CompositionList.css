@@ -47,3 +47,23 @@
 .composition__remove::before {
   content: none;
 }
+
+.composition__dropped {
+  display: block;
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.composition__dropped > * {
+  display: list-item;
+  list-style: disc;
+}
+
+.composition__truncated {
+  display: block;
+}
+
+.composition__dropped ~ .composition__truncated {
+  margin-block-start: var(--space-2);
+}

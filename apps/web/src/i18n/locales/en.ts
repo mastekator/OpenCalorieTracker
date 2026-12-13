@@ -3255,6 +3255,20 @@ export const en = {
       not_found: 'Not in the list.',
       custom_footer:
         'A custom ingredient shows in the composition and in the day’s supplements total, with no reference and not in the 8 nutrients.',
+      dropped: {
+        one: 'Left out {count} line:',
+        other: 'Left out {count} lines:',
+      },
+      dropped_hint: 'Add them by hand if you need them.',
+      dropped_reason: {
+        percent_only: '“{name}” — only % daily value, no amount',
+        too_high:
+          '“{name}” — more than possible per serving, looks like a misread',
+        unit: '“{name}” — this unit can’t be converted',
+        duplicate: '“{name}” — this ingredient is already in the list',
+      },
+      too_many:
+        'The label has more than {max} lines — we took the first {max}. Add the rest by hand.',
     },
     title: 'Vitamins and supplements',
     list: 'List',

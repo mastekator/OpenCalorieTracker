@@ -4,9 +4,11 @@ import {
   SUBSTANCES,
   toCatalogUnit,
   type CompositionRow,
+  type LabelDropped,
   type SubstanceKey,
 } from '@oct/shared';
 import { useT } from '../../i18n';
+import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import './CompositionList.css';
 
@@ -36,6 +38,10 @@ type Props = {
   onAdd: () => void;
   onEdit: (index: number) => void;
   onRemove: (index: number) => void;
+  /** Label rows the server did not take, with the reason (OCT-946 J). */
+  dropped?: readonly LabelDropped[];
+  /** The label had more rows: this many were taken. */
+  truncatedAt?: number;
 };
 
 /** OCT-946 A, B: «Amount per serving» in the supplement form. */
@@ -46,6 +52,8 @@ export function CompositionList({
   onAdd,
   onEdit,
   onRemove,
+  dropped = [],
+  truncatedAt,
 }: Props) {
   const { t } = useT();
   const name = useRowName();
@@ -127,6 +135,31 @@ export function CompositionList({
           </ListRow>
         )}
       </List>
+      {(dropped.length > 0 || truncatedAt !== undefined) && (
+        <Banner>
+          {dropped.length > 0 && (
+            <>
+              {t('supplements.composition.dropped', { count: dropped.length })}
+              {/* Banner wraps the text in <p>: spans with list roles stand in for ul/li. */}
+              <span role="list" className="composition__dropped">
+                {dropped.map((d, i) => (
+                  <span role="listitem" key={i}>
+                    {t(`supplements.composition.dropped_reason.${d.reason}`, {
+                      name: d.name,
+                    })}
+                  </span>
+                ))}
+              </span>
+              {t('supplements.composition.dropped_hint')}
+            </>
+          )}
+          {truncatedAt !== undefined && (
+            <span className="composition__truncated">
+              {t('supplements.composition.too_many', { max: truncatedAt })}
+            </span>
+          )}
+        </Banner>
+      )}
     </div>
   );
 }
