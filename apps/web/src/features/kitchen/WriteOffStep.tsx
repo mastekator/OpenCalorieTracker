@@ -141,7 +141,7 @@ export function WriteOffStep({
       </List>
       <List
         footer={
-          recipe.ingredients.some((i) => i.grams === 0)
+          rows.length < recipe.ingredients.length
             ? `${t('fridge.writeoff.foot')} ${t('fridge.writeoff.foot_zero')}`
             : t('fridge.writeoff.foot')
         }

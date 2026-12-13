@@ -207,7 +207,8 @@ export function FinishSheet({
 
   const plan = planWithPicks(recipe, times, fridge, picks, edits);
   const n = plan.writeoffs.length;
-  const withFridge = !!onCook && fridge.length > 0;
+  // Nothing to write off (only staples or 0 g): no «Use up ingredients» row (OCT-992).
+  const withFridge = !!onCook && fridge.length > 0 && plan.rows.length > 0;
 
   const undoCook = (id: number, count: number) => {
     // The toast and the row both undo: only the first one goes out.

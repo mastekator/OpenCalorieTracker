@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { searchKey, type Food } from '@oct/shared';
+import { isStaple, searchKey, type Food } from '@oct/shared';
 import {
   indexFoods,
   headWord,
@@ -21,6 +21,72 @@ describe('foods.json', () => {
   it('passes the schema: unique ids, kcal 0–900, both names, portions > 0', () => {
     expect(index.length).toBeGreaterThanOrEqual(1500);
     expect(index.length).toBeLessThanOrEqual(3000);
+  });
+  it('staples (OCT-992): exactly these names, EN and RU', () => {
+    const found = index
+      .flatMap(({ food }) => [food.names.en, food.names.ru])
+      .filter(isStaple);
+    expect(found.sort()).toEqual([
+      'Allspice, ground',
+      'Anise seed',
+      'Basil, dried',
+      'Bay leaf',
+      'Bottled water',
+      'Cardamom',
+      'Chili powder',
+      'Cinnamon, ground',
+      'Cloves, ground',
+      'Coriander leaf, dried',
+      'Cumin seed',
+      'Curry powder',
+      'Garlic powder',
+      'Ginger, ground',
+      'Nutmeg, ground',
+      'Onion powder',
+      'Oregano, dried',
+      'Paprika',
+      'Parsley, dried',
+      'Pepper, black',
+      'Pepper, red or cayenne',
+      'Pepper, white',
+      'Rosemary, dried',
+      'Saffron',
+      'Salt, table',
+      'Tap water',
+      'Thyme, dried',
+      'Turmeric, ground',
+      'Анис, семена',
+      'Базилик сушёный',
+      'Вода бутилированная',
+      'Вода водопроводная',
+      'Гвоздика молотая',
+      'Душистый перец молотый',
+      'Зира (кумин), семена',
+      'Имбирь молотый',
+      'Кардамон',
+      'Карри, порошок',
+      'Кориандр сушёный, листья',
+      'Кориандр, семена',
+      'Корица молотая',
+      'Куркума молотая',
+      'Лавровый лист',
+      'Лук сушёный (порошок)',
+      'Лук сушёный, хлопья',
+      'Мускатный орех молотый',
+      'Орегано сушёный',
+      'Паприка молотая',
+      'Перец белый молотый',
+      'Перец кайенский красный',
+      'Перец чёрный молотый',
+      'Петрушка сушёная',
+      'Розмарин сушёный',
+      'Соль поваренная',
+      'Тимьян сушёный',
+      'Укроп сушёный',
+      'Чеснок сушёный (порошок)',
+      'Чили, порошок',
+      'Шафран',
+    ]);
   });
 });
 
