@@ -3941,6 +3941,16 @@ export const en = {
     },
   },
   chart: {
+    a11y_burned: 'Calories eaten and burned by day, goal {norm} per day',
+    a11y_burned_no_norm: 'Calories eaten and burned by day',
+    bar_burned: '{bar}, burned {b} kcal',
+    bar_burned_none: '{bar}, burned — no data',
+    tip_burned: '{tip} · burned {b}',
+    burned_avg: 'Burned on average {k} kcal a day',
+    burned_avg_days: {
+      one: 'over {count} day with data, not counting today',
+      other: 'over {count} days with data, not counting today',
+    },
     a11y: 'Calories by day, goal {norm} per day',
     a11y_no_norm: 'Calories by day',
     bar: '{day}: {k} of {norm} kcal',
@@ -3949,7 +3959,12 @@ export const en = {
     future: '{day}: not yet',
     tip: '{day}: {k} of {norm}',
     tip_no_norm: '{day}: {k} kcal',
-    legend: { eaten: 'eaten', norm: 'goal {norm} per day', over: 'over goal' },
+    legend: {
+      burned: 'burned',
+      eaten: 'eaten',
+      norm: 'goal {norm} per day',
+      over: 'over goal',
+    },
     empty: { week: 'No entries this week', month: 'No entries this month' },
   },
   kitchen: {

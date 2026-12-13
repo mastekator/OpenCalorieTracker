@@ -2,6 +2,7 @@ import {
   daysBetween,
   summarize,
   type DayTotals,
+  type EnergyDay,
   type Macros,
 } from '@oct/shared';
 import type { ReactNode } from 'react';
@@ -10,6 +11,7 @@ import { FileChartColumn, History } from 'lucide-react';
 import {
   useDrinkEntries,
   useNorm,
+  useEnergyDays,
   usePeriod,
   useReports,
   useStreaks,
@@ -58,6 +60,8 @@ type ViewProps = {
   streak?: ReactNode;
   /** «My reports · N» from the list kept on this device; undefined: never loaded here. */
   reportCount?: number;
+  /** Active energy of the period's days (ADR-0048 §7); undefined or empty: none. */
+  burned?: readonly EnergyDay[];
 };
 
 /** Bar heights of the 7.8 skeleton, repeated over the period. */
@@ -103,6 +107,7 @@ export function WeekView({
   onSetNorm,
   streak,
   reportCount,
+  burned,
 }: ViewProps) {
   const { t } = useT();
   const [, navigate] = useLocation();
@@ -178,6 +183,7 @@ export function WeekView({
             today={today}
             mode={mode}
             onOpenDay={onOpenDay}
+            burned={burned}
           />
         </div>
         {/* The report of the period on the chart, and the saved ones (OCT-153 1.1). */}
@@ -278,6 +284,7 @@ function Week({
   const [, navigate] = useLocation();
   const meals = usePeriod(from, to);
   const drinks = useDrinkEntries(from, to);
+  const burned = useEnergyDays(from, to);
   const norm = useNorm(today);
   const nav = usePeriodNav(mode, to, today);
   const streaks = useStreaks(today);
@@ -290,6 +297,7 @@ function Week({
       today={today}
       days={meals && drinks && periodDays(meals, from, to, drinks)}
       norm={norm}
+      burned={burned}
       {...nav}
       onOpenDay={(date) => navigate(`/diary/${date}`)}
       onSetNorm={() => navigate('/profile')}

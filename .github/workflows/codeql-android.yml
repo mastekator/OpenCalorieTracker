@@ -51,3 +51,16 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:java-kotlin
+          upload: never
+          output: sarif-results
+      # The build compiles Capacitor from node_modules too; paths-ignore does not apply to compiled
+      # languages, so drop third-party results before upload (OCT-1037).
+      - run: |
+          for f in sarif-results/*.sarif; do
+            jq '.runs[].results |= map(select(.locations[0].physicalLocation.artifactLocation.uri | startswith("node_modules/") | not))' "$f" > "$f.tmp"
+            mv "$f.tmp" "$f"
+          done
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif-results
+          category: /language:java-kotlin

@@ -50,6 +50,7 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  position: relative;
   background: none;
   cursor: pointer;
 }
@@ -95,6 +96,39 @@
   top: 0;
   left: 0;
   right: 0;
+  /* Above the burned layer: the overrun stays visible, burned shows up to the norm line. */
+  z-index: 1;
+}
+
+/* Burned share of the bar on the same scale (ADR-0048 §7): a divider in the card colour
+   sets it apart by shape, not only by colour. */
+.kchart__burned {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-top: 2px solid var(--color-surface);
+  background: var(--color-burned);
+}
+.kchart--month .kchart__burned {
+  border-top-width: 1px;
+}
+/* Burned more than eaten: the rest as a dashed outline above the bar. */
+.kchart__burned-over {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  border: 2px dashed var(--color-burned);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  pointer-events: none;
+}
+.kchart--month .kchart__burned-over {
+  left: 0;
+  right: 0;
+  border-width: 1px;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
 }
 
 /* Break mark on a bar above the axis top (E-3.4). */
@@ -182,9 +216,19 @@
   font-weight: 600;
   color: var(--color-text);
 }
+.kchart__label {
+  container-type: inline-size;
+}
 .kchart__label em {
   display: block;
   font-style: normal;
+}
+/* A 4-digit value is ~2.8em: narrower columns (320 px, large text) would run values together;
+   the tip and the bar label still carry it. */
+@container (max-width: 2.4em) {
+  .kchart__label em {
+    display: none;
+  }
 }
 .kchart__label--today,
 .kchart__label--today b {
@@ -222,4 +266,26 @@
   border-top: 2px dashed var(--color-text-secondary);
   border-radius: 0;
   background: none;
+}
+
+.kchart__key--burned {
+  background: var(--color-burned);
+}
+
+.kchart__avg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-separator);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+.kchart__avg b {
+  color: var(--color-text);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
 }
