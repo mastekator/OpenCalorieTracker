@@ -17,10 +17,7 @@ const appState = vi.hoisted(() => ({
 }));
 vi.mock('@capacitor/app', () => ({
   App: {
-    addListener: async (
-      _: string,
-      fn: (s: { isActive: boolean }) => void,
-    ) => {
+    addListener: async (_: string, fn: (s: { isActive: boolean }) => void) => {
       appState.listener = fn;
       return { remove: async () => undefined };
     },
