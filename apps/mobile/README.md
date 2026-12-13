@@ -61,7 +61,8 @@ Both stores:
 - [ ] Screenshots in the caption order of `store/*.md`: iPhone 6.9" 1320×2868, Android phone 1080×2340
 - [ ] Category: Health & Fitness
 - [ ] Age rating: 4+ (App Store), Everyone (Google Play) — no user-generated content shared with others
-- [ ] Privacy policy URL: the repository README (`https://github.com/mastekator/OpenCalorieTracker#readme`)
+- [ ] Privacy policy URL: the [Privacy policy](#privacy-policy) section below
+      (`https://github.com/mastekator/OpenCalorieTracker/blob/main/apps/mobile/README.md#privacy-policy`)
 - [ ] Review notes: the app needs a server. Give the reviewer the URL of a demo server and its email and
       password, and say that the photo recognition depends on the AI provider set up on that server
 - [ ] Version matches the release tag
@@ -78,3 +79,11 @@ Google Play Console:
 - [ ] **Data safety → No data collected or shared** (data goes only to the user's own server)
 - [ ] Health Connect: declare the read and write permissions the app requests and why
 - [ ] Target audience: 18+; no ads
+
+## Privacy policy
+
+OpenCalorieTracker collects no data. The app has no analytics, ads or tracking and sends nothing to the
+developer. It talks only to the OpenCalorieTracker server whose address the user enters, and everything the
+user logs — meals, photos, weight, profile — is stored on that server, which the user or their administrator
+runs. Photos are sent for recognition only to the AI provider set up on that server. Health data from Apple
+Health or Health Connect is read and written only with the user's permission and goes only to that server.
