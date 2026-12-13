@@ -6,11 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Ellipsis, Pencil } from 'lucide-react';
+import { Calendar, Ellipsis, Hash, Pencil } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import {
   activitySchema,
+  addDays,
+  addYears,
   ageYears,
   cmToFtIn,
   goalSchema,
@@ -31,6 +33,7 @@ import { aiSourceOf, api, ApiError, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
 import {
   AgentMessage,
+  AnswerDock,
   ChatFeed,
   ChatNote,
   Composer,
@@ -43,6 +46,11 @@ import {
 } from '../../ui/AgentChat/AgentChat';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
+import {
+  HeightFtIn,
+  InlineDate,
+  InlineNumber,
+} from '../../ui/FormList/FormList';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { HowCalculated } from '../../ui/HowCalculated/HowCalculated';
 import { OfflineBar, useOnline } from '../../ui/OfflineBar/OfflineBar';
@@ -50,6 +58,21 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { useAiConsent } from '../ai/AiConsent';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
+import {
+  answerError,
+  answerText,
+  NO_ANSWER,
+  type Answer,
+  type DockField,
+} from './answer';
+
+const DOCK_FIELDS = new Set<InterviewField>([
+  'birthDate',
+  'heightCm',
+  'weightKg',
+  'targetWeightKg',
+  'deadline',
+]);
 
 // Our own server: trust the shape, as data/sync.ts does.
 const agentResponse = z.custom<AgentResponse>();
@@ -121,6 +144,18 @@ export function AgentChat({
   const [dismissed, setDismissed] = useState(-1);
   // The last text sent, until the server has answered it.
   const pending = useRef<string | null>(null);
+  // Answer dock (OCT-984): values per field, kept after sending so a failed one is still there.
+  const [answers, setAnswers] = useState<Partial<Record<DockField, Answer>>>(
+    {},
+  );
+  const [ageMode, setAgeMode] = useState(false);
+  // «My weight changed» opens the weight field for this message, nothing is sent.
+  const [weightFor, setWeightFor] = useState(-1);
+  // Text instead of the field, chosen for this question.
+  const [textFor, setTextFor] = useState<{ at: number; on: boolean }>();
+  const [tried, setTried] = useState(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef(false);
   const online = useOnline();
   const toast = useToast();
   const withConsent = useAiConsent();
@@ -155,6 +190,9 @@ export function AgentChat({
     setApplyFailed(false);
     setFailure(null);
     setDismissed(-1);
+    setAnswers({});
+    setAgeMode(false);
+    setWeightFor(-1);
     pending.current = null;
     void load();
   }, [open, load]);
@@ -169,7 +207,6 @@ export function AgentChat({
     setFailure(null);
     if (body !== null) {
       pending.current = body;
-      setText('');
       setMessages((m) => [...m, { role: 'user', kind: 'text', text: body }]);
     }
     setTyping(true);
@@ -226,6 +263,9 @@ export function AgentChat({
     setMessages([]);
     setFailure(null);
     setDismissed(-1);
+    setAnswers({});
+    setAgeMode(false);
+    setWeightFor(-1);
     pending.current = null;
     await load();
   }
@@ -275,7 +315,7 @@ export function AgentChat({
     // No-break space: a value never wraps away from its unit.
     `${num1.format(weightFromKg(kg, units))}\u00a0${weightUnit}`;
 
-  const capsules = (ask: InterviewField | undefined): QuickReply[] => {
+  const capsules = (ask: InterviewField | undefined): Rendered['replies'] => {
     if (ask === 'sex')
       return [{ text: t('field.male') }, { text: t('field.female') }];
     if (ask === 'activity')
@@ -286,6 +326,17 @@ export function AgentChat({
       return goalSchema.options.map((g) => ({ text: t(`goal.${g}`) }));
     if (ask === 'targetWeightKg' || ask === 'deadline')
       return [{ text: t('chat.dont_know') }];
+    // Only switch the field; nothing is sent (OCT-984).
+    if (ask === 'birthDate')
+      return [
+        {
+          text: t(ageMode ? 'chat.dock.give_date' : 'chat.dock.only_age'),
+          act: () => {
+            focusNext.current = true;
+            setAgeMode(!ageMode);
+          },
+        },
+      ];
     return [];
   };
 
@@ -384,14 +435,31 @@ export function AgentChat({
           ),
           replies: [
             { text: t('chat.known_ok') },
-            { text: t('chat.known_weight') },
+            {
+              text: t('chat.known_weight'),
+              act: () => {
+                const kg = m.known.weightKg;
+                setAnswers((a) => ({
+                  ...a,
+                  weightKg: {
+                    ...NO_ANSWER,
+                    num: kg === null ? null : weightFromKg(kg, units),
+                  },
+                }));
+                focusNext.current = true;
+                setWeightFor(lastIndex);
+              },
+            },
             { text: t('chat.known_goal_change') },
             ...(diet ? [{ text: t('chat.known_diet_change') }] : []),
           ],
         };
       }
       case 'invalid':
-        return { node: <AgentMessage>{invalidText(m)}</AgentMessage> };
+        return {
+          node: <AgentMessage>{invalidText(m)}</AgentMessage>,
+          replies: capsules(m.field),
+        };
       case 'unit_check': {
         const own = { cm: 'in', in: 'cm', kg: 'lb', lb: 'kg' } as const;
         const unit = t(`chat.units.${m.asUnit}`);
@@ -500,6 +568,117 @@ export function AgentChat({
       ? render(messages[lastIndex]!, true).replies
       : [];
 
+  // The field for what the last assistant message asks (OCT-984); it stays, faded, while the reply is awaited.
+  const askAt = messages.findLastIndex((m) => m.role === 'assistant');
+  const asking = messages[askAt];
+  let asked: InterviewField | undefined;
+  if (asking?.role === 'assistant') {
+    if (asking.kind === 'text') asked = asking.ask;
+    else if (asking.kind === 'invalid') asked = asking.field;
+    else if (asking.kind === 'opening')
+      asked = REQUIRED_FIELDS.find((k) => asking.known[k] === null);
+  }
+  const weightChanged = askAt >= 0 && weightFor === askAt;
+  if (weightChanged) asked = 'weightKg';
+  const dock: DockField | null =
+    asked && DOCK_FIELDS.has(asked)
+      ? asked === 'birthDate' && ageMode
+        ? 'age'
+        : (asked as DockField)
+      : null;
+  // A new question opens the field, unless unsent text is waiting.
+  const textMode =
+    textFor?.at === askAt ? textFor.on : text.trim() !== '' || !dock;
+  const answer = (dock && answers[dock]) ?? NO_ANSWER;
+  const ctx = { t, locale, units };
+  const reply = dock && answerText(dock, answer, ctx);
+  const error = dock && answerError(dock, answer, { ...ctx, today, draft });
+  const shownError = tried ? error : null;
+  const dockOff = typing || !online;
+  const setAnswer = (a: Answer) => {
+    setTried(false);
+    if (dock) setAnswers((all) => ({ ...all, [dock]: a }));
+  };
+  const sendAnswer = () => {
+    if (!reply) return;
+    if (error) {
+      setTried(true);
+      const input = dockRef.current?.querySelector('input');
+      input?.focus();
+      input?.select();
+      return;
+    }
+    // Focus on the group, so the reply is in view; the next field takes it (OCT-984).
+    dockRef.current?.querySelector<HTMLElement>('[role="group"]')?.focus();
+    void turn(weightChanged ? `${t('chat.known_weight')}: ${reply}` : reply);
+  };
+
+  useEffect(() => {
+    const root = dockRef.current;
+    if (!root) return;
+    if (!focusNext.current && !root.contains(document.activeElement)) return;
+    focusNext.current = false;
+    root.querySelector<HTMLElement>('textarea, input')?.focus();
+  }, [askAt, dock, textMode]);
+
+  const dockLabel =
+    dock &&
+    t(
+      (
+        {
+          birthDate: 'field.birth',
+          age: 'chat.dock.age',
+          heightCm: 'field.height',
+          weightKg: 'field.weight',
+          targetWeightKg: 'chat.dock.target',
+          deadline: 'chat.dock.deadline',
+        } as const
+      )[dock],
+    );
+  let dockField: ReactNode = null;
+  if (dock === 'birthDate' || dock === 'deadline')
+    dockField = (
+      <InlineDate
+        label={dockLabel!}
+        value={answer.date}
+        onChange={(date) => setAnswer({ ...answer, date })}
+        min={dock === 'deadline' ? addDays(today, 14) : undefined}
+        max={dock === 'deadline' ? addYears(today, 2) : today}
+        error={!!shownError}
+        readOnly={dockOff}
+      />
+    );
+  else if (dock === 'heightCm' && units === 'us')
+    dockField = (
+      <HeightFtIn
+        label={dockLabel!}
+        value={{ ft: answer.ft, in: answer.in }}
+        onChange={(v) => setAnswer({ ...answer, ...v })}
+        error={!!shownError}
+        readOnly={dockOff}
+      />
+    );
+  else if (dock)
+    dockField = (
+      <InlineNumber
+        label={dockLabel!}
+        value={answer.num}
+        onChange={(num) => setAnswer({ ...answer, num })}
+        unit={
+          dock === 'age'
+            ? undefined
+            : dock === 'heightCm'
+              ? t('unit.cm')
+              : weightUnit
+        }
+        decimals={dock === 'weightKg' || dock === 'targetWeightKg' ? 1 : 0}
+        minDecimals={0}
+        error={!!shownError}
+        readOnly={dockOff}
+      />
+    );
+  const isDate = dock === 'birthDate' || dock === 'deadline';
+
   // No footer under «How it’s calculated» or the summary (9.4).
   let footer: ReactNode;
   if (how || state === 'summary') footer = null;
@@ -542,18 +721,65 @@ export function AgentChat({
     );
   else
     footer = (
-      <Composer
-        value={text}
-        onChange={setText}
-        onSend={(body) => void turn(body)}
-        disabledText={
-          !online
-            ? t('chat.offline_disabled')
-            : state === 'minor'
-              ? t('chat.minor_disabled')
-              : undefined
-        }
-      />
+      // `display: contents`: a handle for focus, no box of its own.
+      <div ref={dockRef} className="chat-dock">
+        {dock && !textMode ? (
+          <AnswerDock
+            label={dockLabel!}
+            caption={
+              dock === 'birthDate' && answer.date && answer.date <= today
+                ? `${dockLabel} · ${t('field.age', { count: ageYears(answer.date, today) })}`
+                : undefined
+            }
+            calendar={isDate && !answer.date}
+            canSend={!!reply}
+            disabled={dockOff}
+            error={shownError}
+            note={online ? undefined : t('chat.offline_disabled')}
+            onSend={sendAnswer}
+            onText={() => {
+              focusNext.current = true;
+              setTextFor({ at: askAt, on: true });
+            }}
+          >
+            {dockField}
+          </AnswerDock>
+        ) : (
+          <Composer
+            value={text}
+            onChange={(value) => {
+              setText(value);
+              if (dock && textFor?.at !== askAt)
+                setTextFor({ at: askAt, on: true });
+            }}
+            onSend={(body) => {
+              setText('');
+              void turn(body);
+            }}
+            disabledText={
+              !online
+                ? t('chat.offline_disabled')
+                : state === 'minor'
+                  ? t('chat.minor_disabled')
+                  : undefined
+            }
+            mode={
+              dock
+                ? {
+                    label: t(
+                      isDate ? 'chat.dock.give_date' : 'chat.dock.to_number',
+                    ),
+                    icon: isDate ? Calendar : Hash,
+                    onClick: () => {
+                      focusNext.current = true;
+                      setTextFor({ at: askAt, on: false });
+                    },
+                  }
+                : undefined
+            }
+          />
+        )}
+      </div>
     );
 
   return (
