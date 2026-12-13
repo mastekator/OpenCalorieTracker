@@ -1,24 +1,17 @@
 import { z } from 'zod';
 import { barcodeSchema } from '../meals.js';
+import { compositionSchema, type CompositionRow } from './composition.js';
+import {
+  SUPPLEMENT_DOSE_MAX,
+  supplementUnitSchema,
+  type SupplementUnit,
+} from './units.js';
 
-/** Dose units of a supplement (ADR-0025 §2); names live in the i18n dictionaries. */
-export const SUPPLEMENT_UNITS = [
-  'tablet',
-  'capsule',
-  'drop',
-  'scoop',
-  'g',
-  'mg',
-  'mcg',
-  'iu',
-  'ml',
-] as const;
-export type SupplementUnit = (typeof SUPPLEMENT_UNITS)[number];
-export const supplementUnitSchema = z.enum(SUPPLEMENT_UNITS);
+// Units live apart so composition.ts can use them without an import cycle.
+export * from './units.js';
 
 /** Active (not stopped) supplements per user; the server enforces it. */
 export const SUPPLEMENTS_LIMIT = 30;
-export const SUPPLEMENT_DOSE_MAX = 999_999;
 
 const supplementFields = {
   name: z.string().trim().min(1).max(80),
@@ -29,6 +22,8 @@ const supplementFields = {
   note: z.string().max(200).nullable(),
   /** Read from the label photo or typed; stored normalized. Omitted reads as null. */
   barcode: barcodeSchema.nullish(),
+  /** Per serving (ADR-0060 §1); omitted on create reads as null, `[]` is stored as null. */
+  composition: compositionSchema.optional(),
 };
 
 /** Dose amount and unit are both set or both null. */
@@ -107,6 +102,8 @@ export interface Supplement extends SupplementInput {
 export interface Dose extends DoseInput {
   doseAmount: number | null;
   doseUnit: SupplementUnit | null;
+  /** Snapshot the server takes at insert (ADR-0060 §4); the client never sends it. */
+  composition?: CompositionRow[] | null;
   deleted: boolean;
 }
 

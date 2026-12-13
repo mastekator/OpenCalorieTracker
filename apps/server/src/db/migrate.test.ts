@@ -12,17 +12,17 @@ const tables = (db: ReturnType<typeof openDb>) =>
     .pluck()
     .all();
 
-/** Undoes 0067, 0066 and 0065 so a test can replay an older migration. */
+/** Undoes 0068, 0067, 0066 and 0065 so a test can replay an older migration. */
 const dropCheckin = (db: ReturnType<typeof openDb>) =>
   db.exec(
-    'ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
+    'ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
   );
 
 describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(67);
+    expect(db.pragma('user_version', { simple: true })).toBe(68);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -118,7 +118,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(67);
+    expect(db.pragma('user_version', { simple: true })).toBe(68);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -382,7 +382,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(67);
+    expect(db.pragma('user_version', { simple: true })).toBe(68);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -589,6 +589,31 @@ describe('migrate', () => {
     expect(db.prepare('SELECT kind FROM ai_test_runs').pluck().get()).toBe(
       'photos',
     );
+  });
+
+  it('adds supplement composition over a 0067 database as null (0068)', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    db.exec(
+      'ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition',
+    );
+    db.pragma('user_version = 67');
+    db.exec(
+      "INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);" +
+        "INSERT INTO supplements (id, user_id, name, position, active_from, rev, created_at, updated_at) VALUES (1, 1, 'D3', 0, '2026-01-01', 1, 0, 0);" +
+        "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
+    );
+    migrate(db);
+    expect(db.pragma('user_version', { simple: true })).toBe(68);
+    expect(
+      db.prepare('SELECT composition FROM supplements').pluck().get(),
+    ).toBeNull();
+    expect(
+      db.prepare('SELECT composition FROM supplement_doses').pluck().get(),
+    ).toBeNull();
+    expect(() =>
+      db.prepare("UPDATE supplements SET composition = 'not json'").run(),
+    ).toThrow(/CHECK/);
   });
 
   it('turns foreign keys back on when a migration fails', () => {

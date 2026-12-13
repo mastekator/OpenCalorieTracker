@@ -24,6 +24,10 @@ import {
 } from '../norm/schemas.js';
 import { readyDishSchema } from '../recipes/ready.js';
 import { localeSchema, themeSchema } from '../settings.js';
+import {
+  compositionSchema,
+  compositionSnapshotSchema,
+} from '../supplements/composition.js';
 import { supplementUnitSchema } from '../supplements/supplements.js';
 import { unitSchema, unitsSchema } from '../units.js';
 import { weighingSchema } from '../weight/schemas.js';
@@ -116,6 +120,8 @@ export const octExportSupplementSchema = z.object({
   note: z.string().nullable(),
   /** Older exports have none. */
   barcode: z.string().nullish(),
+  /** Older exports have none: no composition. */
+  composition: compositionSchema.nullish(),
   position: z.number().int(),
   activeFrom: z.iso.date(),
   stoppedOn: z.iso.date().nullable(),
@@ -128,6 +134,8 @@ export const octExportSupplementDoseSchema = z.object({
   takenAt: z.iso.datetime({ offset: true }),
   doseAmount: z.number().nullable(),
   doseUnit: supplementUnitSchema.nullable(),
+  /** The mark's snapshot, taken as is; many servings may be above the per-serving limit. */
+  composition: compositionSnapshotSchema.nullish(),
 });
 
 export const octExportSchema = z.object({

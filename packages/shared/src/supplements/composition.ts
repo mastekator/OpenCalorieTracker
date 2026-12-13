@@ -4,7 +4,7 @@ import {
   SUPPLEMENT_DOSE_MAX,
   supplementUnitSchema,
   type SupplementUnit,
-} from './supplements.js';
+} from './units.js';
 
 export const COMPOSITION_MAX_ROWS = 40;
 
