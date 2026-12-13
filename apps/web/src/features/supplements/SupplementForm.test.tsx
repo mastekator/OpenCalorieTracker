@@ -164,6 +164,7 @@ describe('SupplementForm (OCT-144 2.3–2.7)', () => {
           timesPerDay: 2,
           note: null,
           barcode: null,
+          composition: null,
           date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         },
       },
@@ -427,5 +428,137 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
       'Solgar Omega-3',
     );
+  });
+});
+
+describe('SupplementForm composition (OCT-968)', () => {
+  const done = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  const amount = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Amount per serving'), {
+      target: { value },
+    });
+
+  it('adds a catalog substance in IU and a custom one, saves them with POST', async () => {
+    const fetch = serve();
+    const onClose = await renderForm();
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: 'Multi' },
+    });
+    expect(
+      screen.getByText(/Copy the ingredients from the label/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add an ingredient' }));
+    // Synonyms find it offline: no request goes out for the search.
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      {
+        target: { value: 'd3' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Vitamin D/ }));
+    amount('2000');
+    fireEvent.click(await screen.findByRole('radio', { name: 'IU' }));
+    expect(screen.getByText(/^= 50.µg\. That’s what we count/)).toBeTruthy();
+    done();
+    await screen.findByText('entered 2,000 IU');
+    fireEvent.click(screen.getByRole('button', { name: 'Add an ingredient' }));
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      {
+        target: { value: 'Ashwagandha' },
+      },
+    );
+    expect(screen.getByText('Not in the list.')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Custom ingredient “Ashwagandha”' }),
+    );
+    amount('600');
+    done();
+    await screen.findByText('custom ingredient');
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual([
+      { key: 'vitDMcg', amount: 2000, unit: 'iu' },
+      { name: 'Ashwagandha', amount: 600, unit: 'mg' },
+    ]);
+  });
+
+  it('opens on edit, shows E in IU, keeps rows on an error, removes with undo', async () => {
+    const fetch = serve();
+    const s = supp(1, {
+      composition: [
+        { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+        { key: 'vitEMg', amount: 30, unit: 'iu' },
+      ],
+    });
+    const onClose = await renderForm(s, [s]);
+    expect(await screen.findByText('in IU, not added up')).toBeTruthy();
+    expect(screen.getByText(/Changes apply to future/)).toBeTruthy();
+    // Picking a substance already there edits its row.
+    fireEvent.click(screen.getByRole('button', { name: 'Add an ingredient' }));
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      {
+        target: { value: 'cholecalciferol' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Vitamin D/ }));
+    const field = screen.getByLabelText(
+      'Amount per serving',
+    ) as HTMLInputElement;
+    expect(field.value).toBe('50');
+    amount('20000');
+    done();
+    expect(document.activeElement).toBe(field);
+    expect(
+      screen.getByText(
+        /^Vitamin D per serving is at most 2,500.µg\. Check: maybe it’s IU\?$/,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove: Vitamin E' }),
+    );
+    expect(screen.queryByText('Vitamin E')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByText('Vitamin E');
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual(s.composition);
+  });
+
+  it('another substance on a row replaces it in place, the amount stays', async () => {
+    const fetch = serve();
+    const s = supp(1, {
+      composition: [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }],
+    });
+    const onClose = await renderForm(s, [s]);
+    fireEvent.click(await screen.findByText('Vitamin D'));
+    fireEvent.click(await screen.findByRole('button', { name: /Vitamin D/ }));
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      { target: { value: 'b12' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Vitamin B12/ }));
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Amount per serving').value,
+    ).toBe('50');
+    done();
+    await screen.findByText('Vitamin B12');
+    expect(screen.queryByText('Vitamin D')).toBeNull();
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual([
+      { key: 'vitB12Mcg', amount: 50, unit: 'mcg' },
+    ]);
+  });
+
+  it('without a composition it saves null', async () => {
+    const fetch = serve();
+    const onClose = await renderForm(supp(1), [supp(1)]);
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toBeNull();
   });
 });

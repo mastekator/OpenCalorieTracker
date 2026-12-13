@@ -5,6 +5,7 @@ import type { MeResponse, Supplement } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { EDGE, MULTI } from './fixtures';
 import { SupplementForm } from './SupplementForm';
 
 const user = { id: 33, role: 'user', locale: 'en' } as MeResponse;
@@ -293,4 +294,28 @@ export const LargeTextNarrowRu: Story = {
 export const LargeTextNarrowRuDark: Story = {
   ...LargeTextNarrow,
   globals: { ...narrow, ...ru, ...dark },
+};
+
+/** OCT-946 B: the composition right after the dose, per one capsule. */
+const multi = { ...omega, name: 'Multivitamin Daily', composition: MULTI };
+export const WithComposition: Story = {
+  args: { supplement: multi },
+  beforeEach: seed([multi]),
+};
+export const WithCompositionDark: Story = {
+  ...WithComposition,
+  globals: dark,
+};
+export const WithCompositionRu: Story = { ...WithComposition, globals: ru };
+
+/** OCT-946 Q: long names in the composition at 320 px. */
+const edge = { ...omega, composition: EDGE };
+export const WithCompositionNarrow: Story = {
+  args: { supplement: edge },
+  beforeEach: seed([edge]),
+  globals: narrow,
+};
+export const WithCompositionNarrowDark: Story = {
+  ...WithCompositionNarrow,
+  globals: { ...narrow, ...dark },
 };
