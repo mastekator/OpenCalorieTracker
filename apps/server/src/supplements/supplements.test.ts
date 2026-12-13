@@ -145,6 +145,31 @@ describe('supplements (ADR-0025 §3)', () => {
     ).toMatchObject({ doseAmount: null, doseUnit: null });
   });
 
+  it('stores the barcode normalized, keeps it on other edits, clears it with null', async () => {
+    const t = await setup();
+    expect((await t.add()).barcode).toBeNull();
+    const a = await t.add({ barcode: ' 4006381333931 ' });
+    expect(a.barcode).toBe('4006381333931');
+    const kept = await t.call('PATCH', `/supplements/${a.id}`, {
+      name: 'D3',
+      date: TODAY,
+    });
+    expect(kept.body).toMatchObject({ barcode: '4006381333931' });
+    expect(
+      (
+        await t.call('PATCH', `/supplements/${a.id}`, {
+          barcode: '123',
+          date: TODAY,
+        })
+      ).status,
+    ).toBe(400);
+    const cleared = await t.call('PATCH', `/supplements/${a.id}`, {
+      barcode: null,
+      date: TODAY,
+    });
+    expect(cleared.body).toMatchObject({ barcode: null });
+  });
+
   it('keeps 30 active: the 31st and taking one again over the limit get 409', async () => {
     const t = await setup();
     const all: Supplement[] = [];

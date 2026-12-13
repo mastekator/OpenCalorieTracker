@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Pencil, ScanBarcode, ScanText } from 'lucide-react';
+import {
+  Camera,
+  ChevronLeft,
+  Pencil,
+  ScanBarcode,
+  ScanText,
+} from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
@@ -9,7 +15,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
 import type { SupplementDraft } from './SupplementForm';
 import { SupplementBarcode } from './SupplementBarcode';
-import { SupplementPhotoFlow } from './SupplementPhotoFlow';
+import { SupplementPhotoFlow, type Step } from './SupplementPhotoFlow';
 import './SupplementPhotoFlow.css';
 
 type Props = {
@@ -40,6 +46,9 @@ export function AddSupplementSheet({
   const { t } = useT();
   const online = useOnline();
   const [file, setFile] = useState<File | null>(null);
+  // OCT-1041: the miss the digits were opened from — «Back» shows it again, the photo is not resent.
+  const [miss, setMiss] = useState<{ file: File; step: Step } | null>(null);
+  const [resume, setResume] = useState<Step>();
   // Barcode: the consent sheet (4.4) before a photo or the digits, or the digits sheet (3.6).
   const [barcode, setBarcode] = useState<
     'consent-photo' | 'consent-digits' | 'digits' | null
@@ -53,10 +62,12 @@ export function AddSupplementSheet({
   const zone = snap && desktop && online;
   const found = (draft?: SupplementDraft) => {
     setBarcode(null);
+    setMiss(null);
     onManual(draft);
   };
   // Without AI the photo only looks the barcode up, so consent comes first (OCT-929).
   const takePhoto = () => {
+    setMiss(null);
     if (!photo && way === 'ask') return setBarcode('consent-photo');
     setBarcode(null);
     input.current?.click();
@@ -126,7 +137,14 @@ export function AddSupplementSheet({
               {online ? t('supp.drop_sub') : t('supp.need_net')}
             </button>
             {way && online && (
-              <Button variant="plain" small onClick={toDigits}>
+              <Button
+                variant="plain"
+                small
+                onClick={() => {
+                  setMiss(null);
+                  toDigits();
+                }}
+              >
                 <ScanBarcode aria-hidden="true" />
                 {t('supp.bc_enter')}
               </Button>
@@ -181,6 +199,7 @@ export function AddSupplementSheet({
         onClose={() => {
           onBarcodeConsent?.(false);
           setBarcode(null);
+          setMiss(null);
         }}
       />
       {open && barcode === 'digits' && (
@@ -188,9 +207,24 @@ export function AddSupplementSheet({
           open
           onClose={() => {
             setBarcode(null);
+            setMiss(null);
             onClose();
           }}
           title={t('supp.bc_title')}
+          action={
+            miss
+              ? {
+                  label: t('supp.bc_back'),
+                  icon: ChevronLeft,
+                  onClick: () => {
+                    setBarcode(null);
+                    setResume(miss.step);
+                    setFile(miss.file);
+                    setMiss(null);
+                  },
+                }
+              : undefined
+          }
         >
           <SupplementBarcode
             onDone={found}
@@ -202,20 +236,25 @@ export function AddSupplementSheet({
         <SupplementPhotoFlow
           file={file}
           ai={photo}
+          resume={resume}
           onDone={(draft) => {
             setFile(null);
+            setResume(undefined);
             onManual(draft);
           }}
           onDigits={
             way
-              ? () => {
+              ? (step) => {
+                  setMiss({ file, step });
                   setFile(null);
+                  setResume(undefined);
                   toDigits();
                 }
               : undefined
           }
           onClose={() => {
             setFile(null);
+            setResume(undefined);
             onClose();
           }}
         />

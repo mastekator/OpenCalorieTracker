@@ -20,6 +20,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
+import { barcodeError } from '../../ui/BarcodeField/BarcodeField';
 import { Field } from '../../ui/Field/Field';
 import { parseDecimal } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
@@ -42,10 +43,14 @@ type Times = '1' | '2' | '3' | '4' | 'need';
  */
 export type SupplementDraft = Partial<
   Pick<SupplementLabel, 'name' | 'doseAmount' | 'doseUnit'>
-> &
-  (
+> & {
+  /** The code read from the photo or typed; saved with the supplement (OCT-1041). */
+  barcode?: string;
+} & (
     | { mode: 'label'; noBarcode?: boolean }
     | { mode: 'checked' | 'guess' | 'barcode' | 'both' }
+    /** Only the code: it is not in the base, the rest is typed by hand. */
+    | { mode: 'code' }
     | { mode: 'error'; error: ClientErrorCode }
   );
 
@@ -109,6 +114,7 @@ export function SupplementForm({
     s ? ((s.timesPerDay?.toString() ?? 'need') as Times) : '1',
   );
   const [note, setNote] = useState(s?.note ?? '');
+  const [code, setCode] = useState(s?.barcode ?? draft?.barcode ?? '');
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -122,7 +128,8 @@ export function SupplementForm({
   const refs = useRef<Record<string, HTMLElement | null>>({});
 
   const dose = amount.trim() ? parseDecimal(amount.trim()) : null;
-  const errors: Partial<Record<'name' | 'amount' | 'unit', string>> = {};
+  const errors: Partial<Record<'name' | 'amount' | 'unit' | 'code', string>> =
+    {};
   if (!name.trim()) errors.name = t('supp.name_required');
   if (
     amount.trim() &&
@@ -131,6 +138,8 @@ export function SupplementForm({
     errors.amount = t('supp.amount_err');
   else if (unit && !amount.trim()) errors.amount = t('supp.amount_err');
   else if (amount.trim() && !unit) errors.unit = t('supp.unit_err');
+  const codeError = barcodeError(code);
+  if (codeError) errors.code = t(codeError);
   const error = (k: keyof typeof errors) => (shown ? errors[k] : undefined);
 
   /** Runs a request; the limit and other failures stay in the form. */
@@ -148,7 +157,9 @@ export function SupplementForm({
   };
 
   const save = () => {
-    const first = (['name', 'amount', 'unit'] as const).find((k) => errors[k]);
+    const first = (['name', 'amount', 'unit', 'code'] as const).find(
+      (k) => errors[k],
+    );
     if (first) {
       // Errors render first, so focus reads them via aria-describedby (WCAG 3.3.1).
       flushSync(() => setShown(true));
@@ -161,6 +172,7 @@ export function SupplementForm({
       doseUnit: unit || null,
       timesPerDay: times === 'need' ? null : Number(times),
       note: note.trim() || null,
+      barcode: code.trim() || null,
     };
     const date = localToday();
     if (s) return void run(() => saveSupplement(db, { ...input, date }, s.id));
@@ -175,6 +187,7 @@ export function SupplementForm({
     draft &&
     draft.mode !== 'error' &&
     draft.mode !== 'barcode' &&
+    draft.mode !== 'code' &&
     draft.doseAmount == null &&
     !amount;
   const byPhoto = photo && draft?.mode === 'barcode' && !amount.trim() && !unit;
@@ -331,6 +344,20 @@ export function SupplementForm({
               onChange={setTimes}
             />
           </div>
+          <Field
+            ref={(el) => {
+              refs.current.code = el;
+            }}
+            label={t('supp.barcode')}
+            tag={t('supp.optional')}
+            placeholder={t('manual_dish.barcode.ph')}
+            inputMode="numeric"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            error={error('code')}
+            autoComplete="off"
+            action={<Barcode aria-hidden="true" className="field__icon" />}
+          />
           <Field
             label={t('supp.note')}
             placeholder={t('supp.note_ph')}

@@ -3527,6 +3527,8 @@ const ru: DeepPartial<typeof en> = {
   },
   day: { today: 'Сегодня', yesterday: 'Вчера' },
   supp: {
+    barcode: 'Штрихкод',
+    bc_back: 'Назад',
     move: 'Переместить {name}',
     add_title: 'Добавить',
     way_manual: 'Ввести вручную',

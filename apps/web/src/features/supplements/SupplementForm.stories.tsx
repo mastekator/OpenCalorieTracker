@@ -14,6 +14,7 @@ const omega: Supplement = {
   doseUnit: 'capsule',
   timesPerDay: 2,
   note: 'after meals',
+  barcode: null,
   position: 0,
   activeFrom: '2026-11-01',
   stoppedOn: null,
@@ -57,6 +58,7 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 const ru = { locale: 'ru' };
+const narrow = { viewport: { value: 'phone320' } };
 const body = () => within(document.body);
 const save = async () =>
   fireEvent.click(
@@ -211,4 +213,29 @@ export const FromLabelNoBarcodeDark: Story = {
 export const FromLabelNoBarcodeRu: Story = {
   ...FromLabelNoBarcode,
   globals: ru,
+};
+
+/** OCT-1041: the barcode read from the photo is a field of the form; it can be edited or cleared. */
+export const WithBarcode: Story = {
+  args: {
+    draft: {
+      mode: 'barcode',
+      name: 'Solgar Vitamin D3 2000 IU',
+      barcode: '4006381333931',
+    },
+  },
+};
+export const WithBarcodeDark: Story = { ...WithBarcode, globals: dark };
+export const WithBarcodeRu: Story = { ...WithBarcode, globals: ru };
+/** Edge data: 40 digits without spaces on 320 px — the input scrolls inside, the sheet does not. */
+export const LongBarcodeNarrow: Story = {
+  args: {
+    draft: { mode: 'code', barcode: '1234567890'.repeat(4) },
+  },
+  globals: narrow,
+  play: async () => void (await save()),
+};
+export const LongBarcodeNarrowDark: Story = {
+  ...LongBarcodeNarrow,
+  globals: { ...narrow, ...dark },
 };

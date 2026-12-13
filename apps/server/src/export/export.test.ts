@@ -420,6 +420,7 @@ describe('GET /api/export', () => {
       doseAmount: 2000,
       doseUnit: 'iu',
       note: 'with food',
+      barcode: '4006381333931',
     });
     const iron = await add({ name: 'Iron', timesPerDay: null });
     expect(
@@ -455,6 +456,7 @@ describe('GET /api/export', () => {
         doseUnit: 'iu',
         timesPerDay: 1,
         note: 'with food',
+        barcode: '4006381333931',
         position: 0,
         activeFrom: '2026-11-01',
         stoppedOn: null,

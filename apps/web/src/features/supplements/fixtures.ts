@@ -12,6 +12,7 @@ export const supp = (
   doseUnit: 'capsule',
   timesPerDay: 1,
   note: null,
+  barcode: null,
   position: id,
   activeFrom: '2026-11-01',
   stoppedOn: null,

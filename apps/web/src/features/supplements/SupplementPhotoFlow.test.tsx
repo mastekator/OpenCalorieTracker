@@ -85,7 +85,11 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     const fetch = serve(BASE);
     const { onDone } = renderFlow();
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith({ mode: 'both', ...D3 }),
+      expect(onDone).toHaveBeenCalledWith({
+        mode: 'both',
+        ...D3,
+        barcode: '4607001234567',
+      }),
     );
     expect(fetch).toHaveBeenCalledOnce();
     const [path, init] = fetch.mock.calls[0]! as [string, RequestInit];
@@ -98,7 +102,11 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     serve({ ...BASE, draft, label: null });
     const { onDone } = renderFlow();
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith({ mode: 'barcode', ...draft }),
+      expect(onDone).toHaveBeenCalledWith({
+        mode: 'barcode',
+        ...draft,
+        barcode: '4607001234567',
+      }),
     );
   });
 
@@ -115,6 +123,7 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
         mode: 'label',
         ...D3,
         noBarcode: true,
+        barcode: '4607001234567',
       }),
     );
   });
@@ -184,11 +193,32 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
       barcode: { code: '4607001234567', status: 'missing' },
       label: 'not_found',
     });
-    renderFlow(photo, () => {});
+    const { onDone } = renderFlow(photo, () => {});
     await screen.findByText('This supplement isn’t in the database');
     screen.getByText(/We read barcode 4607001234567/);
-    screen.getByRole('button', { name: 'Enter manually' });
     screen.getByRole('button', { name: 'Retake' });
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    expect(onDone).toHaveBeenCalledWith({
+      mode: 'code',
+      barcode: '4607001234567',
+    });
+  });
+
+  it('resumes a miss without sending the photo again (OCT-1041)', async () => {
+    const fetch = serve(BASE);
+    render(
+      <I18nProvider>
+        <SupplementPhotoFlow
+          file={photo}
+          resume={{ at: 'miss', kind: 'code', code: null }}
+          onDone={() => {}}
+          onDigits={() => {}}
+          onClose={() => {}}
+        />
+      </I18nProvider>,
+    );
+    await screen.findByText('Couldn’t read the barcode');
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('nothing read with AI: «Couldn’t read the bottle», no digits without lookups', async () => {
@@ -216,7 +246,11 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     await screen.findByText('Couldn’t check the barcode');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith({ mode: 'both', ...D3 }),
+      expect(onDone).toHaveBeenCalledWith({
+        mode: 'both',
+        ...D3,
+        barcode: '4607001234567',
+      }),
     );
     const [first, second] = fetch.mock.calls as [string, RequestInit][];
     expect(second![0]).toBe(first![0]);
@@ -296,6 +330,25 @@ describe('AddSupplementSheet «Take a photo» (OCT-931)', () => {
     );
     return onBarcodeConsent;
   };
+
+  it('«Back» from the digits shows the miss again, the photo is not resent (OCT-1041)', async () => {
+    const fetch = serve({
+      source: 'none',
+      barcode: { code: null, status: 'unread' },
+      label: null,
+    });
+    renderSheet(false, 'on');
+    await screen.findByText('Enter manually');
+    fireEvent.change(document.querySelector('input[type=file]')!, {
+      target: { files: [photo] },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Enter barcode digits' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    await screen.findByText('Couldn’t read the barcode');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it('no row without AI and without barcode lookups', async () => {
     renderSheet(false);

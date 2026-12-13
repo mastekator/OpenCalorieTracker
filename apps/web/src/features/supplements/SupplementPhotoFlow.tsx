@@ -14,8 +14,8 @@ import type { SupplementDraft } from './SupplementForm';
 import '../meals/RecognitionState.css';
 import './SupplementPhotoFlow.css';
 
-type Draft = SupplementPhoto['draft'];
-type Step =
+type Draft = SupplementPhoto['draft'] & { barcode?: string };
+export type Step =
   | { at: 'wait'; url: string }
   | { at: 'check'; url: string; draft: Draft }
   | { at: 'miss'; kind: 'code' | 'base' | 'nothing'; code: string | null }
@@ -26,7 +26,9 @@ export function photoStep(
   r: SupplementPhoto,
   url = '',
 ): SupplementDraft | Step {
-  const { draft, barcode, label } = r;
+  const { barcode, label } = r;
+  // OCT-1041: a read code goes with the draft and is saved with the supplement.
+  const draft = { ...r.draft, barcode: barcode.code ?? undefined };
   if (r.source === 'base')
     return label && draft.doseAmount != null
       ? { mode: 'both', ...draft }
@@ -53,8 +55,10 @@ type Props = {
   ai?: boolean;
   /** The form to open: a draft from the photo, or none for «Enter manually». */
   onDone: (draft?: SupplementDraft) => void;
-  /** «Enter barcode digits» on a miss; none when barcode lookups are off. */
-  onDigits?: () => void;
+  /** «Enter barcode digits» on a miss, with the miss step for «Back»; none when lookups are off. */
+  onDigits?: (miss: Step) => void;
+  /** «Back» from the digits: show this step again instead of sending the photo (OCT-1041). */
+  resume?: Step;
   onClose: () => void;
 };
 
@@ -67,12 +71,13 @@ export function SupplementPhotoFlow({
   ai = false,
   onDone,
   onDigits,
+  resume,
   onClose,
 }: Props) {
   const { t } = useT();
   const withConsent = useAiConsent();
   const doseText = useDoseText();
-  const [step, setStep] = useState<Step>({ at: 'wait', url: '' });
+  const [step, setStep] = useState<Step>(resume ?? { at: 'wait', url: '' });
   const url = useRef('');
   const picker = useRef<HTMLInputElement>(null);
   const ctrl = useRef<AbortController | null>(null);
@@ -126,7 +131,7 @@ export function SupplementPhotoFlow({
   };
 
   useEffect(() => {
-    read(file);
+    if (!resume) read(file);
     return () => {
       ctrl.current?.abort();
       URL.revokeObjectURL(url.current);
@@ -139,8 +144,16 @@ export function SupplementPhotoFlow({
       {t('supp.retake')}
     </Button>
   );
-  const manual = (variant: 'tonal' | 'plain' | 'primary' = 'tonal') => (
-    <Button variant={variant} onClick={() => onDone()}>
+  const manual = (
+    variant: 'tonal' | 'plain' | 'primary' = 'tonal',
+    code?: string | null,
+  ) => (
+    <Button
+      variant={variant}
+      onClick={() =>
+        code ? onDone({ mode: 'code', barcode: code }) : onDone()
+      }
+    >
       {t('supp.way_manual')}
     </Button>
   );
@@ -221,7 +234,7 @@ export function SupplementPhotoFlow({
         action={
           base ? (
             <>
-              {manual('primary')}
+              {manual('primary', step.code)}
               <Button variant="plain" onClick={() => picker.current?.click()}>
                 {t('supp.retake')}
               </Button>
@@ -230,7 +243,7 @@ export function SupplementPhotoFlow({
             <>
               {retake}
               {onDigits && (
-                <Button variant="tonal" onClick={onDigits}>
+                <Button variant="tonal" onClick={() => onDigits(step)}>
                   <ScanBarcode aria-hidden="true" />
                   {t('supp.bc_enter')}
                 </Button>
