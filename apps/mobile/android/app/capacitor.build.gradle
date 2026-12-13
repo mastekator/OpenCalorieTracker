@@ -11,6 +11,8 @@ dependencies {
     implementation project(':capacitor-app')
     implementation project(':capacitor-background-runner')
     implementation project(':capacitor-camera')
+    implementation project(':capacitor-local-notifications')
+    implementation project(':capacitor-preferences')
     implementation project(':oct-auth-session')
     implementation project(':oct-health')
 

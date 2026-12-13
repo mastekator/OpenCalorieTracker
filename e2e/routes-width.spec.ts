@@ -199,6 +199,7 @@ const ROUTES: Row[] = [
   ['WEBHOOKS_PATH', settings('integrations/webhooks', '.settings', WORD)],
   ['MCP_PATH', settings('integrations/mcp', '.mcp__group', HOST)],
   ['HEALTH_PATH', { skip: 'app build only (NATIVE)' }],
+  ['REMINDERS_PATH', { skip: 'app build only (NATIVE)' }],
   [
     '`${WEBHOOKS_PATH}/:id`',
     {

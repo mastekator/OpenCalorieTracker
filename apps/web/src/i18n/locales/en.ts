@@ -220,6 +220,20 @@ export const en = {
     },
   },
   settings: {
+    reminders: {
+      title: 'Reminders',
+      switch: 'Remind me to log meals',
+      sub: 'No reminder if that meal is already logged today.',
+      note: 'Up to 4 reminders. Tapping one opens the camera. The phone schedules them itself — the server doesn’t know about them.',
+      time: '{meal} time',
+      days: 'Days of week',
+      denied_title: 'Notifications are off in phone settings',
+      denied_body:
+        'Turn them on: Settings → OpenCalorieTracker → Notifications.',
+      denied_body_android:
+        'Turn them on: Settings → Apps → OpenCalorieTracker → Notifications.',
+      notify: 'Time to log {meal}',
+    },
     report: {
       title: 'Reports',
       data: 'Data in the report',
@@ -232,6 +246,7 @@ export const en = {
     title: 'Settings',
     group: {
       admin: 'Admin',
+      phone: 'On this phone',
       appearance: 'Appearance',
       data: 'Data',
       extra: 'More',
