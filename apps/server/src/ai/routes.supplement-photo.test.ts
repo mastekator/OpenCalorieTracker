@@ -80,6 +80,7 @@ it('takes the name from the base and the dose from the label; nothing is written
   expect(body).toEqual({
     draft: { name: 'Zinc Picolinate', doseAmount: 25, doseUnit: 'mg' },
     source: 'base',
+    compositionSource: null,
     barcode: { code: EAN13, status: 'found' },
     label: 'label',
   });
@@ -97,6 +98,7 @@ it('is the label when the barcode is not in the base', async () => {
   expect(await res.json()).toEqual({
     draft: { name: 'Zinc', doseAmount: 25, doseUnit: 'mg' },
     source: 'label',
+    compositionSource: null,
     barcode: { code: EAN13, status: 'missing' },
     label: 'label',
   });
@@ -144,6 +146,7 @@ it('is the label with status down when the base fails', async () => {
   const res = await t.photo(new Uint8Array(await fixture('ean13')));
   expect(await res.json()).toMatchObject({
     source: 'label',
+    compositionSource: null,
     barcode: { code: EAN13, status: 'down' },
   });
 });
@@ -160,12 +163,14 @@ it.each([
     const photo = new Uint8Array(await fixture('ean13'));
     expect(await (await t.photo(photo)).json()).toMatchObject({
       source: 'label',
+      compositionSource: null,
       barcode: { code: EAN13, status: 'off' },
     });
     t.mine(EAN13, 'Zinc Picolinate');
     expect(await (await t.photo(photo)).json()).toMatchObject({
       draft: { name: 'Zinc Picolinate' },
       source: 'base',
+      compositionSource: null,
       barcode: { status: 'found' },
     });
     expect(t.fetch).not.toHaveBeenCalled();
@@ -177,6 +182,7 @@ it('reads no barcode: the label only', async () => {
   const res = await t.photo(new Uint8Array(await fixture('none')));
   expect(await res.json()).toMatchObject({
     source: 'label',
+    compositionSource: null,
     barcode: { code: null, status: 'unread' },
   });
 });
@@ -203,6 +209,7 @@ it('takes the first code found in the base among several', async () => {
   expect(await (await t.photo(new Uint8Array(both))).json()).toEqual({
     draft: { name: 'Vitamin D3', doseAmount: null, doseUnit: null },
     source: 'base',
+    compositionSource: null,
     barcode: { code: UPCA, status: 'found' },
     label: null,
   });
@@ -221,6 +228,7 @@ it('without AI: the base product with its serving as the dose', async () => {
   ).toEqual({
     draft: { name: 'Vitamin D3', doseAmount: 1, doseUnit: 'capsule' },
     source: 'base',
+    compositionSource: null,
     barcode: { code: EAN13, status: 'found' },
     label: null,
   });
@@ -233,6 +241,7 @@ it('without AI: not found, nothing read, or 503 when the base fails', async () =
   ).toEqual({
     draft: { name: null, doseAmount: null, doseUnit: null },
     source: 'none',
+    compositionSource: null,
     barcode: { code: EAN13, status: 'missing' },
     label: null,
   });
@@ -240,6 +249,7 @@ it('without AI: not found, nothing read, or 503 when the base fails', async () =
     await (await t.photo(new Uint8Array(await fixture('none')))).json(),
   ).toMatchObject({
     source: 'none',
+    compositionSource: null,
     barcode: { code: null, status: 'unread' },
   });
   t.fetch.mockImplementation(async () => new Response('', { status: 500 }));
@@ -276,4 +286,118 @@ it('is 413 photo_too_large over 5 MB', async () => {
   ).photo(new Uint8Array(MAX_PHOTO_BYTES + 1));
   expect(res.status).toBe(413);
   expect(await res.json()).toEqual({ error: { code: 'photo_too_large' } });
+});
+
+it('merges the base composition per serving with the label (ADR-0060 §7)', async () => {
+  const off = () =>
+    Response.json({
+      status: 1,
+      product: {
+        product_name: 'Daily Multi',
+        nutriments: {
+          zinc_serving: 0.015,
+          'vitamin-d_serving': 0.00005,
+          'vitamin-b12_serving': 1, // 1 g: above the limit, dropped
+        },
+      },
+    });
+  const label = mockModel({
+    ...zinc,
+    composition: [
+      {
+        printedName: 'Zinc',
+        key: 'zincMg',
+        amount: 25,
+        unit: 'mg',
+        percentOnly: false,
+      },
+      {
+        printedName: 'Herb',
+        key: null,
+        amount: 100,
+        unit: 'mg',
+        percentOnly: false,
+      },
+    ],
+  });
+  const t = await setup(label, off);
+  const both = await (
+    await t.photo(new Uint8Array(await fixture('ean13')))
+  ).json();
+  expect(both.compositionSource).toBe('both');
+  expect(both.draft.composition).toEqual([
+    { key: 'zincMg', amount: 25, unit: 'mg' },
+    { name: 'Herb', amount: 100, unit: 'mg' },
+    { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+  ]);
+  // Food answers do not carry it.
+  expect(
+    (
+      await (
+        await t.app.request(`/api/barcodes/${EAN13}`, {
+          headers: { cookie: t.cookie },
+        })
+      ).json()
+    ).product,
+  ).not.toHaveProperty('compositionServing');
+
+  await t.cleanup();
+  const base = await setup(null, off);
+  const body = await (
+    await base.photo(new Uint8Array(await fixture('ean13')))
+  ).json();
+  expect(body.compositionSource).toBe('base');
+  expect(body.draft.composition).toEqual([
+    { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+    { key: 'zincMg', amount: 15, unit: 'mg' },
+  ]);
+});
+
+it('is the label composition when the base has none', async () => {
+  const t = await setup(
+    mockModel({
+      ...zinc,
+      composition: [
+        {
+          printedName: 'Zinc',
+          key: 'zincMg',
+          amount: 25,
+          unit: 'mg',
+          percentOnly: false,
+        },
+      ],
+    }),
+    () => Response.json({ status: 1, product: { product_name: 'Zinc' } }),
+  );
+  const body = await (
+    await t.photo(new Uint8Array(await fixture('ean13')))
+  ).json();
+  expect(body.compositionSource).toBe('label');
+  expect(body.draft.composition).toEqual([
+    { key: 'zincMg', amount: 25, unit: 'mg' },
+  ]);
+});
+
+it('drops a broken cached base row alone', async () => {
+  const t = await setup(null);
+  t.db
+    .prepare(
+      `INSERT INTO food_products (code, status, names, per, composition_serving, fetched_at)
+       VALUES (?, 'found', '{"default":"Multi"}', 'g', ?, ?)`,
+    )
+    .run(
+      EAN13,
+      JSON.stringify([
+        { key: 'zincMg', amount: -1, unit: 'mg' },
+        { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+      ]),
+      Date.now(),
+    );
+  const body = await (
+    await t.photo(new Uint8Array(await fixture('ean13')))
+  ).json();
+  expect(body).toMatchObject({
+    compositionSource: 'base',
+    draft: { composition: [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }] },
+  });
 });

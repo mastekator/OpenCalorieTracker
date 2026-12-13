@@ -1,11 +1,19 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Barcode, Camera, CirclePause, Trash2, WifiOff } from 'lucide-react';
+import {
+  Barcode,
+  Camera,
+  CirclePause,
+  ListChecks,
+  Trash2,
+  WifiOff,
+} from 'lucide-react';
 import {
   SUPPLEMENT_DOSE_MAX,
   SUPPLEMENT_UNITS,
   SUPPLEMENTS_LIMIT,
   type CompositionRow,
+  type CompositionSource,
   type Supplement,
   type SupplementInput,
   type SupplementLabel,
@@ -54,6 +62,8 @@ export type SupplementDraft = Partial<
 > & {
   /** The code read from the photo or typed; saved with the supplement (OCT-1041). */
   barcode?: string;
+  /** Whose the composition is: label, base or both (ADR-0060 §7). */
+  compositionSource?: CompositionSource | null;
 } & (
     | { mode: 'label'; noBarcode?: boolean }
     | { mode: 'checked' | 'guess' | 'barcode' | 'both' }
@@ -274,6 +284,13 @@ export function SupplementForm({
           {draft?.mode === 'barcode' && (
             <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
               {t('supp.from_barcode')}
+            </Banner>
+          )}
+          {label?.compositionSource && !!label.composition?.length && (
+            <Banner tone="accent" icon={<ListChecks aria-hidden="true" />}>
+              {t(`supplements.composition.source.${label.compositionSource}`, {
+                count: label.composition.length,
+              })}
             </Banner>
           )}
           {draft?.mode === 'guess' && (

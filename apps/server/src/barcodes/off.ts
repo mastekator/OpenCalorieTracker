@@ -1,8 +1,12 @@
 import {
+  compositionSchema,
   LOCALES,
   MICRO_MAX_100,
+  SUBSTANCES,
   type MicroKey,
   type Micros,
+  type SubstanceKey,
+  type SubstanceRow,
 } from '@oct/shared';
 import { appVersion } from '../version.js';
 
@@ -37,6 +41,8 @@ export interface OffProduct {
   alcohol: boolean;
   /** Per 100 g/ml; absent when OFF knows none (ADR-0053 §3). */
   micros?: Micros;
+  /** Per serving, catalog substances only, for the supplement photo (ADR-0060 §7). */
+  compositionServing?: SubstanceRow[];
 }
 
 export type OffResult =
@@ -106,6 +112,59 @@ export function offMicros(n: Record<string, unknown>): Micros | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** OFF nutriment name (in grams) → catalog substance; the first one OFF has wins for a key. */
+const OFF_SUBSTANCES: [string, SubstanceKey][] = [
+  ['fiber', 'fiberG'],
+  ['sodium', 'sodiumMg'],
+  ['potassium', 'potassiumMg'],
+  ['calcium', 'calciumMg'],
+  ['iron', 'ironMg'],
+  ['magnesium', 'magnesiumMg'],
+  ['vitamin-c', 'vitCMg'],
+  ['vitamin-d', 'vitDMcg'],
+  // OFF keeps vitamin A in grams of retinol equivalents: µg RAE, never IU.
+  ['vitamin-a', 'vitAMcg'],
+  ['vitamin-e', 'vitEMg'],
+  ['vitamin-k', 'vitKMcg'],
+  ['vitamin-b1', 'vitB1Mg'],
+  ['vitamin-b2', 'vitB2Mg'],
+  ['vitamin-pp', 'vitB3Mg'],
+  ['pantothenic-acid', 'vitB5Mg'],
+  ['vitamin-b6', 'vitB6Mg'],
+  ['biotin', 'vitB7Mcg'],
+  ['vitamin-b9', 'folateMcg'],
+  ['folates', 'folateMcg'],
+  ['vitamin-b12', 'vitB12Mcg'],
+  ['zinc', 'zincMg'],
+  ['selenium', 'seleniumMcg'],
+  ['iodine', 'iodineMcg'],
+  ['copper', 'copperMg'],
+  ['manganese', 'manganeseMg'],
+  ['chromium', 'chromiumMcg'],
+  ['molybdenum', 'molybdenumMcg'],
+  ['phosphorus', 'phosphorusMg'],
+];
+const PER_G = { g: 1, mg: 1e3, mcg: 1e6 } as const;
+
+/** `*_serving` nutriments as composition rows; zero, broken or above the per-serving limit is dropped row by row. */
+export function offComposition(
+  n: Record<string, unknown>,
+): SubstanceRow[] | undefined {
+  const rows = new Map<SubstanceKey, SubstanceRow>();
+  for (const [field, key] of OFF_SUBSTANCES) {
+    const g = num(n[`${field}_serving`]);
+    if (g === null || rows.has(key)) continue;
+    const unit = SUBSTANCES[key].unit;
+    const row = {
+      key,
+      amount: Math.round(g * PER_G[unit] * 1000) / 1000,
+      unit,
+    };
+    if (compositionSchema.safeParse([row]).success) rows.set(key, row);
+  }
+  return rows.size ? [...rows.values()] : undefined;
+}
+
 /** The fields of an OFF product object we keep (ADR-0034 §4). */
 export function parseOffProduct(p: Record<string, unknown>): OffProduct {
   const n = (p.nutriments ?? {}) as Record<string, unknown>;
@@ -132,6 +191,7 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     null;
   const abv = num(n['alcohol_100g']);
   const micros = offMicros(n);
+  const compositionServing = offComposition(n);
   const tags = Array.isArray(p.categories_tags) ? p.categories_tags : [];
   return {
     names,
@@ -153,6 +213,7 @@ export function parseOffProduct(p: Record<string, unknown>): OffProduct {
     // The number wins over the tag: non-alcoholic beer is often tagged as an alcoholic beverage.
     alcohol: abv !== null ? abv > 0.5 : tags.includes('en:alcoholic-beverages'),
     ...(micros && { micros }),
+    ...(compositionServing && { compositionServing }),
   };
 }
 
