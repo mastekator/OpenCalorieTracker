@@ -14,3 +14,6 @@ project(':capacitor-camera').projectDir = new File('../../../node_modules/.pnpm/
 
 include ':oct-auth-session'
 project(':oct-auth-session').projectDir = new File('../node_modules/@oct/auth-session/android')
+
+include ':oct-health'
+project(':oct-health').projectDir = new File('../node_modules/@oct/health/android')

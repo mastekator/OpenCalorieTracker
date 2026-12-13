@@ -2,6 +2,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { HealthPlugin } from '@oct/health';
 import { onChange } from '../data/changes';
 import type { Db } from '../data/db';
+import type { Key } from '../i18n/translate';
+import type { en } from '../i18n/locales/en';
 
 /**
  * «Health» (ADR-0048 §6): the diary's meals of the last 30 days are written to the phone's Health,
@@ -16,16 +18,27 @@ export async function healthPlugin() {
   return { plugin: (await import('@oct/health')).Health };
 }
 
-/** False where the plugin has no native side yet (Android until OCT-737) or Health is missing (iPad). */
-export async function healthAvailable() {
+/** Not available where Health is missing (iPad) or Health Connect needs installing (Android 9–13). */
+export async function healthAvailable(): Promise<{
+  available: boolean;
+  installRequired?: boolean;
+}> {
   const plugin = (await healthPlugin())?.plugin;
   return plugin
-    ? plugin.isAvailable().then(
-        (r) => r.available,
-        () => false,
-      )
-    : false;
+    ? plugin.isAvailable().catch(() => ({ available: false }))
+    : { available: false };
 }
+
+// Not Capacitor.getPlatform(): a static @capacitor/core import would ship it in the web build too.
+export const healthAndroid = () => /Android/.test(navigator.userAgent);
+
+/** The «Health» screen's words: Health Connect's on Android, Apple Health's elsewhere. */
+export const healthKey = (
+  key: keyof typeof en.integr.health_android,
+  android = healthAndroid(),
+) =>
+  // install and install_button are Android's own: shown only there.
+  (android ? `integr.health_android.${key}` : `integr.health.${key}`) as Key;
 
 // «Write meals» is kept on this phone per user, like «AI on this device»: never sent to the server.
 const key = (userId: number) => `oct.healthMeals.${userId}`;

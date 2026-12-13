@@ -12,6 +12,7 @@ dependencies {
     implementation project(':capacitor-background-runner')
     implementation project(':capacitor-camera')
     implementation project(':oct-auth-session')
+    implementation project(':oct-health')
 
 }
 
