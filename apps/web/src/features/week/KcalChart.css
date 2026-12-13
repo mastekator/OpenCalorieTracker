@@ -12,6 +12,10 @@
     --kchart-gap: var(--space-4);
   }
 }
+/* «Lines»: no gaps, so a column's centre is where the trend line puts the day. */
+.kchart.kchart--lines {
+  --kchart-gap: 0px;
+}
 
 .kchart__plot {
   position: relative;
@@ -72,7 +76,8 @@
   border-radius: 2px 2px 0 0;
 }
 /* Month: the bar the tip belongs to (OCT-19 7.3). */
-.kchart--month .kchart__hit[data-tip] .kchart__bar {
+.kchart--month .kchart__hit[data-tip] .kchart__bar,
+.kchart--month .kchart__hit[data-tip] .kchart__dot {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
@@ -132,17 +137,30 @@
   border-radius: 2px 2px 0 0;
 }
 
-/* Mirror: burned grows down from the plot's baseline on its own, shorter scale. */
-.kchart__down {
-  /* Hangs right under the baseline, not a column gap away. */
-  margin-top: calc(-1 * var(--space-2));
+/* Burned in its own band on its own, shorter scale: hangs down (mirror) or grows up (bands, lines). */
+.kchart__band {
+  position: relative;
   height: calc(var(--chart-height) * 0.4);
-  padding-top: 2px;
 }
 @media (min-width: 1024px) {
-  .kchart__down {
+  .kchart__band {
     height: calc(var(--chart-height-wide) * 0.4);
   }
+}
+.kchart__band--mirror {
+  /* Hangs right under the baseline, not a column gap away. */
+  margin-top: calc(-1 * var(--space-2));
+  padding-top: 2px;
+}
+.kchart__band--bands,
+.kchart__band--lines {
+  border-bottom: 1px solid var(--color-separator);
+}
+.kchart__down {
+  height: 100%;
+}
+.kchart__band .kchart__col {
+  position: relative;
 }
 .kchart__down-bar {
   flex: 1;
@@ -153,6 +171,79 @@
 }
 .kchart--month .kchart__down-bar {
   border-radius: 0 0 2px 2px;
+}
+.kchart__band--bands .kchart__down-bar {
+  align-self: flex-end;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.kchart--month .kchart__band--bands .kchart__down-bar {
+  border-radius: 2px 2px 0 0;
+}
+/* No data for the day: a grey dash, not zero. */
+.kchart__band--bands .kchart__down-bar--none {
+  border-radius: 0;
+  background: var(--color-separator);
+}
+.kchart__band-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-footnote-size);
+  font-weight: 600;
+}
+
+/* «Lines»: a decorative SVG stretched over the plot or the band (ADR-0010); points are HTML
+   so they stay round. */
+.kchart__trend {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.kchart__trend path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: var(--chart-line-width);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.kchart__trend .kchart__trend-area {
+  fill: var(--color-accent-soft);
+  stroke: none;
+}
+.kchart__trend--burned path {
+  stroke: var(--color-burned);
+}
+.kchart__dot {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  width: var(--chart-dot-size);
+  height: var(--chart-dot-size);
+  translate: -50% 50%;
+  border: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-surface);
+  pointer-events: none;
+}
+.kchart--month .kchart__dot {
+  width: calc(var(--chart-dot-size) * 0.625);
+  height: calc(var(--chart-dot-size) * 0.625);
+  border-width: calc(var(--focus-ring-width) * 0.75);
+}
+.kchart__dot--burned {
+  border-color: var(--color-burned);
+}
+/* Today is still in progress: a dashed point, off the line. */
+.kchart__dot--today {
+  border-style: dashed;
+}
+/* A month point is too small for dashes: paler instead. */
+.kchart--month .kchart__dot--today {
+  border-style: solid;
+  opacity: 0.5;
 }
 
 /* Break mark on a bar above the axis top (E-3.4). */

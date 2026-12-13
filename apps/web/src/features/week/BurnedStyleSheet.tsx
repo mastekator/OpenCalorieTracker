@@ -4,10 +4,11 @@ import { useT } from '../../i18n';
 import '../../ui/List/List.css';
 import '../../ui/ActivitySheet/ActivitySheet.css';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { trend } from './chartScale';
 import './BurnedStyleSheet.css';
 
-/** Views the picker offers (design OCT-164); the rest come with OCT-1039. */
-export const BURNED_STYLES = ['inBar', 'mirror'] as const;
+/** Views the picker offers (design OCT-164). */
+export const BURNED_STYLES = ['inBar', 'mirror', 'bands', 'lines'] as const;
 type Style = (typeof BURNED_STYLES)[number];
 
 /** The stored view, or the default for none and for one this build cannot draw. */
@@ -35,12 +36,37 @@ function Preview({
   const burnedOf = new Map(burned.map((d) => [d.date, d.activeKcal]));
   const eaten = Math.max(1, norm ?? 0, ...past.map((d) => d.kcal));
   const spent = Math.max(1, ...burned.map((d) => d.activeKcal));
+  if (style === 'lines') {
+    const at = (d: DayTotals, v: number | undefined, max: number) =>
+      d.date > today || v === undefined ? null : Math.min(1, v / max);
+    return (
+      <span className="bstyle__th bstyle__th--lines" aria-hidden="true">
+        <svg viewBox={`0 0 ${days.length} 100`} preserveAspectRatio="none">
+          <path
+            d={trend(
+              days.map((d) => at(d, d.meals ? d.kcal : undefined, eaten)),
+              55,
+              50,
+            )}
+          />
+          <path
+            className="bstyle__burned"
+            d={trend(
+              days.map((d) => at(d, burnedOf.get(d.date), spent)),
+              100,
+              35,
+            )}
+          />
+        </svg>
+      </span>
+    );
+  }
   return (
     <span className={`bstyle__th bstyle__th--${style}`} aria-hidden="true">
       {days.map((d) => {
         const b = d.date > today ? undefined : burnedOf.get(d.date);
         if (d.date > today) return <i key={d.date} />;
-        if (style === 'mirror')
+        if (style === 'mirror' || style === 'bands')
           return (
             <i key={d.date}>
               <b style={{ height: pct(d.kcal / eaten) }} />

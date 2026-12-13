@@ -188,6 +188,21 @@ export const BurnedMirror320: Story = {
   ...BurnedMirror,
   globals: { viewport: { value: 'phone320' } },
 };
+export const BurnedBands: Story = {
+  args: { ...Burned.args, chartStyle: 'bands' },
+};
+export const BurnedBandsDark: Story = { ...BurnedBands, globals: dark };
+export const BurnedLines: Story = {
+  args: { ...Burned.args, chartStyle: 'lines' },
+};
+export const BurnedLinesDark: Story = { ...BurnedLines, globals: dark };
+export const BurnedMonthLines: Story = {
+  args: { ...BurnedMonth.args, chartStyle: 'lines' },
+};
+export const BurnedMonthLinesDark: Story = {
+  ...BurnedMonthLines,
+  globals: dark,
+};
 /** The «Chart style» sheet with live previews of the period. */
 export const StyleSheet: Story = {
   ...BurnedMirror,

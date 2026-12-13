@@ -28,8 +28,9 @@
   display: block;
   background: var(--color-burned);
 }
-/* Mirror: eaten in the upper rows, burned hangs from the baseline below. */
-.bstyle__th--mirror i {
+/* Mirror and bands: eaten in the upper rows, burned below; it hangs (mirror) or grows (bands). */
+.bstyle__th--mirror i,
+.bstyle__th--bands i {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 3fr 2fr;
@@ -41,4 +42,27 @@
 .bstyle__th--mirror s {
   align-self: start;
   border-radius: 0 0 2px 2px;
+}
+.bstyle__th--bands b,
+.bstyle__th--bands s {
+  align-self: end;
+}
+.bstyle__th--bands s {
+  border-radius: 2px 2px 0 0;
+}
+.bstyle__th--lines svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.bstyle__th--lines path {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: var(--focus-ring-width);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.bstyle__th--lines .bstyle__burned {
+  stroke: var(--color-burned);
 }
