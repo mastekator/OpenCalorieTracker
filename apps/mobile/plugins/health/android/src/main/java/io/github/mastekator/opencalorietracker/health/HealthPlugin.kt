@@ -122,6 +122,10 @@ class HealthPlugin : Plugin() {
         val from = instant(call, "from") ?: return call.reject("from and to are required")
         val to = instant(call, "to") ?: return call.reject("from and to are required")
         run(call) {
+            // Not allowed: no days, as on iOS, instead of a SecurityException.
+            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) !in client.permissionController.getGrantedPermissions()) {
+                return@run call.resolve(JSObject().put("days", JSArray()))
+            }
             // Local days, summed by the system across sources without double counting (AC-7.11).
             val groups = client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
@@ -220,7 +224,11 @@ class HealthPlugin : Plugin() {
             activity.startActivity(intent)
         } catch (e: Exception) {
             // No Play Store: the same page on the web.
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$PROVIDER")))
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$PROVIDER")))
+            } catch (e: Exception) {
+                return call.reject("Nothing can open Health Connect")
+            }
         }
         call.resolve()
     }
