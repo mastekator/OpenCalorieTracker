@@ -364,6 +364,44 @@ describe('GET /api/export', () => {
     );
   });
 
+  it('exports the composition and a mark snapshot above the per-serving limit, and reads it back (ADR-0060 §8)', async () => {
+    const t = await setup();
+    const call = async (path: string, body: unknown) => {
+      const res = await t.app.request(`/api${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: t.cookie },
+        body: JSON.stringify(body),
+      });
+      expect(res.status).toBe(201);
+      return (await res.json()) as { id: number };
+    };
+    const D = { key: 'vitDMcg', amount: 2000, unit: 'mcg' } as const;
+    const { id } = await call('/supplements', {
+      name: 'D3 weekly',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      timesPerDay: null,
+      note: null,
+      date: '2026-11-01',
+      composition: [D],
+    });
+    await call('/supplement-doses', {
+      clientId: randomUUID(),
+      supplementId: id,
+      date: '2026-11-20',
+      takenAt: '2026-11-20T08:05:00.000Z',
+      doseAmount: 10,
+      doseUnit: 'tablet',
+    });
+    const file = octExportSchema.parse(
+      JSON.parse((await t.download('/export')).body.toString()),
+    );
+    expect(file.supplements?.[0]?.composition).toEqual([D]);
+    expect(file.supplementDoses?.[0]?.composition).toEqual([
+      { ...D, amount: 20000 },
+    ]);
+  });
+
   it('exports supplements with stopped ones and the marks of the period, only own (OCT-757)', async () => {
     const t = await setup();
     t.db
@@ -457,6 +495,7 @@ describe('GET /api/export', () => {
         timesPerDay: 1,
         note: 'with food',
         barcode: '4006381333931',
+        composition: null,
         position: 0,
         activeFrom: '2026-11-01',
         stoppedOn: null,
@@ -474,6 +513,7 @@ describe('GET /api/export', () => {
         takenAt: '2026-11-20T08:05:00.000Z',
         doseAmount: 2000,
         doseUnit: 'iu',
+        composition: null,
       },
       {
         supplementId: iron,
@@ -481,6 +521,7 @@ describe('GET /api/export', () => {
         takenAt: '2026-11-21T08:05:00.000Z',
         doseAmount: null,
         doseUnit: null,
+        composition: null,
       },
     ]);
 

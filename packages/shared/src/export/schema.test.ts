@@ -191,6 +191,52 @@ describe('octExportSchema', () => {
     expect(octExportSchema.parse(valid)).not.toHaveProperty('drinkEntries');
   });
 
+  it('reads supplement composition: old files without it, mark snapshots above the per-serving limit (ADR-0060)', () => {
+    const supplement = {
+      id: 1,
+      name: 'D3',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      timesPerDay: 1,
+      note: null,
+      position: 0,
+      activeFrom: '2026-11-01',
+      stoppedOn: null,
+    };
+    const dose = {
+      supplementId: 1,
+      date: '2026-11-20',
+      takenAt: '2026-11-20T08:05:00.000Z',
+      doseAmount: 10,
+      doseUnit: 'tablet',
+    };
+    const old = octExportSchema.parse({
+      ...valid,
+      supplements: [supplement],
+      supplementDoses: [dose],
+    });
+    expect(old.supplements![0]!.composition).toBeUndefined();
+    expect(old.supplementDoses![0]!.composition).toBeUndefined();
+    const D = { key: 'vitDMcg', amount: 2000, unit: 'mcg' } as const;
+    const r = octExportSchema.parse({
+      ...valid,
+      supplements: [{ ...supplement, composition: [D] }],
+      supplementDoses: [{ ...dose, composition: [{ ...D, amount: 20000 }] }],
+    });
+    expect(r.supplementDoses![0]!.composition).toEqual([
+      { ...D, amount: 20000 },
+    ]);
+    // The supplement itself still keeps the per-serving limit.
+    expect(
+      octExportSchema.safeParse({
+        ...valid,
+        supplements: [
+          { ...supplement, composition: [{ ...D, amount: 20000 }] },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
   it('drops unknown keys of future modules instead of failing', () => {
     const r = octExportSchema.parse({
       ...valid,

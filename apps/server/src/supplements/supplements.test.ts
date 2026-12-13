@@ -301,6 +301,7 @@ describe('supplement doses (ADR-0025 §3)', () => {
       takenAt: '2026-12-03T08:00:00.000Z',
       doseAmount: 2000,
       doseUnit: 'iu',
+      composition: null,
       deleted: false,
     } satisfies Dose);
     await t.call('PATCH', `/supplements/${a.id}`, {
@@ -406,5 +407,96 @@ describe('supplement doses (ADR-0025 §3)', () => {
     expect(
       ['supplements', 'supplement_doses', 'supplement_tombstones'].map(t.count),
     ).toEqual([0, 0, 0]);
+  });
+});
+
+describe('supplement composition (ADR-0060 §3, §4)', () => {
+  const D = { key: 'vitDMcg', amount: 50, unit: 'mcg' } as const;
+  const ZINC = { key: 'zincMg', amount: 10, unit: 'mg' } as const;
+  const LUTEIN = { name: 'Lutein', amount: 6, unit: 'mg' } as const;
+  const MULTI = { name: 'Multi', doseAmount: 2, doseUnit: 'tablet' } as const;
+  const mark = (
+    t: Awaited<ReturnType<typeof setup>>,
+    supplementId: number,
+    dose: object = {},
+  ) =>
+    t
+      .call('POST', '/supplement-doses', {
+        clientId: randomUUID(),
+        supplementId,
+        date: TODAY,
+        takenAt: '2026-12-03T08:00:00.000Z',
+        ...dose,
+      })
+      .then((r) => r.body as Dose);
+
+  it('stores it on create and edit, [] as none, and refuses a bad one', async () => {
+    const t = await setup();
+    const a = await t.add({ ...MULTI, composition: [D, LUTEIN] });
+    expect(a.composition).toEqual([D, LUTEIN]);
+    expect((await t.add()).composition).toBeNull();
+    const patch = (body: object) =>
+      t.call('PATCH', `/supplements/${a.id}`, { date: TODAY, ...body });
+    expect((await patch({ name: 'Multi+' })).body).toMatchObject({
+      composition: [D, LUTEIN],
+    });
+    expect((await patch({ composition: [] })).body).toMatchObject({
+      composition: null,
+    });
+    expect((await t.sync()).supplements?.[0]?.composition).toBeNull();
+    for (const composition of [
+      [{ ...D, extra: 1 }],
+      [{ ...D, amount: 3000 }],
+      [D, { ...D, amount: 1 }],
+      Array.from({ length: 41 }, (_, i) => ({ ...LUTEIN, name: `S${i}` })),
+    ]) {
+      expect(
+        (await t.call('POST', '/supplements', { ...D3, composition })).status,
+      ).toBe(400);
+      expect((await patch({ composition })).status).toBe(400);
+    }
+  });
+
+  it('snapshots it × servings on the mark; edits change only later marks', async () => {
+    const t = await setup();
+    const a = await t.add({ ...MULTI, composition: [D, ZINC] });
+    const half = await mark(t, a.id, { doseAmount: 1, doseUnit: 'tablet' });
+    expect(half.composition).toEqual([
+      { ...D, amount: 25 },
+      { ...ZINC, amount: 5 },
+    ]);
+    // Units that cannot be compared: one serving.
+    expect(
+      (await mark(t, a.id, { doseAmount: 5, doseUnit: 'g' })).composition,
+    ).toEqual([D, ZINC]);
+    await t.call('PATCH', `/supplements/${a.id}`, {
+      composition: [LUTEIN],
+      date: TODAY,
+    });
+    const after = await mark(t, a.id);
+    expect(after.composition).toEqual([LUTEIN]);
+    const doses = (await t.sync()).supplementDoses!;
+    expect(
+      doses.find((d) => d.clientId === half.clientId)?.composition,
+    ).toEqual(half.composition);
+    expect(
+      doses.find((d) => d.clientId === after.clientId)?.composition,
+    ).toEqual([LUTEIN]);
+    // No composition on the supplement → none on the mark.
+    expect((await mark(t, (await t.add()).id)).composition).toBeNull();
+  });
+
+  it('does not take a composition from the client', async () => {
+    const t = await setup();
+    const a = await t.add({ ...MULTI, composition: [D] });
+    const res = await t.call('POST', '/supplement-doses', {
+      clientId: randomUUID(),
+      supplementId: a.id,
+      date: TODAY,
+      takenAt: '2026-12-03T08:00:00.000Z',
+      composition: [{ ...D, amount: 2000 }],
+    });
+    expect(res.status).toBe(400);
+    expect(t.count('supplement_doses')).toBe(0);
   });
 });

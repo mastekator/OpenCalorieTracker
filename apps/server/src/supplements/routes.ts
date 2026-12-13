@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import {
   addDays,
+  doseComposition,
   dosePaired,
   doseInputSchema,
   SUPPLEMENTS_LIMIT,
   supplementCreateSchema,
   supplementOrderSchema,
   supplementPatchSchema,
+  type CompositionRow,
   type Dose,
   type Supplement,
   type SupplementUnit,
@@ -26,6 +28,8 @@ export interface SupplementRow {
   times_per_day: number | null;
   note: string | null;
   barcode: string | null;
+  /** JSON CompositionRow[]; null — none. */
+  composition: string | null;
   position: number;
   active_from: string;
   stopped_on: string | null;
@@ -39,8 +43,15 @@ export interface DoseRow {
   taken_at: number;
   dose_amount: number | null;
   dose_unit: SupplementUnit | null;
+  /** JSON snapshot at insert; null — none. */
+  composition: string | null;
   deleted: 0 | 1;
 }
+
+const readComposition = (json: string | null) =>
+  json === null ? null : (JSON.parse(json) as CompositionRow[]);
+const writeComposition = (rows: CompositionRow[] | null | undefined) =>
+  rows ? JSON.stringify(rows) : null;
 
 export const toSupplement = (r: SupplementRow): Supplement => ({
   id: r.id,
@@ -50,6 +61,7 @@ export const toSupplement = (r: SupplementRow): Supplement => ({
   timesPerDay: r.times_per_day,
   note: r.note,
   barcode: r.barcode,
+  composition: readComposition(r.composition),
   position: r.position,
   activeFrom: r.active_from,
   stoppedOn: r.stopped_on,
@@ -63,6 +75,7 @@ export const toDose = (r: DoseRow): Dose => ({
   takenAt: new Date(r.taken_at).toISOString(),
   doseAmount: r.dose_amount,
   doseUnit: r.dose_unit,
+  composition: readComposition(r.composition),
   deleted: r.deleted === 1,
 });
 
@@ -123,8 +136,8 @@ export function supplementRoutes({ db }: AppDeps) {
               db
                 .prepare(
                   `INSERT INTO supplements (user_id, name, dose_amount, dose_unit, times_per_day, note,
-                 barcode, position, active_from, rev, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 barcode, composition, position, active_from, rev, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                   userId,
@@ -134,6 +147,7 @@ export function supplementRoutes({ db }: AppDeps) {
                   s.timesPerDay,
                   s.note,
                   s.barcode ?? null,
+                  writeComposition(s.composition),
                   nextPosition(userId),
                   s.date,
                   bumpRev(db, userId),
@@ -201,7 +215,7 @@ export function supplementRoutes({ db }: AppDeps) {
             }
             db.prepare(
               `UPDATE supplements SET name = ?, dose_amount = ?, dose_unit = ?, times_per_day = ?,
-             note = ?, barcode = ?, position = ?, active_from = ?, stopped_on = ?, rev = ?, updated_at = ?
+             note = ?, barcode = ?, composition = ?, position = ?, active_from = ?, stopped_on = ?, rev = ?, updated_at = ?
              WHERE id = ?`,
             ).run(
               next.name,
@@ -210,6 +224,7 @@ export function supplementRoutes({ db }: AppDeps) {
               next.timesPerDay,
               next.note,
               next.barcode ?? null,
+              writeComposition(next.composition),
               position,
               active_from,
               stopped_on,
@@ -249,11 +264,16 @@ export function supplementRoutes({ db }: AppDeps) {
           // A stopped supplement takes marks too: past days (AC-5.4).
           const s = find(userId, input.supplementId);
           if (!s) throw new ApiError(404, 'not_found');
+          // The dose at the mark time; old queued marks without it get the current one.
+          const doseAmount =
+            'doseAmount' in input ? (input.doseAmount ?? null) : s.dose_amount;
+          const doseUnit =
+            'doseUnit' in input ? (input.doseUnit ?? null) : s.dose_unit;
           db.transaction(() =>
             db
               .prepare(
                 `INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at,
-               dose_amount, dose_unit, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+               dose_amount, dose_unit, composition, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               )
               .run(
                 userId,
@@ -261,9 +281,17 @@ export function supplementRoutes({ db }: AppDeps) {
                 input.clientId,
                 input.date,
                 Date.parse(input.takenAt),
-                // The dose at the mark time; old queued marks without it get the current one.
-                'doseAmount' in input ? input.doseAmount : s.dose_amount,
-                'doseUnit' in input ? input.doseUnit : s.dose_unit,
+                doseAmount,
+                doseUnit,
+                // The server takes the snapshot: later edits of the composition leave this mark as is.
+                writeComposition(
+                  doseComposition(
+                    readComposition(s.composition),
+                    { doseAmount: s.dose_amount, doseUnit: s.dose_unit },
+                    doseAmount,
+                    doseUnit,
+                  ),
+                ),
                 bumpRev(db, userId),
               ),
           )();
