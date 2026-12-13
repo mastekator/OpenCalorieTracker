@@ -73,6 +73,7 @@ export type ErrorCode =
   | 'ai_test_running'
   | 'photo_too_large'
   | 'photo_invalid'
+  | 'barcode_lookup_unavailable'
   | 'client_outdated'
   | 'photo_expired'
   | 'payload_too_large'
