@@ -85,6 +85,42 @@ export async function expectFitsWidth(
             by,
           });
     }
+    // A label wider than its button spills over its neighbours without widening the page.
+    // Only text counts: badges on a tile's corner stick out on purpose.
+    for (const button of document.body.querySelectorAll('button')) {
+      if (button.closest('.sr-only') || inScroller(button)) continue;
+      if (skip && button.closest(skip)) continue;
+      const box = button.getBoundingClientRect();
+      const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      let by = 0;
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const parent = node.parentElement!;
+        if (
+          !node.textContent?.trim() ||
+          inEllipsis(node) ||
+          parent.closest('.sr-only')
+        )
+          continue;
+        // Text in a box that clips it (ellipsis, visually hidden) is cut on purpose.
+        let clipped = false;
+        for (
+          let up: Element | null = parent;
+          up && up !== button;
+          up = up.parentElement
+        )
+          if (getComputedStyle(up).overflowX !== 'visible') clipped = true;
+        if (clipped) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of range.getClientRects())
+          by = Math.max(by, line.right - box.right, box.left - line.left);
+      }
+      if (by <= TOLERANCE || !button.checkVisibility()) continue;
+      found.push({
+        text: `button "${button.textContent?.trim().slice(0, 30)}": text ${Math.ceil(by)}px past its edge`,
+        by,
+      });
+    }
     // A widened screen moves most of its elements: the farthest ones are enough.
     return found
       .sort((a, b) => b.by - a.by)

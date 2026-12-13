@@ -24,6 +24,11 @@
   overflow-wrap: anywhere;
 }
 
+/* «from package» wraps rather than sticking out of a narrow name column. */
+.ingredient-row__name .badge {
+  white-space: normal;
+}
+
 .ingredient-row__kcal {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

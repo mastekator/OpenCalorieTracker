@@ -1,10 +1,29 @@
 .segment {
-  display: flex;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: var(--control-height);
   padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
+}
+
+.segment__track {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Four labels that do not fit one row go 2×2 instead of squeezing (RU «Упаковка»).
+   The limit is in em of the labels, so large text switches earlier. */
+.segment:has(> .segment__track > :nth-child(4)) {
+  container: segment / inline-size;
+  font-size: var(--text-subhead-size);
+}
+
+@container segment (max-width: 22em) {
+  .segment__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .segment__option {
