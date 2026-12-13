@@ -21,6 +21,7 @@ import {
   useSettings,
 } from '../../data/DataContext';
 import { patchSettings } from '../../data/outbox';
+import { NATIVE } from '../../native/flag';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -46,6 +47,7 @@ export const EXPORT_PATH = `${INTEGRATIONS_PATH}/export`;
 export const TOKENS_PATH = `${INTEGRATIONS_PATH}/tokens`;
 export const WEBHOOKS_PATH = `${INTEGRATIONS_PATH}/webhooks`;
 export const MCP_PATH = `${INTEGRATIONS_PATH}/mcp`;
+export const HEALTH_PATH = `${INTEGRATIONS_PATH}/health`;
 
 /** The admin's ban wins over the user's own switch, which is kept for when it is lifted (E-6). */
 function useBarcodeState(): { on: boolean; state: IntegrationState } {
@@ -249,13 +251,23 @@ export function IntegrationsScreen() {
       </List>
       <div className="integr__in-app">
         <List title={t('integr.in_app')}>
-          <ListRow
-            icon={<Heart />}
-            description={t('integr.health.desc')}
-            chevron={false}
-          >
-            {t('integr.health.title')}
-          </ListRow>
+          {NATIVE ? (
+            <ListRow
+              icon={<Heart />}
+              description={t('integr.health.app_desc')}
+              onClick={() => navigate(HEALTH_PATH)}
+            >
+              {t('integr.health.screen_title')}
+            </ListRow>
+          ) : (
+            <ListRow
+              icon={<Heart />}
+              description={t('integr.health.desc')}
+              chevron={false}
+            >
+              {t('integr.health.title')}
+            </ListRow>
+          )}
         </List>
       </div>
       <ConfirmDialog

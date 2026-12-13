@@ -366,6 +366,24 @@ export const en = {
     health: {
       title: 'Apple Health and Health Connect',
       desc: 'Available in the iOS and Android app',
+      screen_title: 'Apple Health',
+      app_desc: 'Write meals',
+      write: 'Write to Apple Health',
+      meals: 'Meals',
+      meals_desc: 'Energy, protein, fat, carbs, time',
+      note: 'Meals of the last 30 days, ones added on the web too. Editing or deleting a meal changes it in Apple Health as well.',
+      unavailable: 'Apple Health isn’t available on this device.',
+      intro_title: 'Connect Apple Health',
+      intro_meals: 'Write meals',
+      intro_meals_desc: 'Energy, protein, fat, carbs and time of each meal.',
+      intro_system:
+        'Next, the system asks about each data type — allow all four so meals are written.',
+      continue: 'Continue',
+      not_now: 'Not now',
+      denied_title: 'No access to Apple Health',
+      denied_body:
+        'Meals aren’t written: writing energy, protein, fat and carbs isn’t allowed. Allow it in Settings → Privacy & Security → Health → OpenCalorieTracker. Your diary works as usual.',
+      open_settings: 'Open Settings',
     },
     export: {
       title: 'Export data',
