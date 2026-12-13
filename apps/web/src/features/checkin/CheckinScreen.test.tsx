@@ -78,7 +78,7 @@ describe('CheckinView (OCT-895)', () => {
   it('AC-1.5: four fact rows, then the suggestion with Apply and Keep as is', async () => {
     const p = props();
     await show(p);
-    expect(page()).toMatch(/November\s16\s*–\s*22/);
+    expect(page()).toMatch(/November\s16[\s\u2060]*–[\s\u2060]*22/);
     for (const label of [
       'Week',
       'Weight',
@@ -183,7 +183,7 @@ describe('CheckinView (OCT-895)', () => {
     expect(conclusion()).toContain('No target set');
     expect(page()).not.toContain('below target');
     expect(page()).toContain('No goal set');
-    expect(page()).toContain('No weigh-ins');
+    expect(page()).toMatch(/No weigh\u2060-\u2060ins/);
     fireEvent.click(screen.getByRole('button', { name: 'Set a target' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set a goal' }));
     expect(p.onProfile).toHaveBeenCalledTimes(2);

@@ -39,7 +39,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
-import { NB, useWeightFormat } from '../weight/format';
+import { NB, nbRange, useWeightFormat } from '../weight/format';
 import { maintenancePlan } from '../profile/goalReached';
 import { useNormActions } from '../weight/NormOffer';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
@@ -112,8 +112,7 @@ export function CheckinView({
     const at = (s: string) => new Date(`${s}T00:00:00Z`);
     return {
       one: (s: string) => d.format(at(s)).replaceAll(' ', NB),
-      range: (a: string, b: string) =>
-        d.formatRange(at(a), at(b)).replaceAll(' ', NB),
+      range: (a: string, b: string) => nbRange(d.formatRange(at(a), at(b))),
     };
   };
   const long = dates({ day: 'numeric', month: 'long' });

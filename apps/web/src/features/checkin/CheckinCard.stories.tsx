@@ -46,3 +46,14 @@ export const NarrowRussian: Story = {
   decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
   globals: ru,
 };
+/** OCT-1032: a range within one month on the narrowest phone stays on one line. */
+export const Narrow320: Story = {
+  args: { state: 'suggestion' },
+  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+};
+export const Narrow320Dark: Story = { ...Narrow320, globals: dark };
+export const Narrow320Russian: Story = { ...Narrow320, globals: ru };
+export const Narrow320RussianDark: Story = {
+  ...Narrow320,
+  globals: { ...dark, ...ru },
+};

@@ -22,6 +22,15 @@ export const Over: Story = {
   args: { macro: 'fat', value: 82, norm: 70, remaining: -12 },
   decorators: narrow,
 };
+/** Too narrow for one line: «/ norm» moves under the number whole. */
+export const LongValues: Story = {
+  args: { value: 1068, norm: 1200, remaining: 132 },
+  decorators: [(Story) => <div style={{ maxWidth: 80 }}>{Story()}</div>],
+};
+export const LongValuesDark: Story = {
+  ...LongValues,
+  globals: { theme: 'dark' },
+};
 export const NoNorm: Story = {
   args: { norm: null, remaining: null },
   decorators: narrow,

@@ -77,3 +77,13 @@
   flex-direction: column;
   align-items: stretch;
 }
+/* A row with an action («Log weight»): the action wraps under the value before a word would break (OCT-1032). */
+.checkin .list__item--action {
+  flex-wrap: wrap;
+}
+.checkin .list__item--action > .list-row {
+  min-width: min-content;
+}
+.checkin .list__item--action .list-row__label {
+  overflow-wrap: break-word;
+}

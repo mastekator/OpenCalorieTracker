@@ -11,6 +11,11 @@ import { useT } from '../../i18n';
 export const NB = ' ';
 const MINUS = '−';
 
+/** A date range on one line: «16–22 Nov», «Nov 16 – 22», «30 Nov – 6 Dec» never break (OCT-1032). */
+export const nbRange = (range: string) =>
+  // Word joiners hold the dash and the thin spaces Intl puts around it.
+  range.replaceAll(' ', NB).replace(/[–—\u2009]/g, '\u2060$&\u2060');
+
 /** Weight and date formatting shared by the weight card and the weight screen (OCT-189 §5). */
 export function useWeightFormat(units: Units) {
   const { t, locale } = useT();
