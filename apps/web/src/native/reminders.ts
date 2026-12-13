@@ -203,6 +203,8 @@ export function startReminderSync(
                 title: text(meal),
                 body: '',
                 schedule: { at, allowWhileIdle: true },
+                // Inexact on purpose: an exact one opens Android's «Alarms & reminders» screen on every pass.
+                isExactNotification: false,
               })),
             });
         }

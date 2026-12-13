@@ -27,7 +27,12 @@ const scheduled = () =>
   (
     plugin.schedule.mock.calls.at(-1) as unknown as [
       {
-        notifications: { id: number; title: string; schedule: { at: Date } }[];
+        notifications: {
+          id: number;
+          title: string;
+          schedule: { at: Date };
+          isExactNotification: boolean;
+        }[];
       },
     ]
   )[0].notifications;
@@ -62,6 +67,8 @@ it('cancels only our pending ids, drops today’s lunch once it is logged', asyn
     notifications: [{ id: 73_810 }],
   });
   expect(todayLunch()).toHaveLength(1);
+  // An exact alarm would open Android's «Alarms & reminders» screen.
+  expect(scheduled().every((n) => n.isExactNotification === false)).toBe(true);
 
   await db.put('meals', {
     clientId: 'a',
