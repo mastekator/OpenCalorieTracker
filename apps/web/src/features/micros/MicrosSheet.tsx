@@ -18,7 +18,7 @@ import {
   type SupplementTotals,
 } from '@oct/shared';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
@@ -90,12 +90,18 @@ export function MicrosSheet({
   };
   const split = (k: MicroKey) => {
     const tot = totals[k];
-    return tot?.supps
-      ? t('micros.day.from_food_supps', {
-          food: tot.food === undefined ? '—' : amount(k, tot.food),
-          supps: amount(k, tot.supps),
-        })
-      : null;
+    if (!tot?.supps) return null;
+    const text = t('micros.day.from_food_supps', {
+      food: tot.food === undefined ? '—' : amount(k, tot.food),
+      supps: amount(k, tot.supps),
+    });
+    // Each part stays whole; the line breaks only at « · » (OCT-946 R).
+    return text.split(' · ').map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && ' · '}
+        <span className="micros__part">{part}</span>
+      </Fragment>
+    ));
   };
   // A neutral line, no colour or advice (OCT-946 «UL note»); only where supplements add to the key.
   const ulNote = (
