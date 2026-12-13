@@ -99,15 +99,23 @@ function Column({
 
   // Keep the scroll position on the value: on mount, after a key, a tap or a clamped date.
   useLayoutEffect(() => {
-    const el = ref.current;
-    const h = el && rowHeight(el);
-    if (el && h && Math.round(el.scrollTop / h) !== index)
-      el.scrollTo({
-        top: index * h,
-        behavior: smooth.current && !reducedMotion() ? 'smooth' : 'auto',
-      });
-    smooth.current = false;
-    draw();
+    const sync = () => {
+      const el = ref.current;
+      const h = el && rowHeight(el);
+      if (!el || !h) return false;
+      if (Math.round(el.scrollTop / h) !== index)
+        el.scrollTo({
+          top: index * h,
+          behavior: smooth.current && !reducedMotion() ? 'smooth' : 'auto',
+        });
+      smooth.current = false;
+      draw();
+      return true;
+    };
+    if (sync()) return;
+    // Not laid out yet: a Sheet opens its dialog after the children's layout effects.
+    const f = requestAnimationFrame(sync);
+    return () => cancelAnimationFrame(f);
   }, [index, options.length]);
 
   const settle = () => {
@@ -177,7 +185,8 @@ function Column({
               ? undefined
               : () => {
                   smooth.current = true;
-                  if (o.value !== value) onPick(o.value);
+                  // Tapping the middle row confirms the start value too (OCT-984).
+                  onPick(o.value);
                 }
           }
         >
