@@ -176,6 +176,73 @@ const fingerprintSql = (user: string, from: string, to: string) =>
 const ROW_SQL = `SELECT *, ${fingerprintSql('reports.user_id', 'reports.from_date', 'reports.to_date')} AS current_fingerprint FROM reports`;
 type CheckedRow = ReportRow & { current_fingerprint: string };
 
+/** "Diary changed": the stored answer while the fingerprint holds, else the hash once (OCT-774). */
+const isStale = (db: Database, userId: number, row: CheckedRow) => {
+  if (row.fingerprint === row.current_fingerprint) return row.stale === 1;
+  const stale =
+    reportInput(db, userId, row.from_date, row.to_date, serverToday()).hash !==
+    row.input_hash;
+  // A write racing this one only leaves an old fingerprint, checked again next time.
+  db.prepare('UPDATE reports SET fingerprint = ?, stale = ? WHERE id = ?').run(
+    row.current_fingerprint,
+    Number(stale),
+    row.id,
+  );
+  return stale;
+};
+
+const ownReport = (db: Database, id: number, userId: number) => {
+  const row = db
+    .prepare(`${ROW_SQL} WHERE id = ? AND user_id = ?`)
+    .get(id, userId) as CheckedRow | undefined;
+  if (!row) throw new ApiError(404, 'not_found');
+  return row;
+};
+
+/** The user's reports, newest first, without failed ones (GET /reports and MCP). */
+export const listReports = (db: Database, userId: number) =>
+  (
+    db
+      .prepare(
+        `${ROW_SQL} WHERE user_id = ? AND status != 'failed' ORDER BY created_at DESC, id DESC`,
+      )
+      .all(userId) as CheckedRow[]
+  ).map((r): ReportListItem => ({
+    id: r.id,
+    from: r.from_date,
+    to: r.to_date,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    averageKcal:
+      (JSON.parse(r.data) as ReportData).summary.average?.kcal ?? null,
+    status: r.status,
+    stale: isStale(db, userId, r),
+  }));
+
+/** One report of the user; another's or a missing one is 404 `not_found`. */
+export const readReport = (
+  db: Database,
+  userId: number,
+  id: number,
+): ReportResponse => {
+  const r = ownReport(db, id, userId);
+  return {
+    id: r.id,
+    from: r.from_date,
+    to: r.to_date,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    useProfile: r.use_profile === 1,
+    status: r.status,
+    error: r.error,
+    data: withoutFalsePace(JSON.parse(r.data) as ReportData),
+    text: r.text === null ? null : JSON.parse(r.text),
+    provider: r.provider,
+    model: r.model,
+    stale: isStale(db, userId, r),
+  };
+};
+
 /** A failed regeneration keeps the last text it replaced (OCT-769). */
 const FAIL_SET =
   "status = CASE WHEN text IS NULL THEN 'failed' ELSE 'ready' END";
@@ -220,19 +287,6 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     // A safety flag: by the server's profile even when it is not sent to the provider (AC-3.5).
     data.lowIntake = isLowIntake(data.summary.average, rest.profile.sex);
     return { data, hash, fingerprint, ...rest };
-  };
-
-  /** "Diary changed": the stored answer while the fingerprint holds, else the hash once (OCT-774). */
-  const isStale = (userId: number, row: CheckedRow) => {
-    if (row.fingerprint === row.current_fingerprint) return row.stale === 1;
-    const stale =
-      reportInput(db, userId, row.from_date, row.to_date, serverToday())
-        .hash !== row.input_hash;
-    // A write racing this one only leaves an old fingerprint, checked again next time.
-    db.prepare(
-      'UPDATE reports SET fingerprint = ?, stale = ? WHERE id = ?',
-    ).run(row.current_fingerprint, Number(stale), row.id);
-    return stale;
   };
 
   const ensureFree = (userId: number) => {
@@ -313,13 +367,7 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
       });
   };
 
-  const ownRow = (id: number, userId: number) => {
-    const row = db
-      .prepare(`${ROW_SQL} WHERE id = ? AND user_id = ?`)
-      .get(id, userId) as CheckedRow | undefined;
-    if (!row) throw new ApiError(404, 'not_found');
-    return row;
-  };
+  const ownRow = (id: number, userId: number) => ownReport(db, id, userId);
 
   return new Hono<AuthEnv>()
     .post(
@@ -369,45 +417,12 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
         return c.json({ id } satisfies ReportCreated, 202);
       },
     )
-    .get('/reports', requireUser, (c) => {
-      const userId = c.var.user.id;
-      const rows = db
-        .prepare(
-          `${ROW_SQL} WHERE user_id = ? AND status != 'failed' ORDER BY created_at DESC, id DESC`,
-        )
-        .all(userId) as CheckedRow[];
-      const reports = rows.map((r): ReportListItem => ({
-        id: r.id,
-        from: r.from_date,
-        to: r.to_date,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-        averageKcal:
-          (JSON.parse(r.data) as ReportData).summary.average?.kcal ?? null,
-        status: r.status,
-        stale: isStale(userId, r),
-      }));
-      return c.json({ reports });
-    })
-    .get('/reports/:id', requireUser, validate('param', idParam), (c) => {
-      const userId = c.var.user.id;
-      const r = ownRow(c.req.valid('param').id, userId);
-      return c.json({
-        id: r.id,
-        from: r.from_date,
-        to: r.to_date,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-        useProfile: r.use_profile === 1,
-        status: r.status,
-        error: r.error,
-        data: withoutFalsePace(JSON.parse(r.data) as ReportData),
-        text: r.text === null ? null : JSON.parse(r.text),
-        provider: r.provider,
-        model: r.model,
-        stale: isStale(userId, r),
-      } satisfies ReportResponse);
-    })
+    .get('/reports', requireUser, (c) =>
+      c.json({ reports: listReports(db, c.var.user.id) }),
+    )
+    .get('/reports/:id', requireUser, validate('param', idParam), (c) =>
+      c.json(readReport(db, c.var.user.id, c.req.valid('param').id)),
+    )
     .post(
       '/reports/:id/regenerate',
       requireUser,
