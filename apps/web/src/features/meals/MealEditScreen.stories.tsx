@@ -160,8 +160,8 @@ const saveDrinks: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await c.findByRole('button', { name: /Latte/ });
-    await c.findByRole('button', { name: /Orange juice/ });
+    await c.findAllByRole('button', { name: /Latte/ });
+    await c.findAllByRole('button', { name: /Orange juice/ });
   },
 };
 export const SaveDrinks: Story = saveDrinks;

@@ -78,13 +78,18 @@ export const LastWeekOverDark: Story = {
   globals: { theme: 'dark' },
 };
 /** 7.3: tap a bar for the value, tap again to open the day. */
-export const Month: Story = { args: { days: MONTH, mode: 'month' } };
+export const Month: Story = {
+  // A fixed today: the real one would turn the month's days into future ones some day.
+  args: { days: MONTH, mode: 'month', today: '2026-11-30' },
+};
 export const MonthDark: Story = { ...Month, globals: { theme: 'dark' } };
 /** 7.3 after a tap: the tip and the focus-ring frame on its bar; Esc or a tap outside closes it. */
 export const MonthTip: Story = {
   ...Month,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /Nov 10/ }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /Nov 10/ }),
+    );
   },
 };
 export const MonthTipDark: Story = { ...MonthTip, globals: { theme: 'dark' } };

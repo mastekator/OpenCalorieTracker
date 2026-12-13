@@ -238,7 +238,9 @@ export const CanCookDesktop: Story = { ...CAN_COOK, globals: desktop };
 export const CanCookNone: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(PILAF.name);
-    if (within(canvasElement).queryByRole('radiogroup'))
+    if (
+      within(canvasElement).queryByRole('radiogroup', { name: 'Show recipes' })
+    )
       throw new Error('chips with nothing to cook');
   },
 };

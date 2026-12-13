@@ -46,8 +46,8 @@ const widthServer = {
   },
 };
 
-// README screenshots and the demo run through their own configs.
-const NOT_HERE = ['readme/**', 'demo.spec.ts'];
+// README screenshots, the demo and the Storybook stories run through their own configs.
+const NOT_HERE = ['readme/**', 'demo.spec.ts', 'stories.spec.ts'];
 
 export default defineConfig({
   testDir: 'e2e',

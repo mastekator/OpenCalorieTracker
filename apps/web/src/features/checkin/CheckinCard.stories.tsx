@@ -43,13 +43,13 @@ export const FewRussian: Story = { ...Few, globals: ru };
 /** The longest line on the narrowest phone: wraps, no sideways scroll. */
 export const NarrowRussian: Story = {
   args: { state: 'insufficient', from: '2026-12-28', to: '2027-01-03' },
-  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
   globals: ru,
 };
 /** OCT-1032: a range within one month on the narrowest phone stays on one line. */
 export const Narrow320: Story = {
   args: { state: 'suggestion' },
-  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 export const Narrow320Dark: Story = { ...Narrow320, globals: dark };
 export const Narrow320Russian: Story = { ...Narrow320, globals: ru };

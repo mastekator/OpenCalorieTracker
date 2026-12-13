@@ -50,8 +50,10 @@ export const MonthDesktop: Story = { globals: desktop };
 export const AllFrequent: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.click(await c.findByRole('button', { name: /10/ }));
-    await expect(c.queryByRole('button', { name: /10/ })).toBeNull();
+    await userEvent.click(
+      await c.findByRole('button', { name: /Show all · 10/ }),
+    );
+    await expect(c.queryByRole('button', { name: /Show all · 10/ })).toBeNull();
   },
 };
 

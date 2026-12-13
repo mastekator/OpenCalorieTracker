@@ -73,7 +73,8 @@ export const EdgeNarrow: Story = {
   globals: narrow,
 };
 export const EdgeWordNarrow: Story = {
-  args: { rows: EDGE, index: 1 },
+  // The search step: the word typed in, as the play does.
+  args: { rows: EDGE, index: null },
   globals: narrow,
   play: search('Pyrroloquinolinequinonedisodiumsaltblend'),
 };

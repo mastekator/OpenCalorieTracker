@@ -75,6 +75,13 @@ export const LowIntakeDark: Story = { ...LowIntake, globals: dark };
 
 /** 1E: the bottom panel with the reason above the action (offline, limit, fewer than 3 days). */
 export const Bar: StoryObj<typeof ReportBar> = {
+  // In the screen's gutter, which the bar reaches past to the edges.
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div style={{ paddingInline: 'var(--screen-gutter)' }}>{Story()}</div>
+    ),
+  ],
   render: () => (
     <ReportBar reason="You’ve made 10 reports today. Try again tomorrow">
       <Button disabled>Create report</Button>
