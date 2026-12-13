@@ -44,6 +44,11 @@ import {
 } from '../features/settings/IntegrationsScreen';
 import { ExportScreen } from '../features/settings/ExportScreen';
 import { HealthScreen, HealthSync } from '../features/settings/HealthScreen';
+import {
+  REMINDERS_PATH,
+  RemindersScreen,
+  RemindersSync,
+} from '../features/settings/RemindersScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
 import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
@@ -497,6 +502,13 @@ export function AppScreens() {
         </Screen>
       </Route>
       {NATIVE && (
+        <Route path={REMINDERS_PATH}>
+          <Screen title={t('settings.reminders.title')} back={toSettings}>
+            <RemindersScreen />
+          </Screen>
+        </Route>
+      )}
+      {NATIVE && (
         <Route path={HEALTH_PATH}>
           <Screen
             title={t('integr.health.screen_title')}
@@ -854,6 +866,7 @@ function SignedIn() {
                 <AppShell email={user?.email}>
                   <AwardCelebration />
                   {NATIVE && <HealthSync />}
+                  {NATIVE && <RemindersSync />}
                   <AppScreens />
                 </AppShell>
               </Route>
