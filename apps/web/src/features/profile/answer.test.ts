@@ -3,7 +3,13 @@ import type { Profile, Units } from '@oct/shared';
 import { translate, type Key, type Params } from '../../i18n/translate';
 import { en } from '../../i18n/locales/en';
 import ru from '../../i18n/locales/ru';
-import { answerError, answerText, NO_ANSWER, type Answer } from './answer';
+import {
+  answerError,
+  answerText,
+  answerWheel,
+  NO_ANSWER,
+  type Answer,
+} from './answer';
 
 const today = '2026-12-11';
 const draft: Profile = {
@@ -97,5 +103,81 @@ describe('answerError', () => {
       answerError('deadline', a({ date: '2029-01-01' }), ctx('ru', 'metric')),
     );
     expect(ru).toMatch(/^Выберите дату с 25 дек\. 2026 по 11 дек\. 2028\.$/);
+  });
+});
+
+describe('answerWheel (OCT-984)', () => {
+  const ends = (w: ReturnType<typeof answerWheel>, key: string) => {
+    const o = w.columns.find((c) => c.key === key)!.options;
+    return [o[0]!.value, o.at(-1)!.value];
+  };
+
+  it('starts where the design says, only as a position', () => {
+    const v = (field: Parameters<typeof answerWheel>[0], units: Units) =>
+      answerWheel(field, NO_ANSWER, ctx('en', units)).value;
+    expect(v('birthDate', 'metric').date).toBe('1990-01-01');
+    expect(v('deadline', 'metric').date).toBe('2027-03-11');
+    expect(v('age', 'metric').num).toBe(30);
+    expect(v('heightCm', 'metric').num).toBe(170);
+    expect(v('heightCm', 'us')).toMatchObject({ ft: 5, in: 7 });
+    expect(v('weightKg', 'metric').num).toBe(70);
+    expect(v('weightKg', 'us').num).toBe(150);
+    // One below the current 85 kg.
+    expect(v('targetWeightKg', 'metric').num).toBe(84);
+  });
+
+  it('a «lose» target stops below the current weight, like targetWeightError', () => {
+    const w = answerWheel(
+      'targetWeightKg',
+      a({ num: 84.9 }),
+      ctx('en', 'metric'),
+    );
+    expect(ends(w, 'whole')).toEqual([30, 84]);
+    expect(ends(w, 'tenths')).toEqual([0, 9]);
+    // Out of the limits: the wheel stands on the nearest allowed value, no error.
+    const over = answerWheel(
+      'targetWeightKg',
+      a({ num: 90 }),
+      ctx('en', 'metric'),
+    );
+    expect(over.value.num).toBe(84.9);
+    expect(
+      answerError('targetWeightKg', over.value, ctx('en', 'metric')),
+    ).toBeNull();
+    const gain = answerWheel('targetWeightKg', NO_ANSWER, {
+      ...ctx('en', 'metric'),
+      draft: { ...draft, goal: 'gain' },
+    });
+    expect(gain.value.num).toBe(85.1);
+    expect(ends(gain, 'whole')).toEqual([85, 300]);
+  });
+
+  it('moves whole and tenths into the answer', () => {
+    const w = answerWheel('weightKg', a({ num: 85.5 }), ctx('ru', 'metric'));
+    expect(w.pick('whole', 80).num).toBe(80.5);
+    expect(w.pick('tenths', 2).num).toBe(85.2);
+    expect(w.columns[1]!.options[3]!.text).toBe(',3');
+    expect(
+      answerText('weightKg', w.pick('tenths', 2), ctx('ru', 'metric')),
+    ).toBe('85,2 кг');
+  });
+
+  it('keeps dates inside the answerError limits', () => {
+    const birth = answerWheel('birthDate', NO_ANSWER, ctx('en', 'metric'));
+    expect(ends(birth, 'year')).toEqual([1925, 2025]);
+    expect(birth.pick('year', 2025).date).toBe('2025-01-01');
+    expect(
+      answerError('birthDate', birth.pick('year', 1925), ctx('en', 'metric')),
+    ).toBeNull();
+    const deadline = answerWheel('deadline', NO_ANSWER, ctx('en', 'metric'));
+    expect(deadline.pick('year', 2026).date).toBe('2026-12-25');
+  });
+
+  it('US height moves by feet and inches', () => {
+    const w = answerWheel('heightCm', NO_ANSWER, ctx('en', 'us'));
+    expect(w.pick('ft', 6)).toMatchObject({ ft: 6, in: 7 });
+    expect(answerText('heightCm', w.pick('in', 11), ctx('en', 'us'))).toBe(
+      '5′ 11″',
+    );
   });
 });

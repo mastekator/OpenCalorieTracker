@@ -31,6 +31,9 @@ export function installPlatform({
   return safari ? 'safari' : 'other-browser';
 }
 
+/** Android keeps its own date dialog instead of the wheel (OCT-984). */
+export const isAndroid = (ua = navigator.userAgent) => /Android/.test(ua);
+
 export const currentInstallPlatform = () =>
   installPlatform({
     ua: navigator.userAgent,

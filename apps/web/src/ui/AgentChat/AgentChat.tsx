@@ -199,8 +199,12 @@ type DockProps = {
   label: string;
   /** Caption when it says more than the name: «Date of birth · 36 years». */
   caption?: string;
-  /** The field: InlineNumber, InlineDate or HeightFtIn. */
-  children: ReactNode;
+  /** The field: InlineNumber, InlineDate or HeightFtIn; unused with `wheel`. */
+  children?: ReactNode;
+  /** Phone (OCT-984): a WheelPicker under the row instead of the field, Send shows `value`. */
+  wheel?: ReactNode;
+  /** The reply Send carries in wheel mode: «180 cm»; null before the wheel is touched. */
+  value?: string | null;
   /** An empty date: a calendar icon at the end. */
   calendar?: boolean;
   canSend: boolean;
@@ -221,6 +225,8 @@ export function AnswerDock({
   label,
   caption,
   children,
+  wheel,
+  value,
   calendar,
   canSend,
   disabled = false,
@@ -231,6 +237,14 @@ export function AnswerDock({
   ref,
 }: DockProps) {
   const { t } = useT();
+  // The design puts the note above the row when the wheel is under it.
+  const note_ = error ? (
+    <p className="chat-answer__note chat-answer__note--error" role="alert">
+      {error}
+    </p>
+  ) : (
+    note && <p className="chat-answer__note">{note}</p>
+  );
   return (
     <form
       ref={ref}
@@ -243,6 +257,7 @@ export function AnswerDock({
         if (canSend && !disabled) onSend();
       }}
     >
+      {wheel && note_}
       <div className="chat-answer">
         <button
           type="button"
@@ -253,31 +268,42 @@ export function AnswerDock({
         >
           <Keyboard aria-hidden="true" />
         </button>
-        <label
-          className={`chat-answer__field${error ? ' chat-answer__field--error' : ''}${disabled ? ' chat-answer__field--disabled' : ''}`}
-        >
-          <span className="chat-answer__body">
-            <span className="chat-answer__label">{caption ?? label}</span>
-            <span className="chat-answer__value">{children}</span>
-          </span>
-          {calendar && <Calendar aria-hidden="true" />}
-        </label>
-        <button
-          type="submit"
-          className="chat-composer__send"
-          aria-label={t('chat.send')}
-          disabled={disabled || !canSend}
-        >
-          <ArrowUp aria-hidden="true" />
-        </button>
+        {wheel ? (
+          <button
+            type="submit"
+            className="chat-answer__submit"
+            aria-label={
+              value ? t('chat.dock.send_value', { value }) : undefined
+            }
+            disabled={disabled || !canSend}
+          >
+            <span>{value ?? t('chat.dock.spin')}</span>
+            <ArrowUp aria-hidden="true" />
+          </button>
+        ) : (
+          <>
+            <label
+              className={`chat-answer__field${error ? ' chat-answer__field--error' : ''}${disabled ? ' chat-answer__field--disabled' : ''}`}
+            >
+              <span className="chat-answer__body">
+                <span className="chat-answer__label">{caption ?? label}</span>
+                <span className="chat-answer__value">{children}</span>
+              </span>
+              {calendar && <Calendar aria-hidden="true" />}
+            </label>
+            <button
+              type="submit"
+              className="chat-composer__send"
+              aria-label={t('chat.send')}
+              disabled={disabled || !canSend}
+            >
+              <ArrowUp aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
-      {error ? (
-        <p className="chat-answer__note chat-answer__note--error" role="alert">
-          {error}
-        </p>
-      ) : (
-        note && <p className="chat-answer__note">{note}</p>
-      )}
+      {!wheel && note_}
+      {wheel}
     </form>
   );
 }

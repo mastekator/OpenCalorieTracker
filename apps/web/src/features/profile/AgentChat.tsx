@@ -1,3 +1,5 @@
+import { isAndroid } from '../../app/install';
+import { WheelPicker } from '../../ui/WheelPicker/WheelPicker';
 import {
   Fragment,
   useCallback,
@@ -61,6 +63,7 @@ import { AI_SETTINGS_PATH } from '../settings/AiScreen';
 import {
   answerError,
   answerText,
+  answerWheel,
   NO_ANSWER,
   type Answer,
   type DockField,
@@ -155,6 +158,10 @@ export function AgentChat({
   const [textFor, setTextFor] = useState<{ at: number; on: boolean }>();
   const [tried, setTried] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
+  // Phone: a wheel instead of the field (OCT-984); read once, no subscription.
+  const [coarse] = useState(
+    () => window.matchMedia?.('(pointer: coarse)').matches ?? false,
+  );
   const focusNext = useRef(false);
   const online = useOnline();
   const toast = useToast();
@@ -589,8 +596,19 @@ export function AgentChat({
   // A new question opens the field, unless unsent text is waiting.
   const textMode =
     textFor?.at === askAt ? textFor.on : text.trim() !== '' || !dock;
-  const answer = (dock && answers[dock]) ?? NO_ANSWER;
   const ctx = { t, locale, units };
+  const isDate = dock === 'birthDate' || dock === 'deadline';
+  // Android keeps its own date dialog; the wheel's start is not an answer until touched.
+  const wheel =
+    dock && coarse && !(isDate && isAndroid())
+      ? answerWheel(dock, answers[dock] ?? NO_ANSWER, {
+          ...ctx,
+          today,
+          draft,
+        })
+      : null;
+  const answer =
+    (dock && answers[dock] && (wheel?.value ?? answers[dock])) ?? NO_ANSWER;
   const reply = dock && answerText(dock, answer, ctx);
   const error = dock && answerError(dock, answer, { ...ctx, today, draft });
   const shownError = tried ? error : null;
@@ -618,7 +636,9 @@ export function AgentChat({
     if (!root) return;
     if (!focusNext.current && !root.contains(document.activeElement)) return;
     focusNext.current = false;
-    root.querySelector<HTMLElement>('textarea, input')?.focus();
+    root
+      .querySelector<HTMLElement>('textarea, input, [role="spinbutton"]')
+      ?.focus();
   }, [askAt, dock, textMode]);
 
   const dockLabel =
@@ -677,7 +697,6 @@ export function AgentChat({
         readOnly={dockOff}
       />
     );
-  const isDate = dock === 'birthDate' || dock === 'deadline';
 
   // No footer under «How it’s calculated» or the summary (9.4).
   let footer: ReactNode;
@@ -733,6 +752,16 @@ export function AgentChat({
             }
             calendar={isDate && !answer.date}
             canSend={!!reply}
+            wheel={
+              wheel && (
+                <WheelPicker
+                  columns={wheel.columns}
+                  onChange={(key, n) => setAnswer(wheel.pick(key, n))}
+                  disabled={dockOff}
+                />
+              )
+            }
+            value={wheel && reply}
             disabled={dockOff}
             error={shownError}
             note={online ? undefined : t('chat.offline_disabled')}
@@ -742,7 +771,7 @@ export function AgentChat({
               setTextFor({ at: askAt, on: true });
             }}
           >
-            {dockField}
+            {!wheel && dockField}
           </AnswerDock>
         ) : (
           <Composer

@@ -177,7 +177,8 @@ function Column({
               ? undefined
               : () => {
                   smooth.current = true;
-                  if (o.value !== value) onPick(o.value);
+                  // Tapping the middle row confirms the start value too (OCT-984).
+                  onPick(o.value);
                 }
           }
         >

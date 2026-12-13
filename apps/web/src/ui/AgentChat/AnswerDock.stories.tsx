@@ -5,6 +5,15 @@ import { useT } from '../../i18n';
 import type { Key } from '../../i18n/translate';
 import { HeightFtIn, InlineDate, InlineNumber } from '../FormList/FormList';
 import { Sheet } from '../Sheet/Sheet';
+import { WheelPicker } from '../WheelPicker/WheelPicker';
+import {
+  answerText,
+  answerWheel,
+  NO_ANSWER,
+  type Answer,
+  type DockField,
+} from '../../features/profile/answer';
+import type { Profile } from '@oct/shared';
 import {
   AgentMessage,
   AnswerDock,
@@ -21,6 +30,8 @@ type Props = {
   units?: 'metric' | 'us';
   /** 80-character question and a 40-character word in the error. */
   long?: boolean;
+  /** Phone (pointer: coarse): the wheel under the row instead of the field. */
+  wheel?: boolean;
 };
 
 const TODAY = '2026-12-11';
@@ -57,13 +68,52 @@ const ERROR = {
   weight: 500,
   target: 90,
 };
+const DOCK: Record<Field, DockField> = {
+  birthDate: 'birthDate',
+  age: 'age',
+  height: 'heightCm',
+  weight: 'weightKg',
+  target: 'targetWeightKg',
+  deadline: 'deadline',
+};
+// Current 85.5 kg and «lose»: the target wheel stops at 85.4.
+const DRAFT: Profile = {
+  sex: 'male',
+  birthDate: '1990-03-12',
+  heightCm: 180,
+  weightKg: 85.5,
+  activity: 'moderate',
+  goal: 'lose',
+  targetWeightKg: null,
+  deadline: null,
+};
 const LONG_QUESTION =
   'Thanks! To make the goal more accurate, what weight would you like to reach then?';
 const LONG_WORD = 'Supercalifragilisticexpialidociouslyyyy!';
 
 /** The answer dock under the last question, in the chat sheet (OCT-984). */
-function Dock({ field, state = 'empty', units = 'metric', long }: Props) {
-  const { t } = useT();
+function Dock({
+  field,
+  state = 'empty',
+  units = 'metric',
+  long,
+  wheel,
+}: Props) {
+  const { t, locale } = useT();
+  const ctx = { t, locale, units, today: TODAY, draft: DRAFT };
+  const [touched, setTouched] = useState<Answer | null>(() => {
+    if (state === 'empty' || state === 'text') return null;
+    if (field === 'birthDate' || field === 'deadline')
+      return { ...NO_ANSWER, date: FILLED[field] };
+    if (field === 'height' && units === 'us')
+      return { ...NO_ANSWER, ft: 5, in: 11 };
+    return { ...NO_ANSWER, num: FILLED[field] };
+  });
+  const spin = wheel
+    ? answerWheel(DOCK[field], touched ?? NO_ANSWER, ctx)
+    : null;
+  const spun =
+    spin && touched ? answerText(DOCK[field], spin.value, ctx) : null;
   const date = field === 'birthDate' || field === 'deadline';
   const start = state === 'empty' ? null : state === 'error' ? ERROR : FILLED;
   const [num, setNum] = useState<number | null>(
@@ -178,14 +228,24 @@ function Dock({ field, state = 'empty', units = 'metric', long }: Props) {
                 : undefined
             }
             calendar={date && !day}
-            canSend={filled}
+            canSend={spin ? !!spun : filled}
             disabled={off}
-            error={error}
+            error={spin ? null : error}
+            wheel={
+              spin && (
+                <WheelPicker
+                  columns={spin.columns}
+                  onChange={(k, n) => setTouched(spin.pick(k, n))}
+                  disabled={off}
+                />
+              )
+            }
+            value={spun}
             note={state === 'offline' ? t('chat.offline_disabled') : undefined}
             onSend={noop}
             onText={noop}
           >
-            {value}
+            {!spin && value}
           </AnswerDock>
         )
       }
@@ -289,4 +349,48 @@ export const LongTextsRussianDark: Story = {
 export const Desktop: Story = {
   args: { field: 'birthDate', state: 'filled' },
   globals: { viewport: { value: 'desktop' } },
+};
+
+// Phone (OCT-984): the wheel, Send off until it moves; five questions, both themes, 320 px.
+const phone = { wheel: true } as const;
+const w320 = { viewport: { value: 'phone320' } } as const;
+export const PhoneBirthDate: Story = { args: { ...phone, field: 'birthDate' } };
+export const PhoneBirthDateRussianDark: Story = {
+  args: { ...phone, field: 'birthDate', state: 'filled' },
+  globals: { ...dark, ...ru },
+};
+export const PhoneHeight: Story = { args: { ...phone, field: 'height' } };
+export const PhoneHeightUsDark: Story = {
+  args: { ...phone, field: 'height', units: 'us', state: 'filled' },
+  globals: dark,
+};
+export const PhoneWeight: Story = {
+  args: { ...phone, field: 'weight', state: 'filled' },
+};
+export const PhoneWeightRussianDark: Story = {
+  args: { ...phone, field: 'weight' },
+  globals: { ...dark, ...ru },
+};
+export const PhoneTarget: Story = { args: { ...phone, field: 'target' } };
+export const PhoneTargetDark: Story = {
+  args: { ...phone, field: 'target', state: 'filled' },
+  globals: dark,
+};
+export const PhoneDeadline: Story = { args: { ...phone, field: 'deadline' } };
+export const PhoneDeadlineDark: Story = {
+  args: { ...phone, field: 'deadline' },
+  globals: dark,
+};
+export const PhoneAge: Story = { args: { ...phone, field: 'age' } };
+export const PhoneOfflineDark: Story = {
+  args: { ...phone, field: 'height', state: 'offline' },
+  globals: dark,
+};
+export const Phone320LongRussian: Story = {
+  args: { ...phone, field: 'birthDate', state: 'filled', long: true },
+  globals: { ...w320, ...ru },
+};
+export const Phone320UsDark: Story = {
+  args: { ...phone, field: 'height', units: 'us', state: 'filled', long: true },
+  globals: { ...w320, ...dark },
 };

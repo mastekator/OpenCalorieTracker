@@ -498,3 +498,48 @@
 .chat-dock {
   display: contents;
 }
+
+/* Phone (OCT-984): Send carries the value, the wheel sits under the row. */
+.chat-answer__submit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 var(--text-body-size) / 1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.chat-answer__submit:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.chat-answer__submit span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-answer__submit .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.chat-answer__submit:disabled .lucide {
+  display: none;
+}
+
+.chat-answer__submit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
