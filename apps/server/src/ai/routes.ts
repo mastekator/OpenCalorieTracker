@@ -311,10 +311,15 @@ export function aiRoutes({
                     : serving
                       ? { doseAmount: serving.amount, doseUnit: serving.unit }
                       : { doseAmount: null, doseUnit: null }),
+                  ...(read?.composition.length && {
+                    composition: read.composition,
+                  }),
                 },
                 source: found.product ? 'base' : read ? 'label' : 'none',
                 barcode: { code: found.code, status: found.status },
                 label: label?.result ?? null,
+                ...(read?.dropped.length && { dropped: read.dropped }),
+                ...(read?.truncated && { truncated: true as const }),
               };
             },
           ),
