@@ -168,7 +168,8 @@
 }
 
 .micros__part {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 /* The UL note: body-text colour, a grey «i», footnote size; no warning colour (OCT-946). */
