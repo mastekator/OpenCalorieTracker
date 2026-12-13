@@ -119,7 +119,7 @@ export function readDays(
 }
 
 /** A meal without photos and the app's internal fields. */
-const publicMeal = (m: Meal) => ({
+export const publicMeal = (m: Meal) => ({
   clientId: m.clientId,
   eatenAt: m.eatenAt,
   localDate: m.localDate,

@@ -31,7 +31,7 @@ export interface MealRow {
 }
 
 /** Meals matching `where` (over `meals m`) in `order`: one query for meals, one for their dishes. */
-function selectMeals(
+export function selectMeals(
   db: Database,
   where: string,
   order: string,

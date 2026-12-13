@@ -1,8 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MealInput, RecipeInput } from '@oct/shared';
+import {
+  dayFacts,
+  dayMicros,
+  mlToFlOz,
+  streakState,
+  waterOfDay,
+  type MealInput,
+  type RecipeInput,
+} from '@oct/shared';
 import { z } from 'zod';
 import { readSettings } from '../account/routes.js';
+import { readDrinkEntries } from '../drinks/routes.js';
+import { readMeals } from '../meals/read.js';
+import { serverToday } from '../profile/routes.js';
 import { aiSetup } from '../test/ai.js';
 import { visibleTools, type Tool } from './read.js';
 import { MAX_BATCH, MCP_INSTRUCTIONS } from './server.js';
@@ -556,5 +567,159 @@ describe('MCP read tools (ADR-0062 §2)', () => {
       .structuredContent;
     expect(none.foods).toEqual([]);
     expect(none.hint).toEqual(expect.any(String));
+  });
+});
+
+describe('MCP module data (ADR-0062 §2–§3)', () => {
+  it('adds module blocks by the switches, computed by the shared functions', async () => {
+    const t = await setup();
+    const day = serverToday();
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    t.db
+      .prepare(
+        `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal, diet_type, updated_at)
+         VALUES (?, 'female', '1990-01-01', 165, 60, 'light', 'maintain', 'vegetarian', 0)`,
+      )
+      .run(userId);
+    const calcium = JSON.stringify([
+      { key: 'calciumMg', amount: 500, unit: 'mg' },
+    ]);
+    const suppId = t.db
+      .prepare(
+        `INSERT INTO supplements (user_id, name, dose_amount, dose_unit, times_per_day, position, active_from, rev, created_at, updated_at, composition)
+         VALUES (?, 'Calcium', 1, 'tablet', 2, 0, '2026-01-01', 1, 0, 0, ?)`,
+      )
+      .run(userId, calcium).lastInsertRowid;
+    t.db
+      .prepare(
+        `INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, dose_amount, dose_unit, rev, composition)
+         VALUES (?, ?, 'd1', ?, 0, 1, 'tablet', 1, ?)`,
+      )
+      .run(userId, suppId, day, calcium);
+    const meal: MealInput = {
+      clientId: randomUUID(),
+      // Now in the server zone: `day` is the server's today.
+      eatenAt: new Date().toISOString(),
+      tzOffsetMin: -new Date().getTimezoneOffset(),
+      localDate: day,
+      mealType: 'lunch',
+      items: [
+        {
+          name: 'Oats',
+          grams: 100,
+          kcal: 380,
+          proteinG: 13,
+          fatG: 7,
+          carbsG: 60,
+          source: 'manual',
+          micros: { fiberG: 10.04, calciumMg: 50 },
+        },
+        {
+          name: 'Jam',
+          grams: 20,
+          kcal: 50,
+          proteinG: 0,
+          fatG: 0,
+          carbsG: 12,
+          source: 'manual',
+        },
+      ],
+    };
+    expect((await t.call('POST', '/api/meals', meal)).status).toBe(201);
+    expect(
+      (
+        await t.call('POST', '/api/drink-entries', {
+          clientId: randomUUID(),
+          date: day,
+          takenAt: new Date().toISOString(),
+          ml: 250,
+          drinkKey: 'milk',
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await t.call('PUT', '/api/energy', {
+          days: [{ date: day, activeKcal: 320 }],
+        })
+      ).status,
+    ).toBe(204);
+    const tool = async (name: string, args: unknown = {}) =>
+      (await t.rpc('tools/call', { name, arguments: args })).result
+        .structuredContent;
+    const settings = (on: boolean) =>
+      t.call('PATCH', '/api/account/settings', {
+        units: 'us',
+        waterEnabled: on,
+        supplementsEnabled: on,
+        microsEnabled: on,
+        streaksEnabled: on,
+        mcpDiet: on,
+      });
+
+    expect((await settings(true)).status).toBe(200);
+    const on = await tool('get_day', { date: day });
+    const drinks = readDrinkEntries(t.db, userId, day, day);
+    const meals = readMeals(t.db, userId, day, day);
+    // AC-1.2: the same shared functions on the same data.
+    const food = dayMicros([...meals.flatMap((m) => m.items), ...drinks]);
+    const days = dayFacts(meals);
+    const streak = streakState(days, { today: day, firstDay: day });
+    expect(on.water).toMatchObject({
+      unit: 'fl oz', // AC-1.7
+      drunk: mlToFlOz(waterOfDay(drinks)),
+      drinks: [{ volume: mlToFlOz(250), name: 'milk' }],
+    });
+    expect(on.supplements).toEqual([
+      { id: Number(suppId), name: 'Calcium', taken: 1, timesPerDay: 2 },
+    ]);
+    expect(on.micros.fiberG).toEqual({ total: 10, reference: 25 });
+    // Food plus the supplement mark (ADR-0060).
+    expect(on.micros.calciumMg.total).toBe(550);
+    expect(on.micros.vitDMcg.total).toBeNull(); // AC-1.3
+    expect(on.micros.coverage).toBe(Math.round(food.minCoverage! * 10) / 10);
+    expect(on.streak).toMatchObject({
+      current: streak.current,
+      best: streak.best,
+    });
+    expect(on.activeKcal).toBe(320);
+
+    const listed = await tool('list_meals', { from: day, to: day });
+    expect(listed.meals[0].rev).toEqual(expect.any(Number));
+    expect(
+      listed.meals[0].dishes.map((d: { micros: unknown }) => d.micros),
+    ).toEqual([{ fiberG: 10, calciumMg: 50 }, null]);
+    expect((await tool('get_profile')).diet).toMatchObject({
+      type: 'vegetarian',
+    });
+    expect((await tool('get_supplements')).supplements).toEqual([
+      expect.objectContaining({
+        name: 'Calcium',
+        timesPerDay: 2,
+        composition: [{ key: 'calciumMg', amount: 500, unit: 'mg' }],
+        stoppedOn: null,
+      }),
+    ]);
+
+    // AC-1.4, AC-1.8: switched off — no blocks, drink kcal stay, the remainder holds.
+    expect((await settings(false)).status).toBe(200);
+    const off = await tool('get_day', { date: day });
+    expect(off).toEqual({
+      date: day,
+      eaten: on.eaten,
+      norm: on.norm,
+      remaining: on.remaining,
+    });
+    expect(off.eaten.kcal).toBe(430 + drinks[0]!.kcal);
+    const plain = await tool('list_meals', { from: day, to: day });
+    expect(plain.meals[0].dishes[0]).not.toHaveProperty('micros');
+    expect(await tool('get_profile')).not.toHaveProperty('diet');
+    const names = (await t.rpc('tools/list')).result.tools.map(
+      (x: { name: string }) => x.name,
+    );
+    expect(names).not.toContain('get_supplements');
   });
 });
