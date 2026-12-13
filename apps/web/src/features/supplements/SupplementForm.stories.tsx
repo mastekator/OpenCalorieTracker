@@ -254,9 +254,17 @@ function LargeText({ children }: { children: ReactNode }) {
 }
 
 /** OCT-1046: 320 px, 150 % text, «As needed» picked — it wraps, the page does not scroll sideways. */
+/** Edge data: an 80-character name and a 40-character word without spaces. */
+const longOmega: Supplement = {
+  ...omega,
+  timesPerDay: null,
+  name: 'Omega-3 fish oil triple strength with vitamin E and lemon flavor, softgel 1000mg',
+  note: 'Takewithbreakfastorlunchbutneverondinner',
+};
+
 export const LargeTextNarrow: Story = {
-  args: { supplement: { ...omega, timesPerDay: null } },
-  beforeEach: seed([omega]),
+  args: { supplement: longOmega },
+  beforeEach: seed([longOmega]),
   globals: narrow,
   decorators: [(Story) => <LargeText>{Story()}</LargeText>],
   play: async () => {
