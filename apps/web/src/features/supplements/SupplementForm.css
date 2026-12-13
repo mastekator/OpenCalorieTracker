@@ -22,9 +22,17 @@
   padding-inline-end: 0;
 }
 
-/* «As needed» is a long word in Russian: it takes its width, the numbers share the rest. */
+/* The numbers keep their own width; «As needed» (long in Russian) takes the rest
+   and wraps to a second line on narrow screens with large text. */
+.supp-form__times .segment__option {
+  min-width: min-content;
+}
+
 .supp-form__times .segment__option:last-child {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .supp-form__times {

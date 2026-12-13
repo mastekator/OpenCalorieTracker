@@ -1,5 +1,6 @@
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import type { MeResponse, Supplement } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
@@ -238,4 +239,58 @@ export const LongBarcodeNarrow: Story = {
 export const LongBarcodeNarrowDark: Story = {
   ...LongBarcodeNarrow,
   globals: { ...narrow, ...dark },
+};
+
+/** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** OCT-1046: 320 px, 150 % text, «As needed» picked — it wraps, the page does not scroll sideways. */
+/** Edge data: an 80-character name and a 40-character word without spaces. */
+const longOmega: Supplement = {
+  ...omega,
+  timesPerDay: null,
+  name: 'Omega-3 fish oil triple strength with vitamin E and lemon flavor, softgel 1000mg',
+  note: 'Takewithbreakfastorlunchbutneverondinner',
+};
+
+export const LargeTextNarrow: Story = {
+  args: { supplement: longOmega },
+  beforeEach: seed([longOmega]),
+  globals: narrow,
+  decorators: [(Story) => <LargeText>{Story()}</LargeText>],
+  play: async () => {
+    const option = await body().findByRole('radio', {
+      name: /As needed|По необходимости/,
+    });
+    await waitFor(() => {
+      expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
+      // The sheet clips its overflow, so the page alone would not show it.
+      const group = option.closest<HTMLElement>('[role="radiogroup"]')!;
+      expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
+      expect(group.getBoundingClientRect().right).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+    });
+  },
+};
+export const LargeTextNarrowDark: Story = {
+  ...LargeTextNarrow,
+  globals: { ...narrow, ...dark },
+};
+export const LargeTextNarrowRu: Story = {
+  ...LargeTextNarrow,
+  globals: { ...narrow, ...ru },
+};
+export const LargeTextNarrowRuDark: Story = {
+  ...LargeTextNarrow,
+  globals: { ...narrow, ...ru, ...dark },
 };
