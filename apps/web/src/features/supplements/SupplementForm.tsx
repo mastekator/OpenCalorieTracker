@@ -5,6 +5,7 @@ import {
   SUPPLEMENT_DOSE_MAX,
   SUPPLEMENT_UNITS,
   SUPPLEMENTS_LIMIT,
+  type CompositionRow,
   type Supplement,
   type SupplementInput,
   type SupplementLabel,
@@ -27,7 +28,11 @@ import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { useToast } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/useToday';
+import { CompositionList, useRowName } from './CompositionList';
+import { CompositionSheet } from './CompositionSheet';
+import { useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
 import { SupplementPhotoFlow } from './SupplementPhotoFlow';
 import './SupplementForm.css';
@@ -126,6 +131,12 @@ export function SupplementForm({
   // Why the last label photo from this form failed (4.8).
   const [photoError, setPhotoError] = useState<ClientErrorCode>();
   const refs = useRef<Record<string, HTMLElement | null>>({});
+  const [rows, setRows] = useState<CompositionRow[]>(s?.composition ?? []);
+  // The composition sheet: a row's index, null — a new row, undefined — closed.
+  const [row, setRow] = useState<number | null>();
+  const toast = useToast();
+  const rowName = useRowName();
+  const doseText = useDoseText();
 
   const dose = amount.trim() ? parseDecimal(amount.trim()) : null;
   const errors: Partial<Record<'name' | 'amount' | 'unit' | 'code', string>> =
@@ -173,6 +184,7 @@ export function SupplementForm({
       timesPerDay: times === 'need' ? null : Number(times),
       note: note.trim() || null,
       barcode: code.trim() || null,
+      composition: rows.length ? rows : null,
     };
     const date = localToday();
     if (s) return void run(() => saveSupplement(db, { ...input, date }, s.id));
@@ -218,7 +230,7 @@ export function SupplementForm({
   return (
     <>
       <Sheet
-        open={!deleting && !reading}
+        open={!deleting && !reading && row === undefined}
         onClose={onClose}
         title={s ? s.name : t('supp.new')}
         footer={
@@ -327,6 +339,31 @@ export function SupplementForm({
               </Button>
             )}
           </div>
+          <CompositionList
+            rows={rows}
+            dose={
+              dose !== null && unit
+                ? doseText({ doseAmount: dose, doseUnit: unit })
+                : null
+            }
+            editing={!!s}
+            onAdd={() => setRow(null)}
+            onEdit={setRow}
+            onRemove={(i) => {
+              const removed = rows[i]!;
+              setRows(rows.toSpliced(i, 1));
+              toast({
+                text: t('supplements.composition.removed', {
+                  name: rowName(removed),
+                }),
+                action: {
+                  label: t('common.undo'),
+                  onClick: () => setRows((r) => r.toSpliced(i, 0, removed)),
+                },
+                ms: 5000,
+              });
+            }}
+          />
           <div className="supp-form__times">
             <span className="supp-form__label" aria-hidden="true">
               {t('supp.times')}
@@ -414,6 +451,17 @@ export function SupplementForm({
           if (f) setReading(f);
         }}
       />
+      {row !== undefined && (
+        <CompositionSheet
+          rows={rows}
+          index={row}
+          onDone={(r, i) => {
+            setRows(rows.toSpliced(i ?? rows.length, i === null ? 0 : 1, r));
+            setRow(undefined);
+          }}
+          onClose={() => setRow(undefined)}
+        />
+      )}
       {reading && (
         <SupplementPhotoFlow
           file={reading}
