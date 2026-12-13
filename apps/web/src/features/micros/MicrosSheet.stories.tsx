@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, userEvent, within } from 'storybook/test';
-import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
+import {
+  FULL_DAY,
+  LOW_DAY,
+  PARTIAL_DAY,
+  SUPPS_DAY,
+  SUPPS_EDGE,
+} from './fixtures';
 import { MicrosSheet } from './MicrosSheet';
 
 const meta = {
@@ -15,6 +21,7 @@ const meta = {
     profile: { sex: 'female', birthDate: '1994-05-01' },
     onProfile: fn(),
     onMeal: fn(),
+    onSupplement: fn(),
   },
 } satisfies Meta<typeof MicrosSheet>;
 export default meta;
@@ -63,4 +70,55 @@ export const TopSourcesPartial: Story = {
 export const TopSourcesPartialDark: Story = {
   ...TopSourcesPartial,
   globals: { ...TopSourcesPartial.globals, ...dark },
+};
+
+/** OCT-946 K: food plus supplements, the split, the UL note, «More from supplements». */
+export const WithSupplements: Story = { args: { supplements: SUPPS_DAY } };
+export const WithSupplementsDark: Story = { ...WithSupplements, globals: dark };
+export const WithSupplementsDesktop: Story = {
+  ...WithSupplements,
+  globals: desktop,
+};
+
+/** OCT-946 L: little food data, supplements alone reach the reference for C and D. */
+export const LowWithSupplements: Story = {
+  args: { meals: LOW_DAY, supplements: SUPPS_DAY },
+};
+export const LowWithSupplementsDark: Story = {
+  ...LowWithSupplements,
+  globals: dark,
+};
+
+/** OCT-946 M/N: a supplement among the top sources; the UL note with its basis. */
+export const TopSourcesSupplement: Story = {
+  args: { supplements: SUPPS_DAY },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(Vitamin D|Витамин D)/ }),
+    );
+  },
+};
+export const TopSourcesSupplementDark: Story = {
+  ...TopSourcesSupplement,
+  globals: dark,
+};
+
+/** OCT-946 R: an 80-character name, a 40-character word and 5 digits at 320 px. */
+export const EdgeSupplements: Story = {
+  args: { supplements: SUPPS_EDGE },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const EdgeSupplementsDark: Story = {
+  ...EdgeSupplements,
+  globals: { ...EdgeSupplements.globals, ...dark },
+};
+export const EdgeTopSources: Story = {
+  ...EdgeSupplements,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(Vitamin C|Витамин C)/ }),
+    );
+  },
 };

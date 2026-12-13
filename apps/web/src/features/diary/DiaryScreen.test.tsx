@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -519,4 +520,44 @@ describe('DiaryScreen micronutrients (OCT-818)', () => {
       await screen.findByRole('dialog', { name: /^Micronutrients on / }),
     ).toBeTruthy();
   });
+
+  it.each([true, false])(
+    'a past day counts a mark with a composition only with supplements on too (%s)',
+    async (supplementsEnabled) => {
+      const db = await openUserDb(USER.id);
+      await db.put(
+        'kv',
+        {
+          units: 'metric',
+          locale: 'en',
+          microsEnabled: true,
+          supplementsEnabled,
+        } as AccountSettings,
+        'settings',
+      );
+      await db.put('supplements', supplement(1, { name: 'Vitamin D3' }));
+      await db.put('supplementDoses', {
+        ...DOSE,
+        supplementId: 1,
+        composition: [{ key: 'vitDMcg', amount: 25, unit: 'mcg' }],
+      });
+      db.close();
+      setup(`/diary/${yesterday}`, [fiber(5)]);
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: /^Fiber and micronutrients/,
+        }),
+      );
+      const sheet = await screen.findByRole('dialog', {
+        name: /^Micronutrients on /,
+      });
+      const d = within(sheet).queryByRole('button', { name: /^Vitamin D/ });
+      if (supplementsEnabled)
+        expect(d?.textContent).toContain('from food — · from supplements 25');
+      else expect(d).toBeNull();
+      expect(
+        sheet.textContent?.includes('Vitamins and supplements not included.'),
+      ).toBe(!supplementsEnabled);
+    },
+  );
 });

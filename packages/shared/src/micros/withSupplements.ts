@@ -127,7 +127,10 @@ export function moreFromSupplements(supps: SupplementTotals) {
 }
 
 // EFSA sets these ULs for supplements only, food does not count (ADR-0060 §2).
-const SUPPS_ONLY_UL: readonly SubstanceKey[] = ['folateMcg', 'magnesiumMg'];
+export const SUPPS_ONLY_UL: readonly SubstanceKey[] = [
+  'folateMcg',
+  'magnesiumMg',
+];
 
 /** The UL when the day is strictly above it, else null; a neutral mark, not advice (ADR-0060 §5). */
 export function aboveUpperLevel(

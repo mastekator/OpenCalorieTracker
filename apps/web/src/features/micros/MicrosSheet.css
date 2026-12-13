@@ -142,3 +142,31 @@
   align-items: flex-end;
   white-space: nowrap;
 }
+
+/* «from food · from supplements» and the supplements behind a row: wraps as a whole line (OCT-946 R). */
+.micros__split {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* The UL note: body-text colour, a grey «i», footnote size; no warning colour (OCT-946). */
+.micros__ul {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text);
+}
+
+.micros__ul > svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: calc(var(--text-footnote-size) * var(--text-footnote-lh));
+  color: var(--color-text-secondary);
+}
+
+.micros__detail-ul {
+  margin-bottom: var(--space-4);
+}
