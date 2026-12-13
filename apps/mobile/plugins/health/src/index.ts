@@ -15,9 +15,10 @@ export type HealthMeal = {
   carbsG: number;
 };
 
-/** «Health» on the phone (ADR-0048 §6): Apple Health here, Health Connect in OCT-737. */
+/** «Health» on the phone (ADR-0048 §6): Apple Health on iOS, Health Connect on Android. */
 export interface HealthPlugin {
-  isAvailable(): Promise<{ available: boolean }>;
+  /** `installRequired`: Android 9–13, Health Connect is to be installed or updated from Google Play. */
+  isAvailable(): Promise<{ available: boolean; installRequired?: boolean }>;
   /** Shows the system screen for types not asked yet. `meals`: writing is allowed (reads are never told). */
   requestAuthorization(options: {
     types: HealthType[];

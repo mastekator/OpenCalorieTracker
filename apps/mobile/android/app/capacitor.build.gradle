@@ -14,6 +14,7 @@ dependencies {
     implementation project(':capacitor-local-notifications')
     implementation project(':capacitor-preferences')
     implementation project(':oct-auth-session')
+    implementation project(':oct-health')
 
 }
 

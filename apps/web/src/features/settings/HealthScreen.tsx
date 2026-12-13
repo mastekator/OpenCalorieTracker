@@ -5,6 +5,8 @@ import { useDb } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import {
   healthAvailable,
+  healthAndroid,
+  healthKey,
   healthPlugin,
   startHealthSync,
   useHealthMeals,
@@ -30,6 +32,10 @@ export function HealthSync() {
 type ViewProps = {
   /** null while asking the phone. */
   available: boolean | null;
+  /** Android 9–13: Health Connect is to be installed or updated from Google Play. */
+  installRequired?: boolean;
+  /** Health Connect's words; the platform's by default. */
+  android?: boolean;
   on: boolean;
   denied: boolean;
   intro: boolean;
@@ -39,9 +45,11 @@ type ViewProps = {
   onOpenSettings: () => void;
 };
 
-/** «Apple Health» (OCT-164 §3–4): our sheet first, the system screen only after «Continue». */
+/** «Apple Health» or Health Connect (OCT-164 §3–4): our sheet first, the system screen only after «Continue». */
 export function HealthView({
   available,
+  installRequired,
+  android = healthAndroid(),
   on,
   denied,
   intro,
@@ -51,27 +59,29 @@ export function HealthView({
   onOpenSettings,
 }: ViewProps) {
   const { t } = useT();
+  const h = (key: Parameters<typeof healthKey>[0]) =>
+    t(healthKey(key, android));
   if (available === null) return null;
   return (
     <div className="settings">
       {denied && (
         <Banner
           tone="warning"
-          title={t('integr.health.denied_title')}
+          title={h('denied_title')}
           actions={
             <Button variant="tonal" small onClick={onOpenSettings}>
-              {t('integr.health.open_settings')}
+              {h('open_settings')}
             </Button>
           }
         >
-          {t('integr.health.denied_body')}
+          {h('denied_body')}
         </Banner>
       )}
       <List
-        title={t('integr.health.write')}
-        footer={
-          available ? t('integr.health.note') : t('integr.health.unavailable')
-        }
+        title={h('write')}
+        footer={h(
+          available ? 'note' : installRequired ? 'install' : 'unavailable',
+        )}
       >
         <ListRow
           description={t('integr.health.meals_desc')}
@@ -87,10 +97,15 @@ export function HealthView({
           {t('integr.health.meals')}
         </ListRow>
       </List>
+      {installRequired && (
+        <Button variant="tonal" onClick={onOpenSettings}>
+          {h('install_button')}
+        </Button>
+      )}
       <Sheet
         open={intro}
         onClose={onNotNow}
-        title={t('integr.health.intro_title')}
+        title={h('intro_title')}
         footer={
           <>
             <Button onClick={onContinue}>{t('integr.health.continue')}</Button>
@@ -109,7 +124,7 @@ export function HealthView({
             {t('integr.health.intro_meals')}
           </ListRow>
         </List>
-        <p className="settings__lead">{t('integr.health.intro_system')}</p>
+        <p className="settings__lead">{h('intro_system')}</p>
       </Sheet>
     </div>
   );
@@ -118,10 +133,13 @@ export function HealthView({
 export function HealthScreen() {
   const userId = useUserId();
   const [on, setOn] = useHealthMeals(userId);
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{
+    available: boolean;
+    installRequired?: boolean;
+  } | null>(null);
   const [intro, setIntro] = useState(false);
   const [denied, setDenied] = useState(false);
-  useEffect(() => void healthAvailable().then(setAvailable), []);
+  useEffect(() => void healthAvailable().then(setStatus), []);
   const allow = async () => {
     setIntro(false);
     const plugin = (await healthPlugin())?.plugin;
@@ -137,7 +155,8 @@ export function HealthScreen() {
   };
   return (
     <HealthView
-      available={available}
+      available={status?.available ?? null}
+      installRequired={status?.installRequired}
       on={on}
       denied={denied}
       intro={intro}

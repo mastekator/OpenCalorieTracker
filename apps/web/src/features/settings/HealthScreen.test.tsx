@@ -10,9 +10,20 @@ const plugin = {
   requestAuthorization: vi.fn(async () => ({ meals: true })),
   openSettings: vi.fn(async () => {}),
 };
+const status = vi.hoisted(() =>
+  vi.fn(
+    async (): Promise<{ available: boolean; installRequired?: boolean }> => ({
+      available: true,
+    }),
+  ),
+);
+const android = () =>
+  vi
+    .spyOn(navigator, 'userAgent', 'get')
+    .mockReturnValue('Mozilla/5.0 (Linux; Android 14)');
 vi.mock('../../native/health', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../native/health')>()),
-  healthAvailable: async () => true,
+  healthAvailable: status,
   healthPlugin: async () => ({ plugin }),
 }));
 vi.mock('../../app/SessionContext', () => ({ useUserId: () => 736 }));
@@ -21,6 +32,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 const show = () =>
@@ -69,4 +81,38 @@ it('turning off asks nothing', async () => {
   await toggle();
   expect(readHealthMeals(736)).toBe(false);
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('Android: Health Connect words in the sheet and the refusal', async () => {
+  android();
+  plugin.requestAuthorization.mockResolvedValueOnce({ meals: false });
+  await show();
+  await screen.findByText('Write to Health Connect');
+  await toggle();
+  await screen.findByRole('dialog', { name: 'Set up Health Connect' });
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await screen.findByText('No access to Health Connect');
+  fireEvent.click(screen.getByRole('button', { name: 'Open Health Connect' }));
+  await vi.waitFor(() => expect(plugin.openSettings).toHaveBeenCalled());
+});
+
+it('Android 9–13: install or update from Google Play', async () => {
+  android();
+  status.mockResolvedValueOnce({ available: false, installRequired: true });
+  await show();
+  await screen.findByText(/install or update Health Connect/);
+  expect(screen.getByRole('switch', { name: 'Meals' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open Google Play' }));
+  await vi.waitFor(() => expect(plugin.openSettings).toHaveBeenCalled());
+});
+
+it('Android without Health Connect: the message, no button', async () => {
+  android();
+  status.mockResolvedValueOnce({ available: false });
+  await show();
+  await screen.findByText('Health Connect isn’t available on this device.');
+  expect(screen.queryByRole('button')).toBeNull();
 });
