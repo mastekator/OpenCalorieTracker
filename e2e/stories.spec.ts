@@ -44,7 +44,6 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
     ),
   ),
   'diary-mealrow--swipe-open': SWIPED_ROW,
-  'diary-mealrow--swipe-open-dark': SWIPED_ROW,
 };
 
 test('every exception names a story that exists', () => {
