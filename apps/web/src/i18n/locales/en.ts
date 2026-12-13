@@ -1116,6 +1116,9 @@ export const en = {
     age: { one: '{count} year', other: '{count} years' },
     height: 'Height',
     weight: 'Weight',
+    day: 'Day',
+    month: 'Month',
+    year: 'Year',
   },
   unit: {
     cm: 'cm',

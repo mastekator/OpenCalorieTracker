@@ -1186,6 +1186,9 @@ const ru: DeepPartial<typeof en> = {
     },
     height: 'Рост',
     weight: 'Вес',
+    day: 'День',
+    month: 'Месяц',
+    year: 'Год',
   },
   unit: {
     cm: 'см',
