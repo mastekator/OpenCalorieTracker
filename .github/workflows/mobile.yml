@@ -22,6 +22,9 @@ on:
       - .github/workflows/mobile.yml
   push:
     branches: [main]
+    # A release tag also builds the store binaries, unsigned: the owner signs and uploads them (apps/mobile/README.md).
+    # Path filters do not apply to tags.
+    tags: ['v*']
     paths:
       - apps/mobile/**
       - apps/web/**
@@ -94,6 +97,14 @@ jobs:
           unzip -l "$apk" | grep -q 'assets/public/index.html'
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
           "$aapt2" dump badging "$apk" | grep -q "minSdkVersion:'28'"
+      - if: github.ref_type == 'tag'
+        run: ./gradlew bundleRelease
+        working-directory: apps/mobile/android
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ github.ref_name }}
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
       - &server
         name: Start the server
         run: |
@@ -202,6 +213,11 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - *build
       - run: pnpm --filter @oct/mobile sync ios
+      - if: github.ref_type == 'tag'
+        run: |
+          xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO -quiet archive
       # Ad-hoc signing needs no certificate; an unsigned app cannot write its token to the Keychain.
       - run: |
           xcodebuild -project apps/mobile/ios/App/App.xcodeproj -scheme App -sdk iphonesimulator \
