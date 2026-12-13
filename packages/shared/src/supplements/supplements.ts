@@ -191,36 +191,6 @@ const SERVING_UNITS: Record<string, SupplementUnit> = {
 export const unitOf = (word: string): SupplementUnit | null =>
   SERVING_UNITS[word.toLowerCase()] ?? null;
 
-/** The label read off a photo by the model (ADR-0025 §5), inside `POST /api/supplements/photo`: `label` — dose read from the label, `guess` — known product, check it. */
-export interface SupplementLabel {
-  result: 'label' | 'guess' | 'not_found';
-  name: string | null;
-  doseAmount: number | null;
-  doseUnit: SupplementUnit | null;
-}
-
-/**
- * `POST /api/supplements/photo` answer (OCT-930): one photo read for a barcode and, with AI, the label.
- * `source` — where the name came from: `base` (a product by the barcode), `label`, or `none` (nothing read).
- * `barcode.status`: `found`, `missing` (not in the base), `unread` (no barcode on the photo),
- * `down` (the base did not answer), `off` (the outside base is turned off and nothing was found here).
- * `label` — the model's verdict, null without AI.
- */
-export const supplementPhotoSchema = z.object({
-  draft: z.object({
-    name: z.string().nullable(),
-    doseAmount: z.number().nullable(),
-    doseUnit: supplementUnitSchema.nullable(),
-  }),
-  source: z.enum(['base', 'label', 'none']),
-  barcode: z.object({
-    code: z.string().nullable(),
-    status: z.enum(['found', 'missing', 'unread', 'down', 'off']),
-  }),
-  label: z.enum(['label', 'guess', 'not_found']).nullable(),
-});
-export type SupplementPhoto = z.infer<typeof supplementPhotoSchema>;
-
 /** Serving text from a barcode database ("1 softgel", "2000 IU") → a dose; null if not understood. */
 export const parseServing = (
   text: string,

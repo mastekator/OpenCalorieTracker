@@ -8,7 +8,13 @@ import { aiSetup, mockModel } from '../test/ai.js';
 
 const EAN13 = '4006381333931';
 const UPCA = '0036000291452';
-const zinc = { result: 'label', name: 'Zinc', doseAmount: 25, doseUnit: 'mg' };
+const zinc = {
+  result: 'label',
+  name: 'Zinc',
+  doseAmount: 25,
+  doseUnit: 'mg',
+  composition: [],
+};
 const fixture = (name: string) =>
   readFile(join(import.meta.dirname, '../barcodes/fixtures', `${name}.jpg`));
 
@@ -95,6 +101,39 @@ it('is the label when the barcode is not in the base', async () => {
     label: 'label',
   });
   expect(t.fetch).toHaveBeenCalledTimes(1);
+});
+
+it('passes the label composition, dropped rows and truncation', async () => {
+  const row = (printedName: string, key: string | null, amount: number) => ({
+    printedName,
+    key,
+    amount,
+    unit: 'mg',
+    percentOnly: false,
+  });
+  const t = await setup(
+    mockModel({
+      ...zinc,
+      composition: [
+        row('Zinc', 'zincMg', 25),
+        row('Zinc gluconate', 'zincMg', 5),
+        ...Array.from({ length: 40 }, (_, i) => row(`Herb ${i}`, null, 1)),
+      ],
+    }),
+  );
+  const body = (await (
+    await t.photo(new Uint8Array(await fixture('ean13')))
+  ).json()) as Record<string, unknown> & { draft: { composition: unknown[] } };
+  expect(body.draft.composition).toHaveLength(40);
+  expect(body.draft.composition[0]).toEqual({
+    key: 'zincMg',
+    amount: 25,
+    unit: 'mg',
+  });
+  expect(body.dropped).toEqual([
+    { name: 'Zinc gluconate', reason: 'duplicate' },
+  ]);
+  expect(body.truncated).toBe(true);
 });
 
 it('is the label with status down when the base fails', async () => {

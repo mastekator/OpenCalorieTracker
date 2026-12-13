@@ -12,6 +12,7 @@
     "check-refine": "tsx --conditions=development scripts/check-refine.ts",
     "check-report": "tsx --conditions=development scripts/check-report.ts",
     "check-ideas": "tsx --conditions=development scripts/check-ideas.ts",
+    "check-labels": "tsx --conditions=development scripts/check-labels.ts",
     "live-contract": "tsx --conditions=development scripts/live-contract.ts",
     "build-foods": "tsx --conditions=development scripts/build-foods.ts"
   },

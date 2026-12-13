@@ -1,0 +1,55 @@
+[
+  {
+    "name": "multivitamin, 24 rows",
+    "photo": "multivitamin.jpg",
+    "source": "synthetic label rendered from HTML by the project",
+    "composition": [
+      { "key": "vitAMcg", "amount": 900, "unit": "mcg" },
+      { "key": "vitCMg", "amount": 90, "unit": "mg" },
+      { "key": "vitDMcg", "amount": 20, "unit": "mcg" },
+      { "key": "vitEMg", "amount": 15, "unit": "mg" },
+      { "key": "vitKMcg", "amount": 120, "unit": "mcg" },
+      { "key": "vitB1Mg", "amount": 1.2, "unit": "mg" },
+      { "key": "vitB2Mg", "amount": 1.3, "unit": "mg" },
+      { "key": "vitB3Mg", "amount": 16, "unit": "mg" },
+      { "key": "vitB6Mg", "amount": 1.7, "unit": "mg" },
+      { "key": "folateMcg", "amount": 400, "unit": "mcg" },
+      { "key": "vitB12Mcg", "amount": 2.4, "unit": "mcg" },
+      { "key": "vitB7Mcg", "amount": 30, "unit": "mcg" },
+      { "key": "vitB5Mg", "amount": 5, "unit": "mg" },
+      { "key": "calciumMg", "amount": 200, "unit": "mg" },
+      { "key": "ironMg", "amount": 8, "unit": "mg" },
+      { "key": "iodineMcg", "amount": 150, "unit": "mcg" },
+      { "key": "magnesiumMg", "amount": 100, "unit": "mg" },
+      { "key": "zincMg", "amount": 11, "unit": "mg" },
+      { "key": "seleniumMcg", "amount": 55, "unit": "mcg" },
+      { "key": "copperMg", "amount": 0.9, "unit": "mg" },
+      { "key": "manganeseMg", "amount": 2.3, "unit": "mg" },
+      { "key": "chromiumMcg", "amount": 35, "unit": "mcg" },
+      { "key": "molybdenumMcg", "amount": 45, "unit": "mcg" },
+      { "name": "lutein", "amount": 250, "unit": "mcg" }
+    ]
+  },
+  {
+    "name": "D3 in mcg and IU, an instruction on the package",
+    "photo": "vitamin-d3.jpg",
+    "source": "synthetic label rendered from HTML by the project",
+    "composition": [{ "key": "vitDMcg", "amount": 25, "unit": "mcg" }]
+  },
+  {
+    "name": "D3 in IU only, Russian",
+    "photo": "vitamin-d3-ru.jpg",
+    "source": "synthetic label rendered from HTML by the project",
+    "composition": [{ "key": "vitDMcg", "amount": 2000, "unit": "iu" }]
+  },
+  {
+    "name": "zinc, copper, own substance, a percent-only row",
+    "photo": "zinc-quercetin.jpg",
+    "source": "synthetic label rendered from HTML by the project",
+    "composition": [
+      { "key": "zincMg", "amount": 15, "unit": "mg" },
+      { "key": "copperMg", "amount": 1, "unit": "mg" },
+      { "name": "quercetin", "amount": 250, "unit": "mg" }
+    ]
+  }
+]
