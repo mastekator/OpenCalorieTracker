@@ -156,6 +156,38 @@ describe('supplement doses (ADR-0025 §4)', () => {
     expect(await db.getAll('outbox')).toEqual([]);
   });
 
+  it('an offline mark keeps the composition snapshot; the server answer replaces it (OCT-968)', async () => {
+    const composition = [
+      { key: 'vitDMcg' as const, amount: 2000, unit: 'iu' as const },
+    ];
+    await db.put('supplements', supp(1, { composition }));
+    offline();
+    const id = await createDose(db, mark(1));
+    await flush(db).catch(() => {});
+    expect((await db.get('supplementDoses', id))?.composition).toEqual(
+      composition,
+    );
+    const [op] = await db.getAll('outbox');
+    // The server takes its own snapshot; the strict dose schema refuses one from the client.
+    expect(op).toMatchObject({ kind: 'createDose' });
+    expect((op as { body: object }).body).not.toHaveProperty('composition');
+    const server = [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.startsWith('/api/sync')) return Response.json(page({}));
+        const body = JSON.parse(String(init.body));
+        return Response.json({ ...body, composition: server, deleted: false });
+      }),
+    );
+    for (const o of await db.getAll('outbox')) {
+      delete o.sent;
+      await db.put('outbox', o);
+    }
+    await flush(db);
+    expect((await db.get('supplementDoses', id))?.composition).toEqual(server);
+  });
+
   it('a 404 on create (supplement deleted there) drops the op and the dose', async () => {
     await db.put('supplements', supp(1));
     vi.stubGlobal(

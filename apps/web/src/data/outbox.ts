@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { IDBPTransaction } from 'idb';
 import {
+  doseComposition,
   BUILTIN_DRINKS,
   editEntry,
   entryFrom,
@@ -804,7 +805,16 @@ export const createDose = (db: Db, input: Omit<DoseInput, 'clientId'>) =>
       doseAmount: s.doseAmount,
       doseUnit: s.doseUnit,
     };
-    await tx.objectStore('supplementDoses').put({ ...body, deleted: false });
+    // The local copy takes the server's snapshot until the answer replaces it (ADR-0060 §4).
+    const composition = doseComposition(
+      s.composition,
+      s,
+      body.doseAmount,
+      body.doseUnit,
+    );
+    await tx
+      .objectStore('supplementDoses')
+      .put({ ...body, composition, deleted: false });
     await tx
       .objectStore('outbox')
       .add({ kind: 'createDose', clientId: `dose:${body.clientId}`, body });

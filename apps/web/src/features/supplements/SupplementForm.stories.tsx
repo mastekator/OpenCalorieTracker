@@ -5,6 +5,7 @@ import type { MeResponse, Supplement } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { EDGE, LONG_NAME, MULTI } from './fixtures';
 import { SupplementForm } from './SupplementForm';
 
 const user = { id: 33, role: 'user', locale: 'en' } as MeResponse;
@@ -293,4 +294,85 @@ export const LargeTextNarrowRu: Story = {
 export const LargeTextNarrowRuDark: Story = {
   ...LargeTextNarrow,
   globals: { ...narrow, ...ru, ...dark },
+};
+
+/** OCT-946 B: the composition right after the dose, per one capsule. */
+const multi = { ...omega, name: 'Multivitamin Daily', composition: MULTI };
+export const WithComposition: Story = {
+  args: { supplement: multi },
+  beforeEach: seed([multi]),
+};
+export const WithCompositionDark: Story = {
+  ...WithComposition,
+  globals: dark,
+};
+export const WithCompositionRu: Story = { ...WithComposition, globals: ru };
+
+/** OCT-946 Q: long names in the composition at 320 px. */
+const edge = { ...omega, composition: EDGE };
+export const WithCompositionNarrow: Story = {
+  args: { supplement: edge },
+  beforeEach: seed([edge]),
+  globals: narrow,
+};
+export const WithCompositionNarrowDark: Story = {
+  ...WithCompositionNarrow,
+  globals: { ...narrow, ...dark },
+};
+
+/** OCT-946 J: a 25-line label after the photo — edit, remove, add; dropped rows in a note (OCT-965). */
+export const FromLabelComposition: Story = {
+  args: {
+    draft: {
+      mode: 'label',
+      name: 'Multivitamin Daily',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      composition: MULTI,
+      dropped: [
+        { name: 'Beta-carotene', reason: 'percent_only' },
+        { name: 'Vitamin B12 50 000 µg', reason: 'too_high' },
+        { name: 'Inositol 5 IU', reason: 'unit' },
+        { name: 'Zinc', reason: 'duplicate' },
+      ],
+      truncated: true,
+    },
+  },
+};
+export const FromLabelCompositionDark: Story = {
+  ...FromLabelComposition,
+  globals: dark,
+};
+export const FromLabelCompositionRu: Story = {
+  ...FromLabelComposition,
+  globals: ru,
+};
+/** Edge data on 320 px: an 80-char name, a 40-char word, a dropped row with both. */
+export const FromLabelCompositionNarrow: Story = {
+  args: {
+    draft: {
+      mode: 'label',
+      name: LONG_NAME,
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      composition: [...MULTI, ...EDGE].slice(-25),
+      dropped: [
+        { name: LONG_NAME, reason: 'percent_only' },
+        {
+          name: 'Pyrroloquinolinequinonedisodiumsaltblend 9000 g',
+          reason: 'too_high',
+        },
+      ],
+      truncated: true,
+    },
+  },
+  globals: narrow,
+};
+export const FromLabelCompositionNarrowDark: Story = {
+  ...FromLabelCompositionNarrow,
+  globals: { ...narrow, ...dark },
+};
+export const FromLabelCompositionNarrowRu: Story = {
+  ...FromLabelCompositionNarrow,
+  globals: { ...narrow, ...ru },
 };

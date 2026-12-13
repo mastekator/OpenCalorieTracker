@@ -128,6 +128,31 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     );
   });
 
+  it('label composition, dropped rows and the limit go to the form (OCT-965)', async () => {
+    const composition = [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }] as const;
+    const dropped = [
+      { name: 'Beta-carotene', reason: 'percent_only' },
+    ] as const;
+    serve({
+      draft: { ...D3, composition: [...composition] },
+      source: 'label',
+      barcode: { code: null, status: 'unread' },
+      label: 'label',
+      dropped: [...dropped],
+      truncated: true,
+    });
+    const { onDone } = renderFlow();
+    await waitFor(() =>
+      expect(onDone).toHaveBeenCalledWith({
+        mode: 'label',
+        ...D3,
+        composition,
+        dropped,
+        truncated: true,
+      }),
+    );
+  });
+
   it('guess: «Check» → «Yes, correct» or «Fix»; «Photograph the label» reads a new photo', async () => {
     const fetch = serve({
       draft: D3,

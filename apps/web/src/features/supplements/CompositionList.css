@@ -1,0 +1,69 @@
+/* OCT-946 B, Q: a name takes up to two lines, a long word breaks anywhere. */
+.composition__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The name never gets narrower than ~8em: when the amount does not fit beside it, it goes to the next line. */
+.composition .list-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.composition .list-row__label {
+  flex: 1 1 8em;
+}
+
+/* Our own short texts («entered 2000 IU»): break between words only. */
+.composition .list-row__description {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.composition .list-row__value {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.composition__dose {
+  min-width: 0;
+  padding-inline-end: var(--space-2);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.composition__remove {
+  color: var(--color-text-secondary);
+}
+
+.composition__remove::before {
+  content: none;
+}
+
+.composition__dropped {
+  display: block;
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.composition__dropped > * {
+  display: list-item;
+  list-style: disc;
+}
+
+.composition__truncated {
+  display: block;
+}
+
+.composition__dropped ~ .composition__truncated {
+  margin-block-start: var(--space-2);
+}
