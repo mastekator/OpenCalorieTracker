@@ -67,6 +67,28 @@ describe('WheelPicker', () => {
     ]);
   });
 
+  it('scrolls to the value once laid out, as inside a Sheet that opens after mount', async () => {
+    let h = 0;
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ height: h }) as DOMRect);
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+      value: scrollTo,
+      configurable: true,
+    });
+    try {
+      render(<NumberHost onChange={() => {}} />);
+      expect(scrollTo).not.toHaveBeenCalled();
+      h = 40;
+      await new Promise((r) => requestAnimationFrame(r));
+      expect(scrollTo).toHaveBeenCalledWith({ top: 80, behavior: 'auto' });
+    } finally {
+      rect.mockRestore();
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo;
+    }
+  });
+
   it('picks a tapped row', () => {
     const onChange = vi.fn();
     render(<NumberHost onChange={onChange} />);
