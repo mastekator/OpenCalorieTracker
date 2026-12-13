@@ -43,7 +43,7 @@ export async function expectFitsWidth(
     };
 
     // Text cut with an ellipsis is cut on purpose: what is past the edge is hidden.
-    const inEllipsis = (el: Element) => {
+    const inEllipsis = (el: Node) => {
       for (let up = el.parentElement; up; up = up.parentElement) {
         const style = getComputedStyle(up);
         if (style.textOverflow === 'ellipsis' && style.overflowX !== 'visible')
