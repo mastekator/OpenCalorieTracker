@@ -35,6 +35,11 @@ const MONTH = period('2026-11-01', [
   ...Array<number>(18).fill(0),
 ]);
 
+const burnedOf = (from: string, kcals: (number | null)[]) =>
+  kcals.flatMap((k, i) =>
+    k === null ? [] : [{ date: addDays(from, i), activeKcal: k }],
+  );
+
 const meta = {
   title: 'Week/KcalChart',
   component: KcalChart,
@@ -134,3 +139,45 @@ export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
 };
 export const Russian: Story = { globals: { locale: 'ru' } };
+/** ADR-0048 §7 «Inside the bar»: burned share in the bar, more burned than eaten dashed above, a day without data all green, 0 kcal burned. */
+export const Burned: Story = {
+  args: {
+    days: LAST_WEEK.map((d, i) => (i === 6 ? { ...d, kcal: 640 } : d)),
+    burned: burnedOf('2026-11-02', [380, 520, null, 0, 450, 890, 1100]),
+  },
+};
+export const BurnedDark: Story = { ...Burned, globals: { theme: 'dark' } };
+/** A month where some days have no data from Health. */
+export const BurnedMonth: Story = {
+  args: {
+    ...Month.args,
+    burned: burnedOf('2026-11-01', [
+      450,
+      520,
+      null,
+      null,
+      610,
+      780,
+      300,
+      410,
+      560,
+      480,
+      2100,
+      600,
+    ]),
+  },
+};
+export const BurnedMonthDark: Story = {
+  ...BurnedMonth,
+  globals: { theme: 'dark' },
+};
+/** 320 px: no horizontal scroll with the legend and the average line. */
+export const BurnedMonth320: Story = {
+  ...BurnedMonth,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const BurnedMonth320Dark: Story = {
+  ...BurnedMonth320,
+  globals: { ...BurnedMonth320.globals, theme: 'dark' },
+};
+export const BurnedRussian: Story = { ...Burned, globals: { locale: 'ru' } };

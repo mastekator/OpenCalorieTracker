@@ -143,6 +143,7 @@ export * from './norm/interview.js';
 export * from './checkin/checkin.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
+export * from './diary/burned.js';
 export * from './report/report.js';
 export * from './report/findings.js';
 export * from './report/review.js';

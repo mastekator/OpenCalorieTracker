@@ -194,4 +194,65 @@ describe('KcalChart', () => {
     await show({ days: WEEK.map((d) => day(d.date, 0)) });
     expect(screen.getByText('No entries this week')).toBeTruthy();
   });
+
+  describe('burned (ADR-0048 §7)', () => {
+    const BURNED = [
+      { date: '2026-11-09', activeKcal: 380 },
+      { date: '2026-11-11', activeKcal: 450 },
+      { date: '2026-11-12', activeKcal: 0 },
+    ];
+
+    it('keeps the chart as before without data', async () => {
+      await show();
+      const before = document.body.innerHTML;
+      cleanup();
+      await show({ burned: [] });
+      expect(document.body.innerHTML).toBe(before);
+    });
+
+    it('names both numbers for every day and a missing one', async () => {
+      await show({ burned: BURNED });
+      expect(
+        screen.getByRole('list', {
+          name: 'Calories eaten and burned by day, goal 2,100 per day',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Mon, Nov 9: 1,850 of 2,100 kcal, burned 380 kcal',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Tue, Nov 10: 2,380 of 2,100 kcal, 280 over, burned — no data',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Thu, Nov 12: 1,240 of 2,100 kcal, burned 0 kcal',
+        }),
+      ).toBeTruthy();
+      expect(screen.getByText('burned')).toBeTruthy();
+    });
+
+    it('fills inside the bar and dashes what is above it', async () => {
+      await show({ burned: BURNED });
+      // Nov 9: 380 of 1,850 inside; Nov 11: 450 over an empty day, all dashed; Nov 12: 0, no layer.
+      expect(document.querySelectorAll('.kchart__burned')).toHaveLength(1);
+      expect(document.querySelectorAll('.kchart__burned-over')).toHaveLength(1);
+    });
+
+    it('averages the days with data before today', async () => {
+      await show({ burned: BURNED });
+      expect(screen.getByText('Burned on average 420 kcal a day')).toBeTruthy();
+      expect(
+        screen.getByText('over 2 days with data, not counting today'),
+      ).toBeTruthy();
+    });
+
+    it('drops the average when only today has data', async () => {
+      await show({ burned: [{ date: '2026-11-12', activeKcal: 300 }] });
+      expect(screen.queryByText(/Burned on average/)).toBeNull();
+    });
+  });
 });
