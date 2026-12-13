@@ -57,7 +57,7 @@ export const Russian: Story = { globals: { locale: 'ru' } };
 const column = {
   decorators: [
     (Story: () => React.JSX.Element) => (
-      <div style={{ width: 360 }}>{Story()}</div>
+      <div style={{ maxWidth: 360 }}>{Story()}</div>
     ),
   ],
   globals: { viewport: { value: 'desktop' } },
@@ -76,6 +76,8 @@ const menuOf = (at: number) => ({
       if (!el) throw new Error('no tiles yet');
       return el;
     });
+    // A person holds a tile they see: one past the row's edge is scrolled in first.
+    tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     fireEvent.contextMenu(tile);
   },
 });

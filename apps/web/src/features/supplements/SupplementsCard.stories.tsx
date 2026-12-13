@@ -45,7 +45,7 @@ const dark = { theme: 'dark' };
 const desktop = {
   decorators: [
     (Story: () => React.ReactNode) => (
-      <div style={{ width: 360 }}>{Story()}</div>
+      <div style={{ maxWidth: 360 }}>{Story()}</div>
     ),
   ],
 };
@@ -71,7 +71,9 @@ export const PartialRussian: Story = { ...Partial, globals: { locale: 'ru' } };
 export const AfterTap: Story = {
   ...Partial,
   play: async ({ canvas }) => {
-    fireEvent.click(await canvas.findByRole('button', { name: /^Magn/ }));
+    // The row, not its «more» button that shares the name.
+    const [row] = await canvas.findAllByRole('button', { name: /^Magn/ });
+    fireEvent.click(row!);
   },
 };
 /** 1.3: all taken, then over the plan — no warnings. */

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { fireEvent, waitFor, within } from 'storybook/test';
 import type { AdminAiStatus, ConfigResponse } from '@oct/shared';
 import { AuthLayout } from './AuthLayout';
 import { SetupScreen } from './SetupScreen';
@@ -212,7 +212,13 @@ export const AdminDesktopDark: Story = {
 export const AdminPasswordErrors: Story = {
   args: { step: 2, config: { ...config, authMethods: ['password'] } },
   play: async ({ canvasElement }) => {
-    fireEvent.submit(canvasElement.querySelector('form')!);
+    // The form shows once the dictionary has loaded.
+    const form = await waitFor(() => {
+      const el = canvasElement.querySelector('form');
+      if (!el) throw new Error('no form yet');
+      return el;
+    });
+    fireEvent.submit(form);
   },
 };
 /** 2.3 Password only: no segment. */

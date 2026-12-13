@@ -44,27 +44,29 @@ export function Segment<T extends string>({
       aria-label={label}
       onKeyDown={onKeyDown}
     >
-      {options.map((option, i) => {
-        const checked = option.value === value;
-        // Nothing chosen yet (sex on first visit): the first option takes Tab.
-        const focusable =
-          checked || (i === 0 && !options.some((o) => o.value === value));
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={option.aria}
-            tabIndex={focusable ? 0 : -1}
-            disabled={disabled}
-            className="segment__option"
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        );
-      })}
+      <div className="segment__track">
+        {options.map((option, i) => {
+          const checked = option.value === value;
+          // Nothing chosen yet (sex on first visit): the first option takes Tab.
+          const focusable =
+            checked || (i === 0 && !options.some((o) => o.value === value));
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              aria-label={option.aria}
+              tabIndex={focusable ? 0 : -1}
+              disabled={disabled}
+              className="segment__option"
+              onClick={() => onChange(option.value)}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

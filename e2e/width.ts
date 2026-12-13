@@ -3,9 +3,18 @@ import { expect, type Page } from '@playwright/test';
 /** Nothing on the screen is wider than the window. The message names the screen, the width, the language and what sticks out. */
 export async function expectFitsWidth(
   page: Page,
-  { screen, locale = 'en' }: { screen: string; locale?: string },
+  {
+    screen,
+    locale = 'en',
+    skip,
+  }: {
+    screen: string;
+    locale?: string;
+    /** A selector of what is wider by design; the page itself is still checked. */
+    skip?: string;
+  },
 ) {
-  const problems = await page.evaluate(() => {
+  const problems = await page.evaluate((skip) => {
     const width = document.documentElement.clientWidth;
     // An element past the edge sits on a fractional pixel at times.
     const TOLERANCE = 1;
@@ -33,6 +42,16 @@ export async function expectFitsWidth(
       return false;
     };
 
+    // Text cut with an ellipsis is cut on purpose: what is past the edge is hidden.
+    const inEllipsis = (el: Node) => {
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.textOverflow === 'ellipsis' && style.overflowX !== 'visible')
+          return true;
+      }
+      return false;
+    };
+
     const found: { text: string; by: number }[] = [];
     const extra = document.documentElement.scrollWidth - width;
     if (extra > 0)
@@ -51,7 +70,8 @@ export async function expectFitsWidth(
         !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
       )
         continue;
-      if (el.closest('.sr-only') || inScroller(el)) continue;
+      if (el.closest('.sr-only') || inScroller(el) || inEllipsis(el)) continue;
+      if (skip && el.closest(skip)) continue;
       // Shapes are cut off by their svg, which is checked itself.
       if (el instanceof SVGElement && el.ownerSVGElement) continue;
       const name = [el.tagName.toLowerCase(), ...el.classList].join('.');
@@ -65,12 +85,48 @@ export async function expectFitsWidth(
             by,
           });
     }
+    // A label wider than its button spills over its neighbours without widening the page.
+    // Only text counts: badges on a tile's corner stick out on purpose.
+    for (const button of document.body.querySelectorAll('button')) {
+      if (button.closest('.sr-only') || inScroller(button)) continue;
+      if (skip && button.closest(skip)) continue;
+      const box = button.getBoundingClientRect();
+      const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      let by = 0;
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const parent = node.parentElement!;
+        if (
+          !node.textContent?.trim() ||
+          inEllipsis(node) ||
+          parent.closest('.sr-only')
+        )
+          continue;
+        // Text in a box that clips it (ellipsis, visually hidden) is cut on purpose.
+        let clipped = false;
+        for (
+          let up: Element | null = parent;
+          up && up !== button;
+          up = up.parentElement
+        )
+          if (getComputedStyle(up).overflowX !== 'visible') clipped = true;
+        if (clipped) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of range.getClientRects())
+          by = Math.max(by, line.right - box.right, box.left - line.left);
+      }
+      if (by <= TOLERANCE || !button.checkVisibility()) continue;
+      found.push({
+        text: `button "${button.textContent?.trim().slice(0, 30)}": text ${Math.ceil(by)}px past its edge`,
+        by,
+      });
+    }
     // A widened screen moves most of its elements: the farthest ones are enough.
     return found
       .sort((a, b) => b.by - a.by)
       .slice(0, 10)
       .map((f) => f.text);
-  });
+  }, skip);
   const width = page.viewportSize()?.width;
   expect(
     problems,

@@ -220,7 +220,7 @@ export const SwitchConfirm: Story = {
     fireEvent.click(
       await canvas.findByRole('radio', { name: /Calories per 100.g/ }),
     );
-    await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
   },
 };
 export const SwitchConfirmDark: Story = { ...SwitchConfirm, globals: dark };

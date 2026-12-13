@@ -1061,7 +1061,7 @@ export function ProfileForm({
             footer={footerError(groupError(false)) ?? paceText}
           >
             <li className="list__item">
-              <div className="list-row form-row--stacked">
+              <div className="list-row form-row--stacked profile__goal">
                 <Segment
                   label={t('goal.title')}
                   options={goalSchema.options.map((g) => ({
