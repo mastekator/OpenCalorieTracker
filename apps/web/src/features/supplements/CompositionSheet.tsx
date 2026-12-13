@@ -77,16 +77,26 @@ export function CompositionSheet({
   const nameRef = useRef<HTMLInputElement>(null);
   const unitsId = useId();
 
+  /** Another substance for the row being edited replaces it in place; the amount stays if its unit fits. */
+  const replace = (fits: readonly Unit[], fallback: Unit) => {
+    setIndex(start);
+    if (start === null || !unit || !fits.includes(unit)) {
+      setAmount('');
+      setUnit(fallback);
+    }
+    setShown(false);
+  };
+
   /** A catalog substance already in the list opens its row, not a second one (one row per substance). */
   const pick = (key: SubstanceKey) => {
     const at = rows.findIndex((r) => 'key' in r && r.key === key);
     const row = rows[at];
-    setIndex(at < 0 ? null : at);
-    setAmount(
-      row ? row.amount.toLocaleString(locale, { useGrouping: false }) : '',
-    );
-    setUnit(row?.unit ?? SUBSTANCES[key].unit);
-    setShown(false);
+    if (row) {
+      setIndex(at);
+      setAmount(row.amount.toLocaleString(locale, { useGrouping: false }));
+      setUnit(row.unit);
+      setShown(false);
+    } else replace(unitsOf(key), SUBSTANCES[key].unit);
     setStep({ kind: 'substance', key });
   };
 
@@ -98,10 +108,7 @@ export function CompositionSheet({
         accent
         icon={<Plus aria-hidden="true" />}
         onClick={() => {
-          setIndex(null);
-          setAmount('');
-          setUnit('mg');
-          setShown(false);
+          replace(CUSTOM_UNITS, 'mg');
           setStep({ kind: 'custom', name: q });
         }}
       >

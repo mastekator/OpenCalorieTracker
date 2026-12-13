@@ -528,6 +528,32 @@ describe('SupplementForm composition (OCT-968)', () => {
     expect(calls(fetch)[0]?.body.composition).toEqual(s.composition);
   });
 
+  it('another substance on a row replaces it in place, the amount stays', async () => {
+    const fetch = serve();
+    const s = supp(1, {
+      composition: [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }],
+    });
+    const onClose = await renderForm(s, [s]);
+    fireEvent.click(await screen.findByText('Vitamin D'));
+    fireEvent.click(await screen.findByRole('button', { name: /Vitamin D/ }));
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      { target: { value: 'b12' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Vitamin B12/ }));
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Amount per serving').value,
+    ).toBe('50');
+    done();
+    await screen.findByText('Vitamin B12');
+    expect(screen.queryByText('Vitamin D')).toBeNull();
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual([
+      { key: 'vitB12Mcg', amount: 50, unit: 'mcg' },
+    ]);
+  });
+
   it('without a composition it saves null', async () => {
     const fetch = serve();
     const onClose = await renderForm(supp(1), [supp(1)]);

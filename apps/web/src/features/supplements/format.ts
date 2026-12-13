@@ -5,10 +5,13 @@ import { useT } from '../../i18n';
 export function useDoseText() {
   const { t, locale } = useT();
   const fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  return (s: { doseAmount: number | null; doseUnit: SupplementUnit | null }) =>
+  return (
+    s: { doseAmount: number | null; doseUnit: SupplementUnit | null },
+    dict: 'units' | 'units_per' = 'units',
+  ) =>
     s.doseAmount === null || s.doseUnit === null
       ? null
-      : t(`supplements.units.${s.doseUnit}`, {
+      : t(`supplements.${dict}.${s.doseUnit}`, {
           count: s.doseAmount,
           n: fmt.format(s.doseAmount),
         });

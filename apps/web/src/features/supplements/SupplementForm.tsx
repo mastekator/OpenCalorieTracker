@@ -343,7 +343,7 @@ export function SupplementForm({
             rows={rows}
             dose={
               dose !== null && unit
-                ? doseText({ doseAmount: dose, doseUnit: unit })
+                ? doseText({ doseAmount: dose, doseUnit: unit }, 'units_per')
                 : null
             }
             editing={!!s}

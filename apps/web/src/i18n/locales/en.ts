@@ -3301,6 +3301,18 @@ export const en = {
       iu: '{n}\u00a0IU',
       ml: '{n}\u00a0ml',
     },
+    /** «per {dose}» in the composition title: the dose as an object of «per». */
+    units_per: {
+      tablet: { one: '{n}\u00a0tablet', other: '{n}\u00a0tablets' },
+      capsule: { one: '{n}\u00a0capsule', other: '{n}\u00a0capsules' },
+      drop: { one: '{n}\u00a0drop', other: '{n}\u00a0drops' },
+      scoop: { one: '{n}\u00a0scoop', other: '{n}\u00a0scoops' },
+      g: '{n}\u00a0g',
+      mg: '{n}\u00a0mg',
+      mcg: '{n}\u00a0mcg',
+      iu: '{n}\u00a0IU',
+      ml: '{n}\u00a0ml',
+    },
   },
   drinks: {
     water: 'Water',

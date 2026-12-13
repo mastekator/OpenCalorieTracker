@@ -3524,6 +3524,37 @@ const ru: DeepPartial<typeof en> = {
       iu: '{n}\u00a0МЕ',
       ml: '{n}\u00a0мл',
     },
+    units_per: {
+      tablet: {
+        one: '{n}\u00a0таблетку',
+        few: '{n}\u00a0таблетки',
+        many: '{n}\u00a0таблеток',
+        other: '{n}\u00a0таблетки',
+      },
+      capsule: {
+        one: '{n}\u00a0капсулу',
+        few: '{n}\u00a0капсулы',
+        many: '{n}\u00a0капсул',
+        other: '{n}\u00a0капсулы',
+      },
+      drop: {
+        one: '{n}\u00a0каплю',
+        few: '{n}\u00a0капли',
+        many: '{n}\u00a0капель',
+        other: '{n}\u00a0капли',
+      },
+      scoop: {
+        one: '{n}\u00a0мерную ложку',
+        few: '{n}\u00a0мерные ложки',
+        many: '{n}\u00a0мерных ложек',
+        other: '{n}\u00a0мерной ложки',
+      },
+      g: '{n}\u00a0г',
+      mg: '{n}\u00a0мг',
+      mcg: '{n}\u00a0мкг',
+      iu: '{n}\u00a0МЕ',
+      ml: '{n}\u00a0мл',
+    },
   },
   drinks: {
     water: 'Вода',

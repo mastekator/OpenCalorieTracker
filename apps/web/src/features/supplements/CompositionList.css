@@ -8,6 +8,22 @@
   overflow-wrap: anywhere;
 }
 
+/* The name never gets narrower than ~8em: when the amount does not fit beside it, it goes to the next line. */
+.composition .list-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.composition .list-row__label {
+  flex: 1 1 8em;
+}
+
+/* Our own short texts («entered 2000 IU»): break between words only. */
+.composition .list-row__description {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
 .composition .list-row__value {
   flex: none;
   white-space: nowrap;
