@@ -6,7 +6,7 @@
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: only light dark;
 
   /* ── Typography: system face (SF Pro on iOS) — native feel, zero download, works offline ── */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -386,9 +386,9 @@
   --medal-enamel-secret: #191530;
   --medal-shine: rgb(255 255 255 / 0.35);
   --theme-color: #0E1110;
-  color-scheme: dark;
+  color-scheme: only dark;
 }
-:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="light"] { color-scheme: only light; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --duration-fast: 0ms; --duration-base: 0ms; --duration-slow: 0ms; --press-scale: 1; --lift-scale: 1; --duration-splash: 0ms; --duration-fill: 0ms; }
