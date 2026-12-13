@@ -180,4 +180,20 @@ export const BurnedMonth320Dark: Story = {
   ...BurnedMonth320,
   globals: { ...BurnedMonth320.globals, theme: 'dark' },
 };
+/** Burned above the norm on days over it: the hatch stays on top of the burned layer. */
+export const BurnedOverNorm: Story = {
+  args: {
+    days: LAST_WEEK,
+    burned: burnedOf('2026-11-02', [380, 520, 2400, 0, 450, 3100, 600]),
+  },
+};
+export const BurnedOverNormDark: Story = {
+  ...BurnedOverNorm,
+  globals: { theme: 'dark' },
+};
+/** 320 px: with large text the values under the axis hide instead of running together. */
+export const Burned320: Story = {
+  ...Burned,
+  globals: { viewport: { value: 'phone320' } },
+};
 export const BurnedRussian: Story = { ...Burned, globals: { locale: 'ru' } };

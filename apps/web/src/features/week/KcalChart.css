@@ -96,6 +96,8 @@
   top: 0;
   left: 0;
   right: 0;
+  /* Above the burned layer: the overrun stays visible, burned shows up to the norm line. */
+  z-index: 1;
 }
 
 /* Burned share of the bar on the same scale (ADR-0048 §7): a divider in the card colour
@@ -214,9 +216,19 @@
   font-weight: 600;
   color: var(--color-text);
 }
+.kchart__label {
+  container-type: inline-size;
+}
 .kchart__label em {
   display: block;
   font-style: normal;
+}
+/* A 4-digit value is ~2.8em: narrower columns (320 px, large text) would run values together;
+   the tip and the bar label still carry it. */
+@container (max-width: 2.4em) {
+  .kchart__label em {
+    display: none;
+  }
 }
 .kchart__label--today,
 .kchart__label--today b {
