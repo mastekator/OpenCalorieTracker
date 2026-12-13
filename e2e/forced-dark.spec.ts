@@ -58,8 +58,8 @@ test('the browser does not darken our themes', async ({ page }) => {
     await page.goto('/');
     const row = page.locator('.meal-row__open', { hasText: meal });
     await expect(page.locator('.splash')).toHaveCount(0);
-    // The screenshot clip must be on screen.
-    await row.scrollIntoViewIfNeeded();
+    // On screen and clear of the fixed tab bar: scrolled "if needed" the row stays under it.
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await row.boundingBox())!;
     // Right inside the row's end (no text there) and the page edge.
     const y = Math.round(box.y + box.height / 2);
