@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLayoutEffect } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type DayTotals, type Macros } from '@oct/shared';
 import { fn, userEvent, within } from 'storybook/test';
@@ -210,4 +211,21 @@ export const StyleSheet320: Story = {
 export const StyleSheetRussian: Story = {
   ...StyleSheet,
   globals: { locale: 'ru' },
+};
+/** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+/** 320 px, Russian, 150 % text: previews shrink, words in the labels never break. */
+export const StyleSheetLargeText: Story = {
+  ...StyleSheet,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [(Story) => <LargeText>{Story()}</LargeText>],
 };

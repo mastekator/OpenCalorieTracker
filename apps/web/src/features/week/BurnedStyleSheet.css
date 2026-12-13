@@ -4,8 +4,9 @@
   display: flex;
   align-items: stretch;
   gap: 1px;
-  width: calc(var(--space-12) * 2);
-  height: var(--space-12);
+  /* Shrinks on narrow screens so long words in the label never break. */
+  width: min(calc(var(--space-12) * 2), 20vw);
+  height: min(var(--space-12), 10vw);
 }
 .bstyle__th i {
   flex: 1;
