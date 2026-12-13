@@ -230,6 +230,8 @@ export const en = {
       denied_title: 'Notifications are off in phone settings',
       denied_body:
         'Turn them on: Settings → OpenCalorieTracker → Notifications.',
+      denied_body_android:
+        'Turn them on: Settings → Apps → OpenCalorieTracker → Notifications.',
       notify: 'Time to log {meal}',
     },
     report: {

@@ -232,6 +232,8 @@ const ru: DeepPartial<typeof en> = {
       days: 'Дни недели',
       denied_title: 'Уведомления выключены в настройках телефона',
       denied_body: 'Включите их: Настройки → OpenCalorieTracker → Уведомления.',
+      denied_body_android:
+        'Включите их: Настройки → Приложения → OpenCalorieTracker → Уведомления.',
       notify: 'Время записать {meal}',
     },
     report: {

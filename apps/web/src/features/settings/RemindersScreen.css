@@ -30,9 +30,8 @@
 
 .reminders__name {
   flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  /* never break a meal name inside a word: time and switch wrap under it instead */
+  min-width: min-content;
   font-size: var(--text-body-size);
   line-height: var(--text-body-lh);
 }

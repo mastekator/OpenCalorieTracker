@@ -105,7 +105,11 @@ export function RemindersView({
             )
           }
         >
-          {t('settings.reminders.denied_body')}
+          {t(
+            canOpenSettings
+              ? 'settings.reminders.denied_body'
+              : 'settings.reminders.denied_body_android',
+          )}
         </Banner>
       ) : (
         <List footer={t('settings.reminders.note')}>
@@ -176,11 +180,32 @@ export function RemindersScreen() {
       setCanOpenSettings(Capacitor.getPlatform() === 'ios'),
     );
   }, []);
+  // Back from the phone's Settings: check the permission again (OCT-164 «back with it → on»).
+  const [returns, setReturns] = useState(0);
+  useEffect(() => {
+    if (import.meta.env.MODE !== 'native') return;
+    let stopped = false;
+    let remove: (() => Promise<void>) | undefined;
+    void import('@capacitor/app')
+      .then(({ App }) =>
+        App.addListener('appStateChange', (state) => {
+          if (state.isActive) setReturns((n) => n + 1);
+        }),
+      )
+      .then((l) => {
+        if (stopped) void l.remove();
+        else remove = () => l.remove();
+      });
+    return () => {
+      stopped = true;
+      void remove?.();
+    };
+  }, []);
   // A permission revoked in the system keeps the saved switch on; the screen shows the refusal.
   useEffect(() => {
     if (value?.on)
       void notificationsAllowed(false).then((ok) => setDenied(!ok));
-  }, [value?.on]);
+  }, [value?.on, returns]);
   if (!value) return null;
   return (
     <RemindersView

@@ -12,10 +12,25 @@ vi.mock('../../native/reminders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../native/reminders')>()),
   notificationsAllowed: allowed,
 }));
+const appState = vi.hoisted(() => ({
+  listener: undefined as undefined | ((s: { isActive: boolean }) => void),
+}));
+vi.mock('@capacitor/app', () => ({
+  App: {
+    addListener: async (
+      _: string,
+      fn: (s: { isActive: boolean }) => void,
+    ) => {
+      appState.listener = fn;
+      return { remove: async () => undefined };
+    },
+  },
+}));
 vi.mock('../../app/SessionContext', () => ({ useUserId: () => 738 }));
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   localStorage.clear();
   vi.clearAllMocks();
 });
@@ -64,4 +79,21 @@ it('a weekday chip and a meal switch change the saved settings', async () => {
   await vi.waitFor(async () =>
     expect((await readReminders(738)).meals.breakfast.days).toContain(5),
   );
+});
+
+it('back from the phone settings with the permission: reminders turn on', async () => {
+  vi.stubEnv('MODE', 'native');
+  allowed.mockResolvedValue(false);
+  await show();
+  fireEvent.click(await main());
+  await screen.findByText('Notifications are off in phone settings');
+  allowed.mockResolvedValue(true);
+  await vi.waitFor(() => expect(appState.listener).toBeDefined());
+  appState.listener!({ isActive: true });
+  await vi.waitFor(() =>
+    expect(
+      screen.queryByText('Notifications are off in phone settings'),
+    ).toBeNull(),
+  );
+  expect((await main()).getAttribute('aria-checked')).toBe('true');
 });
