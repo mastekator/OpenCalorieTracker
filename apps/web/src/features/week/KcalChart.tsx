@@ -7,6 +7,7 @@ import {
 import {
   burnedAverage,
   burnedBar,
+  type BurnedChartStyle,
   type DayTotals,
   type EnergyDay,
 } from '@oct/shared';
@@ -27,6 +28,8 @@ type Props = {
   onOpenDay: (date: string) => void;
   /** Active energy of the period's days that have it (ADR-0048 §7); none keeps the chart as before. */
   burned?: readonly EnergyDay[];
+  /** View of the burned share (design OCT-164); anything but `mirror` draws it inside the bar. */
+  style?: BurnedChartStyle;
 };
 
 /** Month ticks; ticks within 2 days of today give way to today's own (OCT-19 §4). */
@@ -58,6 +61,7 @@ export function KcalChart({
   mode,
   onOpenDay,
   burned = [],
+  style,
 }: Props) {
   const { t, num, locale } = useT();
   const [tip, setTip] = useState<string | null>(null);
@@ -88,10 +92,16 @@ export function KcalChart({
   const burnedOf = new Map(burned.map((d) => [d.date, d.activeKcal]));
   const hasBurned = burned.length > 0;
   const average = burnedAverage(burned, today);
+  // Mirror: eaten up, burned down from the same baseline, each on its own scale.
+  const mirror = hasBurned && style === 'mirror';
   const top = chartScale(
-    [...past.map((d) => d.kcal), ...burned.map((d) => d.activeKcal)],
+    [
+      ...past.map((d) => d.kcal),
+      ...(mirror ? [] : burned.map((d) => d.activeKcal)),
+    ],
     norm,
   );
+  const burnedTop = Math.max(1, ...burned.map((d) => d.activeKcal)) * 1.08;
   const empty = past.every((d) => d.meals === 0);
   const format = (date: string, options: Intl.DateTimeFormatOptions) => {
     const s = new Intl.DateTimeFormat(locale, {
@@ -190,7 +200,7 @@ export function KcalChart({
             const bar = barOf(d.kcal, norm, top);
             const k = num(d.kcal);
             const b = burnedOf.get(d.date);
-            const layer = burnedBar(d.kcal, b, top);
+            const layer = mirror ? null : burnedBar(d.kcal, b, top);
             const eatenLabel =
               norm === null
                 ? t('chart.bar_no_norm', { day, k })
@@ -289,6 +299,24 @@ export function KcalChart({
           </span>
         )}
       </div>
+      {mirror && (
+        // The bar buttons above already read out burned per day.
+        <ol className="kchart__down" aria-hidden="true">
+          {days.map((d) => {
+            const b = d.date > today ? undefined : burnedOf.get(d.date);
+            return (
+              <li key={d.date} className="kchart__col">
+                {b !== undefined && (
+                  <span
+                    className="kchart__down-bar"
+                    style={{ height: `${(b / burnedTop) * 100}%` }}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <ol className="kchart__axis" aria-hidden="true">
         {days.map((d) => {
           const state =

@@ -52,6 +52,7 @@ describe('PATCH /api/account/settings', () => {
       normSnoozedUntil: null,
       checkinSeenWeek: null,
       goalKeptAtKg: null,
+      burnedChartStyle: null,
     });
     expect(await (await patch({ theme: 'dark' })).json()).toMatchObject({
       theme: 'dark',
@@ -80,6 +81,7 @@ describe('PATCH /api/account/settings', () => {
       normSnoozedUntil: null,
       checkinSeenWeek: null,
       goalKeptAtKg: null,
+      burnedChartStyle: null,
     });
     expect(syncRev()).toBe(3);
   });
@@ -161,6 +163,15 @@ describe('PATCH /api/account/settings', () => {
       { goalKeptAtKg: 0 },
     ])
       expect((await patch(bad)).status).toBe(400);
+  });
+
+  it('saves the burned chart style and clears it, refuses an unknown one', async () => {
+    const { patch } = await setup();
+    for (const burnedChartStyle of ['inBar', 'mirror', 'bands', 'lines', null])
+      expect(await (await patch({ burnedChartStyle })).json()).toMatchObject({
+        burnedChartStyle,
+      });
+    expect((await patch({ burnedChartStyle: 'pie' })).status).toBe(400);
   });
 
   it('ignores an edit older than the stored one and answers with current values', async () => {

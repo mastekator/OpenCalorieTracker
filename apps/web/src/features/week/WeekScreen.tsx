@@ -1,13 +1,14 @@
 import {
   daysBetween,
   summarize,
+  type BurnedChartStyle,
   type DayTotals,
   type EnergyDay,
   type Macros,
 } from '@oct/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Redirect, useLocation } from 'wouter';
-import { FileChartColumn, History } from 'lucide-react';
+import { ChartNoAxesColumn, FileChartColumn, History } from 'lucide-react';
 import {
   useDrinkEntries,
   useNorm,
@@ -15,8 +16,12 @@ import {
   usePeriod,
   useReports,
   useStreaks,
+  useDb,
+  useSettings,
 } from '../../data/DataContext';
+import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
+import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
@@ -28,6 +33,7 @@ import { usePager } from '../diary/usePager';
 import { useToday } from '../diary/useToday';
 import { REPORTS_PATH } from '../report/ReportScreen';
 import { reportPath } from '../report/period';
+import { BurnedStyleSheet, burnedStyleOf } from './BurnedStyleSheet';
 import { KcalChart } from './KcalChart';
 import { MacroAveragesCard } from './MacroAveragesCard';
 import { WeekBudgetCard } from './WeekBudgetCard';
@@ -62,6 +68,10 @@ type ViewProps = {
   reportCount?: number;
   /** Active energy of the period's days (ADR-0048 §7); undefined or empty: none. */
   burned?: readonly EnergyDay[];
+  /** The account's view of the burned share (design OCT-164); null or undefined: in the bar. */
+  chartStyle?: BurnedChartStyle | null;
+  /** A view picked in the «Style» sheet. */
+  onChartStyle?: (style: BurnedChartStyle) => void;
 };
 
 /** Bar heights of the 7.8 skeleton, repeated over the period. */
@@ -108,8 +118,13 @@ export function WeekView({
   streak,
   reportCount,
   burned,
+  chartStyle,
+  onChartStyle,
 }: ViewProps) {
   const { t } = useT();
+  const [styleOpen, setStyleOpen] = useState(false);
+  const style = burnedStyleOf(chartStyle);
+  const hasBurned = !!burned?.length;
   const [, navigate] = useLocation();
   const period = periodOf(mode, date);
   const link = (href: string) => ({
@@ -175,6 +190,35 @@ export function WeekView({
       <div className="week__body">
         {norm === null && <NormInvite onSet={onSetNorm} />}
         <div className="wcard">
+          {/* Without burned data there is one chart, nothing to pick (OCT-164). */}
+          {hasBurned && (
+            <div className="wcard__head">
+              <h2 className="wcard__title">{t('chart.style.card')}</h2>
+              <Button
+                variant="plain"
+                small
+                aria-haspopup="dialog"
+                aria-label={`${t('chart.style.title')}: ${t(`chart.style.${style}.name`)}`}
+                onClick={() => setStyleOpen(true)}
+              >
+                <ChartNoAxesColumn aria-hidden="true" />
+                {t('chart.style.button')}
+              </Button>
+              <BurnedStyleSheet
+                open={styleOpen}
+                value={style}
+                onSelect={(s) => {
+                  onChartStyle?.(s);
+                  setStyleOpen(false);
+                }}
+                onClose={() => setStyleOpen(false)}
+                days={days}
+                burned={burned}
+                today={today}
+                norm={norm && norm.kcal}
+              />
+            </div>
+          )}
           <KcalChart
             // A new period drops the month tip.
             key={period.from}
@@ -184,6 +228,7 @@ export function WeekView({
             mode={mode}
             onOpenDay={onOpenDay}
             burned={burned}
+            style={style}
           />
         </div>
         {/* The report of the period on the chart, and the saved ones (OCT-153 1.1). */}
@@ -289,8 +334,14 @@ function Week({
   const nav = usePeriodNav(mode, to, today);
   const streaks = useStreaks(today);
   const { reports } = useReports(false);
+  const db = useDb();
+  const settings = useSettings();
   return (
     <WeekView
+      chartStyle={settings?.burnedChartStyle}
+      onChartStyle={(burnedChartStyle) =>
+        void patchSettings(db, { burnedChartStyle })
+      }
       reportCount={reports?.length}
       mode={mode}
       date={from}

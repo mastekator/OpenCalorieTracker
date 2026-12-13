@@ -25,7 +25,8 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
        norm_snoozed_until AS normSnoozedUntil,
-       checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg
+       checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg,
+       burned_chart_style AS burnedChartStyle
        FROM users WHERE id = ?`,
     )
     .get(userId) as Omit<
@@ -96,6 +97,7 @@ const COLUMNS: Record<string, string> = {
   normSnoozedUntil: 'norm_snoozed_until',
   checkinSeenWeek: 'checkin_seen_week',
   goalKeptAtKg: 'goal_kept_at_kg',
+  burnedChartStyle: 'burned_chart_style',
 };
 
 /** Language, theme, units and photo retention of one's own account (ADR-0011 §3, AC-0.3, ADR-0008). */

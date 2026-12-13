@@ -242,6 +242,30 @@ describe('KcalChart', () => {
       expect(document.querySelectorAll('.kchart__burned-over')).toHaveLength(1);
     });
 
+    it('mirror: burned hangs below on its own scale, the bar stays whole', async () => {
+      await show({ burned: BURNED, style: 'mirror' });
+      expect(document.querySelectorAll('.kchart__burned')).toHaveLength(0);
+      expect(document.querySelectorAll('.kchart__burned-over')).toHaveLength(0);
+      const down = [
+        ...document.querySelectorAll<HTMLElement>('.kchart__down-bar'),
+      ];
+      expect(down.map((b) => b.style.height)).toEqual([
+        '78.1893%', // 380 of 450 × 1.08
+        '92.5926%',
+        '0%',
+      ]);
+      expect(
+        screen.getByRole('button', {
+          name: 'Mon, Nov 9: 1,850 of 2,100 kcal, burned 380 kcal',
+        }),
+      ).toBeTruthy();
+    });
+
+    it('mirror without burned data is the plain chart', async () => {
+      await show({ style: 'mirror' });
+      expect(document.querySelector('.kchart__down')).toBeNull();
+    });
+
     it('averages the days with data before today', async () => {
       await show({ burned: BURNED });
       expect(screen.getByText('Burned on average 420 kcal a day')).toBeTruthy();

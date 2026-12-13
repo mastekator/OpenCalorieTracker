@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type DayTotals, type Macros } from '@oct/shared';
-import { fn } from 'storybook/test';
+import { fn, userEvent, within } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { RUNNING } from '../streaks/fixtures';
@@ -144,4 +144,70 @@ export const DesktopWithStreak: Story = { args: streak, globals: desktop };
 export const DesktopWithStreakDark: Story = {
   args: streak,
   globals: { ...desktop, ...dark },
+};
+
+const BURNED = [380, 520, null, 450].flatMap((k, i) =>
+  k === null ? [] : [{ date: addDays('2026-11-09', i), activeKcal: k }],
+);
+const MONTH_BURNED = [
+  450,
+  520,
+  null,
+  610,
+  780,
+  300,
+  410,
+  560,
+  480,
+  900,
+  600,
+].flatMap((k, i) =>
+  k === null ? [] : [{ date: addDays('2026-11-01', i), activeKcal: k }],
+);
+
+/** Burned data: the «Style» button in the chart card (design OCT-164). */
+export const Burned: Story = { args: { burned: BURNED, onChartStyle: fn() } };
+export const BurnedDark: Story = { ...Burned, globals: dark };
+export const BurnedMirror: Story = {
+  args: { ...Burned.args, chartStyle: 'mirror' },
+};
+export const BurnedMirrorDark: Story = { ...BurnedMirror, globals: dark };
+export const BurnedMonth: Story = {
+  args: { ...Month.args, burned: MONTH_BURNED, onChartStyle: fn() },
+};
+export const BurnedMonthDark: Story = { ...BurnedMonth, globals: dark };
+export const BurnedMonthMirror: Story = {
+  args: { ...BurnedMonth.args, chartStyle: 'mirror' },
+};
+export const BurnedMonthMirrorDark: Story = {
+  ...BurnedMonthMirror,
+  globals: dark,
+};
+export const BurnedMirror320: Story = {
+  ...BurnedMirror,
+  globals: { viewport: { value: 'phone320' } },
+};
+/** The «Chart style» sheet with live previews of the period. */
+export const StyleSheet: Story = {
+  ...BurnedMirror,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', {
+        name: /Chart style|Вид графика/,
+      }),
+    );
+  },
+};
+export const StyleSheetDark: Story = { ...StyleSheet, globals: dark };
+export const StyleSheetMonth: Story = {
+  ...BurnedMonthMirror,
+  play: StyleSheet.play,
+};
+export const StyleSheet320: Story = {
+  ...StyleSheet,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const StyleSheetRussian: Story = {
+  ...StyleSheet,
+  globals: { locale: 'ru' },
 };
