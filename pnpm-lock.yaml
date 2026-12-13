@@ -66,6 +66,9 @@ importers:
       '@oct/auth-session':
         specifier: workspace:*
         version: link:plugins/auth-session
+      '@oct/health':
+        specifier: workspace:*
+        version: link:plugins/health
     devDependencies:
       '@capacitor/cli':
         specifier: ^9.1.1
@@ -75,6 +78,12 @@ importers:
         version: 6.0.3
 
   apps/mobile/plugins/auth-session:
+    dependencies:
+      '@capacitor/core':
+        specifier: ^9.1.1
+        version: 9.1.1
+
+  apps/mobile/plugins/health:
     dependencies:
       '@capacitor/core':
         specifier: ^9.1.1
@@ -151,6 +160,9 @@ importers:
       '@oct/auth-session':
         specifier: workspace:*
         version: link:../mobile/plugins/auth-session
+      '@oct/health':
+        specifier: workspace:*
+        version: link:../mobile/plugins/health
       '@oct/shared':
         specifier: workspace:*
         version: link:../../packages/shared
