@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMPOSITION_MAX_ROWS,
   compositionSchema,
   compositionSnapshotSchema,
   doseComposition,
+  mergeComposition,
   toCatalogUnit,
   type CompositionRow,
   type SubstanceRow,
@@ -124,5 +126,47 @@ describe('doseComposition', () => {
     expect(doseComposition(null, tablets2, 1, 'tablet')).toBeNull();
     expect(doseComposition(undefined, tablets2, 1, 'tablet')).toBeNull();
     expect(doseComposition([], tablets2, 1, 'tablet')).toBeNull();
+  });
+});
+
+describe('mergeComposition (ADR-0060 §7)', () => {
+  const zinc = { key: 'zincMg', amount: 25, unit: 'mg' } as const;
+  const herb = { name: 'Herb', amount: 100, unit: 'mg' } as const;
+  const baseZinc = { key: 'zincMg', amount: 15, unit: 'mg' } as const;
+  const vitD = { key: 'vitDMcg', amount: 50, unit: 'mcg' } as const;
+
+  it('keeps the label on a clash and adds only missing substances from the base', () => {
+    expect(mergeComposition([zinc, herb], [baseZinc, vitD])).toEqual({
+      composition: [zinc, herb, vitD],
+      source: 'both',
+    });
+  });
+
+  it('is the label when the base adds nothing or has nothing', () => {
+    expect(mergeComposition([zinc], [baseZinc]).source).toBe('label');
+    expect(mergeComposition([zinc], [])).toEqual({
+      composition: [zinc],
+      source: 'label',
+    });
+  });
+
+  it('is the base without a label, null without both', () => {
+    expect(mergeComposition([], [vitD])).toEqual({
+      composition: [vitD],
+      source: 'base',
+    });
+    expect(mergeComposition([], [])).toEqual({ composition: [], source: null });
+  });
+
+  it('stays within the row limit', () => {
+    const label = Array.from({ length: COMPOSITION_MAX_ROWS }, (_, i) => ({
+      name: `Herb ${i}`,
+      amount: 1,
+      unit: 'mg' as const,
+    }));
+    expect(mergeComposition(label, [vitD])).toEqual({
+      composition: label,
+      source: 'label',
+    });
   });
 });

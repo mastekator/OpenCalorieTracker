@@ -3260,6 +3260,23 @@ export const en = {
         other: 'Left out {count} lines:',
       },
       dropped_hint: 'Add them by hand if you need them.',
+      /** ADR-0060 §7: whose composition a photo draft has. */
+      source: {
+        label: {
+          one: 'Ingredients from the label: {count} line. Please check.',
+          other: 'Ingredients from the label: {count} lines. Please check.',
+        },
+        base: {
+          one: 'Ingredients from the database by barcode: {count} line. Please check.',
+          other:
+            'Ingredients from the database by barcode: {count} lines. Please check.',
+        },
+        both: {
+          one: 'Ingredients from the label, completed from the database by barcode: {count} line. Please check.',
+          other:
+            'Ingredients from the label, completed from the database by barcode: {count} lines. Please check.',
+        },
+      },
       dropped_reason: {
         percent_only: '“{name}” — only % daily value, no amount',
         too_high:

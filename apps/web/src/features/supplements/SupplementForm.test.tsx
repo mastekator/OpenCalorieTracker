@@ -565,6 +565,7 @@ describe('SupplementForm composition (OCT-968)', () => {
         { key: 'vitDMcg', amount: 50, unit: 'mcg' },
         { key: 'zincMg', amount: 15, unit: 'mg' },
       ],
+      compositionSource: 'both',
       dropped: [
         { name: 'Beta-carotene', reason: 'percent_only' },
         { name: 'Vitamin B12 50000 µg', reason: 'too_high' },
@@ -572,6 +573,11 @@ describe('SupplementForm composition (OCT-968)', () => {
       truncated: true,
     });
     await screen.findByText('Vitamin D');
+    expect(
+      screen.getByText(
+        'Ingredients from the label, completed from the database by barcode: 2 lines. Please check.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(/Left out 2 lines:/)).toBeTruthy();
     expect(
       screen.getByText('“Beta-carotene” — only % daily value, no amount'),
@@ -639,6 +645,7 @@ describe('SupplementForm composition (OCT-968)', () => {
     });
     await screen.findByText(/Copy the ingredients from the label/);
     expect(screen.queryByText(/Left out/)).toBeNull();
+    expect(screen.queryByText(/^Ingredients from/)).toBeNull();
     await save();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls(fetch)[0]?.body.composition).toBeNull();

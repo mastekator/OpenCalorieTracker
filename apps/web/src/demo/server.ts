@@ -1097,6 +1097,7 @@ async function route(
           ? {
               draft: { name: null, doseAmount: null, doseUnit: null },
               source: 'none',
+              compositionSource: null,
               barcode: { code: null, status: 'unread' },
               label: 'not_found',
             }
@@ -1108,6 +1109,7 @@ async function route(
                 composition: [{ key: 'vitDMcg', amount: 2000, unit: 'iu' }],
               },
               source: 'base',
+              compositionSource: 'label',
               barcode: { code: '4006381333931', status: 'found' },
               label: 'label',
             }
