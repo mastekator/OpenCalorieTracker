@@ -34,6 +34,7 @@
 }
 .checkin__v {
   display: flex;
+  hyphens: manual; /* whole words: the action wraps under the value instead */
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
