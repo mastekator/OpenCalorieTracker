@@ -227,6 +227,7 @@
 .list-row__label {
   flex: 1;
   min-width: 0;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 

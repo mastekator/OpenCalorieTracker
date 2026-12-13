@@ -187,7 +187,7 @@ const SERVING_UNITS: Record<string, SupplementUnit> = {
 export const unitOf = (word: string): SupplementUnit | null =>
   SERVING_UNITS[word.toLowerCase()] ?? null;
 
-/** `POST /api/ai/supplements/label` answer (ADR-0025 §5): `label` — dose read from the label, `guess` — known product, check it. */
+/** The label read off a photo by the model (ADR-0025 §5), inside `POST /api/supplements/photo`: `label` — dose read from the label, `guess` — known product, check it. */
 export interface SupplementLabel {
   result: 'label' | 'guess' | 'not_found';
   name: string | null;

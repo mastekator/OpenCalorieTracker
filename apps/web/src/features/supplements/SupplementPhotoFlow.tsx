@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { SearchX } from 'lucide-react';
-import { z } from 'zod';
-import { SUPPLEMENT_UNITS, type SupplementLabel } from '@oct/shared';
+import { Camera, CloudOff, ScanBarcode, SearchX, WifiOff } from 'lucide-react';
+import { supplementPhotoSchema, type SupplementPhoto } from '@oct/shared';
 import { api, ApiError, isDemoOff } from '../../api/client';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -15,71 +14,98 @@ import type { SupplementDraft } from './SupplementForm';
 import '../meals/RecognitionState.css';
 import './SupplementPhotoFlow.css';
 
-const labelSchema = z.object({
-  result: z.enum(['label', 'guess', 'not_found']),
-  name: z.string().nullable(),
-  doseAmount: z.number().nullable(),
-  doseUnit: z.enum(SUPPLEMENT_UNITS).nullable(),
-});
-
+type Draft = SupplementPhoto['draft'];
 type Step =
-  | { at: 'hint' }
   | { at: 'wait'; url: string }
-  | { at: 'check'; url: string; label: SupplementLabel }
-  | { at: 'none' };
+  | { at: 'check'; url: string; draft: Draft }
+  | { at: 'miss'; kind: 'code' | 'base' | 'nothing'; code: string | null }
+  | { at: 'retry'; kind: 'down' | 'offline' };
+
+/** OCT-931: the answer → the form draft, the «Check» step for a guess, or a miss screen. */
+export function photoStep(
+  r: SupplementPhoto,
+  url = '',
+): SupplementDraft | Step {
+  const { draft, barcode, label } = r;
+  if (r.source === 'base')
+    return label && draft.doseAmount != null
+      ? { mode: 'both', ...draft }
+      : { mode: 'barcode', ...draft };
+  if (r.source === 'label')
+    return label === 'guess'
+      ? { at: 'check', url, draft }
+      : {
+          mode: 'label',
+          ...draft,
+          noBarcode: barcode.status === 'missing' || undefined,
+        };
+  // a read barcode missing from the base wins over a failed label: keep the code
+  if (barcode.code) return { at: 'miss', kind: 'base', code: barcode.code };
+  return label
+    ? { at: 'miss', kind: 'nothing', code: null }
+    : { at: 'miss', kind: 'code', code: null };
+}
 
 type Props = {
-  /** A photo already chosen (desktop drop, paste, picker): reading starts at once, no 4.1. */
-  file?: File;
+  /** The chosen photo: reading starts at once (OCT-929: no hint screen). */
+  file: File;
+  /** AI is on: the label is read too (only words the waiting screen). */
+  ai?: boolean;
   /** The form to open: a draft from the photo, or none for «Enter manually». */
   onDone: (draft?: SupplementDraft) => void;
+  /** «Enter barcode digits» on a miss; none when barcode lookups are off. */
+  onDigits?: () => void;
   onClose: () => void;
 };
 
 /**
- * OCT-144 4.1–4.7 (ADR-0025 §5): hint, reading, «Check» for a guess, not found. A label answer and
- * an AI error go straight to the form (4.3, 4.8). Leaving cancels the request; the photo is not kept.
+ * OCT-931 (OCT-929 mockups): one photo → `POST /api/supplements/photo` → the form, «Check» for a
+ * guess, a miss screen, or «Try again» (same photo, same requestId). The photo is not kept.
  */
-export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
+export function SupplementPhotoFlow({
+  file,
+  ai = false,
+  onDone,
+  onDigits,
+  onClose,
+}: Props) {
   const { t } = useT();
   const withConsent = useAiConsent();
   const doseText = useDoseText();
-  const [step, setStep] = useState<Step>(
-    file ? { at: 'wait', url: '' } : { at: 'hint' },
-  );
-  const camera = useRef<HTMLInputElement>(null);
-  const gallery = useRef<HTMLInputElement>(null);
-  const ctrl = useRef<AbortController | null>(null);
+  const [step, setStep] = useState<Step>({ at: 'wait', url: '' });
   const url = useRef('');
+  const picker = useRef<HTMLInputElement>(null);
+  const ctrl = useRef<AbortController | null>(null);
+  // The photo being read: «Try again» sends the same bytes with the same id.
+  const sent = useRef<{ file: File; requestId: string; body?: Blob }>(null);
 
-  const read = async (f: File) => {
+  const send = async () => {
     ctrl.current?.abort();
     const c = (ctrl.current = new AbortController());
-    URL.revokeObjectURL(url.current);
-    url.current = URL.createObjectURL(f);
+    const req = sent.current!;
     setStep({ at: 'wait', url: url.current });
     try {
-      // One id per photo: a retry after the consent dialog gets the same answer (ADR-0025 §5).
-      // Inside try: without HTTPS crypto.randomUUID is missing and must not hang the screen.
-      const requestId = crypto.randomUUID();
-      const body = await prepareImage(f);
-      const label = await withConsent('photo', () =>
-        api(`/api/ai/supplements/label?requestId=${requestId}`, labelSchema, {
-          method: 'POST',
-          body,
-          signal: c.signal,
-        }),
+      req.body ??= await prepareImage(req.file);
+      const r = await withConsent('photo', () =>
+        api(
+          `/api/supplements/photo?requestId=${req.requestId}`,
+          supplementPhotoSchema,
+          { method: 'POST', body: req.body, signal: c.signal },
+        ),
       );
       if (c.signal.aborted) return;
-      if (label.result === 'not_found') setStep({ at: 'none' });
-      else if (label.result === 'guess')
-        setStep({ at: 'check', url: url.current, label });
-      else onDone({ mode: 'label', ...label });
+      const next = photoStep(r, url.current);
+      if ('at' in next) setStep(next);
+      else onDone(next);
     } catch (err) {
       if (c.signal.aborted) return;
       if (isDemoOff(err)) return onClose();
       if (err instanceof ImageDecodeError)
         return onDone({ mode: 'error', error: 'photo_invalid' });
+      if (err instanceof ApiError && err.status === 0)
+        return setStep({ at: 'retry', kind: 'offline' });
+      if (err instanceof ApiError && err.code === 'barcode_lookup_unavailable')
+        return setStep({ at: 'retry', kind: 'down' });
       onDone({
         mode: 'error',
         error: err instanceof ApiError ? err.code : 'internal',
@@ -87,68 +113,68 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
     }
   };
 
+  const read = (f: File) => {
+    URL.revokeObjectURL(url.current);
+    url.current = URL.createObjectURL(f);
+    try {
+      // One id per photo (ADR-0025 §5). Without HTTPS crypto.randomUUID is missing: no hang.
+      sent.current = { file: f, requestId: crypto.randomUUID() };
+    } catch {
+      return onDone({ mode: 'error', error: 'internal' });
+    }
+    void send();
+  };
+
   useEffect(() => {
-    if (file) void read(file);
+    read(file);
     return () => {
       ctrl.current?.abort();
       URL.revokeObjectURL(url.current);
     };
   }, []);
 
-  const picked = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const f = event.target.files?.[0];
-    event.target.value = ''; // the same file can be chosen again
-    if (f) void read(f);
-  };
-  const manual = (
-    <Button variant="tonal" onClick={() => onDone()}>
+  const retake = (
+    <Button onClick={() => picker.current?.click()}>
+      <Camera aria-hidden="true" />
+      {t('supp.retake')}
+    </Button>
+  );
+  const manual = (variant: 'tonal' | 'plain' | 'primary' = 'tonal') => (
+    <Button variant={variant} onClick={() => onDone()}>
       {t('supp.way_manual')}
     </Button>
   );
 
-  let title = t('supp.way_photo');
+  let title = t('supp.way_snap');
   let body;
   let footer;
-  if (step.at === 'hint') {
-    body = (
-      <div className="supp-photo">
-        <FactsExample label={t('supp.photo_example')} />
-        <p>{t('supp.photo_hint')}</p>
-      </div>
-    );
-    footer = (
-      <div className="supp-photo__footer">
-        <Button onClick={() => camera.current?.click()}>
-          {t('supp.photo_take')}
-        </Button>
-        <Button variant="tonal" onClick={() => gallery.current?.click()}>
-          {t('supp.photo_gallery')}
-        </Button>
-      </div>
-    );
-  } else if (step.at === 'wait') {
+  if (step.at === 'wait') {
     body = (
       <div className="recog__wait" role="status">
         <div className="recog__photo">
           {step.url && <img src={step.url} alt="" />}
           <span className="recog__glint" aria-hidden="true" />
         </div>
-        <p className="recog__title">{t('supp.reading')}</p>
-        <p className="recog__hint">{t('supp.reading_time')}</p>
+        <p className="recog__title">
+          {t(ai ? 'supp.reading_pack' : 'supp.reading_bc')}
+        </p>
+        <p className="recog__hint">
+          {t(ai ? 'supp.reading_pack_time' : 'supp.reading_bc_time')}
+        </p>
       </div>
     );
-    footer = <div className="supp-photo__footer">{manual}</div>;
+    footer = <div className="supp-photo__footer">{manual()}</div>;
   } else if (step.at === 'check') {
-    const { label } = step;
+    const { draft } = step;
     title = t('supp.check_title');
     body = (
       <div className="supp-photo supp-photo--check">
         {step.url && <img className="supp-photo__shot" src={step.url} alt="" />}
         <div className="supp-photo__card">
           <p className="supp-photo__looks">{t('supp.looks_like')}</p>
-          <p className="supp-photo__name">{label.name}</p>
+          <p className="supp-photo__name">{draft.name}</p>
           <p className="supp-photo__dose">
-            {doseText(label) ?? t('supp.dose_unknown_photo')}
+            {doseText(draft) ?? t('supp.dose_unknown_photo')}
           </p>
         </div>
         <Banner tone="warning">{t('supp.not_from_label')}</Banner>
@@ -156,114 +182,108 @@ export function SupplementPhotoFlow({ file, onDone, onClose }: Props) {
     );
     footer = (
       <div className="supp-photo__footer">
-        <Button onClick={() => onDone({ mode: 'checked', ...label })}>
+        <Button onClick={() => onDone({ mode: 'checked', ...draft })}>
           {t('supp.guess_yes')}
         </Button>
         <Button
           variant="tonal"
-          onClick={() => onDone({ mode: 'guess', ...label })}
+          onClick={() => onDone({ mode: 'guess', ...draft })}
         >
           {t('supp.guess_fix')}
         </Button>
-        <Button variant="tonal" onClick={() => setStep({ at: 'hint' })}>
+        <Button variant="tonal" onClick={() => picker.current?.click()}>
           {t('supp.photo_label')}
         </Button>
       </div>
     );
-  } else
+  } else if (step.at === 'miss') {
+    const base = step.kind === 'base';
     body = (
       <ScreenState
-        icon={<SearchX />}
+        icon={
+          step.kind === 'code' ? (
+            <ScanBarcode />
+          ) : base ? (
+            <SearchX />
+          ) : (
+            <Camera />
+          )
+        }
         role="status"
-        title={t('supp.not_found')}
+        focusTitle
+        title={t(
+          base
+            ? 'supp.miss_base'
+            : step.kind === 'code'
+              ? 'supp.miss_code'
+              : 'supp.not_found',
+        )}
+        action={
+          base ? (
+            <>
+              {manual('primary')}
+              <Button variant="plain" onClick={() => picker.current?.click()}>
+                {t('supp.retake')}
+              </Button>
+            </>
+          ) : (
+            <>
+              {retake}
+              {onDigits && (
+                <Button variant="tonal" onClick={onDigits}>
+                  <ScanBarcode aria-hidden="true" />
+                  {t('supp.bc_enter')}
+                </Button>
+              )}
+              {manual('plain')}
+            </>
+          )
+        }
+      >
+        {base
+          ? t('supp.miss_base_body', { code: step.code ?? '' })
+          : t(
+              step.kind === 'code'
+                ? 'supp.miss_code_body'
+                : 'supp.not_found_body',
+            )}
+      </ScreenState>
+    );
+  } else {
+    const down = step.kind === 'down';
+    body = (
+      <ScreenState
+        icon={down ? <CloudOff /> : <WifiOff />}
+        tone="warning"
+        role="status"
+        focusTitle
+        title={t(down ? 'supp.bc_down' : 'supp.offline')}
         action={
           <>
-            <Button onClick={() => setStep({ at: 'hint' })}>
-              {t('supp.retake')}
-            </Button>
-            {manual}
+            <Button onClick={() => void send()}>{t('common.retry')}</Button>
+            {manual('plain')}
           </>
         }
       >
-        {t('supp.not_found_body')}
+        {t(down ? 'supp.bc_down_retry' : 'supp.offline_body')}
       </ScreenState>
     );
+  }
 
   return (
     <Sheet open onClose={onClose} title={title} footer={footer}>
       {body}
       <input
-        ref={camera}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        onChange={picked}
-      />
-      <input
-        ref={gallery}
+        ref={picker}
         type="file"
         accept="image/*"
         hidden
-        onChange={picked}
+        onChange={(event) => {
+          const f = event.target.files?.[0];
+          event.target.value = ''; // the same file can be chosen again
+          if (f) read(f);
+        }}
       />
     </Sheet>
-  );
-}
-
-/** OCT-144 4.1: a muted sketch of a Supplement Facts panel, shows what to shoot. */
-function FactsExample({ label }: { label: string }) {
-  return (
-    <svg
-      className="supp-photo__example"
-      viewBox="0 0 400 300"
-      preserveAspectRatio="xMidYMid slice"
-      role="img"
-      aria-label={label}
-    >
-      <rect
-        className="supp-photo__paper"
-        x="60"
-        y="20"
-        width="280"
-        height="270"
-      />
-      <g className="supp-photo__ink">
-        <text x="74" y="52" fontSize="24" fontWeight="800">
-          Supplement Facts
-        </text>
-        <rect x="74" y="60" width="252" height="2" />
-        <text x="74" y="82" fontSize="13">
-          Serving Size: 1 Softgel
-        </text>
-        <text x="74" y="100" fontSize="13">
-          Servings Per Container: 120
-        </text>
-        <rect x="74" y="108" width="252" height="7" />
-        <text x="74" y="132" fontSize="12" fontWeight="700">
-          Amount Per Serving
-        </text>
-        <text x="326" y="132" fontSize="12" fontWeight="700" textAnchor="end">
-          % DV
-        </text>
-        <rect x="74" y="138" width="252" height="1" />
-        <text x="74" y="158" fontSize="13">
-          Vitamin D3 (as cholecalciferol)
-        </text>
-        <text x="74" y="176" fontSize="13" fontWeight="700">
-          50 mcg (2000 IU)
-        </text>
-        <text x="326" y="176" fontSize="13" textAnchor="end">
-          250%
-        </text>
-        <rect x="74" y="186" width="252" height="4" />
-        <text x="74" y="210" fontSize="11">
-          Other ingredients: extra virgin olive oil,
-        </text>
-        <text x="74" y="226" fontSize="11">
-          softgel (gelatin, glycerin).
-        </text>
-      </g>
-    </svg>
   );
 }

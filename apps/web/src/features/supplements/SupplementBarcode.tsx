@@ -86,7 +86,7 @@ export function productDraft(p: Product): SupplementDraft {
 type Props = {
   /** Found: the filled form (3.3); no draft: a blank one. */
   onDone: (draft?: SupplementDraft) => void;
-  /** «By photo» after a miss; only with AI. */
+  /** «Take a photo» after a miss. */
   onPhoto?: () => void;
   lookup?: (code: string, signal?: AbortSignal) => Promise<BarcodeResult>;
 };
@@ -125,7 +125,7 @@ export function SupplementBarcode({
     miss?.off === 'offline'
       ? t('supp.need_net')
       : down
-        ? t('supp.bc_down_body')
+        ? t('supp.bc_down_retry')
         : miss?.off === 'disabled' || miss?.off === 'blocked'
           ? t(`manual_dish.barcode.off_${miss.off}`)
           : normalizeGtin(value);
@@ -151,7 +151,7 @@ export function SupplementBarcode({
           action={
             <>
               {onPhoto && (
-                <Button onClick={onPhoto}>{t('supp.way_photo')}</Button>
+                <Button onClick={onPhoto}>{t('supp.way_snap')}</Button>
               )}
               <Button
                 variant={onPhoto ? 'tonal' : 'primary'}
