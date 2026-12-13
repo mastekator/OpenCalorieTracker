@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { SUBSTANCE_KEYS, SUBSTANCES, type Substance } from './substances.js';
-import { SUPPLEMENT_DOSE_MAX, type SupplementUnit } from './supplements.js';
+import {
+  SUPPLEMENT_DOSE_MAX,
+  supplementUnitSchema,
+  type SupplementUnit,
+} from './supplements.js';
 
 export const COMPOSITION_MAX_ROWS = 40;
 
@@ -101,3 +105,50 @@ export function doseComposition(
       : 1;
   return composition.map((row) => ({ ...row, amount: row.amount * servings }));
 }
+
+/** A label row the server did not take (ADR-0060 §6). */
+export const labelDroppedSchema = z.object({
+  name: z.string(),
+  reason: z.enum(['percent_only', 'too_high', 'unit', 'duplicate']),
+});
+export type LabelDropped = z.infer<typeof labelDroppedSchema>;
+
+/** The label read off a photo by the model (ADR-0025 §5), inside `POST /api/supplements/photo`: `label` — dose read from the label, `guess` — known product, check it. */
+export interface SupplementLabel {
+  result: 'label' | 'guess' | 'not_found';
+  name: string | null;
+  doseAmount: number | null;
+  doseUnit: SupplementUnit | null;
+  /** Per serving, as printed; empty when nothing was read (ADR-0060 §6). */
+  composition: CompositionRow[];
+  /** Rows the server did not take, with the reason, for the check screen. */
+  dropped: LabelDropped[];
+  /** More than `COMPOSITION_MAX_ROWS` rows were read; the first ones are kept. */
+  truncated: boolean;
+}
+
+/**
+ * `POST /api/supplements/photo` answer (OCT-930): one photo read for a barcode and, with AI, the label.
+ * `source` — where the name came from: `base` (a product by the barcode), `label`, or `none` (nothing read).
+ * `barcode.status`: `found`, `missing` (not in the base), `unread` (no barcode on the photo),
+ * `down` (the base did not answer), `off` (the outside base is turned off and nothing was found here).
+ * `label` — the model's verdict, null without AI.
+ * `draft.composition`, `dropped`, `truncated` — from the label, only when it gave them (ADR-0060 §6).
+ */
+export const supplementPhotoSchema = z.object({
+  draft: z.object({
+    name: z.string().nullable(),
+    doseAmount: z.number().nullable(),
+    doseUnit: supplementUnitSchema.nullable(),
+    composition: rowsSchema.optional(),
+  }),
+  source: z.enum(['base', 'label', 'none']),
+  barcode: z.object({
+    code: z.string().nullable(),
+    status: z.enum(['found', 'missing', 'unread', 'down', 'off']),
+  }),
+  label: z.enum(['label', 'guess', 'not_found']).nullable(),
+  dropped: z.array(labelDroppedSchema).optional(),
+  truncated: z.literal(true).optional(),
+});
+export type SupplementPhoto = z.infer<typeof supplementPhotoSchema>;
