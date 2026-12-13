@@ -20,7 +20,11 @@ const MAX_QUERY = 100;
 // Built once per process: every createApp in tests shares it.
 let byId: Map<string, Food> | undefined;
 
-const hitOf = (food: Food, name: string, last: number | null): FoodHit => ({
+export const hitOf = (
+  food: Food,
+  name: string,
+  last: number | null,
+): FoodHit => ({
   id: food.id,
   name,
   kcal100: food.kcal,

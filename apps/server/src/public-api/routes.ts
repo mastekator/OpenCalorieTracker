@@ -36,7 +36,7 @@ const periodQuery = z
   .object({ from: z.iso.date(), to: z.iso.date() })
   .refine((q) => q.from <= q.to, { path: ['to'] });
 
-const checkLength = (from: string, to: string, max: number) => {
+export const checkLength = (from: string, to: string, max: number) => {
   if (daysBetween(from, to) + 1 > max)
     throw new ApiError(400, 'period_too_long', { max });
 };

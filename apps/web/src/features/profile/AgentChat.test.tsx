@@ -787,4 +787,74 @@ describe('AgentChat answer dock (OCT-984)', () => {
         .disabled,
     ).toBe(true);
   });
+
+  describe('on a phone: the wheel', () => {
+    beforeEach(() =>
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: q === '(pointer: coarse)',
+      })),
+    );
+    afterEach(() => vi.unstubAllGlobals());
+    const sendButton = (name: string | RegExp) =>
+      screen.getByRole('button', { name }) as HTMLButtonElement;
+
+    it('Send is off until the wheel moves, then sends the same text as the field', async () => {
+      const sent = chat([ask('heightCm')], [ask('weightKg')]);
+      await setup();
+      await screen.findByRole('group', { name: 'Height' });
+      expect(screen.queryByRole('textbox', { name: 'Height' })).toBeNull();
+      expect(sendButton('Scroll the wheel').disabled).toBe(true);
+      fireEvent.keyDown(screen.getByRole('spinbutton', { name: 'Height' }), {
+        key: 'ArrowUp',
+      });
+      fireEvent.click(sendButton('Send: 171 cm'));
+      await screen.findByRole('group', { name: 'Weight' });
+      expect(sent).toEqual(['171 cm']);
+      expect(document.activeElement).toBe(
+        screen.getByRole('spinbutton', { name: 'Weight' }),
+      );
+      // Tapping the middle row takes the start value.
+      fireEvent.click(screen.getByText('70'));
+      fireEvent.click(sendButton('Send: 70 kg'));
+      await waitFor(() => expect(sent).toEqual(['171 cm', '70 kg']));
+    });
+
+    it('«My weight changed» puts the wheel on the weight, Send is on at once', async () => {
+      const sent = chat([{ role: 'assistant', kind: 'opening', known: full }]);
+      await setup();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'My weight changed' }),
+      );
+      const whole = screen.getByRole('spinbutton', { name: 'Weight' });
+      expect(whole.getAttribute('aria-valuenow')).toBe('85');
+      fireEvent.click(sendButton('Send: 85 kg'));
+      await waitFor(() => expect(sent).toEqual(['My weight changed: 85 kg']));
+    });
+
+    it('keeps the wheel value through text and back', async () => {
+      chat([ask('heightCm')]);
+      await setup();
+      await screen.findByRole('group', { name: 'Height' });
+      fireEvent.keyDown(screen.getByRole('spinbutton', { name: 'Height' }), {
+        key: 'ArrowDown',
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Answer in text' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Enter a number' }));
+      expect(sendButton('Send: 169 cm').disabled).toBe(false);
+    });
+
+    it('Android keeps the date field, the wheel stays for numbers', async () => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+        'Mozilla/5.0 (Linux; Android 14) Chrome/124 Mobile',
+      );
+      chat([ask('birthDate')]);
+      await setup();
+      await screen.findByRole('group', { name: 'Date of birth' });
+      expect(screen.queryByRole('spinbutton')).toBeNull();
+      expect(
+        screen.getByLabelText('Date of birth', { selector: 'input' }),
+      ).toBeTruthy();
+      vi.restoreAllMocks();
+    });
+  });
 });

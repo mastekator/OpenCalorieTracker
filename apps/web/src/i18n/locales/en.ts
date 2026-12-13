@@ -1040,6 +1040,9 @@ export const en = {
       to_number: 'Enter a number',
       birth_check: 'Check the date of birth: that age doesn’t look right.',
       age_range: 'Age should be 1 to 100.',
+      tenths: 'Tenths',
+      spin: 'Scroll the wheel',
+      send_value: 'Send: {value}',
     },
     ask: {
       sex: 'Which formula should I use — male or female?',
