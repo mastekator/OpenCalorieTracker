@@ -9,7 +9,7 @@ import type {
   Recipe,
   SyncResponse,
 } from '@oct/shared';
-import { recipeInputSchema } from '@oct/shared';
+import { recipeInputSchema, supplementPhotoSchema } from '@oct/shared';
 import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
@@ -197,6 +197,16 @@ describe('demoApi', () => {
         body: { ...input, items: [] },
       }),
     ).rejects.toMatchObject({ status: 400, code: 'validation_failed' });
+  });
+
+  it('reads nothing off a supplement photo (no AI, no barcodes)', async () => {
+    expect(
+      await demoApi(
+        `/api/supplements/photo?requestId=${crypto.randomUUID()}`,
+        supplementPhotoSchema,
+        { method: 'POST', body: new Blob(['jpeg']) },
+      ),
+    ).toMatchObject({ source: 'none', barcode: { status: 'unread' } });
   });
 
   it('answers an unknown route with demo_unavailable', async () => {

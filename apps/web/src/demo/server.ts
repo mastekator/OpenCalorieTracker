@@ -57,6 +57,7 @@ import {
   type ReadyDish,
   type Recipe,
   type StoredAward,
+  type SupplementPhoto,
   type SyncResponse,
   type WaterGoal,
 } from '@oct/shared';
@@ -1088,6 +1089,14 @@ async function route(
     // Nothing is read off the photos: the samples have no barcodes.
     case 'POST /photos/:id/barcodes':
       return { codes: [] };
+    // No AI and no barcodes on the samples: the photo reads as nothing (OCT-930).
+    case 'POST /supplements/photo':
+      return {
+        draft: { name: null, doseAmount: null, doseUnit: null },
+        source: 'none',
+        barcode: { code: null, status: 'unread' },
+        label: null,
+      } satisfies SupplementPhoto;
     case 'POST /photos/:id/recognize': {
       // A label or the ingredients (`mode`) are not in the demo.
       if (url.search) break;
