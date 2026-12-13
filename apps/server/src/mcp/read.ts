@@ -3,8 +3,16 @@ import { z } from 'zod';
 import {
   addDays,
   CM_PER_INCH,
+  dayFacts,
+  dayMicros,
+  dayMicrosTotal,
+  dayProgress,
+  daySupplementTotals,
   daysBetween,
   fromPer100,
+  MICRO_KEYS,
+  microReference,
+  mlToFlOz,
   per100,
   readyLeftG,
   readyServings,
@@ -12,29 +20,45 @@ import {
   round1,
   searchKey,
   servingG,
+  streakState,
+  streaksOn,
+  waterGoalOn,
+  waterOfDay,
   weightFromKg,
   type AccountSettings,
+  type Micros,
   type Nutrients,
   type ReadyDish,
+  type WaterGoal,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { readSettings } from '../account/routes.js';
 import { hitOf } from '../foods/routes.js';
 import { foodIndex, searchFoods } from '../foods/search.js';
 import { toItem, type FridgeRow } from '../fridge/routes.js';
+import { readDrinkEntries } from '../drinks/routes.js';
 import { ApiError } from '../http/errors.js';
+import { readMeals, selectMeals } from '../meals/read.js';
+import { readProfile } from '../profile/norm.js';
+import { userToday } from '../profile/routes.js';
 import {
   checkLength,
-  listMeals,
   MAX_DAYS,
   MAX_MEAL_DAYS,
   readDay,
   readDays,
+  publicMeal,
   readPublicProfile,
 } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
 import { toDish, type ReadyDishRow } from '../recipes/ready.js';
 import { listReports, readReport } from '../reports/routes.js';
+import {
+  toDose,
+  toSupplement,
+  type DoseRow,
+  type SupplementRow,
+} from '../supplements/routes.js';
 
 /** list_meals cuts a longer answer and says so with `truncated: true`. */
 export const MAX_MCP_MEALS = 200;
@@ -62,7 +86,7 @@ export type Tool = {
   annotations: Record<string, boolean | string>;
   /** Absent = always visible. */
   visible?: (ctx: ToolCtx) => boolean;
-  run: (userId: number, args: never) => unknown;
+  run: (userId: number, args: never, ctx: ToolCtx) => unknown;
 };
 
 /** The tools of one request: a hidden one is as unknown as a missing one (AC-1.4). */
@@ -91,11 +115,139 @@ const nutrients = (n: Nutrients) => ({
   carbsG: round1(n.carbsG),
 });
 
+/** Known micros to 0.1; null when nothing is known (AC-1.3). The partial-coverage marks stay out. */
+const microsOut = (m: Micros | null | undefined) =>
+  m
+    ? Object.fromEntries(
+        MICRO_KEYS.filter((k) => m[k] !== undefined).map((k) => [
+          k,
+          round1(m[k]!),
+        ]),
+      )
+    : null;
+
 /** At most `max` items, with `truncated` and `hint` when more were there (AC-1.6). */
 const cut = <T>(items: T[], max = MAX_MCP_LIST) =>
   items.length > max
     ? { items: items.slice(0, max), truncated: true, hint: CUT_HINT }
     : { items };
+
+const readSupplements = (db: Database, userId: number) =>
+  (
+    db
+      .prepare(
+        'SELECT * FROM supplements WHERE user_id = ? ORDER BY position, id',
+      )
+      .all(userId) as SupplementRow[]
+  ).map(toSupplement);
+
+/**
+ * The module blocks of `get_day` (ADR-0062 §2): each only with its module on, computed by the
+ * same shared functions as the client. Drinks stay in `eaten` whatever the water switch (AC-1.4).
+ */
+const dayModules = (
+  db: Database,
+  userId: number,
+  date: string,
+  { settings, diet }: ToolCtx,
+) => {
+  const { profile } = readProfile(db, userId);
+  const drinks = readDrinkEntries(db, userId, date, date);
+  const doses = (
+    db
+      .prepare(
+        'SELECT * FROM supplement_doses WHERE user_id = ? AND date = ? AND deleted = 0',
+      )
+      .all(userId, date) as DoseRow[]
+  ).map(toDose);
+  const us = settings.units === 'us';
+  const volume = (ml: number) => (us ? mlToFlOz(ml) : Math.round(ml));
+  const today = userToday(db, userId);
+  const res: Record<string, unknown> = {};
+
+  if (settings.waterEnabled) {
+    const goals = db
+      .prepare(
+        'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ?',
+      )
+      .all(userId) as WaterGoal[];
+    res.water = {
+      unit: us ? 'fl oz' : 'ml',
+      drunk: volume(waterOfDay(drinks)),
+      goal: volume(waterGoalOn(goals, date, profile.sex)),
+      drinks: drinks.map((e) => ({
+        takenAt: e.takenAt,
+        name: e.name ?? e.drinkKey,
+        volume: volume(e.ml),
+        countsWater: e.countsWater,
+        kcal: Math.round(e.kcal),
+      })),
+    };
+  }
+
+  if (settings.supplementsEnabled) {
+    const list = readSupplements(db, userId);
+    const { items } = dayProgress(list, doses, date);
+    res.supplements = list
+      .filter((s) => items.has(s.id))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        taken: items.get(s.id)!.done,
+        timesPerDay: s.timesPerDay,
+      }));
+  }
+
+  if (settings.microsEnabled) {
+    // Drinks count as kcal without micros, as on the client's day sheet.
+    const food = dayMicros([
+      ...readMeals(db, userId, date, date).flatMap((m) => m.items),
+      ...drinks.map(({ kcal }) => ({ kcal })),
+    ]);
+    const totals = dayMicrosTotal(food, daySupplementTotals(doses));
+    res.micros = {
+      coverage:
+        food.minCoverage === undefined ? null : round1(food.minCoverage),
+      ...Object.fromEntries(
+        MICRO_KEYS.map((k) => [
+          k,
+          {
+            total: totals[k] ? round1(totals[k].total) : null,
+            reference: microReference(k, profile.sex, profile.birthDate, date),
+          },
+        ]),
+      ),
+    };
+  }
+
+  if (streaksOn(settings, profile, today)) {
+    const days = dayFacts(
+      selectMeals(db, 'm.user_id = ?', 'm.eaten_at, m.id', userId),
+    );
+    const s = streakState(days, {
+      today,
+      firstDay: days.find((d) => d.meals > 0)?.date ?? null,
+    });
+    res.streak = {
+      unit: 'weeks',
+      current: s.current,
+      best: s.best,
+      thisWeekDays: s.week.days,
+      thisWeekTarget: s.week.target,
+    };
+  }
+
+  // Shown only, never taken off the remainder (ADR-0048).
+  if (diet)
+    res.activeKcal =
+      (db
+        .prepare(
+          'SELECT active_kcal FROM energy_days WHERE user_id = ? AND date = ?',
+        )
+        .pluck()
+        .get(userId, date) as number | null | undefined) ?? null;
+  return res;
+};
 
 /** Ready dishes still in leftovers with grams left, counted from the diary (ADR-0047). */
 const leftovers = (db: Database, userId: number) => {
@@ -130,10 +282,13 @@ const leftovers = (db: Database, userId: number) => {
 export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
   get_day: {
     description:
-      "One day's eaten calories, protein, fat and carbs, the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal.",
+      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed), `micros` (total and daily reference per key, the unit in the key; null — no data; `coverage` — the share of kcal with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
     args: z.object({ date: date.optional() }),
     annotations: READ,
-    run: (userId, { date }: { date?: string }) => readDay(db, userId, date),
+    run: (userId, { date }: { date?: string }, ctx: ToolCtx) => {
+      const day = readDay(db, userId, date);
+      return { ...day, ...dayModules(db, userId, day.date, ctx) };
+    },
   },
   get_days: {
     description:
@@ -144,15 +299,32 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs; a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and micros when the micros module is on (null — no data); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
     args: period,
     annotations: READ,
-    run: (userId, { from, to }: { from: string; to: string }) => {
+    run: (userId, { from, to }: { from: string; to: string }, ctx: ToolCtx) => {
       const end =
         daysBetween(from, to) < MAX_MEAL_DAYS
           ? to
           : addDays(from, MAX_MEAL_DAYS - 1);
-      const res = listMeals(db, userId, from, end);
+      const withMicros = ctx.settings.microsEnabled;
+      const res = {
+        from,
+        to: end,
+        meals: readMeals(db, userId, from, end).map((m) => {
+          const p = publicMeal(m);
+          return {
+            ...p,
+            rev: m.editRev,
+            ...(withMicros && {
+              dishes: p.dishes.map((d, i) => ({
+                ...d,
+                micros: microsOut(m.items[i]!.micros),
+              })),
+            }),
+          };
+        }),
+      };
       if (end === to && res.meals.length <= MAX_MCP_MEALS) return res;
       return {
         ...res,
@@ -164,10 +336,10 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
   },
   get_profile: {
     description:
-      "The user's profile (sex, birth date, height, weight, activity, goal), units, language and today's norm. Height and weight are in the user's units: cm and kg, or inches and lb when units is 'us'.",
+      "The user's profile (sex, birth date, height, weight, activity, goal), units, language and today's norm, and `diet` (type, foods to avoid, own note) when the user shares it. Height and weight are in the user's units: cm and kg, or inches and lb when units is 'us'.",
     args: z.object({}),
     annotations: READ,
-    run: (userId) => {
+    run: (userId, _: object, ctx: ToolCtx) => {
       const { profile, units, ...rest } = readPublicProfile(db, userId);
       const { heightCm, weightKg, targetWeightKg, ...other } = profile;
       const us = units === 'us';
@@ -189,8 +361,29 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
           targetWeight: weight(targetWeightKg),
           weightUnit: us ? 'lb' : 'kg',
         },
+        ...(ctx.diet && { diet: readProfile(db, userId).diet }),
       };
     },
+  },
+  get_supplements: {
+    description:
+      "The user's supplements: dose and its unit, times a day (null — as needed), what one dose contains, note, and the period taken (`stoppedOn` null — still taking).",
+    args: z.object({}),
+    annotations: READ,
+    visible: (ctx) => ctx.settings.supplementsEnabled === true,
+    run: (userId) => ({
+      supplements: readSupplements(db, userId).map((s) => ({
+        id: s.id,
+        name: s.name,
+        doseAmount: s.doseAmount,
+        doseUnit: s.doseUnit,
+        timesPerDay: s.timesPerDay,
+        composition: s.composition ?? null,
+        note: s.note,
+        activeFrom: s.activeFrom,
+        stoppedOn: s.stoppedOn,
+      })),
+    }),
   },
   find_recipes: {
     description:

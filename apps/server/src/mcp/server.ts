@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
-import { readTools, toolCtx, visibleTools } from './read.js';
+import { readTools, toolCtx, visibleTools, type ToolCtx } from './read.js';
 import { appVersion } from '../version.js';
 
 /** Newest first; any other version asked for gets the newest (ADR-0027 §7). */
@@ -73,6 +73,7 @@ export function mcpRoutes(deps: AppDeps) {
 
   const call = (
     userId: number,
+    ctx: ToolCtx,
     tools: typeof all,
     params: Record<string, unknown> = {},
   ) => {
@@ -89,7 +90,7 @@ export function mcpRoutes(deps: AppDeps) {
     const args = tool.args.safeParse(params.arguments ?? {});
     if (!args.success) return fail(z.prettifyError(args.error));
     try {
-      const data = tool.run(userId, args.data as never);
+      const data = tool.run(userId, args.data as never, ctx);
       return {
         content: [{ type: 'text', text: JSON.stringify(data) }],
         structuredContent: data,
@@ -103,7 +104,12 @@ export function mcpRoutes(deps: AppDeps) {
   };
 
   /** The answer to one message, or undefined for a notification or a client response. */
-  const handle = (userId: number, tools: typeof all, msg: unknown) => {
+  const handle = (
+    userId: number,
+    ctx: ToolCtx,
+    tools: typeof all,
+    msg: unknown,
+  ) => {
     const parsed = requestSchema.safeParse(msg);
     if (!parsed.success) {
       // A client's response to a server request (we send none) needs no answer.
@@ -125,7 +131,8 @@ export function mcpRoutes(deps: AppDeps) {
         };
       } else if (method === 'ping') result = {};
       else if (method === 'tools/list') result = { tools: listOf(tools) };
-      else if (method === 'tools/call') result = call(userId, tools, params);
+      else if (method === 'tools/call')
+        result = call(userId, ctx, tools, params);
       else throw new RpcError(METHOD_NOT_FOUND, 'Method not found');
       return { jsonrpc: '2.0' as const, id, result };
     } catch (err) {
@@ -159,9 +166,10 @@ export function mcpRoutes(deps: AppDeps) {
       }
       const userId = c.var.user!.id;
       // Read on every request: a module turned off hides its tools from the next call (E-2).
-      const tools = visibleTools(all, toolCtx(db, userId));
+      const ctx = toolCtx(db, userId);
+      const tools = visibleTools(all, ctx);
       if (!Array.isArray(body)) {
-        const res = handle(userId, tools, body);
+        const res = handle(userId, ctx, tools, body);
         return res ? c.json(res) : c.body(null, 202);
       }
       if (!body.length)
@@ -171,7 +179,9 @@ export function mcpRoutes(deps: AppDeps) {
           rpcError(null, INVALID_REQUEST, `Batch too large (max ${MAX_BATCH})`),
           400,
         );
-      const res = body.map((m) => handle(userId, tools, m)).filter((r) => r);
+      const res = body
+        .map((m) => handle(userId, ctx, tools, m))
+        .filter((r) => r);
       return res.length ? c.json(res) : c.body(null, 202);
     });
 }
