@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fireEvent, within } from 'storybook/test';
 import { AddSupplementSheet } from './AddSupplementSheet';
 
 const meta = {
@@ -51,3 +52,41 @@ export const SnapDesktopRu: Story = {
   globals: { ...desktop, ...ru },
 };
 export const SnapDesktopOffline: Story = { ...SnapOffline, globals: desktop };
+
+/** No barcode on the photo → the miss → «Enter barcode digits»: «Back» returns to the miss (OCT-1041). */
+export const DigitsFromMiss: Story = {
+  args: { barcode: 'on' },
+  beforeEach: () => {
+    const real = window.fetch;
+    window.fetch = async (input, init) =>
+      String(input).includes('/api/supplements/photo')
+        ? Response.json({
+            draft: { name: null, doseAmount: null, doseUnit: null },
+            source: 'none',
+            barcode: { code: null, status: 'unread' },
+            label: null,
+          })
+        : real(input, init);
+    return () => {
+      window.fetch = real;
+    };
+  },
+  play: async () => {
+    const body = within(document.body);
+    await body.findByText(/Enter manually|Ввести вручную/);
+    const canvas = new OffscreenCanvas(40, 30);
+    canvas.getContext('2d')!.fillRect(0, 0, 40, 30);
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
+    const file = new File([blob], 'bottle.jpg', { type: 'image/jpeg' });
+    fireEvent.change(document.querySelector('input[type=file]')!, {
+      target: { files: [file] },
+    });
+    fireEvent.click(
+      await body.findByRole('button', {
+        name: /Enter barcode digits|Ввести цифры штрихкода/,
+      }),
+    );
+  },
+};
+export const DigitsFromMissDark: Story = { ...DigitsFromMiss, globals: dark };
+export const DigitsFromMissRu: Story = { ...DigitsFromMiss, globals: ru };

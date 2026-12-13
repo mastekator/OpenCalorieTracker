@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { barcodeSchema } from '../meals.js';
 
 /** Dose units of a supplement (ADR-0025 §2); names live in the i18n dictionaries. */
 export const SUPPLEMENT_UNITS = [
@@ -26,6 +27,8 @@ const supplementFields = {
   /** null — "as needed": not counted in the day total. */
   timesPerDay: z.number().int().min(1).max(4).nullable(),
   note: z.string().max(200).nullable(),
+  /** Read from the label photo or typed; stored normalized. Omitted reads as null. */
+  barcode: barcodeSchema.nullish(),
 };
 
 /** Dose amount and unit are both set or both null. */
@@ -96,6 +99,7 @@ export interface Supplement extends SupplementInput {
   activeFrom: string;
   /** YYYY-MM-DD: first day it no longer shows; null — taken now. */
   stoppedOn: string | null;
+  barcode: string | null;
   rev: number;
 }
 

@@ -107,7 +107,9 @@ export function SupplementBarcode({
   useEffect(() => () => void (current.current = ''), []);
 
   const answer = (r: BarcodeResult) => {
-    if (r.product) onDone(productDraft(r.product));
+    // OCT-1041: the typed code is saved with the supplement.
+    if (r.product)
+      onDone({ ...productDraft(r.product), barcode: current.current });
     else setMiss(r);
   };
   const retry = async () => {
@@ -155,7 +157,12 @@ export function SupplementBarcode({
               )}
               <Button
                 variant={onPhoto ? 'tonal' : 'primary'}
-                onClick={() => onDone()}
+                // the typed code goes to the form
+                onClick={() =>
+                  current.current
+                    ? onDone({ mode: 'code', barcode: current.current })
+                    : onDone()
+                }
               >
                 {t('supp.way_manual')}
               </Button>

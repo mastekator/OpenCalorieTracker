@@ -23,6 +23,7 @@ const supp = (id: number, p: Partial<Supplement> = {}): Supplement => ({
   doseUnit: 'capsule',
   timesPerDay: 2,
   note: null,
+  barcode: null,
   position: id,
   activeFrom: '2026-12-01',
   stoppedOn: null,
