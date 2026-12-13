@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canCook,
   fridgeItemInputSchema,
+  isStaple,
   matchIngredient,
   photoMatch,
   photoToFridge,
@@ -162,6 +163,42 @@ describe('writeOffPlan', () => {
   });
 });
 
+describe('isStaple (OCT-992)', () => {
+  it.each([
+    'Tap water',
+    'вода',
+    'Кубики льда',
+    'соль',
+    'Pinch of salt',
+    'соль и перец по вкусу',
+    'black pepper',
+    'паприка молотая',
+    'red pepper flakes',
+    'мускатный орех',
+  ])('%s is a staple', (name) => expect(isStaple(name)).toBe(true));
+
+  it.each([
+    'coconut water',
+    'watermelon',
+    'ice cream',
+    'фруктовый лёд',
+    'water chestnuts',
+    'болгарский перец',
+    'jalapeno',
+    'chili pepper',
+    'солёные огурцы',
+    'вода с лимоном',
+    'вода по вкусу',
+    'минеральная вода',
+    'sparkling water',
+    'salted butter',
+    'Garlic',
+    'масло',
+    'сахар',
+    'мука',
+  ])('%s is not', (name) => expect(isStaple(name)).toBe(false));
+});
+
 describe('canCook', () => {
   const items = [
     item(1, { name: 'Flour', qty: 300 }),
@@ -211,6 +248,17 @@ describe('canCook', () => {
     const res = canCook([over, fits], items);
     expect(res.all.map((x) => x.name)).toEqual(['fits']);
     expect(res.almost.map((x) => x.recipe.name)).toEqual(['over']);
+  });
+
+  it('never misses staples of any weight (OCT-992)', () => {
+    const shake = r('shake', [
+      ing('Milk', 100),
+      ing('Tap water', 250),
+      ing('Ice', 100),
+      ing('Salt, table', 2),
+    ]);
+    expect(writeOffPlan(shake, 1, items).rows).toHaveLength(1);
+    expect(canCook([shake], items).all).toEqual([shake]);
   });
 });
 

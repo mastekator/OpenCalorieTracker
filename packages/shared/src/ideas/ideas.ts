@@ -3,7 +3,11 @@ import { mealTypeSchema } from '../meals.js';
 import { fromPer100, type Nutrients } from '../nutrition.js';
 import { nutrientsSchema, validPer100 } from '../recipes/lighter.js';
 import { orNull } from '../recognition.js';
-import { matchIngredient, type FridgeItem } from '../fridge/fridge.js';
+import {
+  isStaple,
+  matchIngredient,
+  type FridgeItem,
+} from '../fridge/fridge.js';
 import type { Goal } from '../norm/schemas.js';
 
 const amount = z.number().min(0).max(100_000);
@@ -221,7 +225,7 @@ function resolveIngredient(
   index: number | null,
   fridge: readonly FridgeItem[],
 ): MealIdeaIngredient {
-  if (!(ing.grams > 0)) return ing;
+  if (!(ing.grams > 0) || isStaple(ing.name)) return ing;
   const item =
     (index !== null && Number.isInteger(index) ? fridge[index] : undefined) ??
     matchIngredient(ing, fridge)?.item;

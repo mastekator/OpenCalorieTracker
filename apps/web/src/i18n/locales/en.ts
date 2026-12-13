@@ -4172,7 +4172,7 @@ export const en = {
     all_home: 'Everything’s at home',
     almost: 'Almost — 1–2 missing',
     cook_note:
-      'Checked for one batch of the recipe; 0 g salt and spices are ignored.',
+      'Checked for one batch of the recipe; water, ice, salt, pepper and spices always count as at home.',
     missing: 'Missing: {list}',
   },
   fridge: {
@@ -4279,7 +4279,7 @@ export const en = {
       choose: 'choose',
       skip: 'skip',
       foot: 'Tap an item to change it or skip.',
-      foot_zero: 'Salt and spices without a weight aren’t used up.',
+      foot_zero: 'Water, ice, salt, pepper and spices aren’t used up.',
       button: { one: 'Use up {count} item', other: 'Use up {count} items' },
       error: 'Couldn’t use up the ingredients. Try again.',
       undo_error: 'Couldn’t undo the use-up. Try again.',

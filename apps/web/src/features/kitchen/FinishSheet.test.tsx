@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import type { Cook, FridgeItem } from '@oct/shared';
+import { isStaple, type Cook, type FridgeItem } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -271,8 +271,8 @@ describe('FinishSheet «Use up ingredients»', () => {
     expect(onDiscard).not.toHaveBeenCalled();
   });
 
-  it('the salt-and-spices hint shows only with 0 g ingredients', async () => {
-    const zero = 'Salt and spices without a weight aren’t used up.';
+  it('the staples hint shows only with 0 g or staple ingredients', async () => {
+    const zero = 'Water, ice, salt, pepper and spices aren’t used up.';
     await fridgeSheet();
     await openWriteOff();
     expect(document.querySelector('.list__footer')?.textContent).toContain(
@@ -282,7 +282,9 @@ describe('FinishSheet «Use up ingredients»', () => {
     await fridgeSheet({
       recipe: {
         ...PILAF,
-        ingredients: PILAF.ingredients.filter((i) => i.grams > 0),
+        ingredients: PILAF.ingredients.filter(
+          (i) => i.grams > 0 && !isStaple(i.name),
+        ),
       },
     });
     await openWriteOff();
@@ -366,6 +368,16 @@ describe('FinishSheet «Use up ingredients»', () => {
 
   it('an empty fridge: no «Fridge» group', async () => {
     await fridgeSheet({ fridge: [] });
+    expect(screen.queryByText(/Use up ingredients/)).toBeNull();
+  });
+
+  it('only staples to use up: no «Fridge» group (OCT-992)', async () => {
+    await fridgeSheet({
+      recipe: {
+        ...PILAF,
+        ingredients: PILAF.ingredients.filter((i) => isStaple(i.name)),
+      },
+    });
     expect(screen.queryByText(/Use up ingredients/)).toBeNull();
   });
   it('a typed amount goes out and recounts «you had less»; undo is for that cook', async () => {

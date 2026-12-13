@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, within } from 'storybook/test';
+import { fn, waitFor, within } from 'storybook/test';
 import { FinishSheet } from './FinishSheet';
 import { FRIDGE_PILAF, PILAF, PILAF_READY, SHAKE } from './fixtures';
 
@@ -92,6 +92,44 @@ export const FridgeOffline: Story = {
   args: { ...fridge.args, online: false },
 };
 export const FridgeOfflineDark: Story = { ...FridgeOffline, globals: dark };
+
+/** OCT-992: only water, salt and spices to use up: no «Fridge» group; 80-char name with a 40-char word. */
+const onlyStaples = {
+  args: {
+    ...fridge.args,
+    recipe: {
+      ...PILAF,
+      name: 'Supercalifragilisticexpialidociousnessly hot drink of boiled tap water, sea salt',
+      ingredients: [
+        { ...PILAF.ingredients[0]!, name: 'Tap water', grams: 500, kcal: 0 },
+        { ...PILAF.ingredients[0]!, name: 'Salt, table', grams: 3, kcal: 0 },
+        {
+          ...PILAF.ingredients[0]!,
+          name: 'Pepper, black',
+          grams: 1,
+          kcal: 3,
+        },
+      ],
+    },
+  },
+};
+export const OnlyStaples: Story = onlyStaples;
+export const OnlyStaplesDark: Story = { ...onlyStaples, globals: dark };
+export const OnlyStaplesRussian: Story = {
+  ...onlyStaples,
+  globals: { locale: 'ru' },
+};
+export const OnlyStaplesPhone320: Story = {
+  ...onlyStaples,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await waitFor(() => {
+      if (root.scrollWidth > root.clientWidth)
+        throw new Error(`horizontal scroll: ${root.scrollWidth}px`);
+    });
+  },
+};
 
 const openWriteOff = async (canvasElement: HTMLElement) =>
   within(canvasElement.ownerDocument.body).findByRole('button', {
