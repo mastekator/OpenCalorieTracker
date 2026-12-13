@@ -1089,14 +1089,28 @@ async function route(
     // Nothing is read off the photos: the samples have no barcodes.
     case 'POST /photos/:id/barcodes':
       return { codes: [] };
-    // No AI and no barcodes on the samples: the photo reads as nothing (OCT-930).
+    // The demo reads no photo: it takes turns between a found bottle and «not read», so both
+    // ways of the supplement flow can be tried (OCT-931).
     case 'POST /supplements/photo':
-      return {
-        draft: { name: null, doseAmount: null, doseUnit: null },
-        source: 'none',
-        barcode: { code: null, status: 'unread' },
-        label: null,
-      } satisfies SupplementPhoto;
+      return (
+        supplementPhotos++ % 2
+          ? {
+              draft: { name: null, doseAmount: null, doseUnit: null },
+              source: 'none',
+              barcode: { code: null, status: 'unread' },
+              label: 'not_found',
+            }
+          : {
+              draft: {
+                name: 'Vitamin D3 2000 IU',
+                doseAmount: 2000,
+                doseUnit: 'iu',
+              },
+              source: 'base',
+              barcode: { code: '4006381333931', status: 'found' },
+              label: 'label',
+            }
+      ) satisfies SupplementPhoto;
     case 'POST /photos/:id/recognize': {
       // A label or the ingredients (`mode`) are not in the demo.
       if (url.search) break;
@@ -1113,6 +1127,8 @@ async function route(
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+/** Supplement photos sent so far: odd ones are «not read». */
+let supplementPhotos = 0;
 
 /** «Recognizing…» of a sample lasts about as long as a fast model (ADR-0043 §3). */
 export const RECOGNIZE_MS = 1500;
@@ -1130,7 +1146,7 @@ export async function demoApi<T>(
 ): Promise<T> {
   const db = await server();
   // Outside the queue: other requests go on while a sample is «recognized».
-  if (/^\/api\/photos\/[^/]+\/recognize$/.test(path))
+  if (/^\/api\/(photos\/[^/]+\/recognize|supplements\/photo)/.test(path))
     await new Promise((r) => setTimeout(r, RECOGNIZE_MS));
   // One request at a time: every write reads and bumps `rev`.
   const done = queue.then(() =>

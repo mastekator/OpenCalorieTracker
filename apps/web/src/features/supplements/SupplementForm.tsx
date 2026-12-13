@@ -37,13 +37,15 @@ type Times = '1' | '2' | '3' | '4' | 'need';
 /**
  * A new form filled from a label photo (OCT-144 4.3–4.8): `label` — read from the label,
  * `checked` — a guess the user confirmed, `guess` — a guess to fix, `error` — the AI failed;
- * `barcode` — found by barcode (3.3).
+ * `barcode` — found by barcode (3.3), `both` — name by barcode, dose from the label (OCT-931);
+ * `noBarcode` — a label draft whose barcode is not in the base.
  */
 export type SupplementDraft = Partial<
   Pick<SupplementLabel, 'name' | 'doseAmount' | 'doseUnit'>
 > &
   (
-    | { mode: 'label' | 'checked' | 'guess' | 'barcode' }
+    | { mode: 'label'; noBarcode?: boolean }
+    | { mode: 'checked' | 'guess' | 'barcode' | 'both' }
     | { mode: 'error'; error: ClientErrorCode }
   );
 
@@ -112,7 +114,9 @@ export function SupplementForm({
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [reading, setReading] = useState(false);
+  // The label photo being read for the dose (3.3); the picker opens straight away (OCT-929).
+  const [reading, setReading] = useState<File | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   // Why the last label photo from this form failed (4.8).
   const [photoError, setPhotoError] = useState<ClientErrorCode>();
   const refs = useRef<Record<string, HTMLElement | null>>({});
@@ -177,7 +181,7 @@ export function SupplementForm({
 
   /** A label photo fills only what is still empty (E-3.4). */
   const fromPhoto = (d?: SupplementDraft) => {
-    setReading(false);
+    setReading(null);
     setPhotoError(d?.mode === 'error' ? d.error : undefined);
     if (!d || d.mode === 'error') return;
     const f = fillEmpty({ name, amount: null, unit: null }, d);
@@ -221,7 +225,14 @@ export function SupplementForm({
           {limit && <LimitBanner />}
           {failed && <Banner tone="danger">{t('supp.error')}</Banner>}
           {draft?.mode === 'label' && (
-            <Banner tone="accent">{t('supp.from_label')}</Banner>
+            <Banner tone="accent">
+              {t(draft.noBarcode ? 'supp.from_label_nobc' : 'supp.from_label')}
+            </Banner>
+          )}
+          {draft?.mode === 'both' && (
+            <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
+              {t('supp.from_both')}
+            </Banner>
           )}
           {draft?.mode === 'barcode' && (
             <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
@@ -293,7 +304,11 @@ export function SupplementForm({
               }
             />
             {byPhoto && (
-              <Button variant="plain" small onClick={() => setReading(true)}>
+              <Button
+                variant="plain"
+                small
+                onClick={() => picker.current?.click()}
+              >
                 <Camera aria-hidden="true" />
                 {t('supp.dose_by_photo')}
               </Button>
@@ -361,10 +376,23 @@ export function SupplementForm({
           )}
         </div>
       </Sheet>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          const f = event.target.files?.[0];
+          event.target.value = '';
+          if (f) setReading(f);
+        }}
+      />
       {reading && (
         <SupplementPhotoFlow
+          file={reading}
+          ai={photo}
           onDone={fromPhoto}
-          onClose={() => setReading(false)}
+          onClose={() => setReading(null)}
         />
       )}
       {s && (

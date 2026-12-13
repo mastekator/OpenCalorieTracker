@@ -199,14 +199,21 @@ describe('demoApi', () => {
     ).rejects.toMatchObject({ status: 400, code: 'validation_failed' });
   });
 
-  it('reads nothing off a supplement photo (no AI, no barcodes)', async () => {
+  it('takes turns on supplement photos: found, then not read', async () => {
     expect(
       await demoApi(
         `/api/supplements/photo?requestId=${crypto.randomUUID()}`,
         supplementPhotoSchema,
         { method: 'POST', body: new Blob(['jpeg']) },
       ),
-    ).toMatchObject({ source: 'none', barcode: { status: 'unread' } });
+    ).toMatchObject({ source: 'base', barcode: { status: 'found' } });
+    expect(
+      await demoApi(
+        `/api/supplements/photo?requestId=${crypto.randomUUID()}`,
+        supplementPhotoSchema,
+        { method: 'POST', body: new Blob(['jpeg']) },
+      ),
+    ).toMatchObject({ source: 'none', label: 'not_found' });
   });
 
   it('answers an unknown route with demo_unavailable', async () => {

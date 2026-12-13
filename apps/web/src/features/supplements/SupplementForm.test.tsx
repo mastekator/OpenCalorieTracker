@@ -37,6 +37,13 @@ vi.mock('./SupplementPhotoFlow', async (importOriginal) => {
 
 const USER = { id: 7 } as MeResponse;
 
+/** Chooses a photo in the form's picker. */
+const pick = () =>
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>('input[type=file]')!,
+    { target: { files: [new File(['x'], 'l.jpg', { type: 'image/jpeg' })] } },
+  );
+
 const supp = (id: number, p: Partial<Supplement> = {}): Supplement => ({
   id,
   name: `S${id}`,
@@ -286,15 +293,26 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
       doseUnit: null,
     };
     await renderForm(undefined, [], draft, true);
-    await screen.findByText('Found by barcode — please check');
+    await screen.findByText(
+      'Found by barcode — please check. Copy the dose from the bottle.',
+    );
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Solgar Omega-3',
     );
     expect(screen.queryByText(/No dose on the bottle/)).toBeNull();
+    // The picker opens at once (OCT-929); the chosen photo is read.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
     fireEvent.click(
       screen.getByRole('button', { name: 'Dose from a label photo' }),
     );
-    await screen.findByRole('button', { name: 'Take photo' });
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+    pick();
+    await screen.findByText('Reading the bottle…');
   });
 
   it('label: the form is filled under «From the label» and saves it', async () => {
@@ -376,6 +394,7 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Dose from a label photo' }),
     );
+    pick();
     fireEvent.click(await screen.findByRole('button', { name: 'photo done' }));
     await screen.findByText('The AI provider is unavailable. Try later');
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(

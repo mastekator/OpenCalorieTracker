@@ -177,3 +177,38 @@ export const FromBarcode: Story = {
 };
 export const FromBarcodeDark: Story = { ...FromBarcode, globals: dark };
 export const FromBarcodeRu: Story = { ...FromBarcode, globals: ru };
+/** OCT-931: name by barcode, doses from the label. */
+export const FromBoth: Story = {
+  args: {
+    photo: true,
+    draft: {
+      mode: 'both',
+      name: 'Solgar Vitamin D3 2000 IU',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    },
+  },
+};
+export const FromBothDark: Story = { ...FromBoth, globals: dark };
+export const FromBothRu: Story = { ...FromBoth, globals: ru };
+/** OCT-931: from the label, the barcode was read but is not in the database. */
+export const FromLabelNoBarcode: Story = {
+  args: {
+    photo: true,
+    draft: {
+      mode: 'label',
+      noBarcode: true,
+      name: 'Vitamin D3 2000 IU',
+      doseAmount: 2000,
+      doseUnit: 'iu',
+    },
+  },
+};
+export const FromLabelNoBarcodeDark: Story = {
+  ...FromLabelNoBarcode,
+  globals: dark,
+};
+export const FromLabelNoBarcodeRu: Story = {
+  ...FromLabelNoBarcode,
+  globals: ru,
+};
