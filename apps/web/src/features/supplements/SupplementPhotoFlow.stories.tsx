@@ -120,6 +120,16 @@ export const MissBaseNarrow: Story = {
   ...MissBase,
   globals: { ...narrow, ...ru },
 };
+/** With AI: the barcode is read but not in the database, the label unread — the code stays. */
+export const MissBaseAi: Story = {
+  args: { onDigits: () => {} },
+  beforeEach: answer({
+    barcode: { code: '4607001234567', status: 'missing' },
+    label: 'not_found',
+  }),
+};
+export const MissBaseAiDark: Story = { ...MissBaseAi, globals: dark };
+export const MissBaseAiRu: Story = { ...MissBaseAi, globals: ru };
 /** With AI: neither a barcode nor a label. */
 export const NotFound: Story = {
   args: { onDigits: () => {} },

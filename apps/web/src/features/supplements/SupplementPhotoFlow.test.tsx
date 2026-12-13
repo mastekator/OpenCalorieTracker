@@ -178,6 +178,19 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     ).toBeNull();
   });
 
+  it('with AI, the code missing from the base and no label: keeps the code', async () => {
+    serve({
+      source: 'none',
+      barcode: { code: '4607001234567', status: 'missing' },
+      label: 'not_found',
+    });
+    renderFlow(photo, () => {});
+    await screen.findByText('This supplement isn’t in the database');
+    screen.getByText(/We read barcode 4607001234567/);
+    screen.getByRole('button', { name: 'Enter manually' });
+    screen.getByRole('button', { name: 'Retake' });
+  });
+
   it('nothing read with AI: «Couldn’t read the bottle», no digits without lookups', async () => {
     serve({
       source: 'none',

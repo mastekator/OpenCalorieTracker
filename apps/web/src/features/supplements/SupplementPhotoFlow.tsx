@@ -39,9 +39,10 @@ export function photoStep(
           ...draft,
           noBarcode: barcode.status === 'missing' || undefined,
         };
-  if (label) return { at: 'miss', kind: 'nothing', code: null };
-  return barcode.code
-    ? { at: 'miss', kind: 'base', code: barcode.code }
+  // a read barcode missing from the base wins over a failed label: keep the code
+  if (barcode.code) return { at: 'miss', kind: 'base', code: barcode.code };
+  return label
+    ? { at: 'miss', kind: 'nothing', code: null }
     : { at: 'miss', kind: 'code', code: null };
 }
 
