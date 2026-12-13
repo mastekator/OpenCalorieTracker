@@ -34,8 +34,10 @@ const CASES = [
 ] as const;
 
 test('the browser does not darken our themes', async ({ page }) => {
+  // Every attempt signs in as the same user: a fresh name keeps the meal row unique.
+  const meal = `Forced dark oatmeal ${crypto.randomUUID().slice(0, 8)}`;
   await signIn(page);
-  await addMeal(page, 'Forced dark oatmeal');
+  await addMeal(page, meal);
   // A phone: the meal row is its own layer with a background there, as on the owner's Android.
   await page.setViewportSize({ width: 390, height: 844 });
   const cdp = await page.context().newCDPSession(page);
@@ -54,10 +56,10 @@ test('the browser does not darken our themes', async ({ page }) => {
     if (theme === 'System') await html.not.toHaveAttribute('data-theme');
     else await html.toHaveAttribute('data-theme', theme.toLowerCase());
     await page.goto('/');
-    const row = page.locator('.meal-row__open', {
-      hasText: 'Forced dark oatmeal',
-    });
+    const row = page.locator('.meal-row__open', { hasText: meal });
     await expect(page.locator('.splash')).toHaveCount(0);
+    // The screenshot clip must be on screen.
+    await row.scrollIntoViewIfNeeded();
     const box = (await row.boundingBox())!;
     // Right inside the row's end (no text there) and the page edge.
     const y = Math.round(box.y + box.height / 2);
