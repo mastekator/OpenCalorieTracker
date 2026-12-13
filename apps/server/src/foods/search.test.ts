@@ -296,6 +296,56 @@ describe('matchFood (ADR-0056 §2)', () => {
     expect(match(['Oil, sunflower'], 'sunflower, raw')).toBeNull();
   });
 
+  it('gives no match for a category word alone', () => {
+    const db = ['Gefilte fish', 'Passion fruit', 'Tuna salad'];
+    expect(match(db, 'fish, raw')).toBeNull();
+    expect(match(db, 'fruits, raw')).toBeNull();
+    expect(match(db, 'salad, raw')).toBeNull();
+    expect(match(db, 'tuna salad, raw')).toBe('Tuna salad');
+    expect(match(db, 'passion fruit, raw')).toBe('Passion fruit');
+  });
+
+  it('needs a qualifier before the comma to be named', () => {
+    const db = [
+      'Ground pork, cooked',
+      'Sour cream',
+      'Ice cream sandwich',
+      food('Almond milk, chocolate', 50, 'ml'),
+      'Cinnamon, ground',
+    ];
+    expect(match(db, 'pork, boiled')).toBeNull();
+    expect(match(db, 'ground pork, boiled')).toBe('Ground pork, cooked');
+    expect(match(db, 'cream, raw')).toBeNull();
+    expect(match(db, 'sour cream, raw')).toBe('Sour cream');
+    expect(match(db, 'sandwich, raw')).toBeNull();
+    expect(match(db, 'milk chocolate, raw', 'ml')).toBeNull();
+    // After the comma it keeps the product.
+    expect(match(db, 'cinnamon, raw')).toBe('Cinnamon, ground');
+  });
+
+  it('needs a "with" tail to be named, "with skin" aside', () => {
+    const db = ['Spaghetti with meat sauce', 'Chicken thigh with skin, fried'];
+    expect(match(db, 'spaghetti, raw')).toBeNull();
+    expect(match(db, 'spaghetti with meat sauce, raw')).toBe(
+      'Spaghetti with meat sauce',
+    );
+    expect(match(db, 'chicken thigh, fried')).toBe(
+      'Chicken thigh with skin, fried',
+    );
+  });
+
+  it.each([
+    ['cod, baked', 'Atlantic cod, baked'],
+    ['cod, raw', 'Cod, Atlantic, raw'],
+    ['sausage, fried', 'Pork sausage, pan-fried'],
+    ['corn, boiled', 'Sweet corn on the cob, boiled'],
+    ['oats, dry', 'Rolled oats, dry'],
+    ['beans, boiled', 'Green beans, boiled'],
+    ['crab, raw', 'Imitation crab from surimi'],
+  ])('keeps "%s" → %s', (q, name) => {
+    expect(match([name], q)).toBe(name);
+  });
+
   it.each([
     ['beef, fried', 'g'],
     ['pork, fried', 'g'],
@@ -304,6 +354,24 @@ describe('matchFood (ADR-0056 §2)', () => {
     ['wine, raw', 'g'],
     ['orange, raw', 'ml'],
     ['grape, raw', 'ml'],
+    // OCT-919: a category word alone, an unnamed qualifier or "with …" tail.
+    ['fish, raw', 'g'],
+    ['fruit, raw', 'g'],
+    ['sandwich, raw', 'g'],
+    ['cream, raw', 'g'],
+    ['wheat, raw', 'g'],
+    ['soup, raw', 'g'],
+    ['salad, raw', 'g'],
+    ['vegetable, raw', 'g'],
+    ['spaghetti, raw', 'g'],
+    ['chili, raw', 'g'],
+    ['pork, boiled', 'g'],
+    ['turkey, raw', 'g'],
+    ['turkey, boiled', 'g'],
+    ['veal, fried', 'g'],
+    ['veal, grilled', 'g'],
+    ['lamb, grilled', 'g'],
+    ['beef, baked', 'g'],
   ] as const)('real database: "%s" (%s) is no match', (q, unit) => {
     expect(matchFood(index, q, unit)).toBeNull();
   });
@@ -312,8 +380,8 @@ describe('matchFood (ADR-0056 §2)', () => {
     // The two rows of the review table that now find the product itself.
     ['chicken, fried', 'Chicken, whole, skinless, fried'],
     ['oat, raw', 'Oats, whole grain'],
-    // The head word is named: a question for the prompt, not for the search.
-    ['salad, raw', 'Tuna salad'],
+    // A qualifier or a tail no longer hides the product itself (OCT-919).
+    ['chicken, raw', 'Chicken, whole, skinless, raw'],
     ['buckwheat, boiled', 'Buckwheat groats, cooked'],
     ['cod, baked', 'Atlantic cod, baked'],
     ['olive oil, raw', 'Oil, olive'],

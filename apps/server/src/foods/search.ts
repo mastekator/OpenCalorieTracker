@@ -147,6 +147,26 @@ const STATE_OF = new Map(
  * juice and oil are left out on purpose: they are other products.
  */
 const FORM_WORDS = new Set(['groat', 'nut', 'melon', 'bean']);
+/**
+ * Category words (singular): a `food` made of these alone names no product ("fish, raw" is not
+ * Gefilte fish, "salad, raw" is not Tuna salad).
+ */
+const CATEGORY_WORDS = new Set(
+  'fish fruit vegetable sandwich soup salad wheat grain meat berry chili'.split(
+    ' ',
+  ),
+);
+/**
+ * Words before the comma that make another product and must be named: "Ground pork", "Sour cream",
+ * "Ice cream sandwich", "Almond milk", "Salt pork". After the comma they do not ("Cinnamon, ground").
+ * "Atlantic", "sweet", "rolled", "green" keep the product and are not here.
+ */
+const QUALIFIERS = new Set(
+  'ground sour ice almond soy coconut rice salt'.split(' '),
+);
+/** A tail that adds an ingredient must be named: "Spaghetti with meat sauce"; "with skin" need not. */
+const WITH_TAIL = /\swith\s(.*)$/i;
+const TAIL_KEEPS = new Set(['skin']);
 /** "cooked" alone is boiled; next to a method ("cooked, roasted") the method wins. */
 const COOKED = 'cooked';
 
@@ -197,6 +217,15 @@ export function headWord(name: string): string | undefined {
   return head && singular(head);
 }
 
+/** Words of the "with …" tail of a name's first part, states, numbers and form words aside. */
+function withWords(first: string) {
+  const tail = WITH_TAIL.exec(first)?.[1] ?? '';
+  return wordsOf(tail)
+    .filter((w) => !STATE_OF.has(w) && w !== COOKED && !/^\d/.test(w))
+    .map(singular)
+    .filter((w) => !FORM_WORDS.has(w) && !TAIL_KEEPS.has(w));
+}
+
 /** The state of a database name and its other words, or null for a food that is never matched. */
 function stateAndWords(name: string) {
   const states = new Set<string>();
@@ -236,6 +265,7 @@ export function matchFood(
     .toLowerCase();
   const wanted = wordsOf(food.slice(0, comma)).map(singular);
   if (!(state in STATE_WORDS) || !wanted.length) return null;
+  if (wanted.every((w) => CATEGORY_WORDS.has(w))) return null;
   let best: Food[] = [];
   let bestExtra = Infinity;
   for (const { food: f } of index) {
@@ -246,7 +276,11 @@ export function matchFood(
     // Another product that only shares a word: "beef" is not "Beef liver" (ADR-0056 §2, version 3).
     const head = headWord(f.names.en);
     if (head && !wanted.includes(head) && !FORM_WORDS.has(head)) continue;
-    const extra = entry.rest.filter((w) => !wanted.includes(w)).length;
+    const first = f.names.en.split(',')[0]!;
+    const named = (w: string) => wanted.includes(w);
+    if (wordsOf(first).some((w) => QUALIFIERS.has(w) && !named(w))) continue;
+    if (withWords(first).some((w) => !named(w))) continue;
+    const extra = entry.rest.filter((w) => !named(w)).length;
     if (extra < bestExtra) [best, bestExtra] = [[f], extra];
     else if (extra === bestExtra) best.push(f);
   }
