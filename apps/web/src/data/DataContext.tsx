@@ -670,6 +670,12 @@ export const useEnergyDay = (date: string) =>
     async (db) => (await db.get('energyDays', date)) ?? null,
   );
 
+/** Active energy from `from` to `to` inclusive, by date; only the days the phone sent. */
+export const useEnergyDays = (from: string, to: string) =>
+  useLocal(`energy:${from}:${to}`, (db) =>
+    db.getAll('energyDays', IDBKeyRange.bound(from, to)),
+  );
+
 /** One recipe; null when it is not in the local copy (deleted, wrong id). */
 export const useRecipe = (id: number) =>
   useLocal(`recipe:${id}`, async (db) => (await db.get('recipes', id)) ?? null);

@@ -4230,6 +4230,18 @@ const ru: DeepPartial<typeof en> = {
     },
   },
   chart: {
+    a11y_burned: 'Ккал: съедено и потрачено по дням, норма {norm} в день',
+    a11y_burned_no_norm: 'Ккал: съедено и потрачено по дням',
+    bar_burned: '{bar}, потрачено {b} ккал',
+    bar_burned_none: '{bar}, потрачено — нет данных',
+    tip_burned: '{tip} · потрачено {b}',
+    burned_avg: 'Потрачено в среднем {k} ккал в день',
+    burned_avg_days: {
+      one: 'за {count} день с данными, без сегодня',
+      few: 'за {count} дня с данными, без сегодня',
+      many: 'за {count} дней с данными, без сегодня',
+      other: 'за {count} дня с данными, без сегодня',
+    },
     a11y: 'Ккал по дням, норма {norm} в день',
     a11y_no_norm: 'Ккал по дням',
     bar: '{day}: {k} ккал из {norm}',
@@ -4239,6 +4251,7 @@ const ru: DeepPartial<typeof en> = {
     tip: '{day}: {k} из {norm}',
     tip_no_norm: '{day}: {k} ккал',
     legend: {
+      burned: 'потрачено',
       eaten: 'съедено',
       norm: 'норма {norm} в день',
       over: 'сверх нормы',

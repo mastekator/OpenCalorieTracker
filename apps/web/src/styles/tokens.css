@@ -172,6 +172,7 @@
   --color-danger-soft: #FDEDEB;
   --color-on-danger: #FFFFFF;
   --color-warning: #8A5A00;
+  --color-burned: #C2541C;          /* OCT-164: calories burned (Health active energy) on charts */
   --color-warning-soft: #FFF4DB;
   --color-notice: #EEF3F0;
   --color-focus-ring: #13784A;
@@ -277,6 +278,7 @@
     --color-danger-soft: #3A1916;
     --color-on-danger: #2A0906;
     --color-warning: #F2C062;
+    --color-burned: #FF9A5C;
     --color-warning-soft: #33290F;
     --color-notice: #212624;
     --color-focus-ring: #5FD394;
@@ -340,6 +342,7 @@
   --color-danger-soft: #3A1916;
   --color-on-danger: #2A0906;
   --color-warning: #F2C062;
+  --color-burned: #FF9A5C;
   --color-warning-soft: #33290F;
   --color-notice: #212624;
   --color-focus-ring: #5FD394;

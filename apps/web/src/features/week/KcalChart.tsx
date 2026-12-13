@@ -4,7 +4,12 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { DayTotals } from '@oct/shared';
+import {
+  burnedAverage,
+  burnedBar,
+  type DayTotals,
+  type EnergyDay,
+} from '@oct/shared';
 import { ChartColumn } from 'lucide-react';
 import { useT } from '../../i18n';
 import { barOf, chartScale } from './chartScale';
@@ -20,6 +25,8 @@ type Props = {
   mode: 'week' | 'month';
   /** Opens the day in the diary (AC-3.5). */
   onOpenDay: (date: string) => void;
+  /** Active energy of the period's days that have it (ADR-0048 §7); none keeps the chart as before. */
+  burned?: readonly EnergyDay[];
 };
 
 /** Month ticks; ticks within 2 days of today give way to today's own (OCT-19 §4). */
@@ -44,7 +51,14 @@ const isTouch = (e: ReactPointerEvent) =>
  * Touch works on the whole plot, gaps included: a tap picks the nearest day, a drag only moves
  * the tip (OCT-168). The bar buttons stay for the keyboard, a mouse and a screen reader.
  */
-export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
+export function KcalChart({
+  days,
+  norm,
+  today,
+  mode,
+  onOpenDay,
+  burned = [],
+}: Props) {
   const { t, num, locale } = useT();
   const [tip, setTip] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -71,8 +85,11 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
     };
   }, [tip]);
   const past = days.filter((d) => d.date <= today);
+  const burnedOf = new Map(burned.map((d) => [d.date, d.activeKcal]));
+  const hasBurned = burned.length > 0;
+  const average = burnedAverage(burned, today);
   const top = chartScale(
-    past.map((d) => d.kcal),
+    [...past.map((d) => d.kcal), ...burned.map((d) => d.activeKcal)],
     norm,
   );
   const empty = past.every((d) => d.meals === 0);
@@ -92,6 +109,8 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
     (TICKS.includes(dayOf(date)) &&
       (todayN === null || Math.abs(todayN - dayOf(date)) > 2));
 
+  const tipText = (tip: string, b: number | undefined) =>
+    b === undefined ? tip : t('chart.tip_burned', { tip, b: num(b) });
   const tipIndex = days.findIndex((d) => d.date === tip);
   const tipDay = days[tipIndex];
   const n = { norm: norm === null ? '' : num(norm) };
@@ -151,7 +170,13 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
           className="kchart__bars"
           role="list"
           aria-label={
-            norm === null ? t('chart.a11y_no_norm') : t('chart.a11y', n)
+            hasBurned
+              ? norm === null
+                ? t('chart.a11y_burned_no_norm')
+                : t('chart.a11y_burned', n)
+              : norm === null
+                ? t('chart.a11y_no_norm')
+                : t('chart.a11y', n)
           }
         >
           {days.map((d) => {
@@ -164,12 +189,19 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
               );
             const bar = barOf(d.kcal, norm, top);
             const k = num(d.kcal);
-            const label =
+            const b = burnedOf.get(d.date);
+            const layer = burnedBar(d.kcal, b, top);
+            const eatenLabel =
               norm === null
                 ? t('chart.bar_no_norm', { day, k })
                 : bar.over
                   ? t('chart.bar_over', { day, k, ...n, n: num(d.kcal - norm) })
                   : t('chart.bar', { day, k, ...n });
+            const label = !hasBurned
+              ? eatenLabel
+              : b === undefined
+                ? t('chart.bar_burned_none', { bar: eatenLabel })
+                : t('chart.bar_burned', { bar: eatenLabel, b: num(b) });
             return (
               <li key={d.date} className="kchart__col">
                 <button
@@ -204,8 +236,23 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
                         style={{ height: `${(1 - bar.fill) * 100}%` }}
                       />
                     )}
+                    {layer && layer.inside > 0 && (
+                      <span
+                        className="kchart__burned"
+                        style={{ height: `${layer.inside * 100}%` }}
+                      />
+                    )}
                     {bar.clipped && <span className="kchart__clip" />}
                   </span>
+                  {layer && layer.above > 0 && (
+                    <span
+                      className="kchart__burned-over"
+                      style={{
+                        bottom: `${bar.height * 100}%`,
+                        height: `${layer.above * 100}%`,
+                      }}
+                    />
+                  )}
                 </button>
               </li>
             );
@@ -226,16 +273,19 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
               translate: `${-Math.round(((tipIndex + 0.5) / days.length) * 100)}% 0`,
             }}
           >
-            {norm === null
-              ? t('chart.tip_no_norm', {
-                  day: dayName(tipDay.date),
-                  k: num(tipDay.kcal),
-                })
-              : t('chart.tip', {
-                  day: dayName(tipDay.date),
-                  k: num(tipDay.kcal),
-                  ...n,
-                })}
+            {tipText(
+              norm === null
+                ? t('chart.tip_no_norm', {
+                    day: dayName(tipDay.date),
+                    k: num(tipDay.kcal),
+                  })
+                : t('chart.tip', {
+                    day: dayName(tipDay.date),
+                    k: num(tipDay.kcal),
+                    ...n,
+                  }),
+              burnedOf.get(tipDay.date),
+            )}
           </span>
         )}
       </div>
@@ -270,6 +320,12 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
           <i className="kchart__key" />
           {t('chart.legend.eaten')}
         </span>
+        {hasBurned && (
+          <span>
+            <i className="kchart__key kchart__key--burned" />
+            {t('chart.legend.burned')}
+          </span>
+        )}
         {norm !== null && (
           <>
             <span>
@@ -283,6 +339,12 @@ export function KcalChart({ days, norm, today, mode, onOpenDay }: Props) {
           </>
         )}
       </div>
+      {average && (
+        <p className="kchart__avg">
+          <b>{t('chart.burned_avg', { k: num(average.kcal) })}</b>
+          {t('chart.burned_avg_days', { count: average.days })}
+        </p>
+      )}
     </div>
   );
 }
