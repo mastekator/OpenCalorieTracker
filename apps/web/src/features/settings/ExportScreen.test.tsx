@@ -14,6 +14,14 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { ExportScreen } from './ExportScreen';
 
+const native = vi.hoisted(() => ({ on: false, share: vi.fn() }));
+vi.mock('../../native/flag', () => ({
+  get NATIVE() {
+    return native.on;
+  },
+}));
+vi.mock('../../native/share', () => ({ nativeShare: native.share }));
+
 const user = { id: 3, role: 'user', locale: 'en' } as MeResponse;
 const summary = { days: 12, dishes: 40, photos: 3, bytes: 100 };
 
@@ -76,6 +84,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   cleanup();
+  native.on = false;
+  native.share.mockReset();
   localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -104,6 +114,44 @@ describe('ExportScreen (OCT-187 §2)', () => {
     ).toBeTruthy();
     expect(click).toHaveBeenCalledOnce();
     expect(downloadButton().textContent).toBe('Download ZIP');
+  });
+
+  it('the app hands the file to the share menu, without the toast (OCT-972)', async () => {
+    native.share.mockResolvedValue(true);
+    const s = stream();
+    serve(s.response);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+    await wrap();
+    await screen.findByText(/12 days/);
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }));
+    await waitFor(() => expect(s.controller).toBeTruthy());
+    s.controller.enqueue(new Uint8Array(100));
+    // Only now: the app build also fetches through the saved server.
+    native.on = true;
+    s.controller.close();
+    await waitFor(() =>
+      expect(downloadButton().textContent).toBe('Download ZIP'),
+    );
+    expect(native.share.mock.calls[0]![0][0].name).toBe(
+      'oct-export-2026-11-25.json',
+    );
+    expect(click).not.toHaveBeenCalled();
+    expect(screen.queryByText(/File downloaded/)).toBeNull();
+  });
+
+  it('the app: a failed share says so', async () => {
+    native.share.mockRejectedValue(new Error('disk full'));
+    const s = stream();
+    serve(s.response);
+    await wrap();
+    await screen.findByText(/12 days/);
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }));
+    await waitFor(() => expect(s.controller).toBeTruthy());
+    native.on = true;
+    s.controller.close();
+    expect(
+      await screen.findByText("Couldn't prepare the file. Try again."),
+    ).toBeTruthy();
   });
 
   it('«Cancel» aborts the download and brings the button back', async () => {
