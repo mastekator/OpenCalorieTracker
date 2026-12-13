@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, within } from 'storybook/test';
+import { fn, waitFor, within } from 'storybook/test';
 import { FinishSheet } from './FinishSheet';
 import { FRIDGE_PILAF, PILAF, PILAF_READY, SHAKE } from './fixtures';
 
@@ -118,6 +118,17 @@ export const OnlyStaplesDark: Story = { ...onlyStaples, globals: dark };
 export const OnlyStaplesRussian: Story = {
   ...onlyStaples,
   globals: { locale: 'ru' },
+};
+export const OnlyStaplesPhone320: Story = {
+  ...onlyStaples,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.documentElement;
+    await waitFor(() => {
+      if (root.scrollWidth > root.clientWidth)
+        throw new Error(`horizontal scroll: ${root.scrollWidth}px`);
+    });
+  },
 };
 
 const openWriteOff = async (canvasElement: HTMLElement) =>
