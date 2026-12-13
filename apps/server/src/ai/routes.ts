@@ -25,6 +25,8 @@ import {
   type RecipeParseResponse,
   type RefineResponse,
   type AnsweredBy,
+  parseServing,
+  type SupplementPhoto,
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -118,6 +120,33 @@ export function aiRoutes({
     );
     void result.finally(() => running.delete(userId)).catch(() => {});
     return result;
+  };
+
+  /** The first barcode on the photo found in the base (own products, cache, then OFF), and why not. */
+  const findByBarcode = async (
+    user: { id: number; locale: Locale },
+    jpeg: Uint8Array,
+  ): Promise<{
+    code: string | null;
+    status: SupplementPhoto['barcode']['status'];
+    product: Product | null;
+  }> => {
+    const codes = await readBarcodes(jpeg).catch(() => []);
+    if (!codes.length) return { code: null, status: 'unread', product: null };
+    let status: 'missing' | 'off' | 'down' = 'missing';
+    for (const code of codes) {
+      const r = await lookupBarcode({ db, config, askOff }, user, code).catch(
+        () => ({ product: null, off: 'down' as const }),
+      );
+      if (r.product) return { code, status: 'found', product: r.product };
+      if (r.off === 'down') status = 'down';
+      else if (
+        status === 'missing' &&
+        (r.off === 'blocked' || r.off === 'disabled')
+      )
+        status = 'off';
+    }
+    return { code: codes[0]!, status, product: null };
   };
 
   /**
@@ -253,6 +282,66 @@ export function aiRoutes({
         return c.json(
           await once(`${user.id}:label:${requestId.data}`, user.id, async () =>
             readSupplementLabel(call, await normalizeJpeg(bytes)),
+          ),
+        );
+      },
+    )
+    .post(
+      '/supplements/photo',
+      requireUser,
+      // Raw bytes like the label route; kept in memory only, never written to disk.
+      bodyLimit({
+        maxSize: MAX_PHOTO_BYTES,
+        onError: () => {
+          throw new ApiError(413, 'photo_too_large');
+        },
+      }),
+      async (c) => {
+        const requestId = z.uuid().safeParse(c.req.query('requestId'));
+        if (!requestId.success) throw new ApiError(400, 'validation_failed');
+        const user = c.var.user;
+        // AI is optional: without it (or without vision) only the barcode is read.
+        const withAi = ai.forUser(user) ? await userAi(c, db, ai) : null;
+        const call =
+          withAi &&
+          (recognitionStatus(withAi.model) !== 'no_vision' ||
+            withAi.call.fallback)
+            ? withAi.call
+            : null;
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        return c.json(
+          await once(
+            `${user.id}:supplement-photo:${requestId.data}`,
+            user.id,
+            async (): Promise<SupplementPhoto> => {
+              const jpeg = await normalizeJpeg(bytes);
+              const [found, label] = await Promise.all([
+                findByBarcode(user, jpeg),
+                call ? readSupplementLabel(call, jpeg) : null,
+              ]);
+              if (!call && found.status === 'down')
+                throw new ApiError(503, 'barcode_lookup_unavailable');
+              const read = label?.result === 'not_found' ? null : label;
+              const serving =
+                found.product?.servingText &&
+                parseServing(found.product.servingText);
+              const name =
+                found.product?.name?.trim().slice(0, 80).trim() || read?.name;
+              return {
+                draft: {
+                  name: name ?? null,
+                  // The dose is the label's; the base serving only stands in when the label gave none.
+                  ...(read?.doseAmount != null
+                    ? { doseAmount: read.doseAmount, doseUnit: read.doseUnit }
+                    : serving
+                      ? { doseAmount: serving.amount, doseUnit: serving.unit }
+                      : { doseAmount: null, doseUnit: null }),
+                },
+                source: found.product ? 'base' : read ? 'label' : 'none',
+                barcode: { code: found.code, status: found.status },
+                label: label?.result ?? null,
+              };
+            },
           ),
         );
       },

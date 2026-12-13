@@ -5356,6 +5356,7 @@ const ru: DeepPartial<typeof en> = {
     ai_test_running: 'Тест модели уже идёт',
     photo_too_large: 'Фото слишком большое',
     photo_invalid: 'Не удалось прочитать файл как фото',
+    barcode_lookup_unavailable: 'База товаров не ответила. Попробуйте ещё раз',
     client_outdated: 'Приложение обновилось. Сохраните ещё раз',
     photo_expired: 'Полное фото уже удалено. Сделайте новое',
     payload_too_large: 'Запрос слишком большой',
