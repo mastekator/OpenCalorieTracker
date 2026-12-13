@@ -1,0 +1,98 @@
+/* Row height in em, so the wheel grows with large system text (OCT-984). */
+.wheel {
+  --wheel-row: 2.2em;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding-block: var(--space-2);
+  font-size: var(--text-headline-size);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The selection band behind the middle row. */
+.wheel::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--space-2) + var(--wheel-row) * 2);
+  height: var(--wheel-row);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.wheel__col {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 2.6em;
+  height: calc(var(--wheel-row) * 5);
+  padding-block: calc(var(--wheel-row) * 2);
+  overflow: hidden auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  cursor: grab;
+  text-align: center;
+  mask-image: linear-gradient(
+    transparent -15%,
+    #000 40%,
+    #000 60%,
+    transparent 115%
+  );
+}
+
+.wheel__col::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel__col:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+  border-radius: var(--radius-md);
+}
+
+.wheel__col--start {
+  text-align: start;
+}
+
+.wheel__col--end {
+  text-align: end;
+}
+
+.wheel__row {
+  height: var(--wheel-row);
+  line-height: var(--wheel-row);
+  scroll-snap-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.wheel__row span {
+  display: block;
+  will-change: transform;
+}
+
+.wheel__unit {
+  position: relative;
+  flex: none;
+  align-self: center;
+  color: var(--color-text-secondary);
+}
+
+.wheel--off .wheel__col {
+  pointer-events: none;
+  color: var(--color-text-disabled);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel__row span {
+    transform: none !important;
+  }
+}
