@@ -148,9 +148,13 @@ type DateProps = {
 };
 
 /** «14 Mar 1996»; without the trailing « г.» Russian adds after the year. */
-export function formatDate(date: string, locale: string) {
+export function formatDate(
+  date: string,
+  locale: string,
+  dateStyle: 'medium' | 'long' = 'medium',
+) {
   const parts = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
+    dateStyle,
     timeZone: 'UTC',
   }).formatToParts(new Date(date));
   while (parts.at(-1)?.type === 'literal') parts.pop();

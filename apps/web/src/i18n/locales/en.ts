@@ -1030,9 +1030,20 @@ export const en = {
     manual: 'Set my own goal',
     back: 'Back',
     dont_know: 'I don’t know',
+    dock: {
+      age: 'Age',
+      target: 'Target weight',
+      deadline: 'Deadline',
+      only_age: 'Just give my age',
+      give_date: 'Give a date',
+      to_text: 'Answer in text',
+      to_number: 'Enter a number',
+      birth_check: 'Check the date of birth: that age doesn’t look right.',
+      age_range: 'Age should be 1 to 100.',
+    },
     ask: {
       sex: 'Which formula should I use — male or female?',
-      birthDate: 'How old are you?',
+      birthDate: 'When were you born?',
       heightCm: 'How tall are you?',
       weightKg: 'How much do you weigh?',
       activity:

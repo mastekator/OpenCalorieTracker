@@ -153,6 +153,8 @@ describe('AgentChat (container)', () => {
     expect(await screen.findByText(markup)).toBeTruthy();
     expect(document.querySelector('.chat-feed a, .chat-feed b')).toBeNull();
 
+    // Free text still works: the field gives way to the text box.
+    fireEvent.click(screen.getByRole('button', { name: 'Answer in text' }));
     send('34, 182 cm, 85 kg, moderate, maintain');
     expect(
       await screen.findByText('Check that everything’s right'),
@@ -583,5 +585,206 @@ describe('AgentChat errors and exits (OCT-91)', () => {
       await screen.findByText('Something went wrong, please try again'),
     ).toBeTruthy();
     expect(screen.getByText('Noted')).toBeTruthy();
+  });
+});
+
+describe('AgentChat answer dock (OCT-984)', () => {
+  const ask = (field: keyof Profile): ChatMessage => ({
+    role: 'assistant',
+    kind: 'text',
+    text: `Ask ${field}`,
+    ask: field,
+  });
+  /** Every POST answered with `next`; the texts sent are collected. */
+  function chat(first: ChatMessage[], next: ChatMessage[] = [ask('activity')]) {
+    const sent: string[] = [];
+    serve(first, {
+      '/api/norm-agent/messages': ({ text }) => {
+        sent.push(text!);
+        return reply([user(text!), ...next]);
+      },
+    });
+    return sent;
+  }
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name }), {
+      target: { value },
+    });
+  const sendDock = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  it('sends metric height and weight with their units, the next field takes the focus', async () => {
+    const sent = chat([ask('heightCm')], [ask('weightKg')]);
+    await setup();
+    expect(await screen.findByRole('group', { name: 'Height' })).toBeTruthy();
+    // Empty: nothing to send.
+    expect(
+      (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    type('Height', '180');
+    sendDock();
+    await screen.findByRole('group', { name: 'Weight' });
+    expect(sent).toEqual(['180 cm']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Weight' }),
+    );
+    type('Weight', '85,5');
+    sendDock();
+    await waitFor(() => expect(sent).toEqual(['180 cm', '85.5 kg']));
+  });
+
+  it('sends US height in feet and inches and weight in pounds', async () => {
+    const sent = chat([ask('heightCm')], [ask('targetWeightKg')]);
+    await setup({ units: 'us' });
+    await screen.findByRole('group', { name: 'Height' });
+    type('Height, feet', '5');
+    type('Height, inches', '11');
+    sendDock();
+    await screen.findByRole('group', { name: 'Target weight' });
+    // «I don't know» stays for the target.
+    expect(screen.getByRole('button', { name: 'I don’t know' })).toBeTruthy();
+    type('Target weight', '187.4');
+    sendDock();
+    await waitFor(() => expect(sent).toEqual(['5′ 11″', '187.4 lb']));
+  });
+
+  it('shows an out-of-range value under the field and keeps it, nothing is sent', async () => {
+    const sent = chat([ask('weightKg')]);
+    await setup();
+    await screen.findByRole('group', { name: 'Weight' });
+    type('Weight', '500');
+    sendDock();
+    expect(screen.getByRole('alert').textContent).toBe('Weight: 30 to 300 kg');
+    const input = screen.getByRole('textbox', { name: 'Weight' });
+    expect((input as HTMLInputElement).value).toBe('500');
+    expect(document.activeElement).toBe(input);
+    expect(sent).toEqual([]);
+    // A new value clears the error.
+    type('Weight', '50');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('answers the birth date in Russian as a long date, or only the age', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+    const sent = chat(
+      [
+        {
+          role: 'assistant',
+          kind: 'opening',
+          known: { ...empty, sex: 'male' },
+        },
+      ],
+      [ask('birthDate')],
+    );
+    await setup();
+    await screen.findByText(/Когда вы родились\?/);
+    fireEvent.change(
+      screen.getByLabelText('Дата рождения', { selector: 'input' }),
+      {
+        target: { value: '1990-03-12' },
+      },
+    );
+    expect(screen.getByText(/^Дата рождения · 36 лет$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await waitFor(() => expect(sent).toEqual(['12 марта 1990']));
+
+    // The capsule only switches the field.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Указать только возраст' }),
+    );
+    expect(sent).toHaveLength(1);
+    type('Возраст', '34');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await waitFor(() => expect(sent).toEqual(['12 марта 1990', '34 года']));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Указать дату' }),
+    );
+    expect(
+      screen.getByLabelText('Дата рождения', { selector: 'input' }),
+    ).toBeTruthy();
+  });
+
+  it('after `invalid` shows the field again with the value that failed', async () => {
+    const sent = chat(
+      [ask('weightKg')],
+      [
+        {
+          role: 'assistant',
+          kind: 'invalid',
+          field: 'weightKg',
+          min: 30,
+          max: 300,
+        },
+      ],
+    );
+    await setup();
+    await screen.findByRole('group', { name: 'Weight' });
+    type('Weight', '85');
+    sendDock();
+    await screen.findByText('Weight should be 30 to 300 kg.');
+    expect(
+      (screen.getByRole('textbox', { name: 'Weight' }) as HTMLInputElement)
+        .value,
+    ).toBe('85');
+    expect(sent).toEqual(['85 kg']);
+  });
+
+  it('«My weight changed» opens the weight from the profile and sends it with the capsule text', async () => {
+    const sent = chat([{ role: 'assistant', kind: 'opening', known: full }]);
+    await setup();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'My weight changed' }),
+    );
+    expect(sent).toEqual([]);
+    const input = screen.getByRole('textbox', { name: 'Weight' });
+    expect((input as HTMLInputElement).value).toBe('85');
+    type('Weight', '84');
+    sendDock();
+    await waitFor(() => expect(sent).toEqual(['My weight changed: 84 kg']));
+  });
+
+  it('keeps the value and the text when switching to text and back', async () => {
+    const sent = chat([ask('heightCm')]);
+    await setup();
+    await screen.findByRole('group', { name: 'Height' });
+    type('Height', '180');
+    fireEvent.click(screen.getByRole('button', { name: 'Answer in text' }));
+    const box = screen.getByRole('textbox', {
+      name: 'Answer in your own words',
+    });
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box, { target: { value: 'about 180' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enter a number' }));
+    expect(
+      (screen.getByRole('textbox', { name: 'Height' }) as HTMLInputElement)
+        .value,
+    ).toBe('180');
+    fireEvent.click(screen.getByRole('button', { name: 'Answer in text' }));
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Answer in your own words',
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe('about 180');
+    send('about 180');
+    await waitFor(() => expect(sent).toEqual(['about 180']));
+  });
+
+  it('fades the field while waiting and offline', async () => {
+    serve([ask('heightCm')], {
+      '/api/norm-agent/messages': () => new Promise(() => {}),
+    });
+    await setup();
+    await screen.findByRole('group', { name: 'Height' });
+    type('Height', '180');
+    sendDock();
+    const input = await screen.findByRole('textbox', { name: 'Height' });
+    expect((input as HTMLInputElement).readOnly).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });
