@@ -32,9 +32,17 @@ export const Updated: Story = { args: { variant: 'updated' } };
 /** Sign-in screens (OCT-13 1.9): nothing is saved there offline. */
 export const NoNetwork: Story = { args: { variant: 'no_network' } };
 /** 9.11: inside the chat sheet, the dialog is kept on the server. */
-export const Chat: Story = { args: { variant: 'chat' } };
-export const DarkChat: Story = {
+export const Chat: Story = {
   args: { variant: 'chat' },
+  // Inside the sheet's gutter, which the inline bar reaches past to the edges.
+  decorators: [
+    (Story) => (
+      <div style={{ paddingInline: 'var(--screen-gutter)' }}>{Story()}</div>
+    ),
+  ],
+};
+export const DarkChat: Story = {
+  ...Chat,
   globals: { theme: 'dark' },
 };
 /** All is well: an empty live region. */

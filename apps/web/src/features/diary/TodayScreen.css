@@ -40,13 +40,16 @@
   align-content: center;
   gap: var(--space-1);
   min-height: calc(var(--control-height-lg) + var(--space-4));
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font: 600 var(--text-footnote-size) / var(--text-footnote-lh) var(--font-sans);
   text-align: center;
+  /* 320 px with large text: one long word breaks instead of leaving its tile. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
   cursor: pointer;
   user-select: none;
   transition: transform var(--duration-fast) var(--ease-out);

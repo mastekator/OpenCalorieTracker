@@ -19,8 +19,8 @@
 .day-cal__arrow {
   display: grid;
   place-items: center;
-  width: var(--tap-min);
-  height: var(--tap-min);
+  width: min(var(--tap-min), 100%);
+  aspect-ratio: 1;
   border: none;
   border-radius: var(--radius-full);
   background: transparent;
@@ -40,7 +40,8 @@
 
 .day-cal__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* Seven full tap targets are wider than a 320px sheet: the days shrink to fit. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
   text-align: center;
 }
@@ -57,8 +58,8 @@
   display: grid;
   place-items: center;
   justify-self: center;
-  width: var(--tap-min);
-  height: var(--tap-min);
+  width: min(var(--tap-min), 100%);
+  aspect-ratio: 1;
   border: none;
   border-radius: var(--radius-full);
   background: transparent;

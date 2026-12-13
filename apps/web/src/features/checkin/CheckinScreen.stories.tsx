@@ -167,7 +167,7 @@ export const NoTargetNoGoalRussian: Story = {
 export const Narrow: Story = {
   args: { units: 'us', online: false },
   globals: ru,
-  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 /** 320 px, Russian, offline: goal reached with the longest button labels. */
 export const NarrowGoalReached: Story = {
@@ -194,7 +194,7 @@ export const Extreme320: Story = {
     weighings: checkinWeighings(60).filter((w) => w.date < '2026-11-16'),
     normKcal: 10000,
   },
-  decorators: [(Story) => <div style={{ width: 320 }}>{Story()}</div>],
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
 };
 export const Extreme320Dark: Story = { ...Extreme320, globals: dark };
 export const Extreme320Russian: Story = { ...Extreme320, globals: ru };

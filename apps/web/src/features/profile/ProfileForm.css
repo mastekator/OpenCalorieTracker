@@ -246,3 +246,15 @@
 .profile__diet-custom:disabled {
   color: var(--color-text-secondary);
 }
+
+/* Each goal takes its own width (EN fits 320 px); RU «Похудеть Держать Набрать»
+   does not, and the last one wraps to a second line instead of sticking out. */
+.profile__goal .segment__track {
+  flex-wrap: wrap;
+}
+
+.profile__goal .segment__option {
+  flex: 1 1 auto;
+  min-width: min-content;
+  padding-inline: var(--space-1);
+}

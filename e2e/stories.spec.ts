@@ -1,0 +1,110 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { expectFitsWidth } from './width';
+
+type Entry = { id: string; type: string; title: string; name: string };
+
+const index = JSON.parse(
+  readFileSync(resolve('apps/web/storybook-static/index.json'), 'utf8'),
+) as { entries: Record<string, Entry> };
+const all = Object.values(index.entries).filter((e) => e.type === 'story');
+const ids = new Set(all.map((e) => e.id));
+// A dark twin lays out as its light story does: only the colours differ.
+const stories = all.filter(
+  (e) => !(e.id.endsWith('-dark') && ids.has(e.id.slice(0, -'-dark'.length))),
+);
+
+/** Stories wider than a phone on purpose, with why. */
+const SKIP_STORY: Record<string, string> = {};
+
+const RULER = {
+  selector: '.ruler__scale',
+  reason: 'the weight ruler scrolls a long scale under a clipping window',
+};
+/** Elements wider than a phone on purpose: the rest of the story is still checked. */
+const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
+  ...Object.fromEntries(
+    [
+      'at-minimum',
+      'dark',
+      'focus-visible',
+      'kilograms',
+      'pounds',
+      'russian',
+    ].map((name) => [`ui-weightruler--${name}`, RULER]),
+  ),
+  ...Object.fromEntries(
+    ['day-logged', 'desktop', 'edit', 'jump', 'new', 'pounds', 'russian'].map(
+      (name) => [`screens-weight-weighinsheet--${name}`, RULER],
+    ),
+  ),
+};
+
+test('every exception names a story that exists', () => {
+  const unknown = [
+    ...Object.keys(SKIP_STORY),
+    ...Object.keys(SKIP_ELEMENT),
+  ].filter((id) => !ids.has(id));
+  expect(unknown, 'exceptions without a story').toEqual([]);
+});
+
+// Storybook reports through its channel: listen from the first script on.
+const listen = () => {
+  const state = { finished: false, errors: [] as string[] };
+  Object.assign(window, { __octStory: state });
+  let channel: unknown;
+  Object.defineProperty(globalThis, '__STORYBOOK_ADDONS_CHANNEL__', {
+    configurable: true,
+    get: () => channel,
+    set(next: { on: (event: string, cb: (arg: unknown) => void) => void }) {
+      channel = next;
+      const error = (kind: string) => (e: unknown) =>
+        state.errors.push(`${kind}: ${JSON.stringify(e).slice(0, 500)}`);
+      next.on('storyThrewException', error('render'));
+      next.on('storyErrored', error('render'));
+      next.on('playFunctionThrewException', error('play'));
+      next.on('unhandledErrorsWhilePlaying', error('unhandled'));
+      next.on('storyFinished', (e) => {
+        if ((e as { status: string }).status !== 'success')
+          state.errors.push('story finished with an error');
+        state.finished = true;
+      });
+    },
+  });
+};
+
+test.use({ viewport: { width: 320, height: 640 } });
+
+for (const story of stories) {
+  const skipped = SKIP_STORY[story.id];
+  test(`${story.title} / ${story.name} (${story.id})`, async ({ page }) => {
+    test.skip(!!skipped, skipped);
+    await page.addInitScript(listen);
+    await page.goto(`iframe.html?id=${story.id}&viewMode=story`);
+    // Waits for the play function too: a sheet or a menu it opens is checked open.
+    await page.waitForFunction(
+      () =>
+        (window as unknown as { __octStory: { finished: boolean } }).__octStory
+          .finished,
+      undefined,
+      { timeout: 20_000 },
+    );
+    const errors = await page.evaluate(
+      () =>
+        (window as unknown as { __octStory: { errors: string[] } }).__octStory
+          .errors,
+    );
+    expect(errors, `${story.id} renders and plays`).toEqual([]);
+    const element = SKIP_ELEMENT[story.id];
+    if (element)
+      expect(
+        await page.locator(element.selector).count(),
+        `${story.id} still has ${element.selector}`,
+      ).toBeGreaterThan(0);
+    await expectFitsWidth(page, {
+      screen: `story ${story.id}`,
+      skip: element?.selector,
+    });
+  });
+}
