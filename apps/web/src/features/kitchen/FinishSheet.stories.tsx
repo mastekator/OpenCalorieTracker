@@ -93,6 +93,33 @@ export const FridgeOffline: Story = {
 };
 export const FridgeOfflineDark: Story = { ...FridgeOffline, globals: dark };
 
+/** OCT-992: only water, salt and spices to use up: no «Fridge» group; 80-char name with a 40-char word. */
+const onlyStaples = {
+  args: {
+    ...fridge.args,
+    recipe: {
+      ...PILAF,
+      name: 'Supercalifragilisticexpialidociousnessly hot drink of boiled tap water, sea salt',
+      ingredients: [
+        { ...PILAF.ingredients[0]!, name: 'Tap water', grams: 500, kcal: 0 },
+        { ...PILAF.ingredients[0]!, name: 'Salt, table', grams: 3, kcal: 0 },
+        {
+          ...PILAF.ingredients[0]!,
+          name: 'Pepper, black',
+          grams: 1,
+          kcal: 3,
+        },
+      ],
+    },
+  },
+};
+export const OnlyStaples: Story = onlyStaples;
+export const OnlyStaplesDark: Story = { ...onlyStaples, globals: dark };
+export const OnlyStaplesRussian: Story = {
+  ...onlyStaples,
+  globals: { locale: 'ru' },
+};
+
 const openWriteOff = async (canvasElement: HTMLElement) =>
   within(canvasElement.ownerDocument.body).findByRole('button', {
     name: /Use up ingredients|Списать продукты/,

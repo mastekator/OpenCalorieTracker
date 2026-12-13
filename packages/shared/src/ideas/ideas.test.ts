@@ -335,6 +335,26 @@ describe('rankIdeas from the fridge', () => {
     expect(res!.ingredients.some((i) => 'fridge' in i)).toBe(false);
   });
 
+  it('staples are neither missing nor linked, even with a fridge index (OCT-992)', () => {
+    const [res] = rankIdeas(
+      [
+        {
+          name: 'Rice',
+          steps: ['Cook'],
+          ingredients: [
+            ing('Rice', 100, 0),
+            ing('Water', 200, null),
+            ing('Black pepper', 1, 1),
+          ],
+          servings: 1,
+        },
+      ],
+      undefined,
+      fridge,
+    );
+    expect(marks(res!)).toEqual([7, '-', '-']);
+  });
+
   it('divides totals by servings, rounded and clamped to 1..6', () => {
     const one = (servings: number | null) =>
       rankIdeas([{ ...idea('a', 600), servings }], undefined, fridge)[0]!;

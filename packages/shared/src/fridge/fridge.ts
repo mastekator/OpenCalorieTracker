@@ -227,6 +227,87 @@ export interface WriteOffRow {
 
 type Ingredients = { ingredients: readonly FridgeMatchable[] };
 
+const words = (s: string) => new Set(s.split(' '));
+/** Dry-form words: a spice that is also sold fresh, or a hot pepper, counts only with one of them. */
+const DRY = words(
+  'dried dry ground powder powdered flakes granulated сушеный сушеная сушеное сушеные сухой сухая сухое сухие молотый молотая молотое молотые порошок хлопья',
+);
+const HOT = words('red green hot chili красный зеленый острый чили');
+const SEASON = words('to taste по вкусу pinch of a щепотка щепотки dash');
+const AND = words('and or и или');
+type Staple = 'water' | 'salt' | 'pepper' | 'spice' | 'fresh';
+const BASE = new Map<string, Staple>(
+  (
+    [
+      ['water', 'water вода воды воду ice лед льда кипяток кипятка'],
+      ['salt', 'salt соль'],
+      ['pepper', 'pepper peppercorn peppercorns перец'],
+      [
+        'spice',
+        'spice spices специя специи приправа приправы seasoning paprika паприка cinnamon корица cumin кумин зира turmeric куркума oregano орегано nutmeg мускатный clove cloves гвоздика cardamom кардамон allspice кориандр curry карри saffron шафран cayenne кайенский sumac сумах anise анис бадьян masala масала bay лавровый хмели сунели',
+      ],
+      [
+        'fresh',
+        'ginger имбирь garlic чеснок basil базилик mint мята dill укроп coriander chili чили thyme тимьян чабрец rosemary розмарин parsley петрушка onion лук',
+      ],
+    ] as const
+  ).flatMap(([kind, list]) => list.split(' ').map((w) => [w, kind] as const)),
+);
+const SPICE = [
+  ...DRY,
+  ...SEASON,
+  ...words(
+    'seed seeds семена leaf leaves лист листья орех star garam mix blend смесь',
+  ),
+];
+const ALLOWED: Record<Staple, Set<string>> = {
+  water: words(
+    'plain tap drinking bottled filtered hot cold warm boiling boiled cube cubes crushed простая водопроводная питьевая бутилированная фильтрованная горячая холодная теплая кипяченая кубики кубик колотый',
+  ),
+  salt: new Set([
+    ...SEASON,
+    ...DRY,
+    ...words(
+      'table sea iodized iodised coarse fine kosher поваренная морская йодированная крупная мелкая пищевая',
+    ),
+  ]),
+  pepper: new Set([
+    ...SEASON,
+    ...DRY,
+    ...HOT,
+    ...words(
+      'black white cracked freshly черный белый душистый горошком горошек свежемолотый',
+    ),
+  ]),
+  spice: new Set(SPICE),
+  fresh: new Set(SPICE),
+};
+
+/**
+ * Water, ice, salt, pepper and dry spices are always at home (OCT-992): never missing, never written off.
+ * The whole name must be known words: a staple plus qualifiers allowed for it, in any order, RU or EN.
+ */
+export const isStaple = (name: string) => {
+  const ws = nameKey(name)
+    .replace(/ё/g, 'е')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  const kinds = new Set(ws.flatMap((w) => BASE.get(w) ?? []));
+  if (kinds.size === 0) return false;
+  const known = (w: string) =>
+    BASE.has(w) || AND.has(w) || [...kinds].some((k) => ALLOWED[k].has(w));
+  const dry = ws.some(
+    (w) => DRY.has(w) || w === 'cayenne' || w === 'кайенский',
+  );
+  return (
+    ws.every(known) &&
+    // Garlic, basil, chili… are fresh produce unless dried or ground.
+    (!kinds.has('fresh') || dry) &&
+    // A red, green or hot pepper is a vegetable; flakes or powder are a spice.
+    (!kinds.has('pepper') || dry || !ws.some((w) => HOT.has(w)))
+  );
+};
+
 /** The "Write off products" rows for cooking `recipe` × `times`; `have` of `total` are at home. */
 export const writeOffPlan = (
   recipe: Ingredients,
@@ -238,7 +319,7 @@ export const writeOffPlan = (
   // Two ingredients from one item share what is left of it (OCT-878).
   const left = new Map<number, number>();
   recipe.ingredients.forEach((ing, index) => {
-    if (ing.grams <= 0) return;
+    if (ing.grams <= 0 || isStaple(ing.name)) return;
     const m = matchIngredient(ing, items, false, keys);
     const qty = m && toItemQty(ing.grams * times, m.item);
     const have = m ? (left.get(m.item.id) ?? m.item.qty) : 0;
