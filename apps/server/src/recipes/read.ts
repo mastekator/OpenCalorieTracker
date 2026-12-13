@@ -20,7 +20,11 @@ interface RecipeRow {
 }
 
 /** Recipes matching `where` (over `recipes r`): one query each for recipes, ingredients and steps. */
-function selectRecipes(db: Database, where: string, ...params: unknown[]) {
+export function selectRecipes(
+  db: Database,
+  where: string,
+  ...params: unknown[]
+) {
   const rows = db
     .prepare(`SELECT * FROM recipes r WHERE ${where} ORDER BY r.rev`)
     .all(...params) as RecipeRow[];

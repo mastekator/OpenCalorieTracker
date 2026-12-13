@@ -34,7 +34,7 @@ import { illustrationRoutes } from './illustrations/routes.js';
 import { integrationRoutes } from './integrations/routes.js';
 import { cookRoutes } from './fridge/cooks.js';
 import { fridgeRoutes } from './fridge/routes.js';
-import { mcpRoutes } from './mcp/routes.js';
+import { mcpRoutes } from './mcp/server.js';
 import { normAgentRoutes } from './norm-agent/routes.js';
 import { photoRoutes } from './photos/routes.js';
 import { profileRoutes } from './profile/routes.js';

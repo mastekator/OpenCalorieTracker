@@ -80,6 +80,8 @@ export const accountSettingsSchema = z.object({
   offHintAt: z.iso.datetime().nullable(),
   /** Read-only access through /mcp with a token (ADR-0027 §7); off by default. Absent in settings stored by older clients. */
   mcpEnabled: z.boolean().optional(),
+  /** MCP also shares diet restrictions and active calories (ADR-0062 §1); off by default. Absent in settings stored by older clients. */
+  mcpDiet: z.boolean().optional(),
   /** IANA zone the server counts "today" by (ADR-0027 §4); null = the server's. Absent in settings stored by older clients. */
   timeZone: z.string().nullable().optional(),
   /** The water module is on (ADR-0028 §3); off by default. Absent in settings stored by older clients. */
@@ -121,6 +123,7 @@ export const accountSettingsPatchSchema = z.object({
   offEnabled: z.boolean().optional(),
   offHintAt: z.iso.datetime().nullable().optional(),
   mcpEnabled: z.boolean().optional(),
+  mcpDiet: z.boolean().optional(),
   waterEnabled: z.boolean().optional(),
   supplementsEnabled: z.boolean().optional(),
   microsEnabled: z.boolean().optional(),
