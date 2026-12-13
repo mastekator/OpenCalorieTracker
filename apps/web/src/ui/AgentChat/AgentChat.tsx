@@ -1,5 +1,13 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowUp, Info, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { useId, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import {
+  ArrowUp,
+  Calendar,
+  Info,
+  Keyboard,
+  Sparkles,
+  Target,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   cmToFtIn,
   weightFromKg,
@@ -115,6 +123,8 @@ type ComposerProps = {
   onSend: (text: string) => void;
   /** Disables input and shows this text instead of the placeholder (9.8, 9.11). */
   disabledText?: string;
+  /** The button back to the answer field (OCT-984): «Enter a number», «Give a date». */
+  mode?: { label: string; icon: LucideIcon; onClick: () => void };
 };
 
 /** Answer field and round send button. Enter sends; Shift + Enter is a new line on desktop only (D.2). */
@@ -123,6 +133,7 @@ export function Composer({
   onChange,
   onSend,
   disabledText,
+  mode,
 }: ComposerProps) {
   const { t } = useT();
   const text = value.trim();
@@ -136,7 +147,7 @@ export function Composer({
     event.preventDefault();
     send();
   };
-  return (
+  const form = (
     <form
       className="chat-composer"
       onSubmit={(event) => {
@@ -164,6 +175,109 @@ export function Composer({
       >
         <ArrowUp aria-hidden="true" />
       </button>
+    </form>
+  );
+  if (!mode) return form;
+  return (
+    <div className="chat-answer">
+      <button
+        type="button"
+        className="chat-answer__mode"
+        aria-label={mode.label}
+        disabled={disabled}
+        onClick={mode.onClick}
+      >
+        <mode.icon aria-hidden="true" />
+      </button>
+      {form}
+    </div>
+  );
+}
+
+type DockProps = {
+  /** Group name and the caption above the value: «Height». */
+  label: string;
+  /** Caption when it says more than the name: «Date of birth · 36 years». */
+  caption?: string;
+  /** The field: InlineNumber, InlineDate or HeightFtIn. */
+  children: ReactNode;
+  /** An empty date: a calendar icon at the end. */
+  calendar?: boolean;
+  canSend: boolean;
+  /** Waiting for the reply or offline: the value stays on screen, faded. */
+  disabled?: boolean;
+  /** Out of the limits: under the field, the value stays. */
+  error?: string | null;
+  /** Under the field when there is no error: «The assistant can’t reply offline». */
+  note?: string;
+  onSend: () => void;
+  /** «Answer in text». */
+  onText: () => void;
+  ref?: Ref<HTMLFormElement>;
+};
+
+/** Answer dock (OCT-984): the asked value in a field instead of typing it; Enter sends. */
+export function AnswerDock({
+  label,
+  caption,
+  children,
+  calendar,
+  canSend,
+  disabled = false,
+  error,
+  note,
+  onSend,
+  onText,
+  ref,
+}: DockProps) {
+  const { t } = useT();
+  return (
+    <form
+      ref={ref}
+      className="chat-answer-dock"
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSend && !disabled) onSend();
+      }}
+    >
+      <div className="chat-answer">
+        <button
+          type="button"
+          className="chat-answer__mode"
+          aria-label={t('chat.dock.to_text')}
+          disabled={disabled}
+          onClick={onText}
+        >
+          <Keyboard aria-hidden="true" />
+        </button>
+        <label
+          className={`chat-answer__field${error ? ' chat-answer__field--error' : ''}${disabled ? ' chat-answer__field--disabled' : ''}`}
+        >
+          <span className="chat-answer__body">
+            <span className="chat-answer__label">{caption ?? label}</span>
+            <span className="chat-answer__value">{children}</span>
+          </span>
+          {calendar && <Calendar aria-hidden="true" />}
+        </label>
+        <button
+          type="submit"
+          className="chat-composer__send"
+          aria-label={t('chat.send')}
+          disabled={disabled || !canSend}
+        >
+          <ArrowUp aria-hidden="true" />
+        </button>
+      </div>
+      {error ? (
+        <p className="chat-answer__note chat-answer__note--error" role="alert">
+          {error}
+        </p>
+      ) : (
+        note && <p className="chat-answer__note">{note}</p>
+      )}
     </form>
   );
 }

@@ -333,3 +333,168 @@
     background: var(--color-accent-soft);
   }
 }
+
+/* Answer dock (OCT-984): the asked value in a field, a button to answer in text instead. */
+.chat-answer-dock {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.chat-answer-dock:focus {
+  outline: none;
+}
+
+.chat-answer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chat-answer > .chat-composer {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-answer__mode {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.chat-answer__mode:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.chat-answer__mode .lucide {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.chat-answer__field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-lg);
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: calc(var(--control-height-lg) / 2);
+  background: var(--color-surface);
+  cursor: text;
+}
+
+.chat-answer__field:focus-within {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.chat-answer__field--error {
+  border-color: var(--color-danger);
+}
+
+.chat-answer__field--disabled {
+  border-color: transparent;
+  background: var(--color-surface-2);
+  cursor: default;
+}
+
+.chat-answer__field--disabled .inline-field,
+.chat-answer__field--disabled .inline-field__unit {
+  color: var(--color-text-secondary);
+}
+
+.chat-answer__field--disabled .inline-field__date {
+  opacity: 0;
+}
+
+.chat-answer__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-answer__label {
+  display: block;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.chat-answer__value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-answer__field .inline-field {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.chat-answer__field .inline-field__input {
+  min-width: 1ch;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  text-align: start;
+  border-radius: 0;
+  field-sizing: content;
+}
+
+.chat-answer__field .inline-field__input:focus,
+.chat-answer__field .inline-field__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* The date input covers the whole field, so a tap anywhere opens the picker. */
+.chat-answer__field .inline-field--date {
+  position: static;
+}
+
+.chat-answer__field .inline-field__text {
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-answer__field .inline-field__date {
+  cursor: pointer;
+}
+
+.chat-answer__field > .lucide {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.chat-answer__note {
+  padding-inline-start: calc(var(--tap-min) + var(--space-2));
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.chat-answer__note--error {
+  color: var(--color-danger);
+}
+
+.chat-dock {
+  display: contents;
+}
