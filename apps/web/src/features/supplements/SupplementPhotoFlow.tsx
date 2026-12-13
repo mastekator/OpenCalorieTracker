@@ -16,13 +16,16 @@ import './SupplementPhotoFlow.css';
 
 type Draft = SupplementPhoto['draft'];
 type Step =
-  | { at: 'wait' }
-  | { at: 'check'; draft: Draft }
+  | { at: 'wait'; url: string }
+  | { at: 'check'; url: string; draft: Draft }
   | { at: 'miss'; kind: 'code' | 'base' | 'nothing'; code: string | null }
   | { at: 'retry'; kind: 'down' | 'offline' };
 
 /** OCT-931: the answer → the form draft, the «Check» step for a guess, or a miss screen. */
-export function photoStep(r: SupplementPhoto): SupplementDraft | Step {
+export function photoStep(
+  r: SupplementPhoto,
+  url = '',
+): SupplementDraft | Step {
   const { draft, barcode, label } = r;
   if (r.source === 'base')
     return label && draft.doseAmount != null
@@ -30,7 +33,7 @@ export function photoStep(r: SupplementPhoto): SupplementDraft | Step {
       : { mode: 'barcode', ...draft };
   if (r.source === 'label')
     return label === 'guess'
-      ? { at: 'check', draft }
+      ? { at: 'check', url, draft }
       : {
           mode: 'label',
           ...draft,
@@ -68,8 +71,8 @@ export function SupplementPhotoFlow({
   const { t } = useT();
   const withConsent = useAiConsent();
   const doseText = useDoseText();
-  const [step, setStep] = useState<Step>({ at: 'wait' });
-  const [url, setUrl] = useState('');
+  const [step, setStep] = useState<Step>({ at: 'wait', url: '' });
+  const url = useRef('');
   const picker = useRef<HTMLInputElement>(null);
   const ctrl = useRef<AbortController | null>(null);
   // The photo being read: «Try again» sends the same bytes with the same id.
@@ -79,7 +82,7 @@ export function SupplementPhotoFlow({
     ctrl.current?.abort();
     const c = (ctrl.current = new AbortController());
     const req = sent.current!;
-    setStep({ at: 'wait' });
+    setStep({ at: 'wait', url: url.current });
     try {
       req.body ??= await prepareImage(req.file);
       const r = await withConsent('photo', () =>
@@ -90,7 +93,7 @@ export function SupplementPhotoFlow({
         ),
       );
       if (c.signal.aborted) return;
-      const next = photoStep(r);
+      const next = photoStep(r, url.current);
       if ('at' in next) setStep(next);
       else onDone(next);
     } catch (err) {
@@ -110,10 +113,8 @@ export function SupplementPhotoFlow({
   };
 
   const read = (f: File) => {
-    setUrl((old) => {
-      URL.revokeObjectURL(old);
-      return URL.createObjectURL(f);
-    });
+    URL.revokeObjectURL(url.current);
+    url.current = URL.createObjectURL(f);
     try {
       // One id per photo (ADR-0025 §5). Without HTTPS crypto.randomUUID is missing: no hang.
       sent.current = { file: f, requestId: crypto.randomUUID() };
@@ -125,9 +126,11 @@ export function SupplementPhotoFlow({
 
   useEffect(() => {
     read(file);
-    return () => ctrl.current?.abort();
+    return () => {
+      ctrl.current?.abort();
+      URL.revokeObjectURL(url.current);
+    };
   }, []);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
 
   const retake = (
     <Button onClick={() => picker.current?.click()}>
@@ -148,7 +151,7 @@ export function SupplementPhotoFlow({
     body = (
       <div className="recog__wait" role="status">
         <div className="recog__photo">
-          {url && <img src={url} alt="" />}
+          {step.url && <img src={step.url} alt="" />}
           <span className="recog__glint" aria-hidden="true" />
         </div>
         <p className="recog__title">
@@ -165,7 +168,7 @@ export function SupplementPhotoFlow({
     title = t('supp.check_title');
     body = (
       <div className="supp-photo supp-photo--check">
-        {url && <img className="supp-photo__shot" src={url} alt="" />}
+        {step.url && <img className="supp-photo__shot" src={step.url} alt="" />}
         <div className="supp-photo__card">
           <p className="supp-photo__looks">{t('supp.looks_like')}</p>
           <p className="supp-photo__name">{draft.name}</p>
