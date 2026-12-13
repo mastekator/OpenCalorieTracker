@@ -197,3 +197,25 @@ export const Burned320: Story = {
   globals: { viewport: { value: 'phone320' } },
 };
 export const BurnedRussian: Story = { ...Burned, globals: { locale: 'ru' } };
+/** Design OCT-164 «Mirror»: eaten up, burned down from the same baseline, each on its own scale. */
+export const Mirror: Story = { args: { ...Burned.args, style: 'mirror' } };
+export const MirrorDark: Story = { ...Mirror, globals: { theme: 'dark' } };
+export const MirrorMonth: Story = {
+  args: { ...BurnedMonth.args, style: 'mirror' },
+};
+export const MirrorMonthDark: Story = {
+  ...MirrorMonth,
+  globals: { theme: 'dark' },
+};
+export const Mirror320: Story = {
+  ...Mirror,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MirrorMonth320: Story = {
+  ...MirrorMonth,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MirrorDesktop: Story = {
+  ...Mirror,
+  globals: { viewport: { value: 'desktop' } },
+};

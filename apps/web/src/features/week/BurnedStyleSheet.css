@@ -1,0 +1,44 @@
+/* Thumbnail of a chart view: the period's days as thin columns. */
+.bstyle__th {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  /* Shrinks on narrow screens so long words in the label never break. */
+  width: min(calc(var(--space-12) * 2), 20vw);
+  height: min(var(--space-12), 10vw);
+}
+.bstyle__th i {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.bstyle__th b {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-accent);
+  overflow: hidden;
+}
+.bstyle__th s {
+  display: block;
+  background: var(--color-burned);
+}
+/* Mirror: eaten in the upper rows, burned hangs from the baseline below. */
+.bstyle__th--mirror i {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 3fr 2fr;
+  row-gap: 1px;
+}
+.bstyle__th--mirror b {
+  align-self: end;
+}
+.bstyle__th--mirror s {
+  align-self: start;
+  border-radius: 0 0 2px 2px;
+}

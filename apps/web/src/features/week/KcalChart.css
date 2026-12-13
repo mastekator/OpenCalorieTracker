@@ -27,6 +27,7 @@
 }
 
 .kchart__bars,
+.kchart__down,
 .kchart__axis {
   display: grid;
   grid-auto-flow: column;
@@ -129,6 +130,29 @@
   border-width: 1px;
   border-bottom: 0;
   border-radius: 2px 2px 0 0;
+}
+
+/* Mirror: burned grows down from the plot's baseline on its own, shorter scale. */
+.kchart__down {
+  /* Hangs right under the baseline, not a column gap away. */
+  margin-top: calc(-1 * var(--space-2));
+  height: calc(var(--chart-height) * 0.4);
+  padding-top: 2px;
+}
+@media (min-width: 1024px) {
+  .kchart__down {
+    height: calc(var(--chart-height-wide) * 0.4);
+  }
+}
+.kchart__down-bar {
+  flex: 1;
+  align-self: flex-start;
+  min-height: 2px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--color-burned);
+}
+.kchart--month .kchart__down-bar {
+  border-radius: 0 0 2px 2px;
 }
 
 /* Break mark on a bar above the axis top (E-3.4). */
