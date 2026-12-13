@@ -16,8 +16,14 @@ const startSchema = z.object({ url: z.string() });
 
 /** The address OpenAI sends the browser to after sign-in carries the attempt's state and a code or an error. */
 export const isCallbackUrl = (text: string) => {
-  const params = URL.parse(text.trim())?.searchParams;
-  return !!params?.get('state') && (params.has('code') || params.has('error'));
+  // Not URL.parse: older WebViews, Chrome < 126 and Safari < 18 lack it.
+  let params: URLSearchParams;
+  try {
+    params = new URL(text.trim()).searchParams;
+  } catch {
+    return false;
+  }
+  return !!params.get('state') && (params.has('code') || params.has('error'));
 };
 
 type Props = {
