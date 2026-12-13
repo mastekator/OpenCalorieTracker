@@ -33,8 +33,15 @@
 
 .weight-card__bar .weight-card__link {
   display: inline-flex;
+  flex: none;
   align-items: center;
   font-size: var(--text-subhead-size);
+  white-space: nowrap;
+}
+
+/* «· today» stays whole; the link wraps under the title instead (OCT-1033). */
+.weight-card__head span {
+  white-space: nowrap;
 }
 
 .weight-card__link .lucide {
