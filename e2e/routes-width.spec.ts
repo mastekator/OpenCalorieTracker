@@ -5,6 +5,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type APIResponse,
   type Page,
 } from '@playwright/test';
 import {
@@ -699,5 +700,115 @@ test.describe('every screen fits the window', () => {
       );
       await page.request.delete(`/api/meals/${id}`);
       expect(outside, 'lines outside their column').toEqual([]);
+    });
+
+  // OCT-1033: large text on a narrow phone, the header links of the weight and expenditure cards wrap.
+  for (const locale of ['en', 'ru'] as const)
+    test(`Weight card headers at 320 px with 130 % text (${locale})`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.addInitScript(
+        (l) => localStorage.setItem('oct.locale', l),
+        locale,
+      );
+      await mockOutside(page);
+      const login = await page.request.post('/api/auth/login', {
+        data: WIDTH_ADMIN,
+      });
+      expect(login.ok()).toBe(true);
+      const ok = async (res: APIResponse) =>
+        expect(res.ok(), await res.text()).toBe(true);
+      await ok(
+        await page.request.patch('/api/account/settings', { data: { locale } }),
+      );
+      // Enough data for the expenditure (17 meal days, weighings 10+ days apart), removed after.
+      const meals: string[] = [];
+      const weighed = [10, 15, 20];
+      try {
+        for (let ago = 4; ago <= 20; ago++) {
+          const res = await page.request.post('/api/meals', {
+            data: {
+              clientId: randomUUID(),
+              eatenAt: new Date(Date.now() - ago * DAY_MS).toISOString(),
+              tzOffsetMin: -new Date().getTimezoneOffset(),
+              localDate: day(ago),
+              mealType: 'lunch',
+              items: [{ ...item, name: 'OCT-1033' }],
+            },
+          });
+          await ok(res);
+          meals.push(((await res.json()) as { id: string }).id);
+        }
+        for (const ago of weighed)
+          await ok(
+            await page.request.put(`/api/weighings/${day(ago)}`, {
+              data: { weightKg: 80 + ago / 10 },
+            }),
+          );
+        await page.setViewportSize({ width: 320, height: 800 });
+        // Plain, then «Goal reached»: today's weighing below the 70 kg goal.
+        for (const reached of [false, true]) {
+          if (reached)
+            await ok(
+              await page.request.put(`/api/weighings/${day(0)}`, {
+                data: { weightKg: 69 },
+              }),
+            );
+          for (const path of ['/', '/weight']) {
+            const where = `${path}${reached ? ' reached' : ''} at 130 %`;
+            await page.goto(path);
+            await expect(
+              page.locator(path === '/' ? '.weight-card__link' : '.burn__how'),
+            ).toBeVisible();
+            if (reached && path === '/')
+              await expect(page.locator('.weight-card .banner')).toBeVisible();
+            // The award toast at large text is its own bug, not these cards'.
+            await page.addStyleTag({
+              content:
+                'html { font-size: 130% } .award-toast { display: none }',
+            });
+            await page.evaluate(() => document.fonts.ready);
+            await expectFitsWidth(page, { screen: where, locale });
+            const broken = await page.$$eval(
+              '.weight-card__bar, .burn__h',
+              (heads) =>
+                heads.flatMap((head) => {
+                  const card = head.closest('section')!.getBoundingClientRect();
+                  return [...head.querySelectorAll('h2 span, button')].flatMap(
+                    (el) => {
+                      // The text only: the chevron icon has a box of its own.
+                      const words = [...el.childNodes].find(
+                        (n) =>
+                          n.nodeType === Node.TEXT_NODE &&
+                          n.textContent!.trim(),
+                      );
+                      if (!words) return [];
+                      const range = document.createRange();
+                      range.selectNodeContents(words);
+                      const lines = range.getClientRects().length;
+                      const text = range.getBoundingClientRect();
+                      return text.left < card.left - 0.5 ||
+                        text.right > card.right + 0.5 ||
+                        new Set([...range.getClientRects()].map((r) => r.top))
+                          .size > 1 ||
+                        !lines
+                        ? [`«${el.textContent}»`]
+                        : [];
+                    },
+                  );
+                }),
+            );
+            expect(broken, `${where}: header text cut or broken`).toEqual([]);
+          }
+        }
+      } finally {
+        await page.request.put(`/api/weighings/${day(0)}`, {
+          data: { weightKg: 80 },
+        });
+        for (const ago of weighed)
+          await page.request.delete(`/api/weighings/${day(ago)}`);
+        for (const id of meals) await page.request.delete(`/api/meals/${id}`);
+      }
     });
 });

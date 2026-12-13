@@ -17,6 +17,7 @@
 }
 .burn__h {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -39,6 +40,8 @@
   font: 500 var(--text-subhead-size) var(--font-sans);
   white-space: nowrap;
   cursor: pointer;
+  /* Under the title on a narrow screen, not past the edge (OCT-1033). */
+  margin-left: auto;
 }
 .burn__v {
   font-size: var(--text-subhead-size);
