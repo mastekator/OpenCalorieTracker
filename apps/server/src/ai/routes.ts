@@ -25,7 +25,10 @@ import {
   type RecipeParseResponse,
   type RefineResponse,
   type AnsweredBy,
+  compositionSchema,
+  mergeComposition,
   parseServing,
+  type SubstanceRow,
   type SupplementPhoto,
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
@@ -147,6 +150,23 @@ export function aiRoutes({
         status = 'off';
     }
     return { code: codes[0]!, status, product: null };
+  };
+
+  /** The base's per-serving composition for a code (ADR-0060 §7); a row that fails the schema is dropped alone. */
+  const baseComposition = (code: string): SubstanceRow[] => {
+    const r = db
+      .prepare(
+        "SELECT composition_serving FROM food_products WHERE code = ? AND status = 'found'",
+      )
+      .get(code) as { composition_serving: string | null } | undefined;
+    if (!r?.composition_serving) return [];
+    const rows: unknown = JSON.parse(r.composition_serving);
+    return Array.isArray(rows)
+      ? rows.filter(
+          (x): x is SubstanceRow =>
+            compositionSchema.safeParse([x]).success && 'key' in x,
+        )
+      : [];
   };
 
   /**
@@ -302,6 +322,10 @@ export function aiRoutes({
                 parseServing(found.product.servingText);
               const name =
                 found.product?.name?.trim().slice(0, 80).trim() || read?.name;
+              const comp = mergeComposition(
+                read?.composition ?? [],
+                found.code ? baseComposition(found.code) : [],
+              );
               return {
                 draft: {
                   name: name ?? null,
@@ -311,11 +335,10 @@ export function aiRoutes({
                     : serving
                       ? { doseAmount: serving.amount, doseUnit: serving.unit }
                       : { doseAmount: null, doseUnit: null }),
-                  ...(read?.composition.length && {
-                    composition: read.composition,
-                  }),
+                  ...(comp.source && { composition: comp.composition }),
                 },
                 source: found.product ? 'base' : read ? 'label' : 'none',
+                compositionSource: comp.source,
                 barcode: { code: found.code, status: found.status },
                 label: label?.result ?? null,
                 ...(read?.dropped.length && { dropped: read.dropped }),

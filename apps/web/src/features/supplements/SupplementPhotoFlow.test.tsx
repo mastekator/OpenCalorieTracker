@@ -82,12 +82,13 @@ afterEach(() => {
 
 describe('SupplementPhotoFlow (OCT-931)', () => {
   it('base + label: posts the photo once, the form says where it came from', async () => {
-    const fetch = serve(BASE);
+    const fetch = serve({ ...BASE, compositionSource: 'base' });
     const { onDone } = renderFlow();
     await waitFor(() =>
       expect(onDone).toHaveBeenCalledWith({
         mode: 'both',
         ...D3,
+        compositionSource: 'base',
         barcode: '4607001234567',
       }),
     );

@@ -329,6 +329,7 @@ export const FromLabelComposition: Story = {
       doseAmount: 1,
       doseUnit: 'tablet',
       composition: MULTI,
+      compositionSource: 'label',
       dropped: [
         { name: 'Beta-carotene', reason: 'percent_only' },
         { name: 'Vitamin B12 50 000 µg', reason: 'too_high' },
@@ -356,6 +357,7 @@ export const FromLabelCompositionNarrow: Story = {
       doseAmount: 1,
       doseUnit: 'tablet',
       composition: [...MULTI, ...EDGE].slice(-25),
+      compositionSource: 'both',
       dropped: [
         { name: LONG_NAME, reason: 'percent_only' },
         {
@@ -375,4 +377,51 @@ export const FromLabelCompositionNarrowDark: Story = {
 export const FromLabelCompositionNarrowRu: Story = {
   ...FromLabelCompositionNarrow,
   globals: { ...narrow, ...ru },
+};
+
+/** ADR-0060 §7: the composition from the base by barcode only. */
+export const FromBaseComposition: Story = {
+  args: {
+    draft: {
+      mode: 'barcode',
+      name: 'Multivitamin Daily',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      composition: MULTI.slice(0, 6),
+      compositionSource: 'base',
+    },
+  },
+};
+export const FromBaseCompositionDark: Story = {
+  ...FromBaseComposition,
+  globals: dark,
+};
+export const FromBaseCompositionRu: Story = {
+  ...FromBaseComposition,
+  globals: ru,
+};
+/** ADR-0060 §7: the label's composition completed from the base. */
+export const FromBothComposition: Story = {
+  args: {
+    draft: {
+      mode: 'both',
+      name: 'Multivitamin Daily',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      composition: MULTI,
+      compositionSource: 'both',
+    },
+  },
+};
+export const FromBothCompositionDark: Story = {
+  ...FromBothComposition,
+  globals: dark,
+};
+export const FromBothCompositionRu: Story = {
+  ...FromBothComposition,
+  globals: ru,
+};
+export const FromBothCompositionRuDark: Story = {
+  ...FromBothComposition,
+  globals: { ...ru, ...dark },
 };

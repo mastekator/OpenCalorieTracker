@@ -15,7 +15,9 @@ import '../meals/RecognitionState.css';
 import './SupplementPhotoFlow.css';
 
 type Draft = SupplementPhoto['draft'] &
-  Pick<SupplementPhoto, 'dropped' | 'truncated'> & { barcode?: string };
+  Pick<SupplementPhoto, 'dropped' | 'truncated' | 'compositionSource'> & {
+    barcode?: string;
+  };
 export type Step =
   | { at: 'wait'; url: string }
   | { at: 'check'; url: string; draft: Draft }
@@ -33,6 +35,7 @@ export function photoStep(
     ...r.draft,
     dropped: r.dropped,
     truncated: r.truncated,
+    compositionSource: r.compositionSource,
     barcode: barcode.code ?? undefined,
   };
   if (r.source === 'base')

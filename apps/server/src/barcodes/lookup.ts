@@ -109,8 +109,8 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
   const p: Partial<OffProduct> = off.status === 'found' ? off.product : {};
   db.prepare(
     `INSERT OR REPLACE INTO food_products (code, status, names, brand, kcal_100, protein_100, fat_100,
-       carbs_100, per, serving_g, serving_text, pack_g, alcohol, micros_100, fetched_at)
-     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @alcohol, @micros, @now)`,
+       carbs_100, per, serving_g, serving_text, pack_g, alcohol, micros_100, composition_serving, fetched_at)
+     VALUES (@code, @status, @names, @brand, @kcal, @protein, @fat, @carbs, @per, @servingG, @servingText, @packG, @alcohol, @micros, @composition, @now)`,
   ).run({
     code,
     status: off.status,
@@ -126,6 +126,9 @@ function storeOff(db: Database, code: string, off: OffResult, now: number) {
     packG: p.packG ?? null,
     alcohol: p.alcohol === undefined ? null : Number(p.alcohol),
     micros: p.micros ? JSON.stringify(p.micros) : null,
+    composition: p.compositionServing
+      ? JSON.stringify(p.compositionServing)
+      : null,
     now,
   });
 }

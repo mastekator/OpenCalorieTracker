@@ -127,13 +127,41 @@ export interface SupplementLabel {
   truncated: boolean;
 }
 
+/** Where a photo draft's composition came from (ADR-0060 §7). */
+export type CompositionSource = 'label' | 'base' | 'both';
+
+/**
+ * The label wins; the base adds only catalog substances the label lacks, custom rows come only
+ * from the label. `source` is null when neither has a row.
+ */
+export function mergeComposition(
+  label: readonly CompositionRow[],
+  base: readonly SubstanceRow[],
+): { composition: CompositionRow[]; source: CompositionSource | null } {
+  const have = new Set(label.map((r) => ('key' in r ? r.key : null)));
+  const added = base
+    .filter((r) => !have.has(r.key))
+    .slice(0, COMPOSITION_MAX_ROWS - label.length);
+  return {
+    composition: [...label, ...added],
+    source: label.length
+      ? added.length
+        ? 'both'
+        : 'label'
+      : added.length
+        ? 'base'
+        : null,
+  };
+}
+
 /**
  * `POST /api/supplements/photo` answer (OCT-930): one photo read for a barcode and, with AI, the label.
  * `source` — where the name came from: `base` (a product by the barcode), `label`, or `none` (nothing read).
  * `barcode.status`: `found`, `missing` (not in the base), `unread` (no barcode on the photo),
  * `down` (the base did not answer), `off` (the outside base is turned off and nothing was found here).
  * `label` — the model's verdict, null without AI.
- * `draft.composition`, `dropped`, `truncated` — from the label, only when it gave them (ADR-0060 §6).
+ * `draft.composition` — the label's merged with the base's (ADR-0060 §6–7), `compositionSource` says
+ * whose, null without one; `dropped`, `truncated` — from the label, only when it gave them.
  */
 export const supplementPhotoSchema = z.object({
   draft: z.object({
@@ -143,6 +171,7 @@ export const supplementPhotoSchema = z.object({
     composition: rowsSchema.optional(),
   }),
   source: z.enum(['base', 'label', 'none']),
+  compositionSource: z.enum(['label', 'base', 'both']).nullish(),
   barcode: z.object({
     code: z.string().nullable(),
     status: z.enum(['found', 'missing', 'unread', 'down', 'off']),

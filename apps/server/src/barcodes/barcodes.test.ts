@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aiSetup } from '../test/ai.js';
 import { FOUND_TTL, MISSING_TTL } from './lookup.js';
-import { parseOffProduct } from './off.js';
+import { offComposition, parseOffProduct } from './off.js';
 
 const CODE = '4006381333931';
 const OFF_PRODUCT = {
@@ -217,6 +217,55 @@ describe('parseOffProduct micros (ADR-0053 §3)', () => {
     });
     expect(p.per).toBe('ml');
     expect(p.micros).toEqual({ vitCMg: 20, sodiumMg: 10 });
+  });
+});
+
+describe('offComposition (ADR-0060 §7)', () => {
+  it('reads *_serving grams into catalog units, vitamin A as µg RAE', () => {
+    expect(
+      offComposition({
+        'vitamin-a_serving': 0.0009,
+        magnesium_serving: '0.1',
+        folates_serving: 0.0004,
+        zinc_100g: 0.5,
+      }),
+    ).toEqual([
+      { key: 'magnesiumMg', amount: 100, unit: 'mg' },
+      { key: 'vitAMcg', amount: 900, unit: 'mcg' },
+      { key: 'folateMcg', amount: 400, unit: 'mcg' },
+    ]);
+  });
+
+  it('takes vitamin-b9 over folates', () => {
+    expect(
+      offComposition({
+        'vitamin-b9_serving': 0.0002,
+        folates_serving: 0.0004,
+      }),
+    ).toEqual([{ key: 'folateMcg', amount: 200, unit: 'mcg' }]);
+  });
+
+  it('drops broken, zero and above-limit values row by row', () => {
+    expect(
+      offComposition({
+        zinc_serving: 'abc',
+        iron_serving: -1,
+        calcium_serving: 0,
+        'vitamin-b12_serving': 1,
+        selenium_serving: 0.00005,
+      }),
+    ).toEqual([{ key: 'seleniumMcg', amount: 50, unit: 'mcg' }]);
+    expect(offComposition({ zinc_100g: 0.01 })).toBeUndefined();
+  });
+
+  it('is not in the food product without *_serving values', () => {
+    expect(
+      parseOffProduct({ nutriments: { zinc_serving: 0.01 } })
+        .compositionServing,
+    ).toEqual([{ key: 'zincMg', amount: 10, unit: 'mg' }]);
+    expect(parseOffProduct({ nutriments: {} })).not.toHaveProperty(
+      'compositionServing',
+    );
   });
 });
 
