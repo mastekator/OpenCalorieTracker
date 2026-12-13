@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Download,
   Droplet,
+  Bell,
   Pill,
   Wheat,
   FileText,
@@ -82,6 +83,7 @@ import { DRINKS_PATH } from './DrinksScreen';
 import { AI_SETTINGS_PATH } from './AiScreen';
 import { REPORT_SETTINGS_PATH } from './ReportSettingsScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
+import { REMINDERS_PATH } from './RemindersScreen';
 import { enabledMethods } from './methods';
 import { useSignOut } from './useSignOut';
 import './settings.css';
@@ -397,6 +399,14 @@ export function SettingsScreen({
             {t('settings.micros.switch')}
           </ListRow>
         </List>
+
+        {NATIVE && (
+          <List title={t('settings.group.phone')}>
+            <ListRow icon={<Bell />} onClick={go(REMINDERS_PATH)}>
+              {t('settings.reminders.title')}
+            </ListRow>
+          </List>
+        )}
 
         {!DEMO && (
           <List>

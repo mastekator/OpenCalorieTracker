@@ -223,6 +223,19 @@ const ru: DeepPartial<typeof en> = {
     },
   },
   settings: {
+    reminders: {
+      title: 'Напоминания',
+      switch: 'Напоминать о приёмах пищи',
+      sub: 'Не напомним, если приём уже записан сегодня.',
+      note: 'До 4 напоминаний. Касание напоминания открывает камеру. Напоминания ставит сам телефон — сервер о них не знает.',
+      time: 'Время: {meal}',
+      days: 'Дни недели',
+      denied_title: 'Уведомления выключены в настройках телефона',
+      denied_body: 'Включите их: Настройки → OpenCalorieTracker → Уведомления.',
+      denied_body_android:
+        'Включите их: Настройки → Приложения → OpenCalorieTracker → Уведомления.',
+      notify: 'Время записать {meal}',
+    },
     report: {
       title: 'Отчёты',
       data: 'Данные в отчёте',
@@ -235,6 +248,7 @@ const ru: DeepPartial<typeof en> = {
     title: 'Настройки',
     group: {
       admin: 'Администрирование',
+      phone: 'На этом телефоне',
       appearance: 'Внешний вид',
       data: 'Данные',
       extra: 'Дополнительно',
