@@ -60,6 +60,9 @@ importers:
       '@capacitor/core':
         specifier: ^9.1.1
         version: 9.1.1
+      '@capacitor/filesystem':
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.1.1)
       '@capacitor/ios':
         specifier: ^9.1.1
         version: 9.1.1(@capacitor/core@9.1.1)
@@ -67,6 +70,9 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.1.1)
       '@capacitor/preferences':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
+      '@capacitor/share':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.1.1)
       '@oct/auth-session':
@@ -163,10 +169,16 @@ importers:
       '@capacitor/core':
         specifier: ^9.1.1
         version: 9.1.1
+      '@capacitor/filesystem':
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.1.1)
       '@capacitor/local-notifications':
         specifier: ^9.0.0
         version: 9.0.0(@capacitor/core@9.1.1)
       '@capacitor/preferences':
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.1.1)
+      '@capacitor/share':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.1.1)
       '@oct/auth-session':
@@ -841,6 +853,11 @@ packages:
   '@capacitor/core@9.1.1':
     resolution: {integrity: sha512-0gHa12oHr3CPG7MzzPY9psCKDJlcyCNNRE3PEJ7ZaiH+TZs9lZM8kve9p/sJM2YPGLSnOzCNUoCoJH2+JtZqzQ==}
 
+  '@capacitor/filesystem@9.0.0':
+    resolution: {integrity: sha512-+vyUuzuWFpBAhzOUF1AbfX4BqnUhRZBRrIDyYsBMjwoW9Y9PgJ/4RXDVQTm8pADasdvpGV6qF9jMJgSV+/GXCg==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
   '@capacitor/ios@9.1.1':
     resolution: {integrity: sha512-fg4ylRnk52MsxcHdwZrXqw8+TT1oULDXX+eowHIwu68aUahBuz+Wgj1WzM/T+SHc0k6gEsKMNBNLnyeZQ+F2xg==}
     peerDependencies:
@@ -855,6 +872,14 @@ packages:
     resolution: {integrity: sha512-erygUSk9qOgDEmaKlxPGCtKjbVDnaO+EOBeNJCIycS5ohGKMipMz2pfCqPNQwqFT+DUVMVIZU11nq9t/h+k9pQ==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
+
+  '@capacitor/share@9.0.2':
+    resolution: {integrity: sha512-xWbMyQNSSXX+FXGjJJoYClf86xFlVDjl40A6ucjJmK8h55eFwYA7DobuENOO2EGPYQwEHmPoMa/GFT1DlutAwg==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+
+  '@capacitor/synapse@1.0.4':
+    resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
 
   '@emnapi/core@1.11.0':
     resolution: {integrity: sha512-l9Oo58x0HOP5znGzVhYW9U3e5wVuA4LAZU2AGezTmkhO1CgQRFDhDg4nneHsu/t3WniXg9QrG2nIXL/ZS8ln8Q==}
@@ -4991,6 +5016,11 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
+  '@capacitor/filesystem@9.0.0(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
+      '@capacitor/synapse': 1.0.4
+
   '@capacitor/ios@9.1.1(@capacitor/core@9.1.1)':
     dependencies:
       '@capacitor/core': 9.1.1
@@ -5002,6 +5032,12 @@ snapshots:
   '@capacitor/preferences@9.0.2(@capacitor/core@9.1.1)':
     dependencies:
       '@capacitor/core': 9.1.1
+
+  '@capacitor/share@9.0.2(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
+
+  '@capacitor/synapse@1.0.4': {}
 
   '@emnapi/core@1.11.0':
     dependencies:

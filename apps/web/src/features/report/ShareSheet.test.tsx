@@ -12,6 +12,14 @@ import { ShareButton, WAY_KEY } from './ShareSheet';
 
 vi.mock('../../api/export', () => ({ saveFile: vi.fn() }));
 
+const native = vi.hoisted(() => ({ on: false, share: vi.fn() }));
+vi.mock('../../native/flag', () => ({
+  get NATIVE() {
+    return native.on;
+  },
+}));
+vi.mock('../../native/share', () => ({ nativeShare: native.share }));
+
 const render = vi.fn(async () => new Blob(['png'], { type: 'image/png' }));
 const renderFrames = vi.fn<typeof renderStories>(
   async (_blocks, _format, onProgress) => {
@@ -63,6 +71,8 @@ afterEach(() => {
   restore = () => {};
   vi.clearAllMocks();
   vi.restoreAllMocks();
+  native.on = false;
+  native.share.mockReset();
 });
 
 describe('ShareSheet (OCT-925 §4)', () => {
@@ -82,6 +92,26 @@ describe('ShareSheet (OCT-925 §4)', () => {
     fireEvent.click(await button('Send'));
     await act(async () => {});
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('the app sends through nativeShare; a closed menu keeps the sheet, a failure says so (OCT-972)', async () => {
+    native.on = true;
+    native.share
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('disk full'));
+    await open();
+    fireEvent.click(await button('Send'));
+    await act(async () => {});
+    expect(native.share.mock.calls[0]![0][0].name).toBe(
+      'report-2026-10-01_2026-10-31.png',
+    );
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
+    fireEvent.click(await button('Send'));
+    expect(
+      await screen.findByText('Couldn’t send the file. Try again.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(saveFile).not.toHaveBeenCalled();
   });
 
   it('downloads where files cannot be shared, offline and without the AI', async () => {

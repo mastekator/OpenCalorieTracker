@@ -4069,6 +4069,7 @@ export const en = {
       copy: 'Copy text',
       copied: 'Copied',
       failed: 'Couldn’t make the file. Share the report as text.',
+      send_failed: 'Couldn’t send the file. Try again.',
       title_line: 'Period report: {period}',
       days_line:
         'On target {in}\u00a0d · above {above} · below {below} · no data {none}',
