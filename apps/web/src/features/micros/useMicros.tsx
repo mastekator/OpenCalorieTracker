@@ -1,7 +1,13 @@
 import type { Meal } from '@oct/shared';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { useProfile, useSettings } from '../../data/DataContext';
+import {
+  useProfile,
+  useSettings,
+  useSupplementList,
+  useSupplements,
+} from '../../data/DataContext';
+import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import type { MicrosDrink } from './day';
 import { MicrosLine } from './MicrosLine';
 import { MicrosSheet } from './MicrosSheet';
@@ -21,6 +27,10 @@ export function useMicros(
   const profile = useProfile()?.profile;
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
+  // Local copy, so an offline mark counts at once and an undone one drops out (ADR-0060 §5).
+  const doses = useSupplements(date)?.doses;
+  // Every supplement, stopped ones too: a stopped one marked that day still needs its name.
+  const list = useSupplementList();
   if (!settings?.microsEnabled || !meals || !drinks)
     return { line: undefined, sheet: undefined };
   const who = {
@@ -48,6 +58,12 @@ export function useMicros(
         profile={who}
         onProfile={() => navigate('/profile')}
         onMeal={onMeal}
+        supplements={
+          settings.supplementsEnabled && doses && list
+            ? { doses, list }
+            : undefined
+        }
+        onSupplement={() => navigate(SUPPLEMENTS_PATH)}
       />
     ),
   };

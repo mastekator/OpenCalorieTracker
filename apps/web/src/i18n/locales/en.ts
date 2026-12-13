@@ -3193,6 +3193,22 @@ export const en = {
       other: '{count} more dishes have no data.',
     },
     back: 'Back',
+    day: {
+      from_food_supps: 'from food {food} · from supplements {supps}',
+      more_from_supps: 'More from supplements',
+      no_food_data: 'Supplements only: no data from food.',
+      iu_only: 'plus {iu} — in IU, not added up',
+    },
+    ul: {
+      above: 'Above the EFSA upper level ({ul})',
+      basis_total: 'Counted from food and supplements together.',
+      basis_supps:
+        'Counted from supplements only — that’s how EFSA sets this level.',
+      disclaimer:
+        'The upper level is an EFSA reference for adults, not medical advice.',
+    },
+    top_supplement: 'Supplement · {dose}, {time}',
+    top_supplement_time: 'Supplement · {time}',
     unit: { g: 'g', mg: 'mg', mcg: 'µg' },
     key: {
       fiberG: 'Fiber',

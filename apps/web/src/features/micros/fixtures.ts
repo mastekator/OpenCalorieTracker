@@ -1,4 +1,4 @@
-import type { Meal, Micros } from '@oct/shared';
+import type { Dose, Meal, Micros, Supplement } from '@oct/shared';
 
 const dish = (
   name: string,
@@ -100,3 +100,70 @@ export const LOW_DAY: Meal[] = [
     dish('Photo dish', 560, 300, { fiberG: 8.1 }),
   ]),
 ];
+
+const supp = (id: number, name: string): Supplement => ({
+  id,
+  name,
+  doseAmount: 1,
+  doseUnit: 'capsule',
+  timesPerDay: 1,
+  note: null,
+  barcode: null,
+  position: id,
+  activeFrom: '2026-11-01',
+  stoppedOn: null,
+  rev: 1,
+});
+const mark = (
+  supplementId: number,
+  composition: Dose['composition'],
+): Dose => ({
+  clientId: `00000000-0000-4000-8000-00000000000${supplementId}`,
+  supplementId,
+  date: '2026-12-03',
+  takenAt: '2026-12-03T08:10:00.000Z',
+  doseAmount: 1,
+  doseUnit: 'capsule',
+  composition,
+  deleted: false,
+});
+
+/** OCT-946 K: vitamin D above the UL from two supplements, C, magnesium, more substances, own ones. */
+export const SUPPS_DAY = {
+  list: [supp(1, 'Vitamin D3'), supp(2, 'Multivitamin Daily')],
+  doses: [
+    mark(1, [{ key: 'vitDMcg', amount: 75, unit: 'mcg' }]),
+    mark(2, [
+      { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+      { key: 'vitCMg', amount: 500, unit: 'mg' },
+      { key: 'magnesiumMg', amount: 100, unit: 'mg' },
+      { key: 'zincMg', amount: 15, unit: 'mg' },
+      { key: 'vitB12Mcg', amount: 250, unit: 'mcg' },
+      { key: 'vitEMg', amount: 30, unit: 'iu' },
+      { name: 'Lutein', amount: 10, unit: 'mg' },
+      { name: 'Omega-3', amount: 2000, unit: 'mg' },
+    ]),
+  ],
+};
+
+const LONG_80 =
+  'Vitamin complex with an extra long name for testing a very narrow screen width';
+const WORD_40 = 'Superlongingredientnamewithoutanyspaces1';
+
+/** OCT-946 R: an 80-character name, a 40-character word, 5-digit amounts. */
+export const SUPPS_EDGE = {
+  list: [supp(1, LONG_80), supp(2, WORD_40)],
+  doses: [
+    mark(1, [
+      { key: 'vitCMg', amount: 10000, unit: 'mg' },
+      { key: 'vitDMcg', amount: 250, unit: 'mcg' },
+      { key: 'zincMg', amount: 40, unit: 'mg' },
+      { name: LONG_80, amount: 120, unit: 'mg' },
+    ]),
+    mark(2, [
+      { key: 'magnesiumMg', amount: 350, unit: 'mg' },
+      { key: 'zincMg', amount: 25, unit: 'mg' },
+      { name: WORD_40, amount: 12500, unit: 'mg' },
+    ]),
+  ],
+};

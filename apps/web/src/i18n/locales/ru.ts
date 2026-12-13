@@ -3378,6 +3378,22 @@ const ru: DeepPartial<typeof en> = {
       other: 'Ещё {count} блюда без данных.',
     },
     back: 'Назад',
+    day: {
+      from_food_supps: 'из еды {food} · из добавок {supps}',
+      more_from_supps: 'Ещё из добавок',
+      no_food_data: 'Только из добавок: данных по еде нет.',
+      iu_only: 'ещё {iu}\u00a0— в МЕ, не суммируется',
+    },
+    ul: {
+      above: 'Выше верхнего допустимого уровня EFSA ({ul})',
+      basis_total: 'Считается по еде и добавкам вместе.',
+      basis_supps:
+        'Считается только по добавкам\u00a0— так задан уровень EFSA.',
+      disclaimer:
+        'Верхний уровень\u00a0— ориентир EFSA для взрослых, не медицинский совет.',
+    },
+    top_supplement: 'Добавка · {dose}, {time}',
+    top_supplement_time: 'Добавка · {time}',
     unit: { g: 'г', mg: 'мг', mcg: 'мкг' },
     key: {
       fiberG: 'Клетчатка',

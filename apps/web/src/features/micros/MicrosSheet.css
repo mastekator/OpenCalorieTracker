@@ -105,12 +105,21 @@
 
 .micros__head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
+}
+
+/* A nutrient name gets at least ~6 letters' width and never breaks inside a word;
+   short of that the amount wraps under it (OCT-969 design review, 320 px at 125 %). */
+.micros__head > :first-child {
+  flex: 999 1 6em;
+  hyphens: manual;
 }
 
 .micros__amount {
-  flex: none;
+  flex: 1 0 auto;
+  text-align: end;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -118,13 +127,21 @@
 /* A top-sources row: the name gets at least ~6 letters' width (em, so it grows with
    the text size); short of that the value and chevron wrap under it, so names break
    only between words (OCT-998 design review). */
-.list-row:has(.micros__src) {
+.list-row:has(.micros__src),
+.list-row:has(.list-row__value .micros__v, .micros__nodata) {
   flex-wrap: wrap;
 }
 
-.list-row:has(.micros__src) .list-row__label {
+.list-row:has(.micros__src) .list-row__label,
+.list-row:has(.list-row__value .micros__v, .micros__nodata) .list-row__label {
   flex: 999 1 6em;
+  hyphens: manual;
   overflow-wrap: break-word;
+}
+
+.list-row:has(.list-row__value .micros__v, .micros__nodata) .list-row__value {
+  flex: 1 0 auto;
+  text-align: end;
 }
 
 /* Value and chevron are one block: side by side, wrapping together. */
@@ -141,4 +158,39 @@
   flex-direction: column;
   align-items: flex-end;
   white-space: nowrap;
+}
+
+/* «from food · from supplements» and the supplements behind a row: wraps as a whole line (OCT-946 R). */
+.micros__split {
+  display: block;
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+
+.micros__part {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* The UL note: body-text colour, a grey «i», footnote size; no warning colour (OCT-946). */
+.micros__ul {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text);
+  hyphens: manual;
+}
+
+.micros__ul > svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: calc(var(--text-footnote-size) * var(--text-footnote-lh));
+  color: var(--color-text-secondary);
+}
+
+.micros__detail-ul {
+  margin-bottom: var(--space-4);
 }

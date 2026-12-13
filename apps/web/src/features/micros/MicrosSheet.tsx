@@ -1,20 +1,32 @@
 import {
+  aboveUpperLevel,
+  dayContributors,
+  dayMicrosTotal,
+  daySupplementTotals,
   MICRO_COVERAGE_FULL,
   MICRO_COVERAGE_PARTIAL,
   MICRO_KEYS,
-  topContributors,
+  moreFromSupplements,
+  percentShown,
+  SUBSTANCES,
+  SUPPS_ONLY_UL,
+  type Dose,
   type Meal,
   type MicroKey,
+  type SubstanceKey,
+  type Supplement,
+  type SupplementTotals,
 } from '@oct/shared';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { useDoseText } from '../supplements/format';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
 import { Spoken } from './MicrosLine';
-import { coverageOf, microNum, microPct, microShare, microUnit } from './share';
+import { coverageOf, microNum, microPct, microShare } from './share';
 import './MicrosSheet.css';
 
 type Props = {
@@ -30,6 +42,10 @@ type Props = {
   onProfile: () => void;
   /** A dish in «Top sources»: the screen closes the sheet and opens its meal. */
   onMeal: (meal: Meal) => void;
+  /** The day's marks and supplements; absent with either module off — no supplements at all (ADR-0060 §5). */
+  supplements?: { doses: readonly Dose[]; list: readonly Supplement[] };
+  /** A supplement in «Top sources»: the screen closes the sheet and opens it. */
+  onSupplement?: (id: number) => void;
 };
 
 /** «Micronutrients today» and its «Top sources» step (ADR-0053 §5, OCT-786 D–G). No judgement colours. */
@@ -43,13 +59,73 @@ export function MicrosSheet({
   profile,
   onProfile,
   onMeal,
+  supplements,
+  onSupplement,
 }: Props) {
   const { t, num, locale } = useT();
+  const doseText = useDoseText();
   const [key, setKey] = useState<MicroKey | null>(null);
   const { dishes, day, refOf } = microsDay(meals, profile, date, drinks);
-  const unit = (k: MicroKey) => t(`micros.unit.${microUnit(k)}`);
-  const amount = (k: MicroKey, v: number) =>
-    `${microNum(locale, v)}\u00a0${unit(k)}`;
+  const doses = supplements?.doses ?? [];
+  const supps = daySupplementTotals(doses);
+  const totals = dayMicrosTotal(day, supps);
+  const names = new Map(supplements?.list.map((s) => [s.id, s.name]));
+  // Any mark with a composition: the day counts supplements (E-6).
+  const withSupps = doses.some((d) => !d.deleted && d.composition?.length);
+  const empty = meals.length === 0 && !withSupps;
+  const amount = (k: SubstanceKey, v: number) =>
+    `${microNum(locale, v)}\u00a0${t(`micros.unit.${SUBSTANCES[k].unit}`)}`;
+  /** % of the reference from food plus supplements; supplements alone at the reference show it on low coverage. */
+  const shareOf = (k: MicroKey) => {
+    const tot = totals[k];
+    if (!tot) return null;
+    const ref = refOf(k);
+    if (tot.supps === undefined)
+      return microShare(tot.total, ref, day.coverage[k]);
+    if (!percentShown(day.coverage[k], tot.supps, ref)) return null;
+    return {
+      ratio: tot.total / ref,
+      atLeast: tot.supps < ref && (day.coverage[k] ?? 0) < MICRO_COVERAGE_FULL,
+    };
+  };
+  const split = (k: MicroKey) => {
+    const tot = totals[k];
+    if (!tot?.supps) return null;
+    const text = t('micros.day.from_food_supps', {
+      food: tot.food === undefined ? '—' : amount(k, tot.food),
+      supps: amount(k, tot.supps),
+    });
+    // Each part stays whole; the line breaks only at « · » (OCT-946 R).
+    return text.split(' · ').map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && ' · '}
+        <span className="micros__part">{part}</span>
+      </Fragment>
+    ));
+  };
+  // A neutral line, no colour or advice (OCT-946 «UL note»); only where supplements add to the key.
+  const ulNote = (
+    k: SubstanceKey,
+    food: number | undefined,
+    s: number | undefined,
+    basis = false,
+  ) => {
+    const ul =
+      s === undefined
+        ? null
+        : aboveUpperLevel(k, food, s, profile.birthDate, date);
+    if (ul === null) return null;
+    return (
+      <span className="micros__ul">
+        <Info aria-hidden="true" />
+        <span>
+          {t('micros.ul.above', { ul: amount(k, ul) })}
+          {basis &&
+            ` ${t(SUPPS_ONLY_UL.includes(k) ? 'micros.ul.basis_supps' : 'micros.ul.basis_total')}`}
+        </span>
+      </span>
+    );
+  };
   const pct = (ratio: number) => microPct(locale, ratio);
   const pctAtLeast = (ratio: number, atLeast: boolean) =>
     atLeast ? (
@@ -75,10 +151,29 @@ export function MicrosSheet({
     : t('micros.sheet_title');
 
   if (key) {
-    const total = day.totals[key] ?? 0;
+    const tot = totals[key];
+    const total = tot?.total ?? 0;
     const ref = refOf(key);
-    const share = microShare(total, ref, day.coverage[key]);
-    const { top, missing } = topContributors(dishes, key, 3);
+    const share = shareOf(key);
+    const sub = split(key);
+    const ul = ulNote(key, tot?.food, tot?.supps, true);
+    const { top, missing } = dayContributors(dishes, supps, names, key, 3);
+    const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
+    /** «Supplement · 1 capsule, 08:10» from its latest mark that day. */
+    const suppSub = (id: number) => {
+      const last = doses
+        .filter((d) => d.supplementId === id && !d.deleted)
+        .reduce<Dose | undefined>(
+          (a, d) => (!a || d.takenAt > a.takenAt ? d : a),
+          undefined,
+        );
+      if (!last) return undefined;
+      const at = time.format(new Date(last.takenAt));
+      const dose = doseText(last);
+      return dose
+        ? t('micros.top_supplement', { dose, time: at })
+        : t('micros.top_supplement_time', { time: at });
+    };
     return (
       <Sheet
         open={open}
@@ -97,26 +192,35 @@ export function MicrosSheet({
             {share && <> · {pctAtLeast(share.ratio, share.atLeast)}</>}
           </small>
         </p>
+        {sub && <p className="micros__note micros__split">{sub}</p>}
+        {ul && <p className="micros__detail-ul">{ul}</p>}
         <List
           title={t('micros.top')}
           footer={missing > 0 && t('micros.missing', { count: missing })}
         >
-          {top.map(({ item, value, share: part }, i) => {
-            const meal = t(`meal.type.${item.meal.mealType}`);
+          {top.map((c, i) => {
+            const { value, share: part } = c;
             const v = amount(key, value);
             // A recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
-            const partial = item.micros?.known?.[key] !== undefined;
+            const partial =
+              c.kind === 'dish' && c.item.micros?.known?.[key] !== undefined;
+            let description;
+            if (c.kind === 'supplement') description = suppSub(c.supplementId);
+            else {
+              const { item } = c;
+              const meal = t(`meal.type.${item.meal.mealType}`);
+              description =
+                item.grams === null
+                  ? meal
+                  : t('micros.dish_sub', {
+                      meal,
+                      grams: `${num(item.grams)}\u00a0${t(`unit.${item.unit ?? 'g'}`)}`,
+                    });
+            }
             return (
               <ListRow
                 key={i}
-                description={
-                  item.grams === null
-                    ? meal
-                    : t('micros.dish_sub', {
-                        meal,
-                        grams: `${num(item.grams)}\u00a0${t(`unit.${item.unit ?? 'g'}`)}`,
-                      })
-                }
+                description={description}
                 value={
                   <>
                     {/* Two lines, so a long dish name keeps its width at 320 px (OCT-998 design review). */}
@@ -140,10 +244,11 @@ export function MicrosSheet({
                 chevron={false}
                 onClick={() => {
                   close();
-                  onMeal(item.meal);
+                  if (c.kind === 'dish') onMeal(c.item.meal);
+                  else onSupplement?.(c.supplementId);
                 }}
               >
-                {item.name}
+                {c.kind === 'dish' ? c.item.name : c.name}
               </ListRow>
             );
           })}
@@ -156,14 +261,14 @@ export function MicrosSheet({
   const noSex = !profile.sex;
   return (
     <Sheet open={open} onClose={close} title={title}>
-      {meals.length === 0 ? (
+      {empty ? (
         <div className="micros__empty">
           <p className="micros__empty-title">{t('micros.empty_title')}</p>
           <p>{t('micros.empty_text')}</p>
         </div>
       ) : (
         <>
-          {cover.micros < MICRO_COVERAGE_PARTIAL ? (
+          {meals.length === 0 ? null : cover.micros < MICRO_COVERAGE_PARTIAL ? (
             <Banner
               tone="warning"
               icon={<Info aria-hidden="true" />}
@@ -185,8 +290,8 @@ export function MicrosSheet({
           )}
           <List>
             {MICRO_KEYS.map((k) => {
-              const v = day.totals[k];
-              if (v === undefined)
+              const tot = totals[k];
+              if (tot === undefined)
                 return (
                   <ListRow
                     key={k}
@@ -198,46 +303,57 @@ export function MicrosSheet({
                   </ListRow>
                 );
               const ref = refOf(k);
-              const share = microShare(v, ref, day.coverage[k]);
+              const share = shareOf(k);
+              const sub = split(k);
               // Name and value on top, a full-width bar under them: every bar has the same length (OCT-786).
               return (
                 <ListRow
                   key={k}
                   description={
-                    share ? (
-                      <span className="micros__meter">
-                        <span className="micros__bar" aria-hidden="true">
-                          <i
-                            style={{
-                              width: `${Math.min(100, share.ratio * 100)}%`,
-                            }}
-                          />
+                    <>
+                      {sub && <span className="micros__split">{sub}</span>}
+                      {share ? (
+                        <span className="micros__meter">
+                          <span className="micros__bar" aria-hidden="true">
+                            <i
+                              style={{
+                                width: `${Math.min(100, share.ratio * 100)}%`,
+                              }}
+                            />
+                          </span>
+                          <span className="micros__pct">
+                            {pctAtLeast(share.ratio, share.atLeast)}
+                          </span>
                         </span>
-                        <span className="micros__pct">
-                          {pctAtLeast(share.ratio, share.atLeast)}
-                        </span>
-                      </span>
-                    ) : (
-                      t('micros.low_row')
-                    )
+                      ) : (
+                        t('micros.low_row')
+                      )}
+                      {ulNote(k, tot.food, tot.supps)}
+                    </>
                   }
                   onClick={() => setKey(k)}
                 >
                   <span className="micros__head">
                     <span>{t(`micros.key.${k}`)}</span>
                     <span className="micros__amount">
-                      <b className="micros__v">{microNum(locale, v)}</b> /{' '}
-                      {amount(k, ref)}
+                      <b className="micros__v">{microNum(locale, tot.total)}</b>{' '}
+                      / {amount(k, ref)}
                     </span>
                   </span>
                 </ListRow>
               );
             })}
           </List>
+          <MoreFromSupplements
+            supps={supps}
+            names={names}
+            amount={amount}
+            ulNote={ulNote}
+          />
         </>
       )}
       <div className="micros__foot">
-        {noSex && meals.length > 0 && (
+        {noSex && !empty && (
           <p>
             {t('micros.no_sex')}{' '}
             <button type="button" className="micros__link" onClick={onProfile}>
@@ -245,14 +361,114 @@ export function MicrosSheet({
             </button>
           </p>
         )}
-        <p>{t('micros.no_supplements')}</p>
-        {meals.length > 0 && (
+        {!withSupps && <p>{t('micros.no_supplements')}</p>}
+        {!empty && (
           <p>
             {t(noSex ? 'micros.efsa_adults' : 'micros.efsa_own')}{' '}
             {t('micros.not_advice')}
           </p>
         )}
+        {withSupps && <p>{t('micros.ul.disclaimer')}</p>}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * «More from supplements» (OCT-946 K): catalog substances outside the eight, then own ones A–Z,
+ * day sums with no % and no food part. Nothing to show — no section.
+ */
+function MoreFromSupplements({
+  supps,
+  names,
+  amount,
+  ulNote,
+}: {
+  supps: SupplementTotals;
+  names: ReadonlyMap<number, string>;
+  amount: (k: SubstanceKey, v: number) => string;
+  ulNote: (
+    k: SubstanceKey,
+    food: number | undefined,
+    s: number | undefined,
+  ) => ReactNode;
+}) {
+  const { t, locale } = useT();
+  const more = moreFromSupplements(supps);
+  const iu = (v: number) =>
+    `${microNum(locale, v)}\u00a0${t('supplements.composition.units.iu')}`;
+  const iuOf = (k: SubstanceKey) => more.iuOnly.find((r) => r.key === k)?.iu;
+  // Which supplements gave it, when more than one.
+  const from = (k: SubstanceKey) => {
+    const list = [
+      ...new Set(
+        supps.sources
+          .filter((s) => s.key === k)
+          .map((s) => names.get(s.supplementId) ?? ''),
+      ),
+    ];
+    return list.length > 1 ? list.join(', ') : null;
+  };
+  const rows = [
+    ...more.substances.map(({ key, amount: v }) => {
+      const e = iuOf(key);
+      const by = from(key);
+      const ul = ulNote(key, undefined, v);
+      return (
+        <ListRow
+          key={key}
+          description={
+            (by || e !== undefined || ul) && (
+              <>
+                {by && <span className="micros__split">{by}</span>}
+                {e !== undefined && (
+                  <span className="micros__split">
+                    {t('micros.day.iu_only', { iu: iu(e) })}
+                  </span>
+                )}
+                {ul}
+              </>
+            )
+          }
+          value={<b className="micros__v">{amount(key, v)}</b>}
+        >
+          {t(`substances.${key}`)}
+        </ListRow>
+      );
+    }),
+    // IU that cannot be converted and no mg of the same substance: a row of its own.
+    ...more.iuOnly
+      .filter((r) => supps.byKey[r.key] === undefined)
+      .map((r) => (
+        <ListRow
+          key={`iu:${r.key}`}
+          description={t('supplements.composition.iu_e')}
+          value={<b className="micros__v">{iu(r.iu)}</b>}
+        >
+          {t(`substances.${r.key}`)}
+        </ListRow>
+      )),
+    ...[...more.custom]
+      .sort((a, b) => a.name.localeCompare(b.name, locale))
+      .map((c) => (
+        <ListRow
+          key={`custom:${c.name}`}
+          description={t('supplements.composition.custom_tag')}
+          value={
+            <b className="micros__v">{`${microNum(locale, c.mg)}\u00a0${t('micros.unit.mg')}`}</b>
+          }
+        >
+          {c.name}
+        </ListRow>
+      )),
+  ];
+  if (!rows.length) return null;
+  return (
+    <List
+      title={t('micros.day.more_from_supps')}
+      footer={t('micros.day.no_food_data')}
+    >
+      {rows}
+    </List>
   );
 }
