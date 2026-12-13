@@ -12,17 +12,17 @@ const tables = (db: ReturnType<typeof openDb>) =>
     .pluck()
     .all();
 
-/** Undoes 0066 and 0065 so a test can replay an older migration. */
+/** Undoes 0067, 0066 and 0065 so a test can replay an older migration. */
 const dropCheckin = (db: ReturnType<typeof openDb>) =>
   db.exec(
-    'ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
+    'ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg',
   );
 
 describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(66);
+    expect(db.pragma('user_version', { simple: true })).toBe(67);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -118,7 +118,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(66);
+    expect(db.pragma('user_version', { simple: true })).toBe(67);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -382,7 +382,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(66);
+    expect(db.pragma('user_version', { simple: true })).toBe(67);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({

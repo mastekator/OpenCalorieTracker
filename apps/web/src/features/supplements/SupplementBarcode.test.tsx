@@ -87,7 +87,10 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
     const onDone = renderLookup();
     await find();
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith(productDraft(product())),
+      expect(onDone).toHaveBeenCalledWith({
+        ...productDraft(product()),
+        barcode: CODE,
+      }),
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     const [path, init] = fetch.mock.calls[0] as [string, RequestInit?];
@@ -105,7 +108,7 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Take a photo' }));
     expect(onPhoto).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
-    expect(onDone).toHaveBeenCalledWith();
+    expect(onDone).toHaveBeenCalledWith({ mode: 'code', barcode: CODE });
   });
 
   it('database down: «Try again» looks it up again', async () => {
@@ -120,7 +123,10 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
     expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith(productDraft(product())),
+      expect(onDone).toHaveBeenCalledWith({
+        ...productDraft(product()),
+        barcode: CODE,
+      }),
     );
   });
 });

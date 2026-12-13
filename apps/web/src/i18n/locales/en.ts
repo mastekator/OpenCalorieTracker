@@ -3320,6 +3320,8 @@ export const en = {
   },
   day: { today: 'Today', yesterday: 'Yesterday' },
   supp: {
+    barcode: 'Barcode',
+    bc_back: 'Back',
     move: 'Move {name}',
     add_title: 'Add',
     way_manual: 'Enter manually',

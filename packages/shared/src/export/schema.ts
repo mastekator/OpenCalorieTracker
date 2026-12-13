@@ -114,6 +114,8 @@ export const octExportSupplementSchema = z.object({
   doseUnit: supplementUnitSchema.nullable(),
   timesPerDay: z.number().int().nullable(),
   note: z.string().nullable(),
+  /** Older exports have none. */
+  barcode: z.string().nullish(),
   position: z.number().int(),
   activeFrom: z.iso.date(),
   stoppedOn: z.iso.date().nullable(),

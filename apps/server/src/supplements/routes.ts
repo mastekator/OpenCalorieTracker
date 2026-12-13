@@ -25,6 +25,7 @@ export interface SupplementRow {
   dose_unit: SupplementUnit | null;
   times_per_day: number | null;
   note: string | null;
+  barcode: string | null;
   position: number;
   active_from: string;
   stopped_on: string | null;
@@ -48,6 +49,7 @@ export const toSupplement = (r: SupplementRow): Supplement => ({
   doseUnit: r.dose_unit,
   timesPerDay: r.times_per_day,
   note: r.note,
+  barcode: r.barcode,
   position: r.position,
   activeFrom: r.active_from,
   stoppedOn: r.stopped_on,
@@ -121,8 +123,8 @@ export function supplementRoutes({ db }: AppDeps) {
               db
                 .prepare(
                   `INSERT INTO supplements (user_id, name, dose_amount, dose_unit, times_per_day, note,
-                 position, active_from, rev, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 barcode, position, active_from, rev, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                   userId,
@@ -131,6 +133,7 @@ export function supplementRoutes({ db }: AppDeps) {
                   s.doseUnit,
                   s.timesPerDay,
                   s.note,
+                  s.barcode ?? null,
                   nextPosition(userId),
                   s.date,
                   bumpRev(db, userId),
@@ -198,7 +201,7 @@ export function supplementRoutes({ db }: AppDeps) {
             }
             db.prepare(
               `UPDATE supplements SET name = ?, dose_amount = ?, dose_unit = ?, times_per_day = ?,
-             note = ?, position = ?, active_from = ?, stopped_on = ?, rev = ?, updated_at = ?
+             note = ?, barcode = ?, position = ?, active_from = ?, stopped_on = ?, rev = ?, updated_at = ?
              WHERE id = ?`,
             ).run(
               next.name,
@@ -206,6 +209,7 @@ export function supplementRoutes({ db }: AppDeps) {
               next.doseUnit,
               next.timesPerDay,
               next.note,
+              next.barcode ?? null,
               position,
               active_from,
               stopped_on,

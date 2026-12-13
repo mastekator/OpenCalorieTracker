@@ -51,6 +51,7 @@ const supp = (id: number, p: Partial<Supplement> = {}): Supplement => ({
   doseUnit: 'capsule',
   timesPerDay: 1,
   note: null,
+  barcode: null,
   position: id,
   activeFrom: '2026-11-01',
   stoppedOn: null,
@@ -162,10 +163,36 @@ describe('SupplementForm (OCT-144 2.3–2.7)', () => {
           doseUnit: 'iu',
           timesPerDay: 2,
           note: null,
+          barcode: null,
           date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         },
       },
     ]);
+  });
+
+  it('keeps the read barcode, checks it, an emptied field saves null (OCT-1041)', async () => {
+    const fetch = serve();
+    const onClose = await renderForm(undefined, [], {
+      mode: 'code',
+      barcode: '4006381333931',
+    });
+    const field = await screen.findByLabelText(/Barcode/);
+    expect(field).toHaveProperty('value', '4006381333931');
+    // only the code: no «the photo gave no dose» hint
+    expect(screen.queryByText(/No dose on the bottle/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'D3' },
+    });
+    fireEvent.change(field, { target: { value: '12345678' } });
+    await save();
+    await waitFor(() =>
+      expect(field.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(calls(fetch)).toEqual([]);
+    fireEvent.change(field, { target: { value: ' ' } });
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]!.body).toMatchObject({ barcode: null });
   });
 
   it('an empty name is marked, no request, the rest is kept', async () => {
