@@ -9,7 +9,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** No navigator.onLine: «By photo» and the photo zone need a network. */
+/** No navigator.onLine: «Take a photo» and the photo zone need a network. */
 const offline = () => {
   Object.defineProperty(navigator, 'onLine', {
     configurable: true,
@@ -22,43 +22,32 @@ const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 const ru = { locale: 'ru' };
 
-/** 2.2 without AI: no «By photo» row (AC-3.1). */
+/** Neither AI nor barcode lookups: only «Enter manually». */
 export const Default: Story = {};
 export const Dark: Story = { globals: dark };
-export const Desktop: Story = { globals: desktop };
 export const Ru: Story = { globals: ru };
-/** 2.2 with AI: «By photo» above «Enter manually». */
-export const Photo: Story = { args: { photo: true } };
-export const PhotoDark: Story = { ...Photo, globals: dark };
-export const PhotoRu: Story = { ...Photo, globals: ru };
-/** Offline: «By photo» is off with «Needs a network». */
-export const PhotoOffline: Story = { ...Photo, beforeEach: offline };
-export const PhotoOfflineDark: Story = { ...PhotoOffline, globals: dark };
-/** D.2: the desktop photo zone — drop, ⌘V or choose. */
-export const PhotoDesktop: Story = { ...Photo, globals: desktop };
-export const PhotoDesktopDark: Story = {
-  ...Photo,
+/** OCT-929: AI and barcode lookups — one «Take a photo» row for the barcode and the label. */
+export const Snap: Story = { args: { photo: true, barcode: 'on' } };
+export const SnapDark: Story = { ...Snap, globals: dark };
+export const SnapRu: Story = { ...Snap, globals: ru };
+/** No AI: the photo only looks the barcode up. */
+export const SnapBarcode: Story = { args: { barcode: 'on' } };
+export const SnapBarcodeDark: Story = { ...SnapBarcode, globals: dark };
+export const SnapBarcodeRu: Story = { ...SnapBarcode, globals: ru };
+/** AI only (lookups off by the admin or declined): the label subtitle. */
+export const SnapLabel: Story = { args: { photo: true } };
+export const SnapLabelDark: Story = { ...SnapLabel, globals: dark };
+/** Offline: the row is off with «Needs a network». */
+export const SnapOffline: Story = { ...Snap, beforeEach: offline };
+export const SnapOfflineDark: Story = { ...SnapOffline, globals: dark };
+/** D.2 and OCT-929: the desktop photo zone, the quiet «Enter barcode digits» under it. */
+export const SnapDesktop: Story = { ...Snap, globals: desktop };
+export const SnapDesktopDark: Story = {
+  ...Snap,
   globals: { ...desktop, ...dark },
 };
-export const PhotoDesktopRu: Story = {
-  ...Photo,
+export const SnapDesktopRu: Story = {
+  ...Snap,
   globals: { ...desktop, ...ru },
 };
-export const PhotoDesktopOffline: Story = { ...PhotoOffline, globals: desktop };
-/** 2.2 with barcode lookups on: «By barcode» first. */
-export const Barcode: Story = { args: { photo: true, barcode: 'on' } };
-export const BarcodeDark: Story = { ...Barcode, globals: dark };
-export const BarcodeRu: Story = { ...Barcode, globals: ru };
-/** Offline: «By barcode» is off with «Needs a network» (AC-3.4). */
-export const BarcodeOffline: Story = { ...Barcode, beforeEach: offline };
-export const BarcodeOfflineDark: Story = { ...BarcodeOffline, globals: dark };
-/** D.2: on desktop the digits field sits in the dialog itself. */
-export const BarcodeDesktop: Story = { ...Barcode, globals: desktop };
-export const BarcodeDesktopDark: Story = {
-  ...Barcode,
-  globals: { ...desktop, ...dark },
-};
-export const BarcodeDesktopRu: Story = {
-  ...Barcode,
-  globals: { ...desktop, ...ru },
-};
+export const SnapDesktopOffline: Story = { ...SnapOffline, globals: desktop };

@@ -8,7 +8,6 @@ import {
 } from '@testing-library/react';
 import type { BarcodeLookup, Product } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { AddSupplementSheet } from './AddSupplementSheet';
 import { productDraft, SupplementBarcode } from './SupplementBarcode';
 
 const CODE = '4006381333931';
@@ -96,14 +95,14 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
     expect(init?.body).toBeUndefined();
   });
 
-  it('not found: the digits, «By photo» and «Enter manually»', async () => {
+  it('not found: the digits, «Take a photo» and «Enter manually»', async () => {
     serve({ product: null, from: null, off: 'missing' });
     const onPhoto = vi.fn();
     const onDone = renderLookup(onPhoto);
     await find();
     await screen.findByText('Nothing found for this barcode');
     expect(screen.getByRole('status').textContent).toContain(CODE);
-    fireEvent.click(screen.getByRole('button', { name: 'By photo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Take a photo' }));
     expect(onPhoto).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
     expect(onDone).toHaveBeenCalledWith();
@@ -118,7 +117,7 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
     const onDone = renderLookup();
     await find();
     await screen.findByText('Couldn’t check the barcode');
-    expect(screen.queryByRole('button', { name: 'By photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
       expect(onDone).toHaveBeenCalledWith(productDraft(product())),
@@ -174,48 +173,5 @@ describe('SupplementBarcode late answers (OCT-761)', () => {
     first.reply(found);
     await new Promise((r) => setTimeout(r, 0));
     expect(onDone).not.toHaveBeenCalled();
-  });
-});
-
-describe('AddSupplementSheet barcode row (OCT-144 2.2, 3.6)', () => {
-  const renderSheet = (barcode?: 'on' | 'ask') => {
-    const onBarcodeConsent = vi.fn();
-    render(
-      <I18nProvider>
-        <AddSupplementSheet
-          open
-          barcode={barcode}
-          onBarcodeConsent={onBarcodeConsent}
-          onClose={() => {}}
-          onManual={() => {}}
-        />
-      </I18nProvider>,
-    );
-    return onBarcodeConsent;
-  };
-
-  it('has no row when lookups are off', async () => {
-    renderSheet();
-    await screen.findByText('Enter manually');
-    expect(screen.queryByText('By barcode')).toBeNull();
-  });
-
-  it('asks for consent first, then shows the digits', async () => {
-    const consent = renderSheet('ask');
-    fireEvent.click(await screen.findByText('By barcode'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
-    expect(consent).toHaveBeenCalledWith(true);
-    await screen.findByLabelText('Barcode');
-  });
-
-  it('offline the row is off with «Needs a network»', async () => {
-    Object.defineProperty(navigator, 'onLine', {
-      configurable: true,
-      get: () => false,
-    });
-    renderSheet('on');
-    fireEvent.click(await screen.findByText('By barcode'));
-    expect(screen.getByText('Needs a network')).toBeTruthy();
-    expect(screen.queryByLabelText('Barcode')).toBeNull();
   });
 });

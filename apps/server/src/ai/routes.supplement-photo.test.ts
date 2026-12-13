@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { MAX_PHOTO_BYTES } from '../photos/routes.js';
 import { aiSetup, mockModel } from '../test/ai.js';
 
 const EAN13 = '4006381333931';
@@ -216,4 +217,24 @@ it('is 400 for a bad requestId or not an image', async () => {
   const res = await t.photo(new Uint8Array([1, 2, 3]));
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: { code: 'photo_invalid' } });
+});
+
+it('answers a retry with the same requestId from the cache', async () => {
+  const model = mockModel(zinc);
+  const t = await setup(model);
+  const body = new Uint8Array(await fixture('upca'));
+  const id = randomUUID();
+  const first = await (await t.photo(body, id)).json();
+  const again = await t.photo(body, id);
+  expect(again.status).toBe(200);
+  expect(await again.json()).toEqual(first);
+  expect(model.doGenerateCalls).toHaveLength(1);
+});
+
+it('is 413 photo_too_large over 5 MB', async () => {
+  const res = await (
+    await setup(mockModel(zinc))
+  ).photo(new Uint8Array(MAX_PHOTO_BYTES + 1));
+  expect(res.status).toBe(413);
+  expect(await res.json()).toEqual({ error: { code: 'photo_too_large' } });
 });

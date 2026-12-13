@@ -64,7 +64,10 @@
 .sheet__title {
   outline: none; /* focused on open for screen readers, not a control */
   flex: 1;
+  min-width: 0;
   margin: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere; /* never push the close button off a narrow screen */
   font-size: var(--text-title-size);
   line-height: var(--text-title-lh);
   font-weight: var(--text-title-weight);

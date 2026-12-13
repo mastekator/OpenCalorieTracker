@@ -262,31 +262,6 @@ export function aiRoutes({
       } satisfies AiStatus);
     })
     .post(
-      '/ai/supplements/label',
-      requireUser,
-      // Raw bytes like POST /api/photos; kept in memory only, never written to disk (ADR-0025 §5).
-      bodyLimit({
-        maxSize: MAX_PHOTO_BYTES,
-        onError: () => {
-          throw new ApiError(413, 'photo_too_large');
-        },
-      }),
-      async (c) => {
-        const requestId = z.uuid().safeParse(c.req.query('requestId'));
-        if (!requestId.success) throw new ApiError(400, 'validation_failed');
-        const { model, call } = await userAi(c, db, ai);
-        if (recognitionStatus(model) === 'no_vision' && !call.fallback)
-          throw new ApiError(409, 'ai_no_vision');
-        const user = c.var.user;
-        const bytes = new Uint8Array(await c.req.arrayBuffer());
-        return c.json(
-          await once(`${user.id}:label:${requestId.data}`, user.id, async () =>
-            readSupplementLabel(call, await normalizeJpeg(bytes)),
-          ),
-        );
-      },
-    )
-    .post(
       '/supplements/photo',
       requireUser,
       // Raw bytes like the label route; kept in memory only, never written to disk.
