@@ -554,6 +554,96 @@ describe('SupplementForm composition (OCT-968)', () => {
     ]);
   });
 
+  it('a label composition is filled, edited before Save, dropped rows and the limit shown (OCT-965)', async () => {
+    const fetch = serve();
+    const onClose = await renderForm(undefined, [], {
+      mode: 'label',
+      name: 'Multi',
+      doseAmount: 1,
+      doseUnit: 'tablet',
+      composition: [
+        { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+        { key: 'zincMg', amount: 15, unit: 'mg' },
+      ],
+      dropped: [
+        { name: 'Beta-carotene', reason: 'percent_only' },
+        { name: 'Vitamin B12 50000 µg', reason: 'too_high' },
+      ],
+      truncated: true,
+    });
+    await screen.findByText('Vitamin D');
+    expect(screen.getByText(/Left out 2 lines:/)).toBeTruthy();
+    expect(
+      screen.getByText('“Beta-carotene” — only % daily value, no amount'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'The label has more than 2 lines — we took the first 2. Add the rest by hand.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Zinc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add an ingredient' }));
+    fireEvent.change(
+      await screen.findByLabelText('Vitamin, mineral or your own'),
+      { target: { value: 'Ashwagandha' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Custom ingredient “Ashwagandha”' }),
+    );
+    amount('600');
+    done();
+    await screen.findByText('custom ingredient');
+    expect(calls(fetch)).toHaveLength(0);
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual([
+      { key: 'vitDMcg', amount: 50, unit: 'mcg' },
+      { name: 'Ashwagandha', amount: 600, unit: 'mg' },
+    ]);
+  });
+
+  it('a label photo from the form keeps rows typed by hand (OCT-965)', async () => {
+    serve();
+    photoFlow.answer = {
+      mode: 'label',
+      composition: [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }],
+      dropped: [{ name: 'Beta-carotene', reason: 'percent_only' }],
+    };
+    await renderForm(
+      undefined,
+      [],
+      {
+        mode: 'barcode',
+        name: 'Zinc',
+        composition: [{ key: 'zincMg', amount: 15, unit: 'mg' }],
+      },
+      true,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dose from a label photo' }),
+    );
+    pick();
+    fireEvent.click(await screen.findByRole('button', { name: 'photo done' }));
+    await screen.findByText('Zinc', { selector: '.composition__name' });
+    expect(screen.queryByText('Vitamin D')).toBeNull();
+    expect(screen.queryByText(/Left out/)).toBeNull();
+  });
+
+  it('no composition read: the form is empty and saves (OCT-965)', async () => {
+    const fetch = serve();
+    const onClose = await renderForm(undefined, [], {
+      mode: 'label',
+      name: 'Vitamin D3',
+      doseAmount: null,
+      doseUnit: null,
+    });
+    await screen.findByText(/Copy the ingredients from the label/);
+    expect(screen.queryByText(/Left out/)).toBeNull();
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toBeNull();
+  });
+
   it('without a composition it saves null', async () => {
     const fetch = serve();
     const onClose = await renderForm(supp(1), [supp(1)]);

@@ -64,3 +64,23 @@ export const EdgeNarrowRu: Story = {
   ...EdgeNarrow,
   globals: { ...narrow, ...ru },
 };
+
+/** J: rows the label gave but the server left out, and the row limit (OCT-965). */
+export const Dropped: Story = {
+  args: {
+    rows: MULTI.slice(0, 3),
+    dose: '1 tablet',
+    dropped: [
+      { name: 'Beta-carotene', reason: 'percent_only' },
+      { name: 'Vitamin B12 50 000 µg', reason: 'too_high' },
+      { name: 'Inositol 5 IU', reason: 'unit' },
+      { name: 'Zinc', reason: 'duplicate' },
+    ],
+    truncatedAt: 40,
+  },
+};
+export const DroppedDark: Story = { ...Dropped, globals: dark };
+export const DroppedRu: Story = {
+  args: { ...Dropped.args, dose: '1 таблетку' },
+  globals: ru,
+};
