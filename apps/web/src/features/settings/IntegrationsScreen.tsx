@@ -38,6 +38,7 @@ import { useExportCard } from './ExportScreen';
 import { useMcpState } from './McpScreen';
 import { useTokensCard } from './TokensScreen';
 import { errorText, useWebhooksCard } from './WebhooksScreen';
+import { healthKey } from '../../native/health';
 import './settings.css';
 
 export const INTEGRATIONS_PATH = '/settings/integrations';
@@ -257,7 +258,7 @@ export function IntegrationsScreen() {
               description={t('integr.health.app_desc')}
               onClick={() => navigate(HEALTH_PATH)}
             >
-              {t('integr.health.screen_title')}
+              {t(healthKey('screen_title'))}
             </ListRow>
           ) : (
             <ListRow

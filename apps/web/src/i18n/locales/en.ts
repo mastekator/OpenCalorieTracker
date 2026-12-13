@@ -400,6 +400,23 @@ export const en = {
         'Meals aren’t written: writing energy, protein, fat and carbs isn’t allowed. Allow it in Settings → Privacy & Security → Health → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Settings',
     },
+    // Health Connect on Android: the same screen, its own words (OCT-737).
+    health_android: {
+      screen_title: 'Health Connect',
+      write: 'Write to Health Connect',
+      note: 'Meals of the last 30 days, ones added on the web too. Editing or deleting a meal changes it in Health Connect as well.',
+      unavailable: 'Health Connect isn’t available on this device.',
+      install:
+        'To write meals, install or update Health Connect from Google Play.',
+      install_button: 'Open Google Play',
+      intro_title: 'Set up Health Connect',
+      intro_system:
+        'Next, Health Connect asks for permissions. Turn on Nutrition so meals are written.',
+      denied_title: 'No access to Health Connect',
+      denied_body:
+        'Meals aren’t written: writing nutrition isn’t allowed. Allow it in Health Connect → App permissions → OpenCalorieTracker. Your diary works as usual.',
+      open_settings: 'Open Health Connect',
+    },
     export: {
       title: 'Export data',
       desc: 'Download your diary as CSV or JSON',

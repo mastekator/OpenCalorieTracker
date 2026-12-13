@@ -406,6 +406,22 @@ const ru: DeepPartial<typeof en> = {
         'Приёмы не записываются: не разрешена запись энергии, белков, жиров и углеводов. Разрешите её в Настройках → Конфиденциальность и безопасность → Здоровье → OpenCalorieTracker. Дневник работает как обычно.',
       open_settings: 'Открыть Настройки',
     },
+    health_android: {
+      screen_title: 'Health Connect',
+      write: 'Записывать в Health Connect',
+      note: 'Приёмы за последние 30 дней, в том числе добавленные в вебе. Правка или удаление приёма меняет его и в Health Connect.',
+      unavailable: 'Health Connect недоступен на этом устройстве.',
+      install:
+        'Чтобы записывать приёмы, установите или обновите Health Connect из Google Play.',
+      install_button: 'Открыть Google Play',
+      intro_title: 'Подключить Health Connect',
+      intro_system:
+        'Дальше Health Connect спросит разрешения. Включите «Питание», чтобы приёмы записывались.',
+      denied_title: 'Нет доступа к Health Connect',
+      denied_body:
+        'Приёмы не записываются: запись питания не разрешена. Разрешите её в Health Connect → Разрешения приложений → OpenCalorieTracker. Дневник работает как обычно.',
+      open_settings: 'Открыть Health Connect',
+    },
     export: {
       title: 'Экспорт данных',
       desc: 'Скачать дневник в CSV или JSON',

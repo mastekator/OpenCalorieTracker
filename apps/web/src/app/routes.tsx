@@ -133,6 +133,7 @@ import { safeNext } from './next';
 import { RegisterScreen, type RegisterKind } from './RegisterScreen';
 import { SetupScreen } from './SetupScreen';
 import { useSession } from './SessionContext';
+import { healthKey } from '../native/health';
 
 // The demo has no sign-in, own AI or server parts: their screens are not there (ADR-0043 §5).
 const DEMO_HIDDEN_SETTINGS =
@@ -511,7 +512,7 @@ export function AppScreens() {
       {NATIVE && (
         <Route path={HEALTH_PATH}>
           <Screen
-            title={t('integr.health.screen_title')}
+            title={t(healthKey('screen_title'))}
             back={{
               href: INTEGRATIONS_PATH,
               label: t('settings.integrations'),
