@@ -22,3 +22,32 @@ export function barOf(kcal: number, norm: number | null, top: number) {
     clipped: kcal > top,
   };
 }
+
+/**
+ * SVG path through the days' values (0..1) at x = index + 0.5, broken at days without one
+ * (null). A value lands at `bottom - value × height`; `area` closes each run down to `bottom`.
+ */
+export function trend(
+  values: readonly (number | null)[],
+  bottom: number,
+  height: number,
+  area = false,
+) {
+  let d = '';
+  let run: [number, number][] = [];
+  const flush = () => {
+    const pts = run.map(([x, y]) => `${x},${y}`).join('L');
+    if (run.length)
+      d += area
+        ? `M${run[0]![0]},${bottom}L${pts}L${run.at(-1)![0]},${bottom}Z`
+        : `M${pts}`;
+    run = [];
+  };
+  values.forEach((v, i) =>
+    v === null
+      ? flush()
+      : run.push([i + 0.5, Math.round((bottom - v * height) * 10) / 10]),
+  );
+  flush();
+  return d;
+}

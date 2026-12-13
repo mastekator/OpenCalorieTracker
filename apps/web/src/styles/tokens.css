@@ -74,6 +74,8 @@
   --hatch-size: 6px;            /* stripe period of the "over the norm" pattern (not colour-only) */
   --chart-height: 184px;        /* kcal-by-day plot on Week (OCT-19 §4) */
   --chart-height-wide: 280px;   /* the same plot on desktop (OCT-19 D.3) */
+  --chart-line-width: 2.5px;    /* OCT-1039: «Lines» view, trend line and point outline */
+  --chart-dot-size: 8px;        /* OCT-1039: a day's point on the «Lines» view */
   --burn-bar-height: 8px;       /* «Actual expenditure» bars: burned / target (OCT-590) */
   --burn-check-size: 20px;      /* the mark of a «not enough data» condition (OCT-590) */
   --likely-bar-w: 4px;          /* OCT-925: plausibility meter, 3 bars of growing height */

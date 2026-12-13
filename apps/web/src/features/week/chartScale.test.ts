@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barOf, chartScale } from './chartScale';
+import { barOf, chartScale, trend } from './chartScale';
 
 describe('chartScale', () => {
   it('leaves 15% headroom over the biggest day or the norm', () => {
@@ -38,5 +38,21 @@ describe('chartScale', () => {
       over: true,
     });
     expect(barOf(2100.4, 2100, 2737).over).toBe(false);
+  });
+});
+
+describe('trend', () => {
+  it('breaks the line at days without a value', () => {
+    expect(trend([0.5, 0.25, null, 1], 100, 100)).toBe('M0.5,50L1.5,75M3.5,0');
+  });
+
+  it('closes each run down to the baseline for the area', () => {
+    expect(trend([0.5, 0.25, null, 1], 100, 100, true)).toBe(
+      'M0.5,100L0.5,50L1.5,75L1.5,100ZM3.5,100L3.5,0L3.5,100Z',
+    );
+  });
+
+  it('draws nothing without values', () => {
+    expect(trend([null, null], 100, 100)).toBe('');
   });
 });

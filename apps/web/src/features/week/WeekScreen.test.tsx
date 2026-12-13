@@ -86,8 +86,30 @@ describe('WeekView chart style (OCT-164)', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ['Mirror', 'mirror', '.kchart__band--mirror'],
+    ['Two bands', 'bands', '.kchart__band--bands'],
+    ['Lines', 'lines', '.kchart__band--lines'],
+    ['Inside the bar', 'inBar', '.kchart--inBar'],
+  ] as const)('picking «%s» changes the chart', async (name, value, mark) => {
+    const onChartStyle = await show({
+      burned: BURNED,
+      initial: value === 'inBar' ? 'lines' : 'inBar',
+    });
+    expect(document.querySelector(mark)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Chart style: / }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: new RegExp(`^${name}`) }),
+    );
+    expect(onChartStyle).toHaveBeenCalledWith(value);
+    expect(document.querySelector(mark)).toBeTruthy();
+  });
+
   it('draws a view this build does not know in the bar', async () => {
-    await show({ burned: BURNED, initial: 'lines' });
+    await show({
+      burned: BURNED,
+      initial: 'pie' as unknown as BurnedChartStyle,
+    });
     expect(
       screen.getByRole('button', { name: 'Chart style: Inside the bar' }),
     ).toBeTruthy();
