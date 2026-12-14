@@ -670,12 +670,13 @@ test.describe('every screen fits the window', () => {
       const { id } = (await meal.json()) as { id: string };
       await page.goto('/');
       await expect(page.locator('.remaining__macros .progress')).toHaveCount(3);
-      // The award toast at 150 % is its own bug, not this card's.
-      await page.addStyleTag({
-        content: 'html { font-size: 150% } .award-toast { display: none }',
-      });
+      await page.addStyleTag({ content: 'html { font-size: 150% }' });
       await page.evaluate(() => document.fonts.ready);
       await expectFitsWidth(page, { screen: '/ at 150 %', locale });
+      // OCT-1035: the award toast (shown while it lasts) keeps Close in the window.
+      const close = page.locator('.award-toast__close');
+      if (await close.isVisible())
+        await expect(close).toBeInViewport({ ratio: 1 });
       // The text of each line, not its box: overflowing text leaves the box as is.
       const outside = await page.$$eval(
         '.remaining__macros .macro, .remaining__big',
@@ -765,11 +766,7 @@ test.describe('every screen fits the window', () => {
             ).toBeVisible();
             if (reached && path === '/')
               await expect(page.locator('.weight-card .banner')).toBeVisible();
-            // The award toast at large text is its own bug, not these cards'.
-            await page.addStyleTag({
-              content:
-                'html { font-size: 130% } .award-toast { display: none }',
-            });
+            await page.addStyleTag({ content: 'html { font-size: 130% }' });
             await page.evaluate(() => document.fonts.ready);
             await expectFitsWidth(page, { screen: where, locale });
             const broken = await page.$$eval(
