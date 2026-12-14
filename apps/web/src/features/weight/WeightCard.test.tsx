@@ -32,6 +32,13 @@ const w = (
   status: CardWeighing['status'] = 'synced',
 ): CardWeighing => ({ date, weightKg, status });
 const DIARY = [w('2026-11-12', 80.6), w('2026-11-16', 80.2)];
+/** `n` daily weighings at `kg` up to 2026-11-14. */
+const days = (n: number, kg: number) =>
+  Array.from({ length: n }, (_, i) =>
+    w(`2026-11-${String(5 + i).padStart(2, '0')}`, kg),
+  );
+/** The trend up to yesterday at 72 kg, under the 73 kg goal. */
+const REACHED = [...days(10, 72), w('2026-11-16', 72.8)];
 
 type Props = ComponentProps<typeof WeightCard>;
 function show(
@@ -48,6 +55,7 @@ function show(
     onOpen: vi.fn(),
     onSetGoal: vi.fn(),
     maintenance: { kcal: 2340, maintain: vi.fn(async () => {}) },
+    keptGoal: { keptAtKg: null, keep: vi.fn() },
     onRetry: vi.fn(),
     ...rest,
   };
@@ -172,10 +180,8 @@ describe('WeightCard', () => {
     expect(screen.getByText('· 15.9 lb to go')).toBeTruthy();
   });
 
-  it('offers «Maintain» once reached; «Not now» leaves «reached» (1.4)', async () => {
-    const p = show({
-      weighings: [w('2026-11-12', 73.4), w('2026-11-16', 72.8)],
-    });
+  it('offers «Maintain» once the trend reaches the goal; «Not now» keeps this target (1.4, ADR-0057 §5)', async () => {
+    const p = show({ weighings: REACHED });
     expect(await screen.findByText('Goal reached · 73 kg')).toBeTruthy();
     // The target from the maintenance plan, not the formula (ADR-0057 §5).
     screen.getByText(
@@ -184,14 +190,40 @@ describe('WeightCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
     expect(p.maintenance!.maintain).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(screen.queryByText('Goal reached · 73 kg')).toBeNull();
-    expect(screen.getByText('· reached')).toBeTruthy();
-    // The same «Not now» the profile form reads (8.13).
-    expect(localStorage.getItem('oct.goalReached.laterRev')).toBe('4');
+    // The synced setting «Continue as is» on the check-in writes too.
+    expect(p.keptGoal!.keep).toHaveBeenCalledWith(73);
+    expect(localStorage.length).toBe(1);
+  });
+
+  it('kept on the check-in or another device: «reached», no banner', async () => {
+    show({ weighings: REACHED, keptGoal: { keptAtKg: 73, keep: vi.fn() } });
+    expect(await screen.findByText('· reached')).toBeTruthy();
+    expect(screen.queryByText(/Goal reached/)).toBeNull();
+  });
+
+  it('kept for another target asks again; no banner while settings load', async () => {
+    show({ weighings: REACHED, keptGoal: { keptAtKg: 75, keep: vi.fn() } });
+    expect(await screen.findByText('Goal reached · 73 kg')).toBeTruthy();
+    cleanup();
+    show({ weighings: REACHED, keptGoal: undefined });
+    expect(await screen.findByText('· reached')).toBeTruthy();
+    expect(screen.queryByText(/Goal reached/)).toBeNull();
+  });
+
+  it('the last weighing below the goal, the trend above: not reached, kg left from the trend', async () => {
+    show({
+      weighings: [
+        ...days(10, 75),
+        w('2026-11-15', 72.5),
+        w('2026-11-16', 72.4),
+      ],
+    });
+    expect(await screen.findByText(/^· 1\.\d kg to go$/)).toBeTruthy();
+    expect(screen.queryByText(/reached/)).toBeNull();
   });
 
   it('«Switch» waits for the expenditure', async () => {
-    show({ maintenance: undefined, weighings: [w('2026-11-16', 72.8)] });
+    show({ maintenance: undefined, weighings: REACHED });
     await screen.findByText('Goal reached · 73 kg');
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Switch' })
@@ -200,14 +232,14 @@ describe('WeightCard', () => {
   });
 
   it('«Switch» is greyed out offline', async () => {
-    show({ online: false, weighings: [w('2026-11-16', 72.8)] });
+    show({ online: false, weighings: REACHED });
     const go = await screen.findByRole('button', { name: 'Switch' });
     expect((go as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('with an own goal set, reaching the target just says so', async () => {
     show({
-      weighings: [w('2026-11-16', 72.8)],
+      weighings: REACHED,
       profile: {
         ...PROFILE,
         manual: { kcal: 2000, proteinPct: 30, fatPct: 30, carbsPct: 40 },

@@ -32,10 +32,12 @@ const withGoal = (over: Partial<Profile>) => ({
 });
 const last = (status: CardWeighing['status']) =>
   DIARY.map((w, i) => (i === DIARY.length - 1 ? { ...w, status } : w));
+// The trend up to yesterday under the 73 kg goal (ADR-0057 §5).
 const REACHED = DIARY.map((w) => ({
   ...w,
-  weightKg: Math.round((w.weightKg - 7.4) * 10) / 10,
+  weightKg: Math.round((w.weightKg - 8) * 10) / 10,
 }));
+const keptGoal = (keptAtKg: number | null) => ({ keptAtKg, keep: () => {} });
 
 const meta = {
   title: 'Screens/Weight/WeightCard',
@@ -55,6 +57,7 @@ const meta = {
     onOpen: () => {},
     onSetGoal: () => {},
     maintenance: { kcal: 2340, maintain: async () => {} },
+    keptGoal: keptGoal(null),
     onRetry: () => {},
   },
 } satisfies Meta<typeof WeightCard>;
@@ -73,9 +76,14 @@ export const EmptyDark: Story = { ...Empty, globals: dark };
 /** 1.3 */
 export const OneWeighing: Story = { args: { weighings: DIARY.slice(-1) } };
 export const OneWeighingDark: Story = { ...OneWeighing, globals: dark };
-/** 1.4: «Not now» leaves «Goal 73 kg · reached» (until the profile changes). */
+/** 1.4: the trend reached the goal: «Switch» or «Not now». */
 export const GoalReached: Story = { args: { weighings: REACHED } };
 export const GoalReachedDark: Story = { ...GoalReached, globals: dark };
+/** «Not now» here, «Continue as is» on the check-in or another device: «Goal 73 kg · reached». */
+export const GoalKept: Story = {
+  args: { weighings: REACHED, keptGoal: keptGoal(73) },
+};
+export const GoalKeptDark: Story = { ...GoalKept, globals: dark };
 /** A long target in Russian at 320 px. */
 export const GoalReachedRussian: Story = {
   args: {

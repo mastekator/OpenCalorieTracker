@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import {
   actualExpenditure,
+  addDays,
   calculateNorm,
   suggestNorm,
   type Expenditure,
@@ -514,6 +515,16 @@ describe('ProfileForm', () => {
     from: '2025-12-11',
     to: '2025-12-31',
   };
+  /** Ten daily weighings up to yesterday at `kg`: the trend the goal is judged by. */
+  const trendAt = (kg: number) =>
+    Array.from({ length: 10 }, (_, i) => ({
+      date: addDays(today, i - 10),
+      weightKg: kg,
+    }));
+  const goalOn = (keptAtKg: number | null = null) => ({
+    weighings: trendAt(79.5),
+    keptGoal: { keptAtKg, keep: vi.fn() },
+  });
   const switchTo = async () => {
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Switch' })),
@@ -522,7 +533,7 @@ describe('ProfileForm', () => {
   };
 
   it('goal reached: «Switch» sets the target from expenditure like the check-in, «Undo» reverts (ADR-0057 §5)', async () => {
-    setup(reached, { expenditure: burned });
+    setup(reached, { expenditure: burned, ...goalOn() });
     await screen.findByText('You’ve reached 80 kg');
     // The check-in's «maintain» saves exactly this for the same profile, expenditure and day.
     const plan = maintenancePlan(reached, burned, today)!;
@@ -547,7 +558,10 @@ describe('ProfileForm', () => {
   });
 
   it('goal reached without expenditure: the manual target dropped, the formula (E-10)', async () => {
-    setup(reached, { expenditure: actualExpenditure([], [], today) });
+    setup(reached, {
+      expenditure: actualExpenditure([], [], today),
+      ...goalOn(),
+    });
     await screen.findByText('You’ve reached 80 kg');
     const keep = calculateNorm({ ...base, weightKg: 79.5 }, today);
     if (keep.status !== 'ok') throw new Error(keep.status);
@@ -559,30 +573,33 @@ describe('ProfileForm', () => {
   });
 
   it('goal reached: «Switch» waits for the expenditure to load', async () => {
-    setup(reached);
+    setup(reached, goalOn());
     await screen.findByText('You’ve reached 80 kg');
     const btn = screen.getByRole('button', { name: 'Switch' });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText(/Your goal will be/)).toBeNull();
   });
 
-  it('goal reached: «Not now» holds for the same profile rev', async () => {
-    const reached = {
-      ...base,
-      weightKg: 79.5,
-      goal: 'lose' as const,
-      targetWeightKg: 80,
-    };
-    setup(reached, { rev: 7 });
+  it('goal reached: «Not now» keeps this target in the synced setting, like the check-in (ADR-0057 §5)', async () => {
+    const on = goalOn();
+    setup(reached, on);
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
-    expect(screen.queryByText('You’ve reached 80 kg')).toBeNull();
+    expect(on.keptGoal.keep).toHaveBeenCalledWith(80);
     cleanup();
-    setup(reached, { rev: 7 });
+    // «Continue as is» on the check-in or another device: no banner.
+    setup(reached, goalOn(80));
     await screen.findByText('Daily goal');
     expect(screen.queryByText('You’ve reached 80 kg')).toBeNull();
     cleanup();
-    setup(reached, { rev: 8 });
+    // Kept for another target: asked again.
+    setup(reached, goalOn(81));
     await screen.findByText('You’ve reached 80 kg');
+  });
+
+  it('goal reached: the weight below the target but the trend above → no banner', async () => {
+    setup(reached, { ...goalOn(), weighings: trendAt(81) });
+    await screen.findByText('Daily goal');
+    expect(screen.queryByText('You’ve reached 80 kg')).toBeNull();
   });
 
   it('hides the disclaimer for good and moves focus to the assistant', async () => {

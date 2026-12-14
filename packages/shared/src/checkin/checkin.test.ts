@@ -11,7 +11,7 @@ import type { Profile } from '../norm/schemas.js';
 import { reportPlan, weightOf } from '../report/weight.js';
 import type { Weighing } from '../weight/schemas.js';
 import { weightTrend } from '../weight/trend.js';
-import { weekCheckin, type CheckinSettings } from './checkin.js';
+import { goalProgress, weekCheckin, type CheckinSettings } from './checkin.js';
 
 // A Wednesday: the past week is Mon 2026-02-23 … Sun 2026-03-01.
 const today = '2026-03-04';
@@ -248,5 +248,48 @@ describe('weekCheckin', () => {
       run({ settings: { ...SETTINGS, checkinSeenWeek: addDays(MONDAY, -7) } })
         .card.show,
     ).toBe(true);
+  });
+});
+
+describe('goalProgress', () => {
+  // Down from 90 to 75 over 10 days, then a single weighing today.
+  const fall = weighings(10, -1.5);
+
+  it('judges by the trend up to yesterday, not the last weighing (ADR-0057 §5)', () => {
+    const g = goalProgress(
+      { ...LOSE, targetWeightKg: 79 },
+      [...fall, { date: today, weightKg: 70 }],
+      today,
+    )!;
+    // The last weighing is below the target; the lagging trend is not.
+    expect(fall.at(-1)!.weightKg).toBeLessThan(79);
+    expect(g.trendKg).toBeCloseTo(weightTrend(fall)!.at(-1)!);
+    expect(g.trendKg!).toBeGreaterThan(79);
+    expect(g.reached).toBe(false);
+    expect(
+      goalProgress({ ...LOSE, targetWeightKg: 85 }, fall, today)!.reached,
+    ).toBe(true);
+  });
+
+  it('gain: the trend below the target with the last weighing above → not reached', () => {
+    const rise = weighings(10, 1.5, 60);
+    const gain: Profile = { ...LOSE, goal: 'gain', targetWeightKg: 72 };
+    expect(rise.at(-1)!.weightKg).toBeGreaterThan(72);
+    expect(goalProgress(gain, rise, today)!.reached).toBe(false);
+    expect(
+      goalProgress({ ...gain, targetWeightKg: 65 }, rise, today)!.reached,
+    ).toBe(true);
+  });
+
+  it('no trend below 3 weighings; none without a lose / gain target', () => {
+    expect(goalProgress(LOSE, weighings(2), today)).toEqual({
+      targetKg: 80,
+      trendKg: null,
+      reached: false,
+    });
+    expect(goalProgress({ ...LOSE, goal: 'maintain' }, fall, today)).toBeNull();
+    expect(
+      goalProgress({ ...LOSE, targetWeightKg: null }, fall, today),
+    ).toBeNull();
   });
 });

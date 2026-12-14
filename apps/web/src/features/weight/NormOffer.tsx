@@ -26,7 +26,11 @@ import { useT } from '../../i18n';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useToast } from '../../ui/Toast/Toast';
 import { UNDO_MS } from '../diary/undoDelete';
-import { adaptiveManual, maintenancePlan } from '../profile/goalReached';
+import {
+  adaptiveManual,
+  maintenancePlan,
+  type KeptGoal,
+} from '../profile/goalReached';
 import { saveProfile } from '../profile/ProfileScreen';
 import { periodDays } from '../week/period';
 import { OfferCard } from './OfferCard';
@@ -114,6 +118,18 @@ function useExpenditure(today: string, days: readonly DayTotals[] | undefined) {
   return useMemo(
     () => days && weighings && actualExpenditure(days, weighings, today),
     [days, weighings, today],
+  );
+}
+
+/** The goal «Not now» on the weight card and the profile form; undefined while settings load. */
+export function useKeptGoal(): KeptGoal | undefined {
+  const settings = useSettings();
+  const db = useDb();
+  return (
+    settings && {
+      keptAtKg: settings.goalKeptAtKg ?? null,
+      keep: (targetKg) => void patchSettings(db, { goalKeptAtKg: targetKg }),
+    }
   );
 }
 
