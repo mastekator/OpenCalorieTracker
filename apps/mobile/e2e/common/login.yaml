@@ -17,28 +17,53 @@ appId: io.github.mastekator.opencalorietracker
       platform: iOS
     commands:
       - pressKey: Enter
+      # Enter does not always close the keyboard (OCT-1059), and then the warning below stays half covered.
+      - hideKeyboard
 # Closing the keyboard shifts the screen; a tap aimed before it settles misses the button.
 - extendedWaitUntil:
     visible: 'Connect anyway'
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: 'Connect anyway'
-- waitForAnimationToEnd
-- tapOn: 'Sign in with browser'
-# iOS asks before it opens the sign-in page.
-- runFlow:
-    when:
-      platform: iOS
+# On a slow runner a tap may land while the screen still moves and change nothing: tap again (OCT-1059).
+- retry:
+    maxRetries: 2
     commands:
-      # A cold start of SafariViewService on a slow runner took 70 s.
+      - runFlow:
+          when:
+            visible: 'Connect anyway'
+          commands:
+            - tapOn: 'Connect anyway'
       - extendedWaitUntil:
-          visible: 'Continue'
-          timeout: 120000
-      - tapOn: 'Continue'
-# The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
-- extendedWaitUntil:
-    visible: 'Email'
-    timeout: 30000
+          visible: 'Sign in with browser'
+          timeout: 15000
+- waitForAnimationToEnd
+# The sign-in window sometimes does not open after «Continue» (OCT-1059): ask for it again.
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible: 'Sign in with browser'
+          commands:
+            - tapOn: 'Sign in with browser'
+      # iOS asks before it opens the sign-in page.
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            # A cold start of SafariViewService on a slow runner took 70 s.
+            - extendedWaitUntil:
+                visible: 'Continue|Email'
+                timeout: 120000
+            - runFlow:
+                when:
+                  visible: 'Continue'
+                commands:
+                  - tapOn: 'Continue'
+      # The server's sign-in page in a Custom Tab or the iOS sign-in sheet.
+      - extendedWaitUntil:
+          visible: 'Email'
+          timeout: 30000
 - tapOn: 'Email'
 # Keys typed before the focus moves land in the previous field.
 - extendedWaitUntil:
