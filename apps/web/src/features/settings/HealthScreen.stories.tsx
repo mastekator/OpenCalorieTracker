@@ -88,6 +88,24 @@ export const AndroidProfileOffer: Story = {
     offer: [{ field: 'heightCm', health: 172, app: 170 }],
   },
 };
+/** OCT-1027: «Burned calories» on, under «Read into profile». */
+export const EnergyOn: Story = {
+  args: { on: true, profileOn: true, energyOn: true, onToggleEnergy: fn() },
+};
+/** Before the system screen for «Burned calories». */
+export const EnergyIntro: Story = { args: { intro: 'energy' } };
+/** Turning «Burned calories» off: «Delete» clears what was sent, «Keep» only turns it off. */
+export const EnergyOff: Story = {
+  args: {
+    energyOn: true,
+    energyOff: true,
+    onDeleteEnergy: fn(),
+    onKeepEnergy: fn(),
+  },
+};
+export const AndroidEnergyIntro: Story = {
+  args: { android: true, intro: 'energy' },
+};
 export const AndroidDenied: Story = { args: { android: true, denied: true } };
 /** Android 9–13 without a current Health Connect: install or update it from Google Play. */
 export const AndroidInstall: Story = {

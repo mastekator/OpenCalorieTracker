@@ -2,14 +2,22 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { readHealthMeals } from '../../native/health';
+import { readHealthEnergy, readHealthMeals } from '../../native/health';
 import { HealthScreen } from './HealthScreen';
 
 const plugin = {
   isAvailable: vi.fn(async () => ({ available: true })),
   requestAuthorization: vi.fn(async () => ({ meals: true })),
   openSettings: vi.fn(async () => {}),
+  readActiveEnergy: vi.fn(async () => ({
+    days: [{ date: '2026-12-14', kcal: 412 }],
+  })),
 };
+const energyApi = vi.hoisted(() => ({
+  putEnergy: vi.fn(async () => undefined),
+  deleteEnergy: vi.fn(async () => undefined),
+}));
+vi.mock('../../api/energy', () => energyApi);
 const healthProfile = vi.hoisted(() =>
   vi.fn(async (): Promise<Record<string, unknown>> => ({})),
 );
@@ -236,4 +244,60 @@ it('nothing read (refused or an error): the screen works, no offer', async () =>
   await screen.findByRole('switch', { name: 'Meals' });
   await vi.waitFor(() => expect(healthProfile).toHaveBeenCalled());
   expect(screen.queryByText('Apple Health has other values')).toBeNull();
+});
+
+const energySwitch = () =>
+  screen.findByRole('switch', { name: 'Burned calories' });
+
+it('«Burned calories»: our sheet, the OS asked for active energy, then 30 days sent', async () => {
+  await show();
+  fireEvent.click(await energySwitch());
+  await screen.findByText('Read burned calories');
+  expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() =>
+    expect(energyApi.putEnergy).toHaveBeenCalledWith({
+      days: [{ date: '2026-12-14', activeKcal: 412 }],
+    }),
+  );
+  expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+    types: ['activeEnergy'],
+  });
+  const { from, to } = (
+    plugin.readActiveEnergy.mock.calls[0] as unknown as [
+      { from: string; to: string },
+    ]
+  )[0];
+  const days = (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000;
+  expect(days).toBeGreaterThan(29);
+  expect(days).toBeLessThan(31);
+  expect(readHealthEnergy(736)).toBe(true);
+});
+
+it('«Burned calories» «Not now»: nothing read or sent', async () => {
+  await show();
+  fireEvent.click(await energySwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+  expect(plugin.readActiveEnergy).not.toHaveBeenCalled();
+  expect(energyApi.putEnergy).not.toHaveBeenCalled();
+  expect(readHealthEnergy(736)).toBe(false);
+});
+
+it('turning «Burned calories» off and «Delete»: the server’s energy is deleted', async () => {
+  localStorage.setItem('oct.healthEnergy.736', '1');
+  await show();
+  fireEvent.click(await energySwitch());
+  await screen.findByRole('alertdialog', { name: 'Delete burned calories?' });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await vi.waitFor(() => expect(energyApi.deleteEnergy).toHaveBeenCalled());
+  expect(readHealthEnergy(736)).toBe(false);
+});
+
+it('turning «Burned calories» off and «Keep»: off, nothing deleted', async () => {
+  localStorage.setItem('oct.healthEnergy.736', '1');
+  await show();
+  fireEvent.click(await energySwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
+  expect(readHealthEnergy(736)).toBe(false);
+  expect(energyApi.deleteEnergy).not.toHaveBeenCalled();
 });

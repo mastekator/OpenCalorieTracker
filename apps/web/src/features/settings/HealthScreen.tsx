@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, Scale } from 'lucide-react';
+import { Activity, Flame, Scale } from 'lucide-react';
 import { cmToFtIn, type Profile, type Units } from '@oct/shared';
 import { useSession, useUserId } from '../../app/SessionContext';
 import {
@@ -9,15 +9,19 @@ import {
   useWeighings,
 } from '../../data/DataContext';
 import { putWeighing } from '../../data/outbox';
+import { deleteEnergy } from '../../api/energy';
 import { useT } from '../../i18n';
 import {
+  HEALTH_DAYS,
   healthAvailable,
   healthAndroid,
   healthKey,
   healthPlugin,
   healthProfile,
   profileChanges,
+  sendEnergy,
   startHealthSync,
+  useHealthEnergy,
   useHealthMeals,
   useHealthProfile,
   type HealthProfile,
@@ -28,6 +32,7 @@ import { saveProfile } from '../profile/ProfileScreen';
 import { NB, useWeightFormat } from '../weight/format';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
+import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
@@ -58,7 +63,7 @@ const FIELD_KEYS = {
   sex: 'field.sex',
 } as const;
 
-type Intro = 'meals' | 'profile';
+type Intro = 'meals' | 'profile' | 'energy';
 
 /** The offer goes away with the focused button: focus lands on the switch it came from. */
 const PROFILE_SWITCH = 'health-profile-switch';
@@ -75,6 +80,10 @@ type ViewProps = {
   on: boolean;
   /** «Read into profile» is on. */
   profileOn?: boolean;
+  /** «Burned calories» is on. */
+  energyOn?: boolean;
+  /** Turning «Burned calories» off: delete what was sent, or keep it. */
+  energyOff?: boolean;
   denied: boolean;
   /** Our sheet before the system one, for the switch being turned on. */
   intro?: Intro;
@@ -83,6 +92,9 @@ type ViewProps = {
   units?: Units;
   onToggle: (on: boolean) => void;
   onToggleProfile?: (on: boolean) => void;
+  onToggleEnergy?: (on: boolean) => void;
+  onDeleteEnergy?: () => void;
+  onKeepEnergy?: () => void;
   onUpdate?: () => void;
   onDismiss?: () => void;
   onContinue: () => void;
@@ -97,12 +109,17 @@ export function HealthView({
   android = healthAndroid(),
   on,
   profileOn = false,
+  energyOn = false,
+  energyOff = false,
   denied,
   intro,
   offer = [],
   units = 'metric',
   onToggle,
   onToggleProfile,
+  onToggleEnergy,
+  onDeleteEnergy,
+  onKeepEnergy,
   onUpdate,
   onDismiss,
   onContinue,
@@ -231,6 +248,21 @@ export function HealthView({
           {t('integr.health.profile')}
         </ListRow>
       </List>
+      <List title={h('energy_list')} footer={h('energy_note')}>
+        <ListRow
+          description={t('integr.health.energy_desc')}
+          value={
+            <Switch
+              checked={energyOn}
+              disabled={!available}
+              onChange={(v) => onToggleEnergy?.(v)}
+              label={t('integr.health.energy')}
+            />
+          }
+        >
+          {t('integr.health.energy')}
+        </ListRow>
+      </List>
       {installRequired && (
         <Button variant="tonal" onClick={onOpenSettings}>
           {h('install_button')}
@@ -250,7 +282,15 @@ export function HealthView({
         }
       >
         <List>
-          {intro === 'profile' ? (
+          {intro === 'energy' ? (
+            <ListRow
+              icon={<Flame />}
+              description={t('integr.health.intro_energy_desc')}
+              chevron={false}
+            >
+              {t('integr.health.intro_energy')}
+            </ListRow>
+          ) : intro === 'profile' ? (
             <ListRow
               icon={<Scale />}
               description={t('integr.health.intro_profile_desc')}
@@ -269,9 +309,24 @@ export function HealthView({
           )}
         </List>
         <p className="settings__lead">
-          {h(intro === 'profile' ? 'intro_system_profile' : 'intro_system')}
+          {h(
+            intro === 'energy'
+              ? 'intro_system_energy'
+              : intro === 'profile'
+                ? 'intro_system_profile'
+                : 'intro_system',
+          )}
         </p>
       </Sheet>
+      <ConfirmDialog
+        open={energyOff}
+        title={t('integr.health.energy_off_title')}
+        body={t('integr.health.energy_off_body')}
+        confirmLabel={t('integr.health.energy_delete')}
+        cancelLabel={t('integr.health.energy_keep')}
+        onConfirm={() => onDeleteEnergy?.()}
+        onCancel={() => onKeepEnergy?.()}
+      />
     </div>
   );
 }
@@ -287,6 +342,8 @@ export function HealthScreen() {
   const weighings = useWeighings();
   const [on, setOn] = useHealthMeals(userId);
   const [profileOn, setProfileOn] = useHealthProfile(userId);
+  const [energyOn, setEnergyOn] = useHealthEnergy(userId);
+  const [energyOff, setEnergyOff] = useState(false);
   const [status, setStatus] = useState<{
     available: boolean;
     installRequired?: boolean;
@@ -341,6 +398,16 @@ export function HealthScreen() {
     const asked = intro;
     setIntro(undefined);
     const plugin = (await healthPlugin())?.plugin;
+    if (asked === 'energy') {
+      // Like the profile, reads are never told: refused, nothing is read and nothing is sent.
+      await plugin
+        ?.requestAuthorization({ types: ['activeEnergy'] })
+        .catch(() => undefined);
+      setEnergyOn(true);
+      // A failure is sent again on the next start (today and yesterday only).
+      if (plugin) await sendEnergy(plugin, HEALTH_DAYS).catch(() => undefined);
+      return;
+    }
     if (asked === 'profile') {
       // Reads are never told (Apple keeps them private): an empty profile simply offers nothing.
       await plugin
@@ -359,12 +426,24 @@ export function HealthScreen() {
     setDenied(!granted);
     if (granted) setOn(true);
   };
+  const removeEnergy = async () => {
+    setEnergyOff(false);
+    setEnergyOn(false);
+    try {
+      await deleteEnergy();
+      toast({ text: t('integr.health.energy_deleted') });
+    } catch {
+      toast({ text: t('integr.health.energy_delete_error') });
+    }
+  };
   return (
     <HealthView
       available={status?.available ?? null}
       installRequired={status?.installRequired}
       on={on}
       profileOn={profileOn}
+      energyOn={energyOn}
+      energyOff={energyOff}
       denied={denied}
       intro={intro}
       offer={offer}
@@ -373,6 +452,14 @@ export function HealthScreen() {
       onToggleProfile={(value) =>
         value ? setIntro('profile') : setProfileOn(false)
       }
+      onToggleEnergy={(value) =>
+        value ? setIntro('energy') : setEnergyOff(true)
+      }
+      onDeleteEnergy={() => void removeEnergy()}
+      onKeepEnergy={() => {
+        setEnergyOff(false);
+        setEnergyOn(false);
+      }}
       onUpdate={() => void update()}
       onDismiss={() => {
         setDismissed(true);
