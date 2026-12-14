@@ -28,6 +28,7 @@
 .pcal__cell {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* AC-2.10: fill, glyph and legend, never colour alone (OCT-153 §2.2). */
@@ -37,6 +38,9 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
+  /* OCT-975: square while the column fits a tap target, else the column's width and 44 px high. */
+  width: 100%;
+  min-width: 0;
   min-height: var(--tap-min);
   aspect-ratio: 1;
   padding: 0;
