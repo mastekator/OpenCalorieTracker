@@ -14,28 +14,11 @@ import { validate } from '../http/validate.js';
 import { rememberer } from '../barcodes/remember.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
+import { markMcpWrite } from '../mcp/mark.js';
 import { readRecipe } from './read.js';
 
-/** Create, replace and delete one's own recipes, online only (ADR-0023 §3); reads go through sync. */
-export function recipeRoutes({ config, db }: AppDeps) {
-  const findRecipe = (userId: number, id: string) =>
-    /^\d+$/.test(id)
-      ? (db
-          .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
-          .pluck()
-          .get(Number(id), userId) as number | undefined)
-      : undefined;
-
-  /** Photo ids of the recipe and its steps. */
-  const photosOf = (recipeId: number) =>
-    db
-      .prepare(
-        `SELECT photo_id FROM recipes WHERE id = ? AND photo_id IS NOT NULL
-         UNION ALL SELECT photo_id FROM recipe_steps WHERE recipe_id = ? AND photo_id IS NOT NULL`,
-      )
-      .pluck()
-      .all(recipeId, recipeId) as string[];
-
+/** Recipe writes shared by the routes and MCP (ADR-0062 §2). */
+export function recipeStore({ config, db }: AppDeps) {
   /** Each photo must be the user's upload, used once in the input and free of other owners. */
   const checkPhotos = (
     userId: number,
@@ -120,6 +103,64 @@ export function recipeRoutes({ config, db }: AppDeps) {
     servingG,
   ];
 
+  /** A new recipe; `mcpKey` marks it as the assistant's in the same transaction (ADR-0062 §4). */
+  const createRecipe = (userId: number, input: RecipeInput, mcpKey?: string) =>
+    db.transaction(() => {
+      checkPhotos(userId, input, null);
+      const now = Date.now();
+      const rev = bumpRev(db, userId);
+      const id = db
+        .prepare(
+          `INSERT INTO recipes (user_id, name, name_key, cooked_g, servings, note, photo_id,
+                 per100_kcal, per100_protein_g, per100_fat_g, per100_carbs_g, serving_g, is_drink,
+                 rev, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        )
+        .pluck()
+        .get(
+          userId,
+          input.name,
+          nameKey(input.name),
+          input.cookedG,
+          input.servings,
+          input.note || null,
+          input.photoId,
+          ...per100Cols(input),
+          +(input.isDrink ?? false),
+          rev,
+          now,
+          now,
+        ) as number;
+      write(userId, id, input);
+      if (mcpKey) markMcpWrite(db, userId, mcpKey, 'recipe', String(id), rev);
+      return id;
+    })();
+
+  return { checkPhotos, write, per100Cols, createRecipe };
+}
+
+/** Create, replace and delete one's own recipes, online only (ADR-0023 §3); reads go through sync. */
+export function recipeRoutes(deps: AppDeps) {
+  const { config, db } = deps;
+  const { checkPhotos, write, per100Cols, createRecipe } = recipeStore(deps);
+  const findRecipe = (userId: number, id: string) =>
+    /^\d+$/.test(id)
+      ? (db
+          .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
+          .pluck()
+          .get(Number(id), userId) as number | undefined)
+      : undefined;
+
+  /** Photo ids of the recipe and its steps. */
+  const photosOf = (recipeId: number) =>
+    db
+      .prepare(
+        `SELECT photo_id FROM recipes WHERE id = ? AND photo_id IS NOT NULL
+         UNION ALL SELECT photo_id FROM recipe_steps WHERE recipe_id = ? AND photo_id IS NOT NULL`,
+      )
+      .pluck()
+      .all(recipeId, recipeId) as string[];
+
   const removePhotos = (userId: number, ids: string[]) =>
     Promise.all(ids.map((id) => removePhoto(config.dataDir, userId, id)));
 
@@ -127,34 +168,7 @@ export function recipeRoutes({ config, db }: AppDeps) {
     .post('/recipes', requireUser, validate('json', recipeInputSchema), (c) => {
       const userId = c.var.user.id;
       const input = c.req.valid('json');
-      const id = db.transaction(() => {
-        checkPhotos(userId, input, null);
-        const now = Date.now();
-        const id = db
-          .prepare(
-            `INSERT INTO recipes (user_id, name, name_key, cooked_g, servings, note, photo_id,
-                 per100_kcal, per100_protein_g, per100_fat_g, per100_carbs_g, serving_g, is_drink,
-                 rev, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-          )
-          .pluck()
-          .get(
-            userId,
-            input.name,
-            nameKey(input.name),
-            input.cookedG,
-            input.servings,
-            input.note || null,
-            input.photoId,
-            ...per100Cols(input),
-            +(input.isDrink ?? false),
-            bumpRev(db, userId),
-            now,
-            now,
-          ) as number;
-        write(userId, id, input);
-        return id;
-      })();
+      const id = createRecipe(userId, input);
       return c.json(readRecipe(db, id), 201);
     })
     .put(

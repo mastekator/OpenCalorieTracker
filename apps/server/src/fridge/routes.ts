@@ -8,6 +8,7 @@ import {
   fridgeItemUpdateSchema,
   nameKey,
   type FridgeItem,
+  type FridgeItemInput,
   type FridgeItemUpdate,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
@@ -103,8 +104,49 @@ const createSchema = z.object({
   items: z.array(fridgeItemInputSchema).min(1).max(50),
 });
 
+/** Fridge writes shared by the routes and MCP (ADR-0062 §2); each in its own (nestable) transaction. */
+export function fridgeStore(db: Database) {
+  /** New items within the fridge limit, all or none; their ids. */
+  const addFridgeItems = (userId: number, items: FridgeItemInput[]) =>
+    db.transaction(() => {
+      const insert = db.prepare(
+        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      );
+      const live = db
+        .prepare(
+          'SELECT COUNT(*) FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL',
+        )
+        .pluck()
+        .get(userId) as number;
+      if (live + items.length > FRIDGE_ITEMS_LIMIT)
+        throw new ApiError(409, 'limit_reached');
+      const now = Date.now();
+      return items.map(
+        (i) =>
+          insert
+            .pluck()
+            .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
+      );
+    })();
+
+  /** Sets the amount of one's own live item (0 = ran out); false if there is none. */
+  const setFridgeQty = (userId: number, id: number, qty: number) =>
+    db.transaction(
+      () =>
+        db
+          .prepare(
+            'UPDATE fridge_items SET qty = ?, rev = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+          )
+          .run(qty, bumpRev(db, userId), id, userId).changes > 0,
+    )();
+
+  return { addFridgeItems, setFridgeQty };
+}
+
 /** Add, replace and delete one's own fridge items, online only (ADR-0055 §3); reads go through sync. */
 export function fridgeRoutes({ db }: AppDeps) {
+  const { addFridgeItems } = fridgeStore(db);
   const read = (id: number) =>
     toItem(
       db
@@ -123,29 +165,7 @@ export function fridgeRoutes({ db }: AppDeps) {
 
   return new Hono<AuthEnv>()
     .post('/fridge/items', requireUser, validate('json', createSchema), (c) => {
-      const userId = c.var.user.id;
-      const insert = db.prepare(
-        `INSERT INTO fridge_items (user_id, ${COLS}, created_at, rev)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      );
-      const ids = db.transaction(() => {
-        const items = c.req.valid('json').items;
-        const live = db
-          .prepare(
-            'SELECT COUNT(*) FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL',
-          )
-          .pluck()
-          .get(userId) as number;
-        if (live + items.length > FRIDGE_ITEMS_LIMIT)
-          throw new ApiError(409, 'limit_reached');
-        const now = Date.now();
-        return items.map(
-          (i) =>
-            insert
-              .pluck()
-              .get(userId, ...values(i), now, bumpRev(db, userId)) as number,
-        );
-      })();
+      const ids = addFridgeItems(c.var.user.id, c.req.valid('json').items);
       return c.json(ids.map(read), 201);
     })
     .put(

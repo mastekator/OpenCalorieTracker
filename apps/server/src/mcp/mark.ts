@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 
-export type McpKind = 'meal' | 'drink' | 'dose' | 'weight';
+export type McpKind =
+  'meal' | 'drink' | 'dose' | 'weight' | 'recipe' | 'fridge';
 
 /** Remembers the assistant's request key with the entry it made (ADR-0062 §4); inside the entry's transaction. */
 export const markMcpWrite = (
