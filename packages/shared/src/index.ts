@@ -81,6 +81,8 @@ export type ErrorCode =
   | 'photo_in_use'
   | 'recipe_changed'
   | 'edit_conflict'
+  /** MCP: only an entry the assistant logged and nobody changed since can be deleted (ADR-0062 §4). */
+  | 'not_own_entry'
   | 'agent_not_ready'
   | 'agent_closed'
   | 'cannot_delete_self'

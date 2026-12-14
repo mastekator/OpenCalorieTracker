@@ -7,6 +7,7 @@ import { ApiError } from '../http/errors.js';
 import { readTools, toolCtx, visibleTools, type ToolCtx } from './read.js';
 import { appVersion } from '../version.js';
 import { writeTools } from './write.js';
+import { editTools } from './edit.js';
 
 /** Newest first; any other version asked for gets the newest (ADR-0027 §7). */
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26'];
@@ -63,7 +64,11 @@ const sameOrigin = (publicUrl: string | null) =>
  */
 export function mcpRoutes(deps: AppDeps) {
   const { db, config } = deps;
-  const all = { ...readTools(deps), ...writeTools(deps) };
+  const all = {
+    ...readTools(deps),
+    ...writeTools(deps),
+    ...editTools(deps),
+  };
   const listOf = (tools: typeof all) =>
     Object.entries(tools).map(([name, t]) => ({
       name,

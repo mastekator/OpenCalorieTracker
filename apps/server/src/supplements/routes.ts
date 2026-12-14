@@ -49,6 +49,7 @@ export interface DoseRow {
   /** JSON snapshot at insert; null — none. */
   composition: string | null;
   deleted: 0 | 1;
+  rev: number;
 }
 
 const readComposition = (json: string | null) =>
@@ -147,11 +148,21 @@ export function supplementStore(db: Database) {
     return { dose: toDose(findDose(userId, input.clientId)!), created: true };
   };
 
-  return { find, findDose, addDose };
+  /** Marks a live dose deleted; it stays for sync. */
+  const deleteDose = (userId: number, clientId: string) =>
+    db.transaction(() =>
+      db
+        .prepare(
+          'UPDATE supplement_doses SET deleted = 1, rev = ? WHERE user_id = ? AND client_id = ?',
+        )
+        .run(bumpRev(db, userId), userId, clientId),
+    )();
+
+  return { find, findDose, addDose, deleteDose };
 }
 
 export function supplementRoutes({ db }: AppDeps) {
-  const { find, findDose, addDose } = supplementStore(db);
+  const { find, findDose, addDose, deleteDose } = supplementStore(db);
   const activeIds = (userId: number) =>
     db
       .prepare(
@@ -316,14 +327,7 @@ export function supplementRoutes({ db }: AppDeps) {
         const userId = c.var.user.id;
         const dose = findDose(userId, c.req.param('clientId'));
         // Idempotent; a mark gone with its supplement is gone too.
-        if (dose && !dose.deleted)
-          db.transaction(() =>
-            db
-              .prepare(
-                'UPDATE supplement_doses SET deleted = 1, rev = ? WHERE user_id = ? AND client_id = ?',
-              )
-              .run(bumpRev(db, userId), userId, dose.client_id),
-          )();
+        if (dose && !dose.deleted) deleteDose(userId, dose.client_id);
         return c.body(null, 204);
       })
   );
