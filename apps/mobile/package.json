@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "pnpm --filter @oct/web build:native && cap sync",
+    "sync": "node scripts/version.mjs && pnpm --filter @oct/web build:native && cap sync",
+    "icons": "node scripts/icons.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
