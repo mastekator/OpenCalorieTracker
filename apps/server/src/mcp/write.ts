@@ -8,6 +8,11 @@ import {
   dishItemInputSchema,
   drinkEntryInputSchema,
   doseInputSchema,
+  fridgeItemInputSchema,
+  fridgeUnitSchema,
+  ingredientSourceSchema,
+  recipeInputSchema,
+  type DishItemInput,
   flOzToMl,
   goalSchema,
   mlToFlOz,
@@ -31,6 +36,11 @@ import { readSettings } from '../account/routes.js';
 import { localProduct } from '../barcodes/lookup.js';
 import { drinkStore, toDrinkEntry } from '../drinks/routes.js';
 import { findFood } from '../foods/routes.js';
+import {
+  fridgeStore,
+  toItem as toFridgeItem,
+  type FridgeRow,
+} from '../fridge/routes.js';
 import { ApiError } from '../http/errors.js';
 import { readMeal } from '../meals/read.js';
 import { mealStore } from '../meals/routes.js';
@@ -38,6 +48,7 @@ import { getDailyNorm, readProfile } from '../profile/norm.js';
 import { putProfile, userTimeZone, userToday } from '../profile/routes.js';
 import { mealWhen, offsetMin } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
+import { recipeStore } from '../recipes/routes.js';
 import { toDish, type ReadyDishRow } from '../recipes/ready.js';
 import { supplementStore, toDose } from '../supplements/routes.js';
 import { putWeighing, syncProfileWeight } from '../weight/store.js';
@@ -150,6 +161,43 @@ const setGoalArgs = z.object({
 });
 type SetGoalArgs = z.infer<typeof setGoalArgs>;
 
+const saveRecipeArgs = z.object({
+  key,
+  name: z.string(),
+  ingredients: z.array(dishArg).min(1),
+  steps: z.array(z.string()).optional(),
+  servings: z.number().int().optional(),
+  cookedG: z.number().optional().describe('Weight when cooked, g'),
+  note: z.string().optional(),
+});
+type SaveRecipeArgs = z.infer<typeof saveRecipeArgs>;
+
+const updateFridgeArgs = z.object({
+  key,
+  add: z
+    .array(
+      z.object({
+        name: z.string(),
+        qty: z.number(),
+        unit: fridgeUnitSchema,
+        pieceG: z.number().optional().describe('Grams in one piece, pcs only'),
+        per100: z
+          .object({
+            kcal: z.number(),
+            proteinG: z.number(),
+            fatG: z.number(),
+            carbsG: z.number(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+  set: z
+    .array(z.object({ id: z.number().int().positive(), qty: z.number() }))
+    .optional(),
+});
+type UpdateFridgeArgs = z.infer<typeof updateFridgeArgs>;
+
 /** Field names of the profile request as `set_goal` calls them. */
 const GOAL_FIELDS: Record<string, string> = {
   'manual.kcal': 'normKcal',
@@ -164,6 +212,16 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
   const { createMeal } = mealStore(deps);
   const drinks = drinkStore(db);
   const supplements = supplementStore(db);
+  const { createRecipe } = recipeStore(deps);
+  const { addFridgeItems, setFridgeQty } = fridgeStore(db);
+  const fridgeItems = (userId: number, ids: number[]) =>
+    (
+      db
+        .prepare(
+          `SELECT * FROM fridge_items WHERE user_id = ? AND deleted_at IS NULL AND id IN (${ids.map(() => '?').join(',')})`,
+        )
+        .all(userId, ...ids) as FridgeRow[]
+    ).map(toFridgeItem);
   const canWrite = (ctx: ToolCtx) => ctx.canWrite;
 
   /**
@@ -234,8 +292,9 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
     locale: ToolCtx['settings']['locale'],
     d: DishArg,
     i: number,
+    field = 'dishes',
   ): MealItemInput => {
-    const at = `dishes[${i}]`;
+    const at = `${field}[${i}]`;
     const refs = (
       ['recipeId', 'readyDishId', 'foodId', 'productCode'] as const
     ).filter((k) => d[k] !== undefined);
@@ -246,7 +305,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
       schema: z.ZodType<MealItemInput> = dishItemInputSchema,
     ) => {
       const r = schema.safeParse(item);
-      if (!r.success) throw zodInvalid(r.error, ['dishes', i]);
+      if (!r.success) throw zodInvalid(r.error, [field, i]);
       return r.data;
     };
     const ref = refs[0];
@@ -551,6 +610,109 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         });
         const { dose } = supplements.addDose(userId, input, a.key);
         return { created: true, ...shown(dose) };
+      },
+    },
+    save_recipe: {
+      description:
+        'Save a new recipe. Each ingredient is a dish of log_meal with grams: {name, grams, kcal, proteinG?, fatG?, carbsG?} or {recipeId | readyDishId | foodId | productCode, grams}. Steps are texts in order. All is saved or nothing. Answers the recipe id and `created`; `deleted: true` — the user deleted it in the app.',
+      args: saveRecipeArgs,
+      annotations: ADD,
+      visible: canWrite,
+      run: (userId, a: SaveRecipeArgs, ctx: ToolCtx) => {
+        const shown = (id: number) => {
+          const r = db
+            .prepare(
+              'SELECT id, name FROM recipes WHERE id = ? AND user_id = ?',
+            )
+            .get(id, userId) as { id: number; name: string } | undefined;
+          return r && { recipe: r };
+        };
+        const again = repeat(userId, a.key, 'recipe', (ref) =>
+          shown(Number(ref)),
+        );
+        if (again) return again;
+        const ingredients = a.ingredients.map((d, i) => {
+          if (d.grams === undefined)
+            throw invalid(`ingredients[${i}].grams`, 'Required');
+          const it = toItem(
+            userId,
+            ctx.settings.locale,
+            d,
+            i,
+            'ingredients',
+          ) as DishItemInput;
+          return {
+            name: it.name,
+            grams: it.grams,
+            unit: it.unit,
+            kcal: it.kcal,
+            proteinG: it.proteinG,
+            fatG: it.fatG,
+            carbsG: it.carbsG,
+            micros: it.micros,
+            // A recipe or ready dish inside a recipe keeps only its numbers.
+            source:
+              ingredientSourceSchema.safeParse(it.source).data ?? 'manual',
+            foodId: it.foodId,
+            barcode: it.barcode,
+          };
+        });
+        const input = recipeInputSchema.safeParse({
+          name: a.name,
+          cookedG: a.cookedG ?? null,
+          servings: a.servings ?? null,
+          note: a.note ?? null,
+          photoId: null,
+          ingredients,
+          steps: (a.steps ?? []).map((text) => ({ text, photoId: null })),
+          per100: null,
+          servingG: null,
+        });
+        if (!input.success) throw zodInvalid(input.error);
+        const id = createRecipe(userId, input.data, a.key);
+        return { created: true, ...shown(id) };
+      },
+    },
+    update_fridge: {
+      description:
+        'Change the fridge: `add` new items (qty in g, ml or pieces; kcal and macros per 100 g when known), `set` the quantity of items by get_kitchen id (0 — ran out). Nothing is deleted. All changes are saved or none. Answers the touched items and `created`; a repeat of the key changes nothing and answers them as they are now.',
+      args: updateFridgeArgs,
+      annotations: CHANGE,
+      visible: canWrite,
+      run: (userId, a: UpdateFridgeArgs) => {
+        const again = repeat(userId, a.key, 'fridge', (ref) => {
+          const items = fridgeItems(userId, ref.split(',').map(Number));
+          return items.length ? { items } : undefined;
+        });
+        if (again) return again;
+        const add = (a.add ?? []).map((item, i) => {
+          const r = fridgeItemInputSchema.safeParse({
+            ...item,
+            source: 'manual',
+          });
+          if (!r.success) throw zodInvalid(r.error, ['add', i]);
+          return r.data;
+        });
+        const set = a.set ?? [];
+        if (!add.length && !set.length)
+          throw invalid('add', 'Give at least one of add, set');
+        const ids = db.transaction(() => {
+          const ids = addFridgeItems(userId, add);
+          set.forEach(({ id, qty }, i) => {
+            if (!(qty >= 0 && qty <= 100000))
+              throw invalid(`set[${i}].qty`, 'Expected 0–100000');
+            if (!setFridgeQty(userId, id, qty))
+              throw notFound(`set[${i}].id`, 'See get_kitchen for the ids.');
+            ids.push(id);
+          });
+          const rev = db
+            .prepare('SELECT sync_rev FROM users WHERE id = ?')
+            .pluck()
+            .get(userId) as number;
+          markMcpWrite(db, userId, a.key, 'fridge', ids.join(','), rev);
+          return ids;
+        })();
+        return { created: true, items: fridgeItems(userId, ids) };
       },
     },
     set_goal: {
