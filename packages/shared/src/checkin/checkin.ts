@@ -78,6 +78,30 @@ export interface WeekCheckin {
 }
 
 /**
+ * Whether the lose / gain target is reached (ADR-0057 §5), judged by the trend up to yesterday
+ * as the pace window is; the check-in, the weight card and the profile form all ask here.
+ * `trendKg` is null below 3 weighings before today. Null without a lose / gain target.
+ */
+export function goalProgress(
+  profile: Profile,
+  weighings: readonly Weighing[],
+  today: string,
+) {
+  const { goal, targetWeightKg: targetKg } = profile;
+  if ((goal !== 'lose' && goal !== 'gain') || targetKg === null) return null;
+  const trendKg =
+    weightTrend(
+      weighings
+        .filter((w) => w.date < today)
+        .toSorted((a, b) => a.date.localeCompare(b.date)),
+    )?.at(-1) ?? null;
+  const reached =
+    trendKg !== null &&
+    (goal === 'lose' ? trendKg <= targetKg : trendKg >= targetKg);
+  return { targetKg, trendKg, reached };
+}
+
+/**
  * The weekly check-in (ADR-0057 §1–§2) from the same functions as the week, weight and report
  * screens. `days`: every day from 21 days before `today` (as `periodDays` builds them, drinks
  * as kcal); `weighings`: the whole history. Null for an under-18 user (E-7).
@@ -120,9 +144,6 @@ export function weekCheckin({
     weight = { status: 'ok', startKg, endKg, changeKg: endKg - startKg, count };
   }
 
-  // The goal and the pace use the trend up to yesterday, as the window does.
-  const lastTrend =
-    weightTrend(sorted.filter((w) => w.date < today))?.at(-1) ?? null;
   const plan = profile && reportPlan(profile, today);
   const targetKg = plan?.targetKg ?? null;
   const window = weightWindow(weighings, today);
@@ -151,12 +172,9 @@ export function weekCheckin({
 
   const expenditure = actualExpenditure(days, weighings, today);
   let conclusion: CheckinConclusion | null = null;
-  const reached =
-    targetKg !== null &&
-    lastTrend !== null &&
-    (plan!.goal === 'lose' ? lastTrend <= targetKg : lastTrend >= targetKg);
-  if (reached && settings.goalKeptAtKg !== targetKg)
-    conclusion = { kind: 'goal_reached', targetKg };
+  const goal = profile && goalProgress(profile, weighings, today);
+  if (goal?.reached && settings.goalKeptAtKg !== goal.targetKg)
+    conclusion = { kind: 'goal_reached', targetKg: goal.targetKg };
   else if (profile && norm) {
     const s = suggestNorm(expenditure, profile, norm.kcal, today);
     if (!s) conclusion = { kind: 'insufficient' };

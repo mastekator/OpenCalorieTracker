@@ -95,7 +95,7 @@ import { useAddSupplement } from '../supplements/useAddSupplement';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { TodayCheckin } from '../checkin/CheckinCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
-import { useMaintenance } from '../weight/NormOffer';
+import { useKeptGoal, useMaintenance } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
 import { MealRow } from './MealRow';
 import { useIdeas } from '../ideas/useIdeas';
@@ -351,6 +351,7 @@ export function TodayScreen() {
   const { t, num } = useT();
   const toast = useToast();
   const maintenance = useMaintenance(today);
+  const keptGoal = useKeptGoal();
   const online = useOnline();
   const { user } = useSession();
   const [deviceAi] = useDeviceAi(user?.id);
@@ -484,6 +485,7 @@ export function TodayScreen() {
               onOpen={() => navigate('/weight')}
               onSetGoal={() => navigate('/profile')}
               maintenance={maintenance}
+              keptGoal={keptGoal}
               onRetry={(w) => void putWeighing(db, w.date, w.weightKg)}
             />
             {profile && weighings && (

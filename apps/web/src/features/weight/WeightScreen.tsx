@@ -33,7 +33,13 @@ import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useToday } from '../diary/useToday';
 import { CHECKIN_PATH } from '../checkin/CheckinScreen';
 import { BurnCard } from './BurnCard';
-import { NormOffer, useBurnDays, useMaintenance } from './NormOffer';
+import {
+  NormOffer,
+  useBurnDays,
+  useKeptGoal,
+  useMaintenance,
+} from './NormOffer';
+import type { KeptGoal } from '../profile/goalReached';
 import { NB, useWeightFormat } from './format';
 import { WeighInSheet } from './WeighInSheet';
 import {
@@ -67,6 +73,7 @@ type Props = {
   onEdit: (date: string) => void;
   onSetGoal: () => void;
   maintenance?: Maintenance;
+  keptGoal?: KeptGoal;
   /** Day totals for «Actual expenditure»; undefined while loading or not shown. */
   days?: readonly DayTotals[];
   /** Today's kcal norm, null without one; undefined while loading. */
@@ -86,6 +93,7 @@ export function WeightView({
   onEdit,
   onSetGoal,
   maintenance,
+  keptGoal,
   days,
   normKcal,
   offer,
@@ -244,6 +252,8 @@ export function WeightView({
           online={online}
           onSetGoal={onSetGoal}
           maintenance={maintenance}
+          keptGoal={keptGoal}
+          weighings={weighings}
         />
       </section>
       <div className="weight-screen__add">{add}</div>
@@ -441,6 +451,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const norm = useNorm(today);
   const days = useBurnDays(today);
   const maintenance = useMaintenance(today);
+  const keptGoal = useKeptGoal();
   // undefined: closed; null: a new weighing; a date: that weighing.
   const [sheet, setSheet] = useState<string | null | undefined>();
 
@@ -459,6 +470,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         offer={<NormOffer today={today} days={days} />}
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         maintenance={maintenance}
+        keptGoal={keptGoal}
       />
       {profile && weighings && (
         <WeighInSheet

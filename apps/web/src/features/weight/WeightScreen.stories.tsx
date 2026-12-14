@@ -76,6 +76,7 @@ const meta = {
     onEdit: fn(),
     onSetGoal: fn(),
     maintenance: { kcal: 2340, maintain: fn(async () => {}) },
+    keptGoal: { keptAtKg: null, keep: fn() },
   },
 } satisfies Meta<typeof WeightView>;
 export default meta;

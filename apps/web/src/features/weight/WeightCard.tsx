@@ -10,8 +10,8 @@ import {
 import {
   addDays,
   ageYears,
-  calculateNorm,
   daysBetween,
+  goalProgress,
   round1,
   type ProfileResponse,
   type Units,
@@ -23,7 +23,7 @@ import { Badge } from '../../ui/Badge/Badge';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import { offerMaintain, useReachedLater } from '../profile/goalReached';
+import type { KeptGoal } from '../profile/goalReached';
 import { NB, useWeightFormat } from './format';
 import './WeightCard.css';
 
@@ -55,6 +55,8 @@ type Props = {
   onSetGoal: () => void;
   /** «Switch» on «Goal reached» (ADR-0057 §5): undefined while loading, null without a plan. */
   maintenance?: Maintenance;
+  /** «Not now» on «Goal reached»; undefined while settings load (no banner then). */
+  keptGoal?: KeptGoal;
   /** Sends a refused weighing again. */
   onRetry: (w: Weighing) => void;
 };
@@ -74,6 +76,7 @@ export function WeightCard({
   onOpen,
   onSetGoal,
   maintenance,
+  keptGoal,
   onRetry,
 }: Props) {
   const { t } = useT();
@@ -204,6 +207,8 @@ export function WeightCard({
         online={online}
         onSetGoal={onSetGoal}
         maintenance={maintenance}
+        keptGoal={keptGoal}
+        weighings={weighings}
       />
       {add}
     </section>
@@ -221,8 +226,12 @@ export function goalTarget(profile: ProfileResponse, today: string) {
 
 type GoalProps = Pick<
   Props,
-  'today' | 'units' | 'online' | 'onSetGoal' | 'maintenance'
-> & { profile: ProfileResponse; latest: CardWeighing };
+  'today' | 'units' | 'online' | 'onSetGoal' | 'maintenance' | 'keptGoal'
+> & {
+  profile: ProfileResponse;
+  latest: CardWeighing;
+  weighings: readonly Weighing[];
+};
 
 /** The goal row under the weight: goal and what is left, «Set goal», or «Goal reached» (OCT-189 §1). */
 export function WeightGoal({
@@ -233,12 +242,13 @@ export function WeightGoal({
   online,
   onSetGoal,
   maintenance,
+  keptGoal,
+  weighings,
 }: GoalProps) {
   const { t, num } = useT();
   const f = useWeightFormat(units);
-  const [laterRev, later] = useReachedLater();
   const [saving, setSaving] = useState(false);
-  const p = { ...profile.profile, weightKg: latest.weightKg };
+  const p = profile.profile;
   const target = goalTarget(profile, today);
 
   // Under 18: no goal row at all (AC-9.18).
@@ -277,13 +287,26 @@ export function WeightGoal({
         </p>
       );
     const goalText = `${f.n01(f.shown(target))}${NB}${f.unit}`;
+    // The same trend the check-in judges by (ADR-0057 §5); the last weighing until there is one.
+    const g = goalProgress(p, weighings, today)!;
+    const from = g.trendKg ?? latest.weightKg;
     const left = round1(
       p.goal === 'lose'
-        ? f.shown(latest.weightKg) - f.shown(target)
-        : f.shown(target) - f.shown(latest.weightKg),
+        ? f.shown(from) - f.shown(target)
+        : f.shown(target) - f.shown(from),
     );
-    const calc = profile.manual ? null : calculateNorm(p, today);
-    return offerMaintain(calc, p, profile.rev, laterRev) ? (
+    // Not reached by the trend: something is left, even if it rounds to 0.
+    const toGo = g.trendKg === null ? left : Math.max(left, 0.1);
+    const status = g.reached
+      ? t('weight_card.goal_reached')
+      : toGo > 0
+        ? t('weight_card.to_go', { weight: `${f.n1(toGo)}${NB}${f.unit}` })
+        : null;
+    // A hand-set target does not follow the weight (AC-9.26): no «Switch» then.
+    return g.reached &&
+      !profile.manual &&
+      keptGoal &&
+      keptGoal.keptAtKg !== g.targetKg ? (
       <Banner
         tone="weight"
         title={t('weight_card.reached_title', { weight: goalText })}
@@ -300,7 +323,7 @@ export function WeightGoal({
             >
               {t('reached.go')}
             </button>
-            <button type="button" onClick={() => later(profile.rev)}>
+            <button type="button" onClick={() => keptGoal.keep(g.targetKg)}>
               {t('reached.later')}
             </button>
           </>
@@ -314,11 +337,7 @@ export function WeightGoal({
       <p className="weight-card__goal">
         <Target aria-hidden="true" />
         {t('weight_card.goal', { weight: goalText })}{' '}
-        <span className="weight-card__muted">
-          {left > 0
-            ? t('weight_card.to_go', { weight: `${f.n1(left)}${NB}${f.unit}` })
-            : t('weight_card.goal_reached')}
-        </span>
+        {status && <span className="weight-card__muted">{status}</span>}
       </p>
     );
   }
