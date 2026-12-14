@@ -711,12 +711,13 @@ test.describe('every screen fits the window', () => {
       const { id } = (await meal.json()) as { id: string };
       await page.goto('/');
       await expect(page.locator('.remaining__macros .progress')).toHaveCount(3);
-      // The award toast at 150 % is its own bug, not this card's.
-      await page.addStyleTag({
-        content: 'html { font-size: 150% } .award-toast { display: none }',
-      });
+      await page.addStyleTag({ content: 'html { font-size: 150% }' });
       await page.evaluate(() => document.fonts.ready);
       await expectFitsWidth(page, { screen: '/ at 150 %', locale });
+      // OCT-1035: the award toast (shown while it lasts) keeps Close in the window.
+      const close = page.locator('.award-toast__close');
+      if (await close.isVisible())
+        await expect(close).toBeInViewport({ ratio: 1 });
       // The text of each line, not its box: overflowing text leaves the box as is.
       const outside = await page.$$eval(
         '.remaining__macros .macro, .remaining__big',
@@ -806,11 +807,7 @@ test.describe('every screen fits the window', () => {
             ).toBeVisible();
             if (reached && path === '/')
               await expect(page.locator('.weight-card .banner')).toBeVisible();
-            // The award toast at large text is its own bug, not these cards'.
-            await page.addStyleTag({
-              content:
-                'html { font-size: 130% } .award-toast { display: none }',
-            });
+            await page.addStyleTag({ content: 'html { font-size: 130% }' });
             await page.evaluate(() => document.fonts.ready);
             await expectFitsWidth(page, { screen: where, locale });
             const broken = await page.$$eval(
@@ -843,6 +840,24 @@ test.describe('every screen fits the window', () => {
                 }),
             );
             expect(broken, `${where}: header text cut or broken`).toEqual([]);
+            if (path !== '/weight') continue;
+            // OCT-1036: every weighing date stays on one line inside its row.
+            await expect(
+              page.locator('.weight-screen__day').first(),
+            ).toBeVisible();
+            const dates = await page.$$eval('.weight-screen__day', (days) =>
+              days.flatMap((el) => {
+                const row = el.closest('button')!.getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                // An inline span has one client rect per line box.
+                return el.getClientRects().length !== 1 ||
+                  box.left < row.left - 0.5 ||
+                  box.right > row.right + 0.5
+                  ? [`«${el.textContent}»`]
+                  : [];
+              }),
+            );
+            expect(dates, `${where}: weighing date wrapped or cut`).toEqual([]);
           }
         }
       } finally {

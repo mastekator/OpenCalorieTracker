@@ -13,6 +13,7 @@
     calc(var(--content-max-width) - 2 * var(--screen-gutter))
   );
   transform: translateX(-50%);
+  container: award-toast / inline-size;
 }
 
 .award-toast:empty {
@@ -82,6 +83,7 @@
   gap: var(--space-1);
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
+  overflow-wrap: anywhere;
 }
 
 .award-toast__text b {
@@ -124,4 +126,24 @@
 .award-toast__close .lucide {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
+}
+
+/* Narrow strip or large text (320 px, or 390 px from ~120 %): no room for text, «View» and Close in one row.
+   «View» drops under the text, Close stays in the first row. rem here is the root font size. */
+@container award-toast (max-width: 21rem) {
+  .award-toast__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .award-toast__action {
+    grid-area: 2 / 2;
+    justify-self: start;
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+
+  .award-toast__close {
+    grid-area: 1 / 3;
+  }
 }
