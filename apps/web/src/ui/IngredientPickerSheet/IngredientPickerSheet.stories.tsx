@@ -62,20 +62,46 @@ export const Desktop: Story = {
   play: type('car'),
   globals: { viewport: { value: 'desktop' } },
 };
-/** AI recognition set up: «Photograph the ingredients» above «Enter manually» (OCT-435 1.1). */
-export const WithPhoto: Story = {
-  args: { photo: { online: true, onPick: fn() } },
+const ai = { kind: 'ai' as const, online: true, onPick: fn() };
+const barcode = { kind: 'barcode' as const, online: true, onPick: fn() };
+/** AI recognition set up: «Take a photo» right under the search (OCT-1055). */
+export const WithPhoto: Story = { args: { photo: ai } };
+export const WithPhotoDark: Story = { args: { photo: ai }, globals: dark };
+/** No AI, barcode lookup on: «Photograph a barcode», no promise of labels. */
+export const WithPhotoBarcode: Story = { args: { photo: barcode } };
+export const WithPhotoBarcodeDark: Story = {
+  args: { photo: barcode },
+  globals: dark,
 };
-export const WithPhotoDark: Story = {
-  args: { photo: { online: true, onPick: fn() } },
+/** Something typed: the results first, both rows below them. */
+export const WithPhotoFound: Story = { args: { photo: ai }, play: type('car') };
+export const WithPhotoFoundDark: Story = {
+  args: { photo: ai },
+  play: type('car'),
   globals: dark,
 };
 /** Offline: the row stays, greyed out, «Needs internet» (OCT-435 1.3). */
 export const PhotoOffline: Story = {
-  args: { photo: { online: false, onPick: fn() } },
+  args: { photo: { ...barcode, online: false } },
 };
 export const PhotoOfflineDark: Story = {
-  args: { photo: { online: false, onPick: fn() } },
+  args: { photo: { ...barcode, online: false } },
+  globals: dark,
+};
+const LONG = [
+  {
+    ...FRIDGE[0]!,
+    id: 101,
+    name: 'Chicken breast fillet, skinless and boneless, chilled, from the farm shop nearby',
+  },
+  { ...FRIDGE[1]!, id: 102, name: 'Hühnerbrustfiletstreifenvorratspackungen' },
+];
+/** An 80-character name and a 40-character word wrap; 320 px scrolls only down. */
+export const LongNames: Story = {
+  args: { photo: ai, fridge: LONG, onPickFridge: fn() },
+};
+export const LongNamesDark: Story = {
+  args: { photo: ai, fridge: LONG, onPickFridge: fn() },
   globals: dark,
 };
 /** In the recipe editor with something at home: «From the fridge» first (OCT-830, OCT-791 A). */
@@ -120,7 +146,7 @@ const JUICE: Product = {
   servingG: null,
   servingText: null,
 };
-/** The fridge and the recipe editor: «Product database», Open Food Facts and «Scan a barcode» (OCT-837). */
+/** The fridge and the recipe editor: «Product database», Open Food Facts and barcode digits (OCT-837). */
 const base = {
   foods: async () => ({ foods: [CARROT], more: false }),
   off: async () => ({ products: [JUICE], off: 'found' as const }),
@@ -133,10 +159,14 @@ const base = {
   onProduct: fn(),
 };
 const scan = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const body = within(canvasElement.ownerDocument.body);
+  fireEvent.change(await body.findByRole('searchbox'), {
+    target: { value: JUICE.code },
+  });
   fireEvent.click(
-    await within(canvasElement.ownerDocument.body).findByText(
-      /Scan a barcode|Сканировать штрихкод/,
-    ),
+    await body.findByRole('button', {
+      name: /Look up barcode|Найти по штрихкоду/,
+    }),
   );
 };
 export const Base: Story = { args: base };
@@ -158,7 +188,7 @@ export const BaseFoundDesktopDark: Story = {
   play: type('car'),
   globals: { ...dark, viewport: { value: 'desktop' } },
 };
-/** «Scan a barcode»: the code field with «Find». */
+/** Digits typed in the search: the code field, looked up at once. */
 export const Barcode: Story = { args: base, play: scan };
 export const BarcodeDark: Story = { args: base, play: scan, globals: dark };
 export const BarcodeDesktop: Story = {

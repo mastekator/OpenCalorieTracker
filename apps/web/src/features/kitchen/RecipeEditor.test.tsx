@@ -379,7 +379,7 @@ describe('RecipeEditor', () => {
     expect(food).toHaveBeenCalledWith('usda:1');
   });
 
-  it('«+ Ingredient» → «Product database» and «Scan a barcode»: the amount sheet, then a linked row (OCT-837)', async () => {
+  it('«+ Ingredient» → «Product database» and barcode digits: the amount sheet, then a linked row (OCT-837)', async () => {
     const { onSave } = await view({
       recipe: SALAD,
       foods: async () => ({
@@ -423,10 +423,13 @@ describe('RecipeEditor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(grams('Apple, raw')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
-    fireEvent.click(await screen.findByText('Scan a barcode'));
-    const code = await screen.findByLabelText('Barcode');
-    fireEvent.change(code, { target: { value: '4006381333931' } });
-    fireEvent.keyDown(code, { key: 'Enter' });
+    // Digits typed in the search look the code up (OCT-1055: no «Scan a barcode» row).
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: '4006381333931' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Look up barcode/ }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(grams('Oat bar')).toBeTruthy());
     save();

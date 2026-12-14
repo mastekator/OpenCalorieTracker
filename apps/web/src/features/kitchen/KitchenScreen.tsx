@@ -84,7 +84,10 @@ import {
 } from './FridgeItemSheet';
 import { CookHistory } from './CookHistory';
 import { FridgeList, IDEAS_WHY_ID } from './FridgeList';
-import { IngredientPhotoSheet } from './IngredientPhotoSheet';
+import {
+  IngredientPhotoSheet,
+  useIngredientPhoto,
+} from './IngredientPhotoSheet';
 import { logPortion } from './portion';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
@@ -123,6 +126,7 @@ export function KitchenScreen() {
     'kitchen',
   );
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
+  const photo = useIngredientPhoto();
   return (
     <KitchenView
       recipes={recipes}
@@ -135,6 +139,7 @@ export function KitchenScreen() {
         foods: searchFoods,
         off: settings?.offEnabled ? searchOff : undefined,
         lookup: (code) => lookupProduct(db, code),
+        photo,
         onSave: (...a) => saveFridgeItem(db, ...a),
         onAddMany: (creates, adds) => addFridgeItems(db, creates, adds),
         onDelete: (id) =>
@@ -179,10 +184,12 @@ export type FridgeData = {
   units: Units;
   /** History dishes for the item picker (findHistoryDishes). */
   search: (query: string) => Promise<HistoryDish[]>;
-  /** «Product database», Open Food Facts (only when on) and «Scan a barcode» in the picker. */
+  /** «Product database», Open Food Facts (only when on) and barcode digits in the picker. */
   foods?: SearchFoods;
   off?: SearchOff;
   lookup?: (code: string) => Promise<BarcodeResult>;
+  /** «Take a photo» in the item picker (useIngredientPhoto); none: no row. */
+  photo?: 'ai' | 'barcode';
   /** Resolves when saved; a rejection keeps the item sheet open with an error. */
   onSave: SaveFridgeItem;
   /** «Add N items» from a photo (addFridgeItems). */
@@ -505,7 +512,13 @@ export function KitchenView({
       {picker && fridge && (
         <IngredientPickerSheet
           search={fridge.search}
-          photo={ai ? { online: fridge.online, onPick: pickPhoto } : undefined}
+          photo={
+            fridge.photo && {
+              kind: fridge.photo,
+              online: fridge.online,
+              onPick: pickPhoto,
+            }
+          }
           onPick={(d) => {
             setPicker(false);
             setEdit({ draft: fromHistory(d) });
@@ -547,6 +560,12 @@ export function KitchenView({
           key={photo.n}
           file={photo.file}
           units={fridge.units}
+          kind={fridge.photo === 'barcode' ? 'barcode' : 'ai'}
+          lookup={fridge.lookup}
+          onProduct={(p) => {
+            setPhoto(null);
+            setEdit({ draft: fromProduct(p, true) });
+          }}
           fridge={{
             items: fridge.items ?? [],
             onAdd: (rows) => {
