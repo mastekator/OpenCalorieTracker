@@ -28,6 +28,7 @@ export interface MealRow {
   recognized: number;
   ai_source: AnsweredSource | null;
   logged_at: number | null;
+  by_assistant: number;
 }
 
 /** Meals matching `where` (over `meals m`) in `order`: one query for meals, one for their dishes. */
@@ -97,6 +98,7 @@ export function selectMeals(
       recognized: !!m.recognized,
       aiSource: m.ai_source,
       loggedAt: new Date(m.logged_at ?? m.created_at).toISOString(),
+      byAssistant: !!m.by_assistant,
     };
   });
 }

@@ -203,9 +203,14 @@ export function mealStore({
 
   /**
    * Saves a new meal; a repeat of `clientId` returns the saved one with `created: false`
-   * before any other check (E-4.1).
+   * before any other check (E-4.1). `mcpKey`: logged by the assistant (ADR-0062 §4), the
+   * meal is marked and the key kept for repeats in the same transaction.
    */
-  const createMeal = async (userId: number, input: MealInput) => {
+  const createMeal = async (
+    userId: number,
+    input: MealInput,
+    mcpKey?: string,
+  ) => {
     const result = db.transaction(() => {
       // A repeat (double tap, offline queue) returns the saved meal before any other check,
       // so a retry with a photo is not refused as photo_in_use (E-4.1).
@@ -230,8 +235,8 @@ export function mealStore({
       const id = db
         .prepare(
           `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type,
-           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at, by_assistant)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         )
         .pluck()
         .get(
@@ -254,7 +259,12 @@ export function mealStore({
           ),
           now,
           now,
+          mcpKey === undefined ? 0 : 1,
         ) as number;
+      if (mcpKey !== undefined)
+        db.prepare(
+          `INSERT INTO mcp_writes (user_id, key, kind, ref, rev, created_at) VALUES (?, ?, 'meal', ?, ?, ?)`,
+        ).run(userId, mcpKey, input.clientId, rev, now);
       insertItems(
         userId,
         id,
