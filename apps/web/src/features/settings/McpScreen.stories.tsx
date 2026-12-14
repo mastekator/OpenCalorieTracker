@@ -39,6 +39,7 @@ const serve =
           tokens: { count: 1, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked: false },
           mcp: { enabled: on, blocked },
+          mcpOauth: 'enabled',
         });
       if (url.endsWith('/api/tokens'))
         return Response.json({

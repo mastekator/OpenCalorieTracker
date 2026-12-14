@@ -55,6 +55,8 @@ export const integrationsSchema = z.object({
     /** The admin forbade tokens, so /mcp answers 403 too. */
     blocked: z.boolean(),
   }),
+  /** OAuth sign-in for /mcp needs PUBLIC_URL on https (ADR-0063 §3). */
+  mcpOauth: z.enum(['enabled', 'needs_https']),
 });
 export type Integrations = z.infer<typeof integrationsSchema>;
 
@@ -161,3 +163,30 @@ export const webhookDeliverySchema = z.object({
   durationMs: z.number().int().nullable(),
 });
 export type WebhookDelivery = z.infer<typeof webhookDeliverySchema>;
+
+/** A client connected to /mcp by OAuth (ADR-0063 §2): GET /api/oauth/grants. */
+export const oauthGrantSchema = z.object({
+  id: z.number().int(),
+  /** As the client named itself at registration. */
+  clientName: z.string(),
+  /** Fixed at consent. */
+  scope: apiTokenScopeSchema,
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+});
+export type OauthGrant = z.infer<typeof oauthGrantSchema>;
+
+/** POST /api/oauth/consent: the /oauth/authorize query as the consent page got it, plus the answer. */
+export const oauthConsentRequestSchema = z.object({
+  client_id: z.string().max(100),
+  redirect_uri: z.string().max(2000),
+  response_type: z.string().max(20),
+  code_challenge: z.string().max(200),
+  code_challenge_method: z.string().max(20),
+  state: z.string().max(2000).optional(),
+  resource: z.string().max(2000).optional(),
+  approve: z.boolean(),
+});
+export type OauthConsentRequest = z.infer<typeof oauthConsentRequestSchema>;
+/** Where the consent page sends the browser next: the client's redirect_uri with code or error. */
+export type OauthConsentResponse = { redirect: string };

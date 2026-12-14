@@ -9,6 +9,7 @@ import {
 } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { integrationsPolicy } from '../integrations/routes.js';
+import { oauthEnabled, resourceMetadataUrl } from '../oauth/routes.js';
 
 const MINUTE = 60_000;
 /** Requests per token per minute (ADR-0027 §1). */
@@ -36,7 +37,7 @@ export function tokenAuth({ db, config }: Pick<AppDeps, 'db' | 'config'>) {
       token &&
       (db
         .prepare(
-          `SELECT t.id AS token_id, t.scope, t.last_used_at, ${USER_COLUMNS}
+          `SELECT t.id AS token_id, t.scope, t.last_used_at, t.grant_id, ${USER_COLUMNS}
            FROM api_tokens t JOIN users u ON u.id = t.user_id
            WHERE t.token_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?)`,
         )
@@ -45,11 +46,23 @@ export function tokenAuth({ db, config }: Pick<AppDeps, 'db' | 'config'>) {
             token_id: number;
             scope: ApiTokenScope;
             last_used_at: number | null;
+            grant_id: number | null;
           })
         | undefined);
     // One answer for missing, expired and revoked: no hints (ADR-0027 §1).
-    if (!row) throw new ApiError(401, 'invalid_token');
-    const { token_id, scope, last_used_at, ...user } = row;
+    if (!row) {
+      // Tells an OAuth client where to sign in (MCP authorization, RFC 9728).
+      if (c.req.path === '/mcp' && oauthEnabled(config))
+        c.header(
+          'WWW-Authenticate',
+          `Bearer resource_metadata="${resourceMetadataUrl(config.publicUrl!)}"`,
+        );
+      throw new ApiError(401, 'invalid_token');
+    }
+    const { token_id, scope, last_used_at, grant_id, ...user } = row;
+    // An OAuth token is issued for the MCP resource only (ADR-0063 §2).
+    if (grant_id !== null && c.req.path.startsWith('/api/'))
+      throw new ApiError(401, 'invalid_token');
 
     let w = windows.get(token_id);
     if (!w || now - w.start >= MINUTE) {
@@ -61,11 +74,17 @@ export function tokenAuth({ db, config }: Pick<AppDeps, 'db' | 'config'>) {
       c.header('Retry-After', String(wait));
       throw new ApiError(429, 'rate_limited');
     }
-    if (last_used_at === null || now - last_used_at >= MINUTE)
+    if (last_used_at === null || now - last_used_at >= MINUTE) {
       db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(
         now,
         token_id,
       );
+      if (grant_id !== null)
+        db.prepare('UPDATE oauth_grants SET last_used_at = ? WHERE id = ?').run(
+          now,
+          grant_id,
+        );
+    }
     c.set('user', user);
     c.set('tokenScope', scope);
     await next();

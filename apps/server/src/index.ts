@@ -18,6 +18,7 @@ import { backfillFoodMicros } from './foods/backfill.js';
 import { foodIndex } from './foods/search.js';
 import { failPendingReports } from './reports/routes.js';
 import { sweepImports } from './imports/sweep.js';
+import { sweepOauth } from './oauth/routes.js';
 import { SWEEP_INTERVAL_MS, sweepPhotos } from './photos/sweep.js';
 import { loadSecrets } from './secrets.js';
 import { startWebhookDelivery } from './webhooks/outbox.js';
@@ -60,6 +61,11 @@ const sweep = () =>
     sweepImports(db, config.dataDir, Date.now()).catch((err) =>
       console.error(`[imports] sweep failed: ${(err as Error).message}`),
     ),
+    Promise.resolve()
+      .then(() => sweepOauth(db, Date.now()))
+      .catch((err) =>
+        console.error(`[oauth] sweep failed: ${(err as Error).message}`),
+      ),
   ]);
 if (config.dataDirWritable) {
   void sweep();

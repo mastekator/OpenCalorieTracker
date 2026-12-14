@@ -35,6 +35,7 @@ import { integrationRoutes } from './integrations/routes.js';
 import { cookRoutes } from './fridge/cooks.js';
 import { fridgeRoutes } from './fridge/routes.js';
 import { mcpRoutes } from './mcp/server.js';
+import { oauthApiRoutes, oauthRoutes } from './oauth/routes.js';
 import { normAgentRoutes } from './norm-agent/routes.js';
 import { photoRoutes } from './photos/routes.js';
 import { profileRoutes } from './profile/routes.js';
@@ -145,6 +146,7 @@ export function createApp(appDeps: AppDeps) {
   app.use('/api/*', session(deps));
   // After session: a token request is the token's user, never the cookie's. Internal /api/* ignore tokens.
   app.use('/mcp', jsonLimit);
+  app.use('/oauth/*', jsonLimit);
   const byToken = tokenAuth(deps);
   app.use('/api/v1/*', byToken);
   app.use('/mcp', byToken);
@@ -158,6 +160,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', accountRoutes(deps));
   app.route('/api', integrationRoutes(deps));
   app.route('/api', tokenRoutes(deps));
+  app.route('/api', oauthApiRoutes(deps));
   app.route('/api', webhookRoutes(deps));
   app.route('/api', barcodeRoutes(deps));
   app.route('/api', foodRoutes(deps));
@@ -201,6 +204,8 @@ export function createApp(appDeps: AppDeps) {
     throw new ApiError(404, 'not_found');
   });
 
+  // Before static files: /oauth/authorize checks the request, then falls through to index.html.
+  app.route('/', oauthRoutes(deps));
   app.use('*', serveStatic({ root: config.webDist }));
   // SPA fallback: unknown non-API paths get index.html.
   app.get('*', serveStatic({ root: config.webDist, path: 'index.html' }));
