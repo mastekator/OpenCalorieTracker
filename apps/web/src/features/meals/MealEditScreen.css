@@ -144,6 +144,14 @@
   color: var(--color-text-secondary);
 }
 
+.meal-edit__by {
+  margin: 0;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .meal-edit__estimate svg {
   flex: none;
   width: var(--icon-size-sm);

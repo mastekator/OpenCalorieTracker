@@ -255,6 +255,59 @@ describe('McpScreen (OCT-187 §6)', () => {
     expect(await screen.findByText('Address')).toBeTruthy();
   });
 
+  it('writes: on asks first, off is at once (AC-5.1, AC-5.7)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    await seed(true);
+    await wrap();
+    const write = await screen.findByRole<HTMLButtonElement>('switch', {
+      name: 'Allow writes',
+    });
+    expect(await switchOf()).toBeTruthy();
+    expect(screen.getByText('On · read only')).toBeTruthy();
+    const settings = async () => {
+      const db = await openUserDb(user.id);
+      const s = (await db.get('kv', 'settings')) as AccountSettings;
+      db.close();
+      return s;
+    };
+
+    fireEvent.click(write);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain('Let the assistant write?');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect((await settings()).mcpWrite).toBeFalsy();
+
+    fireEvent.click(write);
+    await screen.findByRole('alertdialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    await waitFor(async () => expect((await settings()).mcpWrite).toBe(true));
+    expect(await screen.findByText('On · read and write')).toBeTruthy();
+
+    fireEvent.click(write);
+    await waitFor(async () => expect((await settings()).mcpWrite).toBe(false));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('with writes on, the new token can write and the old-token hint shows (AC-5.4)', async () => {
+    const calls = serve();
+    await seed(true, { mcpWrite: true });
+    await wrap();
+    await screen.findByText('Address');
+    expect(
+      screen.getByText(
+        'A token created earlier can only read. Create a new one.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText('Create a token for MCP'));
+    await screen.findByText('Read and write · just created');
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      scope: 'write',
+    });
+    expect(screen.queryByText(/A token created earlier/)).toBeNull();
+  });
+
   it('the admin’s token ban locks the switch and hides the address', async () => {
     serve(true);
     await seed(true);
@@ -324,12 +377,19 @@ describe('McpScreen (OCT-187 §6)', () => {
 });
 
 describe('IntegrationsScreen MCP card', () => {
-  it('shows on · read-only', async () => {
+  it('shows on · read only', async () => {
     serve();
     await seed(true);
     await wrap(<IntegrationsScreen />);
     expect(await screen.findByText('MCP for AI assistants')).toBeTruthy();
-    expect(await screen.findByText(/· read-only/)).toBeTruthy();
+    expect(await screen.findByText(/· read only/)).toBeTruthy();
+  });
+
+  it('shows on · read and write (AC-5.5)', async () => {
+    serve();
+    await seed(true, { mcpWrite: true });
+    await wrap(<IntegrationsScreen />);
+    expect(await screen.findByText(/· read and write/)).toBeTruthy();
   });
 });
 

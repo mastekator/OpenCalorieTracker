@@ -72,6 +72,7 @@ export function IntegrationsScreen() {
   const tokensCard = useTokensCard();
   const webhooksCard = useWebhooksCard();
   const mcp = useMcpState();
+  const mcpWrite = !!useSettings()?.mcpWrite;
   const hooks = useIntegrations()?.webhooks;
   const [off, setOff] = useState<Off | null>(null);
   const [busy, setBusy] = useState(false);
@@ -247,7 +248,7 @@ export function IntegrationsScreen() {
           mcp,
           t('integr.mcp.desc'),
           t('integr.mcp.desc'),
-          t('integr.mcp.read_only'),
+          t(mcpWrite ? 'integr.mcp.read_write' : 'integr.mcp.read_only'),
         )}
       </List>
       <div className="integr__in-app">

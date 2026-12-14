@@ -687,14 +687,22 @@ export const en = {
     mcp: {
       title: 'MCP for AI assistants',
       desc: 'Claude Desktop, Cursor and others work with your data',
-      read_only: 'read-only',
+      read_only: 'read only',
+      read_write: 'read and write',
       off_title: 'Turn off MCP?',
       off_body: 'AI assistants lose access to your data. Your tokens are kept.',
       switch: 'Access over MCP',
-      on: 'On · read-only',
+      on: 'On · read only',
+      on_write: 'On · read and write',
+      write: 'Allow writes',
+      write_sub:
+        'The assistant will be able to add and edit entries, recipes, foods, your target and goal. It can delete only what it added itself.',
+      write_title: 'Let the assistant write?',
+      write_ok: 'Allow',
+      old_token: 'A token created earlier can only read. Create a new one.',
       blocked:
         'The admin has turned off API tokens, so MCP doesn’t work either. Your choice is kept.',
-      warn: 'Your diary, weight, supplements, recipes and other data will go to your assistant’s AI provider under its terms. OCT doesn’t control that.',
+      warn: 'Your diary, weight, supplements, recipes and other data will go to your assistant’s AI provider under its rules. OCT doesn’t control this.',
       diet: 'Food restrictions and active kcal',
       diet_sub:
         'The assistant will see what you don’t eat and take your activity into account',
@@ -717,6 +725,8 @@ export const en = {
       create: 'Create a token for MCP',
       create_sub: 'Read-only, never expires',
       created_sub: 'Read-only · just created',
+      create_sub_write: 'Read and write, never expires',
+      created_sub_write: 'Read and write · just created',
       setup: 'Assistant setup',
       snippet: 'Config snippet',
       placeholder: 'YOUR_TOKEN',
@@ -724,7 +734,6 @@ export const en = {
       hint_claude:
         'Claude Desktop → Settings → Developer → Edit Config, paste and restart.',
       hint_cursor: 'Cursor → Settings → MCP → Add new server, paste it all.',
-      read: 'Read-only for now: the assistant can’t log food or change anything.',
     },
     admin: {
       tokens: 'Personal API tokens',
@@ -2981,6 +2990,7 @@ export const en = {
       hint: 'It’s {time} — we’ll count this late snack toward yesterday, {date}.',
     },
     title_existing: '{meal}, {date}',
+    by_assistant: 'Logged by assistant',
     when: 'Date and time',
     delete_entry: 'Delete entry',
     moved: 'Moved to {date}',
