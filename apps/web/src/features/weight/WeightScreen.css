@@ -105,8 +105,22 @@
 }
 
 .weight-screen__row {
+  flex-wrap: wrap;
   min-height: var(--weight-row-height);
   font-variant-numeric: tabular-nums;
+}
+/* Never narrower than the date: when space runs out, the values move under it. */
+.weight-screen__row > .list-row__label {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.weight-screen__day {
+  white-space: nowrap;
+}
+.weight-screen__values {
+  display: flex;
+  gap: var(--space-3);
+  margin-inline-start: auto;
 }
 .weight-screen__row[data-selected] {
   background: var(--color-hover);

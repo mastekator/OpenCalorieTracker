@@ -402,7 +402,7 @@ const WeightRow = memo(function WeightRow({
         }}
       >
         <span className="list-row__label">
-          {day}
+          <span className="weight-screen__day">{day}</span>
           {status !== 'synced' && (
             <span className="list-row__description">
               {status === 'pending' ? (
@@ -419,8 +419,10 @@ const WeightRow = memo(function WeightRow({
             </span>
           )}
         </span>
-        <span className="weight-screen__diff">{diff}</span>
-        <b className="weight-screen__weight">{weight}</b>
+        <span className="weight-screen__values">
+          <span className="weight-screen__diff">{diff}</span>
+          <b className="weight-screen__weight">{weight}</b>
+        </span>
       </button>
     </li>
   );
