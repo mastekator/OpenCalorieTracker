@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { Check, Copy, Lock, Plus } from 'lucide-react';
-import { useDb, useIntegrations, useSettings } from '../../data/DataContext';
+import { streaksOn, type AccountSettings } from '@oct/shared';
+import {
+  useDb,
+  useIntegrations,
+  useProfile,
+  useSettings,
+} from '../../data/DataContext';
 import { createToken } from '../../api/tokens';
 import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { codeOf } from '../admin/useAdminList';
+import { useToday } from '../diary/useToday';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { CommandLine } from '../../ui/CommandLine/CommandLine';
@@ -34,6 +41,32 @@ export function mcpConfig(client: McpClient, url: string, token: string) {
           args: ['mcp-remote', url, '--header', `Authorization: ${auth}`],
         };
   return JSON.stringify({ mcpServers: { oct: server } }, null, 2);
+}
+
+/**
+ * What the assistant sees, in the order of the tool list: the same switches as the
+ * server's tool visibility and `get_day`/`get_profile` blocks (apps/server/src/mcp/read.ts).
+ */
+export function mcpModules(
+  settings: Partial<AccountSettings>,
+  birthDate: string | null,
+  today: string,
+) {
+  return (
+    [
+      'diary',
+      'recipes',
+      'kitchen',
+      settings.waterEnabled === true && 'water',
+      'weight',
+      settings.supplementsEnabled === true && 'supplements',
+      settings.microsEnabled === true && 'micros',
+      streaksOn(settings, { birthDate }, today) && 'streaks',
+      'reports',
+      'foods',
+      settings.mcpDiet === true && 'diet',
+    ] as const
+  ).filter((m) => m !== false);
 }
 
 /** Keys in accent, the placeholder in warning (OCT-187 6.2). */
@@ -69,6 +102,9 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
   const toast = useToast();
   const online = useOnline();
   const state = useMcpState();
+  const settings = useSettings();
+  const birthDate = useProfile()?.profile?.birthDate ?? null;
+  const modules = mcpModules(settings ?? {}, birthDate, useToday());
   const [client, setClient] = useState<McpClient>('claude');
   // The token lives only here, never in kv or a cache: it is gone once the screen is left.
   const [token, setToken] = useState<{ name: string; secret: string } | null>(
@@ -127,10 +163,30 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
         >
           {t('integr.mcp.switch')}
         </ListRow>
+        <ListRow
+          description={t('integr.mcp.diet_sub')}
+          value={
+            <Switch
+              checked={!!settings?.mcpDiet}
+              onChange={(mcpDiet) => void patchSettings(db, { mcpDiet })}
+              label={t('integr.mcp.diet')}
+              disabled={state === 'blocked'}
+            />
+          }
+        >
+          {t('integr.mcp.diet')}
+        </ListRow>
       </List>
       <Banner tone="warning">{t('integr.mcp.warn')}</Banner>
       {state === 'on' && (
         <>
+          <List title={t('integr.mcp.sees')}>
+            {modules.map((m) => (
+              <ListRow key={m} chevron={false}>
+                {t(`integr.mcp.mod.${m}`)}
+              </ListRow>
+            ))}
+          </List>
           <section className="mcp__group">
             <h2 className="list__title">{t('integr.mcp.address')}</h2>
             <CommandLine command={url} />
