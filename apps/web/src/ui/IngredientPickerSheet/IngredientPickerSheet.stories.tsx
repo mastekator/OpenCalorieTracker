@@ -160,8 +160,9 @@ const base = {
 };
 const scan = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   const body = within(canvasElement.ownerDocument.body);
+  // A valid EAN-13: only those read as a barcode in the search.
   fireEvent.change(await body.findByRole('searchbox'), {
-    target: { value: JUICE.code },
+    target: { value: '4006381333931' },
   });
   fireEvent.click(
     await body.findByRole('button', {
