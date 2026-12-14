@@ -93,6 +93,11 @@ export type RecognizedIngredient = z.infer<typeof recognizedIngredientSchema>;
 /** POST /api/photos/:id/recognize?mode=ingredients (ADR-0040 §4). */
 export const ingredientsRecognitionSchema = z.object({
   items: z.array(recognizedIngredientSchema).max(50),
+  /** `&ai=off` only: barcodes read on the photo but not found, and why (OCT-1056). */
+  missed: z
+    .array(z.object({ code: z.string(), status: z.enum(['missing', 'down']) }))
+    .max(50)
+    .optional(),
 });
 export type IngredientsRecognition = z.infer<
   typeof ingredientsRecognitionSchema

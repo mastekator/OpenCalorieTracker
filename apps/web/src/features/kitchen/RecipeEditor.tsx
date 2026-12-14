@@ -352,6 +352,8 @@ export function RecipeEditor({
         fridgeItemId?: number;
         food?: FoodHit;
         product?: Product;
+        /** The product is the AI's estimate from a photo, not a found one: saved as an AI row. */
+        ai?: boolean;
       }
     | { kind: 'photo'; file: File; n: number }
     | { kind: 'edit'; key: number }
@@ -1200,6 +1202,31 @@ export function RecipeEditor({
           onProduct={(product) =>
             setSheet({ kind: 'manual', name: '', product })
           }
+          // One product: the form, a found package's weight only a hint; the AI's estimate per 100 g.
+          onSingle={(item) =>
+            setSheet(
+              item.product
+                ? { kind: 'manual', name: '', product: item.product }
+                : {
+                    kind: 'manual',
+                    name: '',
+                    ai: true,
+                    product: {
+                      code: '',
+                      name: item.name,
+                      brand: null,
+                      kcal100: item.per100.kcal,
+                      protein100: item.per100.proteinG,
+                      fat100: item.per100.fatG,
+                      carbs100: item.per100.carbsG,
+                      per: item.unit ?? 'g',
+                      servingG: null,
+                      servingText: null,
+                      last: { mode: 'weight', value: item.grams },
+                    },
+                  },
+            )
+          }
           free={MAX_RECIPE_INGREDIENTS - rows.length}
           // Appended, nothing replaced (AC-C1); the same product twice is two rows (AC-C3).
           onAdd={(found) => {
@@ -1228,7 +1255,7 @@ export function RecipeEditor({
           name={sheet.name}
           food={sheet.food}
           product={sheet.product}
-          barcode={sheet.product?.code}
+          barcode={sheet.ai ? undefined : sheet.product?.code}
           lookup={lookup}
           amountTitle={t('editor.used')}
           // A found product comes with its share (ADR-0040 §1); a code not found: the user's own product.
@@ -1237,14 +1264,16 @@ export function RecipeEditor({
           history={search}
           products={products}
           onAdd={({ amount, pack, product, ...d }) =>
-            addRow(
-              {
-                ...d,
-                source: d.foodId ? 'food' : amount ? 'barcode' : 'manual',
-                fridgeItemId: sheet.fridgeItemId,
-              },
-              { barcode: d.barcode, pack, product, amount },
-            )
+            sheet.ai
+              ? addRow({ ...d, barcode: undefined, source: 'ai' })
+              : addRow(
+                  {
+                    ...d,
+                    source: d.foodId ? 'food' : amount ? 'barcode' : 'manual',
+                    fridgeItemId: sheet.fridgeItemId,
+                  },
+                  { barcode: d.barcode, pack, product, amount },
+                )
           }
           onClose={() => setSheet(null)}
         />

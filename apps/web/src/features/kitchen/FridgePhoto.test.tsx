@@ -146,11 +146,23 @@ describe('Photograph the groceries (OCT-829)', () => {
     expect(await screen.findByText('Added 3 items')).toBeTruthy();
   });
 
-  it('a failed save says so (ADR-0055 §4)', async () => {
+  it('one product opens its form with the amount in the field (OCT-1056)', async () => {
     recognize = () => Response.json({ items: [found('Tomatoes', 500)] });
+    await show(true);
+    shoot();
+    expect(await screen.findByDisplayValue('Tomatoes')).toBeTruthy();
+    expect(screen.getByDisplayValue('500')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add 1 item' })).toBeNull();
+  });
+
+  it('a failed save says so (ADR-0055 §4)', async () => {
+    recognize = () =>
+      Response.json({
+        items: [found('Tomatoes', 500), found('Cucumbers', 300)],
+      });
     await show(true, { onAddMany: vi.fn().mockRejectedValue(new Error('x')) });
     shoot();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 item' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 2 items' }));
     expect(
       await screen.findByText(
         'Not everything was added. Check the list and try again.',

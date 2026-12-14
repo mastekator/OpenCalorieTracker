@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type {
   Product,
   Recipe,
@@ -61,6 +67,12 @@ const CHEESE: RecognizedIngredient = {
   source: 'barcode',
   barcode: CURD.code,
   product: CURD,
+};
+/** A second row: one product alone opens the form, not the list (OCT-1056). */
+const RYE: RecognizedIngredient = {
+  ...FLOUR,
+  name: 'Rye flour',
+  weight: 'package',
 };
 const CARROTS: RecognizedIngredient = {
   name: 'Carrots',
@@ -239,7 +251,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('closing the photo sheet puts focus back on «+ Ingredient» (OCT-503)', async () => {
-    stub([found(FLOUR)]);
+    stub([found(FLOUR, RYE)]);
     await view();
     const add = await screen.findByRole('button', { name: 'Ingredient' });
     add.focus();
@@ -318,10 +330,97 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     expect(screen.getByRole('button', { name: 'Retake' })).toBeTruthy();
   });
 
+  it('one product with a barcode opens its form, not a list of one (OCT-1056)', async () => {
+    stub([
+      found({ ...FLOUR, weight: 'barcode', source: 'barcode', product: CURD }),
+    ]);
+    await view();
+    await shoot();
+    expect(await screen.findByText('Ingredient, manually')).toBeTruthy();
+    expect(screen.getByText('How much you used')).toBeTruthy();
+    expect(screen.queryByText('Ingredients from photo')).toBeNull();
+  });
+
+  it('one AI estimate opens the form per 100 g and goes in as an AI row', async () => {
+    stub([found(CARROTS)]);
+    const onSave = await view();
+    await shoot();
+    const sheet = (await screen.findByText('Ingredient, manually')).closest(
+      'dialog',
+    )!;
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Ingredient, manually')).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].ingredients.at(-1)).toMatchObject({
+      name: 'Carrots',
+      grams: CARROTS.grams,
+      source: 'ai',
+    });
+  });
+
+  it('without AI, a code not in the base: «This product isn’t in the database», no digits', async () => {
+    stub([
+      () =>
+        Response.json({
+          items: [],
+          missed: [{ code: '4006381333931', status: 'missing' }],
+        }),
+    ]);
+    const lookup = vi.fn<(code: string) => Promise<BarcodeResult>>();
+    await view(true, SALAD, 'barcode', lookup);
+    await shoot('Ingredient', /Photograph a barcode/);
+    expect(
+      await screen.findByText('This product isn’t in the database'),
+    ).toBeTruthy();
+    expect(screen.getByText(/4006381333931/)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Enter barcode digits' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    expect(await screen.findByText('Ingredient, manually')).toBeTruthy();
+  });
+
+  it('the database down: «Try again» repeats only the lookup, a found product opens its form', async () => {
+    stub([
+      () =>
+        Response.json({
+          items: [],
+          missed: [{ code: '4006381333931', status: 'down' }],
+        }),
+    ]);
+    const lookup = vi.fn<(code: string) => Promise<BarcodeResult>>(
+      async () => ({ product: CURD, from: 'off', off: 'found' }),
+    );
+    await view(true, SALAD, 'barcode', lookup);
+    await shoot('Ingredient', /Photograph a barcode/);
+    expect(await screen.findByText('Couldn’t check the barcode')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('How much you used')).toBeTruthy();
+    expect(lookup).toHaveBeenCalledWith('4006381333931');
+    expect(calls.filter((u) => u.endsWith('/api/photos'))).toHaveLength(1);
+  });
+
+  it('the photo not sent: «No connection», «Try again» sends it again', async () => {
+    stub([
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+      found(FLOUR, RYE),
+    ]);
+    await view();
+    await shoot();
+    expect(await screen.findByText('No connection')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Add · 2' })).toBeTruthy();
+  });
+
   it('an AI error: «Try again» uploads the photo again, the recipe is untouched (E2)', async () => {
     stub([
       () => Response.json({ error: { code: 'ai_failed' } }, { status: 502 }),
-      found(FLOUR),
+      found(FLOUR, RYE),
     ]);
     await view();
     await shoot();
@@ -330,7 +429,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Tomatoes')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: 'Add · 1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add · 2' })).toBeTruthy();
     expect(calls.filter((u) => u.endsWith('/api/photos'))).toHaveLength(2);
   });
 
@@ -352,7 +451,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('«Another photo» appends photo 2’s rows after photo 1’s, nothing merged (AC-B6)', async () => {
-    stub([found(FLOUR), found(CHEESE, FLOUR)]);
+    stub([found(FLOUR, RYE), found(CHEESE, FLOUR)]);
     const onSave = await view();
     await shoot();
     expect(await screen.findByText('Wheat flour')).toBeTruthy();
@@ -360,17 +459,17 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     expect(await screen.findByText(CURD.name!)).toBeTruthy();
     expect(screen.getByText('Photo 2')).toBeTruthy();
     expect(screen.getAllByText('Wheat flour')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 3' }));
-    expect(await screen.findByText('Added 3 ingredients')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add · 4' }));
+    expect(await screen.findByText('Added 4 ingredients')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(
-      onSave.mock.calls[0]![0].ingredients.slice(-3).map((r) => r.name),
-    ).toEqual(['Wheat flour', CURD.name, 'Wheat flour']);
+      onSave.mock.calls[0]![0].ingredients.slice(-4).map((r) => r.name),
+    ).toEqual(['Wheat flour', 'Rye flour', CURD.name, 'Wheat flour']);
   });
 
   it('after the 5th photo there is no «Another photo»', async () => {
-    stub([1, 2, 3, 4, 5].map(() => found(FLOUR)));
+    stub([1, 2, 3, 4, 5].map(() => found(FLOUR, RYE)));
     await view();
     await shoot();
     await screen.findByText('Wheat flour');
@@ -388,17 +487,17 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('photo 2 failing keeps photo 1’s rows; «Try again» recognizes it again', async () => {
-    stub([found(FLOUR), fail, found(CHEESE)]);
+    stub([found(FLOUR, RYE), fail, found(CHEESE)]);
     await view();
     await shoot();
     await screen.findByText('Wheat flour');
     await more();
     expect(await screen.findByText('Couldn’t recognize photo 2')).toBeTruthy();
     expect(screen.getByText('Wheat flour')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add · 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add · 2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(CURD.name!)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add · 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add · 3' })).toBeTruthy();
   });
 
   it('50 at most: «won’t fit» rows, «Add the first N», then no «+ Ingredient» (AC-C2)', async () => {
@@ -444,7 +543,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('grams typed by hand drop the «from scale» tag, in the sheet and in the recipe', async () => {
-    stub([found(FLOUR)]);
+    stub([found(FLOUR, RYE)]);
     await view();
     await shoot();
     const field = await screen.findByRole('textbox', { name: /Wheat flour/ });
@@ -452,7 +551,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     fireEvent.change(field, { target: { value: '500' } });
     expect(screen.queryByText('from scale')).toBeNull();
     expect(screen.queryByText('estimate')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add · 2' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );
@@ -462,12 +561,14 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('micronutrients of a found row go into the recipe for the grams typed (ADR-0063 §2)', async () => {
-    stub([found({ ...FLOUR, micros: { fiberG: 15.36, sodiumMg: 10.24 } })]);
+    stub([
+      found(RYE, { ...FLOUR, micros: { fiberG: 15.36, sodiumMg: 10.24 } }),
+    ]);
     const onSave = await view();
     await shoot();
     const field = await screen.findByRole('textbox', { name: /Wheat flour/ });
     fireEvent.change(field, { target: { value: '256' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add · 2' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );
@@ -535,7 +636,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
   });
 
   it('the dish sheet with the same grams keeps «from scale»', async () => {
-    stub([found(FLOUR)]);
+    stub([found(FLOUR, RYE)]);
     await view();
     await shoot();
     fireEvent.click(await screen.findByText('Wheat flour'));
@@ -569,7 +670,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
 
   it('pieces in Russian: «3 шт. ≈ 165 г»', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
-    stub([found(EGGS)]);
+    stub([found(EGGS, RYE)]);
     await view();
     await shoot('Ингредиент', /Сфотографировать/);
     expect(await screen.findByText(/^3\sшт\. \u2248 165\s?г$/)).toBeTruthy();
