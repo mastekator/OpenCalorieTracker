@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, within } from 'storybook/test';
 import type { Product, Recipe, Units } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import type { BarcodePhoto } from '../BarcodeField/BarcodeField';
@@ -476,13 +476,28 @@ export const CameraFoundRecipe = camera(photoOf(PACK), {
   blankAmount: true,
 });
 export const CameraFoundRecipeDark = darkOf(CameraFoundRecipe);
-export const CameraFoundRecipe320 = at320(CameraFoundRecipe);
+/** «Enter the weight» banner with a long name: no sideways scroll at 320 px (OCT-1057). */
+const noSideScroll = async (ctx: { canvasElement: HTMLElement }) => {
+  await shoot(ctx);
+  const body = ctx.canvasElement.ownerDocument.body;
+  await within(body).findByText(/enter the weight|укажите вес/);
+  for (const el of [body.querySelector('dialog')!, body.parentElement!])
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+};
+export const CameraFoundRecipe320: Story = {
+  ...at320(CameraFoundRecipe),
+  play: noSideScroll,
+};
 /** A 40-character word in the name. */
-export const CameraFoundLongWord = at320(
-  camera(
-    photoOf({ ...PACK, name: 'Haferkekseschokoladenstückchenmeersalzpa' }),
+export const CameraFoundLongWord: Story = {
+  ...at320(
+    camera(
+      photoOf({ ...PACK, name: 'Haferkekseschokoladenstückchenmeersalzpa' }),
+      { ...inRecipe, blankAmount: true },
+    ),
   ),
-);
+  play: noSideScroll,
+};
 export const CameraFoundRussian: Story = {
   ...camera(photoOf(PACK), { blankAmount: true }),
   globals: { locale: 'ru' },

@@ -663,7 +663,7 @@ describe('ManualDishSheet: the camera in «Barcode» (OCT-1025)', () => {
     );
     shoot();
     await screen.findByText(
-      'Found by the barcode on the photo — check the amount.',
+      'Found by the barcode on the photo — enter the weight.',
     );
     const grams = () =>
       document.querySelector<HTMLInputElement>('.portion__grams input');
@@ -676,5 +676,28 @@ describe('ManualDishSheet: the camera in «Barcode» (OCT-1025)', () => {
     expect(screen.queryByText(/NaN/)).toBeNull();
     add();
     expect(onAdd.mock.calls[0]![0].grams).toBeGreaterThan(0);
+  });
+
+  it('recipe: digits found → «enter the weight» (OCT-1057)', async () => {
+    const found = async (): Promise<BarcodeResult> => ({
+      product: YOGURT,
+      from: 'off',
+      off: 'found',
+    });
+    await renderLoaded(
+      <I18nProvider>
+        <ManualDishSheet
+          units="metric"
+          onAdd={vi.fn()}
+          onClose={vi.fn()}
+          lookup={found}
+          blankAmount
+        />
+      </I18nProvider>,
+    );
+    const field = screen.getByLabelText('Barcode');
+    fireEvent.change(field, { target: { value: '4006381333931' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByText('Found in Open Food Facts — enter the weight.');
   });
 });
