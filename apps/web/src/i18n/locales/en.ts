@@ -4702,6 +4702,14 @@ export const en = {
       error: 'Couldn’t recognize the photo',
       error_body:
         'The AI didn’t answer or the answer made no sense. The recipe and its ingredients are safe.',
+      offline: 'No connection',
+      offline_body: 'The photo wasn’t sent. Try again once you’re online.',
+      not_in_base: 'This product isn’t in the database',
+      not_in_base_body:
+        'We read barcode {code}, but it isn’t in the open database. Fill it in from the package — next time we’ll find it.',
+      down: 'Couldn’t check the barcode',
+      down_body:
+        'The open database didn’t answer. We kept barcode {code} — only the lookup runs again.',
       shot: 'Photo {n}',
       more: 'Another photo for what didn’t fit in the frame',
       more_full: '5 of 5 photos — that’s the limit for one go',

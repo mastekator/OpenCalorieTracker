@@ -3,6 +3,9 @@ import { flushSync } from 'react-dom';
 import {
   Camera,
   CircleAlert,
+  CloudOff,
+  Database,
+  Pencil,
   ScanBarcode,
   SearchX,
   Sparkle,
@@ -12,6 +15,7 @@ import {
   defaultAmount,
   grossKind,
   ingredientsRecognitionSchema,
+  type IngredientsRecognition,
   MAX_RECIPE_INGREDIENTS,
   photoAdd,
   photoMatch,
@@ -82,6 +86,8 @@ type Props = {
   /** Both set: «Enter barcode digits» when nothing was read; a found product goes to `onProduct`. */
   lookup?: (code: string) => Promise<BarcodeResult>;
   onProduct?: (product: Product) => void;
+  /** Exactly one product on the only photo: the caller's form instead of a list of one (OCT-1056). */
+  onSingle?: (item: RecognizedIngredient) => void;
   /** «Retake»: the file picker again. */
   onRetake: () => void;
   onManual: () => void;
@@ -135,9 +141,13 @@ export function useIngredientPhoto(): 'ai' | 'barcode' | undefined {
   // shortcut: the admin's ban as last cached (no request on every editor mount); a stale copy gets the server's 409 as an error.
   const blocked = useIntegrations(false)?.barcode.blocked ?? false;
   if (ai.status?.recognition === 'ready') return 'ai';
+  // Not loaded yet: no row, rather than the barcode one flashing before «ai».
+  if (ai.loading) return undefined;
   return settings?.offEnabled && !blocked ? 'barcode' : undefined;
 }
 const MAX_G = 5000;
+// Stable: an inline ref callback would focus the field again on every render.
+const focus = (el: HTMLElement | null) => el?.focus();
 
 let nextKey = 0;
 
@@ -153,6 +163,7 @@ export function IngredientPhotoSheet({
   kind = 'ai',
   lookup,
   onProduct,
+  onSingle,
   free = MAX_RECIPE_INGREDIENTS,
   onAdd,
   fridge,
@@ -176,6 +187,15 @@ export function IngredientPhotoSheet({
   const [tried, setTried] = useState(false);
   // Set: «Enter barcode digits» after an empty result, the digits typed so far.
   const [digits, setDigits] = useState<string | null>(null);
+  // The first photo's failure: «No connection» or «Couldn't recognize».
+  const [offline, setOffline] = useState(false);
+  // Without AI: the barcode read on the only photo but not found, and why.
+  const [miss, setMiss] = useState<
+    NonNullable<IngredientsRecognition['missed']>[number] | null
+  >(null);
+  const [checking, setChecking] = useState(false);
+  const count = useRef(1);
+  count.current = shots.length;
   const moreInput = useRef<HTMLInputElement>(null);
   // Prepared once per photo: «Retry» uploads the same JPEG again, the server deleted the failed one (AC-B9).
   const blobs = useRef(new Map<number, Promise<Blob>>());
@@ -209,9 +229,12 @@ export function IngredientPhotoSheet({
           { method: 'POST', signal },
         );
       // Without AI the photo goes to no model: nothing to consent to.
-      const { items } = await (kind === 'ai'
+      const { items, missed } = await (kind === 'ai'
         ? withConsent('photo', ask)
         : ask());
+      const only = count.current === 1 && runs.current.get(key) === run;
+      if (only && onSingle && items.length === 1) return onSingle(items[0]!);
+      if (only) setMiss((!items.length && missed?.[0]) || null);
       settle(
         items.map((item) => ({
           key: nextKey++,
@@ -237,6 +260,7 @@ export function IngredientPhotoSheet({
       if (!(err instanceof ApiError || err instanceof ImageDecodeError))
         throw err;
       if (isDemoOff(err)) return onClose();
+      setOffline(err instanceof ApiError && err.code === 'network');
       settle('error');
     }
   };
@@ -401,6 +425,20 @@ export function IngredientPhotoSheet({
   const first = shots[0]!;
   const one = shots.length === 1;
   const ai = kind === 'ai';
+  const digitsButton = lookup && onProduct && (
+    <Button variant="tonal" onClick={() => setDigits('')}>
+      <ScanBarcode aria-hidden="true" />
+      {t('editor.products.digits')}
+    </Button>
+  );
+  // «Retry» when the database didn't answer: only the lookup runs again, the photo isn't sent.
+  const lookAgain = async (code: string) => {
+    setChecking(true);
+    const r = await lookup!(code).finally(() => setChecking(false));
+    if (r.product) return onProduct!(r.product);
+    if (r.off !== 'down' && r.off !== 'offline')
+      setMiss({ code, status: 'missing' });
+  };
   let body;
   if (one && first.state === 'wait')
     body = (
@@ -446,22 +484,76 @@ export function IngredientPhotoSheet({
   else if (one && first.state === 'error')
     body = (
       <ScreenState
-        icon={<CircleAlert />}
+        icon={offline ? <CloudOff /> : <CircleAlert />}
         tone="danger"
         role="alert"
-        title={t('editor.products.error')}
+        title={t(offline ? 'editor.products.offline' : 'editor.products.error')}
         action={
           <>
             <Button onClick={() => void recognize(first)}>
               {t('common.retry')}
             </Button>
-            <Button variant="tonal" onClick={onManual}>
+            {!offline && digitsButton}
+            <Button variant="plain" onClick={onManual}>
               {t('editor.products.manual')}
             </Button>
           </>
         }
       >
-        {t(fridge ? 'fridge.photo.error_body' : 'editor.products.error_body')}
+        {t(
+          offline
+            ? 'editor.products.offline_body'
+            : fridge
+              ? 'fridge.photo.error_body'
+              : 'editor.products.error_body',
+        )}
+      </ScreenState>
+    );
+  else if (one && !rows.length && miss?.status === 'missing')
+    body = (
+      <ScreenState
+        icon={<SearchX />}
+        role="status"
+        title={t('editor.products.not_in_base')}
+        action={
+          <>
+            <Button onClick={onManual}>
+              <Pencil aria-hidden="true" />
+              {t('editor.products.manual')}
+            </Button>
+            <Button variant="plain" onClick={onRetake}>
+              {t('editor.products.retake')}
+            </Button>
+          </>
+        }
+      >
+        {t('editor.products.not_in_base_body', { code: miss.code })}
+      </ScreenState>
+    );
+  else if (one && !rows.length && miss?.status === 'down')
+    body = (
+      <ScreenState
+        icon={<Database />}
+        tone="danger"
+        role="alert"
+        title={t('editor.products.down')}
+        action={
+          <>
+            {lookup && onProduct && (
+              <Button
+                loading={checking}
+                onClick={() => void lookAgain(miss.code)}
+              >
+                {t('common.retry')}
+              </Button>
+            )}
+            <Button variant="plain" onClick={onManual}>
+              {t('editor.products.manual')}
+            </Button>
+          </>
+        }
+      >
+        {t('editor.products.down_body', { code: miss.code })}
       </ScreenState>
     );
   else if (one && !rows.length && digits !== null && lookup && onProduct)
@@ -469,7 +561,7 @@ export function IngredientPhotoSheet({
       <div className="photo-ingredients__digits">
         <BarcodeField
           // The digits are typed at once, as in the mockup.
-          ref={(el) => el?.focus()}
+          ref={focus}
           value={digits}
           onChange={setDigits}
           lookup={lookup}
@@ -493,12 +585,7 @@ export function IngredientPhotoSheet({
               <Camera aria-hidden="true" />
               {t('editor.products.retake')}
             </Button>
-            {lookup && onProduct && (
-              <Button variant="tonal" onClick={() => setDigits('')}>
-                <ScanBarcode aria-hidden="true" />
-                {t('editor.products.digits')}
-              </Button>
-            )}
+            {digitsButton}
             <Button variant="plain" onClick={onManual}>
               {t('editor.products.manual')}
             </Button>

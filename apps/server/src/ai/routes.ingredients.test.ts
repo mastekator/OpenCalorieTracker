@@ -338,7 +338,7 @@ describe('without AI: barcodes on the photo only (OCT-1023)', () => {
     ]);
   });
 
-  it('is an empty list for a photo without a barcode or a product not in the base', async () => {
+  it('is an empty list for a photo without a barcode; a code not in the base is in `missed`', async () => {
     const t = await prepare(null, { product: false });
     const id = await t.upload();
     const empty = await t.ingredients(id);
@@ -346,7 +346,10 @@ describe('without AI: barcodes on the photo only (OCT-1023)', () => {
     expect(await empty.json()).toEqual({ items: [] });
     const { res } = await t.send(new Uint8Array(await barcodePhoto()));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ items: [] });
+    expect(await res.json()).toEqual({
+      items: [],
+      missed: [{ code: CODE, status: 'missing' }],
+    });
   });
 
   it('keeps 409 ai_not_configured when the barcode search is off', async () => {

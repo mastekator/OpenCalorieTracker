@@ -266,30 +266,49 @@ export function aiRoutes({
     if (!jpg) throw new ApiError(404, 'not_found');
     const preview = photoPath(config.dataDir, user.id, photoId, 'preview')!;
     const photoKey = `${user.id}:${photoId}`;
-    const items = await once(`${photoKey}:barcodes`, user.id, async () => {
+    return once(`${photoKey}:barcodes`, user.id, async () => {
       try {
         const bytes = await readJpeg(jpg, preview);
         const codes = await photoBarcodes(photoKey, () =>
           readBarcodes(bytes),
         ).catch(() => []);
+        const read = [...new Set(codes)].slice(0, 50);
         const found = await Promise.all(
-          [...new Set(codes)].slice(0, 50).map((code) =>
-            lookupBarcode({ db, config, askOff }, user, code)
-              .then((r) => r.product)
-              .catch(() => null),
+          read.map((code) =>
+            lookupBarcode({ db, config, askOff }, user, code).catch(() => ({
+              product: null,
+              off: 'down' as const,
+            })),
           ),
         );
         // A row with no weight of its own: the product's package or portion decides the grams.
         const blank = ingredientModelSchema.parse({ name: '-' });
-        return found
-          .map((product) => product && toIngredient(blank, product))
-          .filter((item) => item !== null);
+        const items = found.map(
+          (r) => r.product && toIngredient(blank, r.product),
+        );
+        // Read but not found: «not in the database» or «the database didn't answer» (OCT-1056).
+        const missed = read.flatMap((code, i) =>
+          items[i]
+            ? []
+            : [
+                {
+                  code,
+                  status:
+                    found[i]!.off === 'down'
+                      ? ('down' as const)
+                      : ('missing' as const),
+                },
+              ],
+        );
+        return {
+          items: items.filter((item) => item !== null),
+          ...(missed.length > 0 && { missed }),
+        };
       } finally {
         if (!photoTaken(db, photoId, null))
           await removePhoto(config.dataDir, user.id, photoId).catch(() => {});
       }
     });
-    return { items };
   };
 
   return new Hono<AuthEnv>()
