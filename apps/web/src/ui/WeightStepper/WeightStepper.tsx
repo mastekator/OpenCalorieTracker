@@ -66,7 +66,10 @@ export function WeightStepper({
     }
   });
 
+  // Opened empty (a recipe's found product, OCT-1025): no error before the first entry.
+  const typed = useRef(grams !== null);
   function commit(next: string) {
+    typed.current = true;
     setText(next);
     const v = parse(next);
     const g = inRange(v) ? toGrams(v) : null;
@@ -95,10 +98,10 @@ export function WeightStepper({
   const repeat = usePressRepeat(step);
 
   const v = parse(text);
-  const valid = inRange(v);
+  const valid = inRange(v) || !typed.current;
   const stepText = `${show(range.step)} ${w.u}`;
   const button = (dir: 1 | -1) => {
-    const atEdge = valid && (dir < 0 ? v <= range.min : v >= range.max);
+    const atEdge = inRange(v) && (dir < 0 ? v <= range.min : v >= range.max);
     return (
       <button
         type="button"

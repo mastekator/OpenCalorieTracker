@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn, within } from 'storybook/test';
-import type { Recipe, Units } from '@oct/shared';
+import type { Product, Recipe, Units } from '@oct/shared';
+import { ApiError } from '../../api/client';
+import type { BarcodePhoto } from '../BarcodeField/BarcodeField';
 import type { BarcodeResult } from '../../data/products';
 import { PILAF, RECIPES } from '../../features/kitchen/fixtures';
 import { useT } from '../../i18n';
@@ -22,6 +24,8 @@ function Demo(props: {
   amountTitle?: string;
   onQuick?: (name: string) => void;
   microsEnabled?: boolean;
+  barcodePhoto?: BarcodePhoto;
+  blankAmount?: boolean;
 }) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
@@ -43,6 +47,8 @@ function Demo(props: {
           amountTitle={props.amountTitle}
           onQuick={props.onQuick}
           microsEnabled={props.microsEnabled}
+          barcodePhoto={props.barcodePhoto}
+          blankAmount={props.blankAmount}
           onAdd={(dish) => {
             props.onAdd(dish);
             setOpen(false);
@@ -401,5 +407,99 @@ export const JustKcal: Story = { args: { ...withRecipes, onQuick: fn() } };
 export const JustKcalDark: Story = { ...JustKcal, globals: dark };
 export const JustKcalRussian: Story = {
   ...JustKcal,
+  globals: { locale: 'ru' },
+};
+
+/** OCT-1025: the camera in «Barcode» (mockup OCT-1001 §6); the photo's answer is mocked. */
+const photoOf =
+  (product?: Product, missed?: 'missing' | 'down'): BarcodePhoto =>
+  async () => ({
+    items: product
+      ? [
+          {
+            name: product.name ?? '',
+            grams: 100,
+            kcal: product.kcal100 ?? 0,
+            proteinG: 0,
+            fatG: 0,
+            carbsG: 0,
+            per100: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
+            weight: 'barcode',
+            source: 'barcode',
+            barcode: product.code,
+            product,
+          },
+        ]
+      : [],
+    ...(missed && { missed: [{ code: '4607012345677', status: missed }] }),
+  });
+const PACK: Product = {
+  code: '4607012345677',
+  name: 'Oat cookies with dark chocolate chunks and sea salt, family pack of twelve, 300g',
+  brand: null,
+  kcal100: 450,
+  protein100: 6,
+  fat100: 20,
+  carbs100: 62,
+  per: 'g',
+  servingG: 25,
+  servingText: null,
+  packG: 300,
+  pieces: 12,
+};
+const shoot = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const body = canvasElement.ownerDocument.body;
+  await within(body).findByLabelText(/^(Barcode|Штрихкод)$/);
+  fireEvent.change(body.querySelector('input[type="file"]')!, {
+    target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+  });
+};
+const camera = (photo: BarcodePhoto, extra = {}): Story => ({
+  args: { ...withBarcode, ...extra, barcodePhoto: photo },
+  play: shoot,
+});
+const darkOf = (story: Story): Story => ({ ...story, globals: dark });
+const at320 = (story: Story): Story => ({
+  ...story,
+  globals: { viewport: { value: 'phone320' } },
+});
+export const Camera: Story = {
+  args: { ...withBarcode, barcodePhoto: photoOf() },
+};
+export const CameraDark = darkOf(Camera);
+export const CameraRussian: Story = { ...Camera, globals: { locale: 'ru' } };
+export const CameraReading = camera(() => new Promise<never>(() => {}));
+export const CameraReadingDark = darkOf(CameraReading);
+/** In a recipe: the weight empty, the package weight only a hint; 80-character name. */
+export const CameraFoundRecipe = camera(photoOf(PACK), {
+  ...inRecipe,
+  blankAmount: true,
+});
+export const CameraFoundRecipeDark = darkOf(CameraFoundRecipe);
+export const CameraFoundRecipe320 = at320(CameraFoundRecipe);
+/** A 40-character word in the name. */
+export const CameraFoundLongWord = at320(
+  camera(
+    photoOf({ ...PACK, name: 'Haferkekseschokoladenstückchenmeersalzpa' }),
+  ),
+);
+export const CameraFoundRussian: Story = {
+  ...camera(photoOf(PACK), { blankAmount: true }),
+  globals: { locale: 'ru' },
+};
+export const CameraUnread = camera(photoOf());
+export const CameraUnreadDark = darkOf(CameraUnread);
+export const CameraUnread320 = at320(CameraUnread);
+export const CameraNotInBase = camera(photoOf(undefined, 'missing'));
+export const CameraNotInBaseDark = darkOf(CameraNotInBase);
+export const CameraNotInBase320 = at320(CameraNotInBase);
+export const CameraDown = camera(photoOf(undefined, 'down'));
+export const CameraDownDark = darkOf(CameraDown);
+export const CameraOffline = camera(() =>
+  Promise.reject(new ApiError(0, 'network')),
+);
+export const CameraOfflineDark = darkOf(CameraOffline);
+export const CameraOfflineRussian: Story = {
+  ...CameraOffline,
   globals: { locale: 'ru' },
 };

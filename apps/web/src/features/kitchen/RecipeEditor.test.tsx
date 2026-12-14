@@ -430,6 +430,16 @@ describe('RecipeEditor', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: /Look up barcode/ }),
     );
+    // A found product opens with the weight empty (OCT-1025).
+    const weight = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>(
+        '.portion__grams input',
+      );
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(weight.value).toBe('');
+    fireEvent.change(weight, { target: { value: '50' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(grams('Oat bar')).toBeTruthy());
     save();
@@ -584,6 +594,7 @@ describe('RecipeEditor', () => {
     it('a tap opens the share in the dish sheet; grams edited by hand drop the caption', async () => {
       await addByCode({ product: COOKIES, from: 'mine', off: 'skipped' });
       await screen.findByText('Found your product — check the amount.');
+      fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add' }));
       await waitFor(() => expect(share()).toBeTruthy());
       // A tap opens the dish sheet with the same share block (mockup 2.3).
@@ -625,6 +636,7 @@ describe('RecipeEditor', () => {
         off: 'offline',
       });
       await screen.findByText('Found on this phone — check the amount.');
+      fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await sent(onSave)).toMatchObject({
         source: 'barcode',

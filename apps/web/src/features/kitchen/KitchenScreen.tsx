@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { BarcodePhoto } from '../../ui/BarcodeField/BarcodeField';
 import {
   CircleCheck,
   History,
@@ -86,6 +87,7 @@ import { CookHistory } from './CookHistory';
 import { FridgeList, IDEAS_WHY_ID } from './FridgeList';
 import {
   IngredientPhotoSheet,
+  useBarcodePhoto,
   useIngredientPhoto,
 } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
@@ -127,6 +129,7 @@ export function KitchenScreen() {
   );
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   const photo = useIngredientPhoto();
+  const barcodePhoto = useBarcodePhoto(photo);
   return (
     <KitchenView
       recipes={recipes}
@@ -140,6 +143,7 @@ export function KitchenScreen() {
         off: settings?.offEnabled ? searchOff : undefined,
         lookup: (code) => lookupProduct(db, code),
         photo,
+        barcodePhoto,
         onSave: (...a) => saveFridgeItem(db, ...a),
         onAddMany: (creates, adds) => addFridgeItems(db, creates, adds),
         onDelete: (id) =>
@@ -190,6 +194,8 @@ export type FridgeData = {
   lookup?: (code: string) => Promise<BarcodeResult>;
   /** «Take a photo» in the item picker (useIngredientPhoto); none: no row. */
   photo?: 'ai' | 'barcode';
+  /** The camera in «Barcode» of the item picker (useBarcodePhoto). */
+  barcodePhoto?: BarcodePhoto;
   /** Resolves when saved; a rejection keeps the item sheet open with an error. */
   onSave: SaveFridgeItem;
   /** «Add N items» from a photo (addFridgeItems). */
@@ -527,6 +533,7 @@ export function KitchenView({
           foods={fridge.foods}
           off={fridge.off}
           lookup={fridge.lookup}
+          barcodePhoto={fridge.barcodePhoto}
           onFood={(f) => {
             setPicker(false);
             setEdit({ draft: fromFood(f) });

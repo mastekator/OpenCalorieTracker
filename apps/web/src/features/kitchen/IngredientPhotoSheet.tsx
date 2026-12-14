@@ -135,16 +135,51 @@ const photoSchema = z.object({ photoId: z.string() });
  * What «Take a photo» in «+ Ingredient» can do (OCT-1055): AI recognition ready → `ai`; else the
  * barcode lookup the server allows without AI (`offOff() === null`) → `barcode`; else no row.
  */
-export function useIngredientPhoto(): 'ai' | 'barcode' | undefined {
-  const ai = useAiStatus();
+export function useIngredientPhoto(
+  /** false: the screen asks the server itself; the stored answer is read, no second request. */
+  ask = true,
+): 'ai' | 'barcode' | undefined {
+  const ai = useAiStatus(ask);
   const settings = useSettings();
   // shortcut: the admin's ban as last cached (no request on every editor mount); a stale copy gets the server's 409 as an error.
   const blocked = useIntegrations(false)?.barcode.blocked ?? false;
   if (ai.status?.recognition === 'ready') return 'ai';
   // Not loaded yet: no row, rather than the barcode one flashing before «ai».
-  if (ai.loading) return undefined;
+  if (ask && ai.loading) return undefined;
   return settings?.offEnabled && !blocked ? 'barcode' : undefined;
 }
+/** Upload a prepared photo and read its products (`?mode=ingredients`); without AI only barcodes. */
+export async function recognizeIngredients(
+  blob: Blob,
+  kind: 'ai' | 'barcode',
+  withConsent: ReturnType<typeof useAiConsent>,
+  signal: AbortSignal,
+) {
+  const { photoId } = await api('/api/photos', photoSchema, {
+    method: 'POST',
+    body: blob,
+    signal,
+  });
+  const ask = () =>
+    api(
+      `/api/photos/${photoId}/recognize?mode=ingredients${kind === 'barcode' ? '&ai=off' : ''}`,
+      ingredientsRecognitionSchema,
+      { method: 'POST', signal },
+    );
+  // Without AI the photo goes to no model: nothing to consent to.
+  return kind === 'ai' ? withConsent('photo', ask) : ask();
+}
+
+/** The camera in the «Barcode» field (OCT-1025); none when neither AI nor barcode lookup works. */
+export function useBarcodePhoto(kind: 'ai' | 'barcode' | undefined) {
+  const withConsent = useAiConsent();
+  return (
+    kind &&
+    (async (file: File, signal: AbortSignal) =>
+      recognizeIngredients(await prepareImage(file), kind, withConsent, signal))
+  );
+}
+
 const MAX_G = 5000;
 // Stable: an inline ref callback would focus the field again on every render.
 const focus = (el: HTMLElement | null) => el?.focus();
@@ -217,21 +252,12 @@ export function IngredientPhotoSheet({
     try {
       let blob = blobs.current.get(key);
       if (!blob) blobs.current.set(key, (blob = prepareImage(f)));
-      const { photoId } = await api('/api/photos', photoSchema, {
-        method: 'POST',
-        body: await blob,
+      const { items, missed } = await recognizeIngredients(
+        await blob,
+        kind,
+        withConsent,
         signal,
-      });
-      const ask = () =>
-        api(
-          `/api/photos/${photoId}/recognize?mode=ingredients${kind === 'barcode' ? '&ai=off' : ''}`,
-          ingredientsRecognitionSchema,
-          { method: 'POST', signal },
-        );
-      // Without AI the photo goes to no model: nothing to consent to.
-      const { items, missed } = await (kind === 'ai'
-        ? withConsent('photo', ask)
-        : ask());
+      );
       const only = count.current === 1 && runs.current.get(key) === run;
       if (only && onSingle && items.length === 1) return onSingle(items[0]!);
       if (only) setMiss((!items.length && missed?.[0]) || null);
