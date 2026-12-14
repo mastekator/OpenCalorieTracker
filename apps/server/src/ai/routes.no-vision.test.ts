@@ -30,3 +30,18 @@ it('learns no_vision from the first call and then refuses up front (AC-6.1)', as
     error: { code: 'ai_no_vision', details: { aiSource: 'server' } },
   });
 });
+
+it('reads barcodes alone without vision when the barcode search is on (OCT-1023)', async () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  t.db.prepare('UPDATE users SET off_enabled = 1').run();
+  const id = await t.upload();
+  const res = await t.app.request(
+    `/api/photos/${id}/recognize?mode=ingredients`,
+    {
+      method: 'POST',
+      headers: { cookie: t.cookie, origin: 'http://localhost:3000' },
+    },
+  );
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ items: [] });
+});
