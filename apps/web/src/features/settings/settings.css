@@ -536,3 +536,14 @@
   block-size: var(--icon-size-xs);
   margin-block-start: 1px;
 }
+
+/* «Update from Health»: one line per value that differs (OCT-1026). */
+.settings__offer {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.settings__offer-value {
+  white-space: nowrap;
+}

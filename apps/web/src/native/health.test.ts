@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { HealthPlugin } from '@oct/health';
 import type { Meal } from '@oct/shared';
 import { openUserDb, type Db } from '../data/db';
-import { syncHealthMeals } from './health';
+import { profileChanges, syncHealthMeals } from './health';
 
 const now = new Date(2026, 11, 12, 12);
 const meal = (clientId: string, day: number, editRev?: number) =>
@@ -97,4 +97,54 @@ it('a failed write is counted, the rest goes on, the next pass writes it again',
   expect(again.writeMeal.mock.calls).toEqual([
     [expect.objectContaining({ id: 'a' })],
   ]);
+});
+
+const app = {
+  weightKg: 73.1,
+  heightCm: 172,
+  birthDate: '1991-04-12',
+  sex: 'female' as const,
+};
+
+it('profileChanges: nothing when Health matches within rounding', () => {
+  expect(
+    profileChanges(
+      {
+        weightKg: 73.14,
+        heightCm: 172.4,
+        birthDate: '1991-04-12',
+        sex: 'female',
+      },
+      app,
+      '2026-12-14',
+    ),
+  ).toEqual({});
+  expect(profileChanges({}, app, '2026-12-14')).toEqual({});
+});
+
+it('profileChanges: what differs, only values the profile accepts', () => {
+  expect(
+    profileChanges(
+      {
+        weightKg: 72.44,
+        heightCm: 180.6,
+        birthDate: '1990-01-01',
+        sex: 'male',
+      },
+      { weightKg: null, heightCm: null, birthDate: null, sex: null },
+      '2026-12-14',
+    ),
+  ).toEqual({
+    weightKg: 72.4,
+    heightCm: 181,
+    birthDate: '1990-01-01',
+    sex: 'male',
+  });
+  expect(
+    profileChanges(
+      { weightKg: 20, heightCm: 260, birthDate: '2027-01-01' },
+      app,
+      '2026-12-14',
+    ),
+  ).toEqual({});
 });
