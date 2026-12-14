@@ -136,21 +136,6 @@ export function recipeStore({ config, db }: AppDeps) {
       return id;
     })();
 
-  return { checkPhotos, write, per100Cols, createRecipe };
-}
-
-/** Create, replace and delete one's own recipes, online only (ADR-0023 §3); reads go through sync. */
-export function recipeRoutes(deps: AppDeps) {
-  const { config, db } = deps;
-  const { checkPhotos, write, per100Cols, createRecipe } = recipeStore(deps);
-  const findRecipe = (userId: number, id: string) =>
-    /^\d+$/.test(id)
-      ? (db
-          .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
-          .pluck()
-          .get(Number(id), userId) as number | undefined)
-      : undefined;
-
   /** Photo ids of the recipe and its steps. */
   const photosOf = (recipeId: number) =>
     db
@@ -160,6 +145,59 @@ export function recipeRoutes(deps: AppDeps) {
       )
       .pluck()
       .all(recipeId, recipeId) as string[];
+
+  /**
+   * Replaces a recipe as `PUT /recipes/:id` does and returns the photo ids it no longer uses;
+   * inside a transaction. `updatedAt` — the stored one, the new value is strictly newer.
+   */
+  const updateRecipe = (
+    userId: number,
+    id: number,
+    input: RecipeInput,
+    updatedAt: number,
+  ) => {
+    checkPhotos(userId, input, id);
+    const before = photosOf(id);
+    db.prepare('DELETE FROM recipe_steps WHERE recipe_id = ?').run(id);
+    db.prepare(
+      `UPDATE recipes SET name = ?, name_key = ?, cooked_g = ?, servings = ?, note = ?,
+         photo_id = ?, per100_kcal = ?, per100_protein_g = ?, per100_fat_g = ?,
+         per100_carbs_g = ?, serving_g = ?, is_drink = COALESCE(?, is_drink), rev = ?,
+         updated_at = ? WHERE id = ?`,
+    ).run(
+      input.name,
+      nameKey(input.name),
+      input.cookedG,
+      input.servings,
+      input.note || null,
+      input.photoId,
+      ...per100Cols(input),
+      // Omitted by an older client: the flag stays.
+      input.isDrink === undefined ? null : +input.isDrink,
+      bumpRev(db, userId),
+      // Strictly newer, so two saves in one millisecond still tell versions apart.
+      Math.max(Date.now(), updatedAt + 1),
+      id,
+    );
+    write(userId, id, input);
+    const after = new Set(photosOf(id));
+    return before.filter((p) => !after.has(p));
+  };
+
+  return { photosOf, createRecipe, updateRecipe };
+}
+
+/** Create, replace and delete one's own recipes, online only (ADR-0023 §3); reads go through sync. */
+export function recipeRoutes(deps: AppDeps) {
+  const { config, db } = deps;
+  const { photosOf, createRecipe, updateRecipe } = recipeStore(deps);
+  const findRecipe = (userId: number, id: string) =>
+    /^\d+$/.test(id)
+      ? (db
+          .prepare('SELECT id FROM recipes WHERE id = ? AND user_id = ?')
+          .pluck()
+          .get(Number(id), userId) as number | undefined)
+      : undefined;
 
   const removePhotos = (userId: number, ids: string[]) =>
     Promise.all(ids.map((id) => removePhoto(config.dataDir, userId, id)));
@@ -188,32 +226,7 @@ export function recipeRoutes(deps: AppDeps) {
             .get(id) as number;
           if (updatedAt !== Date.parse(input.updatedAt))
             throw new ApiError(409, 'recipe_changed');
-          checkPhotos(userId, input, id);
-          const before = photosOf(id);
-          db.prepare('DELETE FROM recipe_steps WHERE recipe_id = ?').run(id);
-          db.prepare(
-            `UPDATE recipes SET name = ?, name_key = ?, cooked_g = ?, servings = ?, note = ?,
-               photo_id = ?, per100_kcal = ?, per100_protein_g = ?, per100_fat_g = ?,
-               per100_carbs_g = ?, serving_g = ?, is_drink = COALESCE(?, is_drink), rev = ?,
-               updated_at = ? WHERE id = ?`,
-          ).run(
-            input.name,
-            nameKey(input.name),
-            input.cookedG,
-            input.servings,
-            input.note || null,
-            input.photoId,
-            ...per100Cols(input),
-            // Omitted by an older client: the flag stays.
-            input.isDrink === undefined ? null : +input.isDrink,
-            bumpRev(db, userId),
-            // Strictly newer, so two saves in one millisecond still tell versions apart.
-            Math.max(Date.now(), updatedAt + 1),
-            id,
-          );
-          write(userId, id, input);
-          const after = new Set(photosOf(id));
-          return before.filter((p) => !after.has(p));
+          return updateRecipe(userId, id, input, updatedAt);
         })();
         // After the commit: a crash in between leaves orphan files for the sweep.
         await removePhotos(userId, dropped);

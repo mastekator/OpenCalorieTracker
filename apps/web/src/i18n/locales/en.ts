@@ -5177,6 +5177,7 @@ export const en = {
     recipe_changed: 'The recipe changed on another device',
     cook_undo_expired: 'Cooking can only be undone within 7 days',
     edit_conflict: 'The meal was changed on another device',
+    not_own_entry: 'It can be deleted only in the app',
     agent_not_ready: 'Finish the dialog up to the summary first',
     agent_closed: 'This dialog is closed. Use the form or start over',
     cannot_delete_self: 'You cannot delete your own account here',

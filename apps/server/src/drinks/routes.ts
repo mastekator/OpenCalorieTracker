@@ -13,6 +13,7 @@ import {
   type Drink,
   type DrinkEntry,
   type DrinkEntryInput,
+  type DrinkEntryPatch,
   type DrinkInput,
   type DrinkSnapshot,
   type IllustrationId,
@@ -64,6 +65,7 @@ export interface EntryRow {
   fat_g: number;
   carbs_g: number;
   deleted: 0 | 1;
+  rev: number;
 }
 
 export const toDrink = (r: DrinkRow): Drink => ({
@@ -229,12 +231,83 @@ export function drinkStore(db: Database) {
     };
   };
 
-  return { findDrink, findEntry, snapshotOf, addDrinkEntry };
+  /** Edits a live entry as `PATCH /drink-entries/:clientId` does; last edit wins (ADR-0051 §3). */
+  const editDrinkEntry = (
+    userId: number,
+    row: EntryRow,
+    patch: Omit<DrinkEntryPatch, 'snapshot'>,
+    snapshot?: DrinkEntryPatch['snapshot'],
+  ) => {
+    const entry = toDrinkEntry(row);
+    const next = editEntry(
+      entry,
+      patch,
+      patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey
+        ? snapshotOf(
+            userId,
+            patch.drinkKey,
+            patch.ml ?? entry.ml,
+            snapshot,
+            true,
+          )
+        : undefined,
+    );
+    // Last edit wins, as for own drinks (ADR-0051 §3).
+    db.transaction(() =>
+      db
+        .prepare(
+          `UPDATE drink_entries SET taken_at = ?, drink_key = ?, name = ?, illustration = ?,
+           ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, rev = ?
+           WHERE user_id = ? AND client_id = ?`,
+        )
+        .run(
+          Date.parse(next.takenAt),
+          next.drinkKey,
+          next.name ?? null,
+          next.illustration,
+          next.ml,
+          +next.countsWater,
+          next.kcal,
+          next.proteinG,
+          next.fatG,
+          next.carbsG,
+          bumpRev(db, userId),
+          userId,
+          row.client_id,
+        ),
+    )();
+    return toDrinkEntry(findEntry(userId, row.client_id)!);
+  };
+
+  /** Marks a live entry deleted; it stays for sync. */
+  const deleteDrinkEntry = (userId: number, clientId: string) =>
+    db.transaction(() =>
+      db
+        .prepare(
+          'UPDATE drink_entries SET deleted = 1, rev = ? WHERE user_id = ? AND client_id = ?',
+        )
+        .run(bumpRev(db, userId), userId, clientId),
+    )();
+
+  return {
+    findDrink,
+    findEntry,
+    snapshotOf,
+    addDrinkEntry,
+    editDrinkEntry,
+    deleteDrinkEntry,
+  };
 }
 
 /** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
 export function drinkRoutes({ config, db }: AppDeps) {
-  const { findDrink, findEntry, snapshotOf, addDrinkEntry } = drinkStore(db);
+  const {
+    findDrink,
+    findEntry,
+    addDrinkEntry,
+    editDrinkEntry,
+    deleteDrinkEntry,
+  } = drinkStore(db);
 
   /** A photo to attach: the user's upload (404) not owned by anything but this drink (409), as for meals. */
   const checkPhoto = (
@@ -371,59 +444,14 @@ export function drinkRoutes({ config, db }: AppDeps) {
         const row = findEntry(userId, c.req.param('clientId'));
         if (!row || row.deleted) throw new ApiError(404, 'not_found');
         const { snapshot, ...patch } = c.req.valid('json');
-        const entry = toDrinkEntry(row);
-        const next = editEntry(
-          entry,
-          patch,
-          patch.drinkKey !== undefined && patch.drinkKey !== entry.drinkKey
-            ? snapshotOf(
-                userId,
-                patch.drinkKey,
-                patch.ml ?? entry.ml,
-                snapshot,
-                true,
-              )
-            : undefined,
-        );
-        // Last edit wins, as for own drinks (ADR-0051 §3).
-        db.transaction(() =>
-          db
-            .prepare(
-              `UPDATE drink_entries SET taken_at = ?, drink_key = ?, name = ?, illustration = ?,
-               ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, rev = ?
-               WHERE user_id = ? AND client_id = ?`,
-            )
-            .run(
-              Date.parse(next.takenAt),
-              next.drinkKey,
-              next.name ?? null,
-              next.illustration,
-              next.ml,
-              +next.countsWater,
-              next.kcal,
-              next.proteinG,
-              next.fatG,
-              next.carbsG,
-              bumpRev(db, userId),
-              userId,
-              row.client_id,
-            ),
-        )();
-        return c.json(toDrinkEntry(findEntry(userId, row.client_id)!));
+        return c.json(editDrinkEntry(userId, row, patch, snapshot));
       },
     )
     .delete('/drink-entries/:clientId', requireUser, (c) => {
       const userId = c.var.user.id;
       const entry = findEntry(userId, c.req.param('clientId'));
       if (!entry) throw new ApiError(404, 'not_found');
-      if (!entry.deleted)
-        db.transaction(() =>
-          db
-            .prepare(
-              'UPDATE drink_entries SET deleted = 1, rev = ? WHERE user_id = ? AND client_id = ?',
-            )
-            .run(bumpRev(db, userId), userId, entry.client_id),
-        )();
+      if (!entry.deleted) deleteDrinkEntry(userId, entry.client_id);
       return c.body(null, 204);
     });
 }
