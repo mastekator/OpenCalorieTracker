@@ -1,6 +1,6 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { photoPath } from '../photos/store.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
@@ -259,4 +259,117 @@ it('adds micronutrients to products the model read, for their grams (ADR-0063 §
   // 12 kcal per 100 g is not salt's 0: the database is not taken.
   expect(items[2]!.micros).toEqual({ fiberG: 0 });
   expect(items[3]).not.toHaveProperty('micros');
+});
+
+describe('without AI: barcodes on the photo only (OCT-1023)', () => {
+  const barcodePhoto = () =>
+    readFile(join(import.meta.dirname, '../barcodes/fixtures/ean13.jpg'));
+  const prepare = async (
+    model: Parameters<typeof aiSetup>[0],
+    { off = true, product = true, packG = 1000 as number | null } = {},
+  ) => {
+    const t = await setup(
+      model,
+      {},
+      (async () =>
+        new Response('', { status: 404 })) as unknown as typeof fetch,
+    );
+    if (off) t.db.prepare('UPDATE users SET off_enabled = 1').run();
+    if (product)
+      t.db
+        .prepare(
+          `INSERT INTO user_products (user_id, code, name, kcal_100, protein_100, fat_100, carbs_100, per, created_at, updated_at)
+           VALUES (?, ?, 'Flour', 350, 10, 1, 72, 'g', 0, 0)`,
+        )
+        .run(t.userId, CODE);
+    if (product && packG)
+      t.db
+        .prepare(
+          'INSERT INTO product_prefs (user_id, code, pack_g, updated_at) VALUES (?, ?, ?, 0)',
+        )
+        .run(t.userId, CODE, packG);
+    const send = async (body: Uint8Array, query = '') => {
+      const up = await t.app.request('/api/photos', {
+        method: 'POST',
+        headers: { 'content-type': 'image/jpeg', cookie: t.cookie },
+        body,
+      });
+      const { photoId } = (await up.json()) as { photoId: string };
+      const res = await t.app.request(
+        `/api/photos/${photoId}/recognize?mode=ingredients${query}`,
+        {
+          method: 'POST',
+          headers: { cookie: t.cookie, origin: 'http://localhost:3000' },
+        },
+      );
+      return { res, photoId };
+    };
+    return { ...t, send };
+  };
+  const flour = {
+    name: 'Flour',
+    grams: 1000,
+    kcal: 3500,
+    proteinG: 100,
+    fatG: 10,
+    carbsG: 720,
+    per100: { kcal: 350, proteinG: 10, fatG: 1, carbsG: 72 },
+    weight: 'barcode',
+    source: 'barcode',
+    barcode: CODE,
+  };
+
+  it('returns the product found by the barcode and deletes the photo', async () => {
+    const t = await prepare(null);
+    const { res, photoId } = await t.send(new Uint8Array(await barcodePhoto()));
+    expect(res.status).toBe(200);
+    const { items } = (await res.json()) as { items: unknown[] };
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject(flour);
+    expect(await t.stored(photoId)).toEqual([false, false]);
+  });
+
+  it('takes a default amount for a product without a package weight', async () => {
+    const t = await prepare(null, { packG: null });
+    const { res } = await t.send(new Uint8Array(await barcodePhoto()));
+    const { items } = (await res.json()) as { items: unknown[] };
+    expect(items).toEqual([
+      expect.objectContaining({ name: 'Flour', grams: 100, kcal: 350 }),
+    ]);
+  });
+
+  it('is an empty list for a photo without a barcode or a product not in the base', async () => {
+    const t = await prepare(null, { product: false });
+    const id = await t.upload();
+    const empty = await t.ingredients(id);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ items: [] });
+    const { res } = await t.send(new Uint8Array(await barcodePhoto()));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [] });
+  });
+
+  it('keeps 409 ai_not_configured when the barcode search is off', async () => {
+    const t = await prepare(null, { off: false });
+    for (const query of ['', '&ai=off']) {
+      const { res } = await t.send(new Uint8Array(await barcodePhoto()), query);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: { code: 'ai_not_configured' },
+      });
+    }
+  });
+
+  it('never asks the model with ai=off', async () => {
+    const model = mockModel({ items: [row] });
+    const t = await prepare(model);
+    const { res } = await t.send(
+      new Uint8Array(await barcodePhoto()),
+      '&ai=off',
+    );
+    expect(((await res.json()) as { items: unknown[] }).items).toEqual([
+      expect.objectContaining(flour),
+    ]);
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
 });
