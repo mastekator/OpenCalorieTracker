@@ -937,7 +937,7 @@ describe('MCP log_meal (ADR-0062 §4, §5)', () => {
   });
 });
 
-describe('MCP log_drink, log_weight, log_supplement, set_goal (ADR-0062 §2, §7)', () => {
+describe('MCP write tools (ADR-0062 §2, §7)', () => {
   const writer = async (modules = true) => {
     const t = await setup({ scope: 'write' });
     expect(
@@ -1167,5 +1167,147 @@ describe('MCP log_drink, log_weight, log_supplement, set_goal (ADR-0062 §2, §7
     expect(
       (await t.tool('set_goal', { goal: 'maintain' })).after,
     ).toMatchObject({ goal: 'maintain', targetWeight: null });
+  });
+
+  it('saves a recipe once per key, all ingredients or none (AC-2.7)', async () => {
+    const t = await writer();
+    const bad = await t.res('save_recipe', {
+      key: 'recipe-01',
+      name: 'Soup',
+      ingredients: [
+        { name: 'Water', grams: 500, kcal: 0 },
+        { name: 'Beef', grams: 200, kcal: -5 },
+      ],
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain('ingredients[1]');
+    const noGrams = await t.res('save_recipe', {
+      key: 'recipe-01',
+      name: 'Soup',
+      ingredients: [{ name: 'Beef', kcal: 300 }],
+    });
+    expect(noGrams.content[0].text).toContain('ingredients[0].grams');
+    expect(t.count('recipes')).toBe(0);
+    expect(t.count('mcp_writes')).toBe(0);
+
+    const args = {
+      key: 'recipe-01',
+      name: 'Soup',
+      ingredients: [
+        { name: 'Water', grams: 500, kcal: 0 },
+        { foodId: 'usda:173944', grams: 100 },
+      ],
+      steps: ['Boil', 'Serve'],
+      servings: 2,
+    };
+    const first = await t.tool('save_recipe', args);
+    expect(first).toMatchObject({ created: true, recipe: { name: 'Soup' } });
+    expect(await t.tool('save_recipe', args)).toEqual({
+      ...first,
+      created: false,
+    });
+    expect(t.count('recipes')).toBe(1);
+    const { recipes } = (await (
+      await t.call('GET', '/api/sync?since=0')
+    ).json()) as {
+      recipes: {
+        id: number;
+        servings: number;
+        steps: unknown[];
+        ingredients: { source: string; foodId: string | null }[];
+      }[];
+    };
+    expect(recipes).toHaveLength(1);
+    expect(recipes[0]).toMatchObject({ id: first.recipe.id, servings: 2 });
+    expect(recipes[0]!.steps).toHaveLength(2);
+    expect(recipes[0]!.ingredients[1]).toMatchObject({
+      source: 'food',
+      foodId: 'usda:173944',
+    });
+    expect(
+      (await t.call('DELETE', `/api/recipes/${first.recipe.id}`)).status,
+    ).toBe(204);
+    expect(await t.tool('save_recipe', args)).toEqual({ deleted: true });
+    expect(t.count('recipes')).toBe(0);
+  });
+
+  it('adds and sets fridge items in one go, once per key (AC-2.8)', async () => {
+    const t = await writer();
+    const added = await t.tool('update_fridge', {
+      key: 'fridge-01',
+      add: [{ name: 'Milk', qty: 1000, unit: 'ml' }],
+    });
+    expect(added).toMatchObject({
+      created: true,
+      items: [{ name: 'Milk', qty: 1000, unit: 'ml' }],
+    });
+    const milk = added.items[0].id as number;
+
+    const bad = await t.res('update_fridge', {
+      key: 'fridge-02',
+      add: [{ name: 'Eggs', qty: 10, unit: 'pcs' }],
+      set: [
+        { id: milk, qty: 0 },
+        { id: milk + 100, qty: 1 },
+      ],
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain('get_kitchen');
+    const badAdd = await t.res('update_fridge', {
+      key: 'fridge-02',
+      add: [
+        { name: 'Eggs', qty: 10, unit: 'pcs' },
+        { name: 'Rice', qty: -1, unit: 'g' },
+      ],
+    });
+    expect(badAdd.content[0].text).toContain('add');
+    expect(t.count('fridge_items')).toBe(1);
+
+    const args = {
+      key: 'fridge-02',
+      add: [{ name: 'Eggs', qty: 10, unit: 'pcs', pieceG: 55 }],
+      set: [{ id: milk, qty: 0 }],
+    };
+    const second = await t.tool('update_fridge', args);
+    expect(second.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'Eggs', qty: 10 }),
+        expect.objectContaining({ id: milk, qty: 0 }),
+      ]),
+    );
+    expect(
+      (
+        await t.call('PUT', `/api/fridge/items/${milk}`, {
+          name: 'Milk',
+          qty: 500,
+          unit: 'ml',
+          source: 'manual',
+        })
+      ).status,
+    ).toBe(200);
+    // A repeat applies nothing again and answers the items as they are now.
+    const again = await t.tool('update_fridge', args);
+    expect(again.created).toBe(false);
+    expect(again.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: milk, qty: 500 })]),
+    );
+    expect(t.count('fridge_items')).toBe(2);
+    const { fridgeItems } = (await (
+      await t.call('GET', '/api/sync?since=0')
+    ).json()) as { fridgeItems: unknown[] };
+    expect(fridgeItems).toHaveLength(2);
+  });
+
+  it('hides save_recipe and update_fridge without write access', async () => {
+    const t = await writer();
+    expect(
+      (await t.call('PATCH', '/api/account/settings', { mcpWrite: false }))
+        .status,
+    ).toBe(200);
+    const names = (await t.rpc('tools/list')).result.tools.map(
+      (x: { name: string }) => x.name,
+    );
+    expect(names).not.toContain('save_recipe');
+    expect(names).not.toContain('update_fridge');
   });
 });
