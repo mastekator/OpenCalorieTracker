@@ -25,6 +25,7 @@ import { rememberer } from '../barcodes/remember.js';
 import { parseMicros, readMeal, storedMicros, type MealRow } from './read.js';
 import { deleteMeals } from './remove.js';
 import { enqueueMealSaved } from '../webhooks/outbox.js';
+import { markMcpWrite } from '../mcp/mark.js';
 
 const DAY_MS = 86_400_000;
 const FUTURE_SLACK_MS = 5 * 60_000;
@@ -262,9 +263,7 @@ export function mealStore({
           mcpKey === undefined ? 0 : 1,
         ) as number;
       if (mcpKey !== undefined)
-        db.prepare(
-          `INSERT INTO mcp_writes (user_id, key, kind, ref, rev, created_at) VALUES (?, ?, 'meal', ?, ?, ?)`,
-        ).run(userId, mcpKey, input.clientId, rev, now);
+        markMcpWrite(db, userId, mcpKey, 'meal', input.clientId, rev);
       insertItems(
         userId,
         id,

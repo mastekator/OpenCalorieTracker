@@ -936,3 +936,236 @@ describe('MCP log_meal (ADR-0062 §4, §5)', () => {
     expect(sent[0]).not.toContain('byAssistant');
   });
 });
+
+describe('MCP log_drink, log_weight, log_supplement, set_goal (ADR-0062 §2, §7)', () => {
+  const writer = async (modules = true) => {
+    const t = await setup({ scope: 'write' });
+    expect(
+      (
+        await t.call('PATCH', '/api/account/settings', {
+          mcpWrite: true,
+          waterEnabled: modules,
+          supplementsEnabled: modules,
+        })
+      ).status,
+    ).toBe(200);
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    const res = async (name: string, args: unknown) =>
+      (await t.rpc('tools/call', { name, arguments: args })).result;
+    const tool = async (name: string, args: unknown) =>
+      (await res(name, args)).structuredContent;
+    const count = (table: string) =>
+      t.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+    const sync = async () =>
+      (await (await t.call('GET', '/api/sync?since=0')).json()) as {
+        drinkEntries: { clientId: string }[];
+        supplementDoses: { clientId: string }[];
+        weighings: { date: string; weightKg: number | null }[];
+      };
+    return { ...t, userId, res, tool, count, sync };
+  };
+
+  it('hides drink and supplement tools with their modules off', async () => {
+    const t = await writer(false);
+    const names = (await t.rpc('tools/list')).result.tools.map(
+      (x: { name: string }) => x.name,
+    );
+    expect(names).toEqual(expect.arrayContaining(['log_weight', 'set_goal']));
+    expect(names).not.toContain('log_drink');
+    expect(names).not.toContain('log_supplement');
+    const res = await t.rpc('tools/call', {
+      name: 'log_drink',
+      arguments: { key: 'drink-0001', volume: 250 },
+    });
+    expect(res.error).toEqual({ code: -32602, message: 'Unknown tool' });
+  });
+
+  it('logs a drink once per key, never brings a deleted one back', async () => {
+    const t = await writer();
+    const list = (await t.rpc('tools/list')).result.tools;
+    expect(JSON.stringify(list).length).toBeLessThanOrEqual(20_000);
+    const args = { key: 'drink-0001', drinkKey: 'tea', volume: 300 };
+    const first = await t.tool('log_drink', args);
+    expect(first).toMatchObject({
+      created: true,
+      entry: { date: serverToday(), name: 'tea', volume: 300, unit: 'ml' },
+    });
+    expect(await t.tool('log_drink', args)).toEqual({
+      ...first,
+      created: false,
+    });
+    const water = await t.tool('log_drink', { key: 'water-001', volume: 250 });
+    expect(water.entry).toMatchObject({ name: 'water', countsWater: true });
+    expect(t.count('drink_entries')).toBe(2);
+    const { drinkEntries } = await t.sync();
+    expect(drinkEntries).toHaveLength(2);
+
+    const own = await t.res('log_drink', {
+      key: 'own-00001',
+      drinkKey: 'custom:99',
+      volume: 250,
+    });
+    expect(own.isError).toBe(true);
+    expect(own.content[0].text).toContain('no own drinks');
+    const big = await t.res('log_drink', { key: 'big-00001', volume: 5000 });
+    expect(big.content[0].text).toMatch(/10–2000 ml[\s\S]*volume/);
+
+    const tea = t.db
+      .prepare("SELECT client_id FROM drink_entries WHERE drink_key = 'tea'")
+      .pluck()
+      .get() as string;
+    expect((await t.call('DELETE', `/api/drink-entries/${tea}`)).status).toBe(
+      204,
+    );
+    expect(await t.tool('log_drink', args)).toEqual({ deleted: true });
+    expect(t.count('drink_entries WHERE deleted = 0')).toBe(1);
+    const used = await t.res('log_weight', { key: 'drink-0001', weight: 70 });
+    expect(used.content[0].text).toContain('at key');
+  });
+
+  it('marks only own supplements, once per key', async () => {
+    const t = await writer();
+    const id = Number(
+      t.db
+        .prepare(
+          `INSERT INTO supplements (user_id, name, dose_amount, dose_unit, times_per_day, position, active_from, rev, created_at, updated_at)
+           VALUES (?, 'Iron', 1, 'tablet', 1, 0, '2026-01-01', 1, 0, 0)`,
+        )
+        .run(t.userId).lastInsertRowid,
+    );
+    const missing = await t.res('log_supplement', {
+      key: 'dose-0001',
+      supplementId: id + 1,
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0].text).toContain('get_supplements');
+    const args = { key: 'dose-0001', supplementId: id, time: '00:00' };
+    const first = await t.tool('log_supplement', args);
+    expect(first).toMatchObject({
+      created: true,
+      dose: { supplementId: id, name: 'Iron', date: serverToday() },
+    });
+    expect(await t.tool('log_supplement', args)).toEqual({
+      ...first,
+      created: false,
+    });
+    const { supplementDoses } = await t.sync();
+    expect(supplementDoses).toHaveLength(1);
+    expect(
+      (
+        await t.call(
+          'DELETE',
+          `/api/supplement-doses/${supplementDoses[0]!.clientId}`,
+        )
+      ).status,
+    ).toBe(204);
+    expect(await t.tool('log_supplement', args)).toEqual({ deleted: true });
+    expect(t.count('supplement_doses WHERE deleted = 0')).toBe(0);
+  });
+
+  it('keeps one weighing a day: another value only with replace (AC-2.5)', async () => {
+    const t = await writer();
+    const day = serverToday();
+    const profileWeight = () =>
+      t.db
+        .prepare('SELECT weight_kg FROM profiles WHERE user_id = ?')
+        .pluck()
+        .get(t.userId);
+    expect(
+      await t.tool('log_weight', { key: 'weight-01', weight: 70 }),
+    ).toEqual({ created: true, weighing: { date: day, weight: 70 } });
+    expect(profileWeight()).toBe(70);
+    expect(
+      await t.tool('log_weight', { key: 'weight-02', weight: 71.5 }),
+    ).toEqual({ exists: { date: day, weight: 70 } });
+    expect(profileWeight()).toBe(70);
+    expect(
+      await t.tool('log_weight', {
+        key: 'weight-03',
+        weight: 71.5,
+        replace: true,
+      }),
+    ).toMatchObject({ created: true, weighing: { weight: 71.5 } });
+    expect(profileWeight()).toBe(71.5);
+    expect((await t.sync()).weighings).toEqual([
+      expect.objectContaining({ date: day, weightKg: 71.5 }),
+    ]);
+    expect(
+      await t.tool('log_weight', { key: 'weight-03', weight: 71.5 }),
+    ).toEqual({ created: false, weighing: { date: day, weight: 71.5 } });
+    const low = await t.res('log_weight', { key: 'weight-04', weight: 20 });
+    expect(low.content[0].text).toMatch(/30–300 kg[\s\S]*weight/);
+    expect((await t.call('DELETE', `/api/weighings/${day}`)).status).toBe(200);
+    expect(
+      await t.tool('log_weight', { key: 'weight-03', weight: 71.5 }),
+    ).toEqual({ deleted: true });
+  });
+
+  it('changes the norm, goal and weight as the app does (AC-2.9, E-10)', async () => {
+    const t = await writer();
+    t.db
+      .prepare(
+        `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal, updated_at)
+         VALUES (?, 'female', '1990-01-01', 165, 70, 'light', 'maintain', 0)`,
+      )
+      .run(t.userId);
+    const list = (await t.rpc('tools/list')).result.tools;
+    expect(
+      list.find((x: { name: string }) => x.name === 'set_goal').annotations,
+    ).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+
+    // A calculated norm follows the weight.
+    const heavier = await t.tool('set_goal', { weight: 80 });
+    expect(heavier.before).toMatchObject({
+      normSource: 'calculated',
+      goal: 'maintain',
+      weight: 70,
+    });
+    expect(heavier.after.weight).toBe(80);
+    expect(heavier.after.normKcal).toBeGreaterThan(heavier.before.normKcal);
+
+    // The app's bounds, 800–6000 (E-10): below the sex floor is only a warning there.
+    const low = await t.res('set_goal', { normKcal: 700 });
+    expect(low.isError).toBe(true);
+    expect(low.content[0].text).toMatch(/800[\s\S]*normKcal/);
+    expect((await t.tool('set_goal', { goal: 'maintain' })).after).toEqual(
+      heavier.after,
+    );
+
+    const manual = await t.tool('set_goal', {
+      normKcal: 1800,
+      goal: 'lose',
+      targetWeight: 65,
+    });
+    expect(manual.after).toEqual({
+      normKcal: 1800,
+      normSource: 'manual',
+      goal: 'lose',
+      targetWeight: 65,
+      weight: 80,
+    });
+    const { manual: m } = (await (
+      await t.call('GET', '/api/profile')
+    ).json()) as {
+      manual: {
+        proteinPct: number;
+        fatPct: number;
+        carbsPct: number;
+        adaptiveAt: null;
+      };
+    };
+    expect(m.proteinPct + m.fatPct + m.carbsPct).toBe(100);
+    expect(m.adaptiveAt).toBeNull();
+    // A manual norm stays when the weight changes.
+    expect((await t.tool('set_goal', { weight: 75 })).after).toMatchObject({
+      normKcal: 1800,
+      weight: 75,
+    });
+    expect(
+      (await t.tool('set_goal', { goal: 'maintain' })).after,
+    ).toMatchObject({ goal: 'maintain', targetWeight: null });
+  });
+});

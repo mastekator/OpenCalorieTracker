@@ -1,3 +1,4 @@
+import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
   addDays,
@@ -10,6 +11,7 @@ import {
   supplementPatchSchema,
   type CompositionRow,
   type Dose,
+  type DoseInput,
   type Supplement,
   type SupplementUnit,
 } from '@oct/shared';
@@ -18,6 +20,7 @@ import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { serverToday } from '../profile/routes.js';
+import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
 export interface SupplementRow {
@@ -88,7 +91,8 @@ const checkDate = (date: string) => {
 };
 
 /** The supplement list (online only) and "taken" marks (offline queue), ADR-0025 §3; reads come through /api/sync. */
-export function supplementRoutes({ db }: AppDeps) {
+/** Supplement lookups and dose marks shared by the routes and MCP (ADR-0062 §5). */
+export function supplementStore(db: Database) {
   const find = (userId: number, id: string | number) =>
     db
       .prepare('SELECT * FROM supplements WHERE id = ? AND user_id = ?')
@@ -99,6 +103,55 @@ export function supplementRoutes({ db }: AppDeps) {
         'SELECT * FROM supplement_doses WHERE user_id = ? AND client_id = ?',
       )
       .get(userId, clientId) as DoseRow | undefined;
+
+  /** Marks a dose; a replay of the same clientId gets the mark it already made. */
+  const addDose = (userId: number, input: DoseInput, mcpKey?: string) => {
+    const existing = findDose(userId, input.clientId);
+    if (existing) return { dose: toDose(existing), created: false };
+    checkDate(input.date);
+    // A stopped supplement takes marks too: past days (AC-5.4).
+    const s = find(userId, input.supplementId);
+    if (!s) throw new ApiError(404, 'not_found');
+    // The dose at the mark time; old queued marks without it get the current one.
+    const doseAmount =
+      'doseAmount' in input ? (input.doseAmount ?? null) : s.dose_amount;
+    const doseUnit =
+      'doseUnit' in input ? (input.doseUnit ?? null) : s.dose_unit;
+    db.transaction(() => {
+      const rev = bumpRev(db, userId);
+      db.prepare(
+        `INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at,
+         dose_amount, dose_unit, composition, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        userId,
+        s.id,
+        input.clientId,
+        input.date,
+        Date.parse(input.takenAt),
+        doseAmount,
+        doseUnit,
+        // The server takes the snapshot: later edits of the composition leave this mark as is.
+        writeComposition(
+          doseComposition(
+            readComposition(s.composition),
+            { doseAmount: s.dose_amount, doseUnit: s.dose_unit },
+            doseAmount,
+            doseUnit,
+          ),
+        ),
+        rev,
+      );
+      if (mcpKey !== undefined)
+        markMcpWrite(db, userId, mcpKey, 'dose', input.clientId, rev);
+    })();
+    return { dose: toDose(findDose(userId, input.clientId)!), created: true };
+  };
+
+  return { find, findDose, addDose };
+}
+
+export function supplementRoutes({ db }: AppDeps) {
+  const { find, findDose, addDose } = supplementStore(db);
   const activeIds = (userId: number) =>
     db
       .prepare(
@@ -255,47 +308,8 @@ export function supplementRoutes({ db }: AppDeps) {
         requireUser,
         validate('json', doseInputSchema),
         (c) => {
-          const userId = c.var.user.id;
-          const input = c.req.valid('json');
-          // A replay of the queued operation gets the mark it already made.
-          const existing = findDose(userId, input.clientId);
-          if (existing) return c.json(toDose(existing), 200);
-          checkDate(input.date);
-          // A stopped supplement takes marks too: past days (AC-5.4).
-          const s = find(userId, input.supplementId);
-          if (!s) throw new ApiError(404, 'not_found');
-          // The dose at the mark time; old queued marks without it get the current one.
-          const doseAmount =
-            'doseAmount' in input ? (input.doseAmount ?? null) : s.dose_amount;
-          const doseUnit =
-            'doseUnit' in input ? (input.doseUnit ?? null) : s.dose_unit;
-          db.transaction(() =>
-            db
-              .prepare(
-                `INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at,
-               dose_amount, dose_unit, composition, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-              )
-              .run(
-                userId,
-                s.id,
-                input.clientId,
-                input.date,
-                Date.parse(input.takenAt),
-                doseAmount,
-                doseUnit,
-                // The server takes the snapshot: later edits of the composition leave this mark as is.
-                writeComposition(
-                  doseComposition(
-                    readComposition(s.composition),
-                    { doseAmount: s.dose_amount, doseUnit: s.dose_unit },
-                    doseAmount,
-                    doseUnit,
-                  ),
-                ),
-                bumpRev(db, userId),
-              ),
-          )();
-          return c.json(toDose(findDose(userId, input.clientId)!), 201);
+          const { dose, created } = addDose(c.var.user.id, c.req.valid('json'));
+          return c.json(dose, created ? 201 : 200);
         },
       )
       .delete('/supplement-doses/:clientId', requireUser, (c) => {

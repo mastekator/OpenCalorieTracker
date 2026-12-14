@@ -12,6 +12,7 @@ import {
   waterGoalPutSchema,
   type Drink,
   type DrinkEntry,
+  type DrinkEntryInput,
   type DrinkInput,
   type DrinkSnapshot,
   type IllustrationId,
@@ -23,6 +24,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
+import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
 /** Drinks sent to the model for «What is it?» options: last changed first, at most 100 (ADR-0062 §3). */
@@ -128,8 +130,8 @@ const drinkCols = (d: DrinkInput) =>
     +d.countsWater,
   ] as const;
 
-/** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
-export function drinkRoutes({ config, db }: AppDeps) {
+/** Drink lookups and entry writes shared by the routes and MCP (ADR-0062 §5). */
+export function drinkStore(db: Database) {
   const findDrink = (userId: number, id: string) =>
     db
       .prepare('SELECT * FROM drinks WHERE id = ? AND user_id = ?')
@@ -140,18 +142,6 @@ export function drinkRoutes({ config, db }: AppDeps) {
         'SELECT * FROM drink_entries WHERE user_id = ? AND client_id = ?',
       )
       .get(userId, clientId) as EntryRow | undefined;
-
-  /** A photo to attach: the user's upload (404) not owned by anything but this drink (409), as for meals. */
-  const checkPhoto = (
-    userId: number,
-    photoId: string,
-    drinkId: number | null,
-  ) => {
-    const preview = photoPath(config.dataDir, userId, photoId, 'preview');
-    if (!preview || !existsSync(preview)) throw new ApiError(404, 'not_found');
-    if (photoTaken(db, photoId, null, drinkId))
-      throw new ApiError(409, 'photo_in_use');
-  };
 
   /**
    * The snapshot of a drink by key. An own drink, deleted too, takes the client's `snapshot`
@@ -193,6 +183,69 @@ export function drinkRoutes({ config, db }: AppDeps) {
       },
       ml,
     );
+  };
+
+  /** Logs an entry; a replay of the same clientId gets the one it already made. */
+  const addDrinkEntry = (
+    userId: number,
+    input: DrinkEntryInput,
+    mcpKey?: string,
+  ) => {
+    const existing = findEntry(userId, input.clientId);
+    if (existing) return { entry: toDrinkEntry(existing), created: false };
+    checkDate(input.date);
+    const snap: DrinkSnapshot =
+      'drinkKey' in input
+        ? snapshotOf(userId, input.drinkKey, input.ml, input.snapshot)
+        : { ...input.photo, ml: input.ml };
+    db.transaction(() => {
+      const rev = bumpRev(db, userId);
+      db.prepare(
+        `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
+         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        userId,
+        input.clientId,
+        input.date,
+        Date.parse(input.takenAt),
+        'drinkKey' in input ? input.drinkKey : null,
+        snap.name ?? null,
+        snap.illustration,
+        snap.ml,
+        +(input.countsWater ?? snap.countsWater),
+        snap.kcal,
+        snap.proteinG,
+        snap.fatG,
+        snap.carbsG,
+        rev,
+      );
+      if (mcpKey !== undefined)
+        markMcpWrite(db, userId, mcpKey, 'drink', input.clientId, rev);
+    })();
+    return {
+      entry: toDrinkEntry(findEntry(userId, input.clientId)!),
+      created: true,
+    };
+  };
+
+  return { findDrink, findEntry, snapshotOf, addDrinkEntry };
+}
+
+/** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
+export function drinkRoutes({ config, db }: AppDeps) {
+  const { findDrink, findEntry, snapshotOf, addDrinkEntry } = drinkStore(db);
+
+  /** A photo to attach: the user's upload (404) not owned by anything but this drink (409), as for meals. */
+  const checkPhoto = (
+    userId: number,
+    photoId: string,
+    drinkId: number | null,
+  ) => {
+    const preview = photoPath(config.dataDir, userId, photoId, 'preview');
+    if (!preview || !existsSync(preview)) throw new ApiError(404, 'not_found');
+    if (photoTaken(db, photoId, null, drinkId))
+      throw new ApiError(409, 'photo_in_use');
   };
 
   return new Hono<AuthEnv>()
@@ -302,41 +355,11 @@ export function drinkRoutes({ config, db }: AppDeps) {
       requireUser,
       validate('json', drinkEntryInputSchema),
       (c) => {
-        const userId = c.var.user.id;
-        const input = c.req.valid('json');
-        // A replay of the queued operation gets the entry it already made.
-        const existing = findEntry(userId, input.clientId);
-        if (existing) return c.json(toDrinkEntry(existing), 200);
-        checkDate(input.date);
-        const snap: DrinkSnapshot =
-          'drinkKey' in input
-            ? snapshotOf(userId, input.drinkKey, input.ml, input.snapshot)
-            : { ...input.photo, ml: input.ml };
-        db.transaction(() =>
-          db
-            .prepare(
-              `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
-               illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, rev)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
-            .run(
-              userId,
-              input.clientId,
-              input.date,
-              Date.parse(input.takenAt),
-              'drinkKey' in input ? input.drinkKey : null,
-              snap.name ?? null,
-              snap.illustration,
-              snap.ml,
-              +(input.countsWater ?? snap.countsWater),
-              snap.kcal,
-              snap.proteinG,
-              snap.fatG,
-              snap.carbsG,
-              bumpRev(db, userId),
-            ),
-        )();
-        return c.json(toDrinkEntry(findEntry(userId, input.clientId)!), 201);
+        const { entry, created } = addDrinkEntry(
+          c.var.user.id,
+          c.req.valid('json'),
+        );
+        return c.json(entry, created ? 201 : 200);
       },
     )
     .patch(
