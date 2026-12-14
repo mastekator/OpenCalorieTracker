@@ -7,6 +7,7 @@ import {
   type Profile,
 } from '@oct/shared';
 import type { HealthPlugin } from '@oct/health';
+import { putEnergy } from '../api/energy';
 import { onChange } from '../data/changes';
 import type { Db } from '../data/db';
 import type { Key } from '../i18n/translate';
@@ -47,9 +48,9 @@ export const healthKey = (
   // install and install_button are Android's own: shown only there.
   (android ? `integr.health_android.${key}` : `integr.health.${key}`) as Key;
 
-// «Write meals» and «Read into profile» are kept on this phone per user, like «AI on this device»:
+// «Write meals», «Read into profile» and «Burned calories» are kept on this phone per user, like «AI on this device»:
 // never sent to the server.
-type Flag = 'Meals' | 'Profile';
+type Flag = 'Meals' | 'Profile' | 'Energy';
 const key = (flag: Flag, userId: number) => `oct.health${flag}.${userId}`;
 const listeners = new Set<() => void>();
 
@@ -85,6 +86,8 @@ export const useHealthMeals = (userId?: number) => useFlag('Meals', userId);
 export const readHealthProfile = (userId?: number) =>
   readFlag('Profile', userId);
 export const useHealthProfile = (userId?: number) => useFlag('Profile', userId);
+export const readHealthEnergy = (userId?: number) => readFlag('Energy', userId);
+export const useHealthEnergy = (userId?: number) => useFlag('Energy', userId);
 
 export type HealthProfile = Awaited<ReturnType<HealthPlugin['readProfile']>>;
 
@@ -134,6 +137,34 @@ export function profileChanges(
 }
 
 const dayMs = 86_400_000;
+
+/**
+ * Sends active energy of the last `days` local days (ADR-0048 §7). The server keeps one value a
+ * date, so sending a day again replaces it. Days without energy are left out: on iOS a refused
+ * read looks the same as no data.
+ */
+export async function sendEnergy(
+  db: Db,
+  plugin: HealthPlugin,
+  days: number,
+  now = new Date(),
+) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - (days - 1));
+  const { days: read } = await plugin.readActiveEnergy({
+    from: from.toISOString(),
+    to: now.toISOString(),
+  });
+  const put = read
+    .map((d) => ({
+      date: d.date,
+      activeKcal: Math.min(10000, Math.round(d.kcal)),
+    }))
+    .filter((d) => d.activeKcal > 0)
+    .slice(-31);
+  if (put.length) await putEnergy(db, { days: put });
+}
 
 /**
  * One pass: writes what is new or edited, deletes from Health what left the diary. A failed write
@@ -196,7 +227,8 @@ export async function syncHealthMeals(
 /**
  * Passes at start, on return to the app and after each change of the local copy (a pull, an edit,
  * a delete); while «Write meals» is off, nothing. Passes never overlap: a change during one runs
- * one more after it.
+ * one more after it. Burned calories go at start and on return only, today and yesterday (a late
+ * workout lands after midnight); a failure waits for the next time.
  */
 export function startHealthSync(db: Db, userId: number) {
   let stopped = false;
@@ -222,6 +254,11 @@ export function startHealthSync(db: Db, userId: number) {
       }
     }
   };
+  const energy = async () => {
+    if (stopped || !readHealthEnergy(userId)) return;
+    const plugin = (await healthPlugin())?.plugin;
+    if (plugin) await sendEnergy(db, plugin, 2).catch(() => undefined);
+  };
   const offChange = onChange(() => void run());
   const offToggle = subscribe(() => void run());
   let removeApp: (() => Promise<void>) | undefined;
@@ -229,12 +266,15 @@ export function startHealthSync(db: Db, userId: number) {
     if (import.meta.env.MODE !== 'native') return;
     const { App } = await import('@capacitor/app');
     const listener = await App.addListener('appStateChange', (state) => {
-      if (state.isActive) void run();
+      if (!state.isActive) return;
+      void run();
+      void energy();
     });
     if (stopped) await listener.remove();
     else removeApp = () => listener.remove();
   })();
   void run();
+  void energy();
   return () => {
     stopped = true;
     offChange();
