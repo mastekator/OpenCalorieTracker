@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file.
 - Server: sign-in for the mobile app — the `/native-login` page gives the app a one-time code, and `POST /api/auth/native/token` exchanges it (PKCE) for a session
 - Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
 - Today: «Burned N kcal» from the phone at the bottom of the «Left» card, with a sheet on why the remaining kcal stay the same; shown only when today has a total
+- MCP: the assistant reads recipes, the fridge and ready dishes, weight, reports, supplements, water, fiber and micronutrients and streaks, and searches foods; a module that is off stays hidden from it
+- MCP screen: the «Food restrictions and active kcal» switch and the list of what the assistant sees
 
 ## 0.7.1 — 2026-12-10
 

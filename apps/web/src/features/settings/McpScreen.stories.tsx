@@ -3,6 +3,7 @@ import { tr } from '../../../.storybook/tr';
 import type { AccountSettings, MeResponse } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import { List, ListRow } from '../../ui/List/List';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { McpScreen } from './McpScreen';
 
@@ -10,7 +11,11 @@ const user = { id: 41, role: 'user', locale: 'en' } as MeResponse;
 
 /** The switch from the settings, the admin's ban from /api/integrations, a new token from POST /api/tokens. */
 const serve =
-  ({ on = true, blocked = false } = {}) =>
+  ({
+    on = true,
+    blocked = false,
+    settings = {} as Partial<AccountSettings>,
+  } = {}) =>
   async ({ globals }: Pick<StoryContext, 'globals'>) => {
     const db = await openUserDb(user.id);
     await db.put(
@@ -19,6 +24,7 @@ const serve =
         units: 'metric',
         locale: globals.locale,
         mcpEnabled: on,
+        ...settings,
       } as AccountSettings,
       'settings',
     );
@@ -101,3 +107,46 @@ export const TokenCreatedDark: Story = { ...TokenCreated, ...dark };
 /** The admin forbade tokens: the lock, the switch off. */
 export const Blocked: Story = { beforeEach: serve({ blocked: true }) };
 export const BlockedDark: Story = { ...Blocked, ...dark };
+
+const ALL_ON = {
+  waterEnabled: true,
+  supplementsEnabled: true,
+  microsEnabled: true,
+  streaksEnabled: true,
+  mcpDiet: true,
+};
+
+/** OCT-1014: every module and the restrictions switch on — the full list. */
+export const AllModules: Story = { beforeEach: serve({ settings: ALL_ON }) };
+export const AllModulesDark: Story = { ...AllModules, ...dark };
+
+/** OCT-1014: modules and streaks off — only what is always there. */
+export const ModulesOff: Story = {
+  beforeEach: serve({
+    settings: {
+      waterEnabled: false,
+      supplementsEnabled: false,
+      microsEnabled: false,
+      streaksEnabled: false,
+    },
+  }),
+};
+export const ModulesOffDark: Story = { ...ModulesOff, ...dark };
+
+const LONG_NAME =
+  'Fiber, micronutrients and every vitamin from food and supplements, per day total';
+const LONG_WORD = 'Micronutrientsandfiberfromyourownproduct';
+
+/** OCT-1014: the module list's rows with an 80-character name and a 40-character word, at 320 px. */
+export const LongModuleName: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  render: () => (
+    <div className="settings">
+      <List title={LONG_WORD}>
+        <ListRow chevron={false}>{LONG_NAME}</ListRow>
+        <ListRow chevron={false}>{LONG_WORD}</ListRow>
+      </List>
+    </div>
+  ),
+};
+export const LongModuleNameDark: Story = { ...LongModuleName, ...dark };
