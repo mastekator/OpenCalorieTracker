@@ -410,7 +410,9 @@ export const en = {
       intro_system_profile:
         'Next, the system asks about each data type — allow the ones you want in your profile.',
       offer_title: 'Apple Health has other values',
-      offer_line: '{field}: {health} in Apple Health · {app} in profile',
+      offer_line: '{field}: {health} instead of {app}',
+      offer_line_new: '{field}: {health}',
+      offer_done: 'Profile updated',
       offer_update: 'Update',
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
@@ -437,7 +439,6 @@ export const en = {
       intro_system_profile:
         'Next, Health Connect asks for permissions. Turn on Weight and Height.',
       offer_title: 'Health Connect has other values',
-      offer_line: '{field}: {health} in Health Connect · {app} in profile',
     },
     export: {
       title: 'Export data',

@@ -183,8 +183,9 @@ it('«Update» only the weight: one weighing for today, no profile save', async 
   localStorage.setItem('oct.healthProfile.736', '1');
   healthProfile.mockResolvedValueOnce({ weightKg: 72.4, heightCm: 172 });
   await show();
-  await screen.findByText(
-    'Weight: 72.4 kg in Apple Health · 73.1 kg in profile',
+  await screen.findByText('Apple Health has other values');
+  expect(document.querySelector('.settings__offer li')?.textContent).toBe(
+    'Weight: 72.4\u00a0kg instead of 73.1\u00a0kg',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Update' }));
   await vi.waitFor(() => expect(putWeighing).toHaveBeenCalledTimes(1));
@@ -208,6 +209,14 @@ it('«Update» height and weight: the weighing, then the profile with the rest k
     manual: null,
     diet: data.profile.diet,
   });
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: 'Profile' }),
+    ),
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole('switch', { name: 'Profile' }),
+  );
 });
 
 it('«Not now» hides the offer and changes nothing', async () => {
@@ -216,6 +225,9 @@ it('«Not now» hides the offer and changes nothing', async () => {
   await show();
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
   expect(screen.queryByText('Apple Health has other values')).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('switch', { name: 'Profile' }),
+  );
   expect(putWeighing).not.toHaveBeenCalled();
   expect(saveProfile).not.toHaveBeenCalled();
 });

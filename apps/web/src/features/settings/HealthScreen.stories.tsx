@@ -60,6 +60,7 @@ export const ProfileOfferNarrow: Story = {
       { field: 'weightKg', health: 299.9, app: 30 },
       { field: 'heightCm', health: 250, app: 100 },
       { field: 'birthDate', health: '1928-09-30', app: '2008-12-31' },
+      { field: 'sex', health: 'female', app: null },
     ],
   },
   globals: { locale: 'ru', viewport: { value: 'phone320' } },

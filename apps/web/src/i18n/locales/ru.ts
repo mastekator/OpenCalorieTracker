@@ -416,7 +416,9 @@ const ru: DeepPartial<typeof en> = {
       intro_system_profile:
         'Дальше система спросит про каждый тип данных\u00a0— разрешите те, что нужны в профиле.',
       offer_title: 'В «Здоровье» другие значения',
-      offer_line: '{field}: в «Здоровье» {health} · в профиле {app}',
+      offer_line: '{field}: {health} вместо {app}',
+      offer_line_new: '{field}: {health}',
+      offer_done: 'Профиль обновлён',
       offer_update: 'Обновить',
     },
     health_android: {
@@ -442,7 +444,6 @@ const ru: DeepPartial<typeof en> = {
       intro_system_profile:
         'Дальше Health Connect спросит разрешения. Включите «Вес» и «Рост».',
       offer_title: 'В Health Connect другие значения',
-      offer_line: '{field}: в Health Connect {health} · в профиле {app}',
     },
     export: {
       title: 'Экспорт данных',

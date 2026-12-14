@@ -60,6 +60,11 @@ const FIELD_KEYS = {
 
 type Intro = 'meals' | 'profile';
 
+/** The offer goes away with the focused button: focus lands on the switch it came from. */
+const PROFILE_SWITCH = 'health-profile-switch';
+const focusProfileSwitch = () =>
+  document.getElementById(PROFILE_SWITCH)?.focus();
+
 type ViewProps = {
   /** null while asking the phone. */
   available: boolean | null;
@@ -147,15 +152,33 @@ export function HealthView({
           }
         >
           <ul className="settings__offer">
-            {offer.map((row) => (
-              <li key={row.field}>
-                {t(healthKey('offer_line', android), {
-                  field: t(FIELD_KEYS[row.field]),
-                  health: show({ ...row, app: row.health } as OfferRow) ?? '',
-                  app: show(row) ?? '—',
-                })}
-              </li>
-            ))}
+            {offer.map((row) => {
+              const app = show(row);
+              const values = {
+                health: show({ ...row, app: row.health } as OfferRow),
+                app,
+              };
+              // {health} and {app} stay in the text and become nowrap spans: a date never breaks inside.
+              const line = t(
+                app === null
+                  ? 'integr.health.offer_line_new'
+                  : 'integr.health.offer_line',
+                { field: t(FIELD_KEYS[row.field]) },
+              );
+              return (
+                <li key={row.field}>
+                  {line.split(/\{(health|app)\}/).map((part, i) =>
+                    i % 2 ? (
+                      <span key={i} className="settings__offer-value">
+                        {values[part as 'health' | 'app']}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Banner>
       )}
@@ -201,6 +224,7 @@ export function HealthView({
               disabled={!available}
               onChange={(v) => onToggleProfile?.(v)}
               label={t('integr.health.profile')}
+              id={PROFILE_SWITCH}
             />
           }
         >
@@ -306,6 +330,9 @@ export function HealthScreen() {
           manual: profile.manual,
           diet: profile.diet,
         });
+      setDismissed(true);
+      focusProfileSwitch();
+      toast({ text: t('integr.health.offer_done') });
     } catch {
       toast({ text: t('save.error') });
     }
@@ -347,7 +374,10 @@ export function HealthScreen() {
         value ? setIntro('profile') : setProfileOn(false)
       }
       onUpdate={() => void update()}
-      onDismiss={() => setDismissed(true)}
+      onDismiss={() => {
+        setDismissed(true);
+        focusProfileSwitch();
+      }}
       onContinue={() => void allow()}
       onNotNow={() => setIntro(undefined)}
       onOpenSettings={() =>
