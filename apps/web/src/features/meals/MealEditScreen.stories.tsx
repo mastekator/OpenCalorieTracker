@@ -395,6 +395,32 @@ const existing = {
   onCopy: fn(),
 } satisfies Partial<Props>;
 export const Existing: Story = { args: existing };
+/** AC-2.13: «Logged by assistant» under the time; an 80-character name and a 40-character word at 320 px. */
+const byAssistant = {
+  ...existing,
+  meal: {
+    ...savedMeal,
+    byAssistant: true,
+    items: savedMeal.items.map((d, i) =>
+      i === 0
+        ? {
+            ...d,
+            name: 'Buckwheat with mushrooms, caramelised onion, sour cream and a little fresh dill.',
+          }
+        : i === 1
+          ? { ...d, name: 'Chickenbreastgrilledwithlemonandthymeoil' }
+          : d,
+    ),
+  },
+} satisfies Partial<Props>;
+export const ByAssistant: Story = {
+  args: byAssistant,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const ByAssistantDark: Story = {
+  args: byAssistant,
+  globals: { viewport: { value: 'phone320' }, ...dark },
+};
 /** OCT-629 3.5: a serving from cooked — the «from cooked» badge and what is left under it. */
 const fromCooked = {
   ...existing,

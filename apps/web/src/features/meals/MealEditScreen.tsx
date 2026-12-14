@@ -1716,6 +1716,10 @@ export function MealEditScreen({
                 />
               </label>
             )}
+            {meal?.byAssistant && (
+              // AC-2.13: only in the opened meal, not in diary lists.
+              <p className="meal-edit__by">{t('edit.by_assistant')}</p>
+            )}
             {date && (
               // The same trick as a saved meal: the time as in the title, the native picker on top.
               <label className="meal-edit__when">
