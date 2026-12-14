@@ -844,7 +844,10 @@ describe('MCP log_meal (ADR-0062 §4, §5)', () => {
         cookedG: 300,
       })
     ).json()) as { id: number };
-    const userId = t.db.prepare('SELECT id FROM users').pluck().get();
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get();
     t.db
       .prepare(
         `INSERT INTO user_products (user_id, code, name, kcal_100, per, created_at, updated_at)
