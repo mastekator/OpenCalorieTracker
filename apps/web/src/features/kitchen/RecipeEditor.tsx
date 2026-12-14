@@ -1,4 +1,5 @@
 import { useCallback, useId, useRef, useState, type ChangeEvent } from 'react';
+import type { BarcodePhoto } from '../../ui/BarcodeField/BarcodeField';
 import { flushSync } from 'react-dom';
 import {
   Camera,
@@ -80,6 +81,7 @@ import { unitOf, useWeight, weightIn } from '../../ui/weightUnits';
 import { useUnits } from './units';
 import {
   IngredientPhotoSheet,
+  useBarcodePhoto,
   useIngredientPhoto,
 } from './IngredientPhotoSheet';
 import { Per100Fields, type MacroKey, type Per100Values } from './Per100Fields';
@@ -123,6 +125,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   const units = useUnits();
   const settings = useSettings();
   const photo = useIngredientPhoto();
+  const barcodePhoto = useBarcodePhoto(photo);
   if (id !== undefined && recipe === null)
     return <Redirect to="/kitchen" replace />;
   if (id !== undefined && !recipe) return null;
@@ -140,6 +143,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       compose={state?.compose}
       online={online}
       photo={photo}
+      barcodePhoto={barcodePhoto}
       units={units}
       search={search}
       fridge={fridge}
@@ -214,6 +218,8 @@ type Props = {
   online: boolean;
   /** «Take a photo» in «+ Ingredient» (useIngredientPhoto); none: no row. */
   photo?: 'ai' | 'barcode';
+  /** The camera in «Barcode» of the picker and the manual sheet (useBarcodePhoto). */
+  barcodePhoto?: BarcodePhoto;
   /** Weights shown and typed in grams or ounces; saved in grams (AC-2.6). */
   units?: Units;
   search: (query: string) => Promise<HistoryDish[]>;
@@ -285,6 +291,7 @@ export function RecipeEditor({
   compose,
   online,
   photo,
+  barcodePhoto,
   units,
   search,
   fridge,
@@ -1166,6 +1173,7 @@ export function RecipeEditor({
           foods={foods}
           off={off}
           lookup={lookup}
+          barcodePhoto={barcodePhoto}
           // The amount sheet opens with the product picked, as from its own search.
           onFood={(food) => setSheet({ kind: 'manual', name: '', food })}
           onProduct={(product) =>
@@ -1257,6 +1265,9 @@ export function RecipeEditor({
           product={sheet.product}
           barcode={sheet.ai ? undefined : sheet.product?.code}
           lookup={lookup}
+          barcodePhoto={barcodePhoto}
+          // A found package: the weight is typed, the package weight only a hint (OCT-1025).
+          blankAmount={!sheet.ai}
           amountTitle={t('editor.used')}
           // A found product comes with its share (ADR-0040 §1); a code not found: the user's own product.
           foods={foods}

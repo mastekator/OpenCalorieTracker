@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { Barcode } from 'lucide-react';
-import { normalizeGtin } from '@oct/shared';
+import { Barcode, Camera } from 'lucide-react';
+import { normalizeGtin, type IngredientsRecognition } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import type { BarcodeResult } from '../../data/products';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/translate';
@@ -32,6 +33,12 @@ export function missingNote(r: BarcodeResult) {
           : 'not_found';
 }
 
+/** Reads a photo of a package the way «Ingredients from photo» does (OCT-1025). */
+export type BarcodePhoto = (
+  file: File,
+  signal: AbortSignal,
+) => Promise<IngredientsRecognition>;
+
 type Props = {
   value: string;
   onChange: (value: string) => void;
@@ -46,6 +53,8 @@ type Props = {
   autoFind?: boolean;
   /** The caller shows the answer itself: no found banner, no miss note (supplements). */
   quiet?: boolean;
+  /** Set: a camera in the empty field (OCT-1025); the photo's products, as «Ingredients from photo» reads them. */
+  photo?: BarcodePhoto;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -59,6 +68,7 @@ export function BarcodeField({
   onResult,
   autoFind,
   quiet,
+  photo,
   ref,
 }: Props) {
   const { t } = useT();
@@ -66,6 +76,10 @@ export function BarcodeField({
   const [wrong, setWrong] = useState(false);
   // Shown while the field still holds the code it answers.
   const [answer, setAnswer] = useState<{ code: string; r: BarcodeResult }>();
+  const [reading, setReading] = useState(false);
+  // What the last photo gave when it filled nothing; cleared by typing.
+  const [shot, setShot] = useState<{ text: string; found?: boolean }>();
+  const fileInput = useRef<HTMLInputElement>(null);
   const asked = useRef('');
   const pending = useRef<AbortController>(undefined);
   const code = normalizeGtin(value);
@@ -75,6 +89,7 @@ export function BarcodeField({
 
   const find = async () => {
     if (!code) return setWrong(true);
+    setShot(undefined);
     asked.current = code;
     setSearching(true);
     pending.current?.abort();
@@ -102,6 +117,56 @@ export function BarcodeField({
     // Once: a later code is looked up by «Find».
   }, []);
 
+  const shoot = async (file: File) => {
+    pending.current?.abort();
+    const { signal } = (pending.current = new AbortController());
+    asked.current = '';
+    setSearching(false);
+    setShot(undefined);
+    setReading(true);
+    let r: IngredientsRecognition;
+    try {
+      r = await photo!(file, signal);
+    } catch (err) {
+      if (signal.aborted) return;
+      setReading(false);
+      return setShot({
+        text: t(
+          err instanceof ApiError && err.code === 'network'
+            ? 'editor.products.offline_body'
+            : 'manual_dish.barcode.photo_fail',
+        ),
+      });
+    }
+    // Closed or typed on meanwhile: the form is not filled.
+    if (signal.aborted) return;
+    setReading(false);
+    const [item, ...more] = r.items;
+    const miss = r.missed?.[0];
+    if (more.length)
+      return setShot({ text: t('manual_dish.barcode.photo_many') });
+    if (item?.product) {
+      onChange(item.barcode ?? item.product.code);
+      onResult({ product: item.product, from: null, off: 'found' });
+      return setShot({
+        text: t('manual_dish.barcode.photo_found'),
+        found: true,
+      });
+    }
+    if (!miss) return setShot({ text: t('manual_dish.barcode.photo_fail') });
+    // Read but not found: the code stays in the field, «Find» asks again.
+    onChange(miss.code);
+    onResult({ product: null, from: null, off: miss.status });
+    setShot({
+      text: t(
+        miss.status === 'down'
+          ? 'editor.products.down_body'
+          : 'editor.products.not_in_base_body',
+        { code: miss.code },
+      ),
+    });
+  };
+
   const note = result && missingNote(result);
   const missing: Key | undefined = note && `manual_dish.barcode.${note}`;
 
@@ -110,7 +175,9 @@ export function BarcodeField({
       <Field
         ref={ref}
         label={t('manual_dish.barcode.label')}
-        placeholder={t('manual_dish.barcode.ph')}
+        placeholder={t(
+          reading ? 'manual_dish.barcode.reading' : 'manual_dish.barcode.ph',
+        )}
         inputMode="numeric"
         autoComplete="off"
         value={value}
@@ -118,6 +185,12 @@ export function BarcodeField({
           setWrong(false);
           asked.current = '';
           setSearching(false);
+          setShot(undefined);
+          // Typing over a photo still being read: its answer must not fill the form.
+          if (reading) {
+            pending.current?.abort();
+            setReading(false);
+          }
           onChange(e.target.value);
         }}
         onBlur={onBlur}
@@ -127,22 +200,69 @@ export function BarcodeField({
           if (!searching) void find();
         }}
         error={error ?? (wrong && own ? t(own) : undefined)}
-        hint={result ? undefined : t('manual_dish.barcode.hint')}
+        hint={
+          result || shot
+            ? undefined
+            : t(
+                photo
+                  ? 'manual_dish.barcode.photo_hint'
+                  : 'manual_dish.barcode.hint',
+              )
+        }
         action={
-          <Button
-            variant="tonal"
-            small
-            loading={searching}
-            onClick={() => void find()}
-          >
-            {t(
-              searching
-                ? 'manual_dish.barcode.searching'
-                : 'manual_dish.barcode.find',
-            )}
-          </Button>
+          // The camera in the empty field; digits typed: «Find» instead (mockup OCT-1001 §6).
+          photo && (reading || !value.trim()) ? (
+            <Button
+              variant="tonal"
+              small
+              loading={reading}
+              aria-label={t('manual_dish.barcode.photo')}
+              onClick={() => fileInput.current?.click()}
+            >
+              {!reading && <Camera aria-hidden="true" />}
+            </Button>
+          ) : (
+            <Button
+              variant="tonal"
+              small
+              loading={searching}
+              onClick={() => void find()}
+            >
+              {t(
+                searching
+                  ? 'manual_dish.barcode.searching'
+                  : 'manual_dish.barcode.find',
+              )}
+            </Button>
+          )
         }
       />
+      {photo && (
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void shoot(file);
+          }}
+        />
+      )}
+      {shot?.found && (
+        <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
+          {shot.text}
+        </Banner>
+      )}
+      {shot && !shot.found && (
+        <p
+          className="barcode-field__note barcode-field__note--warning"
+          role="status"
+        >
+          {shot.text}
+        </p>
+      )}
       {result?.product && result.from && (
         <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
           {t(

@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type MouseEvent,
 } from 'react';
+import type { BarcodePhoto } from '../../ui/BarcodeField/BarcodeField';
 import { flushSync } from 'react-dom';
 import { Redirect, useLocation, useSearch } from 'wouter';
 import {
@@ -148,6 +149,10 @@ import { NEW_RECIPE_PATH } from '../kitchen/KitchenScreen';
 import { recipeFor } from '../kitchen/matchRecipes';
 import type { RecipeEditorState } from '../kitchen/RecipeEditor';
 import { recipeFromMeal } from '../kitchen/recipeFromMeal';
+import {
+  useBarcodePhoto,
+  useIngredientPhoto,
+} from '../kitchen/IngredientPhotoSheet';
 import type { TodayState } from '../diary/TodayScreen';
 import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
 import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
@@ -361,6 +366,8 @@ type Props = {
   onCopy?: () => void;
   /** Barcode lookup in the manual sheet (OCT-313 §3); none: no «Barcode» field. */
   onBarcode?: (code: string) => Promise<BarcodeResult>;
+  /** The camera in the manual sheet's «Barcode» (useBarcodePhoto). */
+  barcodePhoto?: BarcodePhoto;
   /** Read from the photo without AI and not found: the manual sheet opens with it (OCT-313 3.4). */
   photoBarcode?: { code: string; admin: boolean };
   /** Products on this device by code: an own one, its serving and save date (OCT-313 2.6). */
@@ -416,6 +423,7 @@ export function MealEditScreen({
   onRecipe,
   onCopy,
   onBarcode,
+  barcodePhoto,
   photoBarcode,
   products,
   codes = [],
@@ -2138,6 +2146,7 @@ export function MealEditScreen({
           microsEnabled={microsEnabled}
           onAdd={addManual}
           lookup={onBarcode}
+          barcodePhoto={barcodePhoto}
           barcode={photoCode?.code}
           photoNotFound={photoCode && (photoCode.admin ? 'admin' : 'user')}
           onClose={() => setAdding(false)}
@@ -2426,6 +2435,7 @@ export function MealEditRoute() {
   );
   const ready = useReadyDishes();
   const settings = useSettings();
+  const barcodePhoto = useBarcodePhoto(useIngredientPhoto(false));
   const choices = useIllustrationChoices();
   const { user } = useSession();
   const [, navigate] = useLocation();
@@ -2459,6 +2469,7 @@ export function MealEditRoute() {
       recipes={recipes}
       products={products}
       onBarcode={(code) => lookupProduct(db, code)}
+      barcodePhoto={barcodePhoto}
       foods={searchFoods}
       off={settings?.offEnabled ? searchOff : undefined}
       history={findHistory}
@@ -2578,6 +2589,7 @@ export function MealEditRoute() {
 export function MealEditExisting({ clientId }: { clientId: string }) {
   const { t, locale } = useT();
   const db = useDb();
+  const barcodePhoto = useBarcodePhoto(useIngredientPhoto(false));
   const findHistory = useCallback(
     (q: string) => findHistoryDishes(db, q),
     [db],
@@ -2619,6 +2631,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         recipes={recipes}
         products={products}
         onBarcode={(code) => lookupProduct(db, code)}
+        barcodePhoto={barcodePhoto}
         foods={searchFoods}
         off={settings?.offEnabled ? searchOff : undefined}
         history={findHistory}

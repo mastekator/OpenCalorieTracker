@@ -42,7 +42,11 @@ import type { HistoryDish } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Banner } from '../Banner/Banner';
-import { BarcodeField, barcodeError } from '../BarcodeField/BarcodeField';
+import {
+  BarcodeField,
+  type BarcodePhoto,
+  barcodeError,
+} from '../BarcodeField/BarcodeField';
 import { Button } from '../Button/Button';
 import { Field } from '../Field/Field';
 import { parseDecimal } from '../FormList/FormList';
@@ -139,6 +143,10 @@ type Props = {
   food?: FoodHit;
   /** Found before the sheet opened; pass its code as `barcode` too. */
   product?: Product;
+  /** The camera in «Barcode» (BarcodeField `photo`). */
+  barcodePhoto?: BarcodePhoto;
+  /** A recipe (OCT-1025): a found product opens with the weight empty, its package weight only a hint. */
+  blankAmount?: boolean;
 };
 
 /** Screen 5 (OCT-16 §4): a dish entered by hand, per 100 g or per serving. The screen mounts it while open. */
@@ -163,6 +171,8 @@ export function ManualDishSheet({
   microsEnabled = false,
   food: pickedFood,
   product: pickedProduct,
+  barcodePhoto,
+  blankAmount,
 }: Props) {
   const { t, num } = useT();
   // The switch's choice; a product found by the current barcode sets its own (AC-4).
@@ -345,7 +355,12 @@ export function ManualDishSheet({
       flushSync(() =>
         setTouched(Object.fromEntries(Object.keys(text).map((k) => [k, true]))),
       );
-      if (first) refs.current[first]?.focus();
+      // A found product's weight lives in the amount picker, not in `refs` (OCT-1025).
+      if (first)
+        (
+          refs.current[first] ??
+          document.querySelector<HTMLInputElement>('.portion__grams input')
+        )?.focus();
       return;
     }
     if (!merged) localStorage.setItem(BASIS_KEY, basis);
@@ -398,8 +413,11 @@ export function ManualDishSheet({
       const a = defaultAmount(product);
       setProd(product);
       setPack({});
-      setAmount(a);
-      setPickG(amountGrams(product, a));
+      // Blank: grams empty, a mode switch starts from the default amount's grams.
+      setAmount(
+        blankAmount ? { mode: 'weight', value: amountGrams(product, a) } : a,
+      );
+      setPickG(blankAmount ? null : amountGrams(product, a));
       if (empty('name'))
         setText({ ...text, name: product.name ?? product.brand ?? '' });
       return;
@@ -415,7 +433,9 @@ export function ManualDishSheet({
     setText({
       ...text,
       name: put('name', product.name ?? product.brand),
-      weight: put('weight', weightIn(units, product.per).show(g)),
+      weight: blankAmount
+        ? text.weight
+        : put('weight', weightIn(units, product.per).show(g)),
       kcal: put('kcal', product.kcal100),
       proteinG: put('proteinG', product.protein100),
       fatG: put('fatG', product.fat100),
@@ -655,6 +675,8 @@ export function ManualDishSheet({
               }}
               value={text.barcode}
               onChange={(v) => {
+                // Now, not on render: a photo's code is followed by `fillFrom` in the same tick.
+                latest.current = { ...latest.current, barcode: v };
                 setText((s) => ({ ...s, barcode: v }));
                 setNotFound(false);
                 setProd(null);
@@ -667,6 +689,7 @@ export function ManualDishSheet({
               lookup={lookup}
               onResult={fillFrom}
               autoFind={autoFind}
+              photo={barcodePhoto}
             />
           )}
           {food ? (

@@ -1793,6 +1793,13 @@ export const en = {
         user: 'Ask your admin to connect AI to read labels.',
       },
       err: 'A barcode has 8 to 14 digits',
+      photo: 'Photograph the package',
+      photo_hint:
+        'Photograph the package or type the digits — we’ll fill in the rest',
+      reading: 'Reading the package…',
+      photo_fail: 'Couldn’t read the package. Shoot closer or type the digits.',
+      photo_many: 'There are several products in the photo. Shoot just one.',
+      photo_found: 'Found by the barcode on the photo — check the amount.',
     },
     search: {
       label: 'Name · or search the database',
