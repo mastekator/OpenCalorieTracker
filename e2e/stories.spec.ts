@@ -22,6 +22,10 @@ const RULER = {
   selector: '.ruler__scale',
   reason: 'the weight ruler scrolls a long scale under a clipping window',
 };
+const SWIPED_ROW = {
+  selector: '.meal-row:first-child .meal-row__open',
+  reason: 'the row slides left to reveal Delete and its parent clips it',
+};
 /** Elements wider than a phone on purpose: the rest of the story is still checked. */
 const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
   ...Object.fromEntries(
@@ -39,6 +43,7 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
       (name) => [`screens-weight-weighinsheet--${name}`, RULER],
     ),
   ),
+  'diary-mealrow--swipe-open': SWIPED_ROW,
 };
 
 test('every exception names a story that exists', () => {
