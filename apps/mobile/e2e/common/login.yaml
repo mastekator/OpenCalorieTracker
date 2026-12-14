@@ -20,8 +20,9 @@ appId: io.github.mastekator.opencalorietracker
       # Enter does not always close the keyboard (OCT-1059), and then the warning below stays half covered.
       - hideKeyboard
 # Closing the keyboard shifts the screen; a tap aimed before it settles misses the button.
+# Maestro's iOS hideKeyboard may itself land on «Connect anyway» and go on to the next screen (PR #739).
 - extendedWaitUntil:
-    visible: 'Connect anyway'
+    visible: 'Connect anyway|Sign in with browser'
     timeout: 15000
 - waitForAnimationToEnd
 # On a slow runner a tap may land while the screen still moves and change nothing: tap again (OCT-1059).
