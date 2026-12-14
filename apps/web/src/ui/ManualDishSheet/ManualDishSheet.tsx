@@ -687,6 +687,7 @@ export function ManualDishSheet({
               onBlur={blur('barcode')}
               error={shown('barcode')}
               lookup={lookup}
+              blankAmount={blankAmount}
               onResult={fillFrom}
               autoFind={autoFind}
               photo={barcodePhoto}

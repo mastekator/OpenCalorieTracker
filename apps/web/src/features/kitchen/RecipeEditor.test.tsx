@@ -573,7 +573,7 @@ describe('RecipeEditor', () => {
         from: 'off',
         off: 'found',
       });
-      await screen.findByText('Found in Open Food Facts — check the amount.');
+      await screen.findByText('Found in Open Food Facts — enter the weight.');
       expect(screen.getByText('How much you used')).toBeTruthy();
       fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: '½' }));
@@ -593,7 +593,7 @@ describe('RecipeEditor', () => {
 
     it('a tap opens the share in the dish sheet; grams edited by hand drop the caption', async () => {
       await addByCode({ product: COOKIES, from: 'mine', off: 'skipped' });
-      await screen.findByText('Found your product — check the amount.');
+      await screen.findByText('Found your product — enter the weight.');
       fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add' }));
       await waitFor(() => expect(share()).toBeTruthy());
@@ -635,7 +635,7 @@ describe('RecipeEditor', () => {
         from: 'local',
         off: 'offline',
       });
-      await screen.findByText('Found on this phone — check the amount.');
+      await screen.findByText('Found on this phone — enter the weight.');
       fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await sent(onSave)).toMatchObject({

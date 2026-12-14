@@ -55,6 +55,8 @@ type Props = {
   quiet?: boolean;
   /** Set: a camera in the empty field (OCT-1025); the photo's products, as «Ingredients from photo» reads them. */
   photo?: BarcodePhoto;
+  /** The form opens a found product with no weight (recipe, OCT-1057): the banner asks to enter it. */
+  blankAmount?: boolean;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -69,6 +71,7 @@ export function BarcodeField({
   autoFind,
   quiet,
   photo,
+  blankAmount,
   ref,
 }: Props) {
   const { t } = useT();
@@ -149,7 +152,11 @@ export function BarcodeField({
       onChange(item.barcode ?? item.product.code);
       onResult({ product: item.product, from: null, off: 'found' });
       return setShot({
-        text: t('manual_dish.barcode.photo_found'),
+        text: t(
+          blankAmount
+            ? 'manual_dish.barcode.photo_found_blank'
+            : 'manual_dish.barcode.photo_found',
+        ),
         found: true,
       });
     }
@@ -267,7 +274,7 @@ export function BarcodeField({
         <Banner tone="accent" icon={<Barcode aria-hidden="true" />}>
           {t(
             // With kcal the sheet asks «How much you ate», not the weight (OCT-418).
-            `manual_dish.barcode.${result.product.kcal100 != null ? 'found_amount' : result.product.per === 'ml' ? 'found_ml' : 'found'}.${result.from}`,
+            `manual_dish.barcode.${blankAmount ? 'found_blank' : result.product.kcal100 != null ? 'found_amount' : result.product.per === 'ml' ? 'found_ml' : 'found'}.${result.from}`,
           )}
         </Banner>
       )}
