@@ -68,6 +68,8 @@ export const en = {
     },
   },
   auth: {
+    oauth_notice:
+      'Sign in to decide whether to let an assistant app use your data.',
     email: 'Email',
     email_ph: 'name@example.com',
     password: 'Password',
@@ -756,6 +758,34 @@ export const en = {
       copy: 'Copy config',
       hint_claude:
         'Claude Desktop → Settings → Developer → Edit Config, paste and restart.',
+      apps: 'Connected apps',
+      apps_note:
+        'They connect with the address above, no token needed. Disconnecting works at once.',
+      apps_offline: 'Offline — you can disconnect once you’re back online.',
+      apps_empty: 'Nobody yet',
+      apps_empty_sub:
+        'Apps that sign in with OCT show up here once you allow them.',
+      needs_https:
+        'Claude on the web and on phones connects over HTTPS only. This server has no public https:// address — the admin sets it in PUBLIC_URL. Claude Desktop and Cursor keep working with a token.',
+      since: 'since {date}',
+      used: 'used {date}',
+      not_used: 'not used yet',
+      old_grant:
+        'Connected before writing was on. Connect it again to let it write.',
+      disconnect: 'Disconnect',
+      disconnect_label: 'Disconnect “{name}”',
+      disconnect_title: 'Disconnect “{name}”?',
+      disconnect_body:
+        'The app loses access to your data right away. To bring it back, connect it again.',
+      disconnected: 'Disconnected',
+      tab_web: 'Claude.ai & phone',
+      web_1: 'Copy the address above.',
+      web_2:
+        'On claude.ai: Settings → Connectors → Add custom connector, paste the address.',
+      web_3: 'Press Connect, sign in to OCT and allow access.',
+      hint_web:
+        'No token needed. The connector shows up in the Claude phone app by itself.',
+      web_https: 'Needs an https:// address — see above.',
       hint_cursor: 'Cursor → Settings → MCP → Add new server, paste it all.',
     },
     admin: {
@@ -775,6 +805,37 @@ export const en = {
       env_title: 'Set in .env',
       env_body: 'To change it, edit .env and restart the container.',
     },
+  },
+  oauth: {
+    title: 'Let “{name}” use your data?',
+    self: 'That’s the name the app gave itself — OCT can’t verify it.',
+    mcp_off: 'MCP access is off right now. Allow turns it on.',
+    gets: 'What it gets',
+    read: 'Read your data',
+    write: 'Add and edit',
+    write_sub:
+      'Entries, recipes, foods, your target and goal. Deletes only what it added itself.',
+    no_write: 'Change nothing',
+    no_write_sub: 'Writing is off in MCP settings',
+    diet: 'Restrictions and active calories',
+    diet_sub: 'What you don’t eat and what you burned today',
+    account: 'Account',
+    returns: 'Returns to',
+    warn: 'Your data will go to this app’s AI provider under its terms. OCT doesn’t control that.',
+    note: 'You can disconnect it any time: Settings → Integrations → MCP.',
+    allow: 'Allow',
+    allow_on: 'Turn on MCP and allow',
+    deny: 'Deny',
+    offline: 'Offline — you can answer once you’re back online.',
+    back: 'Returning to “{name}”…',
+    back_sub: 'If nothing happens, close this tab.',
+    bad: 'This connection link doesn’t work',
+    bad_sub:
+      'It has expired or is broken. Start connecting again from the assistant app.',
+    blocked: 'Connecting is turned off',
+    blocked_sub:
+      'The admin turned off API tokens, so assistants can’t connect to this server.',
+    open: 'Open OCT',
   },
   admin: {
     hint: {

@@ -3,6 +3,7 @@ import {
   Clock,
   KeyRound,
   Link2Off,
+  Plug,
   ShieldAlert,
   Smartphone,
   TriangleAlert,
@@ -444,6 +445,12 @@ function NoticeBanner({
       );
     case 'revoked':
       return <Banner tone="notice">{t('auth.err.passkey_revoked')}</Banner>;
+    case 'oauth':
+      return (
+        <Banner tone="notice" icon={<Plug aria-hidden="true" />}>
+          {t('auth.oauth_notice')}
+        </Banner>
+      );
   }
 }
 

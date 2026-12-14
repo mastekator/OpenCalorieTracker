@@ -8,7 +8,9 @@ export type Notice =
   | { kind: 'timeout'; until: number }
   | { kind: 'blocked' }
   | { kind: 'no_passkey' }
-  | { kind: 'revoked' };
+  | { kind: 'revoked' }
+  /** Signing in to answer an assistant's OAuth request. */
+  | { kind: 'oauth' };
 
 export function noticeOf(err: unknown, fallback: ClientErrorCode): Notice {
   if (!(err instanceof ApiError)) return { kind: 'error', code: fallback };

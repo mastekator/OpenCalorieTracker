@@ -334,6 +334,34 @@ describe('OAuth for /mcp', () => {
     expect(back.searchParams.get('code')).toBeNull();
   });
 
+  it('names the client for the consent page and refuses what consent would', async () => {
+    const t = await setup();
+    const { body } = await t.register();
+    const get = (q: Record<string, string>) =>
+      t.session('GET', `/api/oauth/client?${new URLSearchParams(q)}`);
+    const ok = await get(t.query(body.client_id));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ clientName: 'Claude' });
+    expect(
+      (
+        await get(
+          t.query(body.client_id, { redirect_uri: 'https://evil.example/cb' }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await get(t.query(body.client_id, { code_challenge_method: 'plain' })))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await t.app.request(
+          `/api/oauth/client?${new URLSearchParams(t.query(body.client_id))}`,
+        )
+      ).status,
+    ).toBe(401);
+  });
+
   it('is off without https and while the admin forbids tokens', async () => {
     const plain = await setup({ PUBLIC_URL: 'http://localhost:3000' });
     expect(
@@ -351,6 +379,14 @@ describe('OAuth for /mcp', () => {
 
     const off = await setup({ ALLOW_API_TOKENS: 'false' });
     expect((await off.register()).res.status).toBe(403);
+    expect(
+      (
+        await off.session(
+          'GET',
+          `/api/oauth/client?${new URLSearchParams(off.query('x'))}`,
+        )
+      ).status,
+    ).toBe(403);
   });
 
   it('limits registrations per IP and sweeps unused clients', async () => {

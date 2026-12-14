@@ -96,6 +96,12 @@ export const NativeDoneDark: Story = {
 };
 /** 1.6 Back after the session expired. */
 export const SessionExpired: Story = { args: { notice: { kind: 'expired' } } };
+/** OCT-1019 §2: on the way to an assistant's consent page. */
+export const OauthNotice: Story = { args: { notice: { kind: 'oauth' } } };
+export const OauthNoticeDark: Story = {
+  args: { notice: { kind: 'oauth' } },
+  globals: { theme: 'dark' },
+};
 /** 3.7 Session expired with offline entries still queued on this device. */
 export const SessionExpiredQueued: Story = {
   args: { notice: { kind: 'expired' }, queued: 3 },

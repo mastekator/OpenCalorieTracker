@@ -1,0 +1,55 @@
+/* OCT-1019 §1: a standalone page; Allow / Deny stay at the bottom while the content scrolls. */
+.consent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: calc(
+    var(--app-height) - var(--offline-bar-height, 0px) - 2 * var(--space-6) -
+      var(--safe-top, env(safe-area-inset-top)) - env(safe-area-inset-bottom)
+  );
+}
+
+.consent__body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The client's name is untrusted and may be one 40-letter word. */
+.consent__title {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: var(--text-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.consent__self,
+.consent__offline {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+
+.consent__offline {
+  text-align: center;
+}
+
+.consent__foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-block: var(--space-3);
+  background: var(--color-bg);
+}
+
+@media (min-width: 1024px) {
+  .consent {
+    min-height: 0;
+  }
+
+  .consent__foot {
+    background: var(--color-surface);
+  }
+}

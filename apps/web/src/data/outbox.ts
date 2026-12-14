@@ -450,18 +450,22 @@ export function patchSettings(
  * The server builds a report by its own copy of «Data in the report», so an unsent switch must get
  * there first. Why it did not; null when it did or there was nothing to send.
  */
-export async function reportSettingsError(
+export const reportSettingsError = (db: Db) =>
+  settingsError(db, ['reportWeight', 'reportProfile']);
+
+/** Sends the queued switches among `keys` now; why they did not reach the server, null when they did. */
+export async function settingsError(
   db: Db,
+  keys: (keyof AccountSettings & keyof AccountSettingsPatch)[],
 ): Promise<ClientErrorCode | null> {
-  const wanted: Partial<AccountSettings> = {};
+  const wanted: Partial<Record<(typeof keys)[number], unknown>> = {};
   const seqs: number[] = [];
   for (const op of await db.getAll('outbox')) {
     if (op.kind !== 'patchSettings') continue;
-    const { reportWeight, reportProfile } = op.body;
-    if (reportWeight === undefined && reportProfile === undefined) continue;
+    const mine = keys.filter((key) => op.body[key] !== undefined);
+    if (!mine.length) continue;
     seqs.push(op.seq!);
-    if (reportWeight !== undefined) wanted.reportWeight = reportWeight;
-    if (reportProfile !== undefined) wanted.reportProfile = reportProfile;
+    for (const key of mine) wanted[key] = op.body[key];
   }
   if (!seqs.length) return null;
   await flush(db).catch(() => {});
@@ -469,7 +473,7 @@ export async function reportSettingsError(
   // A refused op leaves the queue as well as a delivered one: ask the server what it has.
   try {
     const server = await api('/api/account/settings', settingsSchema);
-    return (Object.keys(wanted) as (keyof AccountSettings)[]).every(
+    return (Object.keys(wanted) as typeof keys).every(
       (key) => server[key] === wanted[key],
     )
       ? null

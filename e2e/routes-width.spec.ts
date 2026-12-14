@@ -198,6 +198,21 @@ const ROUTES: Row[] = [
   ['TOKENS_PATH', settings('integrations/tokens', '.settings', WORD)],
   ['WEBHOOKS_PATH', settings('integrations/webhooks', '.settings', WORD)],
   ['MCP_PATH', settings('integrations/mcp', '.mcp__group', HOST)],
+  [
+    '/oauth/authorize',
+    {
+      open: `/oauth/authorize?${new URLSearchParams({
+        client_id: 'width',
+        redirect_uri: `https://${HOST}/callback`,
+        response_type: 'code',
+        code_challenge: 'c'.repeat(43),
+        code_challenge_method: 'S256',
+        state: 'xyz',
+      })}`,
+      ready: '.consent__title',
+      text: NAME,
+    },
+  ],
   ['HEALTH_PATH', { skip: 'app build only (NATIVE)' }],
   ['REMINDERS_PATH', { skip: 'app build only (NATIVE)' }],
   [
@@ -219,6 +234,8 @@ const ROUTES: Row[] = [
 
 /** Screens with an address but no <Route> of their own. */
 const VIEWS: Row[] = [
+  // OAuth needs https, which the width server has not: its answers are mocked (mockOutside).
+  ['MCP connected apps', settings('integrations/mcp', '.mcp__app', WORD)],
   ['/kitchen?ideas', { open: '/kitchen?ideas', ready: '.fridge', text: WORD }],
   ['/profile?how', { open: '/profile?how', ready: '.screen__body > *' }],
 ];
@@ -385,6 +402,30 @@ async function mockOutside(page: Page) {
     await r.fulfill({ response: res, json });
   });
 
+  // OAuth (OCT-1019): the width server is on http, where /oauth/* answers 404.
+  await page.route('**/oauth/authorize?*', async (r) =>
+    r.fulfill({
+      response: await r.fetch({ url: new URL('/', r.request().url()).href }),
+    }),
+  );
+  await reply('**/api/oauth/client?*', { clientName: NAME });
+  await reply(
+    '**/api/oauth/grants',
+    [NAME, WORD].map((clientName, i) => ({
+      id: i + 1,
+      clientName,
+      scope: 'read',
+      createdAt: new Date(now).toISOString(),
+      lastUsedAt: null,
+    })),
+  );
+  await page.route('**/api/integrations', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({
+      response: res,
+      json: { ...((await res.json()) as object), mcpOauth: 'enabled' },
+    });
+  });
   await reply('**/api/ai/status', {
     recognition: 'ready',
     interview: 'ready',

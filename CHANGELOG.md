@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 - MCP screen: the «Food restrictions and active kcal» switch and the list of what the assistant sees
 - MCP screen: the «Allow writes» switch with a confirmation, a token that can write while it is on, and «On · read and write» on the card; a meal the assistant logged says «Logged by assistant» when opened
 - MCP: with writing allowed, the assistant edits meals, drinks and recipes by revision without overwriting newer changes, and deletes only the entries it logged itself that nobody changed since
+- MCP: Claude on the web and on a phone connects by address — the server's consent page shows what the app gets and where the answer goes, and «Connected apps» on the MCP screen lists the apps and disconnects them; needs `PUBLIC_URL` on https
 
 ## 0.7.1 — 2026-12-10
 

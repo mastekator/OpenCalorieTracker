@@ -1,6 +1,6 @@
 import type { Meta, StoryContext, StoryObj } from '@storybook/react-vite';
 import { tr } from '../../../.storybook/tr';
-import type { AccountSettings, MeResponse } from '@oct/shared';
+import type { AccountSettings, MeResponse, OauthGrant } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { List, ListRow } from '../../ui/List/List';
@@ -15,6 +15,8 @@ const serve =
     on = true,
     blocked = false,
     settings = {} as Partial<AccountSettings>,
+    grants = [] as OauthGrant[],
+    oauth = 'enabled',
   } = {}) =>
   async ({ globals }: Pick<StoryContext, 'globals'>) => {
     const db = await openUserDb(user.id);
@@ -39,8 +41,9 @@ const serve =
           tokens: { count: 1, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked: false },
           mcp: { enabled: on, blocked },
-          mcpOauth: 'enabled',
+          mcpOauth: oauth,
         });
+      if (url.endsWith('/api/oauth/grants')) return Response.json(grants);
       if (url.endsWith('/api/tokens'))
         return Response.json({
           id: 7,
@@ -177,3 +180,71 @@ export const LongModuleName: Story = {
   ),
 };
 export const LongModuleNameDark: Story = { ...LongModuleName, ...dark };
+
+const app = (
+  id: number,
+  clientName: string,
+  scope: 'read' | 'write',
+  lastUsedAt: string | null = '2026-12-13T09:41:00.000Z',
+): OauthGrant => ({
+  id,
+  clientName,
+  scope,
+  createdAt: '2026-12-12T08:00:00.000Z',
+  lastUsedAt,
+});
+const APPS = [app(1, 'Claude', 'write'), app(2, 'Assistant', 'read')];
+
+/** OCT-1019 §3: connected apps; the read-only one was connected before writes were on. */
+export const ConnectedApps: Story = {
+  beforeEach: serve({ settings: { mcpWrite: true }, grants: APPS }),
+};
+export const ConnectedAppsDark: Story = { ...ConnectedApps, ...dark };
+
+/** Writes off: every app reads only. */
+export const ConnectedAppsReadOnly: Story = {
+  beforeEach: serve({ grants: APPS }),
+};
+
+/** Disconnect asks first. */
+export const DisconnectApp: Story = {
+  ...ConnectedApps,
+  play: async ({ canvas, globals, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: tr(globals, 'integr.mcp.disconnect_label', { name: 'Claude' }),
+      }),
+    );
+  },
+};
+export const DisconnectAppDark: Story = { ...DisconnectApp, ...dark };
+
+/** No https PUBLIC_URL: a note instead of the list; Claude Desktop stays the first tab. */
+export const NoHttps: Story = {
+  beforeEach: serve({ oauth: 'needs_https' }),
+};
+export const NoHttpsDark: Story = { ...NoHttps, ...dark };
+
+/** 320 px: a 60-character name, a 40-character word and six apps. */
+export const LongApps: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  beforeEach: serve({
+    settings: { mcpWrite: true },
+    grants: [
+      ...APPS,
+      app(
+        3,
+        'Personal nutrition assistant for my family meal planning to',
+        'write',
+        null,
+      ),
+      app(4, LONG_WORD, 'write'),
+      app(5, 'Claude', 'write'),
+      app(6, 'Cursor Agent', 'read'),
+    ],
+  }),
+};
+export const LongAppsDark: Story = {
+  ...LongApps,
+  globals: { ...LongApps.globals, theme: 'dark' },
+};
