@@ -10,7 +10,10 @@ import { IngredientPickerSheet } from './IngredientPickerSheet';
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
 
-const show = async (fridge?: FridgeItem[]) => {
+const show = async (
+  fridge?: FridgeItem[],
+  photo?: { kind: 'ai' | 'barcode'; online: boolean; onPick: () => void },
+) => {
   const onPickFridge = vi.fn<(item: FridgeItem) => void>();
   await renderLoaded(
     <I18nProvider>
@@ -21,6 +24,7 @@ const show = async (fridge?: FridgeItem[]) => {
         onClose={vi.fn()}
         fridge={fridge}
         onPickFridge={onPickFridge}
+        photo={photo}
       />
     </I18nProvider>,
   );
@@ -80,7 +84,57 @@ const BAR: Product = {
   servingText: null,
 };
 
-describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT-837)', () => {
+describe('IngredientPickerSheet «Take a photo» (OCT-1055)', () => {
+  const row = (name: RegExp) => screen.findByRole('button', { name });
+
+  it('with AI: a package, a barcode or the food itself', async () => {
+    const onPick = vi.fn();
+    await show(undefined, { kind: 'ai', online: true, onPick });
+    fireEvent.click(
+      await row(/Take a photo.*A package, a barcode or the food itself/),
+    );
+    expect(onPick).toHaveBeenCalledOnce();
+  });
+
+  it('barcode lookup only: «Photograph a barcode», no promise of labels', async () => {
+    const onPick = vi.fn();
+    await show(undefined, { kind: 'barcode', online: true, onPick });
+    fireEvent.click(await row(/Photograph a barcode.*We look the product up/));
+    expect(onPick).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Take a photo')).toBeNull();
+  });
+
+  it('offline: greyed out, «Needs internet», a tap does nothing', async () => {
+    const onPick = vi.fn();
+    await show(undefined, { kind: 'barcode', online: false, onPick });
+    const r = await row(/Take a photo.*Needs internet/);
+    expect(r.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(r);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('neither: no row; never a «Scan a barcode» row', async () => {
+    await show(FRIDGE);
+    expect(screen.queryByText(/Take a photo|Photograph a barcode/)).toBeNull();
+    expect(screen.queryByText('Scan a barcode')).toBeNull();
+  });
+
+  it('right under an empty search, below the results once typed', async () => {
+    await show(FRIDGE, { kind: 'ai', online: true, onPick: vi.fn() });
+    const photo = await row(/Take a photo/);
+    const fridge = screen.getByText('From the fridge');
+    const follows = (a: Node, b: Node) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(photo, fridge)).toBe(true);
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: FRIDGE[0]!.name.slice(0, 3) },
+    });
+    const moved = await row(/Take a photo/);
+    expect(follows(screen.getByText('From the fridge'), moved)).toBe(true);
+  });
+});
+
+describe('IngredientPickerSheet «Product database» and barcode digits (OCT-837)', () => {
   const open = async () => {
     const onFood = vi.fn<(f: FoodHit) => void>();
     const onProduct = vi.fn<(p: Product, scanned: boolean) => void>();
@@ -112,7 +166,6 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
 
   it('none without the props: no database rows, no barcode row', async () => {
     await show();
-    expect(screen.queryByText('Scan a barcode')).toBeNull();
     expect(document.querySelector('.food-search__note')).toBeNull();
   });
 
@@ -127,16 +180,6 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
     expect(onProduct).toHaveBeenCalledWith(BAR, false);
   });
 
-  it('«Scan a barcode» finds a typed code', async () => {
-    const { onProduct, lookup } = await open();
-    fireEvent.click(screen.getByText('Scan a barcode'));
-    const field = await screen.findByRole('textbox');
-    fireEvent.change(field, { target: { value: BAR.code } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    await waitFor(() => expect(onProduct).toHaveBeenCalledWith(BAR, true));
-    expect(lookup).toHaveBeenCalledWith(BAR.code, expect.anything());
-  });
-
   it('digits in the search look the code up at once', async () => {
     const { onProduct, lookup, box } = await open();
     fireEvent.change(box, { target: { value: BAR.code } });
@@ -149,11 +192,13 @@ describe('IngredientPickerSheet «Product database» and «Scan a barcode» (OCT
 
   it('«Search by name» leads back to the search with the query, focused', async () => {
     const { box } = await open();
-    fireEvent.change(box, { target: { value: 'apple' } });
-    fireEvent.click(screen.getByText('Scan a barcode'));
+    fireEvent.change(box, { target: { value: BAR.code } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Look up barcode/ }),
+    );
     fireEvent.click(await screen.findByText('Search by name'));
     const back = await screen.findByRole('searchbox');
-    expect((back as HTMLInputElement).value).toBe('apple');
+    expect((back as HTMLInputElement).value).toBe(BAR.code);
     expect(document.activeElement).toBe(back);
   });
 });

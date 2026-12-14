@@ -1,19 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  normalizeGtin,
   type FoodHit,
   type FridgeItem,
   type Product,
   type Units,
 } from '@oct/shared';
-import {
-  Camera,
-  History,
-  Pencil,
-  Refrigerator,
-  ScanBarcode,
-  Search,
-} from 'lucide-react';
+import { Camera, History, Pencil, Refrigerator, Search } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
@@ -35,8 +27,11 @@ type Props = {
   onPick: (dish: HistoryDish) => void;
   /** «Enter “…” manually»: the typed text becomes the name. */
   onManual: (query: string) => void;
-  /** «Photograph the ingredients» (ADR-0040 §6); none: no AI recognition, no row. Offline: greyed out. */
-  photo?: { online: boolean; onPick: () => void };
+  /**
+   * «Take a photo» (OCT-1055): `ai` finds products, packages and barcodes; `barcode` only looks
+   * barcodes up. None: neither is on, no row. Offline: greyed out.
+   */
+  photo?: { kind: 'ai' | 'barcode'; online: boolean; onPick: () => void };
   onClose: () => void;
   /** What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group. */
   fridge?: readonly FridgeItem[];
@@ -46,7 +41,7 @@ type Props = {
   /** Open Food Facts under the database; only when the user turned OFF on. */
   off?: SearchOff;
   onFood?: (food: FoodHit) => void;
-  /** Set: «Scan a barcode» — a code typed and found, as in the meal sheet. */
+  /** Set: digits typed in the search are looked up as a barcode, as in the meal sheet. */
   lookup?: (code: string) => Promise<BarcodeResult>;
   /** A product from Open Food Facts (`scanned` false) or found by its barcode (true). */
   onProduct?: (product: Product, scanned: boolean) => void;
@@ -100,6 +95,37 @@ export function IngredientPickerSheet({
       i.name.toLocaleLowerCase(locale).includes(key),
   );
 
+  // Empty search: «Take a photo» and «Enter manually» right under it, above the keyboard (OCT-1055).
+  const actions = (
+    <List footer={t('editor.picker_note')}>
+      {photo && (
+        <ListRow
+          accent={photo.online}
+          disabled={!photo.online}
+          icon={<Camera />}
+          description={t(
+            !photo.online
+              ? 'editor.photo_offline'
+              : photo.kind === 'ai'
+                ? 'editor.photo_row_sub'
+                : 'editor.photo_row_barcode_sub',
+          )}
+          // A disabled row still takes the tap (ListRow keeps it for toasts); offline it does nothing.
+          onClick={() => photo.online && photo.onPick()}
+        >
+          {t(
+            photo.online && photo.kind === 'barcode'
+              ? 'editor.photo_row_barcode'
+              : 'editor.photo_row',
+          )}
+        </ListRow>
+      )}
+      <ListRow accent icon={<Pencil />} onClick={() => onManual(q)}>
+        {q ? t('editor.enter_manually', { q }) : t('recipes.manual')}
+      </ListRow>
+    </List>
+  );
+
   if (scan && lookup && onProduct)
     return (
       <Sheet open onClose={onClose} title={t('editor.ingredient')}>
@@ -134,6 +160,7 @@ export function IngredientPickerSheet({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {!q && actions}
         {onPickFridge && home.length > 0 && (
           <List
             title={
@@ -202,35 +229,7 @@ export function IngredientPickerSheet({
             hint={false}
           />
         )}
-        <List footer={t('editor.picker_note')}>
-          {lookup && onProduct && (
-            <ListRow
-              icon={<ScanBarcode />}
-              onClick={() =>
-                setScan({ code: normalizeGtin(q) ?? '', find: false })
-              }
-            >
-              {t('editor.scan_row')}
-            </ListRow>
-          )}
-          {photo && (
-            <ListRow
-              accent={photo.online}
-              disabled={!photo.online}
-              icon={<Camera />}
-              description={t(
-                photo.online ? 'editor.photo_row_sub' : 'editor.photo_offline',
-              )}
-              // A disabled row still takes the tap (ListRow keeps it for toasts); offline it does nothing.
-              onClick={() => photo.online && photo.onPick()}
-            >
-              {t('editor.photo_row')}
-            </ListRow>
-          )}
-          <ListRow accent icon={<Pencil />} onClick={() => onManual(q)}>
-            {q ? t('editor.enter_manually', { q }) : t('recipes.manual')}
-          </ListRow>
-        </List>
+        {q && actions}
       </div>
     </Sheet>
   );

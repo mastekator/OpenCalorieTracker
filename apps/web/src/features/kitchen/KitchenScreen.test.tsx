@@ -204,10 +204,13 @@ describe('KitchenView «Recipes / Fridge» (OCT-791 §1)', () => {
       expect(screen.queryByText('How much you have')).toBeNull(),
     );
     add();
-    fireEvent.click(await screen.findByText('Scan a barcode'));
-    const code = await screen.findByLabelText('Barcode');
-    fireEvent.change(code, { target: { value: '4006381333931' } });
-    fireEvent.keyDown(code, { key: 'Enter' });
+    // Digits typed in the search look the code up (OCT-1055: no «Scan a barcode» row).
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: '4006381333931' },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Look up barcode/ }),
+    );
     expect(await screen.findByText(/^Barcode · 45/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('How much you have'), {
       target: { value: '1000' },

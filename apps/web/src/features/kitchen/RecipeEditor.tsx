@@ -72,14 +72,16 @@ import { Segment } from '../../ui/Segment/Segment';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { StepEditorRow } from '../../ui/StepEditorRow/StepEditorRow';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
-import { useAiStatus } from '../../data/DataContext';
 import { usePressRepeat } from '../../ui/usePressRepeat';
 import { useToast } from '../../ui/Toast/Toast';
 import { ImageDecodeError, prepareImage } from '../meals/prepareImage';
 import '../../ui/WeightStepper/WeightStepper.css';
 import { unitOf, useWeight, weightIn } from '../../ui/weightUnits';
 import { useUnits } from './units';
-import { IngredientPhotoSheet } from './IngredientPhotoSheet';
+import {
+  IngredientPhotoSheet,
+  useIngredientPhoto,
+} from './IngredientPhotoSheet';
 import { Per100Fields, type MacroKey, type Per100Values } from './Per100Fields';
 import './RecipeEditor.css';
 
@@ -120,7 +122,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
   const fridge = useFridge();
   const units = useUnits();
   const settings = useSettings();
-  const ai = useAiStatus();
+  const photo = useIngredientPhoto();
   if (id !== undefined && recipe === null)
     return <Redirect to="/kitchen" replace />;
   if (id !== undefined && !recipe) return null;
@@ -137,7 +139,7 @@ export function RecipeEditorScreen({ id }: { id?: string }) {
       idea={state?.idea}
       compose={state?.compose}
       online={online}
-      photo={ai.status?.recognition === 'ready'}
+      photo={photo}
       units={units}
       search={search}
       fridge={fridge}
@@ -210,8 +212,8 @@ type Props = {
   compose?: boolean;
   /** Offline «Save» is disabled (E-10.5, ADR-0023 §4). */
   online: boolean;
-  /** AI recognition is set up: «Photograph the ingredients» in «+ Ingredient» (AC-B1). */
-  photo?: boolean;
+  /** «Take a photo» in «+ Ingredient» (useIngredientPhoto); none: no row. */
+  photo?: 'ai' | 'barcode';
   /** Weights shown and typed in grams or ounces; saved in grams (AC-2.6). */
   units?: Units;
   search: (query: string) => Promise<HistoryDish[]>;
@@ -1168,9 +1170,11 @@ export function RecipeEditor({
             setSheet({ kind: 'manual', name: '', product })
           }
           photo={
-            photo
-              ? { online, onPick: () => productsInput.current?.click() }
-              : undefined
+            photo && {
+              kind: photo,
+              online,
+              onPick: () => productsInput.current?.click(),
+            }
           }
           onClose={() => setSheet(null)}
         />
@@ -1191,6 +1195,11 @@ export function RecipeEditor({
           key={sheet.n}
           file={sheet.file}
           units={units ?? 'metric'}
+          kind={photo}
+          lookup={lookup}
+          onProduct={(product) =>
+            setSheet({ kind: 'manual', name: '', product })
+          }
           free={MAX_RECIPE_INGREDIENTS - rows.length}
           // Appended, nothing replaced (AC-C1); the same product twice is two rows (AC-C3).
           onAdd={(found) => {

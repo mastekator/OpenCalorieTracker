@@ -7,6 +7,7 @@ import type {
   RecognizedIngredient,
 } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import type { BarcodeResult } from '../../data/products';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { SALAD } from './fixtures';
@@ -102,7 +103,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const view = async (online = true, recipe = SALAD) => {
+const view = async (
+  online = true,
+  recipe = SALAD,
+  photo: 'ai' | 'barcode' = 'ai',
+  lookup?: (code: string) => Promise<BarcodeResult>,
+) => {
   const onSave = vi.fn<(input: RecipeInput) => Promise<Recipe>>(
     async () => SALAD,
   );
@@ -112,7 +118,8 @@ const view = async (online = true, recipe = SALAD) => {
         <RecipeEditor
           recipe={recipe}
           online={online}
-          photo
+          photo={photo}
+          lookup={lookup}
           search={async () => []}
           onSave={onSave}
           onSaved={() => {}}
@@ -123,10 +130,7 @@ const view = async (online = true, recipe = SALAD) => {
   return onSave;
 };
 
-const shoot = async (
-  ingredient = 'Ingredient',
-  photo = /Photograph the ingredients/,
-) => {
+const shoot = async (ingredient = 'Ingredient', photo = /Take a photo/) => {
   // The ru dictionary loads lazily.
   fireEvent.click(await screen.findByRole('button', { name: ingredient }));
   fireEvent.click(await screen.findByRole('button', { name: photo }));
@@ -245,15 +249,73 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
-  it('nothing found: «Take another» and «Enter manually»', async () => {
+  it('nothing found: «Retake», «Enter barcode digits» and «Enter manually»', async () => {
     stub([found()]);
-    await view();
+    const lookup = vi.fn<(code: string) => Promise<BarcodeResult>>(
+      async () => ({ product: CURD, from: 'off', off: 'found' }),
+    );
+    await view(true, SALAD, 'ai', lookup);
     await shoot();
+    expect(
+      await screen.findByText('No ingredients found in the photo'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retake' })).toBeTruthy();
+    // Digits, then «Back» to the same miss screen.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter barcode digits' }),
+    );
+    expect(await screen.findByText('Barcode digits')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(
       await screen.findByText('No ingredients found in the photo'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
     expect(await screen.findByText('Ingredient, manually')).toBeTruthy();
+  });
+
+  it('a code typed after a miss opens the found product’s amount', async () => {
+    stub([found()]);
+    const lookup = vi.fn<(code: string) => Promise<BarcodeResult>>(
+      async () => ({ product: CURD, from: 'off', off: 'found' }),
+    );
+    await view(true, SALAD, 'ai', lookup);
+    await shoot();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Enter barcode digits' }),
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Barcode/ }), {
+      target: { value: '4601234567893' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    await waitFor(() =>
+      expect(lookup).toHaveBeenCalledWith('4601234567893', expect.anything()),
+    );
+    expect(await screen.findByText('Ingredient, manually')).toBeTruthy();
+  });
+
+  it('no digits button without a barcode lookup', async () => {
+    stub([found()]);
+    await view();
+    await shoot();
+    await screen.findByText('No ingredients found in the photo');
+    expect(
+      screen.queryByRole('button', { name: 'Enter barcode digits' }),
+    ).toBeNull();
+  });
+
+  it('without AI: «&ai=off», «Looking for the barcode…», then «Couldn’t read the barcode»', async () => {
+    let reply!: (r: Response) => void;
+    stub([() => new Promise<Response>((r) => (reply = r))]);
+    await view(true, SALAD, 'barcode');
+    await shoot('Ingredient', /Photograph a barcode/);
+    expect(await screen.findByText('Looking for the barcode…')).toBeTruthy();
+    expect(screen.getByText('Checking the open database')).toBeTruthy();
+    expect(calls.find((u) => u.includes('mode=ingredients'))).toMatch(
+      /mode=ingredients&ai=off$/,
+    );
+    reply(Response.json({ items: [] }));
+    expect(await screen.findByText('Couldn’t read the barcode')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retake' })).toBeTruthy();
   });
 
   it('an AI error: «Try again» uploads the photo again, the recipe is untouched (E2)', async () => {
@@ -277,7 +339,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await view(false);
     fireEvent.click(screen.getByRole('button', { name: 'Ingredient' }));
     const row = await screen.findByRole('button', {
-      name: /Photograph the ingredients/,
+      name: /Take a photo/,
     });
     expect(row.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('Needs internet')).toBeTruthy();
@@ -509,7 +571,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
     stub([found(EGGS)]);
     await view();
-    await shoot('Ингредиент', /Сфотографировать продукты/);
+    await shoot('Ингредиент', /Сфотографировать/);
     expect(await screen.findByText(/^3\sшт\. \u2248 165\s?г$/)).toBeTruthy();
   });
 });

@@ -1,6 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Camera, CircleAlert, SearchX, Sparkle } from 'lucide-react';
+import {
+  Camera,
+  CircleAlert,
+  ScanBarcode,
+  SearchX,
+  Sparkle,
+} from 'lucide-react';
 import { z } from 'zod';
 import {
   defaultAmount,
@@ -21,9 +27,16 @@ import {
   type Units,
 } from '@oct/shared';
 import { api, ApiError, isDemoOff } from '../../api/client';
+import {
+  useAiStatus,
+  useIntegrations,
+  useSettings,
+} from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { type Pack, useAmountText } from '../../ui/AmountPicker/AmountPicker';
+import type { BarcodeResult } from '../../data/products';
 import { Banner } from '../../ui/Banner/Banner';
+import { BarcodeField } from '../../ui/BarcodeField/BarcodeField';
 import { Button } from '../../ui/Button/Button';
 import { DishSheet } from '../../ui/DishSheet/DishSheet';
 import { parseDecimal } from '../../ui/FormList/FormList';
@@ -64,7 +77,12 @@ type Props = {
   /** The photo picked in «+ Ingredient»; the sheet prepares, uploads and recognizes it. */
   file: File;
   units: Units;
-  /** «Take another»: the file picker again. */
+  /** `barcode`: no AI on this device, the server only reads barcodes (`&ai=off`, OCT-1023). */
+  kind?: 'ai' | 'barcode';
+  /** Both set: «Enter barcode digits» when nothing was read; a found product goes to `onProduct`. */
+  lookup?: (code: string) => Promise<BarcodeResult>;
+  onProduct?: (product: Product) => void;
+  /** «Retake»: the file picker again. */
   onRetake: () => void;
   onManual: () => void;
   onClose: () => void;
@@ -106,6 +124,19 @@ type ReviewRow = {
 };
 
 const photoSchema = z.object({ photoId: z.string() });
+
+/**
+ * What «Take a photo» in «+ Ingredient» can do (OCT-1055): AI recognition ready → `ai`; else the
+ * barcode lookup the server allows without AI (`offOff() === null`) → `barcode`; else no row.
+ */
+export function useIngredientPhoto(): 'ai' | 'barcode' | undefined {
+  const ai = useAiStatus();
+  const settings = useSettings();
+  // shortcut: the admin's ban as last cached (no request on every editor mount); a stale copy gets the server's 409 as an error.
+  const blocked = useIntegrations(false)?.barcode.blocked ?? false;
+  if (ai.status?.recognition === 'ready') return 'ai';
+  return settings?.offEnabled && !blocked ? 'barcode' : undefined;
+}
 const MAX_G = 5000;
 
 let nextKey = 0;
@@ -119,6 +150,9 @@ let nextKey = 0;
 export function IngredientPhotoSheet({
   file,
   units,
+  kind = 'ai',
+  lookup,
+  onProduct,
   free = MAX_RECIPE_INGREDIENTS,
   onAdd,
   fridge,
@@ -140,6 +174,8 @@ export function IngredientPhotoSheet({
   const [editing, setEditing] = useState<number | null>(null);
   // Field hints after the first «Add», as in the other forms (OCT-873).
   const [tried, setTried] = useState(false);
+  // Set: «Enter barcode digits» after an empty result, the digits typed so far.
+  const [digits, setDigits] = useState<string | null>(null);
   const moreInput = useRef<HTMLInputElement>(null);
   // Prepared once per photo: «Retry» uploads the same JPEG again, the server deleted the failed one (AC-B9).
   const blobs = useRef(new Map<number, Promise<Blob>>());
@@ -166,13 +202,16 @@ export function IngredientPhotoSheet({
         body: await blob,
         signal,
       });
-      const { items } = await withConsent('photo', () =>
+      const ask = () =>
         api(
-          `/api/photos/${photoId}/recognize?mode=ingredients`,
+          `/api/photos/${photoId}/recognize?mode=ingredients${kind === 'barcode' ? '&ai=off' : ''}`,
           ingredientsRecognitionSchema,
           { method: 'POST', signal },
-        ),
-      );
+        );
+      // Without AI the photo goes to no model: nothing to consent to.
+      const { items } = await (kind === 'ai'
+        ? withConsent('photo', ask)
+        : ask());
       settle(
         items.map((item) => ({
           key: nextKey++,
@@ -361,6 +400,7 @@ export function IngredientPhotoSheet({
 
   const first = shots[0]!;
   const one = shots.length === 1;
+  const ai = kind === 'ai';
   let body;
   if (one && first.state === 'wait')
     body = (
@@ -369,8 +409,16 @@ export function IngredientPhotoSheet({
           {first.url && <img src={first.url} alt="" />}
           <span className="recog__glint" aria-hidden="true" />
         </div>
-        <p className="recog__title">{t('editor.products.wait')}</p>
-        <p className="recog__hint">{t('editor.products.wait_sub')}</p>
+        <p className="recog__title">
+          {t(ai ? 'editor.products.wait' : 'editor.products.wait_barcode')}
+        </p>
+        <p className="recog__hint">
+          {t(
+            ai
+              ? 'editor.products.wait_sub'
+              : 'editor.products.wait_barcode_sub',
+          )}
+        </p>
         <RecognitionSteps
           label={t('recog.steps_a11y')}
           marks={{
@@ -381,11 +429,13 @@ export function IngredientPhotoSheet({
             warn: t('recog.mark.warn'),
           }}
           steps={[
-            {
-              title: t('editor.products.step_ai'),
-              caption: t('editor.products.step_ai_sub'),
-              mark: 'run',
-            },
+            ai
+              ? {
+                  title: t('editor.products.step_ai'),
+                  caption: t('editor.products.step_ai_sub'),
+                  mark: 'run',
+                }
+              : { title: t('editor.products.step_barcode'), mark: 'run' },
           ]}
         />
         <p className="photo-ingredients__note">
@@ -414,22 +464,48 @@ export function IngredientPhotoSheet({
         {t(fridge ? 'fridge.photo.error_body' : 'editor.products.error_body')}
       </ScreenState>
     );
+  else if (one && !rows.length && digits !== null && lookup && onProduct)
+    body = (
+      <div className="photo-ingredients__digits">
+        <BarcodeField
+          // The digits are typed at once, as in the mockup.
+          ref={(el) => el?.focus()}
+          value={digits}
+          onChange={setDigits}
+          lookup={lookup}
+          // Not found: the field says why; «Back» leads to «Enter manually».
+          onResult={(r) => r.product && onProduct(r.product)}
+        />
+        <Button variant="plain" onClick={() => setDigits(null)}>
+          {t('editor.products.back')}
+        </Button>
+      </div>
+    );
   else if (one && !rows.length)
     body = (
       <ScreenState
-        icon={<SearchX />}
+        icon={ai ? <SearchX /> : <ScanBarcode />}
         role="status"
-        title={t('editor.products.none')}
+        title={t(ai ? 'editor.products.none' : 'editor.products.no_code')}
         action={
           <>
-            <Button onClick={onRetake}>{t('editor.products.retake')}</Button>
-            <Button variant="tonal" onClick={onManual}>
+            <Button onClick={onRetake}>
+              <Camera aria-hidden="true" />
+              {t('editor.products.retake')}
+            </Button>
+            {lookup && onProduct && (
+              <Button variant="tonal" onClick={() => setDigits('')}>
+                <ScanBarcode aria-hidden="true" />
+                {t('editor.products.digits')}
+              </Button>
+            )}
+            <Button variant="plain" onClick={onManual}>
               {t('editor.products.manual')}
             </Button>
           </>
         }
       >
-        {t('editor.products.none_body')}
+        {t(ai ? 'editor.products.none_body' : 'editor.products.no_code_body')}
       </ScreenState>
     );
   else {
@@ -630,7 +706,11 @@ export function IngredientPhotoSheet({
         full
         fit
         onClose={onClose}
-        title={t(fridge ? 'fridge.photo.title' : 'editor.products.title')}
+        title={
+          digits !== null && !rows.length
+            ? t('editor.products.digits_title')
+            : t(fridge ? 'fridge.photo.title' : 'editor.products.title')
+        }
         footer={footer}
       >
         {body}

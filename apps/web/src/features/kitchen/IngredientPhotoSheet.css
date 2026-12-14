@@ -3,6 +3,11 @@
   gap: var(--space-3);
 }
 
+.photo-ingredients__digits {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .photo-ingredients__hint,
 .photo-ingredients__note {
   margin: 0;
