@@ -180,7 +180,8 @@ curl -X POST https://food.example.com/api/v1/meals \
 ## MCP
 
 An AI assistant can read your diary and the other modules through the Model Context Protocol. The server is at `/mcp`
-on your installation (for example `https://food.example.com/mcp`). It only reads: nothing can be logged or changed through it.
+on your installation (for example `https://food.example.com/mcp`). It reads by default; logging, editing and deleting
+need the **Allow writing** switch and a `write` token (see [Writing](#writing-through-mcp)).
 
 - Turn it on in **Settings → Integrations → MCP**; it is off by default and answers `403 mcp_disabled` until then.
 - The second switch there, **Food restrictions and active kcal** (off by default), adds `diet` to `get_profile` and `activeKcal` to `get_day`. Without it neither is in any answer.
@@ -215,6 +216,30 @@ key; `null` means no data, not zero; `coverage` is the share of kcal with data) 
 best). With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
 (`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly.
+
+### Writing through MCP
+
+With **Allow writing** on and a `write` token the assistant also sees `log_meal`, `log_drink`, `log_weight`,
+`log_supplement`, `save_recipe`, `update_fridge`, `set_goal` and the edit tools below. Each tool is marked with the
+standard MCP hints, so the client asks the user before anything that changes or deletes data.
+
+| Tool           | Arguments                                                                     | Returns                                     |
+| -------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| `edit_meal`    | `id` (the meal's `clientId`), `rev`, and `date`, `time`, `mealType`, `dishes` | `before` and `after`; the photo stays       |
+| `edit_drink`   | `id`, `rev` (from `get_day` water), and `volume`, `drinkKey`, `time`          | `before` and `after`                        |
+| `save_recipe`  | with `id` and `rev` (from `find_recipes`): an edit                            | `before` and `after`                        |
+| `delete_entry` | `kind` (`meal`, `drink`, `supplement`, `weight`), `id`                        | `deleted: true` and the whole deleted entry |
+
+- An edit needs the `rev` the assistant last read. If the entry changed since, nothing is saved and the answer is
+  `conflict` with the entry as it is now.
+- In `edit_meal`, `dishes` replaces the list: `{index, …changes}` keeps a dish of the meal (grams alone rescale its kcal
+  and macros), anything else is a new dish as in `log_meal`.
+- **Only the assistant's own entries can be deleted**: one it logged that nobody changed in the app since (its own
+  edits through MCP keep it its own). Anything else answers `not_own_entry` with the hint «Delete it in the app». The
+  same rule applies to removing a dish from a meal. Recipes, the fridge, supplements and reports cannot be deleted
+  through MCP.
+- A repeat of a `log_*` call with the same `key` after its entry was deleted answers `deleted: true` and logs nothing.
+- Deleting a ready-dish portion puts it back into the leftovers.
 
 **Settings → Integrations → MCP** creates a read token and shows the configuration to paste. For an
 assistant that speaks HTTP itself, such as Cursor (**Settings → MCP → Add new server**):

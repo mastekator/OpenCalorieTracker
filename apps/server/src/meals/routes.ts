@@ -9,8 +9,10 @@ import {
   nameKey,
   previousDishesSchema,
   sameMealContent,
+  type Meal,
   type MealInput,
   type MealItemInput,
+  type MealPatch,
   type PreviousDish,
   type PreviousDishesResponse,
 } from '@oct/shared';
@@ -289,8 +291,119 @@ export function mealStore({
     return { meal: readMeal(db, result.id), created: result.created };
   };
 
+  /**
+   * Edits a saved meal as `PATCH /meals/:id` does; `onSaved` runs in its transaction with the new
+   * revision. A stale `baseRev` is a 409 `edit_conflict` unless the result matches (ADR-0022 §2).
+   */
+  const patchMeal = async (
+    userId: number,
+    meal: MealRow,
+    patch: MealPatch,
+    onSaved?: (rev: number) => void,
+  ): Promise<Meal> => {
+    // Made on an older version (ADR-0022 §2): a repeat of what is stored is fine, else a conflict.
+    if (patch.baseRev !== undefined && patch.baseRev !== meal.edit_rev) {
+      const current = readMeal(db, meal.id);
+      if (sameMealContent(applyMealPatch(current, patch), current))
+        return current;
+      throw new ApiError(409, 'edit_conflict', { meal: current });
+    }
+    // Attaching a photo to a saved meal (ADR-0009); a repeat of the same id changes nothing.
+    const attach =
+      patch.photoId !== undefined && patch.photoId !== meal.photo_id
+        ? patch.photoId
+        : undefined;
+    const dropFull = db.transaction(() => {
+      // Same rule as account settings: clamp to server time, an older offline edit loses.
+      const now = Date.now();
+      const at = Math.min(patch.editedAt ?? now, now);
+      const stored = meal.edited_at;
+      // With baseRev the revision decides, not the device clock.
+      if (
+        patch.baseRev === undefined &&
+        stored !== null &&
+        stored <= now &&
+        at < stored
+      )
+        return false;
+      const rev = bumpRev(db, userId);
+      onSaved?.(rev);
+      let eatenAt = meal.eaten_at;
+      let expiresAt = meal.photo_expires_at;
+      let full = meal.photo_full;
+      if ('eatenAt' in patch) {
+        eatenAt = checkWhen(patch.eatenAt, patch.tzOffsetMin, patch.localDate);
+        // The retention period counts from when the meal was eaten.
+        if (meal.photo_full && expiresAt !== null)
+          expiresAt += eatenAt - meal.eaten_at;
+      }
+      // After the eatenAt change: a new photo's period counts once, from the new time.
+      if (attach !== undefined)
+        ({ full, expiresAt } = photoTerms(
+          userId,
+          attach,
+          eatenAt,
+          meal.photo_id !== null,
+        ));
+      db.prepare(
+        `UPDATE meals SET eaten_at = ?, tz_offset_min = ?, local_date = ?, meal_type = ?,
+           photo_id = ?, photo_full = ?, photo_expires_at = ?, recalc_offer = ?, rev = ?,
+           edit_rev = ?, edited_at = ?, updated_at = ?
+           WHERE id = ?`,
+      ).run(
+        eatenAt,
+        'eatenAt' in patch ? patch.tzOffsetMin : meal.tz_offset_min,
+        'eatenAt' in patch ? patch.localDate : meal.local_date,
+        patch.mealType ?? meal.meal_type,
+        attach ?? meal.photo_id,
+        full,
+        expiresAt,
+        patch.recalcOffer === undefined
+          ? meal.recalc_offer
+          : Number(patch.recalcOffer),
+        rev,
+        rev,
+        at,
+        now,
+        meal.id,
+      );
+      if (patch.items) {
+        // A recalculation (items with the offer cleared) is the current model's; an edit keeps the
+        // model that last answered for the photo (a refine may have changed it), else the old AI items' (AC-10.10).
+        const recognizedBy =
+          patch.recalcOffer === false
+            ? (sessionAi(userId, patch.refineSessionId) ?? currentAi(userId))
+            : (photoAi(meal.id) ??
+              sessionAi(userId, patch.refineSessionId) ??
+              (db
+                .prepare(
+                  `SELECT i.ai_provider AS provider, i.ai_model AS model, m.ai_source AS source
+               FROM meal_items i JOIN meals m ON m.id = i.meal_id
+               WHERE i.meal_id = ? AND i.source = 'ai' LIMIT 1`,
+                )
+                .get(meal.id) as
+                | {
+                    provider: string | null;
+                    model: string | null;
+                    source: string | null;
+                  }
+                | undefined));
+        db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
+        insertItems(userId, meal.id, patch.items, recognizedBy);
+      }
+      touchRecipes(userId, meal.id, eatenAt);
+      enqueueMealSaved(db, config, userId, 'updated', () =>
+        readMeal(db, meal.id),
+      );
+      return attach !== undefined && !full;
+    })();
+    if (dropFull) await removePhoto(config.dataDir, userId, attach!, ['full']);
+    return readMeal(db, meal.id);
+  };
+
   return {
     findMeal,
+    patchMeal,
     insertItems,
     touchRecipes,
     photoTerms,
@@ -304,16 +417,7 @@ export function mealStore({
 /** Create, read, edit and delete one's own meals (ADR-0009 "API", ADR-0010 for deletion). */
 export function mealRoutes(deps: AppDeps) {
   const { config, db } = deps;
-  const {
-    findMeal,
-    insertItems,
-    touchRecipes,
-    photoTerms,
-    createMeal,
-    currentAi,
-    photoAi,
-    sessionAi,
-  } = mealStore(deps);
+  const { findMeal, patchMeal, createMeal } = mealStore(deps);
 
   return new Hono<AuthEnv>()
     .post(
@@ -339,112 +443,9 @@ export function mealRoutes(deps: AppDeps) {
       validate('json', mealPatchSchema),
       async (c) => {
         const userId = c.var.user.id;
-        const patch = c.req.valid('json');
         const meal = findMeal(userId, c.req.param('id'));
         if (!meal) throw new ApiError(404, 'not_found');
-        // Made on an older version (ADR-0022 §2): a repeat of what is stored is fine, else a conflict.
-        if (patch.baseRev !== undefined && patch.baseRev !== meal.edit_rev) {
-          const current = readMeal(db, meal.id);
-          if (sameMealContent(applyMealPatch(current, patch), current))
-            return c.json(current);
-          throw new ApiError(409, 'edit_conflict', { meal: current });
-        }
-        // Attaching a photo to a saved meal (ADR-0009); a repeat of the same id changes nothing.
-        const attach =
-          patch.photoId !== undefined && patch.photoId !== meal.photo_id
-            ? patch.photoId
-            : undefined;
-        const dropFull = db.transaction(() => {
-          // Same rule as account settings: clamp to server time, an older offline edit loses.
-          const now = Date.now();
-          const at = Math.min(patch.editedAt ?? now, now);
-          const stored = meal.edited_at;
-          // With baseRev the revision decides, not the device clock.
-          if (
-            patch.baseRev === undefined &&
-            stored !== null &&
-            stored <= now &&
-            at < stored
-          )
-            return false;
-          const rev = bumpRev(db, userId);
-          let eatenAt = meal.eaten_at;
-          let expiresAt = meal.photo_expires_at;
-          let full = meal.photo_full;
-          if ('eatenAt' in patch) {
-            eatenAt = checkWhen(
-              patch.eatenAt,
-              patch.tzOffsetMin,
-              patch.localDate,
-            );
-            // The retention period counts from when the meal was eaten.
-            if (meal.photo_full && expiresAt !== null)
-              expiresAt += eatenAt - meal.eaten_at;
-          }
-          // After the eatenAt change: a new photo's period counts once, from the new time.
-          if (attach !== undefined)
-            ({ full, expiresAt } = photoTerms(
-              userId,
-              attach,
-              eatenAt,
-              meal.photo_id !== null,
-            ));
-          db.prepare(
-            `UPDATE meals SET eaten_at = ?, tz_offset_min = ?, local_date = ?, meal_type = ?,
-             photo_id = ?, photo_full = ?, photo_expires_at = ?, recalc_offer = ?, rev = ?,
-             edit_rev = ?, edited_at = ?, updated_at = ?
-             WHERE id = ?`,
-          ).run(
-            eatenAt,
-            'eatenAt' in patch ? patch.tzOffsetMin : meal.tz_offset_min,
-            'eatenAt' in patch ? patch.localDate : meal.local_date,
-            patch.mealType ?? meal.meal_type,
-            attach ?? meal.photo_id,
-            full,
-            expiresAt,
-            patch.recalcOffer === undefined
-              ? meal.recalc_offer
-              : Number(patch.recalcOffer),
-            rev,
-            rev,
-            at,
-            now,
-            meal.id,
-          );
-          if (patch.items) {
-            // A recalculation (items with the offer cleared) is the current model's; an edit keeps the
-            // model that last answered for the photo (a refine may have changed it), else the old AI items' (AC-10.10).
-            const recognizedBy =
-              patch.recalcOffer === false
-                ? (sessionAi(userId, patch.refineSessionId) ??
-                  currentAi(userId))
-                : (photoAi(meal.id) ??
-                  sessionAi(userId, patch.refineSessionId) ??
-                  (db
-                    .prepare(
-                      `SELECT i.ai_provider AS provider, i.ai_model AS model, m.ai_source AS source
-                 FROM meal_items i JOIN meals m ON m.id = i.meal_id
-                 WHERE i.meal_id = ? AND i.source = 'ai' LIMIT 1`,
-                    )
-                    .get(meal.id) as
-                    | {
-                        provider: string | null;
-                        model: string | null;
-                        source: string | null;
-                      }
-                    | undefined));
-            db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
-            insertItems(userId, meal.id, patch.items, recognizedBy);
-          }
-          touchRecipes(userId, meal.id, eatenAt);
-          enqueueMealSaved(db, config, userId, 'updated', () =>
-            readMeal(db, meal.id),
-          );
-          return attach !== undefined && !full;
-        })();
-        if (dropFull)
-          await removePhoto(config.dataDir, userId, attach!, ['full']);
-        return c.json(readMeal(db, meal.id));
+        return c.json(await patchMeal(userId, meal, c.req.valid('json')));
       },
     )
     .post(

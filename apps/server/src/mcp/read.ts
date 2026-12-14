@@ -192,6 +192,14 @@ const dayModules = (
   const res: Record<string, unknown> = {};
 
   if (settings.waterEnabled) {
+    const revs = new Map(
+      db
+        .prepare(
+          'SELECT client_id, rev FROM drink_entries WHERE user_id = ? AND date = ? AND deleted = 0',
+        )
+        .raw()
+        .all(userId, date) as [string, number][],
+    );
     const goals = db
       .prepare(
         'SELECT from_date AS fromDate, goal_ml AS goalMl FROM water_goals WHERE user_id = ?',
@@ -202,6 +210,8 @@ const dayModules = (
       drunk: volume(waterOfDay(drinks)),
       goal: volume(waterGoalOn(goals, date, profile.sex)),
       drinks: drinks.map((e) => ({
+        id: e.clientId,
+        rev: revs.get(e.clientId),
         takenAt: e.takenAt,
         name: e.name ?? e.drinkKey,
         volume: volume(e.ml),
@@ -221,6 +231,9 @@ const dayModules = (
         name: s.name,
         taken: items.get(s.id)!.done,
         timesPerDay: s.timesPerDay,
+        doseIds: doses
+          .filter((d) => d.supplementId === s.id)
+          .map((d) => d.clientId),
       }));
   }
 
@@ -305,10 +318,41 @@ const leftovers = (db: Database, userId: number) => {
     }));
 };
 
+/** The whole recipe as `find_recipes` with `id` answers it; undefined when not the user's. */
+export const mcpRecipe = (db: Database, userId: number, id: number) => {
+  const r = selectRecipes(db, 'r.id = ? AND r.user_id = ?', id, userId)[0];
+  if (!r) return undefined;
+  const rev = db
+    .prepare('SELECT rev FROM recipes WHERE id = ?')
+    .pluck()
+    .get(id) as number;
+  const p = per100(r);
+  const serving = servingG(r);
+  return {
+    id: r.id,
+    name: r.name,
+    isDrink: r.isDrink,
+    servings: r.servings,
+    servingG: serving === null ? null : Math.round(serving),
+    cookedG: r.cookedG,
+    note: r.note,
+    ingredients: r.ingredients.map((i) => ({
+      name: i.name,
+      grams: i.grams,
+      unit: i.unit,
+      ...nutrients(i),
+    })),
+    steps: r.steps.map((s) => s.text),
+    per100: nutrients(p),
+    perServing: serving === null ? null : nutrients(fromPer100(p, serving)),
+    rev,
+  };
+};
+
 export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
   get_day: {
     description:
-      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed), `micros` (total and daily reference per key, the unit in the key; null — no data; `coverage` — the share of kcal with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
+      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks with `id` and `rev`, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed; `doseIds` — the day's marks), `micros` (total and daily reference per key, the unit in the key; null — no data; `coverage` — the share of kcal with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
     args: z.object({ date: date.optional() }),
     annotations: READ,
     run: (userId, { date }: { date?: string }, ctx: ToolCtx) => {
@@ -411,39 +455,9 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
     annotations: READ,
     run: (userId, { query, id }: { query?: string; id?: number }) => {
       if (id !== undefined) {
-        const r = selectRecipes(
-          db,
-          'r.id = ? AND r.user_id = ?',
-          id,
-          userId,
-        )[0];
+        const r = mcpRecipe(db, userId, id);
         if (!r) throw new ApiError(404, 'not_found');
-        const rev = db
-          .prepare('SELECT rev FROM recipes WHERE id = ?')
-          .pluck()
-          .get(id) as number;
-        const p = per100(r);
-        const serving = servingG(r);
-        return {
-          id: r.id,
-          name: r.name,
-          isDrink: r.isDrink,
-          servings: r.servings,
-          servingG: serving === null ? null : Math.round(serving),
-          cookedG: r.cookedG,
-          note: r.note,
-          ingredients: r.ingredients.map((i) => ({
-            name: i.name,
-            grams: i.grams,
-            unit: i.unit,
-            ...nutrients(i),
-          })),
-          steps: r.steps.map((s) => s.text),
-          per100: nutrients(p),
-          perServing:
-            serving === null ? null : nutrients(fromPer100(p, serving)),
-          rev,
-        };
+        return r;
       }
       const key = searchKey(query ?? '');
       const ready = leftovers(db, userId);

@@ -678,7 +678,13 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
       drinks: [{ volume: mlToFlOz(250), name: 'milk' }],
     });
     expect(on.supplements).toEqual([
-      { id: Number(suppId), name: 'Calcium', taken: 1, timesPerDay: 2 },
+      {
+        id: Number(suppId),
+        name: 'Calcium',
+        taken: 1,
+        timesPerDay: 2,
+        doseIds: ['d1'],
+      },
     ]);
     expect(on.micros.fiberG).toEqual({ total: 10, reference: 25 });
     // Food plus the supplement mark (ADR-0060).
@@ -1309,5 +1315,362 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     );
     expect(names).not.toContain('save_recipe');
     expect(names).not.toContain('update_fridge');
+  });
+});
+
+describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
+  const editor = async () => {
+    const t = await setup({ scope: 'write' });
+    expect(
+      (
+        await t.call('PATCH', '/api/account/settings', {
+          mcpWrite: true,
+          waterEnabled: true,
+          supplementsEnabled: true,
+        })
+      ).status,
+    ).toBe(200);
+    const userId = t.db
+      .prepare("SELECT id FROM users WHERE email = 'b@example.com'")
+      .pluck()
+      .get() as number;
+    const res = async (name: string, args: unknown) =>
+      (await t.rpc('tools/call', { name, arguments: args })).result;
+    const tool = async (name: string, args: unknown) => {
+      const r = await res(name, args);
+      expect(r.isError, r.content[0].text).toBeUndefined();
+      return r.structuredContent;
+    };
+    const notOwn = async (args: unknown) => {
+      const r = await res('delete_entry', args);
+      expect(r.isError).toBe(true);
+      expect(JSON.parse(r.content[0].text)).toMatchObject({
+        error: 'not_own_entry',
+        details: { hint: 'Delete it in the app' },
+      });
+    };
+    const meal = (clientId: string) =>
+      t.db
+        .prepare('SELECT id, edit_rev FROM meals WHERE client_id = ?')
+        .get(clientId) as { id: number; edit_rev: number } | undefined;
+    return { ...t, userId, res, tool, notOwn, meal };
+  };
+  const dish = { name: 'Porridge', grams: 250, kcal: 300 };
+
+  it("refuses to delete the user's entries and the assistant's ones edited in the app (AC-3.4, 3.5)", async () => {
+    const t = await editor();
+    await t.log('2026-01-05', 500);
+    const users = t.db
+      .prepare('SELECT client_id FROM meals')
+      .pluck()
+      .get() as string;
+    await t.notOwn({ kind: 'meal', id: users });
+
+    const { meal } = await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [dish],
+    });
+    const id = t.meal(meal.clientId)!.id;
+    expect(
+      (
+        await t.call('PATCH', `/api/meals/${id}`, {
+          items: [
+            {
+              ...dish,
+              proteinG: 0,
+              fatG: 0,
+              carbsG: 0,
+              grams: 200,
+              source: 'manual',
+            },
+          ],
+        })
+      ).status,
+    ).toBe(200);
+    await t.notOwn({ kind: 'meal', id: meal.clientId });
+    expect(t.meal(meal.clientId)).toBeDefined();
+    expect(t.meal(users)).toBeDefined();
+
+    const drink = await t.tool('log_drink', { key: 'drink-0001', volume: 250 });
+    expect(
+      (
+        await t.call('PATCH', `/api/drink-entries/${drink.entry.id}`, {
+          ml: 300,
+        })
+      ).status,
+    ).toBe(200);
+    await t.notOwn({ kind: 'drink', id: drink.entry.id });
+
+    expect(
+      (await t.call('PUT', '/api/weighings/2026-01-05', { weightKg: 70 }))
+        .status,
+    ).toBe(200);
+    await t.notOwn({ kind: 'weight', id: '2026-01-05' });
+
+    // Recipes, the fridge, supplements and reports have no kind (AC-3.7).
+    for (const kind of ['recipe', 'fridge', 'report'])
+      expect((await t.res('delete_entry', { kind, id: '1' })).isError).toBe(
+        true,
+      );
+  });
+
+  it('deletes its own entries whole; a repeat of the key never brings them back (AC-3.6)', async () => {
+    const t = await editor();
+    const { meal } = await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [dish],
+    });
+    const del = await t.tool('delete_entry', {
+      kind: 'meal',
+      id: meal.clientId,
+    });
+    expect(del).toEqual({ deleted: true, entry: meal });
+    expect(t.meal(meal.clientId)).toBeUndefined();
+    expect(
+      await t.tool('log_meal', { key: 'meal-0001', dishes: [dish] }),
+    ).toEqual({ deleted: true });
+
+    const drink = await t.tool('log_drink', { key: 'drink-0001', volume: 250 });
+    expect(
+      await t.tool('delete_entry', { kind: 'drink', id: drink.entry.id }),
+    ).toEqual({
+      deleted: true,
+      entry: drink.entry,
+    });
+    expect(
+      await t.tool('log_drink', { key: 'drink-0001', volume: 250 }),
+    ).toEqual({ deleted: true });
+
+    const supplementId = Number(
+      t.db
+        .prepare(
+          `INSERT INTO supplements (user_id, name, dose_amount, dose_unit, times_per_day, position, active_from, rev, created_at, updated_at)
+           VALUES (?, 'Iron', 1, 'tablet', 1, 0, '2026-01-01', 1, 0, 0)`,
+        )
+        .run(t.userId).lastInsertRowid,
+    );
+    const dose = await t.tool('log_supplement', {
+      key: 'dose-0001',
+      supplementId,
+    });
+    expect(
+      await t.tool('delete_entry', { kind: 'supplement', id: dose.dose.id }),
+    ).toEqual({ deleted: true, entry: dose.dose });
+    expect(
+      await t.tool('log_supplement', { key: 'dose-0001', supplementId }),
+    ).toEqual({
+      deleted: true,
+    });
+
+    // Two weighings of one day: the newest key decides.
+    await t.tool('log_weight', {
+      key: 'weight-001',
+      date: '2026-01-05',
+      weight: 70,
+    });
+    await t.tool('log_weight', {
+      key: 'weight-002',
+      date: '2026-01-05',
+      weight: 71,
+      replace: true,
+    });
+    expect(
+      await t.tool('delete_entry', { kind: 'weight', id: '2026-01-05' }),
+    ).toEqual({
+      deleted: true,
+      entry: { date: '2026-01-05', weight: 71 },
+    });
+    expect(
+      await t.tool('log_weight', {
+        key: 'weight-002',
+        date: '2026-01-05',
+        weight: 71,
+      }),
+    ).toEqual({
+      deleted: true,
+    });
+  });
+
+  it('puts a deleted ready-dish portion back into the leftovers', async () => {
+    const t = await editor();
+    const recipe = (await (
+      await t.call('POST', '/api/recipes', {
+        name: 'Stew',
+        cookedG: 1000,
+        servings: 4,
+        note: '',
+        photoId: null,
+        ingredients: [
+          {
+            name: 'Beef',
+            grams: 1000,
+            kcal: 1500,
+            proteinG: 200,
+            fatG: 80,
+            carbsG: 0,
+            source: 'manual',
+          },
+        ],
+        steps: [],
+        per100: null,
+        servingG: null,
+      } satisfies RecipeInput)
+    ).json()) as { id: number };
+    const ready = (await (
+      await t.call('POST', '/api/ready-dishes', {
+        recipeId: recipe.id,
+        cookedG: 600,
+      })
+    ).json()) as { id: number };
+    const left = async () =>
+      (await t.tool('get_kitchen', {})).readyDishes.find(
+        (d: { id: number }) => d.id === ready.id,
+      ).leftG;
+    const { meal } = await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [{ readyDishId: ready.id, grams: 200 }],
+    });
+    expect(await left()).toBe(400);
+    await t.tool('delete_entry', { kind: 'meal', id: meal.clientId });
+    expect(await left()).toBe(600);
+  });
+
+  it('edits by rev: a stale one answers conflict and keeps the app edit (AC-3.2, 3.3)', async () => {
+    const t = await editor();
+    const { meal } = await t.tool('log_meal', {
+      key: 'meal-0001',
+      dishes: [dish, { name: 'Tea', kcal: 40 }],
+    });
+    const edited = await t.tool('edit_meal', {
+      id: meal.clientId,
+      rev: meal.rev,
+      mealType: 'snack',
+      dishes: [
+        { index: 0, grams: 125 },
+        { index: 1, kcal: 60 },
+        { name: 'Jam', grams: 20, kcal: 50 },
+      ],
+    });
+    expect(edited.before).toEqual(meal);
+    expect(edited.after).toMatchObject({
+      mealType: 'snack',
+      byAssistant: true,
+      dishes: [
+        { name: 'Porridge', grams: 125, kcal: 150, source: 'api' },
+        { name: 'Tea', kcal: 60, source: 'quick' },
+        { name: 'Jam', grams: 20, kcal: 50 },
+      ],
+    });
+    expect(edited.after.rev).toBeGreaterThan(meal.rev);
+    // The assistant's own edit keeps the meal its own: removing a dish is still allowed.
+    const fewer = await t.tool('edit_meal', {
+      id: meal.clientId,
+      rev: edited.after.rev,
+      dishes: [{ index: 0 }],
+    });
+    expect(fewer.after.dishes).toHaveLength(1);
+
+    // An edit in the app in between: the stale rev changes nothing.
+    const id = t.meal(meal.clientId)!.id;
+    await t.call('PATCH', `/api/meals/${id}`, { mealType: 'dinner' });
+    const stale = await t.tool('edit_meal', {
+      id: meal.clientId,
+      rev: fewer.after.rev,
+      mealType: 'lunch',
+    });
+    expect(stale.conflict).toMatchObject({ mealType: 'dinner' });
+    expect(t.meal(meal.clientId)!.edit_rev).toBe(stale.conflict.rev);
+    // Now the user's: a dish cannot be removed, nor the meal deleted.
+    const added = await t.tool('edit_meal', {
+      id: meal.clientId,
+      rev: stale.conflict.rev,
+      dishes: [{ index: 0 }, { name: 'Jam', grams: 20, kcal: 50 }],
+    });
+    expect(added.after.dishes).toHaveLength(2);
+    const removing = await t.res('edit_meal', {
+      id: meal.clientId,
+      rev: added.after.rev,
+      dishes: [{ index: 1 }],
+    });
+    expect(JSON.parse(removing.content[0].text).error).toBe('not_own_entry');
+    await t.notOwn({ kind: 'meal', id: meal.clientId });
+
+    // The user's meal: editable by the assistant, never deletable.
+    await t.log('2026-01-05', 500);
+    const [users] = (
+      await t.tool('list_meals', { from: '2026-01-05', to: '2026-01-05' })
+    ).meals;
+    const time = await t.tool('edit_meal', {
+      id: users.clientId,
+      rev: users.rev,
+      time: '13:30',
+    });
+    expect(time.after).toMatchObject({
+      localDate: '2026-01-05',
+      dishes: users.dishes,
+    });
+    await t.notOwn({ kind: 'meal', id: users.clientId });
+  });
+
+  it('edits a drink and a recipe by rev', async () => {
+    const t = await editor();
+    const { entry } = await t.tool('log_drink', {
+      key: 'drink-0001',
+      volume: 250,
+    });
+    const edited = await t.tool('edit_drink', {
+      id: entry.id,
+      rev: entry.rev,
+      volume: 400,
+    });
+    expect(edited).toMatchObject({
+      before: entry,
+      after: { id: entry.id, volume: 400 },
+    });
+    const stale = await t.tool('edit_drink', {
+      id: entry.id,
+      rev: entry.rev,
+      volume: 100,
+    });
+    expect(stale.conflict).toMatchObject({ volume: 400 });
+    // Its own edit keeps it the assistant's.
+    expect(
+      (await t.tool('delete_entry', { kind: 'drink', id: entry.id })).deleted,
+    ).toBe(true);
+
+    const saved = await t.tool('save_recipe', {
+      key: 'recipe-001',
+      name: 'Salad',
+      ingredients: [{ name: 'Tomato', grams: 200, kcal: 40 }],
+      steps: ['Cut'],
+    });
+    const recipe = await t.tool('find_recipes', { id: saved.recipe.id });
+    const changed = await t.tool('save_recipe', {
+      id: recipe.id,
+      rev: recipe.rev,
+      name: 'Big salad',
+      ingredients: [{ name: 'Tomato', grams: 400, kcal: 80 }],
+    });
+    expect(changed.before).toEqual(recipe);
+    expect(changed.after).toMatchObject({
+      name: 'Big salad',
+      steps: ['Cut'],
+      ingredients: [{ name: 'Tomato', grams: 400, kcal: 80 }],
+    });
+    const late = await t.tool('save_recipe', {
+      id: recipe.id,
+      rev: recipe.rev,
+      name: 'Old',
+      ingredients: [{ name: 'Tomato', grams: 1, kcal: 1 }],
+    });
+    expect(late.conflict).toMatchObject({ name: 'Big salad' });
+    const list = (await t.rpc('tools/list')).result.tools as {
+      name: string;
+      annotations: { destructiveHint: boolean };
+    }[];
+    expect(JSON.stringify(list).length).toBeLessThanOrEqual(20_000);
+    expect(
+      list.find((x) => x.name === 'save_recipe')!.annotations.destructiveHint,
+    ).toBe(true);
   });
 });

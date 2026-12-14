@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Database } from 'better-sqlite3';
 import { z } from 'zod';
 import {
   BUILTIN_DRINKS,
@@ -34,7 +35,7 @@ import {
 import type { AppDeps } from '../app.js';
 import { readSettings } from '../account/routes.js';
 import { localProduct } from '../barcodes/lookup.js';
-import { drinkStore, toDrinkEntry } from '../drinks/routes.js';
+import { drinkStore, toDrinkEntry, type EntryRow } from '../drinks/routes.js';
 import { findFood } from '../foods/routes.js';
 import {
   fridgeStore,
@@ -50,10 +51,15 @@ import { mealWhen, offsetMin } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
 import { recipeStore } from '../recipes/routes.js';
 import { toDish, type ReadyDishRow } from '../recipes/ready.js';
-import { supplementStore, toDose } from '../supplements/routes.js';
+import {
+  supplementStore,
+  toDose,
+  type DoseRow,
+} from '../supplements/routes.js';
 import { putWeighing, syncProfileWeight } from '../weight/store.js';
-import { markMcpWrite, type McpKind } from './mark.js';
-import { mcpMeal, type Tool, type ToolCtx } from './read.js';
+import { isOwnEntry, markMcpEdit, markMcpWrite, type McpKind } from './mark.js';
+import { mcpMeal, mcpRecipe, type Tool, type ToolCtx } from './read.js';
+import { removePhoto } from '../photos/store.js';
 
 /** Adds an entry; a repeat with the same key is safe (ADR-0062 §1). */
 const ADD = {
@@ -65,16 +71,16 @@ const ADD = {
 
 /** A field error the model can fix by itself (AC-2.11), worded like `z.prettifyError`. */
 /** Changes what is there: the client asks the user first (ADR-0062 §1, §7). */
-const CHANGE = { ...ADD, destructiveHint: true };
+export const CHANGE = { ...ADD, destructiveHint: true };
 
-const invalid = (path: string, message: string) =>
+export const invalid = (path: string, message: string) =>
   new ApiError(400, 'validation_failed', `✖ ${message}\n  → at ${path}`);
 
-const notFound = (path: string, hint?: string) =>
+export const notFound = (path: string, hint?: string) =>
   new ApiError(404, 'not_found', { field: path, ...(hint && { hint }) });
 
 /** Zod issues of the meal input, with paths named as the tool's arguments. */
-const zodInvalid = (error: z.ZodError, prefix: PropertyKey[] = []) =>
+export const zodInvalid = (error: z.ZodError, prefix: PropertyKey[] = []) =>
   new ApiError(
     400,
     'validation_failed',
@@ -89,7 +95,7 @@ const zodInvalid = (error: z.ZodError, prefix: PropertyKey[] = []) =>
     } as z.ZodError),
   );
 
-const dishArg = z.object({
+export const dishArg = z.object({
   name: z.string().optional(),
   grams: z.number().optional(),
   kcal: z.number().optional(),
@@ -162,7 +168,14 @@ const setGoalArgs = z.object({
 type SetGoalArgs = z.infer<typeof setGoalArgs>;
 
 const saveRecipeArgs = z.object({
-  key,
+  key: key.optional(),
+  id: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('Edit this recipe of find_recipes instead of saving a new one'),
+  rev: z.number().int().nonnegative().optional().describe('`rev` with `id`'),
   name: z.string(),
   ingredients: z.array(dishArg).min(1),
   steps: z.array(z.string()).optional(),
@@ -206,13 +219,185 @@ const GOAL_FIELDS: Record<string, string> = {
   'profile.weightKg': 'weight',
 };
 
+/** Unix ms of `date` and `time` in the user's zone; never in the future (E-5). */
+export const when = (
+  db: Database,
+  userId: number,
+  date?: string,
+  time?: string,
+) => {
+  const today = userToday(db, userId);
+  const day = date ?? today;
+  if (day > today) throw invalid('date', `In the future; today is ${today}`);
+  if (time === undefined && day === today) return Date.now();
+  const tz = userTimeZone(db, userId);
+  const guess = Date.parse(`${day}T${time ?? '12:00'}:00Z`);
+  // Twice: the offset at the guess may differ from the one at the result across a DST change.
+  const ms = guess - offsetMin(guess, tz) * 60_000;
+  const at = guess - offsetMin(ms, tz) * 60_000;
+  if (at > Date.now()) throw invalid('time', 'In the future');
+  return at;
+};
+
+/** One dish as the app would save it: kcal and macros of a reference come from the server. */
+export const toItem = (
+  db: Database,
+  userId: number,
+  locale: ToolCtx['settings']['locale'],
+  d: DishArg,
+  i: number,
+  field = 'dishes',
+): MealItemInput => {
+  const at = `${field}[${i}]`;
+  const refs = (
+    ['recipeId', 'readyDishId', 'foodId', 'productCode'] as const
+  ).filter((k) => d[k] !== undefined);
+  if (refs.length > 1) throw invalid(at, `Give only one of ${refs.join(', ')}`);
+  const check = (
+    item: unknown,
+    schema: z.ZodType<MealItemInput> = dishItemInputSchema,
+  ) => {
+    const r = schema.safeParse(item);
+    if (!r.success) throw zodInvalid(r.error, [field, i]);
+    return r.data;
+  };
+  const ref = refs[0];
+  if (ref === undefined) {
+    if (d.grams === undefined)
+      return check(
+        {
+          source: 'quick',
+          name: d.name,
+          kcal: d.kcal,
+          proteinG: d.proteinG,
+          fatG: d.fatG,
+          carbsG: d.carbsG,
+        },
+        quickItemInputSchema,
+      );
+    // Checked as a manual dish; saved as 'api' below, a source clients may not send.
+    return check({
+      name: d.name,
+      grams: d.grams,
+      kcal: d.kcal,
+      proteinG: d.proteinG ?? 0,
+      fatG: d.fatG ?? 0,
+      carbsG: d.carbsG ?? 0,
+      source: 'manual',
+    });
+  }
+  const grams = d.grams;
+  if (grams === undefined) throw invalid(`${at}.grams`, `Required with ${ref}`);
+  if (ref === 'recipeId') {
+    const r = selectRecipes(
+      db,
+      'r.id = ? AND r.user_id = ?',
+      d.recipeId,
+      userId,
+    )[0];
+    if (!r) throw notFound(`${at}.recipeId`, 'See find_recipes for the ids.');
+    return check(recipePortion(r, grams));
+  }
+  if (ref === 'readyDishId') {
+    const row = db
+      .prepare('SELECT * FROM ready_dishes WHERE id = ? AND user_id = ?')
+      .get(d.readyDishId, userId) as ReadyDishRow | undefined;
+    if (!row)
+      throw notFound(`${at}.readyDishId`, 'See get_kitchen for the ids.');
+    const dish = toDish(row);
+    // As the app logs a portion: the snapshot as cooked, past the remainder too (E-4).
+    return check({
+      name: dish.name,
+      grams,
+      ...fromPer100(dish.per100, grams),
+      source: 'recipe',
+      recipeId: dish.recipeId ?? undefined,
+      readyDishId: dish.id,
+    });
+  }
+  if (ref === 'foodId') {
+    const f = findFood(d.foodId!);
+    if (!f) throw notFound(`${at}.foodId`, 'See search_foods for the ids.');
+    return check({
+      name: f.names[locale],
+      grams,
+      unit: f.per,
+      ...fromPer100(
+        {
+          kcal: f.kcal,
+          proteinG: f.protein,
+          fatG: f.fat,
+          carbsG: f.carbs,
+          ...(f.micros && { micros: f.micros }),
+        },
+        grams,
+      ),
+      source: 'food',
+      foodId: f.id,
+    });
+  }
+  const code = normalizeGtin(d.productCode!);
+  if (!code) throw invalid(`${at}.productCode`, 'Not a barcode');
+  const p = localProduct(db, { id: userId, locale }, code);
+  if (!p || p.kcal100 === null)
+    throw notFound(
+      `${at}.productCode`,
+      'Unknown here; find the product with search_foods or log the dish with its kcal.',
+    );
+  return check({
+    name: (p.name ?? p.brand ?? code).slice(0, 80),
+    grams,
+    unit: p.per,
+    ...fromPer100(
+      {
+        kcal: p.kcal100,
+        proteinG: p.protein100 ?? 0,
+        fatG: p.fat100 ?? 0,
+        carbsG: p.carbs100 ?? 0,
+        ...(p.micros && { micros: p.micros }),
+      },
+      grams,
+    ),
+    source: 'barcode',
+    barcode: code,
+  });
+};
+
+/** A drink entry as MCP shows it, in the user's units; `id` and `rev` are for edit_drink. */
+export const drinkOut = (row: EntryRow, us: boolean) => {
+  const e = toDrinkEntry(row);
+  return {
+    id: e.clientId,
+    rev: row.rev,
+    date: e.date,
+    takenAt: e.takenAt,
+    name: e.name ?? e.drinkKey,
+    volume: us ? mlToFlOz(e.ml) : e.ml,
+    unit: us ? 'fl oz' : 'ml',
+    countsWater: e.countsWater,
+    kcal: Math.round(e.kcal),
+  };
+};
+
+/** A supplement mark as MCP shows it; `id` is for delete_entry. */
+export const doseOut = (row: DoseRow, name: string | undefined) => {
+  const d = toDose(row);
+  return {
+    id: d.clientId,
+    supplementId: d.supplementId,
+    name,
+    date: d.date,
+    takenAt: d.takenAt,
+  };
+};
+
 /** Write tools, visible only with write access (ADR-0062 §2, AC-2.1). */
 export const writeTools = (deps: AppDeps): Record<string, Tool> => {
   const { db } = deps;
   const { createMeal } = mealStore(deps);
   const drinks = drinkStore(db);
   const supplements = supplementStore(db);
-  const { createRecipe } = recipeStore(deps);
+  const { createRecipe, updateRecipe } = recipeStore(deps);
   const { addFridgeItems, setFridgeQty } = fridgeStore(db);
   const fridgeItems = (userId: number, ids: number[]) =>
     (
@@ -271,146 +456,6 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
     };
   };
 
-  /** Unix ms of `date` and `time` in the user's zone; never in the future (E-5). */
-  const when = (userId: number, date?: string, time?: string) => {
-    const today = userToday(db, userId);
-    const day = date ?? today;
-    if (day > today) throw invalid('date', `In the future; today is ${today}`);
-    if (time === undefined && day === today) return Date.now();
-    const tz = userTimeZone(db, userId);
-    const guess = Date.parse(`${day}T${time ?? '12:00'}:00Z`);
-    // Twice: the offset at the guess may differ from the one at the result across a DST change.
-    const ms = guess - offsetMin(guess, tz) * 60_000;
-    const at = guess - offsetMin(ms, tz) * 60_000;
-    if (at > Date.now()) throw invalid('time', 'In the future');
-    return at;
-  };
-
-  /** One dish as the app would save it: kcal and macros of a reference come from the server. */
-  const toItem = (
-    userId: number,
-    locale: ToolCtx['settings']['locale'],
-    d: DishArg,
-    i: number,
-    field = 'dishes',
-  ): MealItemInput => {
-    const at = `${field}[${i}]`;
-    const refs = (
-      ['recipeId', 'readyDishId', 'foodId', 'productCode'] as const
-    ).filter((k) => d[k] !== undefined);
-    if (refs.length > 1)
-      throw invalid(at, `Give only one of ${refs.join(', ')}`);
-    const check = (
-      item: unknown,
-      schema: z.ZodType<MealItemInput> = dishItemInputSchema,
-    ) => {
-      const r = schema.safeParse(item);
-      if (!r.success) throw zodInvalid(r.error, [field, i]);
-      return r.data;
-    };
-    const ref = refs[0];
-    if (ref === undefined) {
-      if (d.grams === undefined)
-        return check(
-          {
-            source: 'quick',
-            name: d.name,
-            kcal: d.kcal,
-            proteinG: d.proteinG,
-            fatG: d.fatG,
-            carbsG: d.carbsG,
-          },
-          quickItemInputSchema,
-        );
-      // Checked as a manual dish; saved as 'api' below, a source clients may not send.
-      return check({
-        name: d.name,
-        grams: d.grams,
-        kcal: d.kcal,
-        proteinG: d.proteinG ?? 0,
-        fatG: d.fatG ?? 0,
-        carbsG: d.carbsG ?? 0,
-        source: 'manual',
-      });
-    }
-    const grams = d.grams;
-    if (grams === undefined)
-      throw invalid(`${at}.grams`, `Required with ${ref}`);
-    if (ref === 'recipeId') {
-      const r = selectRecipes(
-        db,
-        'r.id = ? AND r.user_id = ?',
-        d.recipeId,
-        userId,
-      )[0];
-      if (!r) throw notFound(`${at}.recipeId`, 'See find_recipes for the ids.');
-      return check(recipePortion(r, grams));
-    }
-    if (ref === 'readyDishId') {
-      const row = db
-        .prepare('SELECT * FROM ready_dishes WHERE id = ? AND user_id = ?')
-        .get(d.readyDishId, userId) as ReadyDishRow | undefined;
-      if (!row)
-        throw notFound(`${at}.readyDishId`, 'See get_kitchen for the ids.');
-      const dish = toDish(row);
-      // As the app logs a portion: the snapshot as cooked, past the remainder too (E-4).
-      return check({
-        name: dish.name,
-        grams,
-        ...fromPer100(dish.per100, grams),
-        source: 'recipe',
-        recipeId: dish.recipeId ?? undefined,
-        readyDishId: dish.id,
-      });
-    }
-    if (ref === 'foodId') {
-      const f = findFood(d.foodId!);
-      if (!f) throw notFound(`${at}.foodId`, 'See search_foods for the ids.');
-      return check({
-        name: f.names[locale],
-        grams,
-        unit: f.per,
-        ...fromPer100(
-          {
-            kcal: f.kcal,
-            proteinG: f.protein,
-            fatG: f.fat,
-            carbsG: f.carbs,
-            ...(f.micros && { micros: f.micros }),
-          },
-          grams,
-        ),
-        source: 'food',
-        foodId: f.id,
-      });
-    }
-    const code = normalizeGtin(d.productCode!);
-    if (!code) throw invalid(`${at}.productCode`, 'Not a barcode');
-    const p = localProduct(db, { id: userId, locale }, code);
-    if (!p || p.kcal100 === null)
-      throw notFound(
-        `${at}.productCode`,
-        'Unknown here; find the product with search_foods or log the dish with its kcal.',
-      );
-    return check({
-      name: (p.name ?? p.brand ?? code).slice(0, 80),
-      grams,
-      unit: p.per,
-      ...fromPer100(
-        {
-          kcal: p.kcal100,
-          proteinG: p.protein100 ?? 0,
-          fatG: p.fat100 ?? 0,
-          carbsG: p.carbs100 ?? 0,
-          ...(p.micros && { micros: p.micros }),
-        },
-        grams,
-      ),
-      source: 'barcode',
-      barcode: code,
-    });
-  };
-
   return {
     log_meal: {
       description:
@@ -431,14 +476,14 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         });
         if (again) return again;
         const items = a.dishes.map((d, i) =>
-          toItem(userId, ctx.settings.locale, d, i),
+          toItem(db, userId, ctx.settings.locale, d, i),
         );
         const input = mealInputSchema.safeParse({
           clientId: randomUUID(),
           ...mealWhen(
             db,
             userId,
-            when(userId, a.date, a.time),
+            when(db, userId, a.date, a.time),
             a.mealType as MealType | undefined,
           ),
           items,
@@ -467,28 +512,10 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
       visible: (ctx) => ctx.canWrite && ctx.settings.waterEnabled === true,
       run: (userId, a: LogDrinkArgs, ctx: ToolCtx) => {
         const us = ctx.settings.units === 'us';
-        const shown = (e: {
-          drinkKey: string | null;
-          name?: string;
-          ml: number;
-          date: string;
-          takenAt: string;
-          countsWater: boolean;
-          kcal: number;
-        }) => ({
-          entry: {
-            date: e.date,
-            takenAt: e.takenAt,
-            name: e.name ?? e.drinkKey,
-            volume: us ? mlToFlOz(e.ml) : e.ml,
-            unit: us ? 'fl oz' : 'ml',
-            countsWater: e.countsWater,
-            kcal: Math.round(e.kcal),
-          },
-        });
+        const shown = (row: EntryRow) => ({ entry: drinkOut(row, us) });
         const again = repeat(userId, a.key, 'drink', (ref) => {
           const row = drinks.findEntry(userId, ref);
-          return row && !row.deleted ? shown(toDrinkEntry(row)) : undefined;
+          return row && !row.deleted ? shown(row) : undefined;
         });
         if (again) return again;
         const ml = Math.round(us ? flOzToMl(a.volume) : a.volume);
@@ -520,7 +547,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
             );
           }
         }
-        const at = when(userId, a.date, a.time);
+        const at = when(db, userId, a.date, a.time);
         const input = drinkEntryInputSchema.parse({
           clientId: randomUUID(),
           date: a.date ?? userToday(db, userId),
@@ -528,8 +555,11 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
           ml,
           drinkKey,
         });
-        const { entry } = drinks.addDrinkEntry(userId, input, a.key);
-        return { created: true, ...shown(entry) };
+        drinks.addDrinkEntry(userId, input, a.key);
+        return {
+          created: true,
+          ...shown(drinks.findEntry(userId, input.clientId)!),
+        };
       },
     },
     log_weight: {
@@ -582,43 +612,37 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
       visible: (ctx) =>
         ctx.canWrite && ctx.settings.supplementsEnabled === true,
       run: (userId, a: LogSupplementArgs) => {
-        const shown = (d: {
-          supplementId: number;
-          date: string;
-          takenAt: string;
-        }) => ({
-          dose: {
-            supplementId: d.supplementId,
-            name: supplements.find(userId, d.supplementId)?.name,
-            date: d.date,
-            takenAt: d.takenAt,
-          },
+        const shown = (row: DoseRow) => ({
+          dose: doseOut(row, supplements.find(userId, row.supplement_id)?.name),
         });
         const again = repeat(userId, a.key, 'dose', (ref) => {
           const row = supplements.findDose(userId, ref);
-          return row && !row.deleted ? shown(toDose(row)) : undefined;
+          return row && !row.deleted ? shown(row) : undefined;
         });
         if (again) return again;
         if (!supplements.find(userId, a.supplementId))
           throw notFound('supplementId', 'See get_supplements for the ids.');
-        const at = when(userId, a.date, a.time);
+        const at = when(db, userId, a.date, a.time);
         const input = doseInputSchema.parse({
           clientId: randomUUID(),
           supplementId: a.supplementId,
           date: a.date ?? userToday(db, userId),
           takenAt: new Date(at).toISOString(),
         });
-        const { dose } = supplements.addDose(userId, input, a.key);
-        return { created: true, ...shown(dose) };
+        supplements.addDose(userId, input, a.key);
+        return {
+          created: true,
+          ...shown(supplements.findDose(userId, input.clientId)!),
+        };
       },
     },
     save_recipe: {
       description:
-        'Save a new recipe. Each ingredient is a dish of log_meal with grams: {name, grams, kcal, proteinG?, fatG?, carbsG?} or {recipeId | readyDishId | foodId | productCode, grams}. Steps are texts in order. All is saved or nothing. Answers the recipe id and `created`; `deleted: true` — the user deleted it in the app.',
+        'Save a new recipe (`key`), or edit one by `id` and `rev` of find_recipes: the given fields replace, steps keep their photos, `conflict` — it changed since, nothing saved; an edit answers `before` and `after`. Each ingredient is a dish of log_meal with grams: {name, grams, kcal, proteinG?, fatG?, carbsG?} or {recipeId | readyDishId | foodId | productCode, grams}. Steps are texts in order. All is saved or nothing. Answers the recipe id and `created`; `deleted: true` — the user deleted it in the app.',
       args: saveRecipeArgs,
-      annotations: ADD,
+      annotations: CHANGE,
       visible: canWrite,
-      run: (userId, a: SaveRecipeArgs, ctx: ToolCtx) => {
+      run: async (userId, a: SaveRecipeArgs, ctx: ToolCtx) => {
         const shown = (id: number) => {
           const r = db
             .prepare(
@@ -627,14 +651,25 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
             .get(id, userId) as { id: number; name: string } | undefined;
           return r && { recipe: r };
         };
-        const again = repeat(userId, a.key, 'recipe', (ref) =>
-          shown(Number(ref)),
-        );
-        if (again) return again;
+        const old =
+          a.id === undefined
+            ? undefined
+            : selectRecipes(db, 'r.id = ? AND r.user_id = ?', a.id, userId)[0];
+        if (a.id !== undefined) {
+          if (!old) throw notFound('id', 'See find_recipes for the ids.');
+          if (a.rev === undefined) throw invalid('rev', 'Required with id');
+        } else {
+          if (a.key === undefined) throw invalid('key', 'Required');
+          const again = repeat(userId, a.key!, 'recipe', (ref) =>
+            shown(Number(ref)),
+          );
+          if (again) return again;
+        }
         const ingredients = a.ingredients.map((d, i) => {
           if (d.grams === undefined)
             throw invalid(`ingredients[${i}].grams`, 'Required');
           const it = toItem(
+            db,
             userId,
             ctx.settings.locale,
             d,
@@ -659,16 +694,50 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         });
         const input = recipeInputSchema.safeParse({
           name: a.name,
-          cookedG: a.cookedG ?? null,
-          servings: a.servings ?? null,
-          note: a.note ?? null,
-          photoId: null,
+          cookedG: a.cookedG ?? old?.cookedG ?? null,
+          servings: a.servings ?? old?.servings ?? null,
+          note: a.note ?? old?.note ?? null,
+          // An edit keeps the photos: the recipe's and each step's by position.
+          photoId: old?.photoId ?? null,
           ingredients,
-          steps: (a.steps ?? []).map((text) => ({ text, photoId: null })),
+          steps: a.steps
+            ? a.steps.map((text, i) => ({
+                text,
+                photoId: old?.steps[i]?.photoId ?? null,
+              }))
+            : (old?.steps ?? []),
           per100: null,
           servingG: null,
         });
         if (!input.success) throw zodInvalid(input.error);
+        if (old) {
+          const id = old.id;
+          const before = mcpRecipe(db, userId, id)!;
+          const dropped = db.transaction(() => {
+            const cur = db
+              .prepare('SELECT rev, updated_at FROM recipes WHERE id = ?')
+              .get(id) as { rev: number; updated_at: number };
+            if (cur.rev !== a.rev) return undefined;
+            const own = isOwnEntry(db, userId, 'recipe', String(id), cur.rev);
+            const dropped = updateRecipe(
+              userId,
+              id,
+              input.data,
+              cur.updated_at,
+            );
+            const next = db
+              .prepare('SELECT rev FROM recipes WHERE id = ?')
+              .pluck()
+              .get(id) as number;
+            if (own) markMcpEdit(db, userId, 'recipe', String(id), next);
+            return dropped;
+          })();
+          if (!dropped) return { conflict: before };
+          await Promise.all(
+            dropped.map((p) => removePhoto(deps.config.dataDir, userId, p)),
+          );
+          return { before, after: mcpRecipe(db, userId, id) };
+        }
         const id = createRecipe(userId, input.data, a.key);
         return { created: true, ...shown(id) };
       },
