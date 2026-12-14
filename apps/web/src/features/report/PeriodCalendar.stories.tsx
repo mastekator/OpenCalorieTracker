@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, userEvent, within } from 'storybook/test';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import '../week/WeekCards.css';
 import { draftOf, OCTOBER, THIS_WEEK, WEEK } from './fixtures';
 import { PeriodCalendar } from './PeriodCalendar';
@@ -93,3 +94,39 @@ export const DayTip: Story = {
   },
 };
 export const DayTipDark: Story = { ...DayTip, globals: dark };
+
+/** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** OCT-975: a column under 44 px at 320 with large text, days side by side without overlap. */
+const narrow = (globals: Record<string, string>): Story => ({
+  ...Month,
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: [(S) => <LargeText>{S()}</LargeText>],
+  play: async ({ canvasElement }) => {
+    const days = await within(canvasElement).findAllByRole('button');
+    await waitFor(() => {
+      const boxes = days.map((d) => d.getBoundingClientRect());
+      boxes.slice(1).forEach((b, i) => {
+        const a = boxes[i]!;
+        if (Math.abs(a.top - b.top) < 1)
+          expect(b.left).toBeGreaterThanOrEqual(a.right);
+      });
+      for (const d of days) {
+        expect(d.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(d.scrollWidth).toBeLessThanOrEqual(d.clientWidth);
+      }
+    });
+  },
+});
+export const NarrowLargeText = narrow({});
+export const NarrowLargeTextDark = narrow({ theme: 'dark' });

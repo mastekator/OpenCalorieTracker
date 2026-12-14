@@ -831,4 +831,56 @@ test.describe('every screen fits the window', () => {
         for (const id of meals) await page.request.delete(`/api/meals/${id}`);
       }
     });
+
+  // OCT-975: a report calendar column under 44 px, the days stay side by side and a tap at the edge opens its own day.
+  test('report calendar days do not overlap at any width', async ({ page }) => {
+    await mockOutside(page);
+    const login = await page.request.post('/api/auth/login', {
+      data: WIDTH_ADMIN,
+    });
+    expect(login.ok()).toBe(true);
+    const dates = BY_WEIGHT.slower.days.map((d) => d.date);
+    for (const width of [320, 390, 1024, 1100, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/reports/7');
+      const days = page.locator('.pcal__grid').first().getByRole('button');
+      await expect(days).toHaveCount(dates.length);
+      if (width === 320)
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          'no sideways scroll at 320',
+        ).toBe(true);
+      const boxes = await days.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
+      );
+      const overlaps = boxes.flatMap((a, i) =>
+        boxes
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5,
+          )
+          .map(() => dates[i]),
+      );
+      expect(overlaps, `${width}px: days overlap`).toEqual([]);
+      // A mid-week day: its neighbours on both sides.
+      const box = boxes[9]!;
+      // Clear of the sticky bottom bar.
+      await days
+        .nth(9)
+        .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const { x, y, width: w, height } = (await days.nth(9).boundingBox())!;
+      expect(w).toBeCloseTo(box.width, 0);
+      // The first tap shows the day's tip, the second opens it; a mouse may open it at once.
+      await page.mouse.click(x + w - 2, y + height / 2);
+      if (!page.url().includes('/diary/'))
+        await page.mouse.click(x + w - 2, y + height / 2);
+      await expect(page, `${width}px: the edge opens its own day`).toHaveURL(
+        new RegExp(`/diary/${dates[9]}$`),
+      );
+    }
+  });
 });

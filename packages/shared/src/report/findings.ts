@@ -146,6 +146,8 @@ const MEAL_TYPES = mealTypeSchema.options;
 const MACRO_IDS = { proteinG: 'protein', fatG: 'fat', carbsG: 'carbs' };
 const RANK: Record<Likelihood, number> = { high: 0, medium: 1, low: 2 };
 const r = Math.round;
+/** Diary-missed calories as every screen and export shows them: to tens, an estimate (OCT-975). */
+export const roundMissedKcal = (kcal: number) => Math.round(kcal / 10) * 10;
 const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 /** Integer percents of each type's kcal in the period's; they add up to 100, the remainder goes to the largest (AC-1.7). */
@@ -320,7 +322,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       id: 'gap.undercount',
       kind: 'gap',
       topic: 'weight',
-      values: { kcal: r(missed) },
+      values: { kcal: roundMissedKcal(missed) },
       score: missed / (norm?.kcal ?? missed),
       details: 'weight',
     });
@@ -374,7 +376,7 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       reasons.push({
         id: 'undercount',
         likelihood: missed >= MISSED_KCAL_HIGH ? 'high' : 'medium',
-        values: { kcal: r(missed) },
+        values: { kcal: roundMissedKcal(missed) },
         size: missed / (norm?.kcal ?? missed),
       });
     const gaps = (empty.length + partial.length) / data.days.length;
