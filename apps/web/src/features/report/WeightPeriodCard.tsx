@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   daysBetween,
+  roundMissedKcal,
   weightTrend,
   type ReportData,
   type Units,
@@ -251,7 +252,7 @@ export function WeightPeriodCard({
             : t('report.weight.diary_missed', {
                 expected: kg(w.diary.expectedKg),
                 trend: kg(w.change),
-                kcal: num(Math.round(w.diary.missedKcalPerDay / 10) * 10),
+                kcal: num(roundMissedKcal(w.diary.missedKcalPerDay)),
               })}
         </p>
       )}

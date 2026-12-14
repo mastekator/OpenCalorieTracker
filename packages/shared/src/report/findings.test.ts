@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { MealType } from '../meals.js';
 import type { Profile } from '../norm/schemas.js';
-import { mealShares, sharesOf, type Finding } from './findings.js';
+import {
+  mealShares,
+  roundMissedKcal,
+  sharesOf,
+  type Finding,
+} from './findings.js';
 import {
   buildReport,
   withoutFalsePace,
@@ -275,8 +280,17 @@ describe('findings: the control case (product OCT-917 §2)', () => {
     expect(reasons[0]).toEqual({
       id: 'undercount',
       likelihood: 'medium',
-      values: { kcal: 289 },
+      values: { kcal: 290 },
     });
+  });
+
+  it('shows the undercount to tens, the same as the weight card (OCT-975)', () => {
+    expect(r.weight?.diary?.missedKcalPerDay).not.toBe(290);
+    expect(find(r, 'gap.undercount')?.values).toEqual({
+      kcal: roundMissedKcal(r.weight!.diary!.missedKcalPerDay!),
+    });
+    expect(roundMissedKcal(455)).toBe(460);
+    expect(roundMissedKcal(454)).toBe(450);
   });
 
   it('improves protein 83 of 124, 15 of 23 days below, lunch half of the kcal', () => {
