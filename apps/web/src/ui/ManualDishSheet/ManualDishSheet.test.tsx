@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import type { Product, Units } from '@oct/shared';
+import type { IngredientsRecognition, Product, Units } from '@oct/shared';
+import { ApiError } from '../../api/client';
+import type { BarcodePhoto } from '../BarcodeField/BarcodeField';
 import type { BarcodeResult } from '../../data/products';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
@@ -515,5 +517,164 @@ describe('ManualDishSheet: barcode (OCT-313 §3)', () => {
   it('no lookup: no barcode field', async () => {
     await setup();
     expect(screen.queryByLabelText('Barcode')).toBeNull();
+  });
+});
+
+describe('ManualDishSheet: the camera in «Barcode» (OCT-1025)', () => {
+  const item = (product?: Product) => ({
+    name: 'Greek yogurt',
+    grams: 140,
+    kcal: 92.4,
+    proteinG: 11.2,
+    fatG: 2.8,
+    carbsG: 5.6,
+    per100: { kcal: 66, proteinG: 8, fatG: 2, carbsG: 4 },
+    weight: 'barcode' as const,
+    source: 'barcode' as const,
+    barcode: product?.code,
+    product,
+  });
+  const lookup = async (): Promise<BarcodeResult> => ({
+    product: null,
+    from: null,
+    off: 'missing',
+  });
+
+  async function open(photo: BarcodePhoto | undefined, blankAmount?: boolean) {
+    const onAdd = vi.fn();
+    const onClose = vi.fn();
+    const view = await renderLoaded(
+      <I18nProvider>
+        <ManualDishSheet
+          units="metric"
+          onAdd={onAdd}
+          onClose={onClose}
+          lookup={lookup}
+          barcodePhoto={photo}
+          blankAmount={blankAmount}
+        />
+      </I18nProvider>,
+    );
+    const shoot = () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Photograph the package' }),
+      );
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+      });
+    };
+    const add = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return { onAdd, shoot, add, view };
+  }
+  const barcode = () =>
+    (screen.getByLabelText('Barcode') as HTMLInputElement).value;
+
+  it('no photo reader: no camera, «Find» as before', async () => {
+    await open(undefined);
+    expect(
+      screen.queryByRole('button', { name: 'Photograph the package' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Find' })).toBeTruthy();
+  });
+
+  it('a found product fills the form as typed digits do; typing digits swaps the camera for «Find»', async () => {
+    const photo = vi.fn(async () => ({ items: [item(YOGURT)] }));
+    const { onAdd, shoot, add } = await open(photo);
+    shoot();
+    await screen.findByText(
+      'Found by the barcode on the photo — check the amount.',
+    );
+    expect(photo).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.any(AbortSignal),
+    );
+    expect(barcode()).toBe('4006381333931');
+    expect(screen.getByRole('radiogroup', { name: 'Count by' })).toBeTruthy();
+    add();
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({
+      barcode: '4006381333931',
+      name: 'Greek yogurt',
+      product: YOGURT,
+    });
+    expect(screen.getByRole('button', { name: 'Find' })).toBeTruthy();
+  });
+
+  it('nothing read, several products, offline: a note, the digits can still be typed', async () => {
+    let answer: () => Promise<IngredientsRecognition> = async () => ({
+      items: [],
+    });
+    const { shoot } = await open(() => answer());
+    shoot();
+    await screen.findByText(
+      'Couldn’t read the package. Shoot closer or type the digits.',
+    );
+    answer = async () => ({ items: [item(YOGURT), item(YOGURT)] });
+    shoot();
+    await screen.findByText(
+      'There are several products in the photo. Shoot just one.',
+    );
+    answer = () => Promise.reject(new ApiError(0, 'network'));
+    shoot();
+    await screen.findByText(
+      'The photo wasn’t sent. Try again once you’re online.',
+    );
+    fireEvent.change(screen.getByLabelText('Barcode'), {
+      target: { value: '4006381333931' },
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Find' })).toBeTruthy();
+  });
+
+  it('read but not in the base: the code stays in the field, the package fields open', async () => {
+    const { shoot } = await open(async () => ({
+      items: [],
+      missed: [{ code: '4006381333931', status: 'missing' as const }],
+    }));
+    shoot();
+    await screen.findByText(
+      'We read barcode 4006381333931, but it isn’t in the open database. Fill it in from the package — next time we’ll find it.',
+    );
+    expect(barcode()).toBe('4006381333931');
+    expect(screen.getByLabelText(/^Package weight/)).toBeTruthy();
+  });
+
+  it('closing the sheet while reading aborts it, nothing is filled', async () => {
+    let signal!: AbortSignal;
+    let answer!: (r: IngredientsRecognition) => void;
+    const { shoot, view } = await open((_, s) => {
+      signal = s;
+      return new Promise((r) => (answer = r));
+    });
+    shoot();
+    expect(
+      (screen.getByLabelText('Barcode') as HTMLInputElement).placeholder,
+    ).toBe('Reading the package…');
+    view.unmount();
+    expect(signal.aborted).toBe(true);
+    answer({ items: [item(YOGURT)] });
+  });
+
+  it('recipe: a found product opens with the weight empty, «Add» waits for it, modes never get 0', async () => {
+    const pack = { ...YOGURT, packG: 400 };
+    const { onAdd, shoot, add } = await open(
+      async () => ({ items: [item(pack)] }),
+      true,
+    );
+    shoot();
+    await screen.findByText(
+      'Found by the barcode on the photo — check the amount.',
+    );
+    const grams = () =>
+      document.querySelector<HTMLInputElement>('.portion__grams input');
+    expect(grams()!.value).toBe('');
+    expect(screen.getByText(/Package: 400/)).toBeTruthy();
+    add();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(grams());
+    fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
+    expect(screen.queryByText(/NaN/)).toBeNull();
+    add();
+    expect(onAdd.mock.calls[0]![0].grams).toBeGreaterThan(0);
   });
 });

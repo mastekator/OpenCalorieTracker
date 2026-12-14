@@ -9,7 +9,7 @@ import { Camera, History, Pencil, Refrigerator, Search } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { HistoryDish } from '../../data/DataContext';
 import type { BarcodeResult } from '../../data/products';
-import { BarcodeField } from '../BarcodeField/BarcodeField';
+import { BarcodeField, type BarcodePhoto } from '../BarcodeField/BarcodeField';
 import { Field } from '../Field/Field';
 import { List, ListRow } from '../List/List';
 import {
@@ -32,6 +32,8 @@ type Props = {
    * barcodes up. None: neither is on, no row. Offline: greyed out.
    */
   photo?: { kind: 'ai' | 'barcode'; online: boolean; onPick: () => void };
+  /** The camera in «Barcode» (BarcodeField `photo`). */
+  barcodePhoto?: BarcodePhoto;
   onClose: () => void;
   /** What is at home (ADR-0055 §2): «From the fridge» first; none or empty: no group. */
   fridge?: readonly FridgeItem[];
@@ -57,6 +59,7 @@ export function IngredientPickerSheet({
   onPick,
   onManual,
   photo,
+  barcodePhoto,
   onClose,
   fridge,
   onPickFridge,
@@ -135,6 +138,7 @@ export function IngredientPickerSheet({
             onChange={(code) => setScan({ code, find: false })}
             lookup={lookup}
             autoFind={scan.find}
+            photo={barcodePhoto}
             // Not found: the field says why; «Enter manually» stays in the search.
             onResult={(r) => r.product && onProduct(r.product, true)}
           />
