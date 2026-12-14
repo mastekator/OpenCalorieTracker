@@ -11,7 +11,6 @@ const meta = {
     android: false,
     on: false,
     denied: false,
-    intro: false,
     onToggle: fn(),
     onContinue: fn(),
     onNotNow: fn(),
@@ -29,16 +28,65 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Off: Story = {};
+/** OCT-1026: «Read into profile» on, Health has other values — «Update» or «Not now». */
+export const ProfileOffer: Story = {
+  args: {
+    on: true,
+    profileOn: true,
+    offer: [
+      { field: 'weightKg', health: 72.4, app: 73.1 },
+      { field: 'heightCm', health: 172, app: null },
+      { field: 'birthDate', health: '1991-04-12', app: '1990-04-12' },
+      { field: 'sex', health: 'female', app: 'male' },
+    ],
+    onToggleProfile: fn(),
+    onUpdate: fn(),
+    onDismiss: fn(),
+  },
+};
+/** One value differs, in US units. */
+export const ProfileOfferWeightUs: Story = {
+  args: {
+    profileOn: true,
+    units: 'us',
+    offer: [{ field: 'weightKg', health: 72.4, app: 73.1 }],
+  },
+};
+/** Edge case: 320 px and long values, no horizontal scroll. */
+export const ProfileOfferNarrow: Story = {
+  args: {
+    profileOn: true,
+    offer: [
+      { field: 'weightKg', health: 299.9, app: 30 },
+      { field: 'heightCm', health: 250, app: 100 },
+      { field: 'birthDate', health: '1928-09-30', app: '2008-12-31' },
+    ],
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+/** Before the system screen for «Read into profile». */
+export const ProfileIntro: Story = { args: { intro: 'profile' } };
 export const On: Story = { args: { on: true } };
 /** Before the system screen: «Continue» asks the OS, «Not now» leaves the switch off. */
-export const Intro: Story = { args: { intro: true } };
+export const Intro: Story = { args: { intro: 'meals' } };
 /** Writing refused on the system screen: the switch stays off. */
 export const Denied: Story = { args: { denied: true } };
 /** No Health on this device (an iPad). */
 export const Unavailable: Story = { args: { available: false } };
 /** OCT-737: Health Connect on Android — the same screen, its own words. */
 export const AndroidOn: Story = { args: { android: true, on: true } };
-export const AndroidIntro: Story = { args: { android: true, intro: true } };
+export const AndroidIntro: Story = { args: { android: true, intro: 'meals' } };
+export const AndroidProfileIntro: Story = {
+  args: { android: true, intro: 'profile' },
+};
+export const AndroidProfileOffer: Story = {
+  args: {
+    android: true,
+    on: true,
+    profileOn: true,
+    offer: [{ field: 'heightCm', health: 172, app: 170 }],
+  },
+};
 export const AndroidDenied: Story = { args: { android: true, denied: true } };
 /** Android 9–13 without a current Health Connect: install or update it from Google Play. */
 export const AndroidInstall: Story = {

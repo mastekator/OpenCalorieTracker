@@ -1,16 +1,31 @@
 import { useEffect, useState } from 'react';
-import { Activity } from 'lucide-react';
-import { useUserId } from '../../app/SessionContext';
-import { useDb } from '../../data/DataContext';
+import { Activity, Scale } from 'lucide-react';
+import { cmToFtIn, type Profile, type Units } from '@oct/shared';
+import { useSession, useUserId } from '../../app/SessionContext';
+import {
+  useDb,
+  useProfile,
+  useSettings,
+  useWeighings,
+} from '../../data/DataContext';
+import { putWeighing } from '../../data/outbox';
 import { useT } from '../../i18n';
 import {
   healthAvailable,
   healthAndroid,
   healthKey,
   healthPlugin,
+  healthProfile,
+  profileChanges,
   startHealthSync,
   useHealthMeals,
+  useHealthProfile,
+  type HealthProfile,
 } from '../../native/health';
+import { useToast } from '../../ui/Toast/Toast';
+import { localToday } from '../diary/day';
+import { saveProfile } from '../profile/ProfileScreen';
+import { NB, useWeightFormat } from '../weight/format';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
@@ -29,6 +44,22 @@ export function HealthSync() {
   return null;
 }
 
+type Field = 'weightKg' | 'heightCm' | 'birthDate' | 'sex';
+type Values = Pick<Profile, Field>;
+/** One line of the «Update» offer: the value in Health and the one in the profile. */
+export type OfferRow = {
+  [F in Field]: { field: F; health: NonNullable<Values[F]>; app: Values[F] };
+}[Field];
+
+const FIELD_KEYS = {
+  weightKg: 'field.weight',
+  heightCm: 'field.height',
+  birthDate: 'field.birth',
+  sex: 'field.sex',
+} as const;
+
+type Intro = 'meals' | 'profile';
+
 type ViewProps = {
   /** null while asking the phone. */
   available: boolean | null;
@@ -37,9 +68,18 @@ type ViewProps = {
   /** Health Connect's words; the platform's by default. */
   android?: boolean;
   on: boolean;
+  /** «Read into profile» is on. */
+  profileOn?: boolean;
   denied: boolean;
-  intro: boolean;
+  /** Our sheet before the system one, for the switch being turned on. */
+  intro?: Intro;
+  /** What differs between Health and the profile; empty or absent — no offer. */
+  offer?: OfferRow[];
+  units?: Units;
   onToggle: (on: boolean) => void;
+  onToggleProfile?: (on: boolean) => void;
+  onUpdate?: () => void;
+  onDismiss?: () => void;
   onContinue: () => void;
   onNotNow: () => void;
   onOpenSettings: () => void;
@@ -51,19 +91,74 @@ export function HealthView({
   installRequired,
   android = healthAndroid(),
   on,
+  profileOn = false,
   denied,
   intro,
+  offer = [],
+  units = 'metric',
   onToggle,
+  onToggleProfile,
+  onUpdate,
+  onDismiss,
   onContinue,
   onNotNow,
   onOpenSettings,
 }: ViewProps) {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const wf = useWeightFormat(units);
   const h = (key: Parameters<typeof healthKey>[0]) =>
     t(healthKey(key, android));
+  const show = (row: OfferRow) => {
+    if (row.app === null) return null;
+    switch (row.field) {
+      case 'weightKg':
+        return wf.weight(row.app);
+      case 'heightCm': {
+        if (units === 'metric') return `${row.app}${NB}${t('unit.cm')}`;
+        const { ft, in: inches } = cmToFtIn(row.app);
+        return `${ft}′${NB}${inches}″`;
+      }
+      case 'birthDate':
+        return new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          timeZone: 'UTC',
+        }).format(new Date(`${row.app}T00:00:00Z`));
+      case 'sex':
+        return t(`field.${row.app}`);
+    }
+  };
   if (available === null) return null;
   return (
     <div className="settings">
+      {offer.length > 0 && (
+        <Banner
+          tone="accent"
+          icon={<Scale />}
+          title={h('offer_title')}
+          actions={
+            <>
+              <Button small onClick={onUpdate}>
+                {t('integr.health.offer_update')}
+              </Button>
+              <Button variant="plain" small onClick={onDismiss}>
+                {t('integr.health.not_now')}
+              </Button>
+            </>
+          }
+        >
+          <ul className="settings__offer">
+            {offer.map((row) => (
+              <li key={row.field}>
+                {t(healthKey('offer_line', android), {
+                  field: t(FIELD_KEYS[row.field]),
+                  health: show({ ...row, app: row.health } as OfferRow) ?? '',
+                  app: show(row) ?? '—',
+                })}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
       {denied && (
         <Banner
           tone="warning"
@@ -97,13 +192,28 @@ export function HealthView({
           {t('integr.health.meals')}
         </ListRow>
       </List>
+      <List title={h('read')} footer={h('profile_note')}>
+        <ListRow
+          description={h('profile_desc')}
+          value={
+            <Switch
+              checked={profileOn}
+              disabled={!available}
+              onChange={(v) => onToggleProfile?.(v)}
+              label={t('integr.health.profile')}
+            />
+          }
+        >
+          {t('integr.health.profile')}
+        </ListRow>
+      </List>
       {installRequired && (
         <Button variant="tonal" onClick={onOpenSettings}>
           {h('install_button')}
         </Button>
       )}
       <Sheet
-        open={intro}
+        open={intro !== undefined}
         onClose={onNotNow}
         title={h('intro_title')}
         footer={
@@ -116,33 +226,102 @@ export function HealthView({
         }
       >
         <List>
-          <ListRow
-            icon={<Activity />}
-            description={t('integr.health.intro_meals_desc')}
-            chevron={false}
-          >
-            {t('integr.health.intro_meals')}
-          </ListRow>
+          {intro === 'profile' ? (
+            <ListRow
+              icon={<Scale />}
+              description={t('integr.health.intro_profile_desc')}
+              chevron={false}
+            >
+              {h('intro_profile')}
+            </ListRow>
+          ) : (
+            <ListRow
+              icon={<Activity />}
+              description={t('integr.health.intro_meals_desc')}
+              chevron={false}
+            >
+              {t('integr.health.intro_meals')}
+            </ListRow>
+          )}
         </List>
-        <p className="settings__lead">{h('intro_system')}</p>
+        <p className="settings__lead">
+          {h(intro === 'profile' ? 'intro_system_profile' : 'intro_system')}
+        </p>
       </Sheet>
     </div>
   );
 }
 
 export function HealthScreen() {
+  const { t } = useT();
+  const db = useDb();
+  const toast = useToast();
   const userId = useUserId();
+  const { user } = useSession();
+  const settings = useSettings();
+  const profile = useProfile();
+  const weighings = useWeighings();
   const [on, setOn] = useHealthMeals(userId);
+  const [profileOn, setProfileOn] = useHealthProfile(userId);
   const [status, setStatus] = useState<{
     available: boolean;
     installRequired?: boolean;
   } | null>(null);
-  const [intro, setIntro] = useState(false);
+  const [intro, setIntro] = useState<Intro>();
   const [denied, setDenied] = useState(false);
+  const [health, setHealth] = useState<HealthProfile>();
+  const [dismissed, setDismissed] = useState(false);
   useEffect(() => void healthAvailable().then(setStatus), []);
+  useEffect(() => {
+    if (!profileOn) return setHealth(undefined);
+    let live = true;
+    void healthProfile().then((p) => live && setHealth(p));
+    return () => void (live = false);
+  }, [profileOn]);
+  const today = localToday();
+  // The app's weight is the latest weighing, as the profile shows it (ADR-0016 §2).
+  const current = profile && {
+    ...profile.profile,
+    weightKg: weighings?.at(-1)?.weightKg ?? profile.profile.weightKg,
+  };
+  const changes =
+    health && current && weighings && !dismissed
+      ? profileChanges(health, current, today)
+      : {};
+  const offer = (Object.keys(changes) as Field[]).map(
+    (field) =>
+      ({ field, health: changes[field], app: current![field] }) as OfferRow,
+  );
+  const update = async () => {
+    if (!profile) return;
+    try {
+      // One weighing a day (ADR-0016): today's is replaced, never doubled.
+      if (changes.weightKg !== undefined)
+        await putWeighing(db, today, changes.weightKg);
+      // The rest is the profile. Its weight is the app's current one: a stale weight would become
+      // today's weighing on the server (AC-9.10).
+      if (Object.keys(changes).some((f) => f !== 'weightKg'))
+        await saveProfile(db, {
+          profile: { ...current!, ...changes },
+          manual: profile.manual,
+          diet: profile.diet,
+        });
+    } catch {
+      toast({ text: t('save.error') });
+    }
+  };
   const allow = async () => {
-    setIntro(false);
+    const asked = intro;
+    setIntro(undefined);
     const plugin = (await healthPlugin())?.plugin;
+    if (asked === 'profile') {
+      // Reads are never told (Apple keeps them private): an empty profile simply offers nothing.
+      await plugin
+        ?.requestAuthorization({ types: ['profile'] })
+        .catch(() => undefined);
+      setProfileOn(true);
+      return;
+    }
     // Writing is the one thing iOS tells: refused, the switch stays off and the banner says where to allow it.
     const granted = await plugin
       ?.requestAuthorization({ types: ['meals'] })
@@ -158,11 +337,19 @@ export function HealthScreen() {
       available={status?.available ?? null}
       installRequired={status?.installRequired}
       on={on}
+      profileOn={profileOn}
       denied={denied}
       intro={intro}
-      onToggle={(value) => (value ? setIntro(true) : setOn(false))}
+      offer={offer}
+      units={settings?.units ?? user?.units ?? 'metric'}
+      onToggle={(value) => (value ? setIntro('meals') : setOn(false))}
+      onToggleProfile={(value) =>
+        value ? setIntro('profile') : setProfileOn(false)
+      }
+      onUpdate={() => void update()}
+      onDismiss={() => setDismissed(true)}
       onContinue={() => void allow()}
-      onNotNow={() => setIntro(false)}
+      onNotNow={() => setIntro(undefined)}
       onOpenSettings={() =>
         void healthPlugin().then((h) => h?.plugin.openSettings())
       }
