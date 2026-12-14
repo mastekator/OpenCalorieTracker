@@ -179,10 +179,12 @@ curl -X POST https://food.example.com/api/v1/meals \
 
 ## MCP
 
-An AI assistant can read your diary through the Model Context Protocol. The server is at `/mcp`
+An AI assistant can read your diary and the other modules through the Model Context Protocol. The server is at `/mcp`
 on your installation (for example `https://food.example.com/mcp`). It only reads: nothing can be logged or changed through it.
 
 - Turn it on in **Settings → Integrations → MCP**; it is off by default and answers `403 mcp_disabled` until then.
+- The second switch there, **Food restrictions and active kcal** (off by default), adds `diet` to `get_profile` and `activeKcal` to `get_day`. Without it neither is in any answer.
+- A tool of a module that is turned off is not in `tools/list`, and calling it is an unknown tool. The screen lists what the assistant sees.
 - Sign in with a personal access token, `read` is enough: `Authorization: Bearer oct_…`. The token limits and the administrator's switch apply as above.
 - Transport: Streamable HTTP without sessions. `POST /mcp` takes one JSON-RPC 2.0 message or a batch of at most 10 (a longer one gets `400` Invalid Request) and answers with `application/json`; notifications get `202` with no body. There is no stream: `GET /mcp` answers `405`.
 - Protocol versions `2025-06-18` and `2025-03-26`.
@@ -190,16 +192,29 @@ on your installation (for example `https://food.example.com/mcp`). It only reads
 
 Tools:
 
-| Tool          | Arguments                     | Returns                                                                                                                                  |
-| ------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_day`     | `date` (optional, YYYY-MM-DD) | The same as `GET /day`                                                                                                                   |
-| `get_days`    | `from`, `to`                  | The same as `GET /days`, up to 366 days                                                                                                  |
-| `list_meals`  | `from`, `to`                  | The same as `GET /meals`; see below                                                                                                      |
-| `get_profile` | none                          | As `GET /profile`, with `height`, `weight` and `targetWeight` in the user's units (`heightUnit` `cm` or `in`, `weightUnit` `kg` or `lb`) |
+| Tool              | Arguments                       | Returns                                                                                                                                                                  |
+| ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `get_day`         | `date` (optional, YYYY-MM-DD)   | The same as `GET /day`, plus the blocks of the modules that are on; see below                                                                                            |
+| `get_days`        | `from`, `to`                    | The same as `GET /days`, up to 366 days                                                                                                                                  |
+| `list_meals`      | `from`, `to`                    | The same as `GET /meals`, with `micros` per dish when that module is on; see below                                                                                       |
+| `get_profile`     | none                            | As `GET /profile`, with `height`, `weight` and `targetWeight` in the user's units (`heightUnit` `cm` or `in`, `weightUnit` `kg` or `lb`); `diet` with the switch         |
+| `get_supplements` | none                            | Supplements: dose and unit, times a day (`null` — as needed), contents of one dose, note, `stoppedOn`. Only with the Supplements module on                               |
+| `find_recipes`    | `query` or `id` (both optional) | Without `id` a short list with kcal per serving and ready dishes left; with `id` the whole recipe: ingredients in grams, steps, servings, kcal per 100 g and per serving |
+| `get_kitchen`     | none                            | Fridge items (quantity, kcal and macros per 100 g, `finished`) and ready dishes in leftovers                                                                             |
+| `get_weight`      | `from`, `to`                    | Weighings of a period of up to 366 days in the user's units                                                                                                              |
+| `get_reports`     | `id` (optional)                 | Without `id` a short list of period reports, newest first; with `id` the whole report                                                                                    |
+| `search_foods`    | `query`                         | Up to 10 products: the user's own first (`own: true`), then the built-in base; kcal and macros per 100 g or ml, portions. Uses no AI key                                 |
 
 Food amounts are metric, as in the API. `list_meals` gives at most 31 days from `from` and 200 meals; a longer
 answer is cut and has `truncated: true`, so ask again for a shorter period. A bad argument or a too long `get_days`
 period comes back as a tool result with `isError: true` and the error in the text.
+
+`get_day` adds a block for each module that is on, computed as in the app: `water` (drinks, `drunk` and `goal` in
+`unit`, `ml` or `fl oz`), `supplements` (taken today of `timesPerDay`), `micros` (the day's total and reference per
+key; `null` means no data, not zero; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and
+best). With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
+(`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
+report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly.
 
 **Settings → Integrations → MCP** creates a read token and shows the configuration to paste. For an
 assistant that speaks HTTP itself, such as Cursor (**Settings → MCP → Add new server**):

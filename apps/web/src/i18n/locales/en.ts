@@ -686,16 +686,32 @@ export const en = {
     },
     mcp: {
       title: 'MCP for AI assistants',
-      desc: 'Claude Desktop, Cursor and others read your diary',
+      desc: 'Claude Desktop, Cursor and others work with your data',
       read_only: 'read-only',
       off_title: 'Turn off MCP?',
-      off_body:
-        'AI assistants lose access to your diary. Your tokens are kept.',
+      off_body: 'AI assistants lose access to your data. Your tokens are kept.',
       switch: 'Access over MCP',
       on: 'On · read-only',
       blocked:
         'The admin has turned off API tokens, so MCP doesn’t work either. Your choice is kept.',
-      warn: 'Your diary data will go to your assistant’s AI provider (Claude, Cursor…) under its terms. OCT doesn’t control that.',
+      warn: 'Your diary, weight, supplements, recipes and other data will go to your assistant’s AI provider under its terms. OCT doesn’t control that.',
+      diet: 'Food restrictions and active kcal',
+      diet_sub:
+        'The assistant will see what you don’t eat and take your activity into account',
+      sees: 'What the assistant sees',
+      mod: {
+        diary: 'Diary, norm and profile',
+        recipes: 'Recipes',
+        kitchen: 'Fridge and cooked dishes',
+        water: 'Water and drinks',
+        weight: 'Weight',
+        supplements: 'Supplements',
+        micros: 'Fiber and micronutrients',
+        streaks: 'Streaks',
+        reports: 'Reports',
+        foods: 'Food search',
+        diet: 'Food restrictions and active kcal',
+      },
       address: 'Address',
       token: 'Token',
       create: 'Create a token for MCP',
@@ -708,7 +724,7 @@ export const en = {
       hint_claude:
         'Claude Desktop → Settings → Developer → Edit Config, paste and restart.',
       hint_cursor: 'Cursor → Settings → MCP → Add new server, paste it all.',
-      read: 'Read-only for now: totals, entries and your target. The assistant can’t log food.',
+      read: 'Read-only for now: the assistant can’t log food or change anything.',
     },
     admin: {
       tokens: 'Personal API tokens',

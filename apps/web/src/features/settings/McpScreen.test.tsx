@@ -21,7 +21,7 @@ import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { IntegrationsScreen } from './IntegrationsScreen';
-import { McpScreen, mcpConfig } from './McpScreen';
+import { McpScreen, mcpConfig, mcpModules } from './McpScreen';
 
 const user = {
   id: 6,
@@ -87,7 +87,7 @@ function serve(blocked = false, configDown = false) {
   return calls;
 }
 
-async function seed(mcpEnabled: boolean) {
+async function seed(mcpEnabled: boolean, extra: Partial<AccountSettings> = {}) {
   const db = await openUserDb(user.id);
   await db.put(
     'kv',
@@ -101,6 +101,7 @@ async function seed(mcpEnabled: boolean) {
       offEnabled: false,
       offHintAt: null,
       mcpEnabled,
+      ...extra,
     } satisfies AccountSettings,
     'settings',
   );
@@ -159,7 +160,80 @@ describe('mcpConfig', () => {
   });
 });
 
+describe('mcpModules (OCT-1014)', () => {
+  const ALWAYS = ['diary', 'recipes', 'kitchen', 'weight', 'reports', 'foods'];
+  const off = {
+    waterEnabled: false,
+    supplementsEnabled: false,
+    microsEnabled: false,
+    streaksEnabled: false,
+    mcpDiet: false,
+  };
+  it('lists only what the server shows the assistant', () => {
+    expect(mcpModules(off, null, '2026-12-14')).toEqual(ALWAYS);
+    expect(
+      mcpModules(
+        {
+          waterEnabled: true,
+          supplementsEnabled: true,
+          microsEnabled: true,
+          streaksEnabled: true,
+          mcpDiet: true,
+        },
+        null,
+        '2026-12-14',
+      ),
+    ).toEqual([
+      'diary',
+      'recipes',
+      'kitchen',
+      'water',
+      'weight',
+      'supplements',
+      'micros',
+      'streaks',
+      'reports',
+      'foods',
+      'diet',
+    ]);
+    expect(mcpModules({ ...off, mcpDiet: true }, null, '2026-12-14')).toEqual([
+      ...ALWAYS,
+      'diet',
+    ]);
+  });
+  it('streaks follow the age default when unset', () => {
+    expect(mcpModules({}, '2015-01-01', '2026-12-14')).toEqual(ALWAYS);
+    expect(mcpModules({}, '1990-01-01', '2026-12-14')).toContain('streaks');
+  });
+});
+
 describe('McpScreen (OCT-187 §6)', () => {
+  it('the restrictions switch writes mcpDiet without asking (OCT-1014)', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    await seed(true, { mcpDiet: false });
+    await wrap();
+    expect(await screen.findByText('What the assistant sees')).toBeTruthy();
+    expect(screen.queryByText('Fridge and cooked dishes')).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('switch', {
+        name: 'Food restrictions and active kcal',
+      }),
+    );
+    const db = await openUserDb(user.id);
+    await waitFor(async () =>
+      expect(
+        ((await db.get('kv', 'settings')) as AccountSettings).mcpDiet,
+      ).toBe(true),
+    );
+    expect((await db.getAll('outbox'))[0]).toMatchObject({
+      kind: 'patchSettings',
+      body: { mcpDiet: true },
+    });
+    db.close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('the switch writes mcpEnabled and queues it', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
