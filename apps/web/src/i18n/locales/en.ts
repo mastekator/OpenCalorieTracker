@@ -1772,6 +1772,11 @@ export const en = {
         mine: 'Found your product — check the amount.',
         local: 'Found on this phone — check the amount.',
       },
+      found_blank: {
+        off: 'Found in Open Food Facts — enter the weight.',
+        mine: 'Found your product — enter the weight.',
+        local: 'Found on this phone — enter the weight.',
+      },
       found_ml: {
         off: 'Found in Open Food Facts — check the volume.',
         mine: 'Found your product — check the volume.',
@@ -1800,6 +1805,8 @@ export const en = {
       photo_fail: 'Couldn’t read the package. Shoot closer or type the digits.',
       photo_many: 'There are several products in the photo. Shoot just one.',
       photo_found: 'Found by the barcode on the photo — check the amount.',
+      photo_found_blank:
+        'Found by the barcode on the photo — enter the weight.',
     },
     search: {
       label: 'Name · or search the database',
