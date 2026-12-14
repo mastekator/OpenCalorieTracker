@@ -35,7 +35,7 @@ const SECRET = 'oct_mcp-secret-shown-once';
 type Call = { url: string; method: string; body?: unknown };
 
 /** /api/tokens and /api/integrations answer; anything else (sync) never settles. */
-function serve(blocked = false, configDown = false) {
+function serve(blocked = false, configDown = false, tokens = 0) {
   const calls: Call[] = [];
   vi.stubGlobal(
     'fetch',
@@ -51,7 +51,7 @@ function serve(blocked = false, configDown = false) {
         return Response.json({
           barcode: { enabled: false, blocked: false },
           export: { lastAt: null, lastFormat: null },
-          tokens: { count: 0, blocked },
+          tokens: { count: tokens, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked },
           mcp: { enabled: true, blocked },
         });
@@ -284,6 +284,8 @@ describe('McpScreen (OCT-187 §6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await waitFor(async () => expect((await settings()).mcpWrite).toBe(true));
     expect(await screen.findByText('On · read and write')).toBeTruthy();
+    // No tokens yet: nothing old to warn about.
+    expect(screen.queryByText(/A token created earlier/)).toBeNull();
 
     fireEvent.click(write);
     await waitFor(async () => expect((await settings()).mcpWrite).toBe(false));
@@ -291,12 +293,12 @@ describe('McpScreen (OCT-187 §6)', () => {
   });
 
   it('with writes on, the new token can write and the old-token hint shows (AC-5.4)', async () => {
-    const calls = serve();
+    const calls = serve(false, false, 1);
     await seed(true, { mcpWrite: true });
     await wrap();
     await screen.findByText('Address');
     expect(
-      screen.getByText(
+      await screen.findByText(
         'A token created earlier can only read. Create a new one.',
       ),
     ).toBeTruthy();

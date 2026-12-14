@@ -106,6 +106,7 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
   const settings = useSettings();
   // Writes need this switch and a write token both (ADR-0062 §4).
   const write = !!settings?.mcpWrite;
+  const tokenCount = useIntegrations()?.tokens.count ?? 0;
   const [askWrite, setAskWrite] = useState(false);
   const birthDate = useProfile()?.profile?.birthDate ?? null;
   const modules = mcpModules(settings ?? {}, birthDate, useToday());
@@ -249,7 +250,7 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
               </ListRow>
             )}
           </List>
-          {write && !token?.write && (
+          {write && tokenCount > 0 && !token?.write && (
             <p className="list__footer">{t('integr.mcp.old_token')}</p>
           )}
           <section className="mcp__group">
@@ -301,6 +302,7 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
         body={t('integr.mcp.write_sub')}
         confirmLabel={t('integr.mcp.write_ok')}
         tone="primary"
+        stack
         onConfirm={() => {
           setAskWrite(false);
           void patchSettings(db, { mcpWrite: true });
