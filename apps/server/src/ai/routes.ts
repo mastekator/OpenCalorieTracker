@@ -11,6 +11,7 @@ import {
   normalizeGtin,
   recipeParseRequestSchema,
   refineRequestSchema,
+  ingredientModelSchema,
   toIngredient,
   type AiStatus,
   type IngredientModelRow,
@@ -33,7 +34,7 @@ import {
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
-import { lookupBarcode } from '../barcodes/lookup.js';
+import { lookupBarcode, offOff } from '../barcodes/lookup.js';
 import { foodIndex } from '../foods/search.js';
 import { offClient } from '../barcodes/off.js';
 import { readBarcodes } from '../barcodes/read.js';
@@ -253,6 +254,44 @@ export function aiRoutes({
     };
   };
 
+  /**
+   * `?mode=ingredients` without AI (OCT-1023): only products whose barcodes are on the photo,
+   * in the same answer; nothing found is an empty list. The photo is deleted like above.
+   */
+  const barcodeIngredientsOf = async (
+    user: { id: number; locale: Locale },
+    photoId: string,
+  ): Promise<IngredientsRecognition> => {
+    const jpg = photoPath(config.dataDir, user.id, photoId, 'full');
+    if (!jpg) throw new ApiError(404, 'not_found');
+    const preview = photoPath(config.dataDir, user.id, photoId, 'preview')!;
+    const photoKey = `${user.id}:${photoId}`;
+    const items = await once(`${photoKey}:barcodes`, user.id, async () => {
+      try {
+        const bytes = await readJpeg(jpg, preview);
+        const codes = await photoBarcodes(photoKey, () =>
+          readBarcodes(bytes),
+        ).catch(() => []);
+        const found = await Promise.all(
+          [...new Set(codes)].slice(0, 50).map((code) =>
+            lookupBarcode({ db, config, askOff }, user, code)
+              .then((r) => r.product)
+              .catch(() => null),
+          ),
+        );
+        // A row with no weight of its own: the product's package or portion decides the grams.
+        const blank = ingredientModelSchema.parse({ name: '-' });
+        return found
+          .map((product) => product && toIngredient(blank, product))
+          .filter((item) => item !== null);
+      } finally {
+        if (!photoTaken(db, photoId, null))
+          await removePhoto(config.dataDir, user.id, photoId).catch(() => {});
+      }
+    });
+    return { items };
+  };
+
   return new Hono<AuthEnv>()
     .get('/ai/status', requireUser, async (c) => {
       // No data goes out here, so no consent check.
@@ -350,15 +389,37 @@ export function aiRoutes({
       },
     )
     .post('/photos/:id/recognize', requireUser, async (c) => {
-      // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
-      const { model, call, answeredBy } = await userAi(c, db, ai);
-      // The fallback may read the photo the primary refused (ADR-0052).
-      if (recognitionStatus(model) === 'no_vision' && !call.fallback)
-        throw new ApiError(409, 'ai_no_vision');
-
       const user = c.var.user;
       const photoId = c.req.param('id');
-      if (c.req.query('mode') === 'ingredients')
+      const ingredients = c.req.query('mode') === 'ingredients';
+      // Without AI (none, no vision, or off on the device) ingredients come from barcodes alone (OCT-1023).
+      const barcodesOnly = ingredients && offOff(db, config, user.id) === null;
+      if (ingredients && c.req.query('ai') === 'off') {
+        if (!barcodesOnly) throw new ApiError(409, 'ai_not_configured');
+        return c.json(await barcodeIngredientsOf(user, photoId));
+      }
+      // Taken once: a model change mid-request does not touch this call (ADR-0018 §3).
+      const got = await userAi(c, db, ai).catch((e: unknown) => {
+        if (
+          barcodesOnly &&
+          e instanceof ApiError &&
+          e.code === 'ai_not_configured'
+        )
+          return null;
+        throw e;
+      });
+      // The fallback may read the photo the primary refused (ADR-0052).
+      if (
+        !got ||
+        (recognitionStatus(got.model) === 'no_vision' && !got.call.fallback)
+      ) {
+        if (barcodesOnly)
+          return c.json(await barcodeIngredientsOf(user, photoId));
+        throw new ApiError(409, 'ai_no_vision');
+      }
+      const { call, answeredBy } = got;
+
+      if (ingredients)
         return c.json(await recognizeIngredientsOf(user, photoId, call));
       const label = c.req.query('mode') === 'label';
       const code = label ? normalizeGtin(c.req.query('barcode') ?? '') : null;
