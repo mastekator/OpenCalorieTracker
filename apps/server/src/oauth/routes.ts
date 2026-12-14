@@ -281,6 +281,9 @@ export function oauthRoutes({ db, config }: AppDeps) {
           );
         // The SPA fallback serves index.html; the consent page reads the same query.
         await next();
+        // A framed consent page could be clickjacked into "Allow".
+        c.header('X-Frame-Options', 'DENY');
+        c.header('Content-Security-Policy', "frame-ancestors 'none'");
       })
       .post('/oauth/token', async (c) => {
         const p = await formParams(c);

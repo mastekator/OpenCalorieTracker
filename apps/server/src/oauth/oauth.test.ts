@@ -167,6 +167,10 @@ describe('OAuth for /mcp', () => {
     );
     // Passed the checks: neither a 400 nor a redirect back to the client.
     expect([400, 302]).not.toContain(authorize.status);
+    expect(authorize.headers.get('x-frame-options')).toBe('DENY');
+    expect(authorize.headers.get('content-security-policy')).toBe(
+      "frame-ancestors 'none'",
+    );
 
     const back = await t.consent(body.client_id);
     expect(back.origin + back.pathname).toBe(REDIRECT);
