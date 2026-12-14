@@ -26,6 +26,8 @@ import {
   waterOfDay,
   weightFromKg,
   type AccountSettings,
+  type ApiTokenScope,
+  type Meal,
   type Micros,
   type Nutrients,
   type ReadyDish,
@@ -70,14 +72,22 @@ export const MAX_MCP_FOODS = 10;
 /** What decides which tools a request sees (ADR-0062 §1), read once per request. */
 export type ToolCtx = {
   settings: AccountSettings;
-  /** Write access; always false until part 2 (ADR-0062 §4). */
+  /** The account allows writes and the token has the write scope (ADR-0062 §1, AC-2.1). */
   canWrite: boolean;
   diet: boolean;
 };
 
-export const toolCtx = (db: Database, userId: number): ToolCtx => {
+export const toolCtx = (
+  db: Database,
+  userId: number,
+  scope: ApiTokenScope | undefined,
+): ToolCtx => {
   const settings = readSettings(db, userId);
-  return { settings, canWrite: false, diet: settings.mcpDiet === true };
+  return {
+    settings,
+    canWrite: settings.mcpWrite === true && scope === 'write',
+    diet: settings.mcpDiet === true,
+  };
 };
 
 export type Tool = {
@@ -125,6 +135,22 @@ const microsOut = (m: Micros | null | undefined) =>
         ]),
       )
     : null;
+
+/** A meal as MCP shows it: the public one plus its revision and the assistant's mark. */
+export const mcpMeal = (m: Meal, withMicros: boolean) => {
+  const p = publicMeal(m);
+  return {
+    ...p,
+    rev: m.editRev,
+    byAssistant: m.byAssistant === true,
+    ...(withMicros && {
+      dishes: p.dishes.map((d, i) => ({
+        ...d,
+        micros: microsOut(m.items[i]!.micros),
+      })),
+    }),
+  };
+};
 
 /** At most `max` items, with `truncated` and `hint` when more were there (AC-1.6). */
 const cut = <T>(items: T[], max = MAX_MCP_LIST) =>
@@ -299,7 +325,7 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and micros when the micros module is on (null — no data); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and micros when the micros module is on (null — no data); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
     args: period,
     annotations: READ,
     run: (userId, { from, to }: { from: string; to: string }, ctx: ToolCtx) => {
@@ -307,23 +333,13 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
         daysBetween(from, to) < MAX_MEAL_DAYS
           ? to
           : addDays(from, MAX_MEAL_DAYS - 1);
-      const withMicros = ctx.settings.microsEnabled;
+      const withMicros = ctx.settings.microsEnabled === true;
       const res = {
         from,
         to: end,
-        meals: readMeals(db, userId, from, end).map((m) => {
-          const p = publicMeal(m);
-          return {
-            ...p,
-            rev: m.editRev,
-            ...(withMicros && {
-              dishes: p.dishes.map((d, i) => ({
-                ...d,
-                micros: microsOut(m.items[i]!.micros),
-              })),
-            }),
-          };
-        }),
+        meals: readMeals(db, userId, from, end).map((m) =>
+          mcpMeal(m, withMicros),
+        ),
       };
       if (end === to && res.meals.length <= MAX_MCP_MEALS) return res;
       return {

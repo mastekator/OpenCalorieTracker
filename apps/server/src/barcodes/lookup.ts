@@ -148,6 +148,22 @@ export function offOff(
 }
 
 /** Own product → cache → Open Food Facts (ADR-0034 §3, §4), with the user's prefs on top. */
+/** The user's own product or a cached one, without asking OFF (MCP never goes online, AC-4.5). */
+export function localProduct(
+  db: Database,
+  user: { id: number; locale: Locale },
+  code: string,
+) {
+  const mine = db
+    .prepare('SELECT * FROM user_products WHERE user_id = ? AND code = ?')
+    .get(user.id, code) as MineRow | undefined;
+  if (mine) return mineToProduct(mine);
+  const cached = db
+    .prepare("SELECT * FROM food_products WHERE code = ? AND status = 'found'")
+    .get(code) as CacheRow | undefined;
+  return cached ? cachedProduct(cached, user.locale) : null;
+}
+
 export async function lookupBarcode(
   deps: Parameters<typeof findProduct>[0],
   user: { id: number; locale: Locale },

@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import { readSettings } from '../account/routes.js';
 import { readDrinkEntries } from '../drinks/routes.js';
+import { foodIndex } from '../foods/search.js';
 import { readMeals } from '../meals/read.js';
 import { serverToday } from '../profile/routes.js';
 import { aiSetup } from '../test/ai.js';
@@ -19,7 +20,10 @@ import { visibleTools, type Tool } from './read.js';
 import { MAX_BATCH, MCP_INSTRUCTIONS } from './server.js';
 
 let cleanup: (() => Promise<void>) | undefined;
-const setup = async ({ enabled = true } = {}) => {
+const setup = async ({
+  enabled = true,
+  scope = 'read' as 'read' | 'write',
+} = {}) => {
   const t = await aiSetup(null);
   cleanup = t.cleanup;
   const user = await t.signIn('b@example.com');
@@ -39,7 +43,7 @@ const setup = async ({ enabled = true } = {}) => {
         .status,
     ).toBe(200);
   const { token } = (await (
-    await call('POST', '/api/tokens', { name: 'MCP', scope: 'read' })
+    await call('POST', '/api/tokens', { name: 'MCP', scope })
   ).json()) as { token: string };
   const mcp = (
     body: unknown,
@@ -721,5 +725,211 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
       (x: { name: string }) => x.name,
     );
     expect(names).not.toContain('get_supplements');
+  });
+});
+
+describe('MCP log_meal (ADR-0062 §4, §5)', () => {
+  const writer = async ({ write = true, scope = 'write' as const } = {}) => {
+    const t = await setup({ scope });
+    if (write)
+      expect(
+        (await t.call('PATCH', '/api/account/settings', { mcpWrite: true }))
+          .status,
+      ).toBe(200);
+    const log = async (args: unknown) =>
+      (await t.rpc('tools/call', { name: 'log_meal', arguments: args })).result;
+    const meals = () =>
+      t.db.prepare('SELECT COUNT(*) FROM meals').pluck().get() as number;
+    return { ...t, log, meals };
+  };
+  const dish = { name: 'Porridge', grams: 250, kcal: 300 };
+
+  it('is hidden without the switch or with a read token (AC-2.1, 2.2)', async () => {
+    for (const opts of [{ write: false }, { scope: 'read' as const }]) {
+      const t = await writer(opts as never);
+      const names = (await t.rpc('tools/list')).result.tools.map(
+        (x: { name: string }) => x.name,
+      );
+      expect(names).not.toContain('log_meal');
+      const res = await t.rpc('tools/call', {
+        name: 'log_meal',
+        arguments: { key: 'k-12345678', dishes: [dish] },
+      });
+      expect(res.error).toEqual({ code: -32602, message: 'Unknown tool' });
+      expect(t.meals()).toBe(0);
+      await cleanup?.();
+      cleanup = undefined;
+    }
+  });
+
+  it('logs once per key, never brings a deleted meal back (E-7), marks it in sync', async () => {
+    const t = await writer();
+    const list = (await t.rpc('tools/list')).result.tools;
+    expect(
+      list.find((x: { name: string }) => x.name === 'log_meal'),
+    ).toMatchObject({
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    });
+    expect(JSON.stringify(list).length).toBeLessThanOrEqual(20_000);
+
+    const args = {
+      key: 'breakfast-1',
+      mealType: 'breakfast',
+      dishes: [dish, { kcal: 120, name: 'Latte' }],
+    };
+    const first = await t.log(args);
+    expect(first.isError).toBeUndefined();
+    expect(first.structuredContent).toMatchObject({
+      created: true,
+      meal: {
+        localDate: serverToday(),
+        mealType: 'breakfast',
+        kcal: 420,
+        byAssistant: true,
+        dishes: [
+          { name: 'Porridge', grams: 250, kcal: 300, source: 'api' },
+          { name: 'Latte', kcal: 120, source: 'quick' },
+        ],
+      },
+    });
+    const again = (await t.log(args)).structuredContent;
+    expect(again).toEqual({ ...first.structuredContent, created: false });
+    expect(t.meals()).toBe(1);
+
+    const sync = (await (await t.call('GET', '/api/sync?since=0')).json()) as {
+      meals: { id: number; byAssistant: boolean }[];
+    };
+    expect(sync.meals.map((m) => m.byAssistant)).toEqual([true]);
+
+    expect(
+      (await t.call('DELETE', `/api/meals/${sync.meals[0]!.id}`)).status,
+    ).toBe(204);
+    expect((await t.log(args)).structuredContent).toEqual({ deleted: true });
+    expect(t.meals()).toBe(0);
+  });
+
+  it('counts recipe, ready dish, food and product portions on the server (E-4)', async () => {
+    const t = await writer();
+    const recipe = (await (
+      await t.call('POST', '/api/recipes', {
+        name: 'Stew',
+        cookedG: 1000,
+        servings: 4,
+        note: '',
+        photoId: null,
+        ingredients: [
+          {
+            name: 'Beef',
+            grams: 1000,
+            kcal: 1500,
+            proteinG: 200,
+            fatG: 80,
+            carbsG: 0,
+            source: 'manual',
+          },
+        ],
+        steps: [],
+        per100: null,
+        servingG: null,
+      } satisfies RecipeInput)
+    ).json()) as { id: number };
+    const ready = (await (
+      await t.call('POST', '/api/ready-dishes', {
+        recipeId: recipe.id,
+        cookedG: 300,
+      })
+    ).json()) as { id: number };
+    const userId = t.db.prepare('SELECT id FROM users').pluck().get();
+    t.db
+      .prepare(
+        `INSERT INTO user_products (user_id, code, name, kcal_100, per, created_at, updated_at)
+         VALUES (?, '4600000000008', 'Apple chips', 350, 'g', 0, 0)`,
+      )
+      .run(userId);
+    const food = foodIndex()[0]!.food;
+    const res = await t.log({
+      key: 'lunch-0001',
+      dishes: [
+        { recipeId: recipe.id, grams: 200 },
+        { readyDishId: ready.id, grams: 500 },
+        { foodId: food.id, grams: 100 },
+        { productCode: '4600000000008', grams: 50 },
+      ],
+    });
+    expect(res.isError).toBeUndefined();
+    expect(res.structuredContent.meal.dishes).toMatchObject([
+      { name: 'Stew', grams: 200, kcal: 300, proteinG: 40, source: 'recipe' },
+      // Past the 300 g left: logged anyway, the remainder is 0.
+      { name: 'Stew', grams: 500, kcal: 750, source: 'recipe' },
+      { grams: 100, kcal: food.kcal, foodId: food.id, source: 'food' },
+      { name: 'Apple chips', grams: 50, kcal: 175, source: 'barcode' },
+    ]);
+
+    const missing = await t.log({
+      key: 'lunch-0002',
+      dishes: [{ recipeId: 999, grams: 100 }],
+    });
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0].text).toContain('dishes[0].recipeId');
+    expect(t.meals()).toBe(1);
+  });
+
+  it('names the field and the range of a bad value (AC-2.11), refuses the future (E-5)', async () => {
+    const t = await writer();
+    const big = await t.log({
+      key: 'big-00001',
+      dishes: [dish, { ...dish, grams: 6000 }],
+    });
+    expect(big.isError).toBe(true);
+    expect(big.content[0].text).toMatch(/5000[\s\S]*dishes\[1\]\.grams/);
+    const future = await t.log({
+      key: 'future-01',
+      date: '2999-01-01',
+      dishes: [dish],
+    });
+    expect(future.isError).toBe(true);
+    expect(future.content[0].text).toContain('at date');
+    // All or nothing: the good first dish is not saved either.
+    expect(t.meals()).toBe(0);
+  });
+
+  it('logs a past day at the given local time and sends meal.saved (AC-2.12)', async () => {
+    const t = await writer();
+    t.db.prepare("UPDATE users SET time_zone = 'Europe/Moscow'").run();
+    expect(
+      (
+        await t.call('POST', '/api/webhooks', {
+          name: 'HA',
+          url: 'https://example.com/hook',
+          events: ['meal.saved'],
+        })
+      ).status,
+    ).toBe(201);
+    const res = await t.log({
+      key: 'dinner-01',
+      date: '2026-03-02',
+      time: '19:30',
+      dishes: [dish],
+    });
+    expect(res.structuredContent.meal).toMatchObject({
+      localDate: '2026-03-02',
+      eatenAt: '2026-03-02T16:30:00.000Z',
+      mealType: 'dinner',
+    });
+    const sent = t.db
+      .prepare('SELECT body FROM webhook_outbox')
+      .pluck()
+      .all() as string[];
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]!)).toMatchObject({
+      event: 'meal.saved',
+      data: { action: 'created' },
+    });
+    expect(sent[0]).not.toContain('byAssistant');
   });
 });
