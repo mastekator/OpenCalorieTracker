@@ -214,9 +214,6 @@ it('«Update» height and weight: the weighing, then the profile with the rest k
       screen.getByRole('switch', { name: 'Profile' }),
     ),
   );
-  expect(document.activeElement).toBe(
-    screen.getByRole('switch', { name: 'Profile' }),
-  );
 });
 
 it('«Not now» hides the offer and changes nothing', async () => {

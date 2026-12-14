@@ -318,10 +318,6 @@
   overflow-wrap: anywhere;
 }
 
-.settings__offer-value {
-  white-space: nowrap;
-}
-
 .webhooks__note {
   display: block;
   color: var(--color-text-secondary);
@@ -519,18 +515,10 @@
   overflow-wrap: anywhere;
 }
 
-.settings__offer-value {
-  white-space: nowrap;
-}
-
 .connect-phone__code {
   font-family: var(--font-mono);
   color: var(--color-text);
   overflow-wrap: anywhere;
-}
-
-.settings__offer-value {
-  white-space: nowrap;
 }
 
 .connect-phone__url {
