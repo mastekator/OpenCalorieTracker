@@ -5,6 +5,7 @@ import {
   deadlineError,
   profileRequestSchema,
   targetWeightError,
+  type ProfileRequest,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -27,51 +28,52 @@ export const userTimeZone = (db: Database, userId: number) =>
 export const userToday = (db: Database, userId: number) =>
   new Date().toLocaleDateString('sv', { timeZone: userTimeZone(db, userId) });
 
+/**
+ * Checks and saves `PUT /api/profile` (ADR-0014 §5): the route and MCP `set_goal` (ADR-0062 §7).
+ * A new weight becomes the weighing of `today`.
+ */
+export function putProfile(
+  db: Database,
+  userId: number,
+  { profile: p, manual: m, diet }: ProfileRequest,
+  today = serverToday(),
+) {
+  const old = readProfile(db, userId).profile;
+
+  // Date- and change-dependent rules run only on changed fields, so a stale
+  // deadline, an old birth date or a reached goal never block saving a new weight (E-1.7, E-1.8).
+  const errors: { path: string[]; code: string }[] = [];
+  const check = (field: string, changed: boolean, code: string | null) => {
+    if (changed && code) errors.push({ path: ['profile', field], code });
+  };
+  check(
+    'birthDate',
+    p.birthDate !== old.birthDate,
+    p.birthDate && birthDateError(p.birthDate, today),
+  );
+  check(
+    'deadline',
+    p.deadline !== old.deadline,
+    p.deadline && deadlineError(p.deadline, today),
+  );
+  check(
+    'targetWeightKg',
+    p.goal !== old.goal || p.targetWeightKg !== old.targetWeightKg,
+    targetWeightError(p),
+  );
+  if (errors.length) throw new ApiError(400, 'validation_failed', errors);
+
+  db.transaction(() =>
+    saveProfile(db, userId, p, m, old.weightKg, today, diet),
+  )();
+  return readProfile(db, userId);
+}
+
 /** The current user's profile and manual norm (ADR-0014 §5). */
 export function profileRoutes({ db }: AppDeps) {
   return new Hono<AuthEnv>()
     .get('/profile', requireUser, (c) => c.json(readProfile(db, c.var.user.id)))
-    .put(
-      '/profile',
-      requireUser,
-      validate('json', profileRequestSchema),
-      (c) => {
-        const userId = c.var.user.id;
-        const { profile: p, manual: m, diet } = c.req.valid('json');
-        const old = readProfile(db, userId).profile;
-        const today = serverToday();
-
-        // Date- and change-dependent rules run only on changed fields, so a stale
-        // deadline, an old birth date or a reached goal never block saving a new weight (E-1.7, E-1.8).
-        const errors: { path: string[]; code: string }[] = [];
-        const check = (
-          field: string,
-          changed: boolean,
-          code: string | null,
-        ) => {
-          if (changed && code) errors.push({ path: ['profile', field], code });
-        };
-        check(
-          'birthDate',
-          p.birthDate !== old.birthDate,
-          p.birthDate && birthDateError(p.birthDate, today),
-        );
-        check(
-          'deadline',
-          p.deadline !== old.deadline,
-          p.deadline && deadlineError(p.deadline, today),
-        );
-        check(
-          'targetWeightKg',
-          p.goal !== old.goal || p.targetWeightKg !== old.targetWeightKg,
-          targetWeightError(p),
-        );
-        if (errors.length) throw new ApiError(400, 'validation_failed', errors);
-
-        db.transaction(() =>
-          saveProfile(db, userId, p, m, old.weightKg, today, diet),
-        )();
-        return c.json(readProfile(db, userId));
-      },
+    .put('/profile', requireUser, validate('json', profileRequestSchema), (c) =>
+      c.json(putProfile(db, c.var.user.id, c.req.valid('json'))),
     );
 }

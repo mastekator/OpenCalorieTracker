@@ -1,7 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
+  BUILTIN_DRINKS,
+  builtinDrinkKeySchema,
+  DEFAULT_MANUAL_PCT,
+  DRINK_ML,
   dishItemInputSchema,
+  drinkEntryInputSchema,
+  doseInputSchema,
+  flOzToMl,
+  goalSchema,
+  mlToFlOz,
+  profileRequestSchema,
+  unitRanges,
+  weighingDateError,
+  weightFromKg,
+  weightToKg,
   fromPer100,
   mealInputSchema,
   mealTypeSchema,
@@ -13,15 +27,21 @@ import {
   type MealType,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
+import { readSettings } from '../account/routes.js';
 import { localProduct } from '../barcodes/lookup.js';
+import { drinkStore, toDrinkEntry } from '../drinks/routes.js';
 import { findFood } from '../foods/routes.js';
 import { ApiError } from '../http/errors.js';
 import { readMeal } from '../meals/read.js';
 import { mealStore } from '../meals/routes.js';
-import { userTimeZone, userToday } from '../profile/routes.js';
+import { getDailyNorm, readProfile } from '../profile/norm.js';
+import { putProfile, userTimeZone, userToday } from '../profile/routes.js';
 import { mealWhen, offsetMin } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
 import { toDish, type ReadyDishRow } from '../recipes/ready.js';
+import { supplementStore, toDose } from '../supplements/routes.js';
+import { putWeighing, syncProfileWeight } from '../weight/store.js';
+import { markMcpWrite, type McpKind } from './mark.js';
 import { mcpMeal, type Tool, type ToolCtx } from './read.js';
 
 /** Adds an entry; a repeat with the same key is safe (ADR-0062 §1). */
@@ -33,6 +53,9 @@ const ADD = {
 };
 
 /** A field error the model can fix by itself (AC-2.11), worded like `z.prettifyError`. */
+/** Changes what is there: the client asks the user first (ADR-0062 §1, §7). */
+const CHANGE = { ...ADD, destructiveHint: true };
+
 const invalid = (path: string, message: string) =>
   new ApiError(400, 'validation_failed', `✖ ${message}\n  → at ${path}`);
 
@@ -69,30 +92,126 @@ const dishArg = z.object({
 });
 type DishArg = z.infer<typeof dishArg>;
 
+const key = z
+  .string()
+  .min(8)
+  .max(64)
+  .describe(
+    'Your id of this request, 8–64 chars; a repeat with the same key logs nothing new',
+  );
+const date = z.iso.date().optional().describe('YYYY-MM-DD; default today');
+const time = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM')
+  .optional()
+  .describe('Local time HH:MM; default now (today) or 12:00');
+
 const logMealArgs = z.object({
-  key: z
-    .string()
-    .min(8)
-    .max(64)
-    .describe(
-      'Your id of this request, 8–64 chars; a repeat with the same key logs nothing new',
-    ),
-  date: z.iso.date().optional().describe('YYYY-MM-DD; default today'),
-  time: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM')
-    .optional()
-    .describe('Local time HH:MM; default now (today) or 12:00'),
+  key,
+  date,
+  time,
   mealType: mealTypeSchema.optional(),
   dishes: z.array(dishArg).min(1),
 });
 type LogMealArgs = z.infer<typeof logMealArgs>;
 
+const logDrinkArgs = z.object({
+  key,
+  drinkKey: z
+    .union([builtinDrinkKeySchema, z.string().regex(/^custom:[1-9]\d*$/)])
+    .optional(),
+  volume: z.number().positive(),
+  date,
+  time,
+});
+type LogDrinkArgs = z.infer<typeof logDrinkArgs>;
+
+const logWeightArgs = z.object({
+  key,
+  date,
+  weight: z.number().positive(),
+  replace: z.boolean().optional(),
+});
+type LogWeightArgs = z.infer<typeof logWeightArgs>;
+
+const logSupplementArgs = z.object({
+  key,
+  supplementId: z.number().int().positive(),
+  date,
+  time,
+});
+type LogSupplementArgs = z.infer<typeof logSupplementArgs>;
+
+const setGoalArgs = z.object({
+  normKcal: z.number().int().optional(),
+  goal: goalSchema.optional(),
+  targetWeight: z.number().positive().optional(),
+  weight: z.number().positive().optional(),
+});
+type SetGoalArgs = z.infer<typeof setGoalArgs>;
+
+/** Field names of the profile request as `set_goal` calls them. */
+const GOAL_FIELDS: Record<string, string> = {
+  'manual.kcal': 'normKcal',
+  'profile.goal': 'goal',
+  'profile.targetWeightKg': 'targetWeight',
+  'profile.weightKg': 'weight',
+};
+
 /** Write tools, visible only with write access (ADR-0062 §2, AC-2.1). */
 export const writeTools = (deps: AppDeps): Record<string, Tool> => {
   const { db } = deps;
   const { createMeal } = mealStore(deps);
+  const drinks = drinkStore(db);
+  const supplements = supplementStore(db);
   const canWrite = (ctx: ToolCtx) => ctx.canWrite;
+
+  /**
+   * A repeat of `key` (ADR-0062 §4): undefined — a new request; else the answer to give. `read`
+   * finds the live entry by the stored ref; gone means deleted in the app, never brought back (E-7).
+   */
+  const repeat = (
+    userId: number,
+    key: string,
+    kind: McpKind,
+    read: (ref: string) => object | undefined,
+  ) => {
+    const done = db
+      .prepare('SELECT kind, ref FROM mcp_writes WHERE user_id = ? AND key = ?')
+      .get(userId, key) as { kind: string; ref: string } | undefined;
+    if (!done) return undefined;
+    if (done.kind !== kind)
+      throw invalid('key', 'Already used for another entry');
+    const entry = read(done.ref);
+    return entry ? { created: false, ...entry } : { deleted: true };
+  };
+
+  /** The weight in the user's units within the app's bounds (E-10), as kg. */
+  const toKg = (userId: number, path: string, value: number) => {
+    const { units } = readSettings(db, userId);
+    const { min, max } = unitRanges(units).weight;
+    if (value < min || value > max)
+      throw invalid(
+        path,
+        `Expected ${min}–${max} ${units === 'us' ? 'lb' : 'kg'}`,
+      );
+    return weightToKg(value, units);
+  };
+  const fromKg = (userId: number, kg: number | null) =>
+    kg === null ? null : weightFromKg(kg, readSettings(db, userId).units);
+
+  /** Norm, goal and weight as `set_goal` answers them (AC-2.9). */
+  const goalState = (userId: number, today: string) => {
+    const { profile } = readProfile(db, userId);
+    const norm = getDailyNorm(db, userId, today);
+    return {
+      normKcal: norm?.kcal ?? null,
+      normSource: norm?.source ?? null,
+      goal: profile.goal,
+      targetWeight: fromKg(userId, profile.targetWeightKg),
+      weight: fromKg(userId, profile.weightKg),
+    };
+  };
 
   /** Unix ms of `date` and `time` in the user's zone; never in the future (E-5). */
   const when = (userId: number, date?: string, time?: string) => {
@@ -241,24 +360,17 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
       annotations: ADD,
       visible: canWrite,
       run: async (userId, a: LogMealArgs, ctx: ToolCtx) => {
-        const done = db
-          .prepare(
-            'SELECT kind, ref FROM mcp_writes WHERE user_id = ? AND key = ?',
-          )
-          .get(userId, a.key) as { kind: string; ref: string } | undefined;
-        if (done && done.kind !== 'meal')
-          throw invalid('key', 'Already used for another entry');
         const micros = ctx.settings.microsEnabled === true;
-        if (done) {
+        const again = repeat(userId, a.key, 'meal', (ref) => {
           const id = db
             .prepare('SELECT id FROM meals WHERE user_id = ? AND client_id = ?')
             .pluck()
-            .get(userId, done.ref) as number | undefined;
-          // Deleted in the app: a repeat must not bring it back (E-7).
+            .get(userId, ref) as number | undefined;
           return id === undefined
-            ? { deleted: true }
-            : { created: false, meal: mcpMeal(readMeal(db, id), micros) };
-        }
+            ? undefined
+            : { meal: mcpMeal(readMeal(db, id), micros) };
+        });
+        if (again) return again;
         const items = a.dishes.map((d, i) =>
           toItem(userId, ctx.settings.locale, d, i),
         );
@@ -286,6 +398,222 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
           a.key,
         );
         return { created: true, meal: mcpMeal(meal, micros) };
+      },
+    },
+    log_drink: {
+      description:
+        "Log water or a drink: no drinkKey — water; a built-in key (tea, coffee…) or the user's own drink `custom:<id>` (a wrong id answers the list). Volume in `unit` of get_day water (ml, or fl oz when units is 'us'). Answers the entry and `created`; `deleted: true` — the user deleted it in the app.",
+      args: logDrinkArgs,
+      annotations: ADD,
+      visible: (ctx) => ctx.canWrite && ctx.settings.waterEnabled === true,
+      run: (userId, a: LogDrinkArgs, ctx: ToolCtx) => {
+        const us = ctx.settings.units === 'us';
+        const shown = (e: {
+          drinkKey: string | null;
+          name?: string;
+          ml: number;
+          date: string;
+          takenAt: string;
+          countsWater: boolean;
+          kcal: number;
+        }) => ({
+          entry: {
+            date: e.date,
+            takenAt: e.takenAt,
+            name: e.name ?? e.drinkKey,
+            volume: us ? mlToFlOz(e.ml) : e.ml,
+            unit: us ? 'fl oz' : 'ml',
+            countsWater: e.countsWater,
+            kcal: Math.round(e.kcal),
+          },
+        });
+        const again = repeat(userId, a.key, 'drink', (ref) => {
+          const row = drinks.findEntry(userId, ref);
+          return row && !row.deleted ? shown(toDrinkEntry(row)) : undefined;
+        });
+        if (again) return again;
+        const ml = Math.round(us ? flOzToMl(a.volume) : a.volume);
+        if (ml < DRINK_ML.min || ml > DRINK_ML.max)
+          throw invalid(
+            'volume',
+            us
+              ? `Expected ${mlToFlOz(DRINK_ML.min)}–${mlToFlOz(DRINK_ML.max)} fl oz`
+              : `Expected ${DRINK_ML.min}–${DRINK_ML.max} ml`,
+          );
+        const drinkKey = a.drinkKey ?? BUILTIN_DRINKS[0].key;
+        if (drinkKey.startsWith('custom:')) {
+          const own = drinks.findDrink(
+            userId,
+            drinkKey.slice('custom:'.length),
+          );
+          if (!own || own.deleted) {
+            const list = db
+              .prepare(
+                "SELECT 'custom:' || id || ' ' || name FROM drinks WHERE user_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT 50",
+              )
+              .pluck()
+              .all(userId) as string[];
+            throw notFound(
+              'drinkKey',
+              list.length
+                ? `Own drinks: ${list.join('; ')}`
+                : 'The user has no own drinks.',
+            );
+          }
+        }
+        const at = when(userId, a.date, a.time);
+        const input = drinkEntryInputSchema.parse({
+          clientId: randomUUID(),
+          date: a.date ?? userToday(db, userId),
+          takenAt: new Date(at).toISOString(),
+          ml,
+          drinkKey,
+        });
+        const { entry } = drinks.addDrinkEntry(userId, input, a.key);
+        return { created: true, ...shown(entry) };
+      },
+    },
+    log_weight: {
+      description:
+        "Log the day's weighing in the user's units (kg, or lb when units is 'us'); one per day. Another value already there answers `exists` with it and saves nothing, unless `replace: true`. The profile weight follows the latest weighing.",
+      args: logWeightArgs,
+      annotations: CHANGE,
+      visible: canWrite,
+      run: (userId, a: LogWeightArgs) => {
+        const weighing = (day: string) =>
+          db
+            .prepare(
+              'SELECT weight_kg AS kg, rev FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL',
+            )
+            .get(userId, day) as { kg: number; rev: number } | undefined;
+        const shown = (day: string, kg: number) => ({
+          weighing: { date: day, weight: fromKg(userId, kg) },
+        });
+        const again = repeat(userId, a.key, 'weight', (ref) => {
+          const w = weighing(ref);
+          return w && shown(ref, w.kg);
+        });
+        if (again) return again;
+        const today = userToday(db, userId);
+        const day = a.date ?? today;
+        const code = weighingDateError(
+          day,
+          today,
+          readProfile(db, userId).profile.birthDate,
+        );
+        if (code) throw invalid('date', code);
+        const kg = toKg(userId, 'weight', a.weight);
+        const old = weighing(day);
+        // One weighing a day: a different one is changed only on request (AC-2.5).
+        if (old && old.kg !== kg && !a.replace)
+          return { exists: shown(day, old.kg).weighing };
+        db.transaction(() => {
+          putWeighing(db, userId, day, kg);
+          syncProfileWeight(db, userId);
+          markMcpWrite(db, userId, a.key, 'weight', day, weighing(day)!.rev);
+        })();
+        return { created: true, ...shown(day, kg) };
+      },
+    },
+    log_supplement: {
+      description:
+        'Mark a supplement as taken: only a supplementId of get_supplements; a new supplement cannot be added. Answers the mark and `created`; `deleted: true` — the user deleted it in the app.',
+      args: logSupplementArgs,
+      annotations: ADD,
+      visible: (ctx) =>
+        ctx.canWrite && ctx.settings.supplementsEnabled === true,
+      run: (userId, a: LogSupplementArgs) => {
+        const shown = (d: {
+          supplementId: number;
+          date: string;
+          takenAt: string;
+        }) => ({
+          dose: {
+            supplementId: d.supplementId,
+            name: supplements.find(userId, d.supplementId)?.name,
+            date: d.date,
+            takenAt: d.takenAt,
+          },
+        });
+        const again = repeat(userId, a.key, 'dose', (ref) => {
+          const row = supplements.findDose(userId, ref);
+          return row && !row.deleted ? shown(toDose(row)) : undefined;
+        });
+        if (again) return again;
+        if (!supplements.find(userId, a.supplementId))
+          throw notFound('supplementId', 'See get_supplements for the ids.');
+        const at = when(userId, a.date, a.time);
+        const input = doseInputSchema.parse({
+          clientId: randomUUID(),
+          supplementId: a.supplementId,
+          date: a.date ?? userToday(db, userId),
+          takenAt: new Date(at).toISOString(),
+        });
+        const { dose } = supplements.addDose(userId, input, a.key);
+        return { created: true, ...shown(dose) };
+      },
+    },
+    set_goal: {
+      description:
+        "Change the daily kcal norm (sets a manual norm, keeps the macro split), the goal (lose, maintain, gain), the target weight or today's weight, in the user's units. Ask the user first. Answers `before` and `after`; to undo, call again with the `before` values. A calculated norm follows the goal and weight; a manual one stays.",
+      args: setGoalArgs,
+      annotations: CHANGE,
+      visible: canWrite,
+      run: (userId, a: SetGoalArgs) => {
+        if (Object.values(a).every((v) => v === undefined))
+          throw invalid(
+            'normKcal',
+            'Give at least one of normKcal, goal, targetWeight, weight',
+          );
+        const today = userToday(db, userId);
+        const before = goalState(userId, today);
+        const { profile, manual, diet } = readProfile(db, userId);
+        const p = { ...profile };
+        if (a.goal !== undefined) {
+          p.goal = a.goal;
+          // A target and its deadline belong to lose or gain only.
+          if (a.goal === 'maintain') p.targetWeightKg = p.deadline = null;
+        }
+        if (a.targetWeight !== undefined)
+          p.targetWeightKg = toKg(userId, 'targetWeight', a.targetWeight);
+        if (a.weight !== undefined)
+          p.weightKg = toKg(userId, 'weight', a.weight);
+        let m = manual;
+        if (a.normKcal !== undefined) {
+          const norm = getDailyNorm(db, userId, today);
+          // The split of the current norm, manual or calculated (ADR-0062 §7).
+          const proteinPct =
+            manual?.proteinPct ??
+            (norm
+              ? Math.round((norm.proteinG * 400) / norm.kcal)
+              : DEFAULT_MANUAL_PCT.protein);
+          const fatPct =
+            manual?.fatPct ??
+            (norm
+              ? Math.round((norm.fatG * 900) / norm.kcal)
+              : DEFAULT_MANUAL_PCT.fat);
+          m = {
+            kcal: a.normKcal,
+            proteinPct,
+            fatPct,
+            carbsPct: 100 - proteinPct - fatPct,
+            adaptiveAt: null,
+          };
+        }
+        const req = profileRequestSchema.safeParse({
+          profile: p,
+          manual: m,
+          diet,
+        });
+        if (!req.success)
+          throw zodInvalid({
+            issues: req.error.issues.map((i) => ({
+              ...i,
+              path: [GOAL_FIELDS[i.path.join('.')] ?? i.path.join('.')],
+            })),
+          } as z.ZodError);
+        putProfile(db, userId, req.data, today);
+        return { before, after: goalState(userId, today) };
       },
     },
   };
