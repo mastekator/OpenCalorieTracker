@@ -231,12 +231,44 @@ export const FridgeFailed: Story = {
   ),
 };
 
-/** No products on the photo: «Take another» / «Enter manually». */
+/** No products on the photo: «Retake» / «Enter barcode digits» / «Enter manually» (OCT-1055). */
+const lookup = {
+  lookup: async () => ({ product: null, from: null, off: 'missing' as const }),
+  onProduct: fn(),
+};
 const empty: Story = {
+  args: lookup,
   beforeEach: answer(async () => Response.json({ items: [] })),
 };
 export const Empty: Story = empty;
 export const EmptyDark: Story = { ...empty, globals: dark };
+/** No AI: the server only read barcodes and found none. */
+const emptyBarcode: Story = {
+  ...empty,
+  args: { ...lookup, kind: 'barcode' },
+};
+export const EmptyBarcode: Story = emptyBarcode;
+export const EmptyBarcodeDark: Story = { ...emptyBarcode, globals: dark };
+/** «Enter barcode digits»: the code field in the same sheet, «Back» to the miss. */
+const digits: Story = {
+  ...emptyBarcode,
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /Enter barcode digits|Ввести цифры штрихкода/,
+      }),
+    );
+  },
+};
+export const Digits: Story = digits;
+export const DigitsDark: Story = { ...digits, globals: dark };
+/** No AI: waiting for the barcode lookup. */
+const waitBarcode: Story = {
+  args: { kind: 'barcode' },
+  beforeEach: answer(() => new Promise<Response>(() => {})),
+};
+export const WaitBarcode: Story = waitBarcode;
+export const WaitBarcodeDark: Story = { ...waitBarcode, globals: dark };
 
 /** The AI failed: «Try again» uploads the photo again. */
 const failed: Story = {
