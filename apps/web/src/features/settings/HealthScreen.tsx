@@ -406,7 +406,8 @@ export function HealthScreen() {
         .catch(() => undefined);
       setEnergyOn(true);
       // A failure is sent again on the next start (today and yesterday only).
-      if (plugin) await sendEnergy(plugin, HEALTH_DAYS).catch(() => undefined);
+      if (plugin)
+        await sendEnergy(db, plugin, HEALTH_DAYS).catch(() => undefined);
       return;
     }
     if (asked === 'profile') {
@@ -431,7 +432,7 @@ export function HealthScreen() {
     setEnergyOff(false);
     setEnergyOn(false);
     try {
-      await deleteEnergy();
+      await deleteEnergy(db);
       toast({ text: t('integr.health.energy_deleted') });
     } catch {
       toast({

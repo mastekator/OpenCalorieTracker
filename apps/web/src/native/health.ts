@@ -144,6 +144,7 @@ const dayMs = 86_400_000;
  * read looks the same as no data.
  */
 export async function sendEnergy(
+  db: Db,
   plugin: HealthPlugin,
   days: number,
   now = new Date(),
@@ -162,7 +163,7 @@ export async function sendEnergy(
     }))
     .filter((d) => d.activeKcal > 0)
     .slice(-31);
-  if (put.length) await putEnergy({ days: put });
+  if (put.length) await putEnergy(db, { days: put });
 }
 
 /**
@@ -256,7 +257,7 @@ export function startHealthSync(db: Db, userId: number) {
   const energy = async () => {
     if (stopped || !readHealthEnergy(userId)) return;
     const plugin = (await healthPlugin())?.plugin;
-    if (plugin) await sendEnergy(plugin, 2).catch(() => undefined);
+    if (plugin) await sendEnergy(db, plugin, 2).catch(() => undefined);
   };
   const offChange = onChange(() => void run());
   const offToggle = subscribe(() => void run());

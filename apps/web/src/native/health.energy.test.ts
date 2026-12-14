@@ -43,12 +43,17 @@ it('sends whole kcal per day, leaves out empty days, reads from the first day’
     ],
   });
   const now = new Date(2026, 11, 14, 12);
-  await sendEnergy({ readActiveEnergy } as unknown as HealthPlugin, 30, now);
+  await sendEnergy(
+    db,
+    { readActiveEnergy } as unknown as HealthPlugin,
+    30,
+    now,
+  );
   expect(readActiveEnergy).toHaveBeenCalledWith({
     from: new Date(2026, 10, 15).toISOString(),
     to: now.toISOString(),
   });
-  expect(putEnergy).toHaveBeenCalledWith({
+  expect(putEnergy).toHaveBeenCalledWith(db, {
     days: [
       { date: '2026-11-17', activeKcal: 251 },
       { date: '2026-12-14', activeKcal: 10000 },
@@ -58,7 +63,7 @@ it('sends whole kcal per day, leaves out empty days, reads from the first day’
 
 it('nothing read: nothing sent', async () => {
   readActiveEnergy.mockResolvedValueOnce({ days: [] });
-  await sendEnergy({ readActiveEnergy } as unknown as HealthPlugin, 2);
+  await sendEnergy(db, { readActiveEnergy } as unknown as HealthPlugin, 2);
   expect(putEnergy).not.toHaveBeenCalled();
 });
 
