@@ -1,3 +1,4 @@
+import { ToastProvider } from '../../ui/Toast/Toast';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
@@ -291,6 +292,25 @@ it('turning «Burned calories» off and «Delete»: the server’s energy is del
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   await vi.waitFor(() => expect(energyApi.deleteEnergy).toHaveBeenCalled());
   expect(readHealthEnergy(736)).toBe(false);
+});
+
+it('«Delete» failed: the toast’s «Try again» deletes again', async () => {
+  localStorage.setItem('oct.healthEnergy.736', '1');
+  energyApi.deleteEnergy.mockRejectedValueOnce(new Error('offline'));
+  renderLoaded(
+    <I18nProvider>
+      <ToastProvider>
+        <HealthScreen />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  fireEvent.click(await energySwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await screen.findByText('Couldn’t delete burned calories.');
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await vi.waitFor(() =>
+    expect(energyApi.deleteEnergy).toHaveBeenCalledTimes(2),
+  );
 });
 
 it('turning «Burned calories» off and «Keep»: off, nothing deleted', async () => {

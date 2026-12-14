@@ -324,6 +324,7 @@ export function HealthView({
         body={t('integr.health.energy_off_body')}
         confirmLabel={t('integr.health.energy_delete')}
         cancelLabel={t('integr.health.energy_keep')}
+        stack
         onConfirm={() => onDeleteEnergy?.()}
         onCancel={() => onKeepEnergy?.()}
       />
@@ -433,7 +434,13 @@ export function HealthScreen() {
       await deleteEnergy();
       toast({ text: t('integr.health.energy_deleted') });
     } catch {
-      toast({ text: t('integr.health.energy_delete_error') });
+      toast({
+        text: t('integr.health.energy_delete_error'),
+        action: {
+          label: t('common.retry'),
+          onClick: () => void removeEnergy(),
+        },
+      });
     }
   };
   return (

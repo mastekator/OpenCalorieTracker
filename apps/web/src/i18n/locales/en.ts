@@ -430,7 +430,7 @@ export const en = {
       energy_delete: 'Delete',
       energy_keep: 'Keep',
       energy_deleted: 'Burned calories deleted',
-      energy_delete_error: 'Couldn’t delete burned calories. Try again.',
+      energy_delete_error: 'Couldn’t delete burned calories.',
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {

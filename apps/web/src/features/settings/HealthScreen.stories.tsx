@@ -103,6 +103,11 @@ export const EnergyOff: Story = {
     onKeepEnergy: fn(),
   },
 };
+/** OCT-1027: the stacked confirm fits 320 px with large text. */
+export const EnergyOffNarrow: Story = {
+  ...EnergyOff,
+  globals: { viewport: { value: 'phone320' } },
+};
 export const AndroidEnergyIntro: Story = {
   args: { android: true, intro: 'energy' },
 };

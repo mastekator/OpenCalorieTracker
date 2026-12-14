@@ -435,8 +435,7 @@ const ru: DeepPartial<typeof en> = {
       energy_delete: 'Удалить',
       energy_keep: 'Оставить',
       energy_deleted: 'Данные о расходе удалены',
-      energy_delete_error:
-        'Не получилось удалить данные о расходе. Попробуйте ещё раз.',
+      energy_delete_error: 'Не получилось удалить данные о расходе.',
     },
     health_android: {
       screen_title: 'Health Connect',
