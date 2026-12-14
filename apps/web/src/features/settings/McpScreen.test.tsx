@@ -54,6 +54,7 @@ function serve(blocked = false, configDown = false, tokens = 0) {
           tokens: { count: tokens, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked },
           mcp: { enabled: true, blocked },
+          mcpOauth: 'enabled',
         });
       if (url.endsWith('/api/config') && configDown)
         throw new TypeError('Failed to fetch');

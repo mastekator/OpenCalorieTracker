@@ -49,6 +49,7 @@ function serve(list: ApiToken[], blocked = false) {
           tokens: { count: list.length, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked: false },
           mcp: { enabled: false, blocked: false },
+          mcpOauth: 'enabled',
         });
       if (url.startsWith('/api/tokens')) {
         if (method === 'GET') return Response.json(list);

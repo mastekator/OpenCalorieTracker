@@ -471,6 +471,7 @@ const integrations =
               blocked,
             },
             mcp: { enabled: on, blocked },
+            mcpOauth: 'enabled',
           })
         : String(input).endsWith('/api/admin/integrations')
           ? Response.json(admin)

@@ -189,6 +189,14 @@ need the **Allow writes** switch and a `write` token (see [Writing](#writing-thr
 - The second switch there, **Food restrictions and active kcal** (off by default), adds `diet` to `get_profile` and `activeKcal` to `get_day`. Without it neither is in any answer.
 - A tool of a module that is turned off is not in `tools/list`, and calling it is an unknown tool. The screen lists what the assistant sees.
 - Sign in with a personal access token, `read` is enough: `Authorization: Bearer oct_…`. The token limits and the administrator's switch apply as above.
+- Or by OAuth, when `PUBLIC_URL` is on `https:` (otherwise the OAuth endpoints answer `404`): the client finds the
+  server from `WWW-Authenticate` on a `401` from `/mcp`, `/.well-known/oauth-protected-resource/mcp` and
+  `/.well-known/oauth-authorization-server`, registers itself at `POST /oauth/register`, and gets a code by
+  `/oauth/authorize` with PKCE `S256` after you allow it on the consent page. `POST /oauth/token` gives a 1-hour access
+  token for `/mcp` only (`/api/v1` answers `401`) and a refresh token that rotates on use; `POST /oauth/revoke` ends it.
+  The client gets read or write as **Allow writing** was at consent. Connected clients are listed on the MCP screen;
+  they are not in the token list and do not count toward its limit. The administrator's token switch turns OAuth off
+  too (`403`).
 - Transport: Streamable HTTP without sessions. `POST /mcp` takes one JSON-RPC 2.0 message or a batch of at most 10 (a longer one gets `400` Invalid Request) and answers with `application/json`; notifications get `202` with no body. There is no stream: `GET /mcp` answers `405`.
 - Protocol versions `2025-06-18` and `2025-03-26`.
 - A request from a browser with an `Origin` other than the installation's `PUBLIC_URL` is refused with `403`.
