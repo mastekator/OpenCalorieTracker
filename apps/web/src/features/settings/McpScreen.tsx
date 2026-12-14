@@ -431,8 +431,12 @@ function ConnectedApps({ https, write }: { https: boolean; write: boolean }) {
                   <>
                     {parts.map((part, i) => (
                       <Fragment key={i}>
-                        {i > 0 && ' · '}
-                        <span className="tokens__part">{part}</span>
+                        {i > 0 && ' '}
+                        {/* The dot travels with the part it introduces. */}
+                        <span className="tokens__part">
+                          {i > 0 && '· '}
+                          {part}
+                        </span>
                       </Fragment>
                     ))}
                     {write && g.scope === 'read' && (
@@ -440,20 +444,21 @@ function ConnectedApps({ https, write }: { https: boolean; write: boolean }) {
                         {t('integr.mcp.old_grant')}
                       </span>
                     )}
+                    {/* OCT-1021: on its own line, so the text gets the full width at 320 px. */}
+                    <span className="mcp__off">
+                      <Button
+                        small
+                        variant="danger-plain"
+                        disabled={!online}
+                        aria-label={t('integr.mcp.disconnect_label', {
+                          name: g.clientName,
+                        })}
+                        onClick={() => setGone(g)}
+                      >
+                        {t('integr.mcp.disconnect')}
+                      </Button>
+                    </span>
                   </>
-                }
-                value={
-                  <Button
-                    small
-                    variant="danger-plain"
-                    disabled={!online}
-                    aria-label={t('integr.mcp.disconnect_label', {
-                      name: g.clientName,
-                    })}
-                    onClick={() => setGone(g)}
-                  >
-                    {t('integr.mcp.disconnect')}
-                  </Button>
                 }
               >
                 <span className="mcp__app">{g.clientName}</span>

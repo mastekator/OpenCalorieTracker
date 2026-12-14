@@ -240,7 +240,7 @@ export const LongApps: Story = {
       ),
       app(4, LONG_WORD, 'write'),
       app(5, 'Claude', 'write'),
-      app(6, 'Cursor Agent', 'read'),
+      app(6, 'Meal planner', 'read'),
     ],
   }),
 };
