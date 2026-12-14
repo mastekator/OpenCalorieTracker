@@ -149,7 +149,11 @@ export default defineConfig(({ mode }) => {
             // iOS reads splash screens at launch from the network/HTTP cache, not via the SW.
             globIgnores: ['**/apple-splash-*'],
             navigateFallback: `${base}index.html`,
-            navigateFallbackDenylist: [/^\/api\//],
+            navigateFallbackDenylist: [
+              /^\/api\//,
+              /^\/oauth\//,
+              /^\/\.well-known\//,
+            ],
             // The demo has no /api/photos: its photos are in the build or in IndexedDB.
             runtimeCaching: demo
               ? []

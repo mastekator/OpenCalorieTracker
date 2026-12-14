@@ -55,6 +55,7 @@ const serve =
             blocked,
           },
           mcp: { enabled: false, blocked: false },
+          mcpOauth: 'enabled',
         });
       if (url.startsWith('/api/webhooks')) {
         if ((init?.method ?? 'GET') === 'GET') return Response.json(list);

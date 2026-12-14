@@ -59,6 +59,7 @@ const seed = async (offEnabled: boolean, blocked?: boolean) => {
         tokens: { count: 0, blocked: false },
         webhooks: { count: 0, enabled: 0, failing: null, blocked: false },
         mcp: { enabled: false, blocked: false },
+        mcpOauth: 'enabled',
       },
       'integrations',
     );
@@ -87,6 +88,7 @@ const serveBlocked = (blocked: boolean) =>
               tokens: { count: 0, blocked: false },
               webhooks: { count: 0, enabled: 0, failing: null, blocked: false },
               mcp: { enabled: false, blocked: false },
+              mcpOauth: 'enabled',
             }),
           )
         : new Promise(() => {}),
@@ -195,6 +197,7 @@ describe('IntegrationsScreen (OCT-313 §4)', () => {
                   blocked: false,
                 },
                 mcp: { enabled: false, blocked: false },
+                mcpOauth: 'enabled',
               }),
             )
           : new Promise(() => {}),
@@ -435,6 +438,7 @@ describe('IntegrationsScreen: «Turn off» on the hub (OCT-187 1.2, 1.4)', () =>
               blocked: false,
             },
             mcp: { enabled: true, blocked: false },
+            mcpOauth: 'enabled',
           });
         if (url === '/api/tokens' && method === 'DELETE') {
           if (fail)

@@ -10,6 +10,7 @@ import { requireAdmin, requireUser, type AuthEnv } from '../auth/session.js';
 import type { Config } from '../config.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { oauthEnabled } from '../oauth/routes.js';
 
 /** The admin's switches; ALLOW_OUTBOUND_REQUESTS and ALLOW_API_TOKENS win over the table (ADR-0034 §5, ADR-0027 §6). */
 export function integrationsPolicy(
@@ -76,7 +77,9 @@ export function integrationRoutes({ db, config }: AppDeps) {
         format: 'json' | 'csv' | null;
       };
       const tokens = db
-        .prepare('SELECT count(*) FROM api_tokens WHERE user_id = ?')
+        .prepare(
+          'SELECT count(*) FROM api_tokens WHERE user_id = ? AND grant_id IS NULL',
+        )
         .pluck()
         .get(c.var.user.id) as number;
       const hooks = db
@@ -102,6 +105,7 @@ export function integrationRoutes({ db, config }: AppDeps) {
         webhooks: { ...hooks, blocked: !p.outbound },
         // MCP signs in with a token, so the tokens switch blocks it too.
         mcp: { enabled: u.mcp === 1, blocked: !p.tokens },
+        mcpOauth: oauthEnabled(config) ? 'enabled' : 'needs_https',
       } satisfies Integrations);
     });
 }

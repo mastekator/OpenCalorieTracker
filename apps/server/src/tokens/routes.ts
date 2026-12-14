@@ -42,7 +42,7 @@ export function tokenRoutes({ db, config }: AppDeps) {
       const rows = db
         .prepare(
           `SELECT id, name, scope, created_at, expires_at, last_used_at
-           FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
+           FROM api_tokens WHERE user_id = ? AND grant_id IS NULL ORDER BY created_at DESC, id DESC`,
         )
         .all(c.var.user.id) as Row[];
       return c.json(rows.map(toApi));
@@ -57,7 +57,9 @@ export function tokenRoutes({ db, config }: AppDeps) {
           throw new ApiError(403, 'integrations_disabled');
         const userId = c.var.user.id;
         const count = db
-          .prepare('SELECT count(*) FROM api_tokens WHERE user_id = ?')
+          .prepare(
+            'SELECT count(*) FROM api_tokens WHERE user_id = ? AND grant_id IS NULL',
+          )
           .pluck()
           .get(userId) as number;
         if (count >= MAX_API_TOKENS) throw new ApiError(409, 'limit_reached');
@@ -83,14 +85,16 @@ export function tokenRoutes({ db, config }: AppDeps) {
     )
     .delete('/tokens/:id', requireUser, (c) => {
       // Idempotent; someone else's id deletes nothing.
-      db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?').run(
-        Number(c.req.param('id')),
-        c.var.user.id,
-      );
+      db.prepare(
+        'DELETE FROM api_tokens WHERE id = ? AND user_id = ? AND grant_id IS NULL',
+      ).run(Number(c.req.param('id')), c.var.user.id);
       return c.body(null, 204);
     })
     .delete('/tokens', requireUser, (c) => {
-      db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(c.var.user.id);
+      // OAuth tokens belong to their connection; it is removed on the MCP screen.
+      db.prepare(
+        'DELETE FROM api_tokens WHERE user_id = ? AND grant_id IS NULL',
+      ).run(c.var.user.id);
       return c.body(null, 204);
     });
 }

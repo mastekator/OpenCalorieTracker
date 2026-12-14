@@ -69,6 +69,7 @@ function serve(
             blocked,
           },
           mcp: { enabled: false, blocked: false },
+          mcpOauth: 'enabled',
         });
       if (url.startsWith('/api/webhooks')) {
         if (url.endsWith('/deliveries')) return Response.json(log);

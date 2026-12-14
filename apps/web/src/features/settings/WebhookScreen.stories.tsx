@@ -65,6 +65,7 @@ const serve =
           tokens: { count: 0, blocked: false },
           webhooks: { count: 1, enabled: 1, failing: null, blocked },
           mcp: { enabled: false, blocked: false },
+          mcpOauth: 'enabled',
         });
       if (url.endsWith('/deliveries')) return Response.json(log);
       if (url.endsWith('/test')) return Response.json({ ...test, id: 99 });
