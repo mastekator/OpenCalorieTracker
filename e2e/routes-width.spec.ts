@@ -799,6 +799,24 @@ test.describe('every screen fits the window', () => {
                 }),
             );
             expect(broken, `${where}: header text cut or broken`).toEqual([]);
+            if (path !== '/weight') continue;
+            // OCT-1036: every weighing date stays on one line inside its row.
+            await expect(
+              page.locator('.weight-screen__day').first(),
+            ).toBeVisible();
+            const dates = await page.$$eval('.weight-screen__day', (days) =>
+              days.flatMap((el) => {
+                const row = el.closest('button')!.getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                // An inline span has one client rect per line box.
+                return el.getClientRects().length !== 1 ||
+                  box.left < row.left - 0.5 ||
+                  box.right > row.right + 0.5
+                  ? [`«${el.textContent}»`]
+                  : [];
+              }),
+            );
+            expect(dates, `${where}: weighing date wrapped or cut`).toEqual([]);
           }
         }
       } finally {
