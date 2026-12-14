@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 - Today: «Burned N kcal» from the phone at the bottom of the «Left» card, with a sheet on why the remaining kcal stay the same; shown only when today has a total
 - MCP: the assistant reads recipes, the fridge and ready dishes, weight, reports, supplements, water, fiber and micronutrients and streaks, and searches foods; a module that is off stays hidden from it
 - MCP screen: the «Food restrictions and active kcal» switch and the list of what the assistant sees
+- MCP screen: the «Allow writes» switch with a confirmation, a token that can write while it is on, and «On · read and write» on the card; a meal the assistant logged says «Logged by assistant» when opened
 - MCP: with writing allowed, the assistant edits meals, drinks and recipes by revision without overwriting newer changes, and deletes only the entries it logged itself that nobody changed since
 
 ## 0.7.1 — 2026-12-10

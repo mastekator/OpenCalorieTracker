@@ -191,6 +191,16 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     expect(when().value).toBe('2026-11-15T13:24');
   });
 
+  it('a meal the assistant logged says so; others don’t (AC-2.13)', async () => {
+    await setup(saved({ byAssistant: true }));
+    expect(screen.getByText('Logged by assistant')).toBeTruthy();
+  });
+
+  it('a meal logged in the app has no assistant caption', async () => {
+    await setup();
+    expect(screen.queryByText('Logged by assistant')).toBeNull();
+  });
+
   it('«⋯» → «Save as recipe» opens the editor with the dishes on screen (AC-6.2)', async () => {
     const { onRecipe } = await setup();
     fireEvent.change(weight(), { target: { value: '400' } });

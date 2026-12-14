@@ -15,6 +15,7 @@ import { useToday } from '../diary/useToday';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { CommandLine } from '../../ui/CommandLine/CommandLine';
+import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { copyText, CopySheet } from '../../ui/CopySheet/CopySheet';
 import type { IntegrationState } from '../../ui/IntegrationStatus/IntegrationStatus';
 import { List, ListRow } from '../../ui/List/List';
@@ -103,13 +104,19 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
   const online = useOnline();
   const state = useMcpState();
   const settings = useSettings();
+  // Writes need this switch and a write token both (ADR-0062 §4).
+  const write = !!settings?.mcpWrite;
+  const tokenCount = useIntegrations()?.tokens.count ?? 0;
+  const [askWrite, setAskWrite] = useState(false);
   const birthDate = useProfile()?.profile?.birthDate ?? null;
   const modules = mcpModules(settings ?? {}, birthDate, useToday());
   const [client, setClient] = useState<McpClient>('claude');
   // The token lives only here, never in kv or a cache: it is gone once the screen is left.
-  const [token, setToken] = useState<{ name: string; secret: string } | null>(
-    null,
-  );
+  const [token, setToken] = useState<{
+    name: string;
+    secret: string;
+    write: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   // No clipboard (webview, plain http): the full config in a sheet, since the snippet masks the token.
@@ -125,10 +132,10 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
       const name = CLIENTS[client];
       const created = await createToken({
         name,
-        scope: 'read',
+        scope: write ? 'write' : 'read',
         expiresInDays: null,
       });
-      setToken({ name, secret: created.token });
+      setToken({ name, secret: created.token, write });
     } catch (e) {
       toast({ text: t(`errors.${codeOf(e)}`) });
     } finally {
@@ -150,7 +157,11 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
       <List>
         <ListRow
           description={t(
-            state === 'on' ? 'integr.mcp.on' : 'integr.status.off',
+            state !== 'on'
+              ? 'integr.status.off'
+              : write
+                ? 'integr.mcp.on_write'
+                : 'integr.mcp.on',
           )}
           value={
             <Switch
@@ -162,6 +173,24 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
           }
         >
           {t('integr.mcp.switch')}
+        </ListRow>
+        <ListRow
+          description={t('integr.mcp.write_sub')}
+          value={
+            <Switch
+              checked={write}
+              // AC-5.1: turning on asks first, turning off is at once.
+              onChange={(mcpWrite) =>
+                mcpWrite
+                  ? setAskWrite(true)
+                  : void patchSettings(db, { mcpWrite })
+              }
+              label={t('integr.mcp.write')}
+              disabled={state === 'blocked'}
+            />
+          }
+        >
+          {t('integr.mcp.write')}
         </ListRow>
         <ListRow
           description={t('integr.mcp.diet_sub')}
@@ -195,7 +224,11 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
             {token ? (
               <ListRow
                 chevron={false}
-                description={t('integr.mcp.created_sub')}
+                description={t(
+                  token.write
+                    ? 'integr.mcp.created_sub_write'
+                    : 'integr.mcp.created_sub',
+                )}
               >
                 {token.name}
               </ListRow>
@@ -205,7 +238,11 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
                 chevron={false}
                 disabled={!online || busy}
                 description={t(
-                  online ? 'integr.mcp.create_sub' : 'integr.tokens.need_net',
+                  !online
+                    ? 'integr.tokens.need_net'
+                    : write
+                      ? 'integr.mcp.create_sub_write'
+                      : 'integr.mcp.create_sub',
                 )}
                 onClick={() => online && void create()}
               >
@@ -213,6 +250,9 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
               </ListRow>
             )}
           </List>
+          {write && tokenCount > 0 && !token?.write && (
+            <p className="list__footer">{t('integr.mcp.old_token')}</p>
+          )}
           <section className="mcp__group">
             <h2 className="list__title">{t('integr.mcp.setup')}</h2>
             <Segment
@@ -256,7 +296,19 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
           </section>
         </>
       )}
-      <p className="settings__lead">{t('integr.mcp.read')}</p>
+      <ConfirmDialog
+        open={askWrite}
+        title={t('integr.mcp.write_title')}
+        body={t('integr.mcp.write_sub')}
+        confirmLabel={t('integr.mcp.write_ok')}
+        tone="primary"
+        stack
+        onConfirm={() => {
+          setAskWrite(false);
+          void patchSettings(db, { mcpWrite: true });
+        }}
+        onCancel={() => setAskWrite(false)}
+      />
       <CopySheet
         text={sheet}
         title={t('integr.mcp.copy')}

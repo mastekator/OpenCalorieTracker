@@ -181,9 +181,11 @@ curl -X POST https://food.example.com/api/v1/meals \
 
 An AI assistant can read your diary and the other modules through the Model Context Protocol. The server is at `/mcp`
 on your installation (for example `https://food.example.com/mcp`). It reads by default; logging, editing and deleting
-need the **Allow writing** switch and a `write` token (see [Writing](#writing-through-mcp)).
+need the **Allow writes** switch and a `write` token (see [Writing](#writing-through-mcp)).
 
 - Turn it on in **Settings → Integrations → MCP**; it is off by default and answers `403 mcp_disabled` until then.
+- **Allow writes** (off by default) asks before it turns on and turns off at once. Writing needs it and a `write` token
+  both, so a `write` token made earlier for a script gets no new powers by itself.
 - The second switch there, **Food restrictions and active kcal** (off by default), adds `diet` to `get_profile` and `activeKcal` to `get_day`. Without it neither is in any answer.
 - A tool of a module that is turned off is not in `tools/list`, and calling it is an unknown tool. The screen lists what the assistant sees.
 - Sign in with a personal access token, `read` is enough: `Authorization: Bearer oct_…`. The token limits and the administrator's switch apply as above.
@@ -227,7 +229,7 @@ report lists are cut at 100 items with `truncated: true` and a hint to ask more 
 
 ### Writing through MCP
 
-With **Allow writing** on and a `write` token the assistant also sees `log_meal`, `log_drink`, `log_weight`,
+With **Allow writes** on and a `write` token the assistant also sees `log_meal`, `log_drink`, `log_weight`,
 `log_supplement`, `save_recipe`, `update_fridge`, `set_goal` and the edit tools below. Each tool is marked with the
 standard MCP hints, so the client asks the user before anything that changes or deletes data.
 
@@ -248,8 +250,10 @@ standard MCP hints, so the client asks the user before anything that changes or 
   through MCP.
 - A repeat of a `log_*` call with the same `key` after its entry was deleted answers `deleted: true` and logs nothing.
 - Deleting a ready-dish portion puts it back into the leftovers.
+- A meal the assistant logged says «Logged by assistant» when opened in the app.
 
-**Settings → Integrations → MCP** creates a read token and shows the configuration to paste. For an
+**Settings → Integrations → MCP** creates a token, `write` while **Allow writes** is on and `read` otherwise, and
+shows the configuration to paste. A token created before writing was allowed only reads: create a new one. For an
 assistant that speaks HTTP itself, such as Cursor (**Settings → MCP → Add new server**):
 
 ```json

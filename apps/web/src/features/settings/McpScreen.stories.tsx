@@ -90,6 +90,32 @@ export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
 };
 
+/** OCT-1017: writes on — «read and write», the old-token hint and the warning at 320 px. */
+export const WriteOn: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  beforeEach: serve({ settings: { mcpWrite: true } }),
+};
+export const WriteOnDark: Story = {
+  ...WriteOn,
+  globals: { ...WriteOn.globals, theme: 'dark' },
+};
+
+/** AC-5.1: turning writes on asks first. */
+export const WriteConfirm: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, globals, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('switch', {
+        name: tr(globals, 'integr.mcp.write'),
+      }),
+    );
+  },
+};
+export const WriteConfirmDark: Story = {
+  ...WriteConfirm,
+  globals: { ...WriteConfirm.globals, theme: 'dark' },
+};
+
 /** Off: the switch and the warning only. */
 export const Off: Story = { beforeEach: serve({ on: false }) };
 export const OffDark: Story = { ...Off, ...dark };
