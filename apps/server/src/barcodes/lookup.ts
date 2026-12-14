@@ -147,7 +147,6 @@ export function offOff(
   return enabled === 1 ? null : 'disabled';
 }
 
-/** Own product → cache → Open Food Facts (ADR-0034 §3, §4), with the user's prefs on top. */
 /** The user's own product or a cached one, without asking OFF (MCP never goes online, AC-4.5). */
 export function localProduct(
   db: Database,
@@ -164,6 +163,7 @@ export function localProduct(
   return cached ? cachedProduct(cached, user.locale) : null;
 }
 
+/** Own product → cache → Open Food Facts (ADR-0034 §3, §4), with the user's prefs on top. */
 export async function lookupBarcode(
   deps: Parameters<typeof findProduct>[0],
   user: { id: number; locale: Locale },
