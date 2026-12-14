@@ -405,6 +405,21 @@ const ru: DeepPartial<typeof en> = {
       denied_body:
         'Приёмы не записываются: не разрешена запись энергии, белков, жиров и углеводов. Разрешите её в Настройках → Конфиденциальность и безопасность → Здоровье → OpenCalorieTracker. Дневник работает как обычно.',
       open_settings: 'Открыть Настройки',
+      read: 'Читать в профиль',
+      profile: 'Профиль',
+      profile_desc: 'Вес, рост, дата рождения и пол',
+      profile_note:
+        'Если в «Здоровье» другие значения, предложим обновить профиль\u00a0— без подтверждения ничего не меняется.',
+      intro_profile: 'Читать вес, рост, дату рождения и пол',
+      intro_profile_desc:
+        'Предложим обновить профиль\u00a0— без подтверждения ничего не меняется.',
+      intro_system_profile:
+        'Дальше система спросит про каждый тип данных\u00a0— разрешите те, что нужны в профиле.',
+      offer_title: 'В «Здоровье» другие значения',
+      offer_line: '{field}: {health} вместо {app}',
+      offer_line_new: '{field}: {health}',
+      offer_done: 'Профиль обновлён',
+      offer_update: 'Обновить',
     },
     health_android: {
       screen_title: 'Health Connect',
@@ -421,6 +436,14 @@ const ru: DeepPartial<typeof en> = {
       denied_body:
         'Приёмы не записываются: запись питания не разрешена. Разрешите её в Health Connect → Разрешения приложений → OpenCalorieTracker. Дневник работает как обычно.',
       open_settings: 'Открыть Health Connect',
+      read: 'Читать в профиль',
+      profile_desc: 'Вес и рост',
+      profile_note:
+        'Если в Health Connect другие значения, предложим обновить профиль\u00a0— без подтверждения ничего не меняется.',
+      intro_profile: 'Читать вес и рост',
+      intro_system_profile:
+        'Дальше Health Connect спросит разрешения. Включите «Вес» и «Рост».',
+      offer_title: 'В Health Connect другие значения',
     },
     export: {
       title: 'Экспорт данных',

@@ -1,4 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import {
+  birthDateError,
+  HEIGHT_CM,
+  round1,
+  WEIGHT_KG,
+  type Profile,
+} from '@oct/shared';
 import type { HealthPlugin } from '@oct/health';
 import { onChange } from '../data/changes';
 import type { Db } from '../data/db';
@@ -40,16 +47,18 @@ export const healthKey = (
   // install and install_button are Android's own: shown only there.
   (android ? `integr.health_android.${key}` : `integr.health.${key}`) as Key;
 
-// «Write meals» is kept on this phone per user, like «AI on this device»: never sent to the server.
-const key = (userId: number) => `oct.healthMeals.${userId}`;
+// «Write meals» and «Read into profile» are kept on this phone per user, like «AI on this device»:
+// never sent to the server.
+type Flag = 'Meals' | 'Profile';
+const key = (flag: Flag, userId: number) => `oct.health${flag}.${userId}`;
 const listeners = new Set<() => void>();
 
-export const readHealthMeals = (userId?: number) =>
-  userId !== undefined && localStorage.getItem(key(userId)) === '1';
+const readFlag = (flag: Flag, userId?: number) =>
+  userId !== undefined && localStorage.getItem(key(flag, userId)) === '1';
 
-export function setHealthMeals(userId: number, on: boolean) {
-  if (on) localStorage.setItem(key(userId), '1');
-  else localStorage.removeItem(key(userId));
+function setFlag(flag: Flag, userId: number, on: boolean) {
+  if (on) localStorage.setItem(key(flag, userId), '1');
+  else localStorage.removeItem(key(flag, userId));
   listeners.forEach((l) => l());
 }
 
@@ -58,15 +67,70 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-export function useHealthMeals(userId?: number) {
-  const on = useSyncExternalStore(subscribe, () => readHealthMeals(userId));
+function useFlag(flag: Flag, userId?: number) {
+  const on = useSyncExternalStore(subscribe, () => readFlag(flag, userId));
   const set = useCallback(
     (value: boolean) => {
-      if (userId !== undefined) setHealthMeals(userId, value);
+      if (userId !== undefined) setFlag(flag, userId, value);
     },
-    [userId],
+    [flag, userId],
   );
   return [on, set] as const;
+}
+
+export const readHealthMeals = (userId?: number) => readFlag('Meals', userId);
+export const setHealthMeals = (userId: number, on: boolean) =>
+  setFlag('Meals', userId, on);
+export const useHealthMeals = (userId?: number) => useFlag('Meals', userId);
+export const readHealthProfile = (userId?: number) =>
+  readFlag('Profile', userId);
+export const useHealthProfile = (userId?: number) => useFlag('Profile', userId);
+
+export type HealthProfile = Awaited<ReturnType<HealthPlugin['readProfile']>>;
+
+/** The profile in Health; empty outside the app, when not allowed or on any error. */
+export async function healthProfile(): Promise<HealthProfile> {
+  const plugin = (await healthPlugin())?.plugin;
+  return plugin ? plugin.readProfile().catch(() => ({})) : {};
+}
+
+/**
+ * What Health has that the app's profile doesn't (ADR-0048 §6): only values the profile accepts,
+ * weight to 0.1 kg against the app's current weight (the latest weighing), height to 1 cm.
+ */
+export function profileChanges(
+  health: HealthProfile,
+  profile: Pick<Profile, 'weightKg' | 'heightCm' | 'birthDate' | 'sex'>,
+  today: string,
+) {
+  const changes: {
+    [F in 'weightKg' | 'heightCm' | 'birthDate' | 'sex']?: NonNullable<
+      Profile[F]
+    >;
+  } = {};
+  const kg =
+    health.weightKg === undefined ? undefined : round1(health.weightKg);
+  if (
+    kg !== undefined &&
+    kg >= WEIGHT_KG.min &&
+    kg <= WEIGHT_KG.max &&
+    kg !== (profile.weightKg === null ? null : round1(profile.weightKg))
+  )
+    changes.weightKg = kg;
+  const cm =
+    health.heightCm === undefined ? undefined : Math.round(health.heightCm);
+  if (
+    cm !== undefined &&
+    cm >= HEIGHT_CM.min &&
+    cm <= HEIGHT_CM.max &&
+    cm !== (profile.heightCm === null ? null : Math.round(profile.heightCm))
+  )
+    changes.heightCm = cm;
+  const birth = health.birthDate;
+  if (birth && birth !== profile.birthDate && !birthDateError(birth, today))
+    changes.birthDate = birth;
+  if (health.sex && health.sex !== profile.sex) changes.sex = health.sex;
+  return changes;
 }
 
 const dayMs = 86_400_000;

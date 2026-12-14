@@ -399,6 +399,21 @@ export const en = {
       denied_body:
         'Meals aren’t written: writing energy, protein, fat and carbs isn’t allowed. Allow it in Settings → Privacy & Security → Health → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Settings',
+      read: 'Read into profile',
+      profile: 'Profile',
+      profile_desc: 'Weight, height, birth date and sex',
+      profile_note:
+        'We offer to update your profile when Apple Health has other values — nothing changes without your OK.',
+      intro_profile: 'Read weight, height, birth date and sex',
+      intro_profile_desc:
+        'We’ll offer to update your profile — nothing changes without your OK.',
+      intro_system_profile:
+        'Next, the system asks about each data type — allow the ones you want in your profile.',
+      offer_title: 'Apple Health has other values',
+      offer_line: '{field}: {health} instead of {app}',
+      offer_line_new: '{field}: {health}',
+      offer_done: 'Profile updated',
+      offer_update: 'Update',
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
@@ -416,6 +431,14 @@ export const en = {
       denied_body:
         'Meals aren’t written: writing nutrition isn’t allowed. Allow it in Health Connect → App permissions → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Health Connect',
+      read: 'Read into profile',
+      profile_desc: 'Weight and height',
+      profile_note:
+        'We offer to update your profile when Health Connect has other values — nothing changes without your OK.',
+      intro_profile: 'Read weight and height',
+      intro_system_profile:
+        'Next, Health Connect asks for permissions. Turn on Weight and Height.',
+      offer_title: 'Health Connect has other values',
     },
     export: {
       title: 'Export data',
