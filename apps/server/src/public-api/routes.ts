@@ -15,6 +15,7 @@ import {
   sumDay,
   type DishSource,
   type Meal,
+  type MealType,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -172,10 +173,28 @@ const requireWrite = createMiddleware<AuthEnv>(async (c, next) => {
 });
 
 /** Local wall time of `ms` in `timeZone` (undefined = the server's) as minutes east of UTC. */
-const offsetMin = (ms: number, timeZone: string | undefined) => {
+export const offsetMin = (ms: number, timeZone: string | undefined) => {
   const local = new Date(ms).toLocaleString('sv', { timeZone });
   return Math.round((Date.parse(`${local.replace(' ', 'T')}Z`) - ms) / 60_000);
 };
+
+/** When a meal at `ms` happened for a request without a device (API, MCP). */
+export function mealWhen(
+  db: Database,
+  userId: number,
+  ms: number,
+  mealType?: MealType,
+) {
+  // The day and meal type come from the user's zone, as the device would give them.
+  const tzOffsetMin = offsetMin(ms, userTimeZone(db, userId));
+  const localHour = new Date(ms + tzOffsetMin * 60_000).getUTCHours();
+  return {
+    eatenAt: new Date(ms).toISOString(),
+    tzOffsetMin,
+    localDate: entryDay(ms, tzOffsetMin, 'today'),
+    mealType: mealType ?? mealTypeAt(localHour),
+  };
+}
 
 /** The versioned API for tokens (ADR-0027 §2); `tokenAuth` sits on /api/v1/* in app.ts. */
 export function publicApiRoutes(deps: AppDeps) {
@@ -205,16 +224,10 @@ export function publicApiRoutes(deps: AppDeps) {
         const userId = c.var.user.id;
         const body = c.req.valid('json');
         const ms = body.eatenAt ? Date.parse(body.eatenAt) : Date.now();
-        // The day and meal type come from the user's zone, as the device would give them.
-        const tzOffsetMin = offsetMin(ms, userTimeZone(db, userId));
-        const localHour = new Date(ms + tzOffsetMin * 60_000).getUTCHours();
         const { meal, created } = await createMeal(userId, {
           // Without a clientId every request is a new meal: no idempotency asked for.
           clientId: body.clientId ?? randomUUID(),
-          eatenAt: new Date(ms).toISOString(),
-          tzOffsetMin,
-          localDate: entryDay(ms, tzOffsetMin, 'today'),
-          mealType: body.mealType ?? mealTypeAt(localHour),
+          ...mealWhen(db, userId, ms, body.mealType),
           // 'api' is stored (CHECK allows it) but is not a source the app's clients may send.
           items: body.dishes.map((d) =>
             d.source === 'quick' ? d : { ...d, source: 'api' as DishSource },

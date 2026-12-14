@@ -280,6 +280,8 @@ export interface Meal {
   aiSource?: AnsweredSource | null;
   /** When the meal was saved on the device (ISO). Absent on meals cached before v0.5. */
   loggedAt?: string;
+  /** Logged through MCP `log_meal` (ADR-0062 §4); an edit keeps it. Absent on meals cached before v0.8. */
+  byAssistant?: boolean;
 }
 
 /** `POST /api/dishes/previous`: the dishes on the edit screen, to look up in the user's history. */

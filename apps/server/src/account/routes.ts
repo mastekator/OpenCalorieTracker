@@ -20,7 +20,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
       `SELECT locale, theme, units, settings_rev AS settingsRev,
        photo_retention_days AS photoRetentionDays, norm_disclaimer_hidden AS normDisclaimerHidden,
        off_enabled AS offEnabled, off_hint_at AS offHintAt, time_zone AS timeZone,
-       mcp_enabled AS mcpEnabled, mcp_diet AS mcpDiet, water_enabled AS waterEnabled, supplements_enabled AS supplementsEnabled, micros_enabled AS microsEnabled,
+       mcp_enabled AS mcpEnabled, mcp_diet AS mcpDiet, mcp_write AS mcpWrite, water_enabled AS waterEnabled, supplements_enabled AS supplementsEnabled, micros_enabled AS microsEnabled,
        report_weight AS reportWeight, report_profile AS reportProfile, hidden_drinks AS hiddenDrinks,
        favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
@@ -35,6 +35,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'offEnabled'
     | 'mcpEnabled'
     | 'mcpDiet'
+    | 'mcpWrite'
     | 'waterEnabled'
     | 'supplementsEnabled'
     | 'microsEnabled'
@@ -49,6 +50,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     offEnabled: 0 | 1;
     mcpEnabled: 0 | 1;
     mcpDiet: 0 | 1;
+    mcpWrite: 0 | 1;
     waterEnabled: 0 | 1;
     supplementsEnabled: 0 | 1;
     microsEnabled: 0 | 1;
@@ -65,6 +67,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     offEnabled: row.offEnabled === 1,
     mcpEnabled: row.mcpEnabled === 1,
     mcpDiet: row.mcpDiet === 1,
+    mcpWrite: row.mcpWrite === 1,
     waterEnabled: row.waterEnabled === 1,
     supplementsEnabled: row.supplementsEnabled === 1,
     microsEnabled: row.microsEnabled === 1,
@@ -89,6 +92,7 @@ const COLUMNS: Record<string, string> = {
   offHintAt: 'off_hint_at',
   mcpEnabled: 'mcp_enabled',
   mcpDiet: 'mcp_diet',
+  mcpWrite: 'mcp_write',
   waterEnabled: 'water_enabled',
   supplementsEnabled: 'supplements_enabled',
   microsEnabled: 'micros_enabled',

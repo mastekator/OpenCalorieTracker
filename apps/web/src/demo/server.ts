@@ -254,6 +254,7 @@ async function seedAll(db: ServerDb) {
     offHintAt: null,
     mcpEnabled: false,
     mcpDiet: false,
+    mcpWrite: false,
     timeZone: null,
     waterEnabled: false,
     hiddenDrinks: [],

@@ -6,6 +6,7 @@ import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { readTools, toolCtx, visibleTools, type ToolCtx } from './read.js';
 import { appVersion } from '../version.js';
+import { writeTools } from './write.js';
 
 /** Newest first; any other version asked for gets the newest (ADR-0027 §7). */
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26'];
@@ -57,12 +58,12 @@ const sameOrigin = (publicUrl: string | null) =>
   });
 
 /**
- * Read-only MCP over Streamable HTTP without sessions (ADR-0027 §7): JSON-RPC 2.0 in a POST,
+ * MCP over Streamable HTTP without sessions (ADR-0027 §7): JSON-RPC 2.0 in a POST,
  * one message or a batch, answered with application/json. `tokenAuth` sits on /mcp in app.ts.
  */
 export function mcpRoutes(deps: AppDeps) {
   const { db, config } = deps;
-  const all = readTools(deps);
+  const all = { ...readTools(deps), ...writeTools(deps) };
   const listOf = (tools: typeof all) =>
     Object.entries(tools).map(([name, t]) => ({
       name,
@@ -71,7 +72,7 @@ export function mcpRoutes(deps: AppDeps) {
       annotations: t.annotations,
     }));
 
-  const call = (
+  const call = async (
     userId: number,
     ctx: ToolCtx,
     tools: typeof all,
@@ -90,7 +91,7 @@ export function mcpRoutes(deps: AppDeps) {
     const args = tool.args.safeParse(params.arguments ?? {});
     if (!args.success) return fail(z.prettifyError(args.error));
     try {
-      const data = tool.run(userId, args.data as never, ctx);
+      const data = await tool.run(userId, args.data as never, ctx);
       return {
         content: [{ type: 'text', text: JSON.stringify(data) }],
         structuredContent: data,
@@ -104,7 +105,7 @@ export function mcpRoutes(deps: AppDeps) {
   };
 
   /** The answer to one message, or undefined for a notification or a client response. */
-  const handle = (
+  const handle = async (
     userId: number,
     ctx: ToolCtx,
     tools: typeof all,
@@ -132,7 +133,7 @@ export function mcpRoutes(deps: AppDeps) {
       } else if (method === 'ping') result = {};
       else if (method === 'tools/list') result = { tools: listOf(tools) };
       else if (method === 'tools/call')
-        result = call(userId, ctx, tools, params);
+        result = await call(userId, ctx, tools, params);
       else throw new RpcError(METHOD_NOT_FOUND, 'Method not found');
       return { jsonrpc: '2.0' as const, id, result };
     } catch (err) {
@@ -166,10 +167,10 @@ export function mcpRoutes(deps: AppDeps) {
       }
       const userId = c.var.user!.id;
       // Read on every request: a module turned off hides its tools from the next call (E-2).
-      const ctx = toolCtx(db, userId);
+      const ctx = toolCtx(db, userId, c.var.tokenScope);
       const tools = visibleTools(all, ctx);
       if (!Array.isArray(body)) {
-        const res = handle(userId, ctx, tools, body);
+        const res = await handle(userId, ctx, tools, body);
         return res ? c.json(res) : c.body(null, 202);
       }
       if (!body.length)
@@ -179,9 +180,12 @@ export function mcpRoutes(deps: AppDeps) {
           rpcError(null, INVALID_REQUEST, `Batch too large (max ${MAX_BATCH})`),
           400,
         );
-      const res = body
-        .map((m) => handle(userId, ctx, tools, m))
-        .filter((r) => r);
+      // One after another: writes in a batch keep their order.
+      const res = [];
+      for (const m of body) {
+        const r = await handle(userId, ctx, tools, m);
+        if (r) res.push(r);
+      }
       return res.length ? c.json(res) : c.body(null, 202);
     });
 }

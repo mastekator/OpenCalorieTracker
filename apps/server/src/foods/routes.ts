@@ -19,6 +19,9 @@ const MAX_QUERY = 100;
 
 // Built once per process: every createApp in tests shares it.
 let byId: Map<string, Food> | undefined;
+/** A built-in food by its id. */
+export const findFood = (id: string) =>
+  (byId ??= new Map(foodIndex().map(({ food }) => [food.id, food]))).get(id);
 
 export const hitOf = (
   food: Food,
@@ -40,8 +43,6 @@ export const hitOf = (
 /** ADR-0042 §4. `q` stays in the query string only: never logged, never stored. */
 export function foodRoutes({ db, config, fetch }: RouteDeps) {
   const index = foodIndex();
-  byId ??= new Map(index.map(({ food }) => [food.id, food]));
-  const food = byId;
   const lastOf = db.prepare(
     `SELECT code, amount_value FROM product_prefs
      WHERE user_id = ? AND amount_mode = 'weight' AND code IN (SELECT value FROM json_each(?))`,
@@ -96,7 +97,7 @@ export function foodRoutes({ db, config, fetch }: RouteDeps) {
       })
       // One food by its id, e.g. a fridge item's `foodId` for its micronutrients (OCT-890).
       .get('/foods/:id', requireUser, (c) => {
-        const hit = food.get(c.req.param('id'));
+        const hit = findFood(c.req.param('id'));
         if (!hit) throw new ApiError(404, 'not_found');
         return c.json(hitOf(hit, hit.names[c.var.user.locale], null));
       })
