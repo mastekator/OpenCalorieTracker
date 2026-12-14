@@ -416,6 +416,23 @@ export const en = {
       offer_line_new: '{field}: {health}',
       offer_done: 'Profile updated',
       offer_update: 'Update',
+      energy_list: 'Read from Apple Health',
+      energy: 'Burned calories',
+      energy_desc: 'Active energy for each day',
+      energy_note:
+        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+      intro_energy: 'Read burned calories',
+      intro_energy_desc:
+        'Active energy for each day, shown next to what you ate.',
+      intro_system_energy:
+        'Next, the system asks about access — allow Active Energy.',
+      energy_off_title: 'Delete burned calories?',
+      energy_off_body:
+        'Calories already sent stay in your diary unless you delete them. New ones aren’t read either way.',
+      energy_delete: 'Delete',
+      energy_keep: 'Keep',
+      energy_deleted: 'Burned calories deleted',
+      energy_delete_error: 'Couldn’t delete burned calories.',
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
@@ -440,6 +457,11 @@ export const en = {
       intro_profile: 'Read weight and height',
       intro_system_profile:
         'Next, Health Connect asks for permissions. Turn on Weight and Height.',
+      energy_list: 'Read from Health Connect',
+      energy_note:
+        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+      intro_system_energy:
+        'Next, Health Connect asks for permissions. Turn on Active calories burned.',
       offer_title: 'Health Connect has other values',
     },
     export: {

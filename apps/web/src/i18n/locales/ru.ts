@@ -422,6 +422,22 @@ const ru: DeepPartial<typeof en> = {
       offer_line_new: '{field}: {health}',
       offer_done: 'Профиль обновлён',
       offer_update: 'Обновить',
+      energy_list: 'Читать из «Здоровья»',
+      energy: 'Потраченные калории',
+      energy_desc: 'Активная энергия за каждый день',
+      energy_note:
+        'Показываем на «Сегодня» и «Неделе» рядом со съеденным. Сначала за последние 30 дней, потом при каждом открытии приложения.',
+      intro_energy: 'Читать потраченные калории',
+      intro_energy_desc: 'Активная энергия за каждый день, рядом со съеденным.',
+      intro_system_energy:
+        'Дальше система спросит о доступе\u00a0— разрешите «Активная энергия».',
+      energy_off_title: 'Удалить данные о расходе?',
+      energy_off_body:
+        'Уже отправленные калории останутся в дневнике, если их не удалить. Новые не читаются в любом случае.',
+      energy_delete: 'Удалить',
+      energy_keep: 'Оставить',
+      energy_deleted: 'Данные о расходе удалены',
+      energy_delete_error: 'Не получилось удалить данные о расходе.',
     },
     health_android: {
       screen_title: 'Health Connect',
@@ -445,6 +461,11 @@ const ru: DeepPartial<typeof en> = {
       intro_profile: 'Читать вес и рост',
       intro_system_profile:
         'Дальше Health Connect спросит разрешения. Включите «Вес» и «Рост».',
+      energy_list: 'Читать из Health Connect',
+      energy_note:
+        'Показываем на «Сегодня» и «Неделе» рядом со съеденным. Сначала за последние 30 дней, потом при каждом открытии приложения.',
+      intro_system_energy:
+        'Дальше Health Connect спросит разрешения. Включите «Сожжённые активные калории».',
       offer_title: 'В Health Connect другие значения',
     },
     export: {
