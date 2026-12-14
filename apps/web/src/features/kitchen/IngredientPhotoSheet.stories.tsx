@@ -278,6 +278,32 @@ const failed: Story = {
 };
 export const Failed: Story = failed;
 export const FailedDark: Story = { ...failed, globals: dark };
+/** The AI failed with a barcode lookup: «Enter barcode digits» too (OCT-1056). */
+const failedDigits: Story = { ...failed, args: lookup };
+export const FailedDigits: Story = failedDigits;
+export const FailedDigitsDark: Story = { ...failedDigits, globals: dark };
+
+/** The photo wasn't sent: «No connection». */
+const offline: Story = {
+  beforeEach: answer(async () => {
+    throw new TypeError('Failed to fetch');
+  }),
+};
+export const Offline: Story = offline;
+export const OfflineDark: Story = { ...offline, globals: dark };
+
+/** No AI: the barcode was read but isn't in the open database. */
+const missed = (status: 'missing' | 'down'): Story => ({
+  args: { ...lookup, kind: 'barcode' },
+  beforeEach: answer(async () =>
+    Response.json({ items: [], missed: [{ code: '4006381333931', status }] }),
+  ),
+});
+export const NotInBase: Story = missed('missing');
+export const NotInBaseDark: Story = { ...missed('missing'), globals: dark };
+/** No AI: the open database didn't answer; «Try again» repeats only the lookup. */
+export const BaseDown: Story = missed('down');
+export const BaseDownDark: Story = { ...missed('down'), globals: dark };
 
 const never = () => new Promise<Response>(() => {});
 const items = (list: RecognizedIngredient[]) => async () =>

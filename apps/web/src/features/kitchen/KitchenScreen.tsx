@@ -566,6 +566,21 @@ export function KitchenView({
             setPhoto(null);
             setEdit({ draft: fromProduct(p, true) });
           }}
+          // One product: its form with the amount in the field (the package's weight or the AI's estimate).
+          onSingle={(item) => {
+            setPhoto(null);
+            setEdit({
+              draft: item.product
+                ? { ...fromProduct(item.product, true), qty: item.grams }
+                : {
+                    name: item.name,
+                    source: 'ai',
+                    unit: item.unit ?? 'g',
+                    per100: item.per100,
+                    qty: item.grams,
+                  },
+            });
+          }}
           fridge={{
             items: fridge.items ?? [],
             onAdd: (rows) => {
