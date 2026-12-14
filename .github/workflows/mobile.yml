@@ -20,6 +20,8 @@ on:
       - apps/server/src/auth/**
       - packages/shared/src/auth.ts
       - .github/workflows/mobile.yml
+  # A manual run measures how stable the flows are (OCT-1059).
+  workflow_dispatch:
   push:
     branches: [main]
     # A release tag also builds the store binaries, unsigned: the owner signs and uploads them (apps/mobile/README.md).
@@ -37,7 +39,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-${{ github.ref }}
+  # Manual runs never wait for or cancel each other.
+  group: mobile-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
   # On main a started run is not cancelled, so every few merges get a verdict.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -177,7 +180,8 @@ jobs:
     # Not macos-latest: on the virtual GPU of the runner the iOS 26 simulator spins on IOSurface errors until
     # XCTest stops answering. iOS 18 comes with macOS 15 only.
     runs-on: macos-15
-    timeout-minutes: 30
+    # Room for one repeat of the flows.
+    timeout-minutes: 45
     env:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
     steps:
@@ -228,5 +232,11 @@ jobs:
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
       - *server
       - *maestro
-      - run: maestro --device "$UDID" test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e
+      # The runner's simulator sometimes fails outside the flows: the XCUITest driver does not start or
+      # `simctl openurl` times out. One repeat of the whole run, with a warning (ADR-0061, OCT-1059).
+      - run: |
+          run() { maestro --device "$UDID" test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e; }
+          run && exit 0
+          echo "::warning title=Maestro iOS repeated::The iOS flows failed and run once more."
+          run
       - *report

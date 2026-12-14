@@ -1,7 +1,11 @@
 # Opens LINK, from `env`; in iOS the system may ask «Open in “OpenCalorieTracker”?» first.
 appId: io.github.mastekator.opencalorietracker
 ---
-- openLink: ${LINK}
+# `simctl openurl` on a busy runner may time out before the app gets the link (OCT-1059).
+- retry:
+    maxRetries: 1
+    commands:
+      - openLink: ${LINK}
 # On a slow runner the question comes later than `when` waits, and a cold start may spend
 # over a minute just launching the WebKit processes before the page draws anything.
 - runFlow:
