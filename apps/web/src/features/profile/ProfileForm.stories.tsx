@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { within } from 'storybook/test';
-import type { Profile, ProfileRequest } from '@oct/shared';
+import { addDays, type Profile, type ProfileRequest } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { ProfileForm } from './ProfileForm';
 
@@ -161,6 +161,12 @@ export const Minor: Story = { args: withProfile({ birthDate: '2010-05-01' }) };
 export const GoalReached: Story = {
   args: {
     ...withProfile({ weightKg: 74.5 }),
+    // The trend up to yesterday at the same weight (ADR-0057 §5).
+    weighings: Array.from({ length: 10 }, (_, i) => ({
+      date: addDays(today, i - 10),
+      weightKg: 74.5,
+    })),
+    keptGoal: { keptAtKg: null, keep: () => {} },
     expenditure: {
       status: 'ok',
       kcal: 2480,

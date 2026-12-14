@@ -369,7 +369,10 @@ describe('TodayScreen', () => {
       targetWeightKg: 80,
       deadline: null,
     };
-    const weighings = [{ date: today, weightKg: 79.5 }];
+    // The trend up to yesterday at the weight: reached (ADR-0057 §5).
+    const weighings = ['2026-11-11', '2026-11-12', '2026-11-13', today].map(
+      (date) => ({ date, weightKg: 79.5 }),
+    );
     const saved: unknown[] = [];
     vi.stubGlobal(
       'fetch',
@@ -382,6 +385,8 @@ describe('TodayScreen', () => {
             deletedMealClientIds: [],
             weighings: saved.length ? [] : weighings,
             profile: { profile: reached, manual: null, rev: 1 },
+            // «Not now» lives in the synced settings.
+            settings: { units: 'metric', locale: 'en', goalKeptAtKg: null },
           });
         if (path === '/api/profile' && init?.method === 'PUT') {
           const body = JSON.parse(String(init.body)) as ProfileRequest;

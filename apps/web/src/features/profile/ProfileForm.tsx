@@ -13,6 +13,7 @@ import {
   deadlineError,
   effectiveNorm,
   ftInToCm,
+  goalProgress,
   goalSchema,
   manualNormSchema,
   suggestNorm,
@@ -30,6 +31,7 @@ import {
   type ProfileResponse,
   type Sex,
   type Units,
+  type Weighing,
 } from '@oct/shared';
 import type { Diet } from '@oct/shared';
 import { ApiError } from '../../api/client';
@@ -58,12 +60,7 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { MACROS, fillMacros, type Macro, type Pct } from './fillMacros';
-import {
-  adaptiveManual,
-  maintenancePlan,
-  offerMaintain,
-  useReachedLater,
-} from './goalReached';
+import { adaptiveManual, maintenancePlan, type KeptGoal } from './goalReached';
 import { MacroFillDialog } from './MacroFillDialog';
 import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
@@ -147,6 +144,10 @@ type Props = {
   expenditure?: Expenditure;
   /** Photo recognition is on: the diet note mentions the AI provider (OCT-150 P.6). */
   aiEnabled?: boolean;
+  /** The weight diary: «Goal reached» is judged by its trend (ADR-0057 §5). */
+  weighings?: readonly Weighing[];
+  /** «Not now» on «Goal reached»; undefined while settings load (no banner then). */
+  keptGoal?: KeptGoal;
 };
 
 /** Profile screen body (OCT-22 §2, D.1): the form in rows, live norm, Save. */
@@ -167,6 +168,8 @@ export function ProfileForm({
   sections,
   expenditure,
   aiEnabled = false,
+  weighings,
+  keptGoal,
 }: Props) {
   const { t, num, locale } = useT();
   const toast = useToast();
@@ -183,7 +186,6 @@ export function ProfileForm({
   const [failed, setFailed] = useState(false);
   const [started, setStarted] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [laterRev, later] = useReachedLater();
   const [disclaimerClosed, setDisclaimerClosed] = useState(false);
   const [manual, setManual] = useState(() => toDraft(initial.manual));
   const [diet, setDiet] = useState<Diet>(initial.diet ?? NO_DIET);
@@ -506,9 +508,12 @@ export function ProfileForm({
   }
 
   let reached: ReactNode = null;
+  const progress = weighings && goalProgress(profile, weighings, today);
   if (
-    offerMaintain(ok, profile, saved.rev, laterRev) &&
-    profile.targetWeightKg !== null
+    ok &&
+    progress?.reached &&
+    keptGoal &&
+    keptGoal.keptAtKg !== progress.targetKg
   ) {
     // The same plan as «Switch to maintenance» on the weekly check-in (ADR-0057 §5).
     const plan = expenditure && maintenancePlan(profile, expenditure, today);
@@ -517,7 +522,7 @@ export function ProfileForm({
       <Banner
         tone="accent"
         title={t('reached.title', {
-          weight: `${num1.format(weightFromKg(profile.targetWeightKg, units))} ${weightUnit}`,
+          weight: `${num1.format(weightFromKg(progress.targetKg, units))} ${weightUnit}`,
         })}
         icon={<Flag aria-hidden="true" />}
         actions={
@@ -539,7 +544,10 @@ export function ProfileForm({
             >
               {t('reached.go')}
             </button>
-            <button type="button" onClick={() => later(saved.rev)}>
+            <button
+              type="button"
+              onClick={() => keptGoal.keep(progress.targetKg)}
+            >
               {t('reached.later')}
             </button>
           </>

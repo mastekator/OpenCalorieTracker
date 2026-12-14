@@ -750,14 +750,16 @@ test.describe('every screen fits the window', () => {
             }),
           );
         await page.setViewportSize({ width: 320, height: 800 });
-        // Plain, then «Goal reached»: today's weighing below the 70 kg goal.
+        // Plain, then «Goal reached»: the trend up to yesterday below the 70 kg goal (ADR-0057 §5).
         for (const reached of [false, true]) {
           if (reached)
-            await ok(
-              await page.request.put(`/api/weighings/${day(0)}`, {
-                data: { weightKg: 69 },
-              }),
-            );
+            // The setup's weighings of the last days too (80 + ago, restored after).
+            for (const ago of [0, 1, 2, 3, ...weighed])
+              await ok(
+                await page.request.put(`/api/weighings/${day(ago)}`, {
+                  data: { weightKg: 69 },
+                }),
+              );
           for (const path of ['/', '/weight']) {
             const where = `${path}${reached ? ' reached' : ''} at 130 %`;
             await page.goto(path);
@@ -820,9 +822,10 @@ test.describe('every screen fits the window', () => {
           }
         }
       } finally {
-        await page.request.put(`/api/weighings/${day(0)}`, {
-          data: { weightKg: 80 },
-        });
+        for (const ago of [0, 1, 2, 3])
+          await page.request.put(`/api/weighings/${day(ago)}`, {
+            data: { weightKg: 80 + ago },
+          });
         for (const ago of weighed)
           await page.request.delete(`/api/weighings/${day(ago)}`);
         for (const id of meals) await page.request.delete(`/api/meals/${id}`);
