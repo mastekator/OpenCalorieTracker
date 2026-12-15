@@ -1,5 +1,10 @@
-import { useState, type ComponentProps } from 'react';
-import { fn } from 'storybook/test';
+import {
+  useLayoutEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
+import { expect, fn, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   amountGrams,
@@ -173,6 +178,73 @@ export const LongName: Story = {
   },
   globals: { viewport: { value: 'iphoneSE' } },
 };
+
+/** Root font at 150 %, as with large text in the browser; reset on leaving the story. */
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** OCT-1005, OCT-1058: 320 px, 150 % text, 1 234 kcal — the name takes the row, kcal drops under it. */
+const narrow = (
+  name: string,
+  theme: string,
+  illustration?: DishRowDish['illustration'],
+) =>
+  ({
+    args: {
+      dish: {
+        ...rice,
+        name,
+        kcal: 1234,
+        source: 'ai',
+        illustration,
+      },
+    },
+    globals: { viewport: { value: 'phone320' }, theme },
+    decorators: [(S) => <LargeText>{S()}</LargeText>],
+    play: async ({ canvasElement }) => {
+      await waitFor(() => {
+        const head = canvasElement.querySelector('.dish-row__head')!;
+        const nameBox = head
+          .querySelector('.dish-row__name')!
+          .getBoundingClientRect();
+        const kcal = head.querySelector('.dish-row__kcal')!;
+        expect(kcal.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          nameBox.bottom,
+        );
+        expect(nameBox.width).toBe(head.getBoundingClientRect().width);
+        const root = document.documentElement;
+        expect(root.scrollWidth).toBe(root.clientWidth);
+      });
+    },
+  }) satisfies Story;
+
+/** Edge names: 80 characters, and a 40-character word without spaces. */
+const NAME_80 =
+  'Chicken breast fillet baked with herbs, lemon, garlic sauce and roasted potatoes';
+const WORD_40 = 'Fortydaysofbreakfastwithoutasinglemissed';
+export const Narrow320LargeText: Story = narrow(NAME_80, 'light');
+export const Narrow320LargeTextDark: Story = narrow(NAME_80, 'dark');
+export const Narrow320LongWord: Story = narrow(`${WORD_40} soup`, 'light');
+export const Narrow320LongWordDark: Story = narrow(`${WORD_40} soup`, 'dark');
+export const Narrow320Illustration: Story = narrow(
+  NAME_80,
+  'light',
+  'poultry-breast',
+);
+export const Narrow320IllustrationDark: Story = narrow(
+  NAME_80,
+  'dark',
+  'poultry-breast',
+);
+
 /** Just kcal: no weight, no edit, only delete (OCT-644). */
 const dinner = {
   name: 'Cafe dinner',

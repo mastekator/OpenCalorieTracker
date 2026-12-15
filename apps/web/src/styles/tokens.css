@@ -56,6 +56,7 @@
   --photo-preview-height: 280px; /* photo on the recognition screen (OCT-16 §2) */
   --step-mark-size: 24px;       /* status mark of a recognition step (OCT-313 §1) */
   --stepper-value-width: 96px;  /* weight field between − and + on the edit screen (OCT-16 §3) */
+  --row-name-min-width: 10em;  /* a dish name keeps this beside kcal, else kcal wraps under it (OCT-1005) */
   --period-label-width: 144px;  /* desktop week head: pager date, so arrows stay put while paging (OCT-19 D.3) */
   --trail-week-height: 36px;    /* OCT-184: one week pill in the streak trail */
   --streak-day-size: 28px;      /* OCT-184: day circle of this week on the streak card, rule marks */
