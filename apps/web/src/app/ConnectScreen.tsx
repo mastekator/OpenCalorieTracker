@@ -72,7 +72,7 @@ export function ConnectScreen({
       const result = checkServer(res.status === 200 ? body : null);
       if (result.kind !== 'ok')
         return setProblem(result.kind === 'old_server' ? result : result.kind);
-      setServerUrl(url);
+      await setServerUrl(url);
       setServer(result.config);
     } catch {
       setProblem('down');
