@@ -63,9 +63,7 @@ export function putProfile(
   );
   if (errors.length) throw new ApiError(400, 'validation_failed', errors);
 
-  db.transaction(() =>
-    saveProfile(db, userId, p, m, old.weightKg, today, diet),
-  )();
+  db.transaction(() => saveProfile(db, userId, p, m, old, today, diet))();
   return readProfile(db, userId);
 }
 
