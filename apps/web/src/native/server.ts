@@ -4,9 +4,15 @@ let token: string | undefined;
 
 export const serverUrl = () => localStorage.getItem(KEY);
 
-/** One form, no trailing slash, so `serverUrl() + path` is always a valid URL. */
-export function setServerUrl(url: string) {
-  localStorage.setItem(KEY, url.trim().replace(/\/+$/, ''));
+/**
+ * One form, no trailing slash, so `serverUrl() + path` is always a valid URL. A different server drops
+ * the session: a token left by an offline sign-out must never reach another host.
+ */
+export async function setServerUrl(url: string) {
+  const next = url.trim().replace(/\/+$/, '');
+  const prev = serverUrl();
+  localStorage.setItem(KEY, next);
+  if (prev !== null && prev !== next) await forgetToken();
 }
 
 export const sessionToken = () => token;
@@ -43,7 +49,8 @@ export async function nativeFetch(path: string, init: RequestInit = {}) {
   const base = serverUrl();
   // No address yet: a network failure, never a request to the app's own origin.
   if (!base) throw new TypeError('no server address');
-  const sent = token;
+  // The code exchange is a sign-in: an old session has no business there.
+  const sent = path === '/api/auth/native/token' ? undefined : token;
   const headers = new Headers(init.headers);
   if (sent) headers.set('Authorization', `Bearer ${sent}`);
   const res = await fetch(base + path, {
