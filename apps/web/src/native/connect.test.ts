@@ -97,6 +97,15 @@ describe('normalizeAddress', () => {
       'http://[fd00::1]:3000',
     );
   });
+
+  it.each([
+    ['https://http://host:9', 'http://host:9'],
+    ['https://https://host', 'https://host'],
+    ['HTTPS://Http://host', 'Http://host'],
+    ['https://https://http://h', 'http://h'],
+    ['host', 'https://host'],
+    ['https://host/', 'https://host'],
+  ])('%s → %s', (input, url) => expect(normalizeAddress(input)).toBe(url));
 });
 
 describe('PKCE', () => {
