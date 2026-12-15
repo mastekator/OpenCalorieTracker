@@ -242,6 +242,16 @@ describe('KcalChart', () => {
       expect(document.querySelectorAll('.kchart__burned-over')).toHaveLength(1);
     });
 
+    it.each([
+      ['lines', false],
+      ['mirror', true],
+      ['bands', true],
+    ] as const)('%s: over-goal key only with hatching', async (style, over) => {
+      await show({ burned: BURNED, style });
+      expect(!!screen.queryByText('over goal')).toBe(over);
+      expect(screen.getByText('goal 2,100 per day')).toBeTruthy();
+    });
+
     it('mirror: burned hangs below on its own scale, the bar stays whole', async () => {
       await show({ burned: BURNED, style: 'mirror' });
       expect(document.querySelectorAll('.kchart__burned')).toHaveLength(0);
