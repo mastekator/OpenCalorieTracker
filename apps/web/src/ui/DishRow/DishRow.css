@@ -1,5 +1,6 @@
 .dish-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
@@ -61,6 +62,7 @@
 
 .dish-row__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-3);
   font-size: var(--text-headline-size);
@@ -68,21 +70,24 @@
   font-weight: var(--text-headline-weight);
 }
 
-/* Tapping the name opens the «Dish» sheet, like the pencil. */
+/* Tapping the name opens the «Dish» sheet, like the pencil.
+   Kcal wraps under the name once the name would get less than its minimum width;
+   max-width caps the longest-word minimum at the row, so a wider word still breaks. */
 .dish-row__name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 var(--row-name-min-width);
+  max-width: 100%;
   padding: 0;
   border: none;
   background: none;
   font-weight: inherit;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
 .dish-row__kcal {
   flex: none;
+  white-space: nowrap;
 }
 
 .dish-row__meta {
