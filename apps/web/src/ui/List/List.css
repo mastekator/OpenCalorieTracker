@@ -232,6 +232,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Controls (a switch, a time field) cannot wrap: there the label gives way, or the row spills past a narrow sheet. */
+.list-row__label:has(+ .list-row__value :is(button, input, select)) {
+  min-width: 0;
+}
+
 .list-row__description {
   display: block;
   margin-block-start: 2px;
