@@ -224,7 +224,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
       // One transaction: the profile with its diet, the cleared manual norm and the closed dialog (AC-5.12, E-3.1).
       // A draft without a diet keeps the saved one: restrictions were not changed in the chat.
       db.transaction(() => {
-        saveProfile(db, userId, p, null, old.weightKg, today, draft.diet);
+        saveProfile(db, userId, p, null, old, today, draft.diet);
         clear(userId);
       })();
       return c.json(readProfile(db, userId));
