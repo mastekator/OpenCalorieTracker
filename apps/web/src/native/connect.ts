@@ -40,7 +40,11 @@ export function checkServer(body: unknown, app = __APP_VERSION__): ServerCheck {
 
 /** Typed address → one form: a scheme (https by default), no spaces or trailing `/`. */
 export function normalizeAddress(input: string) {
-  const s = input.trim().replace(/\/+$/, '');
+  // A scheme pasted after the prefilled `https://` wins over it.
+  const s = input
+    .trim()
+    .replace(/^(?:https?:\/\/)+(?=https?:\/\/)/i, '')
+    .replace(/\/+$/, '');
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 }
 

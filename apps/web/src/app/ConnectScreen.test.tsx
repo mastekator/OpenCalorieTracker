@@ -108,6 +108,19 @@ describe('ConnectScreen', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
+  it('keeps a full address pasted after the https:// prefix', async () => {
+    const { plugin } = setup();
+    await connect('https://http://localhost:9');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect anyway' }),
+    );
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(plugin.probe).toHaveBeenCalledWith({
+      url: 'http://localhost:9/api/config',
+    });
+    expect(serverUrl()).toBe('http://localhost:9');
+  });
+
   it('warns about http on the home network and connects on request', async () => {
     const { plugin } = setup();
     await connect('http://[fd00::1]:3000/');
