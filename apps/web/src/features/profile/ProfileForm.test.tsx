@@ -23,7 +23,7 @@ import {
 import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { maintenancePlan } from './goalReached';
+import { maintenancePlan, type MaintenancePlan } from './goalReached';
 import { ProfileForm } from './ProfileForm';
 
 const today = '2026-01-01';
@@ -521,7 +521,9 @@ describe('ProfileForm', () => {
       date: addDays(today, i - 10),
       weightKg: kg,
     }));
-  const onMaintain = vi.fn(async () => {});
+  const onMaintain = vi.fn<(plan: MaintenancePlan) => Promise<void>>(
+    async () => {},
+  );
   const goalOn = (keptAtKg: number | null = null) => ({
     weighings: trendAt(79.5),
     keptGoal: { keptAtKg, keep: vi.fn() },
