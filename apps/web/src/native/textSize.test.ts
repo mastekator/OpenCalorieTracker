@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { followTextSize, rootSize } from './textSize';
 
 const bodySize = (px: string) =>
-  vi.spyOn(window, 'getComputedStyle').mockReturnValue({ fontSize: px } as CSSStyleDeclaration);
-const ua = (value: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(value);
+  vi
+    .spyOn(window, 'getComputedStyle')
+    .mockReturnValue({ fontSize: px } as CSSStyleDeclaration);
+const ua = (value: string) =>
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(value);
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -5,7 +5,8 @@ import { healthAndroid } from './health';
  * `-apple-system-body` is 17 px at the default size, the app's root is 16 px, hence 16/17.
  */
 // Bounds: up to 1.5× (24 px), past it the layouts are not ready; smaller system sizes keep 16 px.
-export const rootSize = (bodyPx: number) => Math.min(24, Math.max(16, (bodyPx * 16) / 17));
+export const rootSize = (bodyPx: number) =>
+  Math.min(24, Math.max(16, (bodyPx * 16) / 17));
 
 export function applyTextSize() {
   const probe = document.createElement('span');
