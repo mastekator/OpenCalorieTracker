@@ -57,19 +57,31 @@ export function syncProfileWeight(db: Database, userId: number) {
 /**
  * Saves the profile; a new weight first becomes today's weighing (AC-9.10), so in the usual case
  * the profile's rev is the last one. The profile weight then follows the latest weighing either
- * way, so a full-replace PUT cannot drift from the diary. Inside a transaction.
+ * way, so a full-replace PUT cannot drift from the diary. A new goal or target weight drops the
+ * check-in's "keep going" mark, so reaching the goal again is reported again. Inside a transaction.
  */
 export function saveProfile(
   db: Database,
   userId: number,
   p: Profile,
   m: ManualNorm | null,
-  oldWeightKg: number | null,
+  old: Profile,
   today: string,
   diet?: Diet,
 ) {
-  if (p.weightKg !== null && p.weightKg !== oldWeightKg)
+  if (p.weightKg !== null && p.weightKg !== old.weightKg)
     putWeighing(db, userId, today, p.weightKg);
+  if (
+    (p.goal !== old.goal || p.targetWeightKg !== old.targetWeightKg) &&
+    db
+      .prepare('SELECT goal_kept_at_kg FROM users WHERE id = ?')
+      .pluck()
+      .get(userId) !== null
+  )
+    // settings_rev moves so other devices drop the mark on sync (ADR-0011 §3).
+    db.prepare(
+      'UPDATE users SET goal_kept_at_kg = NULL, settings_rev = ? WHERE id = ?',
+    ).run(bumpRev(db, userId), userId);
   writeProfile(db, userId, p, m, diet);
   syncProfileWeight(db, userId);
 }

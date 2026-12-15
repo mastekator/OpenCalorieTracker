@@ -161,6 +161,31 @@ describe('GET/PUT /api/profile', () => {
     expect(syncRev()).toBe(second);
   });
 
+  it('drops the check-in goal mark on a new goal or target, keeps it otherwise (OCT-1043)', async () => {
+    const { put, db } = await setup();
+    const user = () =>
+      db
+        .prepare(
+          "SELECT goal_kept_at_kg AS kept, settings_rev AS rev FROM users WHERE email = 'admin@example.com'",
+        )
+        .get() as { kept: number | null; rev: number };
+    expect((await put(FULL)).status).toBe(200);
+    // «Keep going» at the 60 kg target.
+    db.prepare(
+      "UPDATE users SET goal_kept_at_kg = 60 WHERE email = 'admin@example.com'",
+    ).run();
+    const { rev } = user();
+    expect((await put({ ...FULL, weightKg: 69 })).status).toBe(200);
+    expect(user()).toEqual({ kept: 60, rev });
+    expect(
+      (await put({ ...FULL, goal: 'maintain', targetWeightKg: null })).status,
+    ).toBe(200);
+    expect(user().kept).toBeNull();
+    expect(user().rev).toBeGreaterThan(rev);
+    expect((await put(FULL)).status).toBe(200);
+    expect(user().kept).toBeNull();
+  });
+
   it('rejects an out-of-range field with its path (AC-1.4)', async () => {
     const { put } = await setup();
     const res = await put({ heightCm: 300 });
