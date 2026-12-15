@@ -113,3 +113,28 @@ for (const story of stories) {
     });
   });
 }
+
+// The address and sign-in screens also with large text in both languages: their longest words.
+for (const locale of ['en', 'ru'])
+  for (const story of stories.filter((e) =>
+    /^app-(connectscreen|loginscreen)--/.test(e.id),
+  ))
+    test(`${story.title} / ${story.name} ${locale} large text (${story.id})`, async ({
+      page,
+    }) => {
+      await page.addInitScript(listen);
+      await page.goto(
+        `iframe.html?id=${story.id}&viewMode=story&globals=locale:${locale}`,
+      );
+      await page.waitForFunction(
+        () =>
+          (window as unknown as { __octStory: { finished: boolean } })
+            .__octStory.finished,
+        undefined,
+        { timeout: 20_000 },
+      );
+      await page.addStyleTag({ content: 'html { font-size: 150% }' });
+      await expectFitsWidth(page, {
+        screen: `story ${story.id} ${locale} large`,
+      });
+    });
