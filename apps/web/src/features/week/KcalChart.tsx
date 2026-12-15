@@ -417,10 +417,13 @@ export function KcalChart({
               <i className="kchart__key kchart__key--norm" />
               {t('chart.legend.norm', n)}
             </span>
-            <span>
-              <i className="kchart__key kchart__key--over" />
-              {t('chart.legend.over')}
-            </span>
+            {/* Lines draw no overrun hatching, so no key for it. */}
+            {!lines && (
+              <span>
+                <i className="kchart__key kchart__key--over" />
+                {t('chart.legend.over')}
+              </span>
+            )}
           </>
         )}
       </div>
