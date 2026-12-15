@@ -167,6 +167,7 @@ export const GoalReached: Story = {
       weightKg: 74.5,
     })),
     keptGoal: { keptAtKg: null, keep: () => {} },
+    onMaintain: async () => {},
     expenditure: {
       status: 'ok',
       kcal: 2480,
