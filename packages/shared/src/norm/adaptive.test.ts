@@ -6,6 +6,7 @@ import {
   actualExpenditure,
   offerVisible,
   suggestNorm,
+  weightWindow,
   type Expenditure,
 } from './adaptive.js';
 import { calculateNorm, macrosFor } from './calculate.js';
@@ -174,6 +175,32 @@ const exp = (kcal: number): Expenditure => ({
   trendKg: 80,
   from: addDays(today, -21),
   to: addDays(today, -1),
+});
+
+describe('weightWindow', () => {
+  const at = (...back: number[]): Weighing[] =>
+    back.map((n) => ({ date: addDays(today, -n), weightKg: 80 }));
+
+  it('a weighing on the first day of the window counts; the day before does not', () => {
+    expect(weightWindow(at(21, 15, 8, 1), today).status).toBe('ok');
+    expect(weightWindow(at(22, 15, 8, 1), today)).toMatchObject({
+      status: 'insufficient',
+      weighings: 3,
+      weighingsNeeded: 1,
+      tooClose: false,
+    });
+  });
+
+  it('weighings too close: readyOn once daily weighings spread them 10 days', () => {
+    // From today − 3, daily weighings span 10 days by today + 7, counted the day after.
+    expect(weightWindow(at(3, 2, 1), today)).toEqual({
+      status: 'insufficient',
+      weighings: 3,
+      weighingsNeeded: 1,
+      tooClose: true,
+      readyOn: addDays(today, 8),
+    });
+  });
 });
 
 describe('suggestNorm', () => {

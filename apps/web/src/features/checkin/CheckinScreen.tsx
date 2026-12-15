@@ -673,7 +673,7 @@ export function CheckinScreen() {
         maintained={maintained}
         onMaintain={() => {
           setSwitched(true);
-          maintain(c.expenditure);
+          if (plan) void maintain(plan);
         }}
         onContinue={keepGoal}
         onLogWeight={() => setLogging(true)}

@@ -60,7 +60,11 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { MACROS, fillMacros, type Macro, type Pct } from './fillMacros';
-import { adaptiveManual, maintenancePlan, type KeptGoal } from './goalReached';
+import {
+  maintenancePlan,
+  type KeptGoal,
+  type MaintenancePlan,
+} from './goalReached';
 import { MacroFillDialog } from './MacroFillDialog';
 import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
@@ -148,6 +152,8 @@ type Props = {
   weighings?: readonly Weighing[];
   /** «Not now» on «Goal reached»; undefined while settings load (no banner then). */
   keptGoal?: KeptGoal;
+  /** «Switch to maintenance» on «Goal reached»: the same save and toast as the weekly check-in. */
+  onMaintain?: (plan: MaintenancePlan) => Promise<void>;
 };
 
 /** Profile screen body (OCT-22 §2, D.1): the form in rows, live norm, Save. */
@@ -170,6 +176,7 @@ export function ProfileForm({
   aiEnabled = false,
   weighings,
   keptGoal,
+  onMaintain,
 }: Props) {
   const { t, num, locale } = useT();
   const toast = useToast();
@@ -517,7 +524,6 @@ export function ProfileForm({
   ) {
     // The same plan as «Switch to maintenance» on the weekly check-in (ADR-0057 §5).
     const plan = expenditure && maintenancePlan(profile, expenditure, today);
-    const before = saved;
     reached = (
       <Banner
         tone="accent"
@@ -530,17 +536,12 @@ export function ProfileForm({
             <button
               type="button"
               // Without the expenditure yet the manual target would be dropped by mistake.
-              disabled={saving || !plan}
-              onClick={() =>
-                save(
-                  {
-                    profile: plan!.profile,
-                    manual: adaptiveManual(plan!.suggestion, today),
-                  },
-                  () =>
-                    save({ profile: before.profile, manual: before.manual }),
-                )
-              }
+              disabled={saving || !plan || !onMaintain}
+              onClick={() => {
+                // A saved profile remounts the form (a new rev), so no state to refresh here.
+                setSaving(true);
+                void onMaintain!(plan!).finally(() => setSaving(false));
+              }}
             >
               {t('reached.go')}
             </button>

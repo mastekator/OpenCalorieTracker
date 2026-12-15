@@ -7,7 +7,6 @@ import {
   offerVisible,
   suggestNorm,
   type DayTotals,
-  type Expenditure,
   type NormSuggestion,
   type Profile,
   type ProfileResponse,
@@ -30,6 +29,7 @@ import {
   adaptiveManual,
   maintenancePlan,
   type KeptGoal,
+  type MaintenancePlan,
 } from '../profile/goalReached';
 import { saveProfile } from '../profile/ProfileScreen';
 import { periodDays } from '../week/period';
@@ -93,10 +93,9 @@ export function useNormActions(today: string) {
         t('adaptive.applied', { n: num(s.kcal) }),
       );
   };
-  const maintain = async (e: Expenditure) => {
-    if (!profile) return;
-    const plan = maintenancePlan(profile.profile, e, today);
-    if (plan)
+  // The plan comes from the caller, counted once (ADR-0057 §5).
+  const maintain = async (plan: MaintenancePlan) => {
+    if (profile)
       await save(
         profile,
         plan.profile,
@@ -143,7 +142,7 @@ export function useMaintenance(today: string) {
   const { maintain } = useNormActions(today);
   if (!e || !profile) return undefined;
   const plan = maintenancePlan(profile.profile, e, today);
-  return plan && { kcal: plan.kcal, maintain: () => maintain(e) };
+  return plan && { kcal: plan.kcal, maintain: () => maintain(plan) };
 }
 
 /** The norm offer inside BurnCard with its actions (ADR-0045 §3), or nothing to show. */

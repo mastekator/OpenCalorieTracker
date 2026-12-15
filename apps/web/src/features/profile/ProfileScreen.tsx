@@ -28,7 +28,7 @@ import { deleteWeighing, patchSettings, putWeighing } from '../../data/outbox';
 import type { Db } from '../../data/db';
 import { storeProfile } from '../../data/sync';
 import { localToday } from '../diary/day';
-import { useBurnDays, useKeptGoal } from '../weight/NormOffer';
+import { useBurnDays, useKeptGoal, useNormActions } from '../weight/NormOffer';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { REPORTS_PATH } from '../report/ReportScreen';
 import { useT } from '../../i18n';
@@ -100,6 +100,7 @@ export function ProfileScreen() {
   const manualGoal = goalRow?.goalMl != null;
   const burnDays = useBurnDays(today);
   const keptGoal = useKeptGoal();
+  const { maintain } = useNormActions(today);
   const expenditure = useMemo(
     () =>
       burnDays && weighings
@@ -147,6 +148,7 @@ export function ProfileScreen() {
         expenditure={expenditure}
         weighings={weighings}
         keptGoal={keptGoal}
+        onMaintain={maintain}
         agentDraft={agentDraft}
         weighedOn={weighings?.at(-1)?.date}
         onWeighIn={() => setWeighIn(true)}
