@@ -483,7 +483,7 @@ function SetupHelp({ error }: { error: SetupError }) {
       <p>
         {t('setup.not_configured.recreate')}
         <br />
-        <code className="nowrap">docker compose up -d</code>
+        <code>docker compose up -d</code>
       </p>
       <a href={README_URL} target="_blank" rel="noreferrer">
         {t('setup.not_configured.guide')}
