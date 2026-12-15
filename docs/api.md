@@ -227,6 +227,25 @@ best). With **Food restrictions and active kcal** on it also has `activeKcal`, t
 (`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly.
 
+### Connecting Claude on the web and on a phone
+
+Claude connects by OAuth, with no token to copy. It needs `PUBLIC_URL` on `https:`; without it the MCP screen says so
+and only token setups work.
+
+1. Turn on MCP in **Settings → Integrations → MCP** and copy the address there (`https://<your server>/mcp`).
+2. On claude.ai open **Settings → Connectors → Add custom connector** and paste the address.
+3. Press **Connect**. A page of your server opens: sign in if asked, check what the app gets and where the answer goes,
+   and press **Allow**. If MCP is off, the button **Turn on MCP and allow** turns it on first.
+
+The connector then shows up in the Claude phone app by itself. The app gets read, or read and write if **Allow writes**
+was on when you allowed it; to give it writing later, connect it again. **Connected apps** on the MCP screen lists
+every connected app with its rights and last use; **Disconnect** ends its access at once. The name on the consent page
+is the one the app gave itself and is not verified: check the address the answer goes to.
+
+The consent page asks `GET /api/oauth/client` (session) with the `/oauth/authorize` query for the app's name and
+answers with `POST /api/oauth/consent`; the list is `GET /api/oauth/grants`, and `DELETE /api/oauth/grants/:id`
+disconnects.
+
 ### Writing through MCP
 
 With **Allow writes** on and a `write` token the assistant also sees `log_meal`, `log_drink`, `log_weight`,

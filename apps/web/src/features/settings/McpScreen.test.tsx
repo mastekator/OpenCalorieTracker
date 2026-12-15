@@ -12,6 +12,7 @@ import {
   API_VERSION,
   type AccountSettings,
   type MeResponse,
+  type OauthGrant,
 } from '@oct/shared';
 import { AppScreens } from '../../app/routes';
 import { SessionContext } from '../../app/SessionContext';
@@ -34,6 +35,10 @@ const SECRET = 'oct_mcp-secret-shown-once';
 
 type Call = { url: string; method: string; body?: unknown };
 
+/** What /api/integrations and /api/oauth/grants answer; reset before each test. */
+let oauth: 'enabled' | 'needs_https' = 'enabled';
+let grants: OauthGrant[] = [];
+
 /** /api/tokens and /api/integrations answer; anything else (sync) never settles. */
 function serve(blocked = false, configDown = false, tokens = 0) {
   const calls: Call[] = [];
@@ -54,8 +59,11 @@ function serve(blocked = false, configDown = false, tokens = 0) {
           tokens: { count: tokens, blocked },
           webhooks: { count: 0, enabled: 0, failing: null, blocked },
           mcp: { enabled: true, blocked },
-          mcpOauth: 'enabled',
+          mcpOauth: oauth,
         });
+      if (url === '/api/oauth/grants') return Response.json(grants);
+      if (url.startsWith('/api/oauth/grants/') && method === 'DELETE')
+        return new Response(null, { status: 204 });
       if (url.endsWith('/api/config') && configDown)
         throw new TypeError('Failed to fetch');
       if (url.endsWith('/api/config'))
@@ -128,6 +136,8 @@ const switchOf = () =>
 const snippet = () => screen.getByLabelText('Config snippet').textContent;
 
 beforeEach(async () => {
+  oauth = 'enabled';
+  grants = [];
   localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
   const db = await openUserDb(user.id);
   await db.put('kv', 1, 'rev');
@@ -335,6 +345,9 @@ describe('McpScreen (OCT-187 §6)', () => {
     const view = await wrap();
     await screen.findByText('Address');
     expect(screen.getByText(`${PUBLIC_URL}/mcp`)).toBeTruthy();
+    // Claude.ai is the first tab while OAuth works: steps, no config.
+    await screen.findByText('Copy the address above.');
+    fireEvent.click(screen.getByRole('radio', { name: 'Claude Desktop' }));
     expect(snippet()).toContain(`"${PUBLIC_URL}/mcp"`);
     expect(snippet()).toContain('YOUR_TOKEN');
 
@@ -375,7 +388,74 @@ describe('McpScreen (OCT-187 §6)', () => {
     await wrap();
     await screen.findByText('Address');
     expect(screen.getByText('Create a token for MCP')).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('radio', { name: 'Claude Desktop' }),
+    );
     expect(snippet()).toContain('YOUR_TOKEN');
+  });
+});
+
+describe('Connected apps (OCT-1019 §3)', () => {
+  const grant = (id: number, clientName: string, scope: 'read' | 'write') => ({
+    id,
+    clientName,
+    scope,
+    createdAt: '2026-12-12T08:00:00.000Z',
+    lastUsedAt: id === 1 ? '2026-12-13T08:00:00.000Z' : null,
+  });
+
+  it('lists apps with their effective rights and disconnects one', async () => {
+    grants = [grant(1, 'Claude', 'write'), grant(2, 'Old app', 'read')];
+    const calls = serve();
+    await seed(true, { mcpWrite: true });
+    await wrap();
+    await screen.findByText('Claude');
+    expect(
+      screen.getByText(/Connected before writing was on/).closest('li')
+        ?.textContent,
+    ).toContain('Old app');
+    expect(screen.getByText('· not used yet')).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Disconnect “Claude”' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await screen.findByText('Disconnected');
+    expect(screen.queryByText('Claude')).toBeNull();
+    expect(
+      calls.some(
+        (c) => c.method === 'DELETE' && c.url === '/api/oauth/grants/1',
+      ),
+    ).toBe(true);
+  });
+
+  it('with writes off every app reads only', async () => {
+    grants = [grant(1, 'Claude', 'write')];
+    serve();
+    await seed(true);
+    await wrap();
+    const row = (await screen.findByText('Claude')).closest('li')!;
+    expect(row.textContent).toContain('Read only');
+    expect(row.textContent).not.toContain('Connected before');
+  });
+
+  it('shows the empty state', async () => {
+    serve();
+    await seed(true);
+    await wrap();
+    expect(await screen.findByText('Nobody yet')).toBeTruthy();
+  });
+
+  it('explains https instead of the list and keeps Claude Desktop first', async () => {
+    oauth = 'needs_https';
+    const calls = serve();
+    await seed(true);
+    await wrap();
+    await screen.findByText(/connects over HTTPS only/);
+    expect(calls.some((c) => c.url === '/api/oauth/grants')).toBe(false);
+    expect(snippet()).toContain('mcp-remote');
+    fireEvent.click(screen.getByRole('radio', { name: 'Claude.ai & phone' }));
+    expect(screen.getByText(/Needs an https:\/\/ address/)).toBeTruthy();
   });
 });
 
@@ -437,6 +517,9 @@ describe('MCP route', () => {
     await seed(true);
     await renderAt('/settings/integrations/mcp');
     await screen.findByText('Address');
+    fireEvent.click(
+      await screen.findByRole('radio', { name: 'Claude Desktop' }),
+    );
     expect(snippet()).toContain(`${PUBLIC_URL}/mcp`);
   });
 });

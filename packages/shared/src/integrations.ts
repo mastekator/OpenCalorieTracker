@@ -176,8 +176,8 @@ export const oauthGrantSchema = z.object({
 });
 export type OauthGrant = z.infer<typeof oauthGrantSchema>;
 
-/** POST /api/oauth/consent: the /oauth/authorize query as the consent page got it, plus the answer. */
-export const oauthConsentRequestSchema = z.object({
+/** The /oauth/authorize query as the consent page got it: GET /api/oauth/client. */
+export const oauthAuthorizeQuerySchema = z.object({
   client_id: z.string().max(100),
   redirect_uri: z.string().max(2000),
   response_type: z.string().max(20),
@@ -185,6 +185,14 @@ export const oauthConsentRequestSchema = z.object({
   code_challenge_method: z.string().max(20),
   state: z.string().max(2000).optional(),
   resource: z.string().max(2000).optional(),
+});
+export type OauthAuthorizeQuery = z.infer<typeof oauthAuthorizeQuerySchema>;
+/** GET /api/oauth/client: the name the client gave itself, for the consent page. */
+export const oauthClientInfoSchema = z.object({ clientName: z.string() });
+export type OauthClientInfo = z.infer<typeof oauthClientInfoSchema>;
+
+/** POST /api/oauth/consent: the authorize query plus the answer. */
+export const oauthConsentRequestSchema = oauthAuthorizeQuerySchema.extend({
   approve: z.boolean(),
 });
 export type OauthConsentRequest = z.infer<typeof oauthConsentRequestSchema>;

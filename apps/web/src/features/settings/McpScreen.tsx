@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { Check, Copy, Lock, Plus } from 'lucide-react';
-import { streaksOn, type AccountSettings } from '@oct/shared';
+import { Fragment, useEffect, useState } from 'react';
+import { Check, Copy, Globe, Lock, Plus } from 'lucide-react';
+import { streaksOn, type AccountSettings, type OauthGrant } from '@oct/shared';
 import {
   useDb,
   useIntegrations,
   useProfile,
   useSettings,
 } from '../../data/DataContext';
+import type { ClientErrorCode } from '../../api/client';
+import { deleteGrant, listGrants } from '../../api/oauth';
 import { createToken } from '../../api/tokens';
 import { patchSettings } from '../../data/outbox';
 import { useT } from '../../i18n';
@@ -23,6 +25,7 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
+import { shortDate } from './ExportScreen';
 import './settings.css';
 
 export type McpClient = 'claude' | 'cursor';
@@ -106,11 +109,16 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
   const settings = useSettings();
   // Writes need this switch and a write token both (ADR-0062 §4).
   const write = !!settings?.mcpWrite;
-  const tokenCount = useIntegrations()?.tokens.count ?? 0;
+  const integrations = useIntegrations();
+  const tokenCount = integrations?.tokens.count ?? 0;
+  // A summary cached before OAuth has no mcpOauth: the token tabs stay first then.
+  const oauth = integrations?.mcpOauth;
   const [askWrite, setAskWrite] = useState(false);
   const birthDate = useProfile()?.profile?.birthDate ?? null;
   const modules = mcpModules(settings ?? {}, birthDate, useToday());
-  const [client, setClient] = useState<McpClient>('claude');
+  const [chosen, setClient] = useState<McpClient | 'web' | null>(null);
+  // Claude.ai first while OAuth works; with needs_https Claude Desktop stays the default (OCT-1019 §3).
+  const client = chosen ?? (oauth === 'enabled' ? 'web' : 'claude');
   // The token lives only here, never in kv or a cache: it is gone once the screen is left.
   const [token, setToken] = useState<{
     name: string;
@@ -129,7 +137,7 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
     if (busy) return;
     setBusy(true);
     try {
-      const name = CLIENTS[client];
+      const name = CLIENTS[client === 'web' ? 'claude' : client];
       const created = await createToken({
         name,
         scope: write ? 'write' : 'read',
@@ -220,6 +228,7 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
             <h2 className="list__title">{t('integr.mcp.address')}</h2>
             <CommandLine command={url} />
           </section>
+          {oauth && <ConnectedApps https={oauth === 'enabled'} write={write} />}
           <List title={t('integr.mcp.token')}>
             {token ? (
               <ListRow
@@ -257,42 +266,69 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
             <h2 className="list__title">{t('integr.mcp.setup')}</h2>
             <Segment
               label={t('integr.mcp.setup')}
-              options={(['claude', 'cursor'] as const).map((value) => ({
-                value,
-                label: CLIENTS[value],
-              }))}
+              options={[
+                ...(oauth
+                  ? [{ value: 'web' as const, label: t('integr.mcp.tab_web') }]
+                  : []),
+                ...(['claude', 'cursor'] as const).map((value) => ({
+                  value,
+                  label: CLIENTS[value],
+                })),
+              ]}
               value={client}
               onChange={(value) => {
                 setClient(value);
                 setCopied(false);
               }}
             />
-            <pre className="mcp__code" aria-label={t('integr.mcp.snippet')}>
-              <code>
-                <Snippet
-                  text={mcpConfig(client, url, shown)}
-                  mark={secret ? undefined : placeholder}
-                />
-              </code>
-            </pre>
-            <div>
-              <Button
-                variant="tonal"
-                onClick={async () => {
-                  const text = mcpConfig(client, url, secret ?? placeholder);
-                  if (await copyText(text)) setCopied(true);
-                  else setSheet(text);
-                }}
-              >
-                {copied ? (
-                  <Check aria-hidden="true" />
-                ) : (
-                  <Copy aria-hidden="true" />
-                )}
-                {t(copied ? 'integr.tokens.copied' : 'integr.mcp.copy')}
-              </Button>
-            </div>
-            <p className="list__footer">{t(`integr.mcp.hint_${client}`)}</p>
+            {client === 'web' ? (
+              oauth === 'enabled' ? (
+                <ol className="mcp__steps">
+                  <li>{t('integr.mcp.web_1')}</li>
+                  <li>{t('integr.mcp.web_2')}</li>
+                  <li>{t('integr.mcp.web_3')}</li>
+                </ol>
+              ) : (
+                <Banner tone="warning" icon={<Globe aria-hidden="true" />}>
+                  {t('integr.mcp.web_https')}
+                </Banner>
+              )
+            ) : (
+              <>
+                <pre className="mcp__code" aria-label={t('integr.mcp.snippet')}>
+                  <code>
+                    <Snippet
+                      text={mcpConfig(client, url, shown)}
+                      mark={secret ? undefined : placeholder}
+                    />
+                  </code>
+                </pre>
+                <div>
+                  <Button
+                    variant="tonal"
+                    onClick={async () => {
+                      const text = mcpConfig(
+                        client,
+                        url,
+                        secret ?? placeholder,
+                      );
+                      if (await copyText(text)) setCopied(true);
+                      else setSheet(text);
+                    }}
+                  >
+                    {copied ? (
+                      <Check aria-hidden="true" />
+                    ) : (
+                      <Copy aria-hidden="true" />
+                    )}
+                    {t(copied ? 'integr.tokens.copied' : 'integr.mcp.copy')}
+                  </Button>
+                </div>
+              </>
+            )}
+            {!(client === 'web' && oauth !== 'enabled') && (
+              <p className="list__footer">{t(`integr.mcp.hint_${client}`)}</p>
+            )}
           </section>
         </>
       )}
@@ -315,5 +351,132 @@ export function McpScreen({ publicUrl }: { publicUrl: string | null }) {
         onClose={() => setSheet(null)}
       />
     </div>
+  );
+}
+
+/** OCT-1019 §3: apps connected by OAuth, newest first; Disconnect works at once (ADR-0063 §2). */
+function ConnectedApps({ https, write }: { https: boolean; write: boolean }) {
+  const { t, locale } = useT();
+  const toast = useToast();
+  const online = useOnline();
+  const [grants, setGrants] = useState<OauthGrant[] | null>(null);
+  const [failed, setFailed] = useState<ClientErrorCode | null>(null);
+  const [gone, setGone] = useState<OauthGrant | null>(null);
+
+  useEffect(() => {
+    if (https) listGrants().then(setGrants, (e) => setFailed(codeOf(e)));
+  }, [https]);
+
+  async function disconnect() {
+    const target = gone;
+    setGone(null);
+    if (!target) return;
+    try {
+      await deleteGrant(target.id);
+      setGrants((list) => list?.filter((g) => g.id !== target.id) ?? null);
+      toast({ text: t('integr.mcp.disconnected') });
+    } catch (e) {
+      toast({ text: t(`errors.${codeOf(e)}`) });
+    }
+  }
+
+  const title = t('integr.mcp.apps');
+  if (!https)
+    return (
+      <section className="mcp__group">
+        <h2 className="list__title">{title}</h2>
+        <Banner tone="warning" icon={<Globe aria-hidden="true" />}>
+          {t('integr.mcp.needs_https')}
+        </Banner>
+      </section>
+    );
+  if (failed)
+    return (
+      <List title={title} footer={t(`errors.${failed}`)}>
+        {null}
+      </List>
+    );
+  if (!grants) return null;
+  const footer = t(online ? 'integr.mcp.apps_note' : 'integr.mcp.apps_offline');
+  return (
+    <>
+      <List title={title} footer={footer}>
+        {grants.length === 0 ? (
+          <ListRow chevron={false} description={t('integr.mcp.apps_empty_sub')}>
+            {t('integr.mcp.apps_empty')}
+          </ListRow>
+        ) : (
+          grants.map((g) => {
+            // Effective rights: with writes off every app reads only.
+            const writes = write && g.scope === 'write';
+            const parts = [
+              t(`integr.tokens.scope_${writes ? 'write' : 'read'}`),
+              t('integr.mcp.since', { date: shortDate(g.createdAt, locale) }),
+              g.lastUsedAt
+                ? t('integr.mcp.used', {
+                    date: shortDate(g.lastUsedAt, locale),
+                  })
+                : t('integr.mcp.not_used'),
+            ];
+            return (
+              <ListRow
+                key={g.id}
+                icon={
+                  <span aria-hidden="true">
+                    {[...g.clientName][0]?.toUpperCase()}
+                  </span>
+                }
+                chevron={false}
+                description={
+                  <>
+                    {parts.map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && ' '}
+                        {/* The dot travels with the part it introduces. */}
+                        <span className="tokens__part">
+                          {i > 0 && '· '}
+                          {part}
+                        </span>
+                      </Fragment>
+                    ))}
+                    {write && g.scope === 'read' && (
+                      <span className="mcp__old">
+                        {t('integr.mcp.old_grant')}
+                      </span>
+                    )}
+                    {/* OCT-1021: on its own line, so the text gets the full width at 320 px. */}
+                    <span className="mcp__off">
+                      <Button
+                        small
+                        variant="danger-plain"
+                        disabled={!online}
+                        aria-label={t('integr.mcp.disconnect_label', {
+                          name: g.clientName,
+                        })}
+                        onClick={() => setGone(g)}
+                      >
+                        {t('integr.mcp.disconnect')}
+                      </Button>
+                    </span>
+                  </>
+                }
+              >
+                <span className="mcp__app">{g.clientName}</span>
+              </ListRow>
+            );
+          })
+        )}
+      </List>
+      <ConfirmDialog
+        open={gone !== null}
+        title={t('integr.mcp.disconnect_title', {
+          name: gone?.clientName ?? '',
+        })}
+        body={t('integr.mcp.disconnect_body')}
+        confirmLabel={t('integr.mcp.disconnect')}
+        onConfirm={() => void disconnect()}
+        onCancel={() => setGone(null)}
+      />
+    </>
   );
 }

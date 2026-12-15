@@ -60,6 +60,7 @@ import {
 import { WebhookScreen } from '../features/settings/WebhookScreen';
 import { WebhooksScreen } from '../features/settings/WebhooksScreen';
 import { McpScreen } from '../features/settings/McpScreen';
+import { OauthConsentScreen } from '../features/settings/OauthConsentScreen';
 import { ImportScreen } from '../features/settings/ImportScreen';
 import { AdminIntegrationsScreen } from '../features/admin/AdminIntegrationsScreen';
 import { BlocksScreen } from '../features/admin/BlocksScreen';
@@ -636,6 +637,14 @@ function SettingsRoute(
   return <SettingsScreen {...props} publicUrl={publicUrl} />;
 }
 
+function OauthConsent() {
+  return (
+    <AuthLayout offlineBar>
+      <OauthConsentScreen search={useSearch()} />
+    </AuthLayout>
+  );
+}
+
 function McpConfigScreen() {
   return <McpScreen publicUrl={useConfig().publicUrl} />;
 }
@@ -672,7 +681,11 @@ function Login() {
   return (
     <ConfigProvider>
       <AuthLayout offlineBar>
-        <LoginForm onSignedIn={signedIn} expired={params.has('expired')} />
+        <LoginForm
+          onSignedIn={signedIn}
+          expired={params.has('expired')}
+          oauth={safeNext(params.get('next')).startsWith('/oauth/authorize?')}
+        />
       </AuthLayout>
     </ConfigProvider>
   );
@@ -713,10 +726,13 @@ function NativeLogin() {
 function LoginForm({
   onSignedIn,
   expired,
+  oauth = false,
   nativeChallenge,
 }: {
   onSignedIn: () => Promise<void>;
   expired: boolean;
+  /** On the way to an assistant's consent page (OCT-1019 §2). */
+  oauth?: boolean;
   nativeChallenge?: string;
 }) {
   const config = useConfig();
@@ -731,7 +747,9 @@ function LoginForm({
     <LoginScreen
       config={config}
       onSignedIn={onSignedIn}
-      notice={expired ? { kind: 'expired' } : undefined}
+      notice={
+        expired ? { kind: 'expired' } : oauth ? { kind: 'oauth' } : undefined
+      }
       queued={queued}
       nativeChallenge={nativeChallenge}
     />
@@ -862,6 +880,10 @@ function SignedIn() {
               {/* Cooking mode: full screen too (OCT-160 4.1). */}
               <Route path="/kitchen/:id/cook">
                 {({ id }) => <CookScreen id={id} />}
+              </Route>
+              {/* An assistant's OAuth consent: a page of its own, no app chrome (ADR-0063 §4). */}
+              <Route path="/oauth/authorize">
+                <OauthConsent />
               </Route>
               <Route>
                 <AppShell email={user?.email}>

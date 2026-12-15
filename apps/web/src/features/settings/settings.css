@@ -373,6 +373,34 @@
   font-weight: 600;
 }
 
+/* OCT-1019 §3: an app names itself; two lines at most, a long word breaks. */
+.mcp__app {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mcp__old {
+  display: block;
+  color: var(--color-warning);
+}
+
+.mcp__off {
+  display: block;
+  margin-block-start: var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.mcp__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  overflow-wrap: anywhere;
+}
+
 /* OCT-187 5.5: «Send test» and «Edit» share the row. */
 .webhook__actions {
   display: flex;

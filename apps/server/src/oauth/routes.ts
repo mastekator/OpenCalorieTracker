@@ -5,7 +5,9 @@ import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 import {
+  oauthAuthorizeQuerySchema,
   oauthConsentRequestSchema,
+  type OauthClientInfo,
   type ApiTokenScope,
   type OauthConsentResponse,
   type OauthGrant,
@@ -370,104 +372,124 @@ export function oauthRoutes({ db, config }: AppDeps) {
 
 /** Consent and the connected clients, by session under /api (ADR-0063 §1, §2). */
 export function oauthApiRoutes({ db, config }: AppDeps) {
-  return new Hono<AuthEnv>()
-    .post(
-      '/oauth/consent',
-      requireUser,
-      validate('json', oauthConsentRequestSchema),
-      (c) => {
-        if (!oauthEnabled(config)) throw new ApiError(404, 'not_found');
-        if (!integrationsPolicy(db, config).tokens)
-          throw new ApiError(403, 'integrations_disabled');
-        const q = c.req.valid('json');
-        const r = checkAuthorize(db, config.publicUrl!, q);
-        if ('fatal' in r || r.error)
-          throw new ApiError(400, 'validation_failed');
-        if (!q.approve)
-          return c.json({
-            redirect: withParams(q.redirect_uri, {
-              error: 'access_denied',
-              state: q.state,
-            }),
-          } satisfies OauthConsentResponse);
-        const userId = c.var.user.id;
-        const now = Date.now();
-        // Fixed now: turning writes on later does not widen this grant (ADR-0063 question 1).
-        const scope: ApiTokenScope =
-          db
-            .prepare('SELECT mcp_write FROM users WHERE id = ?')
-            .pluck()
-            .get(userId) === 1
-            ? 'write'
-            : 'read';
-        const code = secret();
-        db.transaction(() => {
-          // Consenting again updates the one grant and ends its old tokens and codes.
-          const grantId = db
-            .prepare(
-              `INSERT INTO oauth_grants (user_id, client_id, scope, created_at)
+  /** The consent page's request as /oauth/authorize let it through, or an error for the page. */
+  const consentable = (q: Partial<Record<AuthorizeParam, string>>) => {
+    if (!oauthEnabled(config)) throw new ApiError(404, 'not_found');
+    if (!integrationsPolicy(db, config).tokens)
+      throw new ApiError(403, 'integrations_disabled');
+    const r = checkAuthorize(db, config.publicUrl!, q);
+    if ('fatal' in r || r.error) throw new ApiError(400, 'validation_failed');
+    return r.client;
+  };
+  return (
+    new Hono<AuthEnv>()
+      // The name for the consent page; redirect_uris stay on the server.
+      .get(
+        '/oauth/client',
+        requireUser,
+        validate('query', oauthAuthorizeQuerySchema),
+        (c) =>
+          c.json({
+            clientName: consentable(c.req.valid('query')).name,
+          } satisfies OauthClientInfo),
+      )
+      .post(
+        '/oauth/consent',
+        requireUser,
+        validate('json', oauthConsentRequestSchema),
+        (c) => {
+          const q = c.req.valid('json');
+          const client = consentable(q);
+          if (!q.approve)
+            return c.json({
+              redirect: withParams(q.redirect_uri, {
+                error: 'access_denied',
+                state: q.state,
+              }),
+            } satisfies OauthConsentResponse);
+          const userId = c.var.user.id;
+          const now = Date.now();
+          // Fixed now: turning writes on later does not widen this grant (ADR-0063 question 1).
+          const scope: ApiTokenScope =
+            db
+              .prepare('SELECT mcp_write FROM users WHERE id = ?')
+              .pluck()
+              .get(userId) === 1
+              ? 'write'
+              : 'read';
+          const code = secret();
+          db.transaction(() => {
+            // Consenting again updates the one grant and ends its old tokens and codes.
+            const grantId = db
+              .prepare(
+                `INSERT INTO oauth_grants (user_id, client_id, scope, created_at)
                VALUES (?, ?, ?, ?)
                ON CONFLICT (user_id, client_id) DO UPDATE SET scope = excluded.scope,
                  refresh_hash = NULL, prev_refresh_hash = NULL, refresh_expires_at = NULL
                RETURNING id`,
-            )
-            .pluck()
-            .get(userId, r.client.id, scope, now) as number;
-          db.prepare('DELETE FROM api_tokens WHERE grant_id = ?').run(grantId);
-          db.prepare('DELETE FROM oauth_codes WHERE grant_id = ?').run(grantId);
-          db.prepare(
-            `INSERT INTO oauth_codes (code_hash, grant_id, challenge, redirect_uri, expires_at)
+              )
+              .pluck()
+              .get(userId, client.id, scope, now) as number;
+            db.prepare('DELETE FROM api_tokens WHERE grant_id = ?').run(
+              grantId,
+            );
+            db.prepare('DELETE FROM oauth_codes WHERE grant_id = ?').run(
+              grantId,
+            );
+            db.prepare(
+              `INSERT INTO oauth_codes (code_hash, grant_id, challenge, redirect_uri, expires_at)
              VALUES (?, ?, ?, ?, ?)`,
-          ).run(
-            tokenHash(code),
-            grantId,
-            q.code_challenge,
-            q.redirect_uri,
-            now + CODE_TTL_MS,
-          );
-        })();
-        return c.json({
-          redirect: withParams(q.redirect_uri, {
-            code,
-            state: q.state,
-            iss: config.publicUrl!,
-          }),
-        } satisfies OauthConsentResponse);
-      },
-    )
-    .get('/oauth/grants', requireUser, (c) => {
-      const rows = db
-        .prepare(
-          `SELECT g.id, c.name, g.scope, g.created_at, g.last_used_at
+            ).run(
+              tokenHash(code),
+              grantId,
+              q.code_challenge,
+              q.redirect_uri,
+              now + CODE_TTL_MS,
+            );
+          })();
+          return c.json({
+            redirect: withParams(q.redirect_uri, {
+              code,
+              state: q.state,
+              iss: config.publicUrl!,
+            }),
+          } satisfies OauthConsentResponse);
+        },
+      )
+      .get('/oauth/grants', requireUser, (c) => {
+        const rows = db
+          .prepare(
+            `SELECT g.id, c.name, g.scope, g.created_at, g.last_used_at
            FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
            WHERE g.user_id = ? ORDER BY g.created_at DESC, g.id DESC`,
-        )
-        .all(c.var.user.id) as {
-        id: number;
-        name: string;
-        scope: ApiTokenScope;
-        created_at: number;
-        last_used_at: number | null;
-      }[];
-      return c.json(
-        rows.map((r): OauthGrant => ({
-          id: r.id,
-          clientName: r.name,
-          scope: r.scope,
-          createdAt: new Date(r.created_at).toISOString(),
-          lastUsedAt:
-            r.last_used_at === null
-              ? null
-              : new Date(r.last_used_at).toISOString(),
-        })),
-      );
-    })
-    .delete('/oauth/grants/:id', requireUser, (c) => {
-      // Its tokens and codes go by cascade; someone else's id deletes nothing.
-      db.prepare('DELETE FROM oauth_grants WHERE id = ? AND user_id = ?').run(
-        Number(c.req.param('id')),
-        c.var.user.id,
-      );
-      return c.body(null, 204);
-    });
+          )
+          .all(c.var.user.id) as {
+          id: number;
+          name: string;
+          scope: ApiTokenScope;
+          created_at: number;
+          last_used_at: number | null;
+        }[];
+        return c.json(
+          rows.map((r): OauthGrant => ({
+            id: r.id,
+            clientName: r.name,
+            scope: r.scope,
+            createdAt: new Date(r.created_at).toISOString(),
+            lastUsedAt:
+              r.last_used_at === null
+                ? null
+                : new Date(r.last_used_at).toISOString(),
+          })),
+        );
+      })
+      .delete('/oauth/grants/:id', requireUser, (c) => {
+        // Its tokens and codes go by cascade; someone else's id deletes nothing.
+        db.prepare('DELETE FROM oauth_grants WHERE id = ? AND user_id = ?').run(
+          Number(c.req.param('id')),
+          c.var.user.id,
+        );
+        return c.body(null, 204);
+      })
+  );
 }
