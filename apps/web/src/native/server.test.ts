@@ -103,6 +103,39 @@ describe('in the app build', () => {
     expect(authOf(0)).toBeNull();
   });
 
+  it('another server drops the old session before any request reaches it', async () => {
+    setToken('old');
+    await setServerUrl('https://other.example.com');
+    expect(plugin.clearToken).toHaveBeenCalledOnce();
+    await nativeFetch('/api/x');
+    expect(sent().url).toBe('https://other.example.com/api/x');
+    expect(authOf(0)).toBeNull();
+  });
+
+  it('the same server, written differently, keeps the session', async () => {
+    setToken('s3ss10n');
+    await setServerUrl(' https://oct.example.com/ ');
+    expect(plugin.clearToken).not.toHaveBeenCalled();
+    await nativeFetch('/api/x');
+    expect(authOf(0)).toBe('Bearer s3ss10n');
+  });
+
+  it('the first address saved clears nothing and does not fail', async () => {
+    localStorage.clear();
+    await expect(
+      setServerUrl('https://oct.example.com'),
+    ).resolves.toBeUndefined();
+    expect(plugin.clearToken).not.toHaveBeenCalled();
+  });
+
+  it('exchanges the sign-in code without Authorization and keeps the session on its 401', async () => {
+    setToken('s3ss10n');
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    await nativeFetch('/api/auth/native/token', { method: 'POST' });
+    expect(authOf(0)).toBeNull();
+    expect(plugin.clearToken).not.toHaveBeenCalled();
+  });
+
   it('a 401 forgets the session it was sent with', async () => {
     setToken('s3ss10n');
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 401 }));
