@@ -12,6 +12,7 @@ import {
   calculateNorm,
   waterGoalOn,
   type MeResponse,
+  type ProfileRequest,
   type ProfileResponse,
   type WaterGoal,
 } from '@oct/shared';
@@ -410,6 +411,86 @@ describe('ProfileScreen, goal applied in the chat (OCT-225)', () => {
       }),
     );
     db.close();
+  });
+});
+
+describe('ProfileScreen, «Switch» on «Goal reached» (ADR-0057 §5)', () => {
+  it('saves like the check-in: its toast, Undo brings the profile back', async () => {
+    const today = localToday();
+    const puts: ProfileRequest[] = [];
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/profile' && init?.method === 'PUT') {
+          const body = JSON.parse(init.body as string) as ProfileRequest;
+          puts.push(body);
+          return Response.json({ ...body, rev: 4 + puts.length });
+        }
+        throw new TypeError('no server in this test');
+      }),
+    );
+    const losing: ProfileResponse = {
+      ...PROFILE,
+      profile: {
+        ...PROFILE.profile!,
+        weightKg: 85,
+        goal: 'lose',
+        targetWeightKg: 86,
+      },
+    };
+    const db = await openUserDb(USER.id);
+    await db.put('kv', losing, 'profile');
+    await db.put('kv', 3, 'rev');
+    await db.put('kv', { locale: 'en' } as never, 'settings');
+    // The trend ≈ 85.1 kg: 86 kg is reached.
+    for (let i = 1; i <= 30; i++)
+      await db.put('weighings', {
+        date: addDays(today, -i),
+        weightKg: 85 + i * 0.005,
+      });
+    db.close();
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <DataProvider user={USER}>
+              <ProfileScreen />
+            </DataProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+
+    await screen.findByText('You’ve reached 86 kg');
+    const switchBtn = () => screen.findByRole('button', { name: 'Switch' });
+    await waitFor(async () =>
+      expect(((await switchBtn()) as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(await switchBtn());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      profile: {
+        ...losing.profile,
+        goal: 'maintain',
+        targetWeightKg: null,
+        deadline: null,
+      },
+      manual: null,
+    });
+    await screen.findByText(/Switched to maintenance · target [\d,]+ kcal/);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(puts[1]).toEqual({ profile: losing.profile, manual: null });
+    await screen.findByText('You’ve reached 86 kg');
   });
 });
 

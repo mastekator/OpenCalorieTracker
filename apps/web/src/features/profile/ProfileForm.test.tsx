@@ -23,7 +23,7 @@ import {
 import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
-import { adaptiveManual, maintenancePlan } from './goalReached';
+import { maintenancePlan } from './goalReached';
 import { ProfileForm } from './ProfileForm';
 
 const today = '2026-01-01';
@@ -521,40 +521,33 @@ describe('ProfileForm', () => {
       date: addDays(today, i - 10),
       weightKg: kg,
     }));
+  const onMaintain = vi.fn(async () => {});
   const goalOn = (keptAtKg: number | null = null) => ({
     weighings: trendAt(79.5),
     keptGoal: { keptAtKg, keep: vi.fn() },
+    onMaintain,
   });
   const switchTo = async () => {
+    onMaintain.mockClear();
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Switch' })),
     );
-    return echo.mock.calls[0]![0];
+    expect(echo).not.toHaveBeenCalled();
+    return onMaintain.mock.calls[0]![0];
   };
 
-  it('goal reached: «Switch» sets the target from expenditure like the check-in, «Undo» reverts (ADR-0057 §5)', async () => {
+  it("goal reached: «Switch» hands the check-in's plan to the shared save (ADR-0057 §5)", async () => {
     setup(reached, { expenditure: burned, ...goalOn() });
     await screen.findByText('You’ve reached 80 kg');
-    // The check-in's «maintain» saves exactly this for the same profile, expenditure and day.
     const plan = maintenancePlan(reached, burned, today)!;
     expect(plan.suggestion).not.toBeNull();
     screen.getByText(new RegExp(`Your goal will be ${kcal(plan.kcal)} kcal`));
-    expect(await switchTo()).toEqual({
-      profile: plan.profile,
-      manual: adaptiveManual(plan.suggestion, today),
-    });
+    expect(await switchTo()).toEqual(plan);
     expect(plan.profile).toMatchObject({
       goal: 'maintain',
       targetWeightKg: null,
       deadline: null,
     });
-    expect(echo.mock.calls[0]![0].manual).toMatchObject({
-      kcal: plan.kcal,
-      adaptiveAt: today,
-    });
-    const undo = await screen.findByRole('button', { name: 'Undo' });
-    await act(async () => fireEvent.click(undo));
-    expect(echo.mock.calls[1]![0]).toEqual({ profile: reached, manual: null });
   });
 
   it('goal reached without expenditure: the manual target dropped, the formula (E-10)', async () => {
@@ -568,7 +561,8 @@ describe('ProfileForm', () => {
     screen.getByText(new RegExp(`Your goal will be ${kcal(keep.kcal)} kcal`));
     expect(await switchTo()).toEqual({
       profile: maintenancePlan(reached, burned, today)!.profile,
-      manual: null,
+      suggestion: null,
+      kcal: keep.kcal,
     });
   });
 

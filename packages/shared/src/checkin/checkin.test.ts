@@ -19,9 +19,9 @@ const MONDAY = '2026-02-23';
 const SUNDAY = '2026-03-01';
 
 /** Every day from 21 days before today to today, as `periodDays` builds them. */
-const days = (kcal: number, meals = 2): DayTotals[] =>
+const days = (kcal: number, meals = 2, on = today): DayTotals[] =>
   Array.from({ length: 22 }, (_, i) => ({
-    date: addDays(today, i - 21),
+    date: addDays(on, i - 21),
     meals,
     kcal: meals ? kcal : 0,
     proteinG: 0,
@@ -30,9 +30,9 @@ const days = (kcal: number, meals = 2): DayTotals[] =>
   }));
 
 /** Daily weighings over `n` days ending yesterday, changing by `perDay`. */
-const weighings = (n: number, perDay = 0, start = 90): Weighing[] =>
+const weighings = (n: number, perDay = 0, start = 90, on = today): Weighing[] =>
   Array.from({ length: n }, (_, i) => ({
-    date: addDays(today, i - n),
+    date: addDays(on, i - n),
     weightKg: start + perDay * i,
   }));
 
@@ -248,6 +248,35 @@ describe('weekCheckin', () => {
       run({ settings: { ...SETTINGS, checkinSeenWeek: addDays(MONDAY, -7) } })
         .card.show,
     ).toBe(true);
+  });
+
+  /** The check-in as seen on `on`, with the data up to that day. */
+  const runOn = (on: string, checkinSeenWeek: string | null = null) =>
+    run({
+      days: days(2000, 2, on),
+      weighings: weighings(60, -0.05, 90, on),
+      settings: { ...SETTINGS, checkinSeenWeek },
+      today: on,
+    });
+
+  it.each([
+    ['Monday', '2026-03-02'],
+    ['Sunday', '2026-03-08'],
+  ])(
+    'today is %s: the week that ended before it, shown until seen',
+    (_, on) => {
+      const c = runOn(on);
+      expect([c.from, c.to]).toEqual([MONDAY, SUNDAY]);
+      expect(c.card.show).toBe(true);
+      // Seen on Monday stays seen through Sunday.
+      expect(runOn(on, MONDAY).card.show).toBe(false);
+    },
+  );
+
+  it('the next Monday: a new week, shown again', () => {
+    const c = runOn('2026-03-09', MONDAY);
+    expect([c.from, c.to]).toEqual(['2026-03-02', '2026-03-08']);
+    expect(c.card.show).toBe(true);
   });
 });
 

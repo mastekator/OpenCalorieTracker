@@ -33,6 +33,8 @@ export function maintenancePlan(
   return kcal === null ? null : { profile: p, suggestion: s, kcal };
 }
 
+export type MaintenancePlan = NonNullable<ReturnType<typeof maintenancePlan>>;
+
 /** A suggestion as a manual target marked «from expenditure», or none (the formula). */
 export const adaptiveManual = (s: NormSuggestion | null, today: string) =>
   s && {
