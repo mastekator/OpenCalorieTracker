@@ -61,7 +61,7 @@ function Example({ kind }: { kind: Kind }) {
               <p>
                 {t('setup.not_configured.recreate')}
                 <br />
-                <code className="nowrap">docker compose up -d</code>
+                <code>docker compose up -d</code>
               </p>
               <a href="#guide">{t('setup.not_configured.guide')}</a>
             </>

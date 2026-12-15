@@ -64,10 +64,6 @@
   font-family: var(--font-mono);
 }
 
-.screen-state code.nowrap {
-  white-space: nowrap;
-}
-
 .screen-state__details a {
   display: inline-flex;
   align-items: center;
