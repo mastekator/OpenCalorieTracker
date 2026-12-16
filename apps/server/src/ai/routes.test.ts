@@ -351,6 +351,42 @@ describe('barcodes in recognition (ADR-0034 §2)', () => {
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 
+  it('reads a label without a code, cached apart from the coded one (ADR-0064 §1)', async () => {
+    const model = mockModel(
+      {
+        dishes: [
+          { ...egg, printed: [{ key: 'ironMg', value: 1.2, unit: 'mg' }] },
+        ],
+      },
+      { dishes: [egg] },
+    );
+    const t = await setup(model);
+    const id = await t.upload();
+    const res = await label(t, id, '');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      answeredBy: expect.any(Object),
+      dishes: [
+        { ...egg, label: true, micros: { ironMg: 1.2, label: ['ironMg'] } },
+      ],
+      questions: [],
+    });
+    expect(JSON.stringify(model.doGenerateCalls[0]!.prompt)).not.toContain(
+      '<barcodes>',
+    );
+    const plain = await t.app.request(
+      `/api/photos/${id}/recognize?mode=label`,
+      {
+        method: 'POST',
+        headers: { cookie: t.cookie, origin: 'http://localhost:3000' },
+      },
+    );
+    expect(plain.status).toBe(200);
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect((await label(t, id, CODE)).status).toBe(200);
+    expect(model.doGenerateCalls).toHaveLength(2);
+  });
+
   describe('printed digits (ADR-0036 §3)', () => {
     const PRINTED = '8997035601383';
     const down = () => vi.fn(async () => new Response('', { status: 500 }));

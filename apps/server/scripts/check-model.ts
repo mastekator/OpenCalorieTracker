@@ -5,7 +5,14 @@ import {
 } from '../src/ai/model-test/format.js';
 import { baseSummary, readExpected } from '../src/ai/model-test/compare.js';
 import { pendingPhotos, testPhotos } from '../src/ai/model-test/runner.js';
-import { RECOGNIZE_PROMPT_VERSION } from '../src/ai/recognize.js';
+import { readFile } from 'node:fs/promises';
+import { MICRO_KEYS } from '@oct/shared';
+import {
+  checkPackageLabel,
+  readPackageLabelCases,
+  TEST_PACKAGE_LABELS_DIR,
+} from '../src/ai/model-test/label-cases.js';
+import { readLabel, RECOGNIZE_PROMPT_VERSION } from '../src/ai/recognize.js';
 import { appVersion } from '../src/version.js';
 import { fail, modelFromEnv } from './model-from-env.js';
 
@@ -50,6 +57,33 @@ console.log(`\n${reportMarkdown({ ...run, ...tokens })}`);
 const b = baseSummary(run.photos, (await readExpected()).photos);
 console.log(
   `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
+);
+// Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.
+const labels = [];
+for (const c of await readPackageLabelCases()) {
+  const jpeg = await readFile(new URL(c.photo, TEST_PACKAGE_LABELS_DIR));
+  const started = Date.now();
+  let row;
+  try {
+    const dish = (await readLabel({ model }, jpeg, 'en', null)).dishes[0];
+    const m = dish?.micros;
+    row = {
+      grams: dish?.grams,
+      per100: MICRO_KEYS.flatMap((k) =>
+        m?.[k] === undefined
+          ? []
+          : `${k} ${+((m[k] / dish!.grams) * 100).toFixed(2)}`,
+      ).join(', '),
+      result: checkPackageLabel(c, dish) ?? 'ok',
+    };
+  } catch (err) {
+    row = { result: `error ${(err as { code?: string }).code ?? err}` };
+  }
+  labels.push({ case: c.name, ...row, ms: Date.now() - started });
+}
+console.table(labels);
+console.log(
+  `\nPackage labels: ${labels.filter((r) => r.result === 'ok').length}/${labels.length} ok`,
 );
 if (stopped || run.photos.every((p) => p.result.startsWith('error')))
   fail(

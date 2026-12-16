@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
   ingredientsModelSchema,
   interviewTurnSchema,
+  labelModelSchema,
   lighterModelSchema,
   packageModelSchema,
   recipeParseModelSchema,
@@ -74,6 +75,7 @@ function stats(s: unknown, depth = 0): Stats {
 // and to length bounds, which it unrolls into too many states (OCT-525). No live key needed to catch either.
 const schemas = {
   recognize: packageModelSchema,
+  label: labelModelSchema,
   refine: refineModelSchema,
   parse: recipeParseModelSchema,
   lighter: lighterModelSchema,
