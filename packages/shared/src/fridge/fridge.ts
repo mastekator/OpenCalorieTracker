@@ -240,11 +240,11 @@ const BASE = new Map<string, Staple>(
   (
     [
       ['water', 'water вода воды воду ice лед льда кипяток кипятка'],
-      ['salt', 'salt соль'],
-      ['pepper', 'pepper peppercorn peppercorns перец'],
+      ['salt', 'salt соль соли солью'],
+      ['pepper', 'pepper peppercorn peppercorns перец перца перцу перцем'],
       [
         'spice',
-        'spice spices специя специи приправа приправы seasoning paprika паприка cinnamon корица cumin кумин зира turmeric куркума oregano орегано nutmeg мускатный clove cloves гвоздика cardamom кардамон allspice кориандр curry карри saffron шафран cayenne кайенский sumac сумах anise анис бадьян masala масала bay лавровый хмели сунели',
+        'spice spices специя специи специй специями приправа приправы приправ приправой приправами seasoning paprika паприка cinnamon корица cumin кумин зира turmeric куркума oregano орегано nutmeg мускатный clove cloves гвоздика cardamom кардамон allspice кориандр curry карри saffron шафран cayenne кайенский sumac сумах anise анис бадьян masala масала bay лавровый хмели сунели',
       ],
       [
         'fresh',

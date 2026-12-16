@@ -248,6 +248,8 @@ export function importRoutes({ config, db }: AppDeps) {
           meals,
           body.includeDaysWithEntries ?? false,
         );
+        // Energy days are not part of the import: `records` and undo cover meals only, so undo never
+        // drops a day the health app has since written with the same value.
         if (draft.source === 'oct')
           commitEnergy(db, user.id, (await readOct(path)).energyDays ?? []);
         db.prepare(
