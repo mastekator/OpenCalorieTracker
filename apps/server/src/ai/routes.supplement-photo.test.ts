@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MAX_PHOTO_BYTES } from '../photos/routes.js';
-import { aiSetup, mockModel } from '../test/ai.js';
+import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
 const EAN13 = '4006381333931';
 const UPCA = '0036000291452';
@@ -212,6 +212,39 @@ it('takes the first code found in the base among several', async () => {
     compositionSource: null,
     barcode: { code: UPCA, status: 'found' },
     label: null,
+  });
+});
+
+it('is the base product when the label read fails; the AI error when nothing is found', async () => {
+  const t = await setup(mockModel(apiError(429), apiError(429)));
+  t.db
+    .prepare(
+      `INSERT INTO food_products (code, status, names, serving_text, composition_serving, fetched_at)
+       VALUES (?, 'found', '{"default":"Vitamin D3"}', '1 softgel', ?, ?)`,
+    )
+    .run(
+      EAN13,
+      JSON.stringify([{ key: 'vitDMcg', amount: 25, unit: 'mcg' }]),
+      Date.now(),
+    );
+  const res = await t.photo(new Uint8Array(await fixture('ean13')));
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({
+    draft: {
+      name: 'Vitamin D3',
+      doseAmount: 1,
+      doseUnit: 'capsule',
+      composition: [{ key: 'vitDMcg', amount: 25, unit: 'mcg' }],
+    },
+    source: 'base',
+    compositionSource: 'base',
+    barcode: { code: EAN13, status: 'found' },
+    label: null,
+  });
+  const missing = await t.photo(new Uint8Array(await fixture('upca')));
+  expect(missing.status).toBe(429);
+  expect(await missing.json()).toMatchObject({
+    error: { code: 'ai_quota_exceeded' },
   });
 });
 
