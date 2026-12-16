@@ -21,6 +21,8 @@ export type MicroKey = (typeof MICRO_KEYS)[number];
  */
 export type Micros = Partial<Record<MicroKey, number>> & {
   known?: Partial<Record<MicroKey, number>>;
+  /** Keys read from the package's printed table, not estimated (ADR-0064 §1); totals ignore it. */
+  label?: MicroKey[];
 };
 
 /** Above these per 100 g/ml a source value is broken and dropped (ADR-0053 §3, E-2). */
@@ -56,7 +58,50 @@ export const microsSchema = z.strictObject({
   known: z
     .strictObject(microKeysSchema(() => z.number().min(0).max(1)))
     .optional(),
+  label: z.array(z.enum(MICRO_KEYS)).max(MICRO_KEYS.length).optional(),
 });
+
+/** One row of a package's printed table: the eight keys plus salt, in the printed unit (ADR-0064 §2). */
+export const printedSchema = z.object({
+  key: z.enum([...MICRO_KEYS, 'salt']),
+  value: z.number().nonnegative(),
+  unit: z.enum(['g', 'mg', 'mcg', 'iu']),
+});
+export type Printed = z.infer<typeof printedSchema>;
+
+const IN_MG = { g: 1e3, mg: 1, mcg: 1e-3 } as const;
+const KEY_MG = (k: MicroKey) =>
+  k.endsWith('Mcg') ? 1e-3 : k.endsWith('Mg') ? 1 : 1e3;
+/** Sodium = salt / 2.5; vitamin D: 40 IU = 1 mcg. */
+const SALT_PER_SODIUM = 2.5;
+const IU_PER_MCG_D = 40;
+
+/**
+ * Printed rows, already for `grams`, as `micros` with every kept key in `label` (ADR-0064 §2).
+ * Salt counts only without printed sodium; IU only for vitamin D; a repeated key keeps the first;
+ * a key above the per-100 cap is dropped (AC-B.7). Nothing left gives `undefined`.
+ */
+export function fromPrinted(
+  printed: readonly Printed[],
+  grams: number,
+): Micros | undefined {
+  const out: Micros = {};
+  const hasSodium = printed.some((p) => p.key === 'sodiumMg');
+  for (const p of printed) {
+    const key = p.key === 'salt' ? 'sodiumMg' : p.key;
+    if (out[key] !== undefined || (p.key === 'salt' && hasSodium)) continue;
+    let v: number;
+    if (p.unit === 'iu') {
+      if (key !== 'vitDMcg') continue;
+      v = p.value / IU_PER_MCG_D;
+    } else v = (p.value * IN_MG[p.unit]) / KEY_MG(key);
+    if (p.key === 'salt') v /= SALT_PER_SODIUM;
+    if (microOverGrams({ [key]: v }, grams)) continue;
+    out[key] = v;
+  }
+  const label = MICRO_KEYS.filter((k) => out[k] !== undefined);
+  return label.length ? { ...out, label } : undefined;
+}
 
 /**
  * The first key above the per-100 cap for this amount, or `undefined` (OCT-856).
@@ -100,6 +145,8 @@ export function scaleMicros(
     const share = m.known?.[key];
     if (share !== undefined && share < 1) (out.known ??= {})[key] = share;
   }
+  const label = m.label?.filter((k) => out[k] !== undefined);
+  if (label?.length) out.label = label;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -124,7 +171,8 @@ export interface DayMicros {
 }
 
 /**
- * Day totals and coverage; dishes with 0 kcal add to totals but not to coverage (ADR-0053 §5).
+ * Day totals and coverage; dishes and drink marks with 0 kcal add to totals but not to coverage
+ * (ADR-0053 §5, ADR-0064 §4).
  * A partly known dish covers only its `known` share of its kcal (ADR-0063 §1).
  */
 export function dayMicros(items: readonly MicrosDish[]): DayMicros {

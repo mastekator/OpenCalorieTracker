@@ -160,7 +160,7 @@ describe('dayContributors', () => {
     expect(r.missing).toBe(1);
     expect(
       r.top.map((c) =>
-        c.kind === 'dish' ? [c.item.id, c.share] : [c.name, c.share],
+        c.kind === 'supplement' ? [c.name, c.share] : [c.item.id, c.share],
       ),
     ).toEqual([
       ['Vit C', 80 / 120],
@@ -171,5 +171,34 @@ describe('dayContributors', () => {
     expect(
       dayContributors(dishes, supps, new Map(), 'vitCMg', 1).top,
     ).toHaveLength(1);
+  });
+
+  it('puts drink marks with micros next to dishes; drinks without micros are not missing', () => {
+    const dishes = [
+      { id: 'a', kcal: 300, micros: { calciumMg: 100 } },
+      { id: 'b', kcal: 100 },
+    ];
+    const drinks = [
+      { id: 'milk', kcal: 120, micros: { calciumMg: 240 } },
+      { id: 'water', kcal: 0, micros: { calciumMg: 20 } },
+      { id: 'tea', kcal: 0 },
+    ];
+    const supps = daySupplementTotals([
+      dose(7, [{ key: 'calciumMg', amount: 40, unit: 'mg' }]),
+    ]);
+    const r = dayContributors(
+      dishes,
+      supps,
+      new Map([[7, 'Ca']]),
+      'calciumMg',
+      3,
+      drinks,
+    );
+    expect(r.missing).toBe(1);
+    expect(
+      r.top.map((c) => (c.kind === 'supplement' ? c.name : c.item.id)),
+    ).toEqual(['milk', 'a', 'Ca']);
+    expect(r.top.map((c) => c.kind)).toEqual(['drink', 'dish', 'supplement']);
+    expect(r.top[0]!.share).toBe(240 / 400);
   });
 });

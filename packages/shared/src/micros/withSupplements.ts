@@ -146,8 +146,9 @@ export function aboveUpperLevel(
   return amount > ul ? ul : null;
 }
 
-export type DayContributor<T> =
+export type DayContributor<T, D = never> =
   | { kind: 'dish'; item: T; value: number; share: number }
+  | { kind: 'drink'; item: D; value: number; share: number }
   | {
       kind: 'supplement';
       supplementId: number;
@@ -156,22 +157,32 @@ export type DayContributor<T> =
       share: number;
     };
 
-/** `topContributors` with supplements next to dishes; shares are of food plus supplements. */
-export function dayContributors<T extends MicrosDish>(
+/**
+ * `topContributors` with drink marks and supplements next to dishes; shares are of the whole day.
+ * `missing` counts dishes only: a glass of water without micros is not "no data" (ADR-0064 §4).
+ */
+export function dayContributors<
+  T extends MicrosDish,
+  D extends MicrosDish = never,
+>(
   items: readonly T[],
   supps: SupplementTotals,
   names: ReadonlyMap<number, string>,
   key: MicroKey,
   n: number,
+  drinks: readonly D[] = [],
 ) {
   const dishes = topContributors(items, key, items.length);
-  const all: DayContributor<T>[] = [
+  const all: DayContributor<T, D>[] = [
     ...dishes.top.map(({ item, value }) => ({
       kind: 'dish' as const,
       item,
       value,
       share: 0,
     })),
+    ...topContributors(drinks, key, drinks.length).top.map(
+      ({ item, value }) => ({ kind: 'drink' as const, item, value, share: 0 }),
+    ),
     ...supps.sources
       .filter((s) => s.key === key && s.amount > 0)
       .map((s) => ({

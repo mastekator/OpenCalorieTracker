@@ -223,10 +223,11 @@ export function MicrosSheet({
                 onClick={() => {
                   close();
                   if (c.kind === 'dish') onMeal(c.item.meal);
-                  else onSupplement?.(c.supplementId);
+                  else if (c.kind === 'supplement')
+                    onSupplement?.(c.supplementId);
                 }}
               >
-                {c.kind === 'dish' ? c.item.name : c.name}
+                {c.kind === 'supplement' ? c.name : c.item.name}
               </ListRow>
             );
           })}
