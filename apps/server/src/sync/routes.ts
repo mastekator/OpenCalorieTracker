@@ -42,7 +42,13 @@ type Change =
     }
   | { rev: number; kind: 'settings' }
   | { rev: number; kind: 'profile' }
-  | { rev: number; kind: 'weighing'; date: string; weightKg: number | null }
+  | {
+      rev: number;
+      kind: 'weighing';
+      date: string;
+      weightKg: number | null;
+      bodyFatPct: number | null;
+    }
   | {
       rev: number;
       kind: 'energyDay';
@@ -87,7 +93,7 @@ export function syncRoutes({ db }: AppDeps) {
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const weighings = db.prepare(
-    `SELECT rev, 'weighing' AS kind, date, weight_kg AS weightKg FROM weighings
+    `SELECT rev, 'weighing' AS kind, date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const energyDays = db.prepare(
@@ -215,7 +221,11 @@ export function syncRoutes({ db }: AppDeps) {
             out.settings = readSettings(db, userId);
           else if (x.kind === 'profile') out.profile = readProfile(db, userId);
           else if (x.kind === 'weighing')
-            (out.weighings ??= []).push({ date: x.date, weightKg: x.weightKg });
+            (out.weighings ??= []).push({
+              date: x.date,
+              weightKg: x.weightKg,
+              bodyFatPct: x.bodyFatPct,
+            });
           else if (x.kind === 'energyDay')
             (out.energyDays ??= []).push({
               date: x.date,

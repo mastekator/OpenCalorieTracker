@@ -66,7 +66,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
       ]
     }
   ],
-  "weighings": [{ "date": "2026-11-20", "weightKg": 62.4 }],
+  "weighings": [{ "date": "2026-11-20", "weightKg": 62.4, "bodyFatPct": 24.1 }],
   "energyDays": [{ "date": "2026-11-20", "activeKcal": 412 }],
   "drinkEntries": [
     {
@@ -113,7 +113,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
 | `norm`            | object or `null`         | The manual daily goal: kcal and protein, fat, carbs as percent of kcal. `null` when the goal is calculated from the profile.                                                                                                                                                                                     |
 | `settings`        | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row), `microsEnabled`, `supplementsEnabled` (modules), `favoriteDrinks` (drink keys pinned in the drinks row). |
 | `meals`           | array                    | See below.                                                                                                                                                                                                                                                                                                       |
-| `weighings`       | array                    | `{ date, weightKg }`, one per day.                                                                                                                                                                                                                                                                               |
+| `weighings`       | array                    | `{ date, weightKg, bodyFatPct }`, one per day; `bodyFatPct` is `null` when not measured.                                                                                                                                                                                                                         |
 | `energyDays`      | array, optional          | Active energy burned per day, kcal, as sent by the mobile app: `{ date, activeKcal }`, days of the period that have data. Import does not restore it.                                                                                                                                                            |
 | `drinkEntries`    | array, optional          | Drinks logged in the period, see below. Their kcal and macros count in the day's totals.                                                                                                                                                                                                                         |
 | `drinks`          | array, optional          | The user's own drinks, whatever the period: `key` (`custom:<id>`), `name`, `illustration`, `countsWater`, kcal, protein, fat, carbs per 100 ml, `defaultMl` (ml logged by a tap, absent or `null` = 250) and, with photos, `photo` (path in the ZIP).                                                            |
@@ -232,8 +232,8 @@ date,time,meal,name,grams,unit,kcal,protein_g,fat_g,carbs_g,source,photo
 `weighings.csv`:
 
 ```csv
-date,weight_kg
-2026-11-20,62.4
+date,weight_kg,body_fat_pct
+2026-11-20,62.4,24.1
 ```
 
 `energy.csv`, active energy burned per day, kcal:
