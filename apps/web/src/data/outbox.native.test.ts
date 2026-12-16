@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_VERSION, type Meal, type MealInput } from '@oct/shared';
 import runnerSource from '../../../mobile/runner/outbox.js?raw';
-import { setServerUrl, setToken } from '../native/server';
+import {
+  forgetToken,
+  sessionToken,
+  setServerUrl,
+  setToken,
+} from '../native/server';
 import { emitChange } from './changes';
 import { openUserDb, type Db } from './db';
 import {
@@ -27,6 +32,9 @@ vi.mock('@capacitor/background-runner', () => ({
   BackgroundRunner: { dispatchEvent: engine.dispatchEvent },
 }));
 const { kv } = engine;
+vi.mock('@oct/auth-session', () => ({
+  AuthSession: { clearToken: async () => {} },
+}));
 
 type Listener = (
   resolve: (v?: unknown) => void,
@@ -40,7 +48,11 @@ function runner(event: string, args: unknown = {}) {
   new Function('addEventListener', 'CapacitorKV', 'fetch', runnerSource)(
     (name: string, l: Listener) => (listeners[name] = l),
     {
-      get: (k: string) => (kv.has(k) ? { value: kv.get(k) } : null),
+      // As the patched plugin: the session comes from the app's secure storage, never from its KV.
+      get: (k: string) => {
+        const value = k === 'oct.session.token' ? sessionToken() : kv.get(k);
+        return value === undefined ? null : { value };
+      },
       set: (k: string, v: string) => void kv.set(k, v),
       remove: (k: string) => void kv.delete(k),
     },
@@ -377,9 +389,36 @@ describe('background runner', () => {
   it('sign-out empties its storage', async () => {
     await createWithPhoto(A, new TextEncoder().encode('jpeg'));
     await away();
-    expect(kv.get('oct.outbox.queue')).toContain('secret');
+    expect(kv.get('oct.outbox.queue')).toContain(SERVER);
     await clearLocal(7);
     expect([...kv]).toEqual([]);
+  });
+
+  it('keeps the session token out of its storage', async () => {
+    await createMeal(db, input(A));
+    await away();
+    expect([...kv].join()).not.toContain('secret');
+  });
+
+  it('sends nothing without a session', async () => {
+    await createMeal(db, input(A));
+    await away();
+    setToken(undefined);
+    online = true;
+    await runner('send');
+    expect(writes('runner')).toEqual([]);
+  });
+
+  it('a lost session takes the queue along: the next one never sends it', async () => {
+    await createMeal(db, input(A));
+    await away();
+    await forgetToken();
+    expect(kv.has('oct.outbox.queue')).toBe(false);
+    // Another account signs in on this device.
+    setToken('other');
+    online = true;
+    await runner('send');
+    expect(writes('runner')).toEqual([]);
   });
 
   it('a silent plugin does not block the queue', async () => {

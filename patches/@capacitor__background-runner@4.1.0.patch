@@ -1,3 +1,15 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 2e9634bef0cf2973ea4f25aabec97828457d6847..9e2def5c59b2831ab4e60cae8d9aa0d740446dda 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -58,6 +58,7 @@ dependencies {
+     implementation "androidx.work:work-runtime-ktx:$workManagerVersion"
+     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+     implementation "androidx.core:core:$androidxCoreVersion"
++    implementation "androidx.security:security-crypto:1.1.0"
+     testImplementation "junit:junit:$junitVersion"
+     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 diff --git a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt b/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
 index d1054a30660f79411446628d1f0e960127a33570..09a7e865f48a72ab09239f6e08be17653db64bd0 100644
 --- a/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
@@ -25,3 +37,112 @@ index 9c7b75b402d3e6dac917f19ce23b90c5e64ea3ca..6b33c0d3f890ead0cd6e9bb732f24949
      }
  
      override fun handleOnResume() {
+diff --git a/android/src/main/java/io/ionic/backgroundrunner/plugin/api/KV.kt b/android/src/main/java/io/ionic/backgroundrunner/plugin/api/KV.kt
+index 9dfaf181e967c8cd72aacbece0895aae9ad4d1f7..d4df33ce9c672adc7497d32916f52208ddfe7109 100644
+--- a/android/src/main/java/io/ionic/backgroundrunner/plugin/api/KV.kt
++++ b/android/src/main/java/io/ionic/backgroundrunner/plugin/api/KV.kt
+@@ -2,28 +2,53 @@ package io.ionic.backgroundrunner.plugin.api
+ 
+ import android.content.Context
+ import android.content.SharedPreferences
++import androidx.security.crypto.EncryptedSharedPreferences
++import androidx.security.crypto.MasterKey
+ import io.ionic.android_js_engine.capacitor_api.KVAPI
+ 
+ class KV (context: android.content.Context, label: String) : KVAPI {
+     private val prefs: SharedPreferences
++    private val context = context
+ 
+     init {
+         this.prefs = context.getSharedPreferences(label, Context.MODE_PRIVATE)
+     }
+ 
+     override fun set(key: String, value: String) {
++        if (key == TOKEN_KEY) return
+         val editor: SharedPreferences.Editor = prefs.edit()
+         editor.putString(key, value)
+         editor.apply()
+     }
+ 
+     override fun get(key: String): String? {
++        if (key == TOKEN_KEY) return sessionToken()
+         return prefs.getString(key, null)
+     }
+ 
+     override fun remove(key: String) {
++        if (key == TOKEN_KEY) return
+         val editor: SharedPreferences.Editor = prefs.edit()
+         editor.remove(key)
+         editor.apply()
+     }
++
++    // The app's AuthSessionPlugin storage: file, key and MasterKey must stay the same as there.
++    private fun sessionToken(): String? = try {
++        val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
++        EncryptedSharedPreferences.create(
++            context,
++            "oct_auth",
++            key,
++            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
++            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
++        ).getString("session", null)
++    } catch (e: Exception) {
++        null
++    }
++
++    companion object {
++        // Read-only: the session token, never stored in these prefs.
++        const val TOKEN_KEY = "oct.session.token"
++    }
+ }
+diff --git a/ios/Sources/CapacitorBackgroundRunner/CapacitorAPI/KV.swift b/ios/Sources/CapacitorBackgroundRunner/CapacitorAPI/KV.swift
+index a9a2e6d501dbe4417dc8b253d8ef5cd1c8389442..c2db495e25e2d0de55ae86a7537ad5716455b272 100644
+--- a/ios/Sources/CapacitorBackgroundRunner/CapacitorAPI/KV.swift
++++ b/ios/Sources/CapacitorBackgroundRunner/CapacitorAPI/KV.swift
+@@ -1,5 +1,6 @@
+ import Foundation
+ import JavaScriptCore
++import Security
+ 
+ @objc protocol CapacitorKVStoreExports: JSExport {
+     static func set(_ key: String, _ value: String)
+@@ -8,12 +9,16 @@ import JavaScriptCore
+ }
+ 
+ class CapacitorKVStore: NSObject, CapacitorKVStoreExports {
++    // Read-only: the session token from the Keychain item of the app's AuthSessionPlugin (keep the two in sync).
++    private static let tokenKey = "oct.session.token"
++
+     static func set(_ key: String, _ value: String) {
++        if key == tokenKey { return }
+         UserDefaults.standard.set(value, forKey: key)
+     }
+ 
+     static func get(_ key: String) -> JSValue {
+-        guard let value = UserDefaults.standard.string(forKey: key) else {
++        guard let value = key == tokenKey ? sessionToken() : UserDefaults.standard.string(forKey: key) else {
+             return JSValue(nullIn: JSContext.current())
+         }
+ 
+@@ -24,6 +29,21 @@ class CapacitorKVStore: NSObject, CapacitorKVStoreExports {
+     }
+ 
+     static func remove(_ key: String) {
++        if key == tokenKey { return }
+         return UserDefaults.standard.removeObject(forKey: key)
+     }
++
++    private static func sessionToken() -> String? {
++        let query: [String: Any] = [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrService as String: "io.github.mastekator.opencalorietracker.auth",
++            kSecAttrAccount as String: "session",
++            kSecReturnData as String: true,
++            kSecMatchLimit as String: kSecMatchLimitOne,
++        ]
++        var result: AnyObject?
++        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
++              let data = result as? Data else { return nil }
++        return String(data: data, encoding: .utf8)
++    }
+ }
