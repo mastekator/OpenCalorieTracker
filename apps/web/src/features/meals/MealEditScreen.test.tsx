@@ -2353,3 +2353,57 @@ describe('an AI package without a product (ADR-0050 §2–§3)', () => {
     ).toBeNull();
   });
 });
+
+describe('MealEditScreen: «From the package» (OCT-1104)', () => {
+  it('typed offline by hand, the filled key replaces the value and goes in label', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const onSave = vi.fn(async (input: MealInput) => void input);
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <MealEditScreen
+            dishes={[
+              {
+                ...buckwheat,
+                source: 'barcode',
+                barcode: '4607012345678',
+                micros: { fiberG: 3, vitCMg: 1 },
+              },
+            ]}
+            units="metric"
+            onSave={onSave}
+            onClose={() => {}}
+            now={() => new Date(2026, 10, 15, 13, 24)}
+            microsEnabled
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Buckwheat' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Add from the package',
+      }),
+    );
+    const form = screen.getByRole('dialog', { name: 'Vitamins and minerals' });
+    fireEvent.change(
+      within(form).getByRole('textbox', { name: /^Vitamin C/ }),
+      {
+        target: { value: '20' },
+      },
+    );
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved and remembered for this barcode');
+    const dish = screen.getByRole('dialog', { name: 'Dish' });
+    expect(within(dish).getByText('from the label')).toBeTruthy();
+    fireEvent.click(within(dish).getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await act(async () => {});
+    expect(onSave.mock.calls[0]![0].items[0]).toHaveProperty('micros', {
+      fiberG: 3,
+      vitCMg: 30,
+      label: ['vitCMg'],
+    });
+    vi.restoreAllMocks();
+  });
+});

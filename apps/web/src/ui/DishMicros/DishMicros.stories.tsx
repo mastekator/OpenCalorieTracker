@@ -102,3 +102,17 @@ export const LabelDishDark: Story = { args: labelDish, globals: dark };
 const manual = { source: 'manual', micros: { fiberG: 3 } };
 export const Manual: Story = { args: manual };
 export const ManualDark: Story = { args: manual, globals: dark };
+
+/** «From the package» offered (ADR-0064 §6): some keys missing → «Add». */
+const addPack = { source: 'barcode', onPack: () => {} };
+export const AddFromPackage: Story = { args: addPack };
+export const AddFromPackageDark: Story = { args: addPack, globals: dark };
+export const AddFromPackageNarrow: Story = { args: addPack, globals: narrow };
+/** All eight known, some from the package → «Edit». */
+const editPack = {
+  source: 'barcode',
+  onPack: () => {},
+  micros: { ...meta.args.micros, vitDMcg: 2, label: ['vitDMcg'] as MicroKey[] },
+};
+export const EditFromPackage: Story = { args: editPack };
+export const EditFromPackageDark: Story = { args: editPack, globals: dark };
