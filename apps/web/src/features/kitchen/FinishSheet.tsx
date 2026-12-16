@@ -16,7 +16,7 @@ import {
 } from '@oct/shared';
 import type { ReadyLeft } from '../../data/DataContext';
 import { useT } from '../../i18n';
-import { Check, ChevronLeft, CookingPot, Package } from 'lucide-react';
+import { Check, CookingPot, Package } from 'lucide-react';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
@@ -259,9 +259,8 @@ export function FinishSheet({
           matching ? 'fridge.writeoff.match.title' : 'fridge.writeoff.row',
         )}
         onClose={onClose}
-        action={{
+        back={{
           label: t('fridge.writeoff.back'),
-          icon: ChevronLeft,
           onClick: () => setStep(matching ? 'writeoff' : 'main'),
         }}
         footer={
