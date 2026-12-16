@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-920 · Vitamins and minerals from the package</title>
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-920. Screen parts use tokens only (../oct-786/tokens.css). No new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; position: relative; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.phone.w320 { width: 320px; }
+.scroll { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.desk + figcaption { width: 720px; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: grid; gap: var(--space-4); align-content: start; max-width: 560px; }
+.bg-h { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.card { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.supp { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.supp i { width: 28px; height: 28px; border-radius: var(--radius-full); border: 2px solid var(--color-border-strong); flex: none; }
+.supp span { flex: 1; display: grid; } .supp small { color: var(--color-text-secondary); font-size: var(--text-footnote-size); }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row__main { flex: 1; min-width: 0; display: grid; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.chev { color: var(--color-text-disabled); display: grid; }
+.clamp { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- sheets ---- */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-12); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); }
+.sheet--auto { top: auto; }
+.phone.tall .sheet { position: relative; top: auto; margin-top: var(--space-12); flex: 1; }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); flex: none; }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); padding: 0; }
+.sheet__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--screen-gutter) var(--space-4); overflow: hidden; }
+.sheet__body > * { flex-shrink: 0; }
+.sheet__foot { display: grid; gap: var(--space-2); padding: var(--space-3) var(--screen-gutter) calc(var(--space-6) + var(--space-2)); border-top: 1px solid var(--color-separator); background: var(--color-bg); }
+.dialog { position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--dialog-max-width); max-height: calc(100% - var(--space-12)); display: flex; flex-direction: column;
+  background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-toast); overflow: hidden; }
+.dialog .sheet__foot { padding-bottom: var(--space-4); display: flex; justify-content: flex-end; }
+.desk .scrim { z-index: 1; }
+
+/* ---- fields and buttons ---- */
+.field { display: grid; gap: var(--space-1); align-content: start; }
+.lab { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.input { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-4); box-sizing: border-box;
+  border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; min-width: 0; }
+.input > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input--big { min-height: var(--control-height-lg); font-size: var(--text-title-size); font-weight: 600; }
+.input--focus { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.input--err { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.ph { color: var(--color-text-secondary); font-weight: 400; }
+.err { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-danger); }
+.hint { margin: 0; padding-inline: var(--space-1); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.hint b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { min-height: var(--tap-min); min-width: var(--tap-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text);
+  font: 500 var(--text-subhead-size) var(--font-sans); }
+.chip[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.btn { font-family: var(--font-sans); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); font-size: var(--text-body-size); font-weight: 600; background: none; color: var(--color-accent); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--wide { width: 100%; min-height: var(--control-height-lg); }
+.btn--danger { color: var(--color-danger); }
+.banner { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.banner svg { flex: none; color: var(--color-accent); }
+.notice { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); background: var(--color-notice); color: var(--color-text-secondary); }
+.notice--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+.notice ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.search { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text-secondary); }
+.search b { color: var(--color-text); font-weight: 400; flex: 1; }
+.hl { background: var(--color-accent-soft); color: var(--color-text); border-radius: var(--radius-sm); }
+
+/* ---- NEW: composition block (CompositionList) ---- */
+.comp__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-inline: var(--space-4); }
+.comp__head h3 { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); font-weight: 600; color: var(--color-text-secondary); text-transform: none; }
+.comp__head span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crow { padding-right: 0; }
+.crow .row__main { cursor: pointer; }
+.crow__del { flex: none; width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; background: none; color: var(--color-text-secondary); padding: 0; }
+.crow--err .row__v { color: var(--color-danger); }
+.crow--new { background: var(--color-accent-soft); }
+.tag { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-style: normal; vertical-align: 1px; white-space: nowrap; }
+.add-row { color: var(--color-accent); font-weight: 600; cursor: pointer; }
+.add-row svg { color: var(--color-accent); }
+
+/* ---- micronutrients (from OCT-786) + NEW parts ---- */
+.cov { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.nut { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; }
+.nut__name { font-size: var(--text-body-size); }
+.nut__v { font-variant-numeric: tabular-nums; font-size: var(--text-subhead-size); color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
+.nut__v b { color: var(--color-text); font-weight: 600; }
+.nut__split { grid-column: 1 / -1; margin-top: calc(-1 * var(--space-1)); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.nut__meter { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 64px; gap: var(--space-3); align-items: center; }
+.meter { height: 6px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--color-border-strong); }
+.pct { font-variant-numeric: tabular-nums; font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-align: right; white-space: nowrap; }
+/* UL note: neutral — text colour, outline icon, no tint */
+.ul { grid-column: 1 / -1; display: flex; gap: var(--space-1); align-items: flex-start; margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text); }
+.ul svg { width: var(--icon-size-xs); height: var(--icon-size-xs); margin-top: 2px; color: var(--color-text-secondary); flex: none; }
+.mlist .row { padding-block: var(--space-3); }
+.foot-note { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.big { margin: 0; font: 700 var(--text-large-title-size)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
+.big small { font: 400 var(--text-subhead-size) var(--font-sans); color: var(--color-text-secondary); letter-spacing: 0; }
+.scrolly { overflow: auto; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--text-subhead-size); font-variant-numeric: tabular-nums; }
+.kv dt { color: var(--color-text-secondary); } .kv dd { margin: 0; text-align: right; }
+.kcal { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.kcal b { font: 700 var(--text-large-title-size)/1.1 var(--font-sans); color: var(--color-text); font-variant-numeric: tabular-nums; }
+
+/* ---- dish sheet stand-in (existing) ---- */
+.hero { display: flex; gap: var(--space-3); align-items: center; }
+.hero__dot { width: 44px; height: 44px; flex: none; border-radius: var(--radius-full); background: var(--color-surface-2); }
+.hero__dot--water { background: var(--color-water-soft); }
+.hero__name { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hero__kcal { margin: 0; font-size: var(--text-footnote-size); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.hero > div { min-width: 0; }
+.switch { width: 51px; height: 31px; flex: none; border-radius: var(--radius-full); background: var(--color-accent); position: relative; }
+.switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: var(--radius-full); background: var(--color-on-accent); }
+
+/* ---- DishMicros (existing) + NEW: entry action, per-row source tag ---- */
+.dm { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2);
+  font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.dm p { margin: 0; }
+.dm__title { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-weight: 600; color: var(--color-text); }
+.dm__kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); font-variant-numeric: tabular-nums; }
+.dm__kv dt { min-width: 0; } .dm__kv dd { margin: 0; text-align: end; color: var(--color-text); white-space: nowrap; }
+.nodata { color: var(--color-text-secondary); font-style: italic; }
+.dm__add { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3)); padding: 0 var(--space-3);
+  border: 0; border-top: 1px solid var(--color-separator); border-radius: 0 0 var(--radius-md) var(--radius-md); background: none; color: var(--color-accent);
+  font: 600 var(--text-subhead-size) var(--font-sans); text-align: start; cursor: pointer; }
+
+/* ---- NEW: package form ---- */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.seg button { min-height: var(--tap-min); border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: 500 var(--text-subhead-size) var(--font-sans); padding: 0 var(--space-2); }
+.seg button[aria-pressed="true"] { background: var(--color-surface); font-weight: 600; box-shadow: 0 0 0 1px var(--color-separator); }
+.frow { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height-lg); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); box-sizing: border-box; }
+.frow + .frow::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.frow--read { background: var(--color-accent-soft); }
+.frow .row__main { gap: 2px; }
+.frow .input { width: auto; min-width: 132px; max-width: 60%; flex: none; justify-content: flex-end; padding: 0 var(--space-2) 0 var(--space-3); background: var(--color-bg); }
+.frow .input > span:first-child { flex: 1; min-width: 4ch; text-align: end; }
+.frow .input--off { opacity: .5; }
+.unit { flex: none; color: var(--color-text-secondary); font-size: var(--text-subhead-size); }
+.unitbtn { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap-min); margin-block: calc(-1 * var(--space-2)); padding: 0 var(--space-1); border: 0; background: none;
+  color: var(--color-accent); font: 600 var(--text-subhead-size) var(--font-sans); }
+.unitbtn svg { width: var(--icon-size-xs); height: var(--icon-size-xs); }
+.frow__err { padding: 0 var(--space-4) var(--space-3); }
+.frow__conv { padding: 0 var(--space-4) var(--space-3); }
+.reading { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); }
+.thumb { width: 44px; height: 44px; flex: none; border-radius: var(--radius-sm); background: repeating-linear-gradient(0deg, var(--color-surface-2) 0 6px, var(--color-separator) 6px 7px); }
+.spin { width: 20px; height: 20px; flex: none; border-radius: var(--radius-full); border: 2px solid var(--color-separator); border-top-color: var(--color-accent); }
+.reading > span:nth-child(2) { flex: 1; color: var(--color-text); font-size: var(--text-subhead-size); }
+.btn[disabled] { opacity: .45; }
+.prod { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.toast { position: absolute; left: var(--screen-gutter); right: var(--screen-gutter); bottom: calc(var(--control-height-lg) + var(--space-12)); z-index: 3; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); font-size: var(--text-subhead-size); box-shadow: var(--shadow-toast); }
+/* tall frames show the whole scroll */
+.phone.tall .sheet__body { overflow: visible; }
+/* Large iOS text size (≈ AX1) emulated inside one frame */
+.xl { --text-body-size: 1.4rem; --text-headline-size: 1.4rem; --text-subhead-size: 1.3rem; --text-footnote-size: 1.15rem; --text-caption-size: 1.05rem; }
+.xl .dm__kv { grid-template-columns: minmax(0, 1fr); } .xl .dm__kv dd { text-align: start; white-space: normal; margin-bottom: var(--space-2); }
+.xl .frow { flex-wrap: wrap; } .xl .frow .row__main { flex-basis: 100%; } .xl .frow .input { margin-inline-start: auto; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = '\u00a0';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const loc = () => lang === 'en' ? 'en-US' : 'ru-RU';
+const num = v => v.toLocaleString(loc(), { maximumFractionDigits: v < 100 ? 1 : 0 }).replace(/\s/g, NB);
+const pc = v => `${num(Math.round(v))}${lang === 'en' ? '' : NB}%`;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'), close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  x: sv('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'), plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  search: sv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), camera: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+};
+const U = u => ({ g: L('г', 'g'), mg: L('мг', 'mg'), mcg: L('мкг', 'µg'), iu: L('МЕ', 'IU') })[u];
+const amt = (v, u) => `${num(v)}${NB}${U(u)}`;
+I.down = sv('<path d="m7 10 5 5 5-5"/>'); I.alert = sv('<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>');
+I.wifi = sv('<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.7M12 20h.01"/>');
+const ML = () => L('мл', 'ml');
+
+// Edge data: 80 chars with spaces, one 40-char word.
+const LONG80 = () => L('Напиток сокосодержащий витаминизированный апельсин и юдзу с мякотью, без сахара 0,5', 'Vitamin-enriched orange and yuzu juice drink with pulp, no added sugar, 0.5 l bottle')
+  .padEnd(80, '.').slice(0, 80);
+const WORD40 = () => L('Мультивитаминныйапельсиновыйэнергетикзеро', 'Multivitaminorangeenergydrinkzerosugarmax').slice(0, 40);
+
+// The 8 module nutrients: [key, name, unit]
+const NUT = () => [['fiber', L('Клетчатка', 'Fiber'), 'g'], ['na', L('Натрий', 'Sodium'), 'mg'], ['k', L('Калий', 'Potassium'), 'mg'], ['ca', L('Кальций', 'Calcium'), 'mg'],
+  ['fe', L('Железо', 'Iron'), 'mg'], ['mg', L('Магний', 'Magnesium'), 'mg'], ['c', L('Витамин C', 'Vitamin C'), 'mg'], ['d', L('Витамин D', 'Vitamin D'), 'mcg']];
+const N = k => NUT().find(n => n[0] === k);
+const DRINK = () => 'You C1000 Orange';
+
+/* ---------- backgrounds and the existing dish sheet (stand-in) ---------- */
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), '', L('Вес', 'Weight'), L('Профиль', 'Profile')]
+  .map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const todayBg = () => `<div class="scroll"><h1 class="bg-h">${L('Сегодня', 'Today')}</h1><section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>640</b>${L('ккал', 'kcal')}</p></section></div>${tabbar(0)}`;
+const head = (t, back, close = true) => `<div class="sheet__head">${back ? `<button class="iconbtn" aria-label="${L('Назад', 'Back')}">${I.back}</button>` : '<span></span>'}<h2 id="dlg-t">${t}</h2>${close ? `<button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button>` : '<span></span>'}</div>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}${o.w320 ? ' w320' : ''}${o.xl ? ' xl' : ''}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const sheet = (title, body, foot, o = {}) => `${o.tall ? '' : todayBg() + '<div class="scrim"></div>'}<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+  <div class="sheet__handle"></div>${head(title, o.back)}<div class="sheet__body${o.scroll ? ' scrolly' : ''}">${body}</div>${foot ? `<div class="sheet__foot">${foot}</div>` : ''}</div>${o.toast ? `<div class="toast" role="status">${o.toast}</div>` : ''}`;
+const btn = (t, k = '', icon = '', dis) => `<button class="btn btn--wide ${k ? 'btn--' + k : ''}"${dis ? ' disabled aria-disabled="true"' : ''}>${icon}${t}</button>`;
+const input = (val, o = {}) => `<div class="input${o.focus ? ' input--focus' : ''}${o.err ? ' input--err' : ''}${o.off ? ' input--off' : ''}"${o.id ? ` id="${o.id}"` : ''}><span>${val}</span>${o.after || ''}</div>`;
+const fld = (lab, inner) => `<div class="field"><span class="lab">${lab}</span>${inner}</div>`;
+
+/* ---------- DishMicros with the new entry ----------
+   vals: key -> [value, 'off'|'label'] for the current amount. o: { amountText, src, allLabel, action, mark } */
+function dm(vals, o = {}) {
+  const tagged = !o.allLabel && Object.values(vals).some(v => v[1] === 'label');
+  const rows = NUT().map(([k, name, u]) => {
+    const v = vals[k];
+    const val = v == null ? `<span class="nodata">${L('нет данных', 'no data')}</span>` : `${amt(v[0], u)}${tagged && v[1] === 'label' ? ` <i class="tag">${L('с этикетки', 'from the label')}</i>` : ''}`;
+    return `<dt>${name}</dt><dd>${val}</dd>`;
+  }).join('');
+  const missing = NUT().some(([k]) => vals[k] == null);
+  const action = o.action ?? (missing ? 'add' : null);
+  return `<section class="dm${o.mark ? ' mark' : ''}">${o.src ? `<p>${o.src}</p>` : ''}
+    <h3 class="dm__title">${L('Клетчатка и микроэлементы на', 'Fiber and micronutrients for')} ${o.amountText}</h3>
+    ${o.allLabel ? `<p>${L('Витамины и минералы — с этикетки', 'Vitamins and minerals: from the label')}</p>` : ''}
+    <dl class="dm__kv">${rows}</dl>
+    ${action ? `<button class="dm__add">${action === 'add' ? I.plus : I.camera}${action === 'add' ? L('Добавить с упаковки', 'Add from the package') : L('Изменить с упаковки', 'Edit from the package')}</button>` : ''}</section>`;
+}
+const srcOFF = () => L('Как посчитано: Open Food Facts', 'How it was counted: Open Food Facts');
+const srcLabel = () => L('Как посчитано: с этикетки', 'How it was counted: from the label');
+const dishHero = (name, kcalLine, water) => `<div class="hero"><span class="hero__dot${water ? ' hero__dot--water' : ''}"></span><div><p class="hero__name">${name}</p><p class="hero__kcal">${kcalLine}</p></div></div>`;
+const gLine = (k, p, f, c) => { const g = NB + L('г', 'g'); return `${num(k)}${NB}${L('ккал', 'kcal')} · ${L('Б', 'P')}${NB}${p}${g} · ${L('Ж', 'F')}${NB}${f}${g} · ${L('У', 'C')}${NB}${c}${g}`; };
+function dishSheet(name, kcal, amountField, micros, o = {}) {
+  return sheet(L('Блюдо', 'Dish'), `${dishHero(name, kcal, o.water)}${fld(o.water ? L('Объём', 'Amount') : L('Вес', 'Weight'), input(amountField))}${micros}`,
+    btn(L('Сохранить', 'Save'), 'primary'), { tall: o.tall, scroll: true, toast: o.toast });
+}
+
+/* ---------- the package form ----------
+   s: { per: '100'|'serv', serving, vals: {k: text}, read: Set, state: 'empty'|'reading'|'read'|'unreadable'|'offline'|'noai', err: k, focus: k, units: {k:'iu'|'salt'}, conv: {k: text}, existing: {k: text}, water } */
+function frow([k, name, u], s) {
+  const v = s.vals?.[k] ?? '';
+  const unitKey = s.units?.[k];
+  const switchable = k === 'd' || k === 'na';
+  const unitTxt = unitKey === 'iu' ? U('iu') : unitKey === 'salt' ? L('г соли', 'g salt') : U(u);
+  const unit = switchable
+    ? `<button class="unitbtn" aria-label="${L('Единица', 'Unit')}: ${unitTxt}. ${L('Сменить', 'Change')}">${unitTxt}${I.down}</button>`
+    : `<span class="unit" aria-hidden="true">${U(u)}</span>`;
+  const sub = s.existing?.[k] ? `<span class="row__sub">${L('сейчас', 'now')} ${s.existing[k]} · Open Food Facts</span>` : '';
+  const err = s.err === k;
+  const label = unitKey === 'salt' ? L('Натрий (соль)', 'Sodium (salt)') : name;
+  return `<li class="frow${s.read?.has(k) ? ' frow--read' : ''}"><span class="row__main"><span>${label}</span>${sub}</span>
+    ${input(v || `<span class="ph">—</span>`, { focus: s.focus === k && !err, err, off: s.state === 'reading', after: unit })}</li>
+    ${err ? `<li class="frow__err"><p class="err" role="alert">${s.errText}</p></li>` : ''}
+    ${s.conv?.[k] ? `<li class="frow__conv"><p class="hint" role="status">${s.conv[k]}</p></li>` : ''}`;
+}
+function packBody(s) {
+  const unitName = s.water ? ML() : L('г', 'g');
+  const shoot = {
+    empty: btn(L('Сфотографировать таблицу', 'Photograph the table'), 'tonal', I.camera),
+    read: btn(L('Сфотографировать ещё раз', 'Photograph again'), '', I.camera),
+    unreadable: `<p class="notice notice--warn" role="alert">${I.alert}<span>${L('Не удалось прочитать таблицу — впишите значения вручную.', 'Couldn’t read the table — enter the values by hand.')}</span></p>${btn(L('Сфотографировать ещё раз', 'Photograph again'), '', I.camera)}`,
+    reading: `<div class="reading" role="status" aria-live="polite"><span class="thumb"></span><span>${L('Читаем таблицу…', 'Reading the table…')}</span><span class="spin" aria-hidden="true"></span></div>`,
+    offline: `${btn(L('Сфотографировать таблицу', 'Photograph the table'), 'tonal', I.camera, true)}<p class="hint">${L('Нужна сеть, чтобы прочитать фото. Вписать вручную можно и так.', 'Reading a photo needs a connection. You can still type the values.')}</p>`,
+    noai: '',
+  }[s.state || 'empty'];
+  const banner = s.state === 'read' ? `<div class="banner" role="status">${I.check}<span>${L(`С упаковки прочитано ${s.readCount} из 8. Проверьте — сохранится только после «Сохранить».`, `Read from the package: ${s.readCount} of 8. Check them — nothing is saved until you tap Save.`)}</span></div>` : '';
+  const dropped = s.dropped ? `<div class="notice" role="note">${I.info}<span>${s.dropped}</span></div>` : '';
+  const seg = `<div class="field"><span class="lab">${L('Значения на упаковке', 'Values on the package')}</span><div class="seg" role="group" aria-label="${L('Значения на упаковке', 'Values on the package')}">
+    <button aria-pressed="${s.per !== 'serv'}">${L('На 100', 'Per 100')}${NB}${unitName}</button><button aria-pressed="${s.per === 'serv'}">${L('На порцию', 'Per serving')}</button></div></div>
+    ${s.per === 'serv' ? fld(L('Порция на упаковке', 'Serving on the package'), input(s.serving, { after: `<span class="unit">${unitName}</span>`, focus: s.focus === 'serving' })) : ''}`;
+  return `<p class="prod">${s.prod}</p>${shoot}${banner}
+    ${seg}
+    <section class="list"><ul class="list__rows">${NUT().map(n => frow(n, s)).join('')}</ul>
+    <p class="list__footer">${L('Впишите только то, что напечатано. Пустое поле — без изменений.', 'Enter only what’s printed. Empty fields stay as they are.')}${s.barcode ? ' ' + L('Запомним для этого штрихкода: следующий скан даст их сразу. Видно только вам.', 'We’ll remember them for this barcode, so the next scan has them. Only you see them.') : ''}</p></section>${dropped}`;
+}
+const packTitle = () => L('Витамины и минералы', 'Vitamins and minerals');
+const pack = (s, o = {}) => sheet(packTitle(), packBody(s), btn(L('Сохранить', 'Save'), 'primary'), { back: true, scroll: true, tall: o.tall });
+const drinkProd = () => `${DRINK()} · 140${NB}${ML()}`;
+const BASEF = () => ({ prod: drinkProd(), water: true, barcode: true });
+
+/* ---------- day: top sources ---------- */
+function topC() {
+  const rows = [[DRINK(), L('Вода · 140 мл, 10:30', 'Water · 140 ml, 10:30'), 1000, 93, true], [L('Апельсин', 'Orange'), L('Перекус · база, 150 г', 'Snack · database, 150 g'), 80, 7]];
+  return `<p class="big">${amt(1080, 'mg')} <small>${L('из', 'of')} ${amt(95, 'mg')}</small></p>
+    <section class="list"><h3 class="list__title">${L('Больше всего дали', 'Top sources')}</h3>
+    <ul class="list__rows">${rows.map(([n, s, v, p, m]) => `<li class="row${m ? ' mark' : ''}" role="button" tabindex="0" aria-label="${n}, ${s}: ${amt(v, 'mg')}, ${p} ${L('процентов итога', 'percent of total')}. ${L('Открыть запись', 'Open entry')}">
+      <span class="row__main"><span class="clamp">${n}</span><span class="row__sub">${s}</span></span><span class="row__v">${amt(v, 'mg')} · ${p}${NB}%</span><span class="chev">${I.chev}</span></li>`).join('')}</ul></section>`;
+}
+
+/* ---------- drink entry (water mark) sheet, OCT-797 stand-in ---------- */
+function drinkSheet(micros) {
+  const body = `${dishHero(DRINK(), gLine(64, 0, 0, 16), true)}
+    <div class="row2">${fld(L('Объём', 'Amount'), input('140', { after: `<span class="unit">${ML()}</span>` }))}${fld(L('Время', 'Time'), input('10:30'))}</div>
+    <ul class="list__rows"><li class="row"><span class="row__main"><span>${L('Считать в воду', 'Count as water')}</span><span class="row__sub">${L('+140 мл к воде за день', '+140 ml to today’s water')}</span></span><span class="switch" role="switch" aria-checked="true" aria-label="${L('Считать в воду', 'Count as water')}"></span></li></ul>
+    ${micros}`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="sheet__handle"></div>${head(L('Напиток', 'Drink'))}<div class="sheet__body">${body}</div>
+    <div class="sheet__foot">${btn(L('Сохранить', 'Save'), 'primary')}<button class="btn btn--wide btn--danger">${L('Удалить запись', 'Delete entry')}</button></div></div>`;
+}
+
+/* ---------- desktop ---------- */
+const side = () => `<nav class="side" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), L('Вес', 'Weight'), L('Профиль', 'Profile')].map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const desk = (title, body, foot, cap, back) => `<figure><div class="desk">${side()}<div class="desk__main"><h1 class="bg-h">${L('Сегодня', 'Today')}</h1><section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>640</b>${L('ккал', 'kcal')}</p></section></div><div class="scrim"></div>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${head(title, back)}<div class="sheet__body scrolly">${body}</div>${foot ? `<div class="sheet__foot">${foot}</div>` : ''}</div></div><figcaption>${cap}</figcaption></figure>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  const g = L('г', 'g');
+  const ml140 = `140${NB}${ML()}`, g150 = `150${NB}${g}`;
+  const yog = L('Йогурт питьевой «Летний» 2,5 %', 'Summer drinking yogurt 2.5%');
+  const yogProd = `${yog} · ${g150}`;
+  const dropped = L('Не взяли «Кальций 15 %» — только % от нормы, без количества. Нужно — впишите вручную.', 'Left out “Calcium 15%”: only % daily value, no amount. Add it by hand if you need it.');
+  const READ = { ...BASEF(), state: 'read', per: 'serv', serving: '140', vals: { c: num(1000), na: '20' }, read: new Set(['c', 'na']), readCount: 2, dropped };
+  const copy = [
+    ['micros.dish.add_from_pack', 'Добавить с упаковки', 'Add from the package'],
+    ['micros.dish.edit_from_pack', 'Изменить с упаковки', 'Edit from the package'],
+    ['micros.dish.src.label', 'Как посчитано: с этикетки', 'How it was counted: from the label'],
+    ['micros.dish.micros_from_label', 'Витамины и минералы — с этикетки', 'Vitamins and minerals: from the label'],
+    ['micros.dish.tag_label', 'с этикетки', 'from the label'],
+    ['micros.pack.title', 'Витамины и минералы', 'Vitamins and minerals'],
+    ['micros.pack.shoot', 'Сфотографировать таблицу', 'Photograph the table'],
+    ['micros.pack.shoot_again', 'Сфотографировать ещё раз', 'Photograph again'],
+    ['micros.pack.reading', 'Читаем таблицу…', 'Reading the table…'],
+    ['micros.pack.read', 'С упаковки прочитано {n} из 8. Проверьте — сохранится только после «Сохранить».', 'Read from the package: {n} of 8. Check them — nothing is saved until you tap Save.'],
+    ['micros.pack.unreadable', 'Не удалось прочитать таблицу — впишите значения вручную.', 'Couldn’t read the table — enter the values by hand.'],
+    ['micros.pack.offline', 'Нужна сеть, чтобы прочитать фото. Вписать вручную можно и так.', 'Reading a photo needs a connection. You can still type the values.'],
+    ['micros.pack.dropped_pct', 'Не взяли «{line}» — только % от нормы, без количества. Нужно — впишите вручную.', 'Left out “{line}”: only % daily value, no amount. Add it by hand if you need it.'],
+    ['micros.pack.basis', 'Значения на упаковке', 'Values on the package'],
+    ['micros.pack.per100', 'На 100 {unit}', 'Per 100 {unit}'],
+    ['micros.pack.per_serving', 'На порцию', 'Per serving'],
+    ['micros.pack.serving', 'Порция на упаковке', 'Serving on the package'],
+    ['micros.pack.hint', 'Впишите только то, что напечатано. Пустое поле — без изменений.', 'Enter only what’s printed. Empty fields stay as they are.'],
+    ['micros.pack.remember', 'Запомним для этого штрихкода: следующий скан даст их сразу. Видно только вам.', 'We’ll remember them for this barcode, so the next scan has them. Only you see them.'],
+    ['micros.pack.now', 'сейчас {value} · Open Food Facts', 'now {value} · Open Food Facts'],
+    ['micros.pack.unit_salt', 'г соли', 'g salt'],
+    ['micros.pack.sodium_salt', 'Натрий (соль)', 'Sodium (salt)'],
+    ['micros.pack.from_salt', '= {value} натрия', '= {value} sodium'],
+    ['micros.pack.from_iu', '= {value}', '= {value}'],
+    ['micros.pack.too_much', 'Для {name} на {basis} — не больше {max}. Проверьте единицу.', '{name} per {basis} is at most {max}. Check the unit.'],
+    ['micros.pack.saved', 'Сохранено', 'Saved'],
+    ['micros.pack.saved_barcode', 'Сохранено и запомнено для штрихкода', 'Saved and remembered for this barcode'],
+  ].map(([k, ru, en]) => `<tr><td>${k}</td><td>${ru}</td><td>${en}</td></tr>`).join('');
+
+  const yogOFF = { ca: [180, 'off'], na: [75, 'off'] };
+  const yogMixed = { ...yogOFF, fiber: [0, 'label'], d: [1.8, 'label'], k: [210, 'label'] };
+  const drinkLabel = { c: [1000, 'label'], na: [20, 'label'] };
+  const labelFull = { fiber: [3.2, 'label'], na: [240, 'label'], k: [310, 'label'], ca: [96, 'label'], fe: [2.4, 'label'], mg: [64, 'label'], c: [0, 'label'], d: [0.8, 'label'] };
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-920 · ${L('Витамины и минералы с упаковки', 'Vitamins and minerals from the package')}</h1>
+<p class="doc-lead">${L('В блоке «Клетчатка и микроэлементы» блюда — одно действие «Добавить с упаковки», когда чего-то из восьми нет. Оно открывает второй шаг того же листа: фото таблицы или ручной ввод восьми полей, проверка до сохранения. Источник — «с этикетки»: строкой, если с этикетки всё, или меткой у значения, если часть из Open Food Facts. Напиток, записанный в воду, получает тот же блок. На карточках, «Сегодня» и экране проверки — ничего нового. Пунктиром обведено новое.', 'The dish’s “Fiber and micronutrients” block gets one action, “Add from the package”, when any of the eight is missing. It opens the next step of the same sheet: photograph the table or type eight fields, and check before saving. The source is “from the label”: as a line when everything came from it, or as a tag on a value when part came from Open Food Facts. A drink saved as water gets the same block. Nothing new on cards, Today or the review screen. New parts are outlined with a dashed line.')}</p>
+
+<section id="entry"><h2 class="doc-h2">1 · ${L('Вход в «Как посчитано»', 'Entry in “How it was counted”')}</h2><div class="frames">
+${phone(dishSheet(DRINK(), gLine(64, 0, 0, 16), ml140, dm({}, { src: srcOFF(), amountText: ml140, mark: true }), { tall: true }), `<b>A · ${L('По штрихкоду, в Open Food Facts нет ничего (OCT-913)', 'By barcode, nothing in Open Food Facts (OCT-913)')}</b> — ${L('все восемь «нет данных»; последней строкой блока — «+ Добавить с упаковки» (44 pt, цвет акцента, разделитель сверху). Без пояснений и баннеров: действие стоит там, где пользователь видит пустоту.', 'all eight say “no data”; the block’s last row is “+ Add from the package” (44 pt, accent colour, separator above). No explanations or banners: the action sits right where the user sees the gap.')}`, { tall: true })}
+${phone(dishSheet(yog, gLine(98, 4.5, 3.8, 12), g150, dm(yogOFF, { src: srcOFF(), amountText: g150, mark: true }), { tall: true }), `<b>B · ${L('Open Food Facts дал часть', 'Open Food Facts has some')}</b> — ${L('кальций и натрий есть, остальных нет — действие то же. Когда все восемь есть из базы — действия нет (AC-A.1).', 'calcium and sodium are there, the rest are missing — same action. When the database has all eight — no action (AC-A.1).')}`, { tall: true })}
+${phone(dishSheet(yog, gLine(98, 4.5, 3.8, 12), g150, '', { tall: true }), `<b>C · ${L('Модуль «Клетчатка и микроэлементы» выключен', 'The “Fiber and micronutrients” module is off')}</b> — ${L('блока нет, значит и действия нет (AC-A.3). Встроенная база, рецепты и блюда по фото еды — тоже без действия.', 'no block, so no action (AC-A.3). Built-in database, recipes and food-photo dishes — no action either.')}`, { tall: true })}
+</div></section>
+
+<section id="form"><h2 class="doc-h2">2 · ${L('Форма: фото таблицы или ручной ввод', 'Form: photo of the table or typing')}</h2><div class="frames">
+${phone(pack({ ...BASEF(), state: 'empty', per: '100' }, { tall: true }), `<b>D · ${L('Пустая', 'Empty')}</b> — ${L('второй шаг листа «Блюдо», «‹» назад. Сверху — что за продукт; главная кнопка — «Сфотографировать таблицу» (камера сразу, без выбора). Переключатель «На 100 мл / На порцию» — 2 сегмента, по умолчанию «на 100». Восемь строк: название слева, поле справа с единицей. Цифровая клавиатура с запятой. Все поля необязательны.', 'the next step of the Dish sheet, “‹” goes back. On top — which product; the main button is “Photograph the table” (opens the camera straight away). The “Per 100 ml / Per serving” switch has 2 segments, “per 100” by default. Eight rows: name on the left, field with its unit on the right. Decimal keypad. All fields optional.')}`, { tall: true })}
+${phone(pack({ ...BASEF(), state: 'reading', per: '100' }), `<b>E · ${L('Чтение идёт', 'Reading')}</b> — ${L('вместо кнопки — миниатюра фото, «Читаем таблицу…» и индикатор (role=status). Поля приглушены и недоступны, «Назад» отменяет чтение. Обычно 3–8 с.', 'the button turns into the photo thumbnail, “Reading the table…” and a spinner (role=status). Fields are dimmed and inactive; Back cancels the read. Usually 3–8 s.')}`)}
+${phone(pack(READ, { tall: true }), `<b>F · ${L('Прочитано — проверка до сохранения', 'Read — check before saving')}</b> — ${L('баннер: сколько из 8 прочитано и что ничего ещё не сохранено. Прочитанные поля — с мягкой подложкой акцента; не напечатанные — пустые, не ноль. Этикетка дала «на бутылку» — переключатель сам встал на «На порцию», порция = 140 мл из этикетки. Строки только с % от нормы — серой плашкой под полями, не молча. Любое поле можно поправить или стереть.', 'a banner: how many of 8 were read and that nothing is saved yet. Read fields have a soft accent fill; unprinted ones stay empty, not zero. The label gave “per bottle”, so the switch moved to “Per serving” with 140 ml from the label. Lines with only % daily value go to a grey note under the fields, never silently. Every field can be edited or cleared.')}`, { tall: true })}
+${phone(pack({ ...BASEF(), state: 'unreadable', per: '100', focus: 'fiber' }), `<b>G · ${L('Таблица не прочитана (E-1)', 'Table not read (E-1)')}</b> — ${L('жёлтая плашка с текстом из проработки (role=alert), кнопка «Сфотографировать ещё раз», фокус — в первом поле. Запись не меняется.', 'a yellow notice with the copy from the spec (role=alert), a “Photograph again” button, focus in the first field. The entry doesn’t change.')}`)}
+${phone(pack({ ...BASEF(), state: 'offline', per: '100' }), `<b>H · ${L('Офлайн', 'Offline')}</b> — ${L('кнопка видна, но неактивна, под ней — почему и что можно сделать. Ручной ввод работает. Сеть вернулась — кнопка активна без перезагрузки.', 'the button is visible but inactive; under it — why and what to do. Typing works. When the connection is back, the button turns active on its own.')}`)}
+${phone(pack({ prod: yogProd, state: 'noai', per: '100', barcode: true, vals: { d: '48', na: '0,13', fiber: '0' }, units: { d: 'iu', na: 'salt' }, focus: 'd',
+  conv: { d: L('= 1,2 мкг', '= 1.2 µg'), na: L('= 52 мг натрия', '= 52 mg sodium') }, existing: { ca: L('120 мг', '120 mg'), na: L('50 мг', '50 mg') } }, { tall: true }),
+  `<b>I · ${L('Без ИИ — только ручной ввод; МЕ и соль', 'No AI — typing only; IU and salt')}</b> — ${L('кнопки фото нет. У натрия и витамина D единица — кнопка: «мг ⇄ г соли», «мкг ⇄ МЕ»; пересчёт сразу под полем (÷ 2,5 и ÷ 40, AC-B.4). Если значение уже есть из Open Food Facts — под названием «сейчас 120 мг · Open Food Facts»: пустое поле его оставит, заполненное заменит (AC-B.6, C.3).', 'no photo button. Sodium and vitamin D have a unit button: “mg ⇄ g salt”, “µg ⇄ IU”; the conversion shows right under the field (÷ 2.5 and ÷ 40, AC-B.4). If Open Food Facts already has a value — “now 120 mg · Open Food Facts” under the name: an empty field keeps it, a filled one replaces it (AC-B.6, C.3).')}`, { tall: true })}
+${phone(pack({ ...BASEF(), state: 'empty', per: '100', vals: { c: num(50000) }, err: 'c', errText: L(`Для витамина C на 100 мл — не больше ${amt(5000, 'mg')}. Проверьте единицу.`, `Vitamin C per 100 ml is at most ${amt(5000, 'mg')}. Check the unit.`) }, { tall: true }), `<b>J · ${L('Недопустимое значение (AC-B.7)', 'Impossible value (AC-B.7)')}</b> — ${L('выше потолка ADR-0053 на 100 г/мл (на порцию — пересчитанного на её граммы): красная рамка и текст под полем, role=alert. «Сохранить» активна, но не сохраняет — ставит фокус в поле с ошибкой.', 'above the ADR-0053 cap per 100 g/ml (per serving — scaled to its grams): red outline and a line under the field, role=alert. Save stays enabled, but instead of saving it moves focus to the field.')}`, { tall: true })}
+</div></section>
+
+<section id="source"><h2 class="doc-h2">3 · ${L('Источник «с этикетки»', 'Source “from the label”')}</h2><div class="frames">
+${phone(dishSheet(DRINK(), gLine(64, 0, 0, 16), ml140, dm(drinkLabel, { src: srcOFF(), amountText: ml140, allLabel: true, mark: true }), { tall: true, toast: L('Сохранено и запомнено для штрихкода', 'Saved and remembered for this barcode') }),
+  `<b>K · ${L('После сохранения: всё с этикетки', 'After saving: all from the label')}</b> — ${L('первая строка по-прежнему про ккал (Open Food Facts); под заголовком — «Витамины и минералы — с этикетки», без меток у значений. Ручной ввод показывается так же (AC-D.2). Остальные шесть — «нет данных», действие остаётся. Тост 4 с.', 'the first line is still about kcal (Open Food Facts); under the title — “Vitamins and minerals: from the label”, no tags on values. Typed values look the same (AC-D.2). The other six say “no data”, the action stays. Toast for 4 s.')}`, { tall: true })}
+${phone(dishSheet(yog, gLine(98, 4.5, 3.8, 12), g150, dm(yogMixed, { src: srcOFF(), amountText: g150, mark: true }), { tall: true }),
+  `<b>L · ${L('Смешанный: часть из базы, часть с этикетки', 'Mixed: part from the database, part from the label')}</b> — ${L('строка источника — про базу; значения с этикетки — с серой меткой «с этикетки» (как «оценка ИИ» у клетчатки). Без метки — из Open Food Facts. VoiceOver: «Калий, 210 мг, с этикетки».', 'the source line is about the database; label values carry a grey “from the label” tag (like “AI estimate” on fiber). No tag — Open Food Facts. VoiceOver: “Potassium, 210 mg, from the label”.')}`, { tall: true })}
+${phone(dishSheet(L('Хлебцы ржаные', 'Rye crispbread'), gLine(124, 4.4, 0.8, 23.2), `40${NB}${g}`, dm(labelFull, { src: srcLabel(), amountText: `40${NB}${g}`, action: 'edit', mark: true }), { tall: true }),
+  `<b>M · ${L('Блюдо с этикетки (source: label)', 'A dish from the label (source: label)')}</b> — ${L('фото этикетки ради ккал заодно прочитало восемь (AC-A.4): источник одной строкой «Как посчитано: с этикетки», меток нет. Все восемь есть — действие становится «Изменить с упаковки» (камера): так же правятся и запомненные по штрихкоду (E-7).', 'the label photo taken for kcal also read the eight (AC-A.4): one source line “How it was counted: from the label”, no tags. All eight present — the action becomes “Edit from the package” (camera icon); remembered barcode values are fixed the same way (E-7).')}`, { tall: true })}
+</div></section>
+
+<section id="drink"><h2 class="doc-h2">4 · ${L('Напиток, записанный в воду', 'A drink saved as water')}</h2><div class="frames">
+${phone(drinkSheet(dm(drinkLabel, { src: srcOFF(), amountText: ml140, allLabel: true, mark: true })), `<b>N · ${L('Лист «Напиток» (OCT-797)', 'The Drink sheet (OCT-797)')}</b> — ${L('тот же блок DishMicros после «Считать в воду», на текущий объём; меняется объём — пересчитывается. Действие «Добавить с упаковки» — по тем же правилам, что у блюда. В списке воды и на «Сегодня» — ничего нового.', 'the same DishMicros block after “Count as water”, for the current amount; change the amount and it recalculates. “Add from the package” follows the dish rules. Nothing new in the water list or on Today.')}`)}
+${phone(sheet(L('Витамин C', 'Vitamin C'), topC(), '', { back: true, scroll: true }), `<b>O · ${L('«Микронутриенты за день» → нутриент', 'Micronutrients today → a nutrient')}</b> — ${L('напиток — обычная строка «Больше всего дали»: название, «Вода · объём, время». Касание открывает лист «Напиток». В итоге дня, покрытии и сумме он считается как запись с данными (AC-D.4).', 'the drink is a regular Top sources row: name, “Water · amount, time”. Tap opens the Drink sheet. It counts in the day total, coverage and sums like any entry with data (AC-D.4).')}`)}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">5 · ${L('Десктоп', 'Desktop')}</h2><div class="frames">
+${desk(packTitle(), packBody(READ), `<button class="btn">${L('Отмена', 'Cancel')}</button><button class="btn btn--primary">${L('Сохранить', 'Save')}</button>`,
+  `<b>P · ${L('Форма на десктопе', 'Form on desktop')}</b> — ${L('второй шаг диалога «Блюдо» (--dialog-max-width), тело прокручивается, кнопки внизу. «Сфотографировать таблицу» на компьютере открывает выбор файла (accept=image/*), можно перетащить фото на диалог. Tab идёт по полям сверху вниз, Enter в поле = «Сохранить», Esc — назад.', 'the Dish dialog’s next step (--dialog-max-width), body scrolls, buttons at the bottom. On a computer “Photograph the table” opens a file picker (accept=image/*), and a photo can be dropped onto the dialog. Tab walks the fields top to bottom, Enter in a field = Save, Esc goes back.')}`, true)}
+</div></section>
+
+<section id="edge"><h2 class="doc-h2">6 · ${L('Крайние данные', 'Edge data')}</h2><div class="frames">
+${phone(dishSheet(LONG80(), gLine(12480, 1250, 980, 3120), `1${NB}250${NB}${g}`, dm({ fiber: [1250, 'label'], na: [12480, 'off'], k: [41200, 'label'], ca: [18000, 'off'], fe: [96.5, 'label'], mg: [9875, 'off'], c: [10000, 'label'], d: [2500, 'label'] }, { src: srcOFF(), amountText: `1${NB}250${NB}${g}` }), { tall: true }),
+  `<b>Q · ${L('320 px: 80 символов, 5 цифр, 4 цифры граммов', '320 px: 80 chars, 5 digits, 4-digit grams')}</b> — ${L('название — 2 строки и многоточие; значение и метка не переносятся (nowrap) и не сжимаются, имя нутриента уступает место. Горизонтальной прокрутки нет.', 'the name is 2 lines then an ellipsis; a value and its tag never wrap or shrink, the nutrient name gives way. No horizontal scroll.')}`, { tall: true, w320: true })}
+${phone(pack({ prod: `${WORD40()} · 1${NB}250${NB}${ML()}`, water: true, barcode: true, state: 'read', per: 'serv', serving: `1${NB}250`, readCount: 8,
+  vals: { fiber: '12,5', na: num(12480), k: num(41200), ca: num(18000), fe: '96,5', mg: num(9875), c: num(10000), d: num(2500) }, read: new Set(['fiber', 'na', 'k', 'ca', 'fe', 'mg', 'c', 'd']) }, { tall: true }),
+  `<b>R · ${L('320 px, крупный шрифт, слово 40 символов', '320 px, large text, a 40-char word')}</b> — ${L('слово без пробелов переносится по символам; при крупном шрифте строка поля перестраивается: название сверху на всю ширину, поле под ним справа. Сегменты переключателя переносят текст внутри себя, высота растёт. 5 цифр в поле помещаются (ширина поля 132 px, при крупном — по содержимому).', 'a word without spaces breaks anywhere; with large text a field row restacks: the name on top at full width, the field under it on the right. Switch segments wrap their text and grow taller. 5 digits fit the field (132 px; with large text it grows to fit).')}`, { tall: true, w320: true, xl: true })}
+${phone(dishSheet(DRINK(), gLine(64, 0, 0, 16), ml140, dm(yogMixed, { src: srcOFF(), amountText: ml140 }), { tall: true }),
+  `<b>S · ${L('390 px, крупный шрифт', '390 px, large text')}</b> — ${L('метка «с этикетки» остаётся рядом со значением; если ряд не помещается, значение с меткой уходит под название (grid → одна колонка при крупном шрифте).', 'the “from the label” tag stays next to its value; if the row doesn’t fit, value and tag move under the name (the grid goes single-column at large text).')}`, { tall: true, xl: true })}
+</div></section>
+
+<section><h2 class="doc-h2">7 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Компоненты:</b> блок — существующий <code>DishMicros</code>, к нему: необязательная кнопка действия последней строкой и метка источника у значения (тот же стиль, что «оценка ИИ»). Форма — следующий шаг того же Sheet (на десктопе — диалога). Новых токенов нет.</li>
+<li><b>Когда действие есть:</b> модуль включён И источник блюда — штрихкод, этикетка или ручной ввод (в том числе напиток-отметка воды) И хотя бы одного из восьми нет → «Добавить с упаковки». Все восемь есть и хотя бы одно с этикетки → «Изменить с упаковки». Все из Open Food Facts → нет действия. База USDA, рецепт, фото еды → нет.</li>
+<li><b>Источник:</b> верхняя строка «Как посчитано: …» — про ккал/БЖУ, как сейчас (+ новый ключ src.label для source: label). Все известные микро с этикетки, а ккал из другого источника → строка «Витамины и минералы — с этикетки» под заголовком, меток нет. Смешанный случай → метка «с этикетки» у каждого значения с этикетки. Источник нужен по каждому ключу (вопрос для ADR).</li>
+<li><b>Форма:</b> поля открываются пустыми, даже если значение уже есть: под названием подпись «сейчас {значение} · Open Food Facts». Пустое поле не меняет значение, ноль = ноль. «Сохранить» всегда активна; пустая форма просто закрывается. После сохранения — назад в «Блюдо», тост «Сохранено» (со штрихкодом — «Сохранено и запомнено для штрихкода»).</li>
+<li><b>Переключатель:</b> «На 100 г/мл» по умолчанию; «На порцию» добавляет поле «Порция на упаковке» с граммами/мл записи по умолчанию. Пересчёт в запись — по её граммам (E-2, E-3). ИИ сам выставляет переключатель и порцию по таблице.</li>
+<li><b>Единицы:</b> у натрия кнопка «мг ⇄ г соли», у витамина D «мкг ⇄ МЕ»; пересчёт под полем (role=status). Остальные — фиксированная единица модуля. Значения хранятся в единицах модуля.</li>
+<li><b>Фото:</b> на телефоне — сразу камера (capture), на десктопе — выбор файла и перетаскивание. Нет ИИ с фото → кнопки нет; офлайн → неактивна с подписью. Чтение заменяет только поля, которые прочитаны; уже введённое руками не стирает пустым.</li>
+<li><b>Ошибки:</b> потолок — MICRO_MAX_100 (на порцию — × порция / 100). Ошибка у поля, role=alert; «Сохранить» переводит фокус на первое поле с ошибкой. ИИ выше потолка — поле пустое, строка в серой плашке «Не взяли».</li>
+<li><b>Длинные данные:</b> название продукта — 2 строки + многоточие (overflow-wrap: anywhere); значения — nowrap; при крупном шрифте (≥ AX1) строки формы и блока перестраиваются в одну колонку.</li>
+<li><b>VoiceOver:</b> поле — «Витамин C, миллиграммы, на порцию»; кнопка единицы — «Единица: МЕ. Сменить»; значение с меткой — «Калий, 210 мг, с этикетки»; прочитанное поле — «Витамин C, 1000 мг, прочитано с упаковки».</li>`,
+`<li><b>Components:</b> the block is the existing <code>DishMicros</code> plus an optional action as its last row and a source tag on a value (same style as “AI estimate”). The form is the next step of the same Sheet (a dialog on desktop). No new tokens.</li>
+<li><b>When the action shows:</b> module on AND the dish source is barcode, label or manual (including a drink saved as water) AND any of the eight is missing → “Add from the package”. All eight present and at least one from the label → “Edit from the package”. All from Open Food Facts → no action. USDA database, recipe, food photo → none.</li>
+<li><b>Source:</b> the top “How it was counted: …” line is about kcal/macros, as today (+ a new src.label key for source: label). All known micros from the label while kcal came from elsewhere → a “Vitamins and minerals: from the label” line under the title, no tags. Mixed → a “from the label” tag on each label value. The source is needed per key (an ADR question).</li>
+<li><b>Form:</b> fields open empty even when a value exists: the subline says “now {value} · Open Food Facts”. An empty field keeps the value, zero means zero. Save is always enabled; an empty form just closes. After saving — back to Dish with a toast “Saved” (with a barcode — “Saved and remembered for this barcode”).</li>
+<li><b>Switch:</b> “Per 100 g/ml” by default; “Per serving” adds a “Serving on the package” field defaulting to the entry’s grams/ml. Values are scaled to the entry by its grams (E-2, E-3). The AI sets the switch and serving from the table.</li>
+<li><b>Units:</b> sodium has an “mg ⇄ g salt” button, vitamin D “µg ⇄ IU”; the conversion shows under the field (role=status). The rest use the module’s fixed unit. Values are stored in module units.</li>
+<li><b>Photo:</b> on the phone — straight to the camera (capture); on desktop — file picker and drag-and-drop. No vision AI → no button; offline → disabled with a caption. A read only fills the fields it read; it never blanks what was typed.</li>
+<li><b>Errors:</b> caps — MICRO_MAX_100 (per serving × serving / 100). Error at the field, role=alert; Save moves focus to the first field with an error. AI values above the cap — field left empty, a line in the grey “Left out” note.</li>
+<li><b>Long data:</b> product name — 2 lines + ellipsis (overflow-wrap: anywhere); values — nowrap; at large text (≥ AX1) form and block rows restack into one column.</li>
+<li><b>VoiceOver:</b> a field — “Vitamin C, milligrams, per serving”; the unit button — “Unit: IU. Change”; a tagged value — “Potassium, 210 mg, from the label”; a read field — “Vitamin C, 1000 mg, read from the package”.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">8 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
