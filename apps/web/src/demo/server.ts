@@ -11,6 +11,9 @@ import {
   challengeMonthPutSchema,
   COOK_UNDO_MS,
   cookInputSchema,
+  doseComposition,
+  doseInputSchema,
+  dosePaired,
   drinkEntryInputSchema,
   drinkEntryPatchSchema,
   editEntry,
@@ -34,6 +37,10 @@ import {
   readyDishPatchSchema,
   recipeUpdateSchema,
   sumDay,
+  supplementCreateSchema,
+  supplementOrderSchema,
+  supplementPatchSchema,
+  SUPPLEMENTS_LIMIT,
   waterGoalPutSchema,
   weighingDateError,
   weighingRequestSchema,
@@ -42,6 +49,7 @@ import {
   type ChallengeMonth,
   type ConfigResponse,
   type Cook,
+  type Dose,
   type DrinkEntry,
   type DrinkSnapshot,
   type FridgeItem,
@@ -57,6 +65,7 @@ import {
   type ReadyDish,
   type Recipe,
   type StoredAward,
+  type Supplement,
   type SupplementPhoto,
   type SyncResponse,
   type WaterGoal,
@@ -68,7 +77,7 @@ import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
-export const DEMO_DATA_VERSION = 4;
+export const DEMO_DATA_VERSION = 5;
 /** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
 const DEMO_USER_ID = 1;
 
@@ -118,6 +127,10 @@ type Kv = {
   fridgeItems: Rows<FridgeItem>;
   cooks: Record<string, StoredCook>;
   readyDishes: Rows<ReadyDish>;
+  /** By id; a deleted one stays as a tombstone for the sync. */
+  supplements: Record<string, Supplement & { deleted?: true }>;
+  /** By clientId. */
+  supplementDoses: Rows<Dose>;
   /** Written last by the seed: a missing one is an interrupted seed. */
   version: number;
 };
@@ -278,6 +291,8 @@ async function seedAll(db: ServerDb) {
     'fridgeItems',
     'cooks',
     'readyDishes',
+    'supplements',
+    'supplementDoses',
   ] as const)
     await put(db, key, {});
   for (const meal of data.meals) await createMeal(db, meal);
@@ -469,8 +484,33 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
     recipes: newer(await get(db, 'recipes'), since),
     fridgeItems: newer(await get(db, 'fridgeItems'), since),
     readyDishes: newer(await get(db, 'readyDishes'), since),
+    ...(await supplementsSync(db, since)),
   };
 }
+
+async function supplementsSync(db: ServerDb, since: number) {
+  const changed = Object.values(await get(db, 'supplements')).filter(
+    (s) => s.rev > since,
+  );
+  const live = changed.filter((s) => !s.deleted);
+  const gone = changed.filter((s) => s.deleted).map((s) => s.id);
+  return {
+    ...(live.length && { supplements: live }),
+    ...(gone.length && { deletedSupplementIds: gone }),
+    supplementDoses: newer(await get(db, 'supplementDoses'), since),
+  };
+}
+
+/** Position after the last active supplement; 409 when the active list is full, as on the server. */
+function nextSupplementPosition(all: Kv['supplements']) {
+  const active = activeSupplements(all);
+  if (active.length >= SUPPLEMENTS_LIMIT)
+    throw new ApiError(409, 'limit_reached');
+  return Math.max(-1, ...active.map((s) => s.position)) + 1;
+}
+
+const activeSupplements = (all: Kv['supplements']) =>
+  Object.values(all).filter((s) => !s.deleted && s.stoppedOn === null);
 
 /** The profile weight follows the latest weighing by date, as `syncProfileWeight` on the server (ADR-0016 §2). */
 async function weighingsChanged(db: ServerDb) {
@@ -707,7 +747,7 @@ async function route(
   const path = url.pathname.replace(/^\/api/, '');
   const key = `${method} ${path
     .replace(
-      /^\/(meals|weighings|challenges|drink-entries|fridge\/items|recipes|ready-dishes)\/[^/]+$/,
+      /^\/(meals|weighings|challenges|drink-entries|fridge\/items|recipes|ready-dishes|supplement-doses|supplements(?=\/\d+$))\/[^/]+$/,
       '/$1/:id',
     )
     .replace(/^\/cooks\/[^/]+\/undo$/, '/cooks/:id/undo')
@@ -915,6 +955,112 @@ async function route(
       if (!entry.deleted) {
         entries[id] = { ...entry, deleted: true, rev: await bump(db) };
         await put(db, 'drinkEntries', entries);
+      }
+      return null;
+    }
+    // shortcut: apps/server/src/supplements/routes.ts in IndexedDB; keep the two in step.
+    case 'POST /supplements': {
+      const { date, ...input } = valid(supplementCreateSchema, body);
+      checkDate(date);
+      const all = await get(db, 'supplements');
+      const s: Supplement = {
+        ...input,
+        barcode: input.barcode ?? null,
+        composition: input.composition ?? null,
+        position: nextSupplementPosition(all),
+        id: await nextId(db),
+        activeFrom: date,
+        stoppedOn: null,
+        rev: await bump(db),
+      };
+      all[s.id] = s;
+      await put(db, 'supplements', all);
+      return s;
+    }
+    case 'PUT /supplements/order': {
+      const { ids } = valid(supplementOrderSchema, body);
+      const all = await get(db, 'supplements');
+      const active = new Set(activeSupplements(all).map((s) => s.id));
+      if (
+        new Set(ids).size !== ids.length ||
+        ids.length !== active.size ||
+        ids.some((i) => !active.has(i))
+      )
+        throw new ApiError(400, 'validation_failed');
+      for (const [position, i] of ids.entries())
+        all[i] = { ...all[i]!, position, rev: await bump(db) };
+      await put(db, 'supplements', all);
+      return null;
+    }
+    case 'PATCH /supplements/:id': {
+      const { stopped, date, ...fields } = valid(supplementPatchSchema, body);
+      checkDate(date);
+      const all = await get(db, 'supplements');
+      const old = all[id];
+      if (!old || old.deleted) throw new ApiError(404, 'not_found');
+      const next = { ...old, ...fields };
+      if (!dosePaired(next)) throw new ApiError(400, 'validation_failed');
+      if (stopped === true && next.stoppedOn === null) next.stoppedOn = date;
+      // Taken again: from today at the end; stopped today by mistake: just undo the stop.
+      if (stopped === false && old.stoppedOn !== null) {
+        const end = nextSupplementPosition(all);
+        if (old.stoppedOn !== date) {
+          next.position = end;
+          next.activeFrom = date;
+        }
+        next.stoppedOn = null;
+      }
+      all[id] = { ...next, rev: await bump(db) };
+      await put(db, 'supplements', all);
+      return all[id];
+    }
+    case 'DELETE /supplements/:id': {
+      const all = await get(db, 'supplements');
+      const old = all[id];
+      // Idempotent; its doses go with it, as the server's cascade.
+      if (old && !old.deleted) {
+        all[id] = { ...old, deleted: true, rev: await bump(db) };
+        await put(db, 'supplements', all);
+        const doses = await get(db, 'supplementDoses');
+        for (const [k, d] of Object.entries(doses))
+          if (d.supplementId === old.id) delete doses[k];
+        await put(db, 'supplementDoses', doses);
+      }
+      return null;
+    }
+    case 'POST /supplement-doses': {
+      const input = valid(doseInputSchema, body);
+      const doses = await get(db, 'supplementDoses');
+      const old = doses[input.clientId];
+      if (old) return strip<Dose>(old);
+      checkDate(input.date);
+      const s = (await get(db, 'supplements'))[input.supplementId];
+      if (!s || s.deleted) throw new ApiError(404, 'not_found');
+      // The dose at the mark time; old queued marks without it get the current one.
+      const doseAmount =
+        'doseAmount' in input ? (input.doseAmount ?? null) : s.doseAmount;
+      const doseUnit =
+        'doseUnit' in input ? (input.doseUnit ?? null) : s.doseUnit;
+      const dose: Dose = {
+        clientId: input.clientId,
+        supplementId: s.id,
+        date: input.date,
+        takenAt: new Date(input.takenAt).toISOString(),
+        doseAmount,
+        doseUnit,
+        composition: doseComposition(s.composition, s, doseAmount, doseUnit),
+        deleted: false,
+      };
+      doses[input.clientId] = { ...dose, rev: await bump(db) };
+      await put(db, 'supplementDoses', doses);
+      return dose;
+    }
+    case 'DELETE /supplement-doses/:id': {
+      const doses = await get(db, 'supplementDoses');
+      const old = doses[id];
+      if (old && !old.deleted) {
+        doses[id] = { ...old, deleted: true, rev: await bump(db) };
+        await put(db, 'supplementDoses', doses);
       }
       return null;
     }

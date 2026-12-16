@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { Barcode, Camera } from 'lucide-react';
 import { normalizeGtin, type IngredientsRecognition } from '@oct/shared';
-import { ApiError } from '../../api/client';
+import { ApiError, isDemoOff } from '../../api/client';
 import type { BarcodeResult } from '../../data/products';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/translate';
@@ -100,7 +100,12 @@ export function BarcodeField({
     let r: BarcodeResult;
     try {
       r = await lookup(code, pending.current.signal);
-    } catch {
+    } catch (err) {
+      // The demo's «not in the demo» sheet answers instead: no «down» under it.
+      if (isDemoOff(err)) {
+        asked.current = '';
+        return setSearching(false);
+      }
       r = { product: null, from: null, off: 'down' };
     }
     // Typed on meanwhile: this answer is for another code.

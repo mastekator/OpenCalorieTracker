@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { BarcodeLookup, Product } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { productDraft, SupplementBarcode } from './SupplementBarcode';
 
@@ -128,6 +130,24 @@ describe('SupplementBarcode (OCT-144 3.3–3.6)', () => {
         barcode: CODE,
       }),
     );
+  });
+});
+
+describe('SupplementBarcode in the demo (OCT-1084)', () => {
+  it('no answer of its own under the «not in the demo» sheet', async () => {
+    const lookup = vi.fn(() =>
+      Promise.reject(new ApiError(503, 'demo_unavailable')),
+    );
+    render(
+      <I18nProvider>
+        <SupplementBarcode onDone={vi.fn()} lookup={lookup} />
+      </I18nProvider>,
+    );
+    await find();
+    await waitFor(() => expect(lookup).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('Couldn’t check the barcode')).toBeNull();
   });
 });
 

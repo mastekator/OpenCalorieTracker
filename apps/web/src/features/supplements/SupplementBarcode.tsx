@@ -6,7 +6,7 @@ import {
   parseServing,
   type Product,
 } from '@oct/shared';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, isDemoOff } from '../../api/client';
 import { useDb, useIntegrations, useSettings } from '../../data/DataContext';
 import { flush, patchSettings } from '../../data/outbox';
 import type { BarcodeResult } from '../../data/products';
@@ -27,7 +27,8 @@ export async function lookupSupplement(
   try {
     return await api(`/api/barcodes/${code}`, barcodeLookupSchema, { signal });
   } catch (err) {
-    if (!(err instanceof ApiError)) throw err;
+    // The demo's sheet says it; BarcodeField shows no answer of its own.
+    if (!(err instanceof ApiError) || isDemoOff(err)) throw err;
     return {
       product: null,
       from: null,
