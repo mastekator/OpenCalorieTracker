@@ -527,6 +527,34 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     expect(water).not.toHaveProperty('barcode');
   });
 
+  it('remembers label micros per 100 ml by barcode, on create and edit (ADR-0064 §3)', async () => {
+    const t = await setup();
+    const remembered = () =>
+      JSON.parse(
+        t.db
+          .prepare('SELECT micros_100 FROM user_product_micros')
+          .pluck()
+          .get() as string,
+      );
+    const entry = (await (
+      await t.log({
+        drinkKey: 'juice',
+        ml: 250,
+        micros: { vitCMg: 40, calciumMg: 5, label: ['vitCMg'] },
+        barcode: '4006381333931',
+      })
+    ).json()) as DrinkEntry;
+    expect(remembered()).toEqual({ vitCMg: 16 });
+    await t.call('PATCH', `/drink-entries/${entry.clientId}`, {
+      micros: {
+        vitCMg: 50,
+        potassiumMg: 500,
+        label: ['vitCMg', 'potassiumMg'],
+      },
+    });
+    expect(remembered()).toEqual({ vitCMg: 20, potassiumMg: 200 });
+  });
+
   it('keeps an entry without micros as before', async () => {
     const t = await setup();
     const entry = await (await t.log({ drinkKey: 'juice' })).json();

@@ -1,5 +1,11 @@
 import type { Database } from 'better-sqlite3';
-import type { DishUnit, EdibleChoice, PackPrefs } from '@oct/shared';
+import {
+  MICRO_MAX_100,
+  type DishUnit,
+  type EdibleChoice,
+  type Micros,
+  type PackPrefs,
+} from '@oct/shared';
 
 /** What a meal dish or a recipe ingredient teaches the server about the user's products. */
 export interface RememberedItem {
@@ -15,6 +21,38 @@ export interface RememberedItem {
   foodId?: string | null;
   pack?: PackPrefs;
   edible?: EdibleChoice;
+  micros?: Micros | null;
+}
+
+/**
+ * Returns `rememberMicros(userId, code, micros, grams, now)` (ADR-0064 §3): the keys in `label`, per
+ * 100 g/ml, merge into the ones remembered for the barcode; other keys stay as they are.
+ */
+export function microsRememberer(db: Database) {
+  const merge = db.prepare(
+    `INSERT INTO user_product_micros (user_id, code, micros_100, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (user_id, code) DO UPDATE SET
+       micros_100 = json_patch(micros_100, excluded.micros_100), updated_at = excluded.updated_at`,
+  );
+  return (
+    userId: number,
+    code: string | null | undefined,
+    m: Micros | null | undefined,
+    grams: number,
+    now: number,
+  ) => {
+    if (!code || !m?.label?.length || !(grams > 0)) return;
+    const per100: Micros = {};
+    for (const k of m.label) {
+      const v = m[k];
+      if (v === undefined) continue;
+      const n = Math.round((v * 100_000) / grams) / 1000;
+      // A value past the per-100 cap is broken, as from any other source (ADR-0053 §3).
+      if (n <= MICRO_MAX_100[k]) per100[k] = n;
+    }
+    if (Object.keys(per100).length)
+      merge.run(userId, code, JSON.stringify(per100), now);
+  };
 }
 
 /**
@@ -48,7 +86,9 @@ export function rememberer(db: Database) {
      ON CONFLICT (user_id, key) DO UPDATE SET pct = excluded.pct, updated_at = excluded.updated_at`,
   );
   const per100 = (v: number, g: number) => Math.round((v * 1000) / g) / 10;
+  const micros = microsRememberer(db);
   return (userId: number, i: RememberedItem, now: number) => {
+    micros(userId, i.barcode, i.micros, i.grams, now);
     if (i.barcode && i.pack)
       prefs.run(
         userId,

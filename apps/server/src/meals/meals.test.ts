@@ -582,6 +582,49 @@ describe('meals', () => {
     ).toBe(1);
   });
 
+  it('remembers label micros per 100 g by barcode and merges them by key (ADR-0064 §3)', async () => {
+    const t = await setup();
+    const code = '4006381333931';
+    const dish = (micros: MealInput['items'][number]['micros']) => ({
+      ...input().items[1]!,
+      name: 'Bar',
+      grams: 50,
+      kcal: 250,
+      source: 'barcode' as const,
+      barcode: code,
+      micros,
+    });
+    const remembered = () =>
+      JSON.parse(
+        t.db
+          .prepare('SELECT micros_100 FROM user_product_micros WHERE code = ?')
+          .pluck()
+          .get(code) as string,
+      );
+    const body = input({
+      items: [dish({ vitCMg: 10, fiberG: 2, label: ['vitCMg'] })],
+    });
+    expect((await t.call(t.cookie, 'POST', '/meals', body)).status).toBe(201);
+    // Only label keys are remembered; a replay from the offline queue changes nothing.
+    expect(remembered()).toEqual({ vitCMg: 20 });
+    expect((await t.call(t.cookie, 'POST', '/meals', body)).status).toBe(200);
+    await t.call(
+      t.cookie,
+      'POST',
+      '/meals',
+      input({ items: [dish({ sodiumMg: 150, label: ['sodiumMg'] })] }),
+    );
+    expect(remembered()).toEqual({ vitCMg: 20, sodiumMg: 300 });
+    // No label, no row change.
+    await t.call(
+      t.cookie,
+      'POST',
+      '/meals',
+      input({ items: [dish({ vitCMg: 50 })] }),
+    );
+    expect(remembered()).toEqual({ vitCMg: 20, sodiumMg: 300 });
+  });
+
   it('remembers the package weight, pieces and last amount per user (ADR-0037 §2, §3)', async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');

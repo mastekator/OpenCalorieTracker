@@ -3,6 +3,7 @@ import {
   microsSchema,
   type BarcodeLookup,
   type Locale,
+  type MicroKey,
   type Product,
 } from '@oct/shared';
 import type { Config } from '../config.js';
@@ -60,13 +61,58 @@ const fromRow = (
   last: null,
 });
 
-export const mineToProduct = (r: MineRow): Product => ({
-  ...fromRow(r, r.name, null),
-  savedAt: new Date(r.updated_at).toISOString(),
-});
+/**
+ * The user's own product with the Open Food Facts micros from the cache, if any (ADR-0064 §3).
+ * shortcut: an own product without a cached OFF row has only the remembered micros; fetch OFF if users miss them.
+ */
+export const mineToProduct = (db: Database, r: MineRow): Product => {
+  const micros = parseMicros(
+    db
+      .prepare(
+        "SELECT micros_100 FROM food_products WHERE code = ? AND status = 'found'",
+      )
+      .pluck()
+      .get(r.code) as string | undefined,
+  );
+  return {
+    ...fromRow(r, r.name, null),
+    savedAt: new Date(r.updated_at).toISOString(),
+    ...(micros && { micros }),
+  };
+};
 
-/** The user's package weight, pieces and last amount over the product (ADR-0037 §3). */
-export function withPrefs(db: Database, userId: number, p: Product): Product {
+/** The micros remembered from the package label over the product's (ADR-0064 §3); `label` lists them. */
+export function withLabelMicros(
+  db: Database,
+  userId: number,
+  p: Product,
+): Product {
+  const own = parseMicros(
+    db
+      .prepare(
+        'SELECT micros_100 FROM user_product_micros WHERE user_id = ? AND code = ?',
+      )
+      .pluck()
+      .get(userId, p.code) as string | undefined,
+  );
+  if (!own) return p;
+  // Stored rows hold the label keys only, never `label` itself.
+  return {
+    ...p,
+    micros: { ...p.micros, ...own, label: Object.keys(own) as MicroKey[] },
+  };
+}
+
+/**
+ * The user's package weight, pieces and last amount over the product (ADR-0037 §3), and the micros
+ * remembered from its label (ADR-0064 §3).
+ */
+export function withPrefs(
+  db: Database,
+  userId: number,
+  product: Product,
+): Product {
+  const p = withLabelMicros(db, userId, product);
   const r = db
     .prepare('SELECT * FROM product_prefs WHERE user_id = ? AND code = ?')
     .get(userId, p.code) as PrefsRow | undefined;
@@ -156,11 +202,13 @@ export function localProduct(
   const mine = db
     .prepare('SELECT * FROM user_products WHERE user_id = ? AND code = ?')
     .get(user.id, code) as MineRow | undefined;
-  if (mine) return mineToProduct(mine);
+  if (mine) return withLabelMicros(db, user.id, mineToProduct(db, mine));
   const cached = db
     .prepare("SELECT * FROM food_products WHERE code = ? AND status = 'found'")
     .get(code) as CacheRow | undefined;
-  return cached ? cachedProduct(cached, user.locale) : null;
+  return cached
+    ? withLabelMicros(db, user.id, cachedProduct(cached, user.locale))
+    : null;
 }
 
 /** Own product → cache → Open Food Facts (ADR-0034 §3, §4), with the user's prefs on top. */
@@ -196,7 +244,7 @@ async function findProduct(
     .get(user.id, code) as MineRow | undefined;
   // The user's own product wins and OFF is not asked (E-8).
   if (mine)
-    return { product: mineToProduct(mine), from: 'mine', off: 'skipped' };
+    return { product: mineToProduct(db, mine), from: 'mine', off: 'skipped' };
 
   const cached = db
     .prepare('SELECT * FROM food_products WHERE code = ?')
