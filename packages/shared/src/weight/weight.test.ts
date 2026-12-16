@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { profileSchema } from '../norm/schemas.js';
 import { unitRanges } from '../units.js';
 import { commaFix, jumpCheck } from './jump.js';
-import { weighingDateError, weighingSchema } from './schemas.js';
-import { trendChange, weightTrend } from './trend.js';
+import {
+  bodyFatPctSchema,
+  weighingDateError,
+  weighingRequestSchema,
+  weighingSchema,
+} from './schemas.js';
+import { fatTrend, trendChange, weightTrend } from './trend.js';
 
 const daily = (...weights: number[]) =>
   weights.map((weightKg, i) => ({ date: `2026-11-0${i + 1}`, weightKg }));
@@ -120,6 +125,52 @@ describe('weighingSchema', () => {
     expect(profileSchema.safeParse({ ...profile, weightKg: 300 }).success).toBe(
       true,
     );
+  });
+});
+
+describe('bodyFatPctSchema', () => {
+  it('accepts 3–60 % in 0.1 steps', () => {
+    const ok = (v: number) => bodyFatPctSchema.safeParse(v).success;
+    expect([2.9, 3, 23.6, 25.1, 60, 60.1, 25.15].map(ok)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('tells a missing key from null in the PUT body', () => {
+    expect(weighingRequestSchema.parse({ weightKg: 80 })).toEqual({
+      weightKg: 80,
+    });
+    expect(
+      weighingRequestSchema.parse({ weightKg: 80, bodyFatPct: null }),
+    ).toEqual({ weightKg: 80, bodyFatPct: null });
+  });
+});
+
+describe('fatTrend', () => {
+  it('is null below 3 fat values', () => {
+    const points = daily(80, 80, 80).map((p, i) => ({
+      ...p,
+      bodyFatPct: i < 2 ? 25 : null,
+    }));
+    expect(fatTrend(points)).toBeNull();
+  });
+
+  it('follows only the weighings with fat', () => {
+    const points = daily(80, 80, 80, 80).map((p, i) => ({
+      ...p,
+      bodyFatPct: i === 1 ? null : 25,
+    }));
+    expect(fatTrend(points)).toEqual([
+      { date: '2026-11-01', pct: 25 },
+      { date: '2026-11-03', pct: 25 },
+      { date: '2026-11-04', pct: 25 },
+    ]);
   });
 });
 

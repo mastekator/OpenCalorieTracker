@@ -5,19 +5,35 @@ import type { Weighing } from './schemas.js';
 const DAILY_ALPHA = 0.1;
 
 /**
- * Trend value at each weighing (points sorted by date ascending): the first is the weight, then
- * `t += (1 − 0.9ⁿ)(w − t)` with n days since the previous weighing, so gaps count as missed days.
- * Null below 3 points: the trend shows from the third weighing (AC-9.22).
+ * Trend value at each point (points sorted by date ascending): the first is the value, then
+ * `t += (1 − 0.9ⁿ)(v − t)` with n days since the previous point, so gaps count as missed days.
+ * Null below 3 points: the trend shows from the third one (AC-9.22).
  */
-export const weightTrend = (points: readonly Weighing[]): number[] | null => {
+export const emaTrend = (
+  points: readonly { date: string; value: number }[],
+): number[] | null => {
   if (points.length < 3) return null;
-  const trend = [points[0]!.weightKg];
+  const trend = [points[0]!.value];
   for (let i = 1; i < points.length; i++) {
     const t = trend[i - 1]!;
     const n = daysBetween(points[i - 1]!.date, points[i]!.date);
-    trend.push(t + (1 - (1 - DAILY_ALPHA) ** n) * (points[i]!.weightKg - t));
+    trend.push(t + (1 - (1 - DAILY_ALPHA) ** n) * (points[i]!.value - t));
   }
   return trend;
+};
+
+/** Weight trend at each weighing. */
+export const weightTrend = (points: readonly Weighing[]): number[] | null =>
+  emaTrend(points.map((p) => ({ date: p.date, value: p.weightKg })));
+
+/** Body fat % trend at each weighing that has it (ADR-0065 §3); null below 3 such weighings. */
+export const fatTrend = (
+  points: readonly Weighing[],
+): { date: string; pct: number }[] | null => {
+  const fat = points.flatMap((p) =>
+    p.bodyFatPct == null ? [] : [{ date: p.date, value: p.bodyFatPct }],
+  );
+  return emaTrend(fat)?.map((pct, i) => ({ date: fat[i]!.date, pct })) ?? null;
 };
 
 /**

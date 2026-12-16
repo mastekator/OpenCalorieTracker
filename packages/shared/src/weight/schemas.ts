@@ -5,15 +5,26 @@ import type { ProfileResponse } from '../norm/schemas.js';
 /** Body weight in kg; the same bounds for the profile and the weight diary. */
 export const weightKgSchema = z.number().min(WEIGHT_KG.min).max(WEIGHT_KG.max);
 
+/** Body fat %, 3–60 with a 0.1 step (ADR-0065 §2); the tolerance keeps 23.6 valid in floats. */
+export const bodyFatPctSchema = z
+  .number()
+  .min(3)
+  .max(60)
+  .refine((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-9);
+
 /** One weighing per day: the date is its key (ADR-0016 §1). */
 export const weighingSchema = z.object({
   date: z.iso.date(),
   weightKg: weightKgSchema,
+  bodyFatPct: bodyFatPctSchema.nullable().optional(),
 });
 export type Weighing = z.infer<typeof weighingSchema>;
 
-/** `PUT /api/weighings/:date` body. */
-export const weighingRequestSchema = weighingSchema.pick({ weightKg: true });
+/** `PUT /api/weighings/:date` body. No `bodyFatPct` key keeps the stored one, `null` clears it. */
+export const weighingRequestSchema = weighingSchema.pick({
+  weightKg: true,
+  bodyFatPct: true,
+});
 export type WeighingRequest = z.infer<typeof weighingRequestSchema>;
 
 /** The profile comes back too: its weight follows the latest weighing (ADR-0016 §2). */

@@ -259,7 +259,9 @@ describe('GET /api/export', () => {
         '2026-11-20,11:15,breakfast,"Soup, ""hot""\nbowl",183.4,g,250.37,8.1,4.4,44.12,manual,\r\n' +
         '2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,manual,\r\n',
     );
-    expect(await entry(body, 'weighings.csv')).toBe('\ufeffdate,weight_kg\r\n');
+    expect(await entry(body, 'weighings.csv')).toBe(
+      '\ufeffdate,weight_kg,body_fat_pct\r\n',
+    );
     expect(await (await t.get('/integrations')).json()).toMatchObject({
       export: { lastFormat: 'csv' },
     });
