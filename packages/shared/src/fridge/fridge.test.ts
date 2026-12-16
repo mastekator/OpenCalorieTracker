@@ -175,6 +175,9 @@ describe('isStaple (OCT-992)', () => {
     'паприка молотая',
     'red pepper flakes',
     'мускатный орех',
+    'щепотка соли',
+    'перца по вкусу',
+    'специй по вкусу',
   ])('%s is a staple', (name) => expect(isStaple(name)).toBe(true));
 
   it.each([
