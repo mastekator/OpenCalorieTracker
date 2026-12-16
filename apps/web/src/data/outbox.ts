@@ -48,6 +48,8 @@ import {
 
 const MIN_DELAY = 5_000;
 const MAX_DELAY = 5 * 60_000;
+// The app's background runner is sending an op: it stops after it, so the app looks again soon.
+const RUNNER_WAIT_MS = 2_000;
 
 type State = {
   delay: number;
@@ -878,11 +880,21 @@ async function send(db: Db, s: State): Promise<boolean> {
   clearTimeout(s.timer);
   // Inline, not NATIVE from native/flag: Rollup drops a dead dynamic import only when the test is in place.
   if (import.meta.env.MODE === 'native') {
+    let inflight = false;
     // A failed collect never blocks the queue: the ops are idempotent.
     s.reconciling = reconcile(db)
+      .then((busy) => void (inflight = busy))
       .catch(() => {})
       .finally(() => (s.reconciling = undefined));
     await s.reconciling;
+    // Sent from here too, it would come back as a conflict with the user's own edit, or a 404.
+    if (inflight) {
+      s.timer = setTimeout(
+        () => void flush(db).catch(() => {}),
+        RUNNER_WAIT_MS,
+      );
+      return false;
+    }
   }
   for (;;) {
     // Refused and parked ops wait; the rest of the queue goes on.
@@ -1061,12 +1073,12 @@ async function settle(db: Db, op: Op, answer: unknown) {
 
 /**
  * What the app's background runner sent while the app was away leaves the queue before anything
- * is sent here (ADR-0048 §5), as if it went out from here.
+ * is sent here (ADR-0048 §5), as if it went out from here. True while the runner is sending an op.
  */
 async function reconcile(db: Db) {
   const { collectSent, forgetSent } = await import('../native/outboxMirror');
-  const sent = await collectSent(db.name);
-  if (!sent.length) return;
+  const { sent, inflight } = await collectSent(db.name);
+  if (!sent.length) return inflight;
   // Settling rewrites later ops, so what each one asked for is noted first.
   const requests = new Map(
     (await db.getAll('outbox')).map((o) => [o.seq, requestKey(o)]),
@@ -1088,6 +1100,7 @@ async function reconcile(db: Db) {
   }
   await forgetSent(sent.map((d) => d.seq));
   emitChange();
+  return inflight;
 }
 
 /** The server's merge replaces the local copy (its month keys win), unless a newer change waits. */
