@@ -36,7 +36,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
-import { useToast } from '../../ui/Toast/Toast';
+import { useDismissToast, useToast } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/useToday';
 import { CompositionList, useRowName } from './CompositionList';
 import { CompositionSheet } from './CompositionSheet';
@@ -44,6 +44,8 @@ import { useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
 import { SupplementPhotoFlow } from './SupplementPhotoFlow';
 import './SupplementForm.css';
+
+const ROW_REMOVED_TOAST = 'supp-composition-removed';
 
 type Unit = (typeof SUPPLEMENT_UNITS)[number];
 type Times = '1' | '2' | '3' | '4' | 'need';
@@ -152,6 +154,12 @@ export function SupplementForm({
   // The composition sheet: a row's index, null — a new row, undefined — closed.
   const [row, setRow] = useState<number | null>();
   const toast = useToast();
+  const dismissToast = useDismissToast();
+  // «Undo» of a removed row has nothing to undo once the form is gone.
+  const close = () => {
+    dismissToast(ROW_REMOVED_TOAST);
+    onClose();
+  };
   const rowName = useRowName();
   const doseText = useDoseText();
 
@@ -176,7 +184,7 @@ export function SupplementForm({
     setFailed(false);
     try {
       await request();
-      onClose();
+      close();
     } catch (err) {
       if (isLimitError(err)) setLimit(true);
       else setFailed(true);
@@ -253,7 +261,7 @@ export function SupplementForm({
     <>
       <Sheet
         open={!deleting && !reading && row === undefined}
-        onClose={onClose}
+        onClose={close}
         title={s ? s.name : t('supp.new')}
         footer={
           <div className="supp-form__footer">
@@ -394,6 +402,7 @@ export function SupplementForm({
                   onClick: () => setRows((r) => r.toSpliced(i, 0, removed)),
                 },
                 ms: 5000,
+                key: ROW_REMOVED_TOAST,
               });
             }}
           />

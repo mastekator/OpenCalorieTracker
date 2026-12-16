@@ -23,7 +23,7 @@ import { Badge } from '../../ui/Badge/Badge';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
-import type { KeptGoal } from '../profile/goalReached';
+import { canSwitchToMaintenance, type KeptGoal } from '../profile/goalReached';
 import { NB, useWeightFormat } from './format';
 import './WeightCard.css';
 
@@ -253,7 +253,7 @@ export function WeightGoal({
 
   // Under 18: no goal row at all (AC-9.18).
   if (p.birthDate !== null && ageYears(p.birthDate, today) < 18) return null;
-  // A hand-set target does not follow the weight (AC-9.26).
+  // A hand-set target does not follow the weight (AC-9.12).
   return (
     <>
       {goalRow()}
@@ -302,9 +302,8 @@ export function WeightGoal({
       : toGo > 0
         ? t('weight_card.to_go', { weight: `${f.n1(toGo)}${NB}${f.unit}` })
         : null;
-    // A hand-set target does not follow the weight (AC-9.26): no «Switch» then.
     return g.reached &&
-      !profile.manual &&
+      canSwitchToMaintenance(profile.manual) &&
       keptGoal &&
       keptGoal.keptAtKg !== g.targetKg ? (
       <Banner

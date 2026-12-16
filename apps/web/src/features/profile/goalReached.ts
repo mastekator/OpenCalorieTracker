@@ -33,6 +33,14 @@ export function maintenancePlan(
   return kcal === null ? null : { profile: p, suggestion: s, kcal };
 }
 
+/**
+ * A target typed by hand stays: «Switch to maintenance» is offered only over the formula or a
+ * target taken from a suggestion (`adaptiveAt`), on every screen (AC-9.12, ADR-0057 §5).
+ */
+export const canSwitchToMaintenance = (
+  manual: { adaptiveAt?: string | null } | null | undefined,
+) => !manual || !!manual.adaptiveAt;
+
 export type MaintenancePlan = NonNullable<ReturnType<typeof maintenancePlan>>;
 
 /** A suggestion as a manual target marked «from expenditure», or none (the formula). */

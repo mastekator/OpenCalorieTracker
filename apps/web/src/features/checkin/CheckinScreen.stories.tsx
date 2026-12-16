@@ -115,6 +115,22 @@ export const GoalReachedOfflineDark: Story = {
   ...GoalReachedOffline,
   globals: dark,
 };
+/** A target typed by hand stays: no Switch, only «Continue as is» (AC-9.12). */
+export const GoalReachedHandSet: Story = {
+  args: { ...GoalReached.args, onMaintain: undefined },
+};
+export const GoalReachedHandSetDark: Story = {
+  ...GoalReachedHandSet,
+  globals: dark,
+};
+export const GoalReachedHandSetRussian: Story = {
+  ...GoalReachedHandSet,
+  globals: ru,
+};
+/** Hand-set target offline: no «Needs a network» under «Continue as is». */
+export const GoalReachedHandSetOffline: Story = {
+  args: { ...GoalReachedHandSet.args, online: false },
+};
 /** After the switch, for the rest of the week. */
 export const Maintenance: Story = {
   args: {

@@ -21,6 +21,8 @@ async function seed(
   locale: 'en' | 'ru' = 'en',
   /** No weigh-ins in the last `noWeighDays` days. */
   noWeighDays = 0,
+  /** The norm came from an accepted suggestion, not typed by hand (AC-9.26). */
+  adaptive = false,
 ) {
   await signIn(page);
   const invite = await page.request.post('/api/admin/invites', {
@@ -51,7 +53,13 @@ async function seed(
         targetWeightKg,
         deadline: null,
       },
-      manual: { kcal: 2400, proteinPct: 30, fatPct: 30, carbsPct: 40 },
+      manual: {
+        kcal: 2400,
+        proteinPct: 30,
+        fatPct: 30,
+        carbsPct: 40,
+        ...(adaptive && { adaptiveAt: day(20) }),
+      },
     },
   });
   expect(profile.ok()).toBe(true);
@@ -135,7 +143,7 @@ test('Goal reached: switch to maintenance, then undo (OCT-906)', async ({
   browserName,
 }) => {
   // The trend is ≈ 88.1 kg and losing: 89 kg is reached.
-  await seed(page, `checkin-goal-${browserName}`, 89);
+  await seed(page, `checkin-goal-${browserName}`, 89, 'en', 0, true);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/weight/checkin');
   const conclusion = page.getByRole('region', { name: 'Conclusion' });

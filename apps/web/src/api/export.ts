@@ -57,10 +57,12 @@ export async function downloadExport(
     throw new ApiError(0, 'network');
   }
   signal.throwIfAborted();
-  const name =
-    /filename="([^"]+)"/.exec(
-      res.headers.get('Content-Disposition') ?? '',
-    )?.[1] ?? 'oct-export';
+  // Only the last path part: the native share writes this name into its cache folder.
+  const raw = /filename="([^"]+)"/.exec(
+    res.headers.get('Content-Disposition') ?? '',
+  )?.[1];
+  const base = raw?.split(/[/\\]/).pop();
+  const name = !base || base === '.' || base === '..' ? 'oct-export' : base;
   try {
     return new File(chunks, name, {
       type: res.headers.get('Content-Type') ?? '',

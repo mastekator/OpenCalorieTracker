@@ -144,6 +144,26 @@ describe('SupplementsList (OCT-144 2.1, 2.6, 2.7)', () => {
     await waitFor(() => expect(screen.getByLabelText('Name')).toBeTruthy());
   });
 
+  it('?open=<id> from «Top sources» opens that supplement once (OCT-1081)', async () => {
+    serve();
+    history.replaceState(null, '', '/supplements?open=2');
+    await renderList(active(2));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('S2'),
+    );
+    expect(location.search).toBe('');
+    history.replaceState(null, '', '/');
+  });
+
+  it('?open= of a gone supplement leaves just the list (OCT-1081)', async () => {
+    serve();
+    history.replaceState(null, '', '/supplements?open=42');
+    await renderList(active(1));
+    await waitFor(() => expect(location.search).toBe(''));
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
   const names = () =>
     screen
       .getAllByRole('button', { name: /^Move / })

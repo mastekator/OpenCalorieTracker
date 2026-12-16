@@ -249,6 +249,24 @@ describe('WeightCard', () => {
     expect(screen.queryByText(/Goal reached/)).toBeNull();
   });
 
+  it('a target taken from a suggestion still offers «Switch» (OCT-1081)', async () => {
+    show({
+      weighings: REACHED,
+      profile: {
+        ...PROFILE,
+        manual: {
+          kcal: 2000,
+          proteinPct: 30,
+          fatPct: 30,
+          carbsPct: 40,
+          adaptiveAt: '2026-11-02',
+        },
+      },
+    });
+    expect(await screen.findByText('Goal reached · 73 kg')).toBeTruthy();
+    screen.getByRole('button', { name: 'Switch' });
+  });
+
   it('marks an unsent weighing «waiting to sync»', async () => {
     show({
       weighings: [w('2026-11-12', 80.6), w('2026-11-16', 80.2, 'pending')],
