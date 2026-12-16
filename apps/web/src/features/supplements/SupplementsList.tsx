@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation, useSearch } from 'wouter';
 import { GripVertical, Info, Plus, WifiOff } from 'lucide-react';
 import { SUPPLEMENTS_LIMIT, type Supplement } from '@oct/shared';
 import {
@@ -31,6 +32,15 @@ export function SupplementsList() {
   const list = useSupplementList();
   const doseText = useDoseText();
   const { add, edit, sheets } = useAddSupplement();
+  const [, navigate] = useLocation();
+  // `?open=<id>` from «Top sources» opens that supplement once; a gone one leaves just the list.
+  const openId = new URLSearchParams(useSearch()).get('open');
+  useEffect(() => {
+    if (!openId || !list) return;
+    const found = list.find((s) => String(s.id) === openId);
+    if (found) edit(found);
+    navigate(SUPPLEMENTS_PATH, { replace: true });
+  }, [openId, list]);
   const [busy, setBusy] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [failed, setFailed] = useState(false);

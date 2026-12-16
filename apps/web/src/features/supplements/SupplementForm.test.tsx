@@ -528,6 +528,41 @@ describe('SupplementForm composition (OCT-968)', () => {
     expect(calls(fetch)[0]?.body.composition).toEqual(s.composition);
   });
 
+  it('a small amount opens and saves with all its digits (OCT-1081)', async () => {
+    const fetch = serve();
+    const s = supp(1, {
+      composition: [{ key: 'vitB12Mcg', amount: 0.0025, unit: 'mg' }],
+    });
+    const onClose = await renderForm(s, [s]);
+    fireEvent.click(await screen.findByText('Vitamin B12'));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>('Amount per serving'))
+        .value,
+    ).toBe('0.0025');
+    done();
+    await screen.findByText('Vitamin B12');
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls(fetch)[0]?.body.composition).toEqual(s.composition);
+  });
+
+  it('Save hides the «Undo» of a removed row (OCT-1081)', async () => {
+    serve();
+    const s = supp(1, {
+      composition: [{ key: 'vitDMcg', amount: 50, unit: 'mcg' }],
+    });
+    const onClose = await renderForm(s, [s]);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove: Vitamin D' }),
+    );
+    await screen.findByRole('button', { name: 'Undo' });
+    await save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+    );
+  });
+
   it('another substance on a row replaces it in place, the amount stays', async () => {
     const fetch = serve();
     const s = supp(1, {

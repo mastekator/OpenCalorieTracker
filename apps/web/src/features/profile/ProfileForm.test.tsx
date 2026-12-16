@@ -552,6 +552,20 @@ describe('ProfileForm', () => {
     });
   });
 
+  it('goal reached with a hand-set target: no banner; one from a suggestion: the banner (OCT-1081)', async () => {
+    const own = { kcal: 2000, proteinPct: 30, fatPct: 30, carbsPct: 40 };
+    setup(reached, { expenditure: burned, ...goalOn(), manual: own });
+    await screen.findByRole('link', { name: /^Weight/ });
+    expect(screen.queryByText('You’ve reached 80 kg')).toBeNull();
+    cleanup();
+    setup(reached, {
+      expenditure: burned,
+      ...goalOn(),
+      manual: { ...own, adaptiveAt: addDays(today, -40) },
+    });
+    await screen.findByText('You’ve reached 80 kg');
+  });
+
   it('goal reached without expenditure: the manual target dropped, the formula (E-10)', async () => {
     setup(reached, {
       expenditure: actualExpenditure([], [], today),

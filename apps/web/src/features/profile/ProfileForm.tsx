@@ -61,6 +61,7 @@ import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { MACROS, fillMacros, type Macro, type Pct } from './fillMacros';
 import {
+  canSwitchToMaintenance,
   maintenancePlan,
   type KeptGoal,
   type MaintenancePlan,
@@ -517,8 +518,9 @@ export function ProfileForm({
   let reached: ReactNode = null;
   const progress = weighings && goalProgress(profile, weighings, today);
   if (
-    ok &&
+    calc?.status === 'ok' &&
     progress?.reached &&
+    canSwitchToMaintenance(saved.manual) &&
     keptGoal &&
     keptGoal.keptAtKg !== progress.targetKg
   ) {

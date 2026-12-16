@@ -40,7 +40,10 @@ import { useToday } from '../diary/useToday';
 import { reportPath } from '../report/period';
 import { HowItWorksSheet } from '../weight/BurnCard';
 import { NB, nbRange, useWeightFormat } from '../weight/format';
-import { maintenancePlan } from '../profile/goalReached';
+import {
+  canSwitchToMaintenance,
+  maintenancePlan,
+} from '../profile/goalReached';
 import { useNormActions } from '../weight/NormOffer';
 import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
@@ -72,7 +75,8 @@ type ViewProps = {
   maintenance: { kcal: number; burn: boolean } | null;
   /** The switch was made this week: «You’re on maintenance» (OCT-895). */
   maintained: boolean;
-  onMaintain: () => void;
+  /** Absent for a target typed by hand: no «Switch to maintenance» then (AC-9.12). */
+  onMaintain?: () => void;
   /** «Continue as is» for this goal weight (E-11). */
   onContinue: (targetKg: number) => void;
   onLogWeight: () => void;
@@ -312,7 +316,7 @@ export function CheckinView({
             goal: f.weight(con.targetKg),
           })}
         </p>
-        {maintenance && (
+        {maintenance && onMaintain && (
           <p className="offer__note">
             <Info aria-hidden="true" />
             <span>
@@ -326,9 +330,15 @@ export function CheckinView({
           </p>
         )}
         <div className="offer__acts checkin__acts">
-          <Button small disabled={!online || !maintenance} onClick={onMaintain}>
-            {t('checkin.goal_maintain')}
-          </Button>
+          {onMaintain && (
+            <Button
+              small
+              disabled={!online || !maintenance}
+              onClick={onMaintain}
+            >
+              {t('checkin.goal_maintain')}
+            </Button>
+          )}
           <Button
             variant="plain"
             small
@@ -336,7 +346,7 @@ export function CheckinView({
           >
             {t('checkin.goal_keep')}
           </Button>
-          {!online && (
+          {!online && onMaintain && (
             <span className="offer__off">
               <WifiOff aria-hidden="true" />
               {t('adaptive.need_net')}
@@ -671,10 +681,14 @@ export function CheckinScreen() {
           }
         }
         maintained={maintained}
-        onMaintain={() => {
-          setSwitched(true);
-          if (plan) void maintain(plan);
-        }}
+        onMaintain={
+          canSwitchToMaintenance(profile.manual)
+            ? () => {
+                setSwitched(true);
+                if (plan) void maintain(plan);
+              }
+            : undefined
+        }
         onContinue={keepGoal}
         onLogWeight={() => setLogging(true)}
         onProfile={() => navigate('/profile')}

@@ -314,11 +314,12 @@ describe('CheckinScreen', () => {
   const mount = async (
     settings: Partial<AccountSettings> = {},
     targetWeightKg = CHECKIN_PROFILE.targetWeightKg,
+    manual: ProfileResponse['manual'] = MANUAL,
   ) => {
     const db = await openUserDb(USER.id);
     const profile: ProfileResponse = {
       profile: { ...CHECKIN_PROFILE, targetWeightKg },
-      manual: MANUAL,
+      manual,
       rev: 3,
     };
     await db.put('kv', profile, 'profile');
@@ -370,8 +371,21 @@ describe('CheckinScreen', () => {
   const switchBtn = () =>
     screen.findByRole('button', { name: 'Switch to maintenance' });
 
-  it('Switch to maintenance: one save, the formula, Undo brings the goal back', async () => {
+  // A target taken from a suggestion may go; one typed by hand stays (AC-9.12).
+  const SUGGESTED = { ...MANUAL, adaptiveAt: addDays(today, -40) };
+
+  it('a hand-set target: «Goal reached» and «Continue as is», no Switch (OCT-1081)', async () => {
     await mount({}, 86);
+    await screen.findByRole('button', { name: 'Continue as is' });
+    expect(conclusion()).toContain('Goal reached');
+    expect(conclusion()).not.toContain('On maintenance your target');
+    expect(
+      screen.queryByRole('button', { name: 'Switch to maintenance' }),
+    ).toBeNull();
+  });
+
+  it('Switch to maintenance: one save, the formula, Undo brings the goal back', async () => {
+    await mount({}, 86, SUGGESTED);
     await switchBtn();
     // AC-3.6: nothing changes without a tap.
     await new Promise((r) => setTimeout(r, 50));
@@ -397,7 +411,7 @@ describe('CheckinScreen', () => {
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts[1]).toEqual({
       profile: { ...CHECKIN_PROFILE, targetWeightKg: 86 },
-      manual: MANUAL,
+      manual: SUGGESTED,
     });
     await switchBtn();
   });
@@ -405,6 +419,9 @@ describe('CheckinScreen', () => {
   it('Continue as is: queued offline, not asked again for this goal weight (E-11)', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await mount({}, 86);
+    await screen.findByRole('button', { name: 'Continue as is' });
+    // The hint belongs to Switch, which a hand-set target does not have.
+    expect(page()).not.toContain('Needs a network');
     fireEvent.click(
       await screen.findByRole('button', { name: 'Continue as is' }),
     );
