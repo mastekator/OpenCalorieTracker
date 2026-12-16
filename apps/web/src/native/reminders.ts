@@ -154,6 +154,20 @@ export function listenReminderTaps(open: () => void) {
   };
 }
 
+type Plugin = NonNullable<Awaited<ReturnType<typeof notifications>>>['plugin'];
+async function cancelOurs(plugin: Plugin) {
+  const { notifications: pending } = await plugin.getPending();
+  const ours = pending.filter((n) => isOurs(n.id));
+  if (ours.length)
+    await plugin.cancel({ notifications: ours.map(({ id }) => ({ id })) });
+}
+
+/** Cancels all our pending reminders (sign-out); other notifications stay. */
+export async function cancelReminders() {
+  const plugin = (await notifications())?.plugin;
+  if (plugin) await cancelOurs(plugin);
+}
+
 /**
  * Reschedules at start, on return to the app, after each change of the local diary and of the
  * settings. Passes never overlap: a change during one runs one more after it. Only our pending ids
@@ -178,12 +192,7 @@ export function startReminderSync(
       const plugin = (await notifications())?.plugin;
       if (plugin) {
         const settings = await readReminders(userId);
-        const { notifications: pending } = await plugin.getPending();
-        const ours = pending.filter((n) => isOurs(n.id));
-        if (ours.length)
-          await plugin.cancel({
-            notifications: ours.map(({ id }) => ({ id })),
-          });
+        await cancelOurs(plugin);
         if (settings.on && (await notificationsAllowed(false))) {
           const now = new Date();
           const today = await db.getAllFromIndex(
@@ -196,7 +205,8 @@ export function startReminderSync(
             now,
             new Set(today.map((m) => m.mealType)),
           );
-          if (plan.length)
+          // Signed out while this pass awaited: clearLocal has cancelled ours, schedule nothing.
+          if (plan.length && !stopped)
             await plugin.schedule({
               notifications: plan.map(({ id, at, meal }) => ({
                 id,
