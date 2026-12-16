@@ -65,6 +65,49 @@ describe('CheckinCard (OCT-895 §1)', () => {
   });
 });
 
+describe('CheckinCard dates (OCT-1092)', () => {
+  // Plain and thin spaces are break opportunities unless word joiners hold them.
+  const datesOf = async (locale: string, from: string, to: string) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    await renderLoaded(
+      <I18nProvider>
+        <CheckinCard
+          from={from}
+          to={to}
+          state="insufficient"
+          onOpen={() => {}}
+          onDismiss={() => {}}
+        />
+      </I18nProvider>,
+    );
+    const cap = (await screen.findByRole('region')).querySelector(
+      '.offer__cap',
+    )!.textContent!;
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+    return cap
+      .slice(cap.indexOf('·') + 2)
+      .replace(/\u2060[ \u2009]\u2060/g, '\u2060');
+  };
+
+  it.each(['en', 'ru'])('%s: a week inside a month never breaks', async (l) => {
+    expect(await datesOf(l, '2026-12-14', '2026-12-20')).not.toMatch(
+      /[ \u2009]/,
+    );
+  });
+
+  it.each(['en', 'ru'])(
+    '%s: across New Year it breaks only after the dash',
+    async (l) => {
+      const parts = (await datesOf(l, '2026-12-28', '2027-01-03')).split(
+        /[ \u2009]/,
+      );
+      expect(parts).toHaveLength(2);
+      expect(parts[0]).toMatch(/2026.*–$/);
+      expect(parts[1]).toMatch(/2027/);
+    },
+  );
+});
+
 describe('TodayCheckin (ADR-0057 §3)', () => {
   const USER = { id: 8, units: 'metric' } as MeResponse;
   const today = localToday();

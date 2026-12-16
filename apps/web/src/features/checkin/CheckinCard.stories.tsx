@@ -74,6 +74,28 @@ export const LargeText320: Story = {
     await expect(x.right).toBeLessThanOrEqual(card.right);
     await expect(x.width).toBeGreaterThanOrEqual(44);
     await expect(x.height).toBeGreaterThanOrEqual(44);
+    // Each date stays on one line; only the dash may end a line (OCT-1092).
+    const cap = canvasElement.querySelector('.offer__cap')!;
+    const text = cap.firstChild!.textContent!;
+    const dash = text.lastIndexOf('–');
+    const dates: [number, number][] = [
+      [text.indexOf('·') + 2, dash + 1],
+      [dash + 2, text.length],
+    ];
+    for (const [start, end] of dates) {
+      const r = document.createRange();
+      r.setStart(cap.firstChild!, start);
+      r.setEnd(cap.firstChild!, end);
+      const tops = new Set(
+        [...r.getClientRects()].map((c) => Math.round(c.top)),
+      );
+      await expect(tops.size).toBe(1);
+    }
+    const el = canvasElement.querySelector('.ci')!;
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
   },
 };
 export const LargeText320Dark: Story = {

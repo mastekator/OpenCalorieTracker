@@ -36,13 +36,18 @@ export function CheckinCard({ from, to, state, onOpen, onDismiss }: Props) {
   const { t, locale } = useT();
   const [Icon, line] = LINE[state ?? 'insufficient'];
   const at = (s: string) => new Date(`${s}T00:00:00Z`);
-  const dates = nbRange(
-    new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }).formatRange(at(from), at(to)),
-  );
+  const range = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).formatRange(at(from), at(to));
+  // Across New Year both dates carry the year and no longer fit one line at 320px:
+  // each date stays whole, the line breaks only after the dash (OCT-1092).
+  const [a = '', b = ''] = range.split(/\s*–\s*/);
+  const dates =
+    from.slice(0, 4) === to.slice(0, 4)
+      ? nbRange(range)
+      : `${nbRange(a)}\u00a0– ${nbRange(b)}`;
   const dismiss = (e: MouseEvent) => {
     e.stopPropagation();
     onDismiss();
