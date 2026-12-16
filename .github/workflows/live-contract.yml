@@ -4,6 +4,15 @@ name: Live contract
 # Costs real API calls, so it runs only on release branches and by hand, not on every PR.
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: Script to run (check-model runs the whole photo test set)
+        type: choice
+        options: [live-contract, check-model]
+        default: live-contract
+      model:
+        description: Gemini model (empty = GEMINI_MODEL or the default)
+        required: false
   push:
     branches: ['release/**']
 
@@ -11,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-contract-${{ github.ref }}
+  group: live-contract-${{ github.ref }}-${{ inputs.script }}-${{ inputs.model }}
   cancel-in-progress: true
 
 jobs:
@@ -37,8 +46,8 @@ jobs:
       - if: steps.key.outputs.present
         run: pnpm install --frozen-lockfile
       - if: steps.key.outputs.present
-        run: pnpm --filter @oct/server live-contract
+        run: pnpm --filter @oct/server ${{ inputs.script || 'live-contract' }}
         env:
           AI_PROVIDER: google
-          AI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          AI_MODEL: ${{ inputs.model || vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
