@@ -162,24 +162,28 @@ jobs:
           # their fonts, ours among them. Only root turns the fonts off. The provider already published stays in
           # use until its process dies (OCT-1045), so that process is restarted before the app starts:
           # force-stop, then wait for a new pid (OCT-1085). The runner runs each line in its own shell.
-          # One repeat of the flows, with a warning, as on iOS (ADR-0061, OCT-1085).
+          # One repeat of the flows, with a warning, as on iOS (ADR-0061, OCT-1085). A failed first attempt keeps
+          # the logcat and the app's exit reasons for the report.
           script: |
             adb root && adb wait-for-device
+            adb logcat -G 16M
             adb shell pm disable com.google.android.gms/.fonts.provider.FontsProvider
             p=$(adb shell pidof com.google.android.gms.persistent); adb shell am force-stop com.google.android.gms; for i in $(seq 30); do n=$(adb shell pidof com.google.android.gms.persistent); [ -n "$n" ] && [ "$n" != "$p" ] && break; sleep 2; done; echo "GMS persistent pid: '$p' -> '$n'"
             adb reverse tcp:3310 tcp:3310
             adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             adb shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
             adb shell am set-debug-app --persistent com.android.chrome
-            maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e || { echo "::warning title=Maestro Android repeated::The Android flows failed and run once more."; maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e; }
+            maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e || { echo "::warning title=Maestro Android repeated::The Android flows failed and run once more."; adb logcat -d -v threadtime > logcat.txt; adb shell dumpsys activity exit-info io.github.mastekator.opencalorietracker > exit-info.txt; maestro test -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" apps/mobile/e2e; }
       - &report
-        if: failure()
+        if: failure() || hashFiles('logcat.txt') != ''
         uses: actions/upload-artifact@v7
         with:
           name: maestro-${{ github.job }}
           path: |
             ~/.maestro/tests
             server.log
+            logcat.txt
+            exit-info.txt
           retention-days: 7
 
   ios:
