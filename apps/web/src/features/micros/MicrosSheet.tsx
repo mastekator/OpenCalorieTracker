@@ -8,11 +8,13 @@ import {
   SUBSTANCES,
   SUPPS_ONLY_UL,
   type Dose,
+  type DrinkEntry,
   type Meal,
   type MicroKey,
   type SubstanceKey,
   type Supplement,
   type SupplementTotals,
+  type Units,
 } from '@oct/shared';
 import { ChevronRight, Info } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -21,7 +23,8 @@ import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from '../supplements/format';
-import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
+import { useVolume } from '../water/format';
+import { microsDay, type MicrosProfile } from './day';
 import { Spoken } from './MicrosLine';
 import { coverageOf, microNum, microPct } from './share';
 import './MicrosSheet.css';
@@ -33,8 +36,10 @@ type Props = {
   day: string | null;
   date: string;
   meals: readonly Meal[];
-  /** The day's drinks: their kcal lower the coverage; they are not dishes. */
-  drinks?: readonly MicrosDrink[];
+  /** The day's drink entries: their kcal and micros count; one in «Top sources» opens it (ADR-0064 §4). */
+  drinks?: readonly DrinkEntry[];
+  /** A drink's volume in «Top sources». */
+  units?: Units;
   profile: MicrosProfile;
   onProfile: () => void;
   /** A dish in «Top sources»: the screen closes the sheet and opens its meal. */
@@ -43,6 +48,8 @@ type Props = {
   supplements?: { doses: readonly Dose[]; list: readonly Supplement[] };
   /** A supplement in «Top sources»: the screen closes the sheet and opens it. */
   onSupplement?: (id: number) => void;
+  /** A drink in «Top sources»: the screen closes the sheet and opens its «Drink» sheet. */
+  onDrink?: (entry: DrinkEntry) => void;
 };
 
 /** «Micronutrients today» and its «Top sources» step (ADR-0053 §5, OCT-786 D–G). No judgement colours. */
@@ -52,18 +59,30 @@ export function MicrosSheet({
   day: pastDay,
   date,
   meals,
-  drinks,
+  drinks: allDrinks,
+  units = 'metric',
   profile,
   onProfile,
   onMeal,
   supplements,
   onSupplement,
+  onDrink,
 }: Props) {
   const { t, num, locale } = useT();
+  const volume = useVolume(units);
   const doseText = useDoseText();
   const [key, setKey] = useState<MicroKey | null>(null);
-  const { dishes, day, refOf, supps, totals, withSupps, empty, shareOf } =
-    microsDay(meals, profile, date, drinks, supplements?.doses);
+  const {
+    dishes,
+    drinks,
+    day,
+    refOf,
+    supps,
+    totals,
+    withSupps,
+    empty,
+    shareOf,
+  } = microsDay(meals, profile, date, allDrinks, supplements?.doses);
   const names = new Map(supplements?.list.map((s) => [s.id, s.name]));
   const amount = (k: SubstanceKey, v: number) =>
     `${microNum(locale, v)}\u00a0${t(`micros.unit.${SUBSTANCES[k].unit}`)}`;
@@ -136,7 +155,14 @@ export function MicrosSheet({
     const share = shareOf(key);
     const sub = split(key);
     const ul = ulNote(key, tot?.food, tot?.supps, true);
-    const { top, missing } = dayContributors(dishes, supps, names, key, 3);
+    const { top, missing } = dayContributors(
+      dishes,
+      supps,
+      names,
+      key,
+      3,
+      drinks,
+    );
     const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
     /** «Supplement · 1 capsule, 08:10» from its latest mark that day. */
     const suppSub = (id: number) => {
@@ -184,6 +210,11 @@ export function MicrosSheet({
               c.kind === 'dish' && c.item.micros?.known?.[key] !== undefined;
             let description;
             if (c.kind === 'supplement') description = suppSub(c.supplementId);
+            else if (c.kind === 'drink')
+              description = t('micros.dish_sub', {
+                meal: t('water.drinks'),
+                grams: volume(c.item.ml),
+              });
             else {
               const { item } = c;
               const meal = t(`meal.type.${item.meal.mealType}`);
@@ -225,9 +256,15 @@ export function MicrosSheet({
                   if (c.kind === 'dish') onMeal(c.item.meal);
                   else if (c.kind === 'supplement')
                     onSupplement?.(c.supplementId);
+                  else onDrink?.(c.item);
                 }}
               >
-                {c.kind === 'supplement' ? c.name : c.item.name}
+                {c.kind === 'supplement'
+                  ? c.name
+                  : c.kind === 'drink'
+                    ? (c.item.name ??
+                      t(`drinks.${c.item.drinkKey}` as 'drinks.water'))
+                    : c.item.name}
               </ListRow>
             );
           })}

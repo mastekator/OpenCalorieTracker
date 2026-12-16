@@ -750,7 +750,16 @@ export async function editDrinkEntry(
     }
     const next = editEntry(entry, patch, snap);
     const { date, takenAt, ml, countsWater, drinkKey } = next;
-    const base = { clientId, date, takenAt, ml, countsWater };
+    const { micros, barcode } = next;
+    const base = {
+      clientId,
+      date,
+      takenAt,
+      ml,
+      countsWater,
+      ...(micros && { micros }),
+      ...(barcode && { barcode }),
+    };
     const totals = {
       name: next.name!,
       illustration: next.illustration,

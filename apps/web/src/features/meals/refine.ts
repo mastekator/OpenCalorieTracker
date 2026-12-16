@@ -10,6 +10,7 @@ import {
   nameKey,
   recipePortion,
   round1,
+  scaleMicros,
   scaleItem,
   sumDay,
   unitSchema,
@@ -393,7 +394,7 @@ function withQuestions(rows: Row[], questions: AiQuestion[] = []) {
 /** A drink row as `createDrinkEntry` takes it, without the day and time. */
 export type PhotoDrink = Pick<
   Extract<DrinkEntryInput, { photo: unknown }>,
-  'ml' | 'photo'
+  'ml' | 'photo' | 'micros' | 'barcode'
 >;
 
 /** A drink row saved to the user's drinks first (OCT-660): logged as `custom:<id>`. */
@@ -414,8 +415,14 @@ export function drinkOf(
   const ml = clamp(Math.round(item.grams), DRINK_ML.max, DRINK_ML.min);
   const k = ml === Math.round(item.grams) ? 1 : ml / item.grams;
   const part = (n: number, max: number) => clamp(round1(n * k), max);
+  // Only a scanned drink brings its package micros, on the entry's own ml (ADR-0064 §4).
+  const micros = item.barcode
+    ? scaleMicros(item.micros, (v) => v * k)
+    : undefined;
   return {
     ml,
+    ...(micros && { micros }),
+    ...(item.barcode && { barcode: item.barcode }),
     photo: {
       name: item.name.trim().slice(0, 80),
       illustration,

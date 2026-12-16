@@ -10,11 +10,15 @@ import {
   type Units,
 } from '@oct/shared';
 import type { DrinkEditResult } from '../../data/outbox';
+import { mergePack, packAt, type Pack100 } from '../micros/pack';
+import type { PackRead } from '../micros/usePackRead';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
+import { DishMicros } from '../../ui/DishMicros/DishMicros';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Field } from '../../ui/Field/Field';
+import { PackageMicrosForm } from '../../ui/PackageMicrosForm/PackageMicrosForm';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
@@ -49,6 +53,8 @@ type Props = {
   onSave: (patch: DrinkPatch) => Promise<DrinkEditResult>;
   onDelete: () => void;
   onClose: () => void;
+  /** The micros module on: a scanned or photo drink shows its micros and «From the package» (ADR-0064 §6); `read`: AI with photos is ready. */
+  packMicros?: { read?: (file: File) => Promise<PackRead | null | undefined> };
   /** Stories: the clock. */
   now?: () => Date;
 };
@@ -79,6 +85,7 @@ function Form({
   onSave,
   onDelete,
   onClose,
+  packMicros,
   now = () => new Date(),
 }: Props & { entry: DrinkEntry }) {
   const { t, num, locale } = useT();
@@ -93,6 +100,8 @@ function Form({
   const [counts, setCounts] = useState(entry.countsWater);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<'save' | 'drink_gone' | null>(null);
+  const [pack100, setPack100] = useState<Pack100>({});
+  const [packing, setPacking] = useState(false);
 
   const ml = text === null ? entry.ml : amountMl(text, units);
   const pick = key === null ? undefined : tiles.find((d) => d.key === key);
@@ -111,11 +120,18 @@ function Form({
   if (time !== startTime) patch.takenAt = at.toISOString();
   if (pick) patch.drinkKey = pick.key as DrinkPatch['drinkKey'];
   if (pick || counts !== entry.countsWater) patch.countsWater = counts;
-  const preview = editEntry(
+  const scaled = editEntry(
     entry,
     patch,
     pick && entryFrom(pick, ml || entry.ml),
   );
+  // Own drinks and recipes have no micros of their own; another drink drops this one's.
+  const microsShown =
+    !!packMicros && !pick && (!!entry.barcode || entry.drinkKey === null);
+  // Only the package form brings new micros: a new ml alone is scaled by the server (ADR-0051 §2).
+  if (microsShown && Object.keys(pack100).length)
+    patch.micros = mergePack(scaled.micros, packAt(pack100, scaled.ml));
+  const preview = patch.micros ? { ...scaled, micros: patch.micros } : scaled;
   const changed = Object.keys(patch).length > 0;
   const bad = !ml || late;
 
@@ -181,6 +197,29 @@ function Form({
     });
   const kcal = (e: DrinkEntry) =>
     t('meal.kcal', { n: num(Math.round(e.kcal)) });
+
+  if (packing)
+    return (
+      <PackageMicrosForm
+        product={`${name(entry)} · ${volume(preview.ml)}`}
+        unit="ml"
+        grams={preview.ml}
+        micros={preview.micros}
+        barcode={!!entry.barcode}
+        read={packMicros?.read}
+        onBack={() => setPacking(false)}
+        onSave={(p) => {
+          // Back in «Drink» first, or the toast lands in the closing step.
+          flushSync(() => setPacking(false));
+          setPack100((was) => ({ ...was, ...p }));
+          toast({
+            text: t(
+              entry.barcode ? 'micros.pack.saved_barcode' : 'micros.pack.saved',
+            ),
+          });
+        }}
+      />
+    );
 
   return (
     <form
@@ -339,6 +378,14 @@ function Form({
           disabled={locked}
         />
       </div>
+      {microsShown && (
+        <DishMicros
+          micros={preview.micros}
+          source={entry.barcode ? 'barcode' : 'manual'}
+          amount={volume(preview.ml)}
+          onPack={locked ? undefined : () => setPacking(true)}
+        />
+      )}
       <div className="drink-entry__actions">
         <Button
           type="submit"
