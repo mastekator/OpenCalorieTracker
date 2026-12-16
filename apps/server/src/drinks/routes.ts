@@ -26,6 +26,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
+import { microsRememberer } from '../barcodes/remember.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -192,6 +193,8 @@ export function drinkStore(db: Database) {
     );
   };
 
+  const rememberMicros = microsRememberer(db);
+
   /** Logs an entry; a replay of the same clientId gets the one it already made. */
   const addDrinkEntry = (
     userId: number,
@@ -231,6 +234,7 @@ export function drinkStore(db: Database) {
       );
       if (mcpKey !== undefined)
         markMcpWrite(db, userId, mcpKey, 'drink', input.clientId, rev);
+      rememberMicros(userId, input.barcode, input.micros, snap.ml, Date.now());
     })();
     return {
       entry: toDrinkEntry(findEntry(userId, input.clientId)!),
@@ -286,6 +290,8 @@ export function drinkStore(db: Database) {
           row.client_id,
         ),
     )();
+    // Same idempotent merge as on create (ADR-0064 §3).
+    rememberMicros(userId, next.barcode, next.micros, next.ml, Date.now());
     return toDrinkEntry(findEntry(userId, row.client_id)!);
   };
 

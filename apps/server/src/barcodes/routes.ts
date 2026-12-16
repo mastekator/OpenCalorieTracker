@@ -53,7 +53,7 @@ export function barcodeRoutes({ db, config, fetch, photoBarcodes }: RouteDeps) {
           .prepare(
             'SELECT * FROM user_products WHERE user_id = ? ORDER BY updated_at DESC',
           )
-          .all(c.var.user.id) as Parameters<typeof mineToProduct>[0][];
+          .all(c.var.user.id) as Parameters<typeof mineToProduct>[1][];
         // Cached OFF products the user set a package weight or amount for; no savedAt, not "mine".
         const off = db
           .prepare(
@@ -65,7 +65,7 @@ export function barcodeRoutes({ db, config, fetch, photoBarcodes }: RouteDeps) {
           .all(c.var.user.id) as Parameters<typeof cachedProduct>[0][];
         return c.json({
           products: [
-            ...rows.map(mineToProduct),
+            ...rows.map((r) => mineToProduct(db, r)),
             ...off.map((r) => cachedProduct(r, c.var.user.locale)),
           ].map((p) => withPrefs(db, c.var.user.id, p)),
         } satisfies MyProducts);

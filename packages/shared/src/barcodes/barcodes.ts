@@ -37,7 +37,7 @@ export const productSchema = z.object({
   packG: z.number().positive().nullable().optional(),
   /** Open Food Facts: a drink with alcohol (ADR-0051 §6); none, as in the old cache: not alcoholic. */
   alcohol: z.boolean().optional(),
-  /** Open Food Facts: micros per 100 g/ml (ADR-0053 §3); own products have none. */
+  /** Micros per 100 g/ml: Open Food Facts (ADR-0053 §3), the user's label keys over them, listed in `label` (ADR-0064 §3). */
   micros: microsSchema.optional(),
   /** Pieces in the package, set by the user (ADR-0037 §4). */
   pieces: z.number().int().positive().nullable().optional(),

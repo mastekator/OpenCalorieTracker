@@ -484,6 +484,58 @@ describe('own products (E-8)', () => {
   });
 });
 
+describe('label micros (ADR-0064 §3)', () => {
+  it('go over OFF micros, survive an own product and stay with the user', async () => {
+    const t = await setup();
+    t.db
+      .prepare(
+        `INSERT INTO food_products (code, status, names, kcal_100, per, micros_100, fetched_at)
+         VALUES (?, 'found', '{"default":"Choco bar"}', 530, 'g', '{"fiberG":3,"vitCMg":5}', ?)`,
+      )
+      .run(CODE, Date.now());
+    t.db
+      .prepare(
+        `INSERT INTO user_product_micros (user_id, code, micros_100, updated_at)
+         VALUES (?, ?, '{"vitCMg":20}', 0)`,
+      )
+      .run(t.userId, CODE);
+    const merged = { fiberG: 3, vitCMg: 20, label: ['vitCMg'] };
+    expect(await t.lookup()).toMatchObject({
+      product: { micros: merged },
+      from: 'off',
+    });
+
+    t.db
+      .prepare(
+        `INSERT INTO user_products (user_id, code, name, kcal_100, per, created_at, updated_at)
+         VALUES (?, ?, 'My bar', 400, 'g', 0, 0)`,
+      )
+      .run(t.userId, CODE);
+    expect(await t.lookup()).toMatchObject({
+      product: { name: 'My bar', micros: merged },
+      from: 'mine',
+      off: 'skipped',
+    });
+    expect(
+      (await (await t.get('/api/products/mine')).json()).products[0].micros,
+    ).toEqual(merged);
+    expect(t.fetchFn).not.toHaveBeenCalled();
+
+    const other = await t.signIn('admin@example.com');
+    expect(
+      (await (await t.get(`/api/barcodes/${CODE}`, other)).json()).product
+        .micros,
+    ).toEqual({ fiberG: 3, vitCMg: 5 });
+
+    // shortcut from the ADR: an own product without the OFF cache has only the remembered micros.
+    t.db.prepare('DELETE FROM food_products').run();
+    expect((await t.lookup()).product.micros).toEqual({
+      vitCMg: 20,
+      label: ['vitCMg'],
+    });
+  });
+});
+
 describe('POST /photos/:id/barcodes', () => {
   it('reads the code from the photo and looks it up without AI; 404 for another user', async () => {
     const t = await setup();
