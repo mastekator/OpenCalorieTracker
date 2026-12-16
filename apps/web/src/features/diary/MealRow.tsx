@@ -64,7 +64,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
         )}
         <span className="meal-row__main">
           <span className="meal-row__title">
-            {type}
+            <span className="meal-row__type">{type}</span>
             <span className="meal-row__time">{time}</span>
           </span>
           <span className="meal-row__dishes">
