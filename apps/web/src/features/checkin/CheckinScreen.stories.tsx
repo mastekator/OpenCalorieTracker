@@ -127,6 +127,10 @@ export const GoalReachedHandSetRussian: Story = {
   ...GoalReachedHandSet,
   globals: ru,
 };
+/** Hand-set target offline: no «Needs a network» under «Continue as is». */
+export const GoalReachedHandSetOffline: Story = {
+  args: { ...GoalReachedHandSet.args, online: false },
+};
 /** After the switch, for the rest of the week. */
 export const Maintenance: Story = {
   args: {

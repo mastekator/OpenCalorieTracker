@@ -346,7 +346,7 @@ export function CheckinView({
           >
             {t('checkin.goal_keep')}
           </Button>
-          {!online && (
+          {!online && onMaintain && (
             <span className="offer__off">
               <WifiOff aria-hidden="true" />
               {t('adaptive.need_net')}

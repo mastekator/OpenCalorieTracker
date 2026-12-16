@@ -419,6 +419,9 @@ describe('CheckinScreen', () => {
   it('Continue as is: queued offline, not asked again for this goal weight (E-11)', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await mount({}, 86);
+    await screen.findByRole('button', { name: 'Continue as is' });
+    // The hint belongs to Switch, which a hand-set target does not have.
+    expect(page()).not.toContain('Needs a network');
     fireEvent.click(
       await screen.findByRole('button', { name: 'Continue as is' }),
     );
