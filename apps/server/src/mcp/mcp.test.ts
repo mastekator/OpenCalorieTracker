@@ -1414,6 +1414,50 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
       );
   });
 
+  it("never makes the user's weighing its own: same weight or replace (OCT-1076)", async () => {
+    const t = await editor();
+    const day = '2026-01-05';
+    const marks = () =>
+      t.db
+        .prepare(
+          "SELECT count(*) FROM mcp_writes WHERE user_id = ? AND kind = 'weight' AND ref = ?",
+        )
+        .pluck()
+        .get(t.userId, day);
+    const rev = () =>
+      t.db
+        .prepare('SELECT rev FROM weighings WHERE user_id = ? AND date = ?')
+        .pluck()
+        .get(t.userId, day);
+    expect(
+      (await t.call('PUT', `/api/weighings/${day}`, { weightKg: 80 })).status,
+    ).toBe(200);
+    const before = rev();
+    for (const replace of [false, true])
+      expect(
+        await t.tool('log_weight', {
+          key: `weight-same-${replace}`,
+          date: day,
+          weight: 80,
+          replace,
+        }),
+      ).toEqual({ exists: { date: day, weight: 80 } });
+    expect(rev()).toBe(before);
+    expect(marks()).toBe(0);
+    await t.notOwn({ kind: 'weight', id: day });
+
+    expect(
+      await t.tool('log_weight', {
+        key: 'weight-replace',
+        date: day,
+        weight: 81,
+        replace: true,
+      }),
+    ).toEqual({ created: true, weighing: { date: day, weight: 81 } });
+    expect(marks()).toBe(0);
+    await t.notOwn({ kind: 'weight', id: day });
+  });
+
   it('deletes its own entries whole; a repeat of the key never brings them back (AC-3.6)', async () => {
     const t = await editor();
     const { meal } = await t.tool('log_meal', {
