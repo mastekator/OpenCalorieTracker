@@ -106,25 +106,29 @@ const base64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+// What the runner holds now; a clear empties it, so the next mirror goes in full.
+let mirrored = '';
+let sentPhotos = new Set<number>();
+
 /** Keeps the runner's copy of the queue current while the user's database is open. */
 export function startMirror(db: Db) {
   let stopped = false;
   let running = false;
   let again = false;
-  let mirrored = '';
-  let sentPhotos = new Set<number>();
+  mirrored = '';
+  sentPhotos = new Set();
 
   async function mirror() {
     const { ops, photos } = await mirrorOf(db);
     const queue = {
       user: db.name,
       ops,
-      // The session is there only while something is unsent.
-      ...(ops.length > 0 && {
-        server: serverUrl(),
-        token: sessionToken(),
-        apiVersion: String(API_VERSION),
-      }),
+      // Only while something is unsent and signed in. The token itself the runner reads from the secure storage.
+      ...(ops.length > 0 &&
+        sessionToken() && {
+          server: serverUrl(),
+          apiVersion: String(API_VERSION),
+        }),
     };
     const key = JSON.stringify(queue);
     if (key === mirrored) return;
@@ -178,5 +182,9 @@ export async function collectSent(user: string): Promise<SentOp[]> {
 /** These are out of the app's queue. */
 export const forgetSent = (seqs: number[]) => dispatch('forget', { seqs });
 
-/** Sign-out: the queue, its photos and the session leave the runner's storage. */
-export const clearMirror = () => dispatch('clear');
+/** Sign-out: the queue and its photos leave the runner's storage. */
+export function clearMirror() {
+  mirrored = '';
+  sentPhotos = new Set();
+  return dispatch('clear');
+}

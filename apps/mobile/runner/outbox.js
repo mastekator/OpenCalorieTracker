@@ -7,6 +7,8 @@ const QUEUE = 'oct.outbox.queue'; // the app's unsent queue
 const SENT = 'oct.outbox.sent'; // what this runner sent and the app has not taken in yet
 const ACTIVE = 'oct.outbox.active'; // when the app was last known to be open
 const PHOTO = 'oct.outbox.photo.'; // + seq, base64
+// Read-only: the patched KV reads it from the app's secure storage (Keychain / EncryptedSharedPreferences).
+const TOKEN = 'oct.session.token';
 
 // The app sends its queue itself; Android may run this while the app is open.
 const ACTIVE_MS = 5 * 60 * 1000;
@@ -42,14 +44,17 @@ function request(op, sent) {
 async function send() {
   for (;;) {
     const queue = load(QUEUE);
-    if (!queue || Date.now() - (load(ACTIVE) ?? 0) < ACTIVE_MS) return;
+    if (!queue?.server || Date.now() - (load(ACTIVE) ?? 0) < ACTIVE_MS) return;
     const sent = load(SENT) ?? [];
     const op = queue.ops.find((o) => !sent.some((s) => s.seq === o.seq));
     if (!op) return;
+    // Signed out: the app clears this queue before the session goes, and nothing is sent without one.
+    const token = read(TOKEN);
+    if (!token) return;
     const { path, body } = request(op, sent);
     const headers = {
       Accept: 'application/json',
-      Authorization: `Bearer ${queue.token}`,
+      Authorization: `Bearer ${token}`,
       'X-Api-Version': queue.apiVersion,
     };
     const init = { method: op.method, headers };

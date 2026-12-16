@@ -38,9 +38,15 @@ export async function loadToken() {
   if (plugin) setToken((await plugin.getToken()).token ?? undefined);
 }
 
-/** Sign-out or a rejected session: gone from memory and the secure storage. The unsent queue stays. */
+/**
+ * Sign-out or a rejected session: gone from memory and the secure storage. The unsent queue stays,
+ * but not the runner's copy: it would go out under whichever session comes next.
+ */
 export async function forgetToken() {
   token = undefined;
+  // Inline, not NATIVE from ./flag: Rollup drops a dead dynamic import only when the test is in place.
+  if (import.meta.env.MODE === 'native')
+    await import('./outboxMirror').then((m) => m.clearMirror()).catch(() => {});
   await (await authSession())?.plugin.clearToken();
 }
 
