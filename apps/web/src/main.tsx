@@ -9,11 +9,13 @@ import { listenInstallPrompt } from './app/install';
 import { startUpdates } from './app/update';
 import { NATIVE } from './native/flag';
 import { loadToken } from './native/server';
+import { followTextSize } from './native/textSize';
 
 startUpdates();
 listenInstallPrompt();
 // Unsent changes live in IndexedDB: the OS must not clear the app's (ADR-0048 §5).
 if (NATIVE) void navigator.storage?.persist?.().catch(() => {});
+if (NATIVE) followTextSize();
 // iOS pans the visual viewport over the keyboard and fixed elements pan with it: the status bar
 // strip (layout.css) follows the visible top (OCT-1066).
 const viewport = NATIVE ? window.visualViewport : null;

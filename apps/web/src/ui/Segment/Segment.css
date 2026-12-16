@@ -9,6 +9,8 @@
 
 .segment__track {
   display: flex;
+  /* Labels that do not fit one row wrap instead of spilling past the edge (large text). */
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 

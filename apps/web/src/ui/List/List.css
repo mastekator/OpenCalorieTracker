@@ -226,9 +226,15 @@
 
 .list-row__label {
   flex: 1;
-  min-width: 0;
+  /* A long value wraps instead of squeezing the label to a letter per line. */
+  min-width: min(6em, 50%);
   hyphens: auto;
   overflow-wrap: anywhere;
+}
+
+/* Controls (a switch, a time field) cannot wrap: there the label gives way, or the row spills past a narrow sheet. */
+.list-row__label:has(+ .list-row__value :is(button, input, select)) {
+  min-width: 0;
 }
 
 .list-row__description {
@@ -251,6 +257,9 @@
 }
 
 .list-row__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
