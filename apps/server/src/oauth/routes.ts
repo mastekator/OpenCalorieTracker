@@ -25,9 +25,13 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 export const CODE_TTL_MS = MINUTE;
 export const ACCESS_TTL_MS = HOUR;
+/** A rotated-away refresh token within this time is a retry or a lost response, not a leak. */
+export const REFRESH_REUSE_MS = 30_000;
 export const REFRESH_TTL_MS = 90 * DAY;
 /** Client registrations per IP per hour (ADR-0063 §1). */
 export const REGISTER_LIMIT = 10;
+/** Most IPs the registration limit remembers; a spoofed X-Forwarded-For cannot grow it past this. */
+const REGISTER_IPS = 10_000;
 /** A client nobody consented to within this time is removed. */
 export const UNUSED_CLIENT_MS = DAY;
 
@@ -234,6 +238,13 @@ export function oauthRoutes({ db, config }: AppDeps) {
         const now = Date.now();
         let w = registrations.get(ip);
         if (!w || now - w.start >= HOUR) {
+          // Entries stay in start order (delete before set), so stale ones are at the front.
+          for (const [k, v] of registrations)
+            if (now - v.start >= HOUR) registrations.delete(k);
+            else break;
+          registrations.delete(ip);
+          if (registrations.size >= REGISTER_IPS)
+            registrations.delete(registrations.keys().next().value as string);
           w = { start: now, count: 0 };
           registrations.set(ip, w);
         }
@@ -340,10 +351,28 @@ export function oauthRoutes({ db, config }: AppDeps) {
             | { id: number; client_id: string; refresh_expires_at: number }
             | undefined;
           if (!grant) {
-            // A rotated-away token came back: it leaked, so the whole connection goes.
-            db.prepare(
-              'DELETE FROM oauth_grants WHERE prev_refresh_hash = ?',
-            ).run(hash);
+            const rotated = db
+              .prepare(
+                'SELECT id FROM oauth_grants WHERE prev_refresh_hash = ?',
+              )
+              .pluck()
+              .get(hash) as number | undefined;
+            // The last rotation is the newest access token; none left counts as long ago.
+            const rotatedAt =
+              rotated === undefined
+                ? null
+                : (db
+                    .prepare(
+                      'SELECT max(created_at) FROM api_tokens WHERE grant_id = ?',
+                    )
+                    .pluck()
+                    .get(rotated) as number | null);
+            // A rotated-away token came back after the retry window: it leaked, so the whole connection goes.
+            if (
+              rotated !== undefined &&
+              (rotatedAt === null || now - rotatedAt >= REFRESH_REUSE_MS)
+            )
+              db.prepare('DELETE FROM oauth_grants WHERE id = ?').run(rotated);
             return oauthError(c, 'invalid_grant');
           }
           if (

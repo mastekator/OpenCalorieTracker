@@ -160,6 +160,18 @@ describe('findings: meals', () => {
         'meal.late',
       ),
     ).toMatchObject({ values: { meals: 1, kcal: 300 } }));
+
+  it('skips a 0 kcal late drink and keeps scores sortable (OCT-1080)', () => {
+    const tea = meal(FROM, 0, { time: '01:00' });
+    expect(
+      find(report({ meals: [meal(FROM, 2000), tea] }), 'meal.late'),
+    ).toBeUndefined();
+    const r = report({ meals: [...days([0, 0, 0, 0, 0, 0, 0]), tea] });
+    expect(find(r, 'meal.late')).toBeUndefined();
+    const scores = r.findings.map((f) => f.score);
+    expect(scores.every(Number.isFinite)).toBe(true);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
 });
 
 describe('findings: gaps and good', () => {

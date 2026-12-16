@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aiSetup } from '../test/ai.js';
-import { REGISTER_LIMIT, sweepOauth } from './routes.js';
+import { REFRESH_REUSE_MS, REGISTER_LIMIT, sweepOauth } from './routes.js';
 
 const ORIGIN = 'https://oct.example.com';
 const REDIRECT = 'https://client.example/callback';
@@ -276,6 +276,13 @@ describe('OAuth for /mcp', () => {
     const next = (await (
       await t.refresh(clientId, tokens.refresh_token)
     ).json()) as { access_token: string; refresh_token: string };
+    // A retry within the window is refused but keeps the connection (OCT-1080).
+    expect((await t.refresh(clientId, tokens.refresh_token)).status).toBe(400);
+    expect((await t.mcp(next.access_token)).status).toBe(200);
+    vi.useFakeTimers({
+      now: Date.now() + REFRESH_REUSE_MS,
+      toFake: ['Date'],
+    });
     const replay = await t.refresh(clientId, tokens.refresh_token);
     expect(replay.status).toBe(400);
     expect((await t.refresh(clientId, next.refresh_token)).status).toBe(400);

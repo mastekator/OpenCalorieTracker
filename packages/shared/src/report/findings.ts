@@ -267,13 +267,15 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
           details: 'meals',
         });
   const { late } = data.mealTimes;
-  if (late.meals && summary.eaten)
+  // A 0 kcal tea at night is no finding, and an all-zero period would score NaN.
+  const eatenKcal = summary.eaten?.kcal ?? 0;
+  if (late.meals && late.kcal > 0 && eatenKcal > 0)
     add({
       id: 'meal.late',
       kind: 'improve',
       topic: 'diet',
       values: { meals: late.meals, kcal: r(late.kcal) },
-      score: late.kcal / summary.eaten.kcal,
+      score: late.kcal / eatenKcal,
       details: 'meals',
     });
 

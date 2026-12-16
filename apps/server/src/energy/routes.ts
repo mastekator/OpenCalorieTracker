@@ -12,6 +12,11 @@ export function energyRoutes({ db }: AppDeps) {
      ON CONFLICT (user_id, date) DO UPDATE SET
        active_kcal = excluded.active_kcal, rev = excluded.rev, updated_at = excluded.updated_at`,
   );
+  const current = db
+    .prepare(
+      'SELECT active_kcal FROM energy_days WHERE user_id = ? AND date = ?',
+    )
+    .pluck();
   const live = db
     .prepare(
       'SELECT date FROM energy_days WHERE user_id = ? AND active_kcal IS NOT NULL',
@@ -25,15 +30,17 @@ export function energyRoutes({ db }: AppDeps) {
       const userId = c.var.user.id;
       const { days } = c.req.valid('json');
       db.transaction(() => {
-        // Each row takes its own rev so a sync page can end on any of them (ADR-0011 §3).
+        // Each changed row takes its own rev so a sync page can end on any of them (ADR-0011 §3);
+        // an unchanged day keeps its rev, or every app start would resend the month to all devices.
         for (const d of days)
-          upsert.run(
-            userId,
-            d.date,
-            d.activeKcal,
-            bumpRev(db, userId),
-            Date.now(),
-          );
+          if (current.get(userId, d.date) !== d.activeKcal)
+            upsert.run(
+              userId,
+              d.date,
+              d.activeKcal,
+              bumpRev(db, userId),
+              Date.now(),
+            );
       })();
       return c.body(null, 204);
     })

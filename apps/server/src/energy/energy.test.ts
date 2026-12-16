@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SyncResponse } from '@oct/shared';
+import { commitEnergy } from '../imports/commit.js';
 import { aiSetup } from '../test/ai.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -127,6 +128,51 @@ describe('PUT/DELETE /api/energy', () => {
     await t.put([{ date: day(1), activeKcal: 120 }]);
     expect((await t.sync(gone.rev)).energyDays).toMatchObject([
       { date: day(1), activeKcal: 120 },
+    ]);
+  });
+
+  it('takes a rev only for a changed day (OCT-1080)', async () => {
+    const t = await setup();
+    await t.put([
+      { date: day(1), activeKcal: 300 },
+      { date: day(2), activeKcal: 500 },
+    ]);
+    const { rev } = await t.sync(0);
+    await t.put([
+      { date: day(1), activeKcal: 300 },
+      { date: day(2), activeKcal: 500 },
+    ]);
+    expect((await t.sync(0)).rev).toBe(rev);
+    await t.put([
+      { date: day(1), activeKcal: 300 },
+      { date: day(2), activeKcal: 501 },
+    ]);
+    expect((await t.sync(rev)).energyDays).toMatchObject([
+      { date: day(2), activeKcal: 501 },
+    ]);
+  });
+
+  it('an OCT import brings back a deleted day and keeps a live one (OCT-1080)', async () => {
+    const t = await setup();
+    await t.put([{ date: day(1), activeKcal: 300 }]);
+    const userId = t.db
+      .prepare('SELECT user_id FROM energy_days')
+      .pluck()
+      .get() as number;
+    await t.call('DELETE');
+    await t.put([{ date: day(2), activeKcal: 500 }]);
+    const { rev } = await t.sync(0);
+    commitEnergy(t.db, userId, [
+      { date: day(1), activeKcal: 310 },
+      { date: day(2), activeKcal: 999 },
+    ]);
+    expect(t.rows()).toEqual([
+      { date: day(1), activeKcal: 310 },
+      { date: day(2), activeKcal: 500 },
+    ]);
+    // Only the restored day reaches other devices.
+    expect((await t.sync(rev)).energyDays).toMatchObject([
+      { date: day(1), activeKcal: 310 },
     ]);
   });
 
