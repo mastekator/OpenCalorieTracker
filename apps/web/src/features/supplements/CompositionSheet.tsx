@@ -68,7 +68,10 @@ export function CompositionSheet({
   const [query, setQuery] = useState('');
   const [amount, setAmount] = useState(
     editing
-      ? editing.amount.toLocaleString(locale, { useGrouping: false })
+      ? editing.amount.toLocaleString(locale, {
+          useGrouping: false,
+          maximumFractionDigits: 20,
+        })
       : '',
   );
   const [unit, setUnit] = useState<Unit | null>(editing?.unit ?? null);
@@ -93,7 +96,12 @@ export function CompositionSheet({
     const row = rows[at];
     if (row) {
       setIndex(at);
-      setAmount(row.amount.toLocaleString(locale, { useGrouping: false }));
+      setAmount(
+        row.amount.toLocaleString(locale, {
+          useGrouping: false,
+          maximumFractionDigits: 20,
+        }),
+      );
       setUnit(row.unit);
       setShown(false);
     } else replace(unitsOf(key), SUBSTANCES[key].unit);

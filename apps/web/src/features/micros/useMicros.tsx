@@ -62,7 +62,7 @@ export function useMicros(
         onProfile={() => navigate('/profile')}
         onMeal={onMeal}
         supplements={supplements}
-        onSupplement={() => navigate(SUPPLEMENTS_PATH)}
+        onSupplement={(id) => navigate(`${SUPPLEMENTS_PATH}?open=${id}`)}
       />
     ),
   };
