@@ -368,10 +368,18 @@ export function aiRoutes({
             user.id,
             async (): Promise<SupplementPhoto> => {
               const jpeg = await normalizeJpeg(bytes);
+              let aiError: unknown;
               const [found, label] = await Promise.all([
                 findByBarcode(user, jpeg),
-                call ? readSupplementLabel(call, jpeg) : null,
+                call
+                  ? readSupplementLabel(call, jpeg).catch((e: unknown) => {
+                      aiError = e;
+                      return null;
+                    })
+                  : null,
               ]);
+              // A failed label read still answers with the product found in the base (OCT-1077).
+              if (aiError !== undefined && !found.product) throw aiError;
               if (!call && found.status === 'down')
                 throw new ApiError(503, 'barcode_lookup_unavailable');
               const read = label?.result === 'not_found' ? null : label;
