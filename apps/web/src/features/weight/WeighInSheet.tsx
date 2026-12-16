@@ -364,6 +364,9 @@ function WeighIn({
                   weight: weight(weightFromKg(taken, units)),
                   fat: fmt.fat(takenFat),
                 })}
+            {takenFat !== undefined &&
+              fat === null &&
+              ` ${t('weighing.fat_stays', { fat: fmt.fat(takenFat) })}`}
           </p>
         )}
         <div className="weigh-in__value">

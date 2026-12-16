@@ -1300,7 +1300,8 @@ export const en = {
     saved: 'Logged {weight}',
     saved_with_fat: 'Logged {weight} · body fat {fat}',
     replace_with_fat:
-      'You already logged {weight}, body fat {fat} for {date}. Saving will replace them. Body fat is empty, so {fat} stays.',
+      'You already logged {weight}, body fat {fat} for {date}. Saving will replace them.',
+    fat_stays: 'Body fat is empty, so {fat} stays.',
     fat: 'Body fat, %',
     fat_a11y: 'Body fat, percent, optional',
     fat_hint: 'Optional · from a smart scale',
