@@ -5,16 +5,45 @@
 }
 
 .pcal__grid {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
 .pcal__weekday {
-  padding-bottom: 2px;
+  overflow: hidden;
+  padding: 0 2px 2px;
   color: var(--color-text-secondary);
   font-size: var(--text-caption-size);
   text-align: center;
+  white-space: nowrap;
+}
+
+/* OCT-1060: rem follows the text size, so the threshold grows with it. */
+.pcal__wd-narrow {
+  display: none;
+}
+
+@container (width < 15rem) {
+  .pcal__wd-short {
+    display: none;
+  }
+
+  .pcal__wd-narrow {
+    display: inline;
+  }
+}
+
+/* «Пн» is narrower than «Wed»: Russian keeps two letters longer. */
+@container (width >= 9.5rem) {
+  :lang(ru) .pcal__wd-short {
+    display: inline;
+  }
+
+  :lang(ru) .pcal__wd-narrow {
+    display: none;
+  }
 }
 
 .pcal__month {

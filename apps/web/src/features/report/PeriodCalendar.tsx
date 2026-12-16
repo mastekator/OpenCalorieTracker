@@ -30,6 +30,22 @@ export const GLYPH = {
   none: Minus,
 } as const;
 
+/** The weekday row; the one-letter form shows when the short one does not fit (CSS). */
+export function WeekdayHeads({ locale }: { locale: string }) {
+  const name = (weekday: 'short' | 'narrow') => dateFormat(locale, { weekday });
+  // 2026-11-16 is a Monday.
+  return datesOf('2026-11-16', '2026-11-22').map((d) => (
+    <span key={d} className="pcal__weekday" aria-hidden="true">
+      <span className="pcal__wd-short">
+        {capital(name('short').format(utc(d)))}
+      </span>
+      <span className="pcal__wd-narrow">
+        {capital(name('narrow').format(utc(d)))}
+      </span>
+    </span>
+  ));
+}
+
 /** A day square with its glyph; also the legend and series markers. */
 export function DayMark({ state }: { state: CellState }) {
   const Glyph = GLYPH[state as keyof typeof GLYPH];
@@ -67,10 +83,6 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
     month: 'long',
   });
   const monthName = dateFormat(locale, { month: 'long' });
-  // 2026-11-16 is a Monday.
-  const heads = datesOf('2026-11-16', '2026-11-22').map((d) =>
-    capital(dateFormat(locale, { weekday: 'short' }).format(utc(d))),
-  );
   const states: Exclude<CellState, 'future'>[] =
     norm === null ? ['plain', 'none'] : ['in', 'above', 'below', 'none'];
 
@@ -98,11 +110,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
         role="group"
         aria-label={t('report.calendar.label')}
       >
-        {heads.map((h) => (
-          <span key={h} className="pcal__weekday" aria-hidden="true">
-            {h}
-          </span>
-        ))}
+        <WeekdayHeads locale={locale} />
         {months.map((dates) => (
           <Fragment key={dates[0]}>
             {months.length > 1 && (
