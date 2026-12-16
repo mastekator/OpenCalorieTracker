@@ -5,7 +5,7 @@ import { useT } from '../../i18n';
 import './DishMicros.css';
 
 /** Sources with a «How it was counted» line; others show the list only (OCT-819). */
-const SOURCES = ['food', 'barcode', 'recipe', 'ai'] as const;
+const SOURCES = ['food', 'barcode', 'recipe', 'ai', 'label', 'manual'] as const;
 
 type Props = {
   /** The dish's micros at its current weight; a missing key is «no data». */
@@ -26,6 +26,11 @@ export function DishMicros({ micros, source, amount }: Props) {
   );
   const src = SOURCES.find((s) => s === source);
   const fiber = micros?.fiberG;
+  // From the package: one line when every known key is, a tag per value when only some are (ADR-0064 §2).
+  const label = micros?.label ?? [];
+  const allLabel =
+    label.length > 0 &&
+    MICRO_KEYS.every((k) => micros?.[k] === undefined || label.includes(k));
   return (
     <section className="dish-micros">
       {src && <p>{t(`micros.dish.src.${src}`)}</p>}
@@ -56,6 +61,9 @@ export function DishMicros({ micros, source, amount }: Props) {
           <h3 className="dish-micros__title">
             {t('micros.dish.title', { amount })}
           </h3>
+          {allLabel && src !== 'label' && (
+            <p>{t('micros.dish.micros_from_label')}</p>
+          )}
           <dl className="dish-micros__kv">
             {MICRO_KEYS.map((k) => (
               <div key={k} className="dish-micros__row">
@@ -73,6 +81,14 @@ export function DishMicros({ micros, source, amount }: Props) {
                         pct: value(k, micros[k]),
                       })}
                     />
+                  )}
+                  {!allLabel && label.includes(k) && (
+                    <>
+                      {' '}
+                      <span className="dish-micros__tag">
+                        {t('micros.dish.tag_label')}
+                      </span>
+                    </>
                   )}
                 </dd>
               </div>

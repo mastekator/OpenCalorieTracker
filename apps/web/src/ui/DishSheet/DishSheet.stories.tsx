@@ -1,3 +1,4 @@
+import type { MicroKey } from '@oct/shared';
 import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, userEvent, within } from 'storybook/test';
@@ -115,6 +116,59 @@ export const MicrosPhoto: Story = { args: photoMicros };
 export const MicrosPhotoDark: Story = {
   args: photoMicros,
   globals: { theme: 'dark' },
+};
+
+/** Vitamin C and sodium read from the bottle, the rest from Open Food Facts: a tag on each (ADR-0064 §2). */
+const fromLabel = {
+  microsSource: 'barcode',
+  original: {
+    name: 'Vitamin water with orange and lemon, still, enriched with vitamin C and magnesia',
+    grams: 500,
+    kcal: 95,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 23,
+    micros: {
+      fiberG: 0,
+      potassiumMg: 40,
+      vitCMg: 100,
+      sodiumMg: 20,
+      label: ['vitCMg', 'sodiumMg'] as MicroKey[],
+    },
+  },
+  grams: 500,
+};
+/** Every known key from the package: one line under the title, no tags. */
+const allLabel = {
+  ...fromLabel,
+  original: {
+    ...fromLabel.original,
+    name: 'Vitaminwaterwithorangeandlemonenrichedxx',
+    micros: {
+      vitCMg: 100,
+      sodiumMg: 20,
+      label: ['vitCMg', 'sodiumMg'] as MicroKey[],
+    },
+  },
+};
+const phone320 = { viewport: { value: 'phone320' } };
+export const MicrosLabelPart: Story = { args: fromLabel };
+export const MicrosLabelPartDark: Story = {
+  args: fromLabel,
+  globals: { theme: 'dark' },
+};
+export const MicrosLabelPartNarrow: Story = {
+  args: fromLabel,
+  globals: { ...phone320, locale: 'ru' },
+};
+export const MicrosLabelAll: Story = { args: allLabel };
+export const MicrosLabelAllDark: Story = {
+  args: allLabel,
+  globals: { theme: 'dark' },
+};
+export const MicrosLabelAllNarrow: Story = {
+  args: allLabel,
+  globals: { ...phone320, locale: 'ru' },
 };
 
 export const Russian: Story = {
