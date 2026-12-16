@@ -47,6 +47,8 @@ export interface ReportInput {
   /** "Data in the report" (ADR-0059 §2); both default to on (AC-P.2). Off weight: no weighings, no weight findings. */
   weight?: boolean;
   profile?: boolean;
+  /** "Body composition" (ADR-0065 §5), default on; works only with `weight`. */
+  body?: boolean;
   /** For `personal` and the `stale_norm` reason; null or absent without a profile. */
   person?: ReportPerson | null;
 }
@@ -394,6 +396,7 @@ export function buildReport(input: ReportInput): ReportDataV2 {
       weighings: useWeight ? input.weighings : [],
       plan: input.plan,
       weight: useWeight,
+      body: useWeight && (input.body ?? true),
       profile: input.profile ?? true,
       person: input.person ?? null,
     }),
