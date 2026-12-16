@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Meal } from '@oct/shared';
 import { emitChange } from '../data/changes';
 import { openUserDb, type Db } from '../data/db';
+import { clearLocal } from '../data/user';
 import {
+  cancelReminders,
   DEFAULT_REMINDERS,
   saveReminders,
   startReminderSync,
@@ -89,4 +91,31 @@ it('permission revoked: nothing scheduled, the switch stays on', async () => {
   await new Promise((r) => setTimeout(r, 10));
   expect(plugin.schedule).not.toHaveBeenCalled();
   stop();
+});
+
+it('sign-out cancels only our pending ids', async () => {
+  await clearLocal(739);
+  expect(plugin.cancel).toHaveBeenCalledWith({
+    notifications: [{ id: 73_810 }],
+  });
+  expect(plugin.schedule).not.toHaveBeenCalled();
+});
+
+it('a pass stopped mid-way schedules nothing; the next sign-in schedules again', async () => {
+  let release!: () => void;
+  plugin.checkPermissions.mockImplementationOnce(
+    () => new Promise((r) => (release = () => r({ display: 'granted' }))),
+  );
+  const stop = startReminderSync(db, 738, (meal) => meal);
+  await vi.waitFor(() => expect(release).toBeDefined());
+  stop();
+  await cancelReminders();
+  release();
+  await new Promise((r) => setTimeout(r, 10));
+  expect(plugin.schedule).not.toHaveBeenCalled();
+
+  const again = startReminderSync(db, 738, (meal) => meal);
+  await vi.waitFor(() => expect(plugin.schedule).toHaveBeenCalled());
+  expect(todayLunch()).toHaveLength(1);
+  again();
 });
