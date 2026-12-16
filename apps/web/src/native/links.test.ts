@@ -35,11 +35,25 @@ describe('parseDeepLink', () => {
   });
 
   it.each([
+    ['https://food.example.com/x?y=1#z', 'https://food.example.com'],
+    ['http://192.168.1.20:3000/path', 'http://192.168.1.20:3000'],
+  ])('keeps only the origin of %s', (url, origin) =>
+    expect(
+      parseDeepLink(
+        `opencalorietracker://connect?url=${encodeURIComponent(url)}`,
+      ),
+    ).toEqual({ kind: 'connect', url: origin }),
+  );
+
+  it.each([
     'opencalorietracker://auth?code=x',
     'opencalorietracker://connect',
     'opencalorietracker://connect?url=',
     'opencalorietracker://connect?url=http%3A%2F%2Ffood.example.com',
     'opencalorietracker://connect?url=https%3A%2F%2F%5Bbad',
+    'opencalorietracker://connect?url=https%3A%2F%2Fmy-server.com%40evil.com%2Fx',
+    'opencalorietracker://connect?url=https%3A%2F%2Fuser%3Apass%40food.example.com',
+    'opencalorietracker://connect?url=http%3A%2F%2Fuser%40192.168.1.20%3A3000',
     'https://capture',
     'not a link',
   ])('ignores %s', (raw) => expect(parseDeepLink(raw)).toBeNull());
