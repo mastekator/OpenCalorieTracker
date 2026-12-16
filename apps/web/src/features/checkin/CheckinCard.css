@@ -1,5 +1,6 @@
 /* «Weekly check-in» on Today (OCT-895 §1): the offer's look, half its height. */
 .ci {
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4) var(--space-4);
   cursor: pointer;
@@ -10,6 +11,10 @@
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0;
+}
+.ci__h .offer__cap {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ci__x {
   display: grid;
@@ -33,6 +38,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+  overflow-wrap: anywhere;
 }
 .ci__t svg {
   margin-top: 1px;

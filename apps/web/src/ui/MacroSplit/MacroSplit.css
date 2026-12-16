@@ -32,10 +32,16 @@
 }
 
 .macro-split__legend {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin: 0;
+}
+
+/* Three equal columns; with large text on a narrow card the last moves to a new line (OCT-1082). */
+.macro-split__legend > div {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 
 .macro-split__name {

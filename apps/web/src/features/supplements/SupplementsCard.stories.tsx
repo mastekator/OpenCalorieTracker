@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent } from 'storybook/test';
+import { expect, fireEvent, waitFor } from 'storybook/test';
 import { useState } from 'react';
 import { dayProgress, type Dose, type Supplement } from '@oct/shared';
+import { largeText } from '../../../.storybook/largeText';
 import { D3, dose, LONG, MELATONIN, MG, OMEGA, SUPPS } from './fixtures';
 import { SupplementsCard } from './SupplementsCard';
 
@@ -105,3 +106,34 @@ export const DesktopDark: Story = { ...Partial, ...desktop, globals: dark };
 /** OCT-932: 80-character names end with an ellipsis, the card keeps its width. */
 export const LongNames: Story = { args: args(PARTIAL, [...LONG, ...SUPPS]) };
 export const LongNamesDark: Story = { ...LongNames, globals: dark };
+
+/** OCT-1082: large text at 320 px, over the plan, long names — the counter never covers the title. */
+export const LargeText320: Story = {
+  args: args(OVER, [...LONG, ...SUPPS]),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.supp-card__title')).toBeTruthy(),
+    );
+    const title = canvasElement
+      .querySelector('.supp-card__title')!
+      .getBoundingClientRect();
+    for (const el of canvasElement.querySelectorAll(
+      '.supp-card__total, .supp-card__list',
+    )) {
+      const box = el.getBoundingClientRect();
+      await expect(
+        box.left >= title.right - 0.5 || box.top >= title.bottom - 0.5,
+      ).toBe(true);
+    }
+  },
+};
+export const LargeText320Dark: Story = {
+  ...LargeText320,
+  globals: { ...LargeText320.globals, ...dark },
+};
+export const LargeText320Russian: Story = {
+  ...LargeText320,
+  globals: { ...LargeText320.globals, locale: 'ru' },
+};

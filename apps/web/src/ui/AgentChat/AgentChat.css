@@ -232,6 +232,7 @@
 
 .chat-summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-left: calc(var(--chat-avatar-size) + var(--space-3));
   padding: var(--space-5);
@@ -252,6 +253,7 @@
 
 .chat-summary__rows div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) 0;
@@ -265,14 +267,16 @@
 }
 
 .chat-summary__rows dt {
-  flex: none;
-  white-space: nowrap;
   color: var(--color-text-secondary);
 }
 
+/* A value that does not fit beside its label moves under it (OCT-1082). */
 .chat-summary__rows dd {
+  flex: 1 0 auto;
+  max-width: 100%;
   margin: 0;
   text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .chat-summary__label {
