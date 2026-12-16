@@ -1,10 +1,16 @@
 import {
   dayMicros,
+  dayMicrosTotal,
+  daySupplementTotals,
+  MICRO_COVERAGE_FULL,
   microReference,
+  percentShown,
+  type DoseWithComposition,
   type Meal,
   type MicroKey,
   type Sex,
 } from '@oct/shared';
+import { microShare } from './share';
 
 export type MicrosProfile = {
   sex: Sex | null;
@@ -18,18 +24,46 @@ export const dishesOf = (meals: readonly Meal[]) =>
 /** The day's drinks: only their kcal, so they lower the coverage as they add to the day's total (OCT-890). */
 export type MicrosDrink = { kcal: number };
 
-/** Totals over the local meals (unsent included), so it works offline (ADR-0053 §5). */
+/**
+ * Totals over the local meals (unsent included), so it works offline (ADR-0053 §5),
+ * plus the day's supplement marks (ADR-0060 §5): the line and the sheet count the day alike.
+ */
 export function microsDay(
   meals: readonly Meal[],
   profile: MicrosProfile,
   date: string,
   drinks: readonly MicrosDrink[] = [],
+  doses: readonly DoseWithComposition[] = [],
 ) {
   const dishes = dishesOf(meals);
+  const day = dayMicros([...dishes, ...drinks.map(({ kcal }) => ({ kcal }))]);
+  const refOf = (key: MicroKey) =>
+    microReference(key, profile.sex, profile.birthDate, date);
+  const supps = daySupplementTotals(doses);
+  const totals = dayMicrosTotal(day, supps);
+  // Any mark with a composition: the day counts supplements (E-6).
+  const withSupps = doses.some((d) => !d.deleted && d.composition?.length);
+  /** % of the reference from food plus supplements; supplements alone at the reference show it on low coverage. */
+  const shareOf = (k: MicroKey) => {
+    const tot = totals[k];
+    if (!tot) return null;
+    const ref = refOf(k);
+    if (tot.supps === undefined)
+      return microShare(tot.total, ref, day.coverage[k]);
+    if (!percentShown(day.coverage[k], tot.supps, ref)) return null;
+    return {
+      ratio: tot.total / ref,
+      atLeast: tot.supps < ref && (day.coverage[k] ?? 0) < MICRO_COVERAGE_FULL,
+    };
+  };
   return {
     dishes,
-    day: dayMicros([...dishes, ...drinks.map(({ kcal }) => ({ kcal }))]),
-    refOf: (key: MicroKey) =>
-      microReference(key, profile.sex, profile.birthDate, date),
+    day,
+    refOf,
+    supps,
+    totals,
+    withSupps,
+    empty: meals.length === 0 && !withSupps,
+    shareOf,
   };
 }

@@ -14,7 +14,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { CHEESECAKE, FRIDGE, PILAF, SALAD } from './fixtures';
-import { RecipeEditor } from './RecipeEditor';
+import { RecipeEditor, photoProduct } from './RecipeEditor';
 
 // jsdom has no canvas: the photo is taken as is.
 vi.mock('../meals/prepareImage', async (original) => ({
@@ -1012,5 +1012,31 @@ describe('RecipeEditor', () => {
       ).toBe('true');
       expect(screen.getByText(/P 9 · F 8 · C 13/)).toBeTruthy();
     });
+  });
+});
+
+describe('photoProduct (OCT-1079)', () => {
+  const apple = {
+    name: 'Apple',
+    grams: 200,
+    kcal: 104,
+    proteinG: 0.6,
+    fatG: 0.4,
+    carbsG: 28,
+    per100: { kcal: 52, proteinG: 0.3, fatG: 0.2, carbsG: 14 },
+    weight: 'estimate' as const,
+    source: 'ai' as const,
+    micros: { fiberG: 4.8, vitCMg: 9.2 },
+  };
+
+  it('keeps a single photo ingredient’s micros, per 100 g as a product has them', () => {
+    expect(photoProduct(apple).micros).toEqual({ fiberG: 2.4, vitCMg: 4.6 });
+  });
+
+  it('drops micros at 0 g and without them', () => {
+    expect(photoProduct({ ...apple, grams: 0 })).not.toHaveProperty('micros');
+    expect(photoProduct({ ...apple, micros: undefined })).not.toHaveProperty(
+      'micros',
+    );
   });
 });

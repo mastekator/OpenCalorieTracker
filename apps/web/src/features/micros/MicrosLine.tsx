@@ -1,8 +1,8 @@
-import type { Meal } from '@oct/shared';
+import type { DoseWithComposition, Meal } from '@oct/shared';
 import { ChevronRight } from 'lucide-react';
 import { useT } from '../../i18n';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
-import { microNum, microPct, microShare } from './share';
+import { microNum, microPct } from './share';
 import './MicrosLine.css';
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   drinks?: readonly MicrosDrink[];
   profile: MicrosProfile;
   date: string;
+  /** The day's supplement marks, as in the sheet (ADR-0060 §5). */
+  doses?: readonly DoseWithComposition[];
   onOpen: () => void;
 };
 
@@ -25,16 +27,29 @@ export function Spoken({ shown, spoken }: { shown: string; spoken: string }) {
 }
 
 /** The module's entry at the bottom of the day card: fiber and a way into the sheet (OCT-786 B, C). */
-export function MicrosLine({ meals, drinks, profile, date, onOpen }: Props) {
+export function MicrosLine({
+  meals,
+  drinks,
+  profile,
+  date,
+  doses,
+  onOpen,
+}: Props) {
   const { t, locale } = useT();
-  const { day, refOf } = microsDay(meals, profile, date, drinks);
-  const fiber = day.totals.fiberG;
+  const { refOf, totals, empty, shareOf } = microsDay(
+    meals,
+    profile,
+    date,
+    drinks,
+    doses,
+  );
+  const fiber = totals.fiberG?.total;
   let sub;
-  if (!meals.length) sub = t('micros.line_empty');
+  if (empty) sub = t('micros.line_empty');
   else if (fiber === undefined) sub = t('micros.line_no_fiber');
   else {
     const ref = refOf('fiberG');
-    const share = microShare(fiber, ref, day.fiberCoverage);
+    const share = shareOf('fiberG');
     const params = {
       value: microNum(locale, fiber),
       ref: microNum(locale, ref),

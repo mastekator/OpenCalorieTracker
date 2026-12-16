@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { FULL_DAY, LOW_DAY } from './fixtures';
+import { FULL_DAY, LOW_DAY, PSYLLIUM } from './fixtures';
 import { MicrosLine } from './MicrosLine';
 
 const meta = {
@@ -57,3 +57,15 @@ export const NoFiberDark: Story = { ...NoFiber, globals: dark };
 /** C: no entries yet. */
 export const Empty: Story = { args: { meals: [] } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+/** A marked supplement with fiber, no meals: the line counts it as the sheet does (E-6, OCT-1079). */
+export const SupplementsOnly: Story = { args: { meals: [], doses: PSYLLIUM } };
+export const SupplementsOnlyDark: Story = {
+  ...SupplementsOnly,
+  globals: dark,
+};
+/** Food plus a supplement: the % matches the sheet's fiber row. */
+export const WithSupplements: Story = { args: { doses: PSYLLIUM } };
+export const WithSupplementsDark: Story = {
+  ...WithSupplements,
+  globals: dark,
+};
