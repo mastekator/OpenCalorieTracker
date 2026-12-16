@@ -9,7 +9,12 @@ import type {
   Recipe,
   SyncResponse,
 } from '@oct/shared';
-import { recipeInputSchema, supplementPhotoSchema } from '@oct/shared';
+import {
+  octExportSupplementDoseSchema,
+  octExportSupplementSchema,
+  recipeInputSchema,
+  supplementPhotoSchema,
+} from '@oct/shared';
 import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
 import { dbName } from '../data/db';
@@ -367,6 +372,77 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     await expect(
       demoApi(url, any, { method: 'PATCH', body: { ml: 300 } }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('supplements: create, edit, order, doses and delete reach the sync (OCT-1084)', async () => {
+    const seen: string[] = [];
+    const listen = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    window.addEventListener(UNAVAILABLE_EVENT, listen);
+    const supplement = octExportSupplementSchema.extend({ rev: z.number() });
+    const { rev } = await sync(0);
+    const add = (name: string) =>
+      demoApi('/api/supplements', supplement, {
+        method: 'POST',
+        body: {
+          name,
+          doseAmount: 2,
+          doseUnit: 'tablet',
+          timesPerDay: 1,
+          note: null,
+          composition: [{ key: 'vitDMcg', amount: 25, unit: 'mcg' }],
+          date: today,
+        },
+      });
+    const d3 = await add('Vitamin D3');
+    const mg = await add('Magnesium');
+    expect([d3.position, mg.position, d3.stoppedOn]).toEqual([0, 1, null]);
+    const edited = await demoApi(`/api/supplements/${d3.id}`, supplement, {
+      method: 'PATCH',
+      body: { name: 'Vitamin D3 2000 IU', date: today },
+    });
+    expect(edited).toMatchObject({ name: 'Vitamin D3 2000 IU', doseAmount: 2 });
+    await put('/api/supplements/order', { ids: [mg.id, d3.id] });
+    await expect(
+      put('/api/supplements/order', { ids: [mg.id] }),
+    ).rejects.toMatchObject({ status: 400 });
+    const dose = {
+      clientId: '44444444-4444-4444-8444-444444444444',
+      supplementId: d3.id,
+      date: today,
+      takenAt: new Date().toISOString(),
+    };
+    const taken = await demoApi('/api/supplement-doses', any, {
+      method: 'POST',
+      body: { ...dose, doseAmount: 1, doseUnit: 'tablet' },
+    });
+    octExportSupplementDoseSchema.parse(taken);
+    // Half the serving: half the composition, as the server snapshots it.
+    expect(taken).toMatchObject({
+      doseAmount: 1,
+      composition: [{ key: 'vitDMcg', amount: 12.5, unit: 'mcg' }],
+      deleted: false,
+    });
+    let page = await sync(rev);
+    expect(
+      page.supplements?.map((s) => [supplement.parse(s).name, s.position]),
+    ).toEqual([
+      ['Vitamin D3 2000 IU', 1],
+      ['Magnesium', 0],
+    ]);
+    expect(page.supplementDoses).toEqual([taken]);
+    await demoApi(`/api/supplement-doses/${dose.clientId}`, any, {
+      method: 'DELETE',
+    });
+    page = await sync(page.rev);
+    expect(page.supplementDoses).toEqual([
+      { ...(taken as object), deleted: true },
+    ]);
+    await demoApi(`/api/supplements/${mg.id}`, any, { method: 'DELETE' });
+    page = await reopen();
+    expect(page.supplements?.map((s) => s.id)).toEqual([d3.id]);
+    expect(page.deletedSupplementIds).toEqual([mg.id]);
+    expect(seen).toEqual([]);
+    window.removeEventListener(UNAVAILABLE_EVENT, listen);
   });
 
   it('water goal: one row per day, the last change wins', async () => {
