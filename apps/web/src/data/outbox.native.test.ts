@@ -313,6 +313,79 @@ describe('background runner', () => {
     expect(writes('runner')).toEqual(['POST /api/meals']);
   });
 
+  it.each(['edit', 'delete'])(
+    '%s the runner is sending is not sent again by the app',
+    async (change) => {
+      await createMeal(db, input(A));
+      await away();
+      online = true;
+      await runner('send');
+      await flush(db);
+      online = false;
+      if (change === 'edit') await patchMeal(db, A, { mealType: 'dinner' });
+      else await deleteMeal(db, A);
+      await away();
+      online = true;
+      const key = `${change === 'edit' ? 'PATCH' : 'DELETE'} /api/meals/40`;
+      let release: (() => void) | undefined;
+      answers[key] = (() =>
+        new Promise<Response>(
+          (r) => (release = () => r(answer(key, null))),
+        )) as unknown as () => Response;
+      const sending = runner('send');
+      await vi.waitFor(() => expect(release).toBeDefined());
+      // The app opens while the request is on its way.
+      await flush(db);
+      expect(writes('app')).toEqual([]);
+      release!();
+      await sending;
+      await flush(db);
+      expect(writes()).toEqual(['POST /api/meals', key]);
+      expect(await db.count('outbox')).toBe(0);
+      if (change === 'edit')
+        expect(await db.get('meals', A)).toMatchObject({ editRev: 2 });
+    },
+  );
+
+  it('the app opening between its mark and its check stops the runner', async () => {
+    await createMeal(db, input(A));
+    await away();
+    online = true;
+    let seen: unknown;
+    const set = kv.set.bind(kv);
+    const spy = vi.spyOn(kv, 'set').mockImplementation((k, v) => {
+      set(k, v);
+      if (k === 'oct.outbox.inflight' && !seen)
+        void runner('collect', { user: db.name }).then((r) => (seen = r));
+      return kv;
+    });
+    await runner('send');
+    spy.mockRestore();
+    expect(seen).toMatchObject({ inflight: true });
+    expect(writes()).toEqual([]);
+    expect(kv.has('oct.outbox.inflight')).toBe(false);
+    await flush(db);
+    expect(writes('app')).toEqual(['POST /api/meals']);
+  });
+
+  it('a mark left by a killed runner holds the app back for a minute only', async () => {
+    await createMeal(db, input(A));
+    await away();
+    online = true;
+    const [op] = await db.getAll('outbox');
+    const mark = (ago: number) =>
+      kv.set(
+        'oct.outbox.inflight',
+        JSON.stringify({ seq: op!.seq, at: Date.now() - ago }),
+      );
+    mark(0);
+    await flush(db);
+    expect(writes()).toEqual([]);
+    mark(60_000);
+    await flush(db);
+    expect(writes('app')).toEqual(['POST /api/meals']);
+  });
+
   it('leaving the app marks the time', async () => {
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')

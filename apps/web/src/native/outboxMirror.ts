@@ -182,13 +182,18 @@ export function startMirror(db: Db) {
   };
 }
 
-/** What the runner sent from this database's queue; it also holds the runner back while the app is open. */
-export async function collectSent(user: string): Promise<SentOp[]> {
-  const { sent } = await within(
+/**
+ * What the runner sent from this database's queue, and whether it is sending an op right now;
+ * it also holds the runner back while the app is open.
+ */
+export async function collectSent(
+  user: string,
+): Promise<{ sent: SentOp[]; inflight: boolean }> {
+  const { sent, inflight } = await within(
     COLLECT_TIMEOUT_MS,
-    dispatch<{ sent: string }>('collect', { user }),
+    dispatch<{ sent: string; inflight?: boolean }>('collect', { user }),
   );
-  return JSON.parse(sent);
+  return { sent: JSON.parse(sent), inflight: !!inflight };
 }
 
 /** These are out of the app's queue. */
