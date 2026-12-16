@@ -124,7 +124,7 @@ export function parseNumber(text: string, decimal?: '.' | ',') {
 }
 
 /** The three numbers of a date and the time after it (`2024-03-04 08:30`, `04.03.2024`). */
-function dateParts(text: string) {
+export function dateParts(text: string) {
   const m = /^(\d{1,4})[-./](\d{1,2})[-./](\d{1,4})(?:[ T]+(.+))?$/.exec(
     text.trim(),
   );

@@ -47,7 +47,7 @@ export const commitImport = (id: number, includeDaysWithEntries: boolean) =>
 
 const pastImportSchema = z.object({
   id: z.number(),
-  source: z.enum(['oct', 'csv', 'mfp', 'cronometer']),
+  source: z.enum(['oct', 'csv', 'mfp', 'cronometer', 'weighings']),
   committedAt: z.number(),
   records: z.number(),
 });

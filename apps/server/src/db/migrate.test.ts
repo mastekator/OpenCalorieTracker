@@ -22,7 +22,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(73);
+    expect(db.pragma('user_version', { simple: true })).toBe(74);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -123,7 +123,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(73);
+    expect(db.pragma('user_version', { simple: true })).toBe(74);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -361,6 +361,38 @@ describe('migrate', () => {
     expect(db.prepare('SELECT COUNT(*) FROM meals').pluck().get()).toBe(0);
   });
 
+  it('keeps imports and the rows that point at them when 0074 rebuilds imports', () => {
+    const db = openDb(':memory:');
+    const dir = new URL('./migrations/', import.meta.url);
+    for (const f of readdirSync(dir)
+      .filter((f) => /^\d{4}_\w+\.sql$/.test(f) && f < '0074')
+      .sort())
+      db.exec(readFileSync(new URL(f, dir), 'utf8'));
+    db.pragma('user_version = 73');
+    db.exec(`
+      INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
+      INSERT INTO imports (id, user_id, source, file_sha256, status, records, created_at, committed_at)
+        VALUES (7, 1, 'csv', 'h', 'done', 1, 0, 0);
+      INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, import_id, created_at, updated_at)
+        VALUES (1, 1, 'c', 0, 0, '1970-01-01', 'lunch', 7, 0, 0);
+      INSERT INTO weighings (user_id, date, weight_kg, import_id, rev, updated_at) VALUES (1, '2024-03-01', 80, 7, 1, 0);`);
+    const before = db.prepare('SELECT * FROM imports').all();
+
+    migrate(db);
+    expect(db.prepare('SELECT * FROM imports').all()).toEqual(before);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+    db.prepare(
+      "INSERT INTO imports (user_id, source, file_sha256, status, created_at) VALUES (1, 'weighings', 'w', 'draft', 0)",
+    ).run();
+    // The links still clear with their import.
+    db.pragma('foreign_keys = ON');
+    db.prepare('DELETE FROM imports WHERE id = 7').run();
+    expect(db.prepare('SELECT import_id FROM meals').pluck().get()).toBeNull();
+    expect(
+      db.prepare('SELECT import_id FROM weighings').pluck().get(),
+    ).toBeNull();
+  });
+
   it('keeps meals and their dishes when rebuilding meal_items in 0014 and 0018', () => {
     const db = openDb(':memory:');
     const dir = new URL('./migrations/', import.meta.url);
@@ -387,7 +419,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(73);
+    expect(db.pragma('user_version', { simple: true })).toBe(74);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -609,7 +641,7 @@ describe('migrate', () => {
         "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
     );
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(73);
+    expect(db.pragma('user_version', { simple: true })).toBe(74);
     expect(
       db.prepare('SELECT composition FROM supplements').pluck().get(),
     ).toBeNull();

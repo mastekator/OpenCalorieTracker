@@ -525,6 +525,7 @@ const ru: DeepPartial<typeof en> = {
       mfp: 'MyFitnessPal',
       mfp_desc: 'ZIP из «Экспорт данных» на сайте MFP или CSV из него',
       cronometer: 'Cronometer',
+      weighings: 'Взвешивания',
       cronometer_desc: 'CSV «Servings» из «Export Data» в настройках аккаунта',
       csv: 'Другой CSV',
       csv_desc: 'Покажете, где какая колонка',
