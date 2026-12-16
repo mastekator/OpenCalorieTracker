@@ -6,13 +6,14 @@ export const serverUrl = () => localStorage.getItem(KEY);
 
 /**
  * One form, no trailing slash, so `serverUrl() + path` is always a valid URL. A different server drops
- * the session: a token left by an offline sign-out must never reach another host.
+ * the session: a token left by an offline sign-out must never reach another host. The first address
+ * too: on iOS the secure storage outlives a reinstall, the address in localStorage does not.
  */
 export async function setServerUrl(url: string) {
   const next = url.trim().replace(/\/+$/, '');
   const prev = serverUrl();
   localStorage.setItem(KEY, next);
-  if (prev !== null && prev !== next) await forgetToken();
+  if (prev !== next) await forgetToken();
 }
 
 export const sessionToken = () => token;

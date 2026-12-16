@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type { MeResponse } from '@oct/shared';
 import { openUserDb } from '../data/db';
-import { clearLocal, setLastUser } from '../data/user';
+import { clearLocal, getLastUser, pendingOf, setLastUser } from '../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { setServerUrl } from '../native/server';
 import { SessionProvider, useSession } from './SessionContext';
@@ -11,8 +17,11 @@ vi.mock('../native/flag', () => ({ NATIVE: true }));
 
 const me = { id: 1, email: 'anna@example.com' } as MeResponse;
 
+const shown: string[] = [];
+
 function Probe() {
   const { user } = useSession();
+  if (user) shown.push(user.email);
   return <p>{user ? user.email : 'signed out'}</p>;
 }
 
@@ -37,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  shown.length = 0;
   vi.unstubAllGlobals();
   localStorage.clear();
   await clearLocal(me.id);
@@ -71,5 +81,88 @@ describe('native session start', () => {
         name: 'First sign-in needs a connection',
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('another server (OCT-1075)', () => {
+  const bob = {
+    id: 1,
+    email: 'bob@b.example',
+    name: null,
+    role: 'user',
+    locale: 'en',
+    theme: 'system',
+    units: 'metric',
+    normDisclaimerHidden: false,
+    passwordFromConfig: false,
+    methods: [],
+    enabledMethods: ['password'],
+  } satisfies MeResponse;
+
+  /** Anna, id 1 on server A, left one unsent change; the app now points at server B. */
+  async function annaOnA() {
+    await setServerUrl('https://a.example');
+    setLastUser(me);
+    const db = await openUserDb(me.id);
+    await db.put('kv', me, 'me');
+    await db.add('outbox', {
+      kind: 'deleteMeal',
+      clientId: 'c1',
+      id: 7,
+    } as never);
+    db.close();
+    await setServerUrl('https://b.example');
+  }
+
+  it('the same id on server B asks first, then starts B from scratch', async () => {
+    await annaOnA();
+    vi.mocked(fetch).mockImplementation(async () => Response.json(bob));
+    start();
+    await screen.findByRole('alertdialog', {
+      name: 'Sign in with another account?',
+    });
+    // Neither A's copy opened nor any request but /me went to B before the decision.
+    expect(shown).not.toContain(me.email);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toEqual([
+      'https://b.example/api/auth/me',
+    ]);
+    expect(await pendingOf(me.id)).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(bob.email)).toBeTruthy();
+    await waitFor(() =>
+      expect(getLastUser()).toMatchObject({
+        id: 1,
+        server: 'https://b.example',
+      }),
+    );
+    expect(await pendingOf(me.id)).toBe(0);
+    const db = await openUserDb(me.id);
+    expect(await db.get('kv', 'me')).toBeUndefined();
+    db.close();
+  });
+
+  it('offline on server B does not open the copy of server A', async () => {
+    await annaOnA();
+    start();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'First sign-in needs a connection',
+      }),
+    ).toBeTruthy();
+    expect(shown).not.toContain(me.email);
+  });
+
+  it('a record saved before the server was kept stays this server’s and gets it', async () => {
+    await setServerUrl('https://a.example');
+    localStorage.setItem('oct.lastUser', JSON.stringify(me));
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ ...bob, email: me.email }),
+    );
+    start();
+    expect(await screen.findByText(me.email)).toBeTruthy();
+    await waitFor(() =>
+      expect(getLastUser()?.server).toBe('https://a.example'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

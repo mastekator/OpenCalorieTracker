@@ -7,6 +7,10 @@ import { recipePhoto } from '../features/kitchen/portion';
 
 // NATIVE is a constant read at module load (native/flag.ts).
 vi.hoisted(() => vi.stubEnv('MODE', 'native'));
+// The first address saved clears the secure storage (OCT-1075); jsdom has none.
+vi.mock('@oct/auth-session', () => ({
+  AuthSession: { clearToken: async () => {} },
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();

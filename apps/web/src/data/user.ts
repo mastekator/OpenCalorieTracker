@@ -2,11 +2,25 @@ import { deleteDB } from 'idb';
 import type { MeResponse } from '@oct/shared';
 import { clearConsents } from './aiConsents';
 import { dbName, openUserDb } from './db';
+import { NATIVE } from '../native/flag';
+import { serverUrl } from '../native/server';
 import { THUMBS_CACHE } from './thumbs';
 
 const LAST_USER_KEY = 'oct.lastUser';
 
-export type LastUser = { id: number; email: string };
+/** `server`: the app's server address (ADR-0048); the PWA has one server, its own origin, and no field. */
+export type LastUser = { id: number; email: string; server?: string };
+
+/** The server the user is signed in to: ids repeat across self-hosted servers. */
+export const currentServer = () =>
+  NATIVE ? (serverUrl() ?? undefined) : undefined;
+
+/**
+ * `last` is the user `id` on the current server. A record saved before the server was kept has none
+ * and counts as this server's, so an update neither signs anyone out nor asks about a switch.
+ */
+export const sameUser = (last: LastUser, id: number) =>
+  last.id === id && (last.server ?? currentServer()) === currentServer();
 
 export function getLastUser(): LastUser | null {
   try {
@@ -16,8 +30,11 @@ export function getLastUser(): LastUser | null {
   }
 }
 
-export function setLastUser({ id, email }: LastUser) {
-  localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id, email }));
+export function setLastUser({ id, email }: Omit<LastUser, 'server'>) {
+  localStorage.setItem(
+    LAST_USER_KEY,
+    JSON.stringify({ id, email, server: currentServer() }),
+  );
 }
 
 /**
@@ -44,7 +61,8 @@ export async function clearLocal(userId: number) {
 /** The last user saved on this device, for an offline start (E-8.10); null if none. */
 export async function readOfflineUser(): Promise<MeResponse | null> {
   const last = getLastUser();
-  if (!last) return null;
+  // Another server's copy is not this server's user, even with the same id.
+  if (!last || !sameUser(last, last.id)) return null;
   const db = await openUserDb(last.id);
   try {
     return ((await db.get('kv', 'me')) as MeResponse | undefined) ?? null;

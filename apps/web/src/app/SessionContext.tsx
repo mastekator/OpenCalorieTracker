@@ -17,9 +17,11 @@ import {
 import { z } from 'zod';
 import {
   clearLocal,
+  currentServer,
   getLastUser,
   pendingOf,
   readOfflineUser,
+  sameUser,
   setLastUser,
 } from '../data/user';
 import { useT } from '../i18n';
@@ -125,8 +127,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       const me = await fetchMe();
       const last = getLastUser();
-      // Another user on this device: the previous one's local data goes first (AC-2.7).
-      if (last && last.id !== me.id) {
+      // Another user on this device, or the same id on another server: the previous one's local data goes first (AC-2.7).
+      if (last && !sameUser(last, me.id)) {
         const count = await pendingOf(last.id).catch(() => 0);
         if (count > 0) {
           // Nothing of the new user is written locally until the user decides.
@@ -137,7 +139,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         await clearLocal(last.id);
       }
-      if (last?.id !== me.id) rememberUser(me);
+      // Also writes the server into a record saved before it was kept.
+      if (last?.id !== me.id || last.server !== currentServer())
+        rememberUser(me);
       show(me);
       setError(null);
     } catch (err) {
