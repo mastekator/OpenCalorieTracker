@@ -40,7 +40,7 @@ type Props = {
   /** The dish has a barcode: the values are remembered for it (OCT-1088). */
   barcode?: boolean;
   /** Reads a photo of the table; none: no AI with photos, no button. */
-  read?: (file: File) => Promise<PackRead | null>;
+  read?: (file: File) => Promise<PackRead | null | undefined>;
   /** The filled fields per 100 g/ml in the module's units; never empty. */
   onSave: (per100: Pack100) => void;
   /** «Back» and an empty «Save»: nothing changes. */
@@ -131,6 +131,7 @@ export function PackageMicrosForm({
     if (!file || !read) return;
     setState('reading');
     const r = await read(file);
+    if (r === undefined) return setState('idle');
     if (!r) {
       flushSync(() => setState('failed'));
       return bodyRef.current?.querySelector('input')?.focus();

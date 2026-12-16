@@ -42,6 +42,32 @@ describe('PackageMicrosForm', () => {
     expect(onSave).toHaveBeenCalledWith({ vitCMg: 12.5, sodiumMg: 400 });
   });
 
+  it('a failed read warns; a declined AI consent leaves the form as it was', async () => {
+    for (const [result, banner] of [
+      [null, true],
+      [undefined, false],
+    ] as const) {
+      render(
+        <I18nProvider>
+          <PackageMicrosForm
+            product="Yogurt · 140 g"
+            unit="g"
+            grams={140}
+            read={() => Promise.resolve(result)}
+            onSave={() => {}}
+            onBack={() => {}}
+          />
+        </I18nProvider>,
+      );
+      fireEvent.change(await screen.findByTestId('pack-photo'), {
+        target: { files: [new File(['x'], 'table.jpg')] },
+      });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(!!screen.queryByText(/Couldn’t read the table/)).toBe(banner);
+      cleanup();
+    }
+  });
+
   it('per serving: values become per 100; above the cap the field errs and Save waits', async () => {
     const onSave = vi.fn();
     render(

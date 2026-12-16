@@ -115,7 +115,7 @@ type Props = {
   /** The micros module is on: the dish's source, for its micros block (ADR-0053 §8); none: no block. */
   microsSource?: string;
   /** Set with `microsSource`: «From the package» is offered (ADR-0064 §6); `read`: AI with photos is ready. */
-  packMicros?: { read?: (file: File) => Promise<PackRead | null> };
+  packMicros?: { read?: (file: File) => Promise<PackRead | null | undefined> };
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */

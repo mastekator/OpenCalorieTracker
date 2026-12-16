@@ -3534,8 +3534,7 @@ const ru: DeepPartial<typeof en> = {
       sodium_salt: 'Натрий (соль)',
       from_salt: '= {value} натрия',
       from_iu: '= {value}',
-      too_much:
-        'Для {name} на {basis}\u00a0— не больше {max}. Проверьте единицу.',
+      too_much: '{name}: на {basis}\u00a0— не больше {max}. Проверьте единицу.',
       serving_err: 'Впишите размер порции.',
       saved: 'Сохранено',
       saved_barcode: 'Сохранено и запомнено для штрихкода',

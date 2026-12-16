@@ -4,7 +4,7 @@ import { api, ApiError } from '../../api/client';
 import { useAiConsent } from '../ai/AiConsent';
 import { ImageDecodeError, prepareImage } from '../meals/prepareImage';
 
-/** A package table read by the AI: micros for `grams` (one serving or 100). */
+/** A package table read by the AI: micros for `grams` (one serving or 100). `undefined`: AI consent declined. */
 export type PackRead = { micros: Micros; grams: number };
 
 const photoSchema = z.object({ photoId: z.string() });
@@ -15,7 +15,7 @@ const photoSchema = z.object({ photoId: z.string() });
  */
 export function usePackRead() {
   const withConsent = useAiConsent();
-  return async (file: File): Promise<PackRead | null> => {
+  return async (file: File): Promise<PackRead | null | undefined> => {
     try {
       const blob = await prepareImage(file);
       const { photoId } = await api('/api/photos', photoSchema, {
@@ -32,6 +32,9 @@ export function usePackRead() {
       const dish = read.dishes[0];
       return dish?.micros ? { micros: dish.micros, grams: dish.grams } : null;
     } catch (err) {
+      // «Not now» in the consent sheet: not a failed read, the form just stays as it was.
+      if (err instanceof ApiError && err.code === 'ai_consent_required')
+        return undefined;
       if (err instanceof ImageDecodeError || err instanceof ApiError)
         return null;
       throw err;
