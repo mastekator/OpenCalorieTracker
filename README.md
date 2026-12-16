@@ -14,7 +14,7 @@ Take a photo of your plate. A vision model of your choice lists the dishes with 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/steps-dark.png">
-  <img alt="Three phone screens. Snap: the photo of crepes and a salad is being recognized. Check: crepes with salmon 320 g, 640 kcal, vegetable salad 180 g, 110 kcal, ready to fix and save. Save: Today shows 302 kcal left of 2,100, then water and drinks." src="docs/assets/readme/steps-light.png">
+  <img alt="Three phone screens. Snap: the photo of crepes and a salad is being recognized. Check: crepes with salmon 320 g, 640 kcal, vegetable salad 180 g, 110 kcal, ready to fix and save. Save: Today shows 302 kcal left of 2,100 and the saved dinner, 750 kcal." src="docs/assets/readme/steps-light.png">
 </picture>
 
 <picture>
@@ -46,7 +46,7 @@ Open http://localhost:3000 on the same machine and create the admin account with
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/features-dark.png">
-  <img alt="Four phone screens. Find any food: searching yogurt in the built-in food database. Drinks: 1,500 ml of water today and a row of drinks to add. Supplements: Vitamin D3, Omega-3 and Magnesium with doses. Period report: two weeks of calories, macros and weight with the key takeaway." src="docs/assets/readme/features-light.png">
+  <img alt="Four phone screens. Find any food: searching yogurt in the built-in food database. Drinks: 1,500 ml of water today and a row of drinks to add. Supplements: Vitamin D3, Omega-3 and Magnesium with doses. Period report: two weeks of calories and macros with the AI's key takeaway." src="docs/assets/readme/features-light.png">
 </picture>
 
 Parts marked _optional_ are off until you turn them on in Settings.

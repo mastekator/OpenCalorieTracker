@@ -235,6 +235,28 @@ const AI_READY = {
   baseUrlHost: null,
   refineLimit: null,
 };
+/** The AI's words for the period report; the numbers come from the report itself. */
+const REVIEW = {
+  v: 2,
+  takeaway:
+    'Two steady weeks a little under the target: a gentle deficit. Protein could be higher.',
+  weight: null,
+  good: [
+    {
+      ref: { finding: 'diary.logged' },
+      text: 'Meals logged every day of the period.',
+      step: null,
+    },
+  ],
+  improve: [
+    {
+      ref: { days: [localDate(1)] },
+      text: 'Protein stays below the target on most days.',
+      step: 'Add yogurt or eggs to breakfast.',
+    },
+  ],
+  gaps: [],
+};
 const PHOTO = resolve('apps/server/test-photos/crepes-salad.jpg');
 
 test('README screenshots', async ({ browser, page }) => {
@@ -339,14 +361,54 @@ test('README screenshots', async ({ browser, page }) => {
     }
     await context.close();
   }
+  // Save: the saved dinner right under «Left», so the drinks and supplements modules are off here.
+  const modules = (on: boolean) =>
+    page.request.patch('/api/account/settings', {
+      data: { waterEnabled: on, supplementsEnabled: on },
+    });
+  await modules(false);
   for (const colorScheme of ['light', 'dark'] as const) {
     const { context, page: shot } = await open('phone', colorScheme);
     await shot.goto('/');
     await shot.waitForLoadState('networkidle');
+    await expect(shot.getByText('750 kcal').first()).toBeInViewport();
     steps[colorScheme].push(await img(shot, 'phone'));
     await context.close();
     await board('steps', colorScheme, steps[colorScheme], STEPS);
   }
+  await modules(true);
+
+  // Period report: a saved report with a mocked AI summary. The provider is saved unchecked and
+  // unreachable, so the server keeps the snapshot, the generation fails and the route fills the text.
+  const status = (await (await page.request.get('/api/admin/ai')).json()) as {
+    rev: number | null;
+  };
+  await page.request.put('/api/admin/ai/settings', {
+    data: {
+      provider: 'openai-compatible',
+      model: 'demo',
+      baseUrl: 'http://127.0.0.1:9/v1',
+      force: true,
+      rev: status.rev ?? null,
+    },
+  });
+  const created = await page.request.post('/api/reports', {
+    data: {
+      from: localDate(13),
+      to: localDate(0),
+      today: localDate(0),
+      locale: 'en',
+    },
+  });
+  if (!created.ok()) throw new Error(`report: ${await created.text()}`);
+  const { id: reportId } = (await created.json()) as { id: number };
+  await expect
+    .poll(async () => {
+      const r = await page.request.get(`/api/reports/${reportId}`);
+      return ((await r.json()) as { status: string }).status;
+    })
+    .not.toBe('pending');
+  await page.request.delete('/api/admin/ai/settings');
 
   // What's inside: food search, drinks, supplements and the period report.
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -363,17 +425,32 @@ test('README screenshots', async ({ browser, page }) => {
     images.push(await img(shot, 'phone'));
     await shot.goto('/');
     await shot.waitForLoadState('networkidle');
-    // The water card with the drinks row, in the middle of the screen.
-    await shot
-      .getByText('Water', { exact: true })
-      .first()
-      .evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    await shot.evaluate(() => window.scrollBy(0, -120));
+    // The water card right under the sticky header, no half-cut rows above it.
+    await shot.locator('.water-card').evaluate((card) => {
+      card.scrollIntoView({ block: 'start' });
+      const header = Math.max(
+        0,
+        ...[...document.querySelectorAll('body *')]
+          .filter((el) =>
+            ['fixed', 'sticky'].includes(getComputedStyle(el).position),
+          )
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.top <= 1 && r.bottom < innerHeight / 3)
+          .map((r) => r.bottom),
+      );
+      window.scrollBy(0, card.getBoundingClientRect().top - header - 12);
+    });
     images.push(await img(shot, 'phone'));
     await shot.goto('/supplements');
     await shot.waitForLoadState('networkidle');
     images.push(await img(shot, 'phone'));
-    await shot.goto(`/report?from=${localDate(13)}&to=${localDate(0)}`);
+    await shot.route(`**/api/reports/${reportId}`, async (r) => {
+      const res = await r.fetch();
+      const json = { ...(await res.json()), status: 'ready', error: null };
+      await r.fulfill({ json: { ...json, text: REVIEW, provider: 'Demo' } });
+    });
+    await shot.goto(`/reports/${reportId}`);
+    await expect(shot.getByText(REVIEW.takeaway)).toBeVisible();
     await shot.waitForLoadState('networkidle');
     images.push(await img(shot, 'phone'));
     await context.close();
