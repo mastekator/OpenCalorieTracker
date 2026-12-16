@@ -18,6 +18,8 @@
 .meal-row__open {
   flex: 1;
   min-width: 0;
+  /* Large text at 320 px: kcal does not fit beside the time and goes under it, at the end. */
+  flex-wrap: wrap;
 }
 
 .meal-row__thumb {
@@ -34,14 +36,21 @@
   flex-direction: column;
   gap: 2px;
   flex: 1;
-  min-width: 0;
+  /* Never narrower than the time, so the time does not run into kcal (OCT-1083). */
+  min-width: min-content;
 }
 
 .meal-row__title {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
   font-weight: 600;
+}
+
+/* The type name and the time never break mid-word (OCT-1083). */
+.meal-row__type {
+  overflow-wrap: break-word;
 }
 
 .meal-row__time {
@@ -49,9 +58,12 @@
   font-size: var(--text-subhead-size);
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .meal-row__dishes {
+  /* No intrinsic width: the dish list is cut, it does not widen the column. */
+  contain: inline-size;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -67,6 +79,7 @@
 }
 
 .meal-row__kcal {
+  margin-inline-start: auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

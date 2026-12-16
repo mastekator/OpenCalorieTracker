@@ -15,13 +15,21 @@
 }
 
 /* Four labels that do not fit one row go 2×2 instead of squeezing (RU «Упаковка»).
-   The limit is in em of the labels, so large text switches earlier. */
+   The limit is in em of the labels, so large text switches earlier. Short labels
+   (weight periods, about 14.7em) get a lower limit, so they stay in one row at 320 px. */
 .segment:has(> .segment__track > :nth-child(4)) {
   container: segment / inline-size;
   font-size: var(--text-subhead-size);
 }
 
 @container segment (max-width: 22em) {
+  .segment:not([data-short-labels]) > .segment__track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container segment (max-width: 15em) {
   .segment__track {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -30,6 +38,7 @@
 
 .segment__option {
   flex: 1 1 0;
+  min-block-size: var(--tap-min);
   /* Never narrower than its longest word: the bold selected label would spill. */
   min-width: min-content;
   padding: var(--space-1) var(--space-2);

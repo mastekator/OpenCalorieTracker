@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { matchIllustration, type Meal } from '@oct/shared';
 import { DataContext } from '../../data/DataContext';
 import type { Db, Op } from '../../data/db';
@@ -62,17 +64,35 @@ const MEALS = [
   }),
 ];
 
+// OCT-1083: an 80-character dish name and a 40-character word, at 13:00 (EN «1:00 PM»).
+const LONG = [
+  meal({
+    id: 4,
+    eatenAt: '2026-11-13T10:00:00Z',
+    items: dishes(
+      'Buckwheat with mushrooms, onions, carrots and a spoon of sour cream on the side!!'.slice(
+        0,
+        80,
+      ),
+      'Superlongunbreakablehomemadegranolaword'.padEnd(40, 's'),
+    ),
+    kcal: 1716.6,
+  }),
+];
+
 function Meals({
   desktop = false,
   highlight = false,
+  long = false,
 }: {
   desktop?: boolean;
   highlight?: boolean;
+  long?: boolean;
 }) {
   const { t } = useT();
   return (
     <List title={t('today.meals')}>
-      {MEALS.map((m) => (
+      {(long ? [...LONG, ...MEALS] : MEALS).map((m) => (
         <MealRow
           key={m.id}
           meal={m}
@@ -219,4 +239,43 @@ export const QuickDesktop: Story = {
 export const QuickDesktopDark: Story = {
   ...Quick,
   globals: { theme: 'dark', viewport: { value: 'desktop' } },
+};
+
+/** OCT-1083: 320 px, large text: the time stays on one line, kcal beside it with a gap or under it, no sideways scroll. */
+export const Narrow320LargeText: Story = {
+  args: { long: true },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: async () => {
+    await waitFor(() =>
+      expect(document.querySelectorAll('.meal-row__time').length).toBe(4),
+    );
+    for (const row of document.querySelectorAll('.meal-row__open')) {
+      const time = row.querySelector('.meal-row__time')!;
+      const lh = parseFloat(getComputedStyle(time).lineHeight);
+      await expect(time.getBoundingClientRect().height).toBeLessThan(lh * 1.5);
+      const kcal = row
+        .querySelector('.meal-row__kcal')!
+        .getBoundingClientRect();
+      const main = row
+        .querySelector('.meal-row__main')!
+        .getBoundingClientRect();
+      // Beside the text with a gap, or under it when it does not fit.
+      await expect(kcal.left - main.right >= 8 || kcal.top >= main.bottom).toBe(
+        true,
+      );
+      await expect(time.getBoundingClientRect().right).toBeLessThanOrEqual(
+        main.right + 0.5,
+      );
+    }
+    await expect(document.documentElement.scrollWidth).toBe(innerWidth);
+  },
+};
+export const Narrow320LargeTextDark: Story = {
+  ...Narrow320LargeText,
+  globals: { ...Narrow320LargeText.globals, theme: 'dark' },
+};
+export const Narrow320LargeTextRussian: Story = {
+  ...Narrow320LargeText,
+  globals: { ...Narrow320LargeText.globals, locale: 'ru' },
 };

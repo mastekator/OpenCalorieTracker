@@ -40,6 +40,11 @@ export function Segment<T extends string>({
     <div
       ref={group}
       className="segment"
+      // Short labels (weight periods) stay in one row on a 320 px phone (OCT-1083).
+      // shortcut: a character count, not measured width; measure if a short set ever wraps.
+      data-short-labels={
+        options.reduce((n, o) => n + o.label.length, 0) <= 16 ? '' : undefined
+      }
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
