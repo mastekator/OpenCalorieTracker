@@ -10,6 +10,7 @@ import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { byMonth, capital, columnOf, dateFormat, datesOf, utc } from './format';
+import { WeekdayHeads } from './PeriodCalendar';
 import './PeriodCalendar.css';
 import './RangePickerSheet.css';
 
@@ -66,9 +67,6 @@ function Picker({ from, to, today, onDone }: Omit<Props, 'open' | 'onClose'>) {
     year: 'numeric',
   });
   const monthName = dateFormat(locale, { month: 'long', year: 'numeric' });
-  const heads = datesOf('2026-11-16', '2026-11-22').map((d) =>
-    capital(dateFormat(locale, { weekday: 'short' }).format(utc(d))),
-  );
 
   const pick = (d: string) => {
     if (end !== null || d < start) {
@@ -95,11 +93,7 @@ function Picker({ from, to, today, onDone }: Omit<Props, 'open' | 'onClose'>) {
         role="group"
         aria-label={t('report.custom.pick')}
       >
-        {heads.map((h) => (
-          <span key={h} className="pcal__weekday" aria-hidden="true">
-            {h}
-          </span>
-        ))}
+        <WeekdayHeads locale={locale} />
         {months.map((dates) => [
           <span key={dates[0]} className="pcal__month">
             {capital(monthName.format(utc(dates[0]!)))}

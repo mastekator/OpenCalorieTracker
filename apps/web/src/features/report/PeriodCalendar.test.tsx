@@ -25,6 +25,20 @@ const show = (norm: number | null = 2100, days = DAYS) => {
 };
 
 describe('PeriodCalendar', () => {
+  it('heads the week with short and one-letter weekday names', async () => {
+    await show();
+    const heads = [...document.querySelectorAll('.pcal__weekday')];
+    expect(
+      heads.map((h) => h.querySelector('.pcal__wd-short')?.textContent),
+    ).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(
+      heads.map((h) => h.querySelector('.pcal__wd-narrow')?.textContent),
+    ).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+    expect(heads.every((h) => h.getAttribute('aria-hidden') === 'true')).toBe(
+      true,
+    );
+  });
+
   it('names every day with its state and kcal', async () => {
     await show();
     const labels = screen

@@ -125,8 +125,16 @@ const narrow = (globals: Record<string, string>): Story => ({
         expect(d.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(d.scrollWidth).toBeLessThanOrEqual(d.clientWidth);
       }
+      // OCT-1060: weekday labels fit their column, so they never run together.
+      for (const w of canvasElement.querySelectorAll('.pcal__weekday'))
+        expect(w.scrollWidth).toBeLessThanOrEqual(w.clientWidth);
     });
   },
 });
 export const NarrowLargeText = narrow({});
 export const NarrowLargeTextDark = narrow({ theme: 'dark' });
+export const NarrowLargeTextRussian = narrow({ locale: 'ru' });
+export const NarrowLargeTextRussianDark = narrow({
+  locale: 'ru',
+  theme: 'dark',
+});

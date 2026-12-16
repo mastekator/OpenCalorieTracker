@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { expect, fn, waitFor } from 'storybook/test';
 import { RangePickerSheet } from './RangePickerSheet';
 
 const meta = {
@@ -30,3 +31,33 @@ export const TooShort: Story = {
   args: { from: '2026-11-14', to: '2026-11-15' },
 };
 export const TooShortDark: Story = { ...TooShort, globals: dark };
+
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** OCT-1060: 320 px at 150 %, weekday labels fit their columns. */
+const narrow = (globals: Record<string, string>): Story => ({
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: [(S) => <LargeText>{S()}</LargeText>],
+  play: async () => {
+    // The sheet is a modal dialog outside the canvas.
+    await waitFor(() => {
+      const heads = document.querySelectorAll('.pcal__weekday');
+      expect(heads).toHaveLength(7);
+      for (const w of heads)
+        expect(w.scrollWidth).toBeLessThanOrEqual(w.clientWidth);
+    });
+  },
+});
+export const NarrowLargeText = narrow({});
+export const NarrowLargeTextDark = narrow(dark);
+export const NarrowLargeTextRussian = narrow({ locale: 'ru' });
+export const NarrowLargeTextRussianDark = narrow({ locale: 'ru', ...dark });
