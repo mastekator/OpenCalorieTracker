@@ -32,6 +32,8 @@ async function setup() {
 }
 
 const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}`;
+const dayAfter = (n: number) =>
+  new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 describe('PUT/DELETE /api/energy', () => {
   it('rejects a bad body', async () => {
@@ -45,12 +47,27 @@ describe('PUT/DELETE /api/energy', () => {
       [{ ...ok, activeKcal: 10001 }],
       [{ ...ok, date: '2026-02-30' }],
       [{ ...ok, date: '20.11.2026' }],
+      [{ ...ok, date: '1999-12-31' }],
+      [{ ...ok, date: dayAfter(2) }],
     ])
       expect((await t.put(days)).status).toBe(400);
     expect((await t.call('PUT', {})).status).toBe(400);
     expect((await t.put([ok], '')).status).toBe(401);
     expect((await t.call('DELETE', undefined, '')).status).toBe(401);
     expect(t.rows()).toEqual([]);
+  });
+
+  it('takes days from 2000 up to tomorrow by UTC', async () => {
+    const t = await setup();
+    expect(
+      (
+        await t.put([
+          { date: '2000-01-01', activeKcal: 1 },
+          { date: dayAfter(1), activeKcal: 2 },
+        ])
+      ).status,
+    ).toBe(204);
+    expect(t.rows()).toHaveLength(2);
   });
 
   it('upserts a batch, the last entry of a date winning', async () => {

@@ -168,7 +168,7 @@ export const octExportSchema = z.object({
   }),
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
-  /** Active energy burned per day, kcal; absent in files from before it. Import does not restore it. */
+  /** Active energy burned per day, kcal; absent in files from before it. Import restores the days the user does not have. */
   energyDays: z.array(energyDaySchema).optional(),
   drinkEntries: z.array(octExportDrinkEntrySchema).optional(),
   /** The user's own drinks, whole; `key` is what `drinkEntries[].drinkKey` holds. `recipe:<id>` keys point nowhere: recipes are not exported. */

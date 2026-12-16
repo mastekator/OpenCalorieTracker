@@ -634,10 +634,22 @@ describe('POST /api/imports/:id/commit', () => {
         })
       ).status,
     ).toBe(201);
+    const energy = (
+      days: { date: string; activeKcal: number }[],
+      as?: string,
+    ) => t.call('PUT', '/energy', { days }, as);
+    await energy([
+      { date: '2026-01-10', activeKcal: 412 },
+      { date: '2026-01-11', activeKcal: 300 },
+    ]);
     const file = await (await t.call('GET', '/export?format=json')).text();
     expect(file).toContain('"drinkEntries":[{');
 
     const other = await t.addUser('b@example.com');
+    // A day the user already has stays as it is.
+    expect(
+      (await energy([{ date: '2026-01-11', activeKcal: 999 }], other)).status,
+    ).toBe(204);
     const draft = (await (await t.upload('oct', file, other)).json()) as {
       id: number;
     };
@@ -645,6 +657,17 @@ describe('POST /api/imports/:id/commit', () => {
     expect(await res.json()).toEqual({ records: 6 });
 
     const b = userIdOf(t, 'b@example.com');
+    expect(
+      t.db
+        .prepare(
+          'SELECT date, active_kcal FROM energy_days WHERE user_id = ? ORDER BY date',
+        )
+        .raw()
+        .all(b),
+    ).toEqual([
+      ['2026-01-10', 412],
+      ['2026-01-11', 999],
+    ]);
     expect(dayTotals(t, b)).toEqual(
       dayTotals(t, userIdOf(t, 'admin@example.com')),
     );

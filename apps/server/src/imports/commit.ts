@@ -5,6 +5,7 @@ import {
   type Locale,
   type DishUnit,
   type MealType,
+  type EnergyDay,
 } from '@oct/shared';
 import { storedMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
@@ -183,4 +184,17 @@ export async function commitMeals(
     )
     .pluck()
     .get(importId) as number;
+}
+
+/** Active energy days of an OCT export; a day the user already has is kept as it is. */
+export function commitEnergy(db: Database, userId: number, days: EnergyDay[]) {
+  const insert = db.prepare(
+    `INSERT INTO energy_days (user_id, date, active_kcal, rev, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, date) DO NOTHING`,
+  );
+  db.transaction(() => {
+    // Each row takes its own rev and so reaches other devices by sync, as PUT /api/energy does.
+    for (const d of days)
+      insert.run(userId, d.date, d.activeKcal, bumpRev(db, userId), Date.now());
+  })();
 }

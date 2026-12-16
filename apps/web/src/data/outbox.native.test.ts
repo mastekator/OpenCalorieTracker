@@ -326,6 +326,52 @@ describe('background runner', () => {
     );
   });
 
+  it('an open app keeps marking the time, a hidden one does not', async () => {
+    stop();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let state: DocumentVisibilityState = 'visible';
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockImplementation(() => state);
+    const { startMirror, ACTIVE_EVERY_MS } =
+      await import('../native/outboxMirror');
+    stop = startMirror(db);
+    const marks = () =>
+      engine.dispatchEvent.mock.calls.filter(([c]) => c.event === 'active')
+        .length;
+    const turn = (to: DocumentVisibilityState) => {
+      state = to;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    // The calls queue behind each other, so each lands a few ticks later.
+    const marked = (n: number) =>
+      vi.waitFor(async () => {
+        await new Promise((r) => setTimeout(r, 10));
+        expect(marks()).toBe(n);
+      });
+    try {
+      await new Promise((r) => setTimeout(r, 50));
+      engine.dispatchEvent.mockClear();
+      vi.advanceTimersByTime(ACTIVE_EVERY_MS);
+      await marked(1);
+      turn('hidden');
+      await marked(2);
+      vi.advanceTimersByTime(5 * ACTIVE_EVERY_MS);
+      await marked(2);
+      // Coming back marks at once, then again while it stays open.
+      turn('visible');
+      await marked(3);
+      vi.advanceTimersByTime(ACTIVE_EVERY_MS);
+      await marked(4);
+      stop();
+      vi.advanceTimersByTime(5 * ACTIVE_EVERY_MS);
+      await marked(4);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('a delete of a meal the runner created gets its id', async () => {
     await createMeal(db, input(A));
     // Sent, the answer lost.

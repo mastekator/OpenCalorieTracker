@@ -13,7 +13,12 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import type { MealRow } from '../meals/read.js';
 import { deleteMeals } from '../meals/remove.js';
-import { COMMIT_BATCH, commitMeals, draftMeals } from './commit.js';
+import {
+  COMMIT_BATCH,
+  commitEnergy,
+  commitMeals,
+  draftMeals,
+} from './commit.js';
 import {
   csvHead,
   draftPath,
@@ -243,6 +248,8 @@ export function importRoutes({ config, db }: AppDeps) {
           meals,
           body.includeDaysWithEntries ?? false,
         );
+        if (draft.source === 'oct')
+          commitEnergy(db, user.id, (await readOct(path)).energyDays ?? []);
         db.prepare(
           "UPDATE imports SET status = 'done', records = ?, committed_at = ? WHERE id = ?",
         ).run(records, Date.now(), draft.id);
