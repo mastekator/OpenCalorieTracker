@@ -3,18 +3,32 @@ import type { Diet, ManualNorm, Profile } from '@oct/shared';
 import { writeProfile } from '../profile/norm.js';
 import { bumpRev } from '../sync/rev.js';
 
-/** Saves the day's weighing, replacing one already there; call inside a transaction. */
+/**
+ * Saves the day's weighing, replacing one already there; call inside a transaction. No
+ * `bodyFatPct` keeps the stored one, `null` clears it (ADR-0065 §2). A write of the user is no
+ * longer the import's.
+ */
 export function putWeighing(
   db: Database,
   userId: number,
   date: string,
   weightKg: number,
+  bodyFatPct?: number | null,
 ) {
+  const fat =
+    bodyFatPct === undefined ? '' : ', body_fat_pct = excluded.body_fat_pct';
   db.prepare(
-    `INSERT INTO weighings (user_id, date, weight_kg, rev, updated_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, date) DO UPDATE SET
-       weight_kg = excluded.weight_kg, rev = excluded.rev, updated_at = excluded.updated_at`,
-  ).run(userId, date, weightKg, bumpRev(db, userId), Date.now());
+       weight_kg = excluded.weight_kg${fat}, import_id = NULL, rev = excluded.rev, updated_at = excluded.updated_at`,
+  ).run(
+    userId,
+    date,
+    weightKg,
+    bodyFatPct ?? null,
+    bumpRev(db, userId),
+    Date.now(),
+  );
 }
 
 /** Marks the day's weighing deleted (NULL keeps it for sync); no weighing is a no-op. Inside a transaction. */
@@ -26,7 +40,7 @@ export function deleteWeighing(db: Database, userId: number, date: string) {
     .get(userId, date);
   if (!exists) return;
   db.prepare(
-    'UPDATE weighings SET weight_kg = NULL, rev = ?, updated_at = ? WHERE user_id = ? AND date = ?',
+    'UPDATE weighings SET weight_kg = NULL, body_fat_pct = NULL, import_id = NULL, rev = ?, updated_at = ? WHERE user_id = ? AND date = ?',
   ).run(bumpRev(db, userId), Date.now(), userId, date);
 }
 

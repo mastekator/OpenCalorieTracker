@@ -531,7 +531,7 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     });
     expect(weight.structuredContent).toEqual({
       unit: 'kg',
-      weighings: [{ date: '2026-03-01', weight: 80.3 }],
+      weighings: [{ date: '2026-03-01', weight: 80.3, bodyFatPct: null }],
     });
     const long = await tool(t, 'get_weight', {
       from: '2025-01-01',
@@ -1082,11 +1082,14 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
         .get(t.userId);
     expect(
       await t.tool('log_weight', { key: 'weight-01', weight: 70 }),
-    ).toEqual({ created: true, weighing: { date: day, weight: 70 } });
+    ).toEqual({
+      created: true,
+      weighing: { date: day, weight: 70, bodyFatPct: null },
+    });
     expect(profileWeight()).toBe(70);
     expect(
       await t.tool('log_weight', { key: 'weight-02', weight: 71.5 }),
-    ).toEqual({ exists: { date: day, weight: 70 } });
+    ).toEqual({ exists: { date: day, weight: 70, bodyFatPct: null } });
     expect(profileWeight()).toBe(70);
     expect(
       await t.tool('log_weight', {
@@ -1101,13 +1104,65 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     ]);
     expect(
       await t.tool('log_weight', { key: 'weight-03', weight: 71.5 }),
-    ).toEqual({ created: false, weighing: { date: day, weight: 71.5 } });
+    ).toEqual({
+      created: false,
+      weighing: { date: day, weight: 71.5, bodyFatPct: null },
+    });
     const low = await t.res('log_weight', { key: 'weight-04', weight: 20 });
     expect(low.content[0].text).toMatch(/30–300 kg[\s\S]*weight/);
     expect((await t.call('DELETE', `/api/weighings/${day}`)).status).toBe(200);
     expect(
       await t.tool('log_weight', { key: 'weight-03', weight: 71.5 }),
     ).toEqual({ deleted: true });
+  });
+
+  it('logs body fat % with the weight by the PUT rules (ADR-0065 §2)', async () => {
+    const t = await writer();
+    const day = serverToday();
+    expect(
+      await t.tool('log_weight', {
+        key: 'fat-0001',
+        weight: 70,
+        bodyFatPct: 24.5,
+      }),
+    ).toEqual({
+      created: true,
+      weighing: { date: day, weight: 70, bodyFatPct: 24.5 },
+    });
+    // The same weight with another body fat % is a change: only with replace.
+    expect(
+      await t.tool('log_weight', {
+        key: 'fat-0002',
+        weight: 70,
+        bodyFatPct: 23,
+      }),
+    ).toEqual({ exists: { date: day, weight: 70, bodyFatPct: 24.5 } });
+    // No key keeps the stored one.
+    expect(
+      await t.tool('log_weight', {
+        key: 'fat-0003',
+        weight: 69,
+        replace: true,
+      }),
+    ).toMatchObject({ weighing: { weight: 69, bodyFatPct: 24.5 } });
+    expect(
+      await t.tool('log_weight', {
+        key: 'fat-0004',
+        weight: 69,
+        bodyFatPct: null,
+        replace: true,
+      }),
+    ).toMatchObject({ weighing: { weight: 69, bodyFatPct: null } });
+    const bad = await t.res('log_weight', {
+      key: 'fat-0005',
+      weight: 69,
+      bodyFatPct: 61,
+    });
+    expect(bad.content[0].text).toMatch(/bodyFatPct/);
+    const read = await t.tool('get_weight', { from: day, to: day });
+    expect(read.weighings).toEqual([
+      { date: day, weight: 69, bodyFatPct: null },
+    ]);
   });
 
   it('changes the norm, goal and weight as the app does (AC-2.9, E-10)', async () => {
@@ -1441,7 +1496,7 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
           weight: 80,
           replace,
         }),
-      ).toEqual({ exists: { date: day, weight: 80 } });
+      ).toEqual({ exists: { date: day, weight: 80, bodyFatPct: null } });
     expect(rev()).toBe(before);
     expect(marks()).toBe(0);
     await t.notOwn({ kind: 'weight', id: day });
@@ -1453,7 +1508,10 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
         weight: 81,
         replace: true,
       }),
-    ).toEqual({ created: true, weighing: { date: day, weight: 81 } });
+    ).toEqual({
+      created: true,
+      weighing: { date: day, weight: 81, bodyFatPct: null },
+    });
     expect(marks()).toBe(0);
     await t.notOwn({ kind: 'weight', id: day });
   });

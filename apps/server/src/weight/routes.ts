@@ -28,7 +28,7 @@ export function weightRoutes({ db }: AppDeps) {
       (c) => {
         const userId = c.var.user.id;
         const { date } = c.req.valid('param');
-        const { weightKg } = c.req.valid('json');
+        const { weightKg, bodyFatPct } = c.req.valid('json');
         // Today + 1: the device may already be in tomorrow (ADR-0016 §3).
         const code = weighingDateError(
           date,
@@ -40,11 +40,17 @@ export function weightRoutes({ db }: AppDeps) {
             { path: ['date'], code },
           ]);
         db.transaction(() => {
-          putWeighing(db, userId, date, weightKg);
+          putWeighing(db, userId, date, weightKg, bodyFatPct);
           syncProfileWeight(db, userId);
         })();
+        const fat = db
+          .prepare(
+            'SELECT body_fat_pct FROM weighings WHERE user_id = ? AND date = ?',
+          )
+          .pluck()
+          .get(userId, date) as number | null;
         return c.json({
-          weighing: { date, weightKg },
+          weighing: { date, weightKg, bodyFatPct: fat },
           profile: readProfile(db, userId),
         } satisfies WeighingPutResponse);
       },

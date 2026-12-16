@@ -143,7 +143,7 @@ describe('GET /api/export', () => {
     await t.app.request('/api/weighings/2026-11-20', {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie: t.cookie },
-      body: JSON.stringify({ weightKg: 62.4 }),
+      body: JSON.stringify({ weightKg: 62.4, bodyFatPct: 24.1 }),
     });
     // Energy: in the period, out of it, and another user's.
     const energy = (days: unknown, cookie = t.cookie) =>
@@ -192,6 +192,9 @@ describe('GET /api/export', () => {
     expect(file.norm).toEqual(norm);
     expect(file.meals).toHaveLength(1);
     expect(file.energyDays).toEqual([{ date: '2026-11-20', activeKcal: 412 }]);
+    expect(file.weighings).toEqual([
+      { date: '2026-11-20', weightKg: 62.4, bodyFatPct: 24.1 },
+    ]);
     expect(file.meals[0]).toMatchObject({
       mealType: 'breakfast',
       localDate: '2026-11-20',
@@ -209,6 +212,9 @@ describe('GET /api/export', () => {
     const csv = (await t.download('/export?format=csv')).body;
     expect(await entry(csv, 'energy.csv')).toBe(
       '\ufeffdate,active_kcal\r\n2026-10-01,300\r\n2026-11-20,412\r\n',
+    );
+    expect(await entry(csv, 'weighings.csv')).toBe(
+      '\ufeffdate,weight_kg,body_fat_pct\r\n2026-11-20,62.4,24.1\r\n',
     );
     // Deleted energy leaves the export.
     await t.app.request('/api/energy', {

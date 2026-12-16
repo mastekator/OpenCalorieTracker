@@ -37,7 +37,12 @@ export interface SyncResponse {
     illustration: IllustrationId | null;
   }[];
   /** `weightKg: null` = deleted (ADR-0016 §4). */
-  weighings?: { date: string; weightKg: number | null }[];
+  weighings?: {
+    date: string;
+    weightKg: number | null;
+    /** Absent from servers before ADR-0065. */
+    bodyFatPct?: number | null;
+  }[];
   /** Active energy per day; `activeKcal: null` = deleted (ADR-0048 §7). */
   energyDays?: { date: string; activeKcal: number | null; updatedAt: string }[];
   /** Created or edited recipes, by rev (ADR-0023 §4). */
