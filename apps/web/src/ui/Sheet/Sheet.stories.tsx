@@ -16,7 +16,13 @@ type Props = {
   fit?: boolean;
   wide?: boolean;
   action?: boolean;
+  back?: boolean;
+  longTitle?: boolean;
 };
+
+// 80 characters with a 40-character word: wraps between «Back» and × at 320 px (OCT-1047).
+const LONG_TITLE =
+  'Vitamin B12 Cyanocobalamin Methylcobalaminhydroxocobalaminadenosylc intake today';
 
 // Opens on load; «Open» reopens it, so focus return is visible after closing.
 function Demo({
@@ -28,6 +34,8 @@ function Demo({
   fit = false,
   wide = false,
   action = false,
+  back = false,
+  longTitle = false,
 }: Props) {
   const { t } = useT();
   const showToast = useToast();
@@ -49,7 +57,8 @@ function Demo({
             ? { label: t('chat.more'), icon: Ellipsis, onClick: () => {} }
             : undefined
         }
-        title={t('auth.forgot_sheet.title')}
+        back={back ? { label: t('micros.back'), onClick: () => {} } : undefined}
+        title={longTitle ? LONG_TITLE : t('auth.forgot_sheet.title')}
         onClose={() => (unsaved ? setConfirm(true) : setOpen(false))}
         footer={
           footer && (
@@ -143,4 +152,18 @@ export const WithAction: Story = { args: { full: true, action: true } };
 export const WithActionDark: Story = {
   args: { full: true, action: true },
   globals: { theme: 'dark' },
+};
+/** «Back» left of the title, × on the right (steps in a sheet, mockup OCT-929). */
+export const WithBack: Story = { args: { back: true } };
+export const WithBackDark: Story = {
+  args: { back: true },
+  globals: { theme: 'dark' },
+};
+export const WithBackLongTitle320: Story = {
+  args: { back: true, longTitle: true },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const WithBackLongTitle320Dark: Story = {
+  args: { back: true, longTitle: true },
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };

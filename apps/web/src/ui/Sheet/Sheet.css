@@ -50,6 +50,10 @@
   padding: var(--space-2) var(--space-2) var(--space-2) var(--screen-gutter);
 }
 
+.sheet__header--back {
+  padding-left: var(--space-2);
+}
+
 .sheet__icon {
   display: grid;
   place-items: center;

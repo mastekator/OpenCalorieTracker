@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Camera,
-  ChevronLeft,
-  Pencil,
-  ScanBarcode,
-  ScanText,
-} from 'lucide-react';
+import { Camera, Pencil, ScanBarcode, ScanText } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
@@ -211,11 +205,10 @@ export function AddSupplementSheet({
             onClose();
           }}
           title={t('supp.bc_title')}
-          action={
+          back={
             miss
               ? {
                   label: t('supp.bc_back'),
-                  icon: ChevronLeft,
                   onClick: () => {
                     setBarcode(null);
                     setResume(miss.step);

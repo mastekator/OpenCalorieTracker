@@ -17,7 +17,7 @@ import {
   type Supplement,
   type SupplementTotals,
 } from '@oct/shared';
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -179,9 +179,8 @@ export function MicrosSheet({
         open={open}
         onClose={close}
         title={t(`micros.key.${key}`)}
-        action={{
+        back={{
           label: t('micros.back'),
-          icon: ChevronLeft,
           onClick: () => setKey(null),
         }}
       >

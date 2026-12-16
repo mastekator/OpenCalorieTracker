@@ -35,6 +35,29 @@ const open = async () => {
 };
 
 describe('Sheet', () => {
+  it('puts «Back» before the title and × after it', async () => {
+    const onBack = vi.fn();
+    render(
+      <Sheet
+        open
+        title="Zinc"
+        onClose={() => {}}
+        back={{ label: 'Back', onClick: onBack }}
+      >
+        <p>Body</p>
+      </Sheet>,
+      { wrapper: I18nProvider },
+    );
+    const header = (await screen.findByText('Zinc')).parentElement!;
+    expect(
+      [...header.children].map(
+        (el) => el.getAttribute('aria-label') ?? el.textContent,
+      ),
+    ).toEqual(['Back', 'Zinc', 'Close']);
+    fireEvent.click(screen.getByLabelText('Back'));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
   it('focuses the title and traps Tab at both ends', async () => {
     render(<Harness />, { wrapper: I18nProvider });
     await open();
