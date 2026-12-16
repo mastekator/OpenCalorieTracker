@@ -270,6 +270,34 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     expect(again.onAdd.mock.calls[0]![0]).not.toHaveProperty('micros');
   });
 
+  it('typed calories keep the keys read from the package and the typed fiber, drop the rest (ADR-0064 §2, E-6)', async () => {
+    const { onAdd, search } = await setup({
+      history: async () => [
+        {
+          ...BUCKWHEAT,
+          micros: { fiberG: 4, ironMg: 2, vitCMg: 60, label: ['vitCMg'] },
+        },
+      ],
+      microsEnabled: true,
+    });
+    search('buck');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+    );
+    fireEvent.change(screen.getByLabelText(/^Calories ·/), {
+      target: { value: '120' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Fiber/), {
+      target: { value: '3' },
+    });
+    add();
+    expect(onAdd.mock.calls[0]![0].micros).toEqual({
+      fiberG: 6,
+      vitCMg: 60,
+      label: ['vitCMg'],
+    });
+  });
+
   it('OCT-819: typed calories drop the micros but keep the fiber in its field; module off — no field', async () => {
     const { onAdd, search } = await setup({
       history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4, ironMg: 2 } }],

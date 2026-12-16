@@ -3316,9 +3316,13 @@ export const en = {
         barcode: 'How it was counted: Open Food Facts',
         recipe: 'How it was counted: recipe',
         ai: 'How it was counted: recognized from photo',
+        label: 'How it was counted: from the label',
+        manual: 'How it was counted: entered by hand',
       },
       micros: 'Micronutrients',
       ai_estimate: 'AI estimate',
+      micros_from_label: 'Vitamins and minerals: from the label',
+      tag_label: 'from the label',
       photo_hint:
         'Micronutrients aren’t estimated from photos. Find the food in the database and they fill in.',
     },
