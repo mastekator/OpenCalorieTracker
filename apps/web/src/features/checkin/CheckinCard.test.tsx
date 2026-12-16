@@ -102,10 +102,36 @@ describe('CheckinCard dates (OCT-1092)', () => {
         /[ \u2009]/,
       );
       expect(parts).toHaveLength(2);
-      expect(parts[0]).toMatch(/2026.*–$/);
+      expect(parts[0]).toMatch(/2026.*–\u2060$/);
       expect(parts[1]).toMatch(/2027/);
     },
   );
+  it('keeps WebKit RU em dash parts whole, breaks after the dash', async () => {
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'formatRangeToParts')
+      .mockReturnValue([
+        { type: 'day', value: '28', source: 'startRange' },
+        { type: 'literal', value: ' ', source: 'startRange' },
+        { type: 'month', value: 'дек.', source: 'startRange' },
+        { type: 'literal', value: ' ', source: 'startRange' },
+        { type: 'year', value: '2026', source: 'startRange' },
+        { type: 'literal', value: ' — ', source: 'shared' },
+        { type: 'day', value: '3', source: 'endRange' },
+        { type: 'literal', value: ' ', source: 'endRange' },
+        { type: 'month', value: 'янв.', source: 'endRange' },
+        { type: 'literal', value: ' ', source: 'endRange' },
+        { type: 'year', value: '2027', source: 'endRange' },
+        { type: 'literal', value: ' г.', source: 'shared' },
+      ] as Intl.DateTimeRangeFormatPart[]);
+    const parts = (await datesOf('ru', '2026-12-28', '2027-01-03'))
+      .replaceAll('\u2060', '')
+      .split(' ');
+    spy.mockRestore();
+    expect(parts).toEqual([
+      '28\u00a0дек.\u00a02026\u00a0—',
+      '3\u00a0янв.\u00a02027\u00a0г.',
+    ]);
+  });
 });
 
 describe('TodayCheckin (ADR-0057 §3)', () => {

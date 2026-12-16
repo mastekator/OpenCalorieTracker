@@ -36,18 +36,22 @@ export function CheckinCard({ from, to, state, onOpen, onDismiss }: Props) {
   const { t, locale } = useT();
   const [Icon, line] = LINE[state ?? 'insufficient'];
   const at = (s: string) => new Date(`${s}T00:00:00Z`);
-  const range = new Intl.DateTimeFormat(locale, {
+  const parts = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
-  }).formatRange(at(from), at(to));
+  }).formatRangeToParts(at(from), at(to));
+  const text = (ps: typeof parts) => ps.map((p) => p.value).join('');
   // Across New Year both dates carry the year and no longer fit one line at 320px:
-  // each date stays whole, the line breaks only after the dash (OCT-1092).
-  const [a = '', b = ''] = range.split(/\s*–\s*/);
+  // each date stays whole, the line breaks only after the separator (OCT-1092).
+  // Split by part source, not by a dash: WebKit puts «—» between RU dates.
+  // The separator may hold more than the dash (Chromium RU: « г. – »), so the
+  // start date takes everything up to it and only the space after it breaks.
+  const end = parts.findIndex((p) => p.source === 'endRange');
   const dates =
-    from.slice(0, 4) === to.slice(0, 4)
-      ? nbRange(range)
-      : `${nbRange(a)}\u00a0– ${nbRange(b)}`;
+    from.slice(0, 4) === to.slice(0, 4) || end < 0
+      ? nbRange(text(parts))
+      : `${nbRange(text(parts.slice(0, end)).trimEnd())} ${nbRange(text(parts.slice(end)))}`;
   const dismiss = (e: MouseEvent) => {
     e.stopPropagation();
     onDismiss();
