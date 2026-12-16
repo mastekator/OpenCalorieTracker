@@ -313,7 +313,16 @@ describe('GET /api/export', () => {
       204,
     );
     expect((await log({ drinkKey: `custom:${latte.id}` })).status).toBe(201);
-    expect((await log({ drinkKey: 'juice', ml: 200 })).status).toBe(201);
+    expect(
+      (
+        await log({
+          drinkKey: 'juice',
+          ml: 200,
+          micros: { vitCMg: 40 },
+          barcode: '4006381333931',
+        })
+      ).status,
+    ).toBe(201);
     const deleted = randomUUID();
     await log({ clientId: deleted, drinkKey: 'milk' });
     expect(
@@ -333,6 +342,12 @@ describe('GET /api/export', () => {
       [`custom:${latte.id}`, 'Latte'],
       ['juice', undefined],
     ]);
+    // The file keeps the entry's micros and barcode (ADR-0064 §4).
+    expect(file.drinkEntries![1]).toMatchObject({
+      micros: { vitCMg: 40 },
+      barcode: '4006381333931',
+    });
+    expect(file.drinkEntries![0]).not.toHaveProperty('micros');
     expect(file.drinks).toEqual([
       expect.objectContaining({ key: `custom:${latte.id}`, name: 'Latte' }),
     ]);

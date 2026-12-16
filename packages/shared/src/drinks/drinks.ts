@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { addDays } from '../dates.js';
+import { barcodeSchema } from '../meals.js';
+import { microsSchema, scaleMicros, type Micros } from '../micros/micros.js';
 import {
   illustrationIdSchema,
   type IllustrationId,
@@ -84,6 +86,10 @@ const entryBase = {
   ml: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max),
   /** Overrides the snapshot's flag: an unsent entry edited in the queue keeps the user's choice (ADR-0051 §2). */
   countsWater: z.boolean().optional(),
+  /** Micros of the whole entry, a snapshot as kcal (ADR-0064 §4). */
+  micros: microsSchema.optional(),
+  /** The package the drink was scanned from. */
+  barcode: barcodeSchema.optional(),
 };
 /**
  * `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. An own
@@ -110,13 +116,18 @@ export const drinkEntryPatchSchema = z
     drinkKey: drinkKeySchema.optional(),
     countsWater: z.boolean().optional(),
     snapshot: entrySnapshotSchema.optional(),
+    /** Replaces the entry's micros at its new volume; null drops them. */
+    micros: microsSchema.nullish(),
+    barcode: barcodeSchema.nullish(),
   })
   .refine(
     (p) =>
       p.ml !== undefined ||
       p.takenAt !== undefined ||
       p.drinkKey !== undefined ||
-      p.countsWater !== undefined,
+      p.countsWater !== undefined ||
+      p.micros !== undefined ||
+      p.barcode !== undefined,
   )
   .refine((p) => !p.snapshot || p.drinkKey !== undefined, {
     path: ['snapshot'],
@@ -355,6 +366,8 @@ export interface DrinkEntry extends DrinkSnapshot {
   takenAt: string;
   /** NULL — a drink from a photo. */
   drinkKey: string | null;
+  micros?: Micros;
+  barcode?: string;
   deleted: boolean;
 }
 
@@ -367,7 +380,8 @@ export const waterGoalPutSchema = z.object({
 /**
  * The entry after `patch` (ADR-0051 §2): a new `drinkKey` takes `drinkSnap`, the new drink's
  * snapshot of `patch.ml ?? entry.ml`; otherwise a new `ml` scales this entry's own snapshot
- * (AC-1.5), name and illustration stay. `countsWater` from the patch wins.
+ * (AC-1.5), name and illustration stay. A new drink drops micros and barcode: they belong to the
+ * old one. `countsWater`, `micros` and `barcode` from the patch win.
  * shortcut: every volume change rounds to 0.1, drift ≤ 0.05 kcal per edit, below snapshot precision.
  */
 export const editEntry = <E extends DrinkEntry>(
@@ -382,6 +396,8 @@ export const editEntry = <E extends DrinkEntry>(
     next = { ...entry, ...drinkSnap, ml, drinkKey: patch.drinkKey };
     // A built-in drink has no name: the old one must not stay.
     if (drinkSnap.name === undefined) delete next.name;
+    delete next.micros;
+    delete next.barcode;
   } else {
     const scale = (v: number) => round1((v * ml) / entry.ml);
     next = {
@@ -392,8 +408,15 @@ export const editEntry = <E extends DrinkEntry>(
       fatG: scale(entry.fatG),
       carbsG: scale(entry.carbsG),
     };
+    const micros = scaleMicros(entry.micros, (v) => (v * ml) / entry.ml);
+    if (micros) next.micros = micros;
+    else delete next.micros;
   }
   if (patch.takenAt !== undefined) next.takenAt = patch.takenAt;
   if (patch.countsWater !== undefined) next.countsWater = patch.countsWater;
+  if (patch.micros === null) delete next.micros;
+  else if (patch.micros) next.micros = patch.micros;
+  if (patch.barcode === null) delete next.barcode;
+  else if (patch.barcode) next.barcode = patch.barcode;
   return next;
 };

@@ -127,7 +127,11 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
         takenAt: '2026-11-12T10:00:00.000Z',
         ...body,
       });
-    expect((await drink({ ml: 500, drinkKey: 'juice' })).status).toBe(201);
+    // Drink micros stay inside the app (ADR-0064 §4).
+    const micros = { vitCMg: 40 };
+    expect((await drink({ ml: 500, drinkKey: 'juice', micros })).status).toBe(
+      201,
+    );
     // A photo drink with kcal and no macros.
     const photo = { name: 'Cola', illustration: 'drinks', countsWater: true };
     const kcalOnly = { ...photo, kcal: 120, proteinG: 0, fatG: 0, carbsG: 0 };
@@ -137,6 +141,7 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
     expect(internal.total.kcal).toBe(300 + 225 + 120);
     const day = await (await t.v1(read, '/day?date=2026-11-12')).json();
     expect(day.eaten).toEqual(internal.total);
+    expect(JSON.stringify(day)).not.toContain('micros');
     const month = 'from=2026-11-01&to=2026-11-30';
     const summary = await (
       await t.call('GET', `/api/summary?${month}&today=2026-11-12`)
@@ -152,6 +157,7 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
       ),
     );
     expect(days.days[11]).toMatchObject({ date: '2026-11-12', meals: 1 });
+    expect(JSON.stringify(days)).not.toContain('micros');
   });
 
   it('counts today in the user zone, not the server one', async () => {

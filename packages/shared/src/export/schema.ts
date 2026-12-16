@@ -107,6 +107,9 @@ export const octExportDrinkEntrySchema = z.object({
   proteinG: z.number().min(0),
   fatG: z.number().min(0),
   carbsG: z.number().min(0),
+  // A broken value drops only the micros, not the entry (as for dishes).
+  micros: microsSchema.optional().catch(undefined),
+  barcode: z.string().min(1).optional(),
 });
 export type OctExportDrinkEntry = z.infer<typeof octExportDrinkEntrySchema>;
 

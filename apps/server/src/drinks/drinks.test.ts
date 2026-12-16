@@ -493,6 +493,51 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     }
   });
 
+  it('keeps micros and barcode, scales micros with ml, drops them on a new drink (ADR-0064 §4)', async () => {
+    const t = await setup();
+    const rev = t.syncRev() as number;
+    const res = await t.log({
+      drinkKey: 'juice',
+      micros: { vitCMg: 40, label: ['vitCMg'] },
+      barcode: '4006381333931',
+    });
+    expect(res.status).toBe(201);
+    const entry = (await res.json()) as DrinkEntry;
+    expect(entry).toMatchObject({
+      micros: { vitCMg: 40, label: ['vitCMg'] },
+      barcode: '4006381333931',
+    });
+    const sync = (await (await t.call('GET', `/sync?since=${rev}`)).json()) as {
+      drinkEntries: DrinkEntry[];
+    };
+    expect(sync.drinkEntries).toEqual([entry]);
+    const patch = (body: object) =>
+      t.call('PATCH', `/drink-entries/${entry.clientId}`, body);
+    expect(await (await patch({ ml: 500 })).json()).toMatchObject({
+      micros: { vitCMg: 80, label: ['vitCMg'] },
+      barcode: '4006381333931',
+    });
+    expect(await (await patch({ micros: null })).json()).not.toHaveProperty(
+      'micros',
+    );
+    expect((await patch({ barcode: 'nope' })).status).toBe(400);
+    await patch({ micros: { vitCMg: 10 } });
+    const water = await (await patch({ drinkKey: 'water' })).json();
+    expect(water).not.toHaveProperty('micros');
+    expect(water).not.toHaveProperty('barcode');
+  });
+
+  it('keeps an entry without micros as before', async () => {
+    const t = await setup();
+    const entry = await (await t.log({ drinkKey: 'juice' })).json();
+    expect(entry).not.toHaveProperty('micros');
+    expect(entry).not.toHaveProperty('barcode');
+    const edited = await (
+      await t.call('PATCH', `/drink-entries/${entry.clientId}`, { ml: 500 })
+    ).json();
+    expect(edited).not.toHaveProperty('micros');
+  });
+
   it('refuses an empty patch', async () => {
     const t = await setup();
     const { clientId } = (await (

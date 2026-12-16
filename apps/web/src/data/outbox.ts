@@ -628,7 +628,13 @@ export function createDrinkEntry(
   const body = { ...input, clientId } as DrinkEntryInput;
   return local(db, async (tx) => {
     let entry: DrinkEntry;
-    const base = { clientId, date: body.date, takenAt: body.takenAt };
+    const base = {
+      clientId,
+      date: body.date,
+      takenAt: body.takenAt,
+      ...(body.micros && { micros: body.micros }),
+      ...(body.barcode && { barcode: body.barcode }),
+    };
     if ('photo' in body)
       entry = {
         ...body.photo,

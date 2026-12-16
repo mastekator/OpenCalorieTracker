@@ -459,9 +459,12 @@ describe('timed webhook events (ADR-0027 §4)', () => {
       takenAt: '2026-01-10T10:00:00.000Z',
       ml: 500,
       drinkKey: 'juice',
+      micros: { vitCMg: 40 },
     });
     expect(drink.status).toBe(201);
     t.run('2026-01-10T20:00:00Z');
+    // Drink micros stay inside the app (ADR-0064 §4).
+    expect(t.outbox()[0]!.body).not.toContain('micros');
     const body = JSON.parse(t.outbox()[0]!.body) as {
       data: { eaten: unknown };
     };
