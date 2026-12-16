@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { Pencil } from 'lucide-react';
 import {
   calculateNorm,
@@ -34,7 +36,13 @@ type State =
   | 'diet_question'
   | 'diet_summary';
 
-type Props = { state: State; units?: 'metric' | 'us'; applying?: boolean };
+type Props = {
+  state: State;
+  units?: 'metric' | 'us';
+  applying?: boolean;
+  /** The user's own restrictions text in the diet summary. */
+  custom?: string;
+};
 
 const noop = () => {};
 const TODAY = '2026-11-13';
@@ -116,7 +124,7 @@ const SAMPLE = {
 };
 
 /** The chat as the container (OCT-90) will lay it out: a full-height sheet, the feed, the composer in the footer. */
-function Chat({ state, units = 'metric', applying = false }: Props) {
+function Chat({ state, units = 'metric', applying = false, custom }: Props) {
   const { t, locale } = useT();
   const s = SAMPLE[locale === 'ru' ? 'ru' : 'en'];
   const [value, setValue] = useState('');
@@ -135,7 +143,13 @@ function Chat({ state, units = 'metric', applying = false }: Props) {
       disclaimer
       applying={applying}
       failed={state === 'apply_failed'}
-      diet={state === 'diet_summary' ? DIET : NO_DIET}
+      diet={
+        state === 'diet_summary'
+          ? custom
+            ? { ...DIET, custom }
+            : DIET
+          : NO_DIET
+      }
       medical={state === 'diet_summary'}
       onApply={noop}
       onFix={noop}
@@ -372,4 +386,46 @@ export const Desktop: Story = {
 export const DesktopSummaryDark: Story = {
   args: { state: 'summary' },
   globals: { viewport: { value: 'desktop' }, theme: 'dark' },
+};
+
+/** OCT-1082: large text at 320 px, long restrictions — values wrap under their labels, nothing is cut. */
+export const SummaryLargeText320: Story = {
+  args: {
+    state: 'diet_summary',
+    // An 80-character phrase and a 40-character word.
+    custom: `${'Peanuts, sesame, shellfish and anything fried in the same oil at the market stall'.slice(0, 80)} ${'Glutenfreepastaandbreadfromthebakery'.padEnd(40, 'y')}`,
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: async () => {
+    // i18n loads async: wait for the card.
+    await waitFor(() =>
+      expect(document.querySelector('.chat-summary__rows div')).toBeTruthy(),
+    );
+    const rows = [...document.querySelectorAll('.chat-summary__rows div')];
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      const dt = row.querySelector('dt')!.getBoundingClientRect();
+      const dd = row.querySelector('dd')!;
+      const value = dd.getBoundingClientRect();
+      await expect(value.right).toBeLessThanOrEqual(box.right + 0.5);
+      await expect(dd.scrollWidth).toBeLessThanOrEqual(dd.clientWidth);
+      // Beside the label or under it, never on top of it.
+      await expect(value.left >= dt.right || value.top >= dt.bottom).toBe(true);
+    }
+    const last = rows.at(-1)!;
+    await expect(
+      last.querySelector('dd')!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(
+      last.querySelector('dt')!.getBoundingClientRect().bottom,
+    );
+  },
+};
+export const SummaryLargeText320Dark: Story = {
+  ...SummaryLargeText320,
+  globals: { ...SummaryLargeText320.globals, ...dark },
+};
+export const SummaryLargeText320Russian: Story = {
+  ...SummaryLargeText320,
+  globals: { ...SummaryLargeText320.globals, locale: 'ru' },
 };

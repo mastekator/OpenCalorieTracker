@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { CheckinCard } from './CheckinCard';
 
 const meta = {
@@ -56,4 +58,29 @@ export const Narrow320Russian: Story = { ...Narrow320, globals: ru };
 export const Narrow320RussianDark: Story = {
   ...Narrow320,
   globals: { ...dark, ...ru },
+};
+
+/** OCT-1082: large text at 320 px — ✕ stays inside the card at full tap size. */
+export const LargeText320: Story = {
+  args: { state: 'insufficient', from: '2026-12-28', to: '2027-01-03' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.ci__x')).toBeTruthy(),
+    );
+    const card = canvasElement.querySelector('.ci')!.getBoundingClientRect();
+    const x = canvasElement.querySelector('.ci__x')!.getBoundingClientRect();
+    await expect(x.right).toBeLessThanOrEqual(card.right);
+    await expect(x.width).toBeGreaterThanOrEqual(44);
+    await expect(x.height).toBeGreaterThanOrEqual(44);
+  },
+};
+export const LargeText320Dark: Story = {
+  ...LargeText320,
+  globals: { ...LargeText320.globals, ...dark },
+};
+export const LargeText320Russian: Story = {
+  ...LargeText320,
+  globals: { ...LargeText320.globals, ...ru },
 };
