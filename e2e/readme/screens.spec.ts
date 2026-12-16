@@ -66,6 +66,11 @@ async function seed(request: APIRequestContext) {
       throw new Error(`${res.url()}: ${res.status()} ${await res.text()}`);
   };
   await ok(
+    request.patch('/api/account/settings', {
+      data: { waterEnabled: true, supplementsEnabled: true },
+    }),
+  );
+  await ok(
     request.put('/api/profile', {
       data: {
         profile: {
@@ -115,6 +120,60 @@ async function seed(request: APIRequestContext) {
       );
     }
   }
+  const today = localDate(0);
+  const at = (hour: number) => {
+    const d = new Date(`${today}T${String(hour).padStart(2, '0')}:00:00`);
+    return d.toISOString();
+  };
+  for (const [drinkKey, hour, ml] of [
+    ['water', 7, 300],
+    ['coffee_milk', 8, 200],
+    ['water', 10, 500],
+    ['tea', 12, 250],
+    ['kefir', 16, 250],
+  ] as const) {
+    await ok(
+      request.post('/api/drink-entries', {
+        data: {
+          clientId: randomUUID(),
+          date: today,
+          takenAt: at(hour),
+          ml,
+          drinkKey,
+        },
+      }),
+    );
+  }
+  for (const [name, doseAmount, doseUnit, taken] of [
+    ['Vitamin D3', 2000, 'iu', true],
+    ['Omega-3', 1, 'capsule', true],
+    ['Magnesium', 200, 'mg', false],
+  ] as const) {
+    const res = await request.post('/api/supplements', {
+      data: {
+        name,
+        doseAmount,
+        doseUnit,
+        timesPerDay: 1,
+        note: null,
+        date: today,
+      },
+    });
+    if (!res.ok())
+      throw new Error(`supplements: ${res.status()} ${await res.text()}`);
+    const { id } = (await res.json()) as { id: number };
+    if (taken)
+      await ok(
+        request.post('/api/supplement-doses', {
+          data: {
+            clientId: randomUUID(),
+            supplementId: id,
+            date: today,
+            takenAt: at(8),
+          },
+        }),
+      );
+  }
 }
 
 const VIEWPORTS = {
@@ -133,6 +192,7 @@ const SHOTS: [device: keyof typeof VIEWPORTS, path: string][] = [
 ];
 const HEIGHT = 325;
 const STEPS = ['1 · Snap', '2 · Check', '3 · Save'];
+const FEATURES = ['Find any food', 'Drinks', 'Supplements', 'Period report'];
 
 const collage = (images: string[], labels?: string[]) => `<!doctype html>
 <style>
@@ -178,7 +238,7 @@ const AI_READY = {
 const PHOTO = resolve('apps/server/test-photos/crepes-salad.jpg');
 
 test('README screenshots', async ({ browser, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.goto('/login');
   await page.getByLabel('Email').fill(DEMO.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(DEMO.password);
@@ -189,6 +249,9 @@ test('README screenshots', async ({ browser, page }) => {
   await page.goto('/');
   await page.getByText(/^New awards/).click({ trial: true });
   await page.getByRole('button', { name: 'Close' }).click();
+  // The weekly check-in has nothing to say on two weeks of demo data.
+  await page.getByRole('button', { name: 'Dismiss weekly check-in' }).click();
+  await page.waitForLoadState('networkidle');
   await mkdir(OUT, { recursive: true });
   const storageState = await page.context().storageState();
   const open = async (
@@ -283,5 +346,37 @@ test('README screenshots', async ({ browser, page }) => {
     steps[colorScheme].push(await img(shot, 'phone'));
     await context.close();
     await board('steps', colorScheme, steps[colorScheme], STEPS);
+  }
+
+  // What's inside: food search, drinks, supplements and the period report.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    const images: string[] = [];
+    const { context, page: shot } = await open('phone', colorScheme);
+    await shot.goto('/');
+    await shot.waitForLoadState('networkidle');
+    await shot
+      .getByRole('button', { name: /^(Enter manually|Manually)$/ })
+      .first()
+      .click();
+    await shot.getByLabel(/^Name/).fill('yogurt');
+    await shot.waitForLoadState('networkidle');
+    images.push(await img(shot, 'phone'));
+    await shot.goto('/');
+    await shot.waitForLoadState('networkidle');
+    // The water card with the drinks row, in the middle of the screen.
+    await shot
+      .getByText('Water', { exact: true })
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await shot.evaluate(() => window.scrollBy(0, -120));
+    images.push(await img(shot, 'phone'));
+    await shot.goto('/supplements');
+    await shot.waitForLoadState('networkidle');
+    images.push(await img(shot, 'phone'));
+    await shot.goto(`/report?from=${localDate(13)}&to=${localDate(0)}`);
+    await shot.waitForLoadState('networkidle');
+    images.push(await img(shot, 'phone'));
+    await context.close();
+    await board('features', colorScheme, images, FEATURES);
   }
 });
