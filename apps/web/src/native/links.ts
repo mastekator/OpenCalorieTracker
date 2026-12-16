@@ -17,11 +17,16 @@ export function parseDeepLink(raw: string): DeepLink | null {
   }
   if (link.host === 'capture') return { kind: 'capture' };
   if (link.host !== 'connect') return null;
-  const url = normalizeAddress(link.searchParams.get('url') ?? '');
+  let url: string;
   try {
-    const { protocol, hostname } = new URL(url);
+    const { protocol, hostname, username, password, origin } = new URL(
+      normalizeAddress(link.searchParams.get('url') ?? ''),
+    );
+    // A login in the address shows one host and sends requests to another.
+    if (!hostname || username || password) return null;
+    url = origin;
     // Plain http only on the home network, as on the address screen (ADR-0048 §4).
-    if (!hostname || (protocol === 'http:' && !isLanAddress(url))) return null;
+    if (protocol === 'http:' && !isLanAddress(url)) return null;
   } catch {
     return null;
   }

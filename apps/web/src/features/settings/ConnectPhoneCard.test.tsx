@@ -21,7 +21,10 @@ describe('ConnectPhoneCard (OCT-739)', () => {
       'https://example.com/oct?a=1&b=2#x',
       'http://192.168.1.10:3000',
     ])
-      expect(parseDeepLink(connectLink(url))).toEqual({ kind: 'connect', url });
+      expect(parseDeepLink(connectLink(url))).toEqual({
+        kind: 'connect',
+        url: new URL(url).origin,
+      });
   });
 
   it('draws the QR, the steps and the address', async () => {
