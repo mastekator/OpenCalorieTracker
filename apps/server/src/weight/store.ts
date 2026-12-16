@@ -45,6 +45,60 @@ export function deleteWeighing(db: Database, userId: number, date: string) {
 }
 
 /**
+ * Writes an imported weighing (ADR-0065 §4) on a day without one; a live weighing is never
+ * overwritten, a deleted day is free. Inside a transaction.
+ */
+export function importWeighing(
+  db: Database,
+  userId: number,
+  importId: number,
+  date: string,
+  weightKg: number,
+  bodyFatPct: number | null,
+) {
+  const live = db
+    .prepare(
+      'SELECT 1 FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL',
+    )
+    .get(userId, date);
+  if (live) return;
+  db.prepare(
+    `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, import_id, rev, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, date) DO UPDATE SET
+       weight_kg = excluded.weight_kg, body_fat_pct = excluded.body_fat_pct,
+       import_id = excluded.import_id, rev = excluded.rev, updated_at = excluded.updated_at
+     WHERE weighings.weight_kg IS NULL`,
+  ).run(
+    userId,
+    date,
+    weightKg,
+    bodyFatPct,
+    importId,
+    bumpRev(db, userId),
+    Date.now(),
+  );
+}
+
+/**
+ * Deletes the weighings import `importId` still holds; ones the user edited since are no longer
+ * the import's (putWeighing clears `import_id`) and stay. Inside a transaction.
+ */
+export function deleteImportWeighings(
+  db: Database,
+  userId: number,
+  importId: number,
+) {
+  const dates = db
+    .prepare(
+      'SELECT date FROM weighings WHERE user_id = ? AND import_id = ? AND weight_kg IS NOT NULL',
+    )
+    .pluck()
+    .all(userId, importId) as string[];
+  for (const date of dates) deleteWeighing(db, userId, date);
+}
+
+/**
  * The profile weight follows the latest weighing by date (ADR-0016 §2); with no weighings the
  * profile is left as is, so deleting the last one never erases it (E-9.7). Inside a transaction.
  */
