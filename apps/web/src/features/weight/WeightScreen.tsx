@@ -339,6 +339,7 @@ const WeightList = memo(function WeightList({
           ? f.signed(f.shown(w.weightKg) - f.shown(prev.weightKg))
           : '',
         weight: f.weight(w.weightKg),
+        fat: w.bodyFatPct == null ? '' : f.fat(w.bodyFatPct),
         status: w.status,
       });
     }
@@ -379,6 +380,8 @@ type RowProps = {
   /** Change since the weighing before, «−0.8»; empty for the first. */
   diff: string;
   weight: string;
+  /** «25.4%»; empty without body fat. */
+  fat: string;
   status: CardWeighing['status'];
 };
 
@@ -387,6 +390,7 @@ const WeightRow = memo(function WeightRow({
   day,
   diff,
   weight,
+  fat,
   status,
   selected,
   onHover,
@@ -413,6 +417,11 @@ const WeightRow = memo(function WeightRow({
       >
         <span className="list-row__label">
           <span className="weight-screen__day">{day}</span>
+          {fat && (
+            <span className="list-row__description">
+              {t('weight_screen.row_fat', { fat })}
+            </span>
+          )}
           {status !== 'synced' && (
             <span className="list-row__description">
               {status === 'pending' ? (
@@ -481,7 +490,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
           weighings={weighings}
           profile={profile}
           edit={sheet ?? undefined}
-          onPut={(date, kg) => putWeighing(db, date, kg)}
+          onPut={(date, kg, fat) => putWeighing(db, date, kg, fat)}
           onDelete={(date) => deleteWeighing(db, date)}
         />
       )}

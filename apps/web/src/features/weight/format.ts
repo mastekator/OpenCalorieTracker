@@ -38,6 +38,11 @@ export function useWeightFormat(units: Units) {
     maximumFractionDigits: 1,
   });
   const n1 = (v: number) => n1f.format(v);
+  const pctf = new Intl.NumberFormat(locale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   /** kg → the user's units, as shown: one decimal. */
   const shown = (kg: number) => round1(weightFromKg(kg, units));
   /** Signed number, no color or arrow (AC-9.17); «0.0» has no sign. */
@@ -55,6 +60,8 @@ export function useWeightFormat(units: Units) {
     /** A goal reads «73 kg», «160.9 lb». */
     n01: (v: number) =>
       new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v),
+    /** Body fat: «25.4%», «25,4 %». */
+    fat: (pct: number) => pctf.format(pct / 100),
     /** «80.2 kg» */
     weight: (kg: number) => `${n1(shown(kg))}${NB}${unit}`,
     /** «Thu, Nov 12» */

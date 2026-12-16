@@ -94,7 +94,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
     expect(ruler.getAttribute('aria-valuenow')).toBe('79.8');
     fireEvent.click(button(/^More by 0\.1\skg$/));
     await save();
-    expect(onPut).toHaveBeenCalledWith(TODAY, 79.9);
+    expect(onPut).toHaveBeenCalledWith(TODAY, 79.9, undefined);
     expect(sheetOpen()).toBe(false);
     expect(await screen.findByText('Logged 79.9 kg')).toBeTruthy();
   });
@@ -137,7 +137,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
       ),
     ).toBeTruthy();
     await save();
-    expect(onPut).toHaveBeenCalledWith(TODAY, 79.5);
+    expect(onPut).toHaveBeenCalledWith(TODAY, 79.5, undefined);
   });
 
   it('a back-dated weighing: title and toast name the day, not the norm', async () => {
@@ -150,7 +150,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
       screen.getByRole('heading', { name: /^Weight for Nov\s15$/ }),
     ).toBeTruthy();
     await save();
-    expect(onPut).toHaveBeenCalledWith('2026-11-15', 79.8);
+    expect(onPut).toHaveBeenCalledWith('2026-11-15', 79.8, undefined);
     expect(await screen.findByText('Logged weight for Nov 15')).toBeTruthy();
   });
 
@@ -169,7 +169,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
     await act(async () =>
       fireEvent.click(within(dialog()!).getByRole('button', { name: 'Save' })),
     );
-    expect(onPut).toHaveBeenCalledWith(TODAY, 86.9);
+    expect(onPut).toHaveBeenCalledWith(TODAY, 86.9, undefined);
   });
 
   it('RU jump starts with an unbreakable date and has no double dot (OCT-226)', async () => {
@@ -196,7 +196,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
     // The typed number is shown in the language's format (OCT-226).
     expect(dialogText()).toContain('8.02 kg is below 30 kg');
     await act(async () => fireEvent.click(button(/^Yes, 80\.2\skg$/)));
-    expect(onPut).toHaveBeenCalledWith(TODAY, 80.2);
+    expect(onPut).toHaveBeenCalledWith(TODAY, 80.2, undefined);
   });
 
   it('without an obvious fix the field turns red and the sheet stays', async () => {
@@ -224,7 +224,7 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
     fireEvent.click(button(/^More by 0\.1\slb$/));
     fireEvent.click(button(/^Less by 0\.1\slb$/));
     await save();
-    expect(onPut).toHaveBeenCalledWith(TODAY, kg);
+    expect(onPut).toHaveBeenCalledWith(TODAY, kg, undefined);
   });
 });
 
@@ -239,7 +239,7 @@ describe('WeighInSheet: edit a weighing (OCT-189 3.3–3.5)', () => {
     expect(sheetOpen()).toBe(false);
     expect(await screen.findByText('Deleted Nov 12 · 80.6 kg')).toBeTruthy();
     await act(async () => fireEvent.click(button('Undo')));
-    expect(onPut).toHaveBeenCalledWith('2026-11-12', 80.6);
+    expect(onPut).toHaveBeenCalledWith('2026-11-12', 80.6, undefined);
   });
 
   it('moving to a day with a weighing asks to replace it, then delete + put', async () => {
@@ -252,5 +252,64 @@ describe('WeighInSheet: edit a weighing (OCT-189 3.3–3.5)', () => {
     expect(dialogText()).toContain('Replace it with 80.6 kg?');
     await act(async () => fireEvent.click(button('Replace')));
     expect(calls).toEqual(['delete 2026-11-12', 'put 2026-11-14 80.6']);
+  });
+});
+
+describe('WeighInSheet: body fat (ADR-0065 §2, OCT-1093)', () => {
+  const fatField = () =>
+    screen.getByRole('textbox', { name: 'Body fat, percent, optional' });
+
+  it('is optional and not focused; a comma value goes with the weight', async () => {
+    const { onPut } = await setup();
+    expect(document.activeElement).not.toBe(fatField());
+    fireEvent.change(fatField(), { target: { value: '25,4' } });
+    await save();
+    expect(onPut).toHaveBeenCalledWith(TODAY, 79.8, 25.4);
+    expect(
+      await screen.findByText('Logged 79.8 kg · body fat 25.4%'),
+    ).toBeTruthy();
+  });
+
+  it('out of 3–60 % shows an alert, keeps the sheet and focuses the field', async () => {
+    const { onPut } = await setup();
+    fireEvent.change(fatField(), { target: { value: '60.1' } });
+    await save();
+    expect(screen.getByRole('alert').textContent).toBe('Enter 3–60%');
+    expect(document.activeElement).toBe(fatField());
+    expect(onPut).not.toHaveBeenCalled();
+    fireEvent.change(fatField(), { target: { value: '2.9' } });
+    await save();
+    expect(onPut).not.toHaveBeenCalled();
+  });
+
+  it('clearing it while editing sends null; the weight stays', async () => {
+    const { onPut } = await setup({
+      weighings: [{ date: '2026-11-12', weightKg: 80.6, bodyFatPct: 25.6 }],
+      edit: '2026-11-12',
+    });
+    expect((fatField() as HTMLInputElement).value).toBe('25.6');
+    fireEvent.click(button('Clear body fat'));
+    expect((fatField() as HTMLInputElement).value).toBe('');
+    await save();
+    expect(onPut).toHaveBeenCalledWith('2026-11-12', 80.6, null);
+  });
+
+  it('the note on a second weighing names both; empty keeps the fat', async () => {
+    const { onPut } = await setup({
+      weighings: [...DIARY, { date: TODAY, weightKg: 79.5, bodyFatPct: 25.4 }],
+    });
+    expect(
+      screen.getByText(
+        'You already logged 79.5 kg, body fat 25.4% for Nov 16. Saving will replace them. Body fat is empty, so 25.4% stays.',
+        { normalizer: (s) => s.replace(/\u00a0/g, ' ') },
+      ),
+    ).toBeTruthy();
+    await save();
+    expect(onPut).toHaveBeenCalledWith(TODAY, 79.5, undefined);
+    expect(
+      await screen.findByText('Logged 79.5 kg · body fat 25.4%', {
+        normalizer: (s) => s.replace(/\u00a0/g, ' '),
+      }),
+    ).toBeTruthy();
   });
 });

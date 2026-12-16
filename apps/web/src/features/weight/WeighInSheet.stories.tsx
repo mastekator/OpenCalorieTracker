@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
 import { lbToKg, type Weighing } from '@oct/shared';
+import { largeText } from '../../../.storybook/largeText';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { Button } from '../../ui/Button/Button';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -48,10 +49,10 @@ function Demo({ units, edit, weighings }: Args) {
         weighings={diary}
         profile={PROFILE}
         edit={edit}
-        onPut={async (date, weightKg) =>
+        onPut={async (date, weightKg, bodyFatPct) =>
           setDiary((d) => [
             ...d.filter((w) => w.date !== date),
-            { date, weightKg },
+            { date, weightKg, bodyFatPct },
           ])
         }
         onDelete={async (date) =>
@@ -88,7 +89,9 @@ const keyboard = async () =>
 const typeAndSave = async (text: string) => {
   const b = body();
   await keyboard();
-  fireEvent.change(await b.findByRole('textbox'), { target: { value: text } });
+  fireEvent.change(await b.findByRole('textbox', { name: /^(Weight|Вес)$/ }), {
+    target: { value: text },
+  });
   await b.findByDisplayValue(text);
   fireEvent.click(b.getByRole('button', { name: /^(Save|Сохранить)$/ }));
 };
@@ -129,4 +132,52 @@ export const Pounds: Story = {
 /** Desktop: the sheet is a centred dialog. */
 export const Desktop: Story = {
   globals: { viewport: { value: 'desktop' } },
+};
+
+const FAT_DIARY: Weighing[] = DIARY.map((w) => ({ ...w, bodyFatPct: 25.6 }));
+const fatField = async () =>
+  body().findByRole('textbox', { name: /^(Body fat|Жир), / });
+/** Types body fat and presses «Save». */
+const fatAndSave = async (text: string) => {
+  fireEvent.change(await fatField(), { target: { value: text } });
+  fireEvent.click(body().getByRole('button', { name: /^(Save|Сохранить)$/ }));
+};
+
+/** OCT-1093 A/B: body fat typed with a comma; empty by default, no focus. */
+export const BodyFat: Story = {
+  play: async () => {
+    fireEvent.change(await fatField(), { target: { value: '25,4' } });
+  },
+};
+export const BodyFatDark: Story = { ...BodyFat, globals: { theme: 'dark' } };
+/** C: 72 % is outside 3–60 % — the error under the field, focus on it. */
+export const BodyFatError: Story = { play: () => fatAndSave('72') };
+export const BodyFatErrorDark: Story = {
+  ...BodyFatError,
+  globals: { theme: 'dark', locale: 'ru' },
+};
+/** D: editing shows the saved percent and × to clear it. */
+export const BodyFatEdit: Story = {
+  args: { edit: '2026-11-12', weighings: FAT_DIARY },
+};
+export const BodyFatEditDark: Story = {
+  ...BodyFatEdit,
+  globals: { theme: 'dark' },
+};
+/** E: the day already has weight and fat — the note names both. */
+export const BodyFatDayLogged: Story = {
+  args: {
+    weighings: [
+      ...DIARY,
+      { date: '2026-11-16', weightKg: 79.5, bodyFatPct: 25.4 },
+    ],
+  },
+  globals: { locale: 'ru' },
+};
+/** Y1: 320 px, large text — the row restacks, «Save» stays on screen. */
+export const BodyFatNarrow: Story = {
+  args: { edit: '2026-11-12', weighings: FAT_DIARY },
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largeText],
+  play: () => fatAndSave('72'),
 };

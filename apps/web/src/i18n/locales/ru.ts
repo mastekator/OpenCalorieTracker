@@ -1368,6 +1368,14 @@ const ru: DeepPartial<typeof en> = {
     replace_body: 'Заменить его на {weight}?',
     replace: 'Заменить',
     saved: 'Записали {weight}',
+    saved_with_fat: 'Записали {weight} · жир {fat}',
+    replace_with_fat:
+      'За {date} уже записано {weight}, жир {fat}. Сохраним новые значения вместо них. Поле жира пустое\u00a0— {fat} останется.',
+    fat: 'Жир, %',
+    fat_a11y: 'Жир, процент, необязательно',
+    fat_hint: 'Необязательно · с умных весов',
+    fat_clear: 'Очистить процент жира',
+    fat_range: 'Введите от 3 до 60\u00a0%',
     saved_norm: 'Записали {weight} · норма {kcal} ккал',
     saved_for: 'Записали вес за {date}',
     deleted: 'Удалили {date} · {weight}',
@@ -1603,6 +1611,7 @@ const ru: DeepPartial<typeof en> = {
       'Темп\u00a0— изменение тренда веса за 21 день, в пересчёте на неделю. Одна неделя слишком шумная: вес гуляет из-за воды.',
   },
   weight_screen: {
+    row_fat: 'жир {fat}',
     period: 'Период',
     month: 'Месяц',
     quarter: '3\u00a0мес',
