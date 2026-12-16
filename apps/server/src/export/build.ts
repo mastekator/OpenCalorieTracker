@@ -317,7 +317,9 @@ export async function planExport(
       data: Buffer.from(
         BOM +
           csvLine([...WEIGHINGS_CSV_HEADER]) +
-          weighings.map((w) => csvLine([w.date, w.weightKg])).join(''),
+          weighings
+            .map((w) => csvLine([w.date, w.weightKg, w.bodyFatPct ?? '']))
+            .join(''),
       ),
     });
     text.push({

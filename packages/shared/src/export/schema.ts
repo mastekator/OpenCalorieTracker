@@ -215,7 +215,11 @@ export const MEALS_CSV_HEADER = [
   'photo',
 ] as const;
 
-export const WEIGHINGS_CSV_HEADER = ['date', 'weight_kg'] as const;
+export const WEIGHINGS_CSV_HEADER = [
+  'date',
+  'weight_kg',
+  'body_fat_pct',
+] as const;
 
 export const ENERGY_CSV_HEADER = ['date', 'active_kcal'] as const;
 
