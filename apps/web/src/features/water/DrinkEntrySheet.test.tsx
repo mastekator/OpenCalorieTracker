@@ -39,6 +39,7 @@ function open(
     today?: string;
     locked?: boolean;
     result?: DrinkEditResult;
+    packMicros?: boolean;
   } = {},
 ) {
   const onSave = vi.fn(async () => over.result ?? 'done');
@@ -56,6 +57,7 @@ function open(
           onDelete={() => {}}
           onClose={onClose}
           now={() => new Date(2026, 10, 14, 22, 30)}
+          packMicros={over.packMicros ? {} : undefined}
         />
       </ToastProvider>
     </I18nProvider>,
@@ -137,5 +139,57 @@ describe('DrinkEntrySheet', () => {
       'Couldn’t save',
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe('OCT-1091: micros', () => {
+    const JUICE = entry({
+      ...BEER,
+      name: 'Orange juice',
+      countsWater: true,
+      barcode: '4006381333931',
+      micros: { vitCMg: 100, potassiumMg: 400 },
+    });
+
+    it('a new ml scales the shown micros but sends only the ml', async () => {
+      const { onSave } = open({ entry: JUICE, packMicros: true });
+      await screen.findByText(/100.mg/);
+      fireEvent.change(await amount(), { target: { value: '250' } });
+      screen.getByText(/50.mg/);
+      fireEvent.click(save());
+      expect(onSave).toHaveBeenCalledWith({ ml: 250 });
+    });
+
+    it('«From the package» merges the typed key over the entry micros at its ml', async () => {
+      const { onSave } = open({ entry: JUICE, packMicros: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add from the package' }),
+      );
+      fireEvent.change(await screen.findByRole('textbox', { name: /^Iron/ }), {
+        target: { value: '1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+      expect(onSave).toHaveBeenCalledWith({
+        micros: {
+          vitCMg: 100,
+          potassiumMg: 400,
+          ironMg: 5,
+          label: ['ironMg'],
+        },
+      });
+    });
+
+    it('no micros block with the module off or for an own drink', async () => {
+      open({ entry: JUICE });
+      await amount();
+      expect(screen.queryByText(/How it was counted/)).toBeNull();
+      cleanup();
+      open({
+        entry: { ...JUICE, barcode: undefined, drinkKey: 'custom:3' },
+        packMicros: true,
+      });
+      await amount();
+      expect(screen.queryByText(/How it was counted/)).toBeNull();
+    });
   });
 });

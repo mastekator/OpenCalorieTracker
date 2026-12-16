@@ -8,6 +8,7 @@ import {
   type DoseWithComposition,
   type Meal,
   type MicroKey,
+  type Micros,
   type Sex,
 } from '@oct/shared';
 import { microShare } from './share';
@@ -21,22 +22,30 @@ export type MicrosProfile = {
 export const dishesOf = (meals: readonly Meal[]) =>
   meals.flatMap((meal) => meal.items.map((item) => ({ ...item, meal })));
 
-/** The day's drinks: only their kcal, so they lower the coverage as they add to the day's total (OCT-890). */
-export type MicrosDrink = { kcal: number };
+/**
+ * The day's drinks: their kcal lower the coverage as they add to the day's total (OCT-890); a scanned
+ * drink's micros count like a dish's (ADR-0064 §4).
+ */
+export type MicrosDrink = {
+  kcal: number;
+  micros?: Micros | null;
+  deleted?: boolean;
+};
 
 /**
  * Totals over the local meals (unsent included), so it works offline (ADR-0053 §5),
  * plus the day's supplement marks (ADR-0060 §5): the line and the sheet count the day alike.
  */
-export function microsDay(
+export function microsDay<D extends MicrosDrink = MicrosDrink>(
   meals: readonly Meal[],
   profile: MicrosProfile,
   date: string,
-  drinks: readonly MicrosDrink[] = [],
+  allDrinks: readonly D[] = [],
   doses: readonly DoseWithComposition[] = [],
 ) {
   const dishes = dishesOf(meals);
-  const day = dayMicros([...dishes, ...drinks.map(({ kcal }) => ({ kcal }))]);
+  const drinks = allDrinks.filter((d) => !d.deleted);
+  const day = dayMicros([...dishes, ...drinks]);
   const refOf = (key: MicroKey) =>
     microReference(key, profile.sex, profile.birthDate, date);
   const supps = daySupplementTotals(doses);
@@ -58,6 +67,7 @@ export function microsDay(
   };
   return {
     dishes,
+    drinks,
     day,
     refOf,
     supps,

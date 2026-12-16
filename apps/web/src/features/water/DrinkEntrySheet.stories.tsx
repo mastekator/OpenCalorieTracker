@@ -86,3 +86,57 @@ export const SaveError: Story = {
 export const SaveErrorDark: Story = { ...SaveError, globals: dark };
 /** US units: fl oz and 8 / 12 / 16 chips. */
 export const FluidOunces: Story = { args: { units: 'us' } };
+
+/** OCT-1091: a scanned drink with its package micros; «From the package» edits them. */
+const JUICE = entry({
+  ...BEER,
+  name: 'Orange juice OrangeMangoPassionfruitGuavaJuiceBlended, chilled, 100 % fruit pulp',
+  countsWater: true,
+  kcal: 225,
+  proteinG: 3.5,
+  fatG: 0.5,
+  carbsG: 51,
+  barcode: '4006381333931',
+  micros: {
+    fiberG: 1,
+    vitCMg: 187.5,
+    potassiumMg: 1000,
+    magnesiumMg: 55,
+    calciumMg: 1100,
+    label: ['vitCMg', 'calciumMg'],
+  },
+});
+const micros = { packMicros: {} };
+export const Micros: Story = { args: { entry: JUICE, ...micros } };
+export const MicrosDark: Story = { ...Micros, globals: dark };
+export const MicrosRussian: Story = { ...Micros, globals: { locale: 'ru' } };
+/** 320 px with an 80-char name, a 40-char word and every key: nothing clips. */
+export const MicrosNarrow: Story = {
+  ...Micros,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MicrosNarrowDark: Story = {
+  ...Micros,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+/** A photo drink without data: «no data» and «Add from the package». */
+export const MicrosNone: Story = { args: { ...micros } };
+export const MicrosNoneRussianDark: Story = {
+  ...MicrosNone,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** The «From the package» step of the sheet. */
+export const MicrosPackage: Story = {
+  ...MicrosNone,
+  play: async () => {
+    fireEvent.click(
+      await within(document.body).findByRole('button', {
+        name: /^(Add from the package|Добавить с упаковки)$/,
+      }),
+    );
+  },
+};
+export const MicrosPackageNarrowDark: Story = {
+  ...MicrosPackage,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
