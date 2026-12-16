@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { z } from 'zod';
 import {
+  bodyFatPctSchema,
   BUILTIN_DRINKS,
   builtinDrinkKeySchema,
   DEFAULT_MANUAL_PCT,
@@ -147,6 +148,10 @@ const logWeightArgs = z.object({
   key,
   date,
   weight: z.number().positive(),
+  bodyFatPct: bodyFatPctSchema
+    .nullable()
+    .optional()
+    .describe('Body fat %, 3–60; omit to keep the stored one, null clears it'),
   replace: z.boolean().optional(),
 });
 type LogWeightArgs = z.infer<typeof logWeightArgs>;
@@ -572,15 +577,20 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         const weighing = (day: string) =>
           db
             .prepare(
-              'SELECT weight_kg AS kg, rev FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL',
+              'SELECT weight_kg AS kg, body_fat_pct AS fat, rev FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL',
             )
-            .get(userId, day) as { kg: number; rev: number } | undefined;
-        const shown = (day: string, kg: number) => ({
-          weighing: { date: day, weight: fromKg(userId, kg) },
+            .get(userId, day) as
+            { kg: number; fat: number | null; rev: number } | undefined;
+        const shown = (day: string, w: { kg: number; fat: number | null }) => ({
+          weighing: {
+            date: day,
+            weight: fromKg(userId, w.kg),
+            bodyFatPct: w.fat,
+          },
         });
         const again = repeat(userId, a.key, 'weight', (ref) => {
           const w = weighing(ref);
-          return w && shown(ref, w.kg);
+          return w && shown(ref, w);
         });
         if (again) return again;
         const today = userToday(db, userId);
@@ -594,17 +604,20 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         const kg = toKg(userId, 'weight', a.weight);
         const old = weighing(day);
         // One weighing a day: a different one is changed only on request (AC-2.5).
-        if (old && (old.kg === kg || !a.replace))
-          return { exists: shown(day, old.kg).weighing };
+        const same =
+          old?.kg === kg &&
+          (a.bodyFatPct === undefined || a.bodyFatPct === old.fat);
+        if (old && (same || !a.replace))
+          return { exists: shown(day, old).weighing };
         // A replaced weighing of the user stays the user's: the assistant may not delete it.
         const own = !old || isOwnEntry(db, userId, 'weight', day, old.rev);
         db.transaction(() => {
-          putWeighing(db, userId, day, kg);
+          putWeighing(db, userId, day, kg, a.bodyFatPct);
           syncProfileWeight(db, userId);
           if (own)
             markMcpWrite(db, userId, a.key, 'weight', day, weighing(day)!.rev);
         })();
-        return { created: true, ...shown(day, kg) };
+        return { created: true, ...shown(day, weighing(day)!) };
       },
     },
     log_supplement: {

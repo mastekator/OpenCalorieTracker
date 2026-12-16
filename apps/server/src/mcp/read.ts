@@ -522,7 +522,7 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
     },
   },
   get_weight: {
-    description: `Weighings of a period of up to ${MAX_DAYS} days in the user's units (kg, or lb when units is 'us').`,
+    description: `Weighings of a period of up to ${MAX_DAYS} days in the user's units (kg, or lb when units is 'us'), with body fat % or null.`,
     args: period,
     annotations: READ,
     run: (userId, { from, to }: { from: string; to: string }) => {
@@ -530,14 +530,19 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       const { units } = readSettings(db, userId);
       const rows = db
         .prepare(
-          'SELECT date, weight_kg AS kg FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL AND date BETWEEN ? AND ? ORDER BY date',
+          'SELECT date, weight_kg AS kg, body_fat_pct AS fat FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL AND date BETWEEN ? AND ? ORDER BY date',
         )
-        .all(userId, from, to) as { date: string; kg: number }[];
+        .all(userId, from, to) as {
+        date: string;
+        kg: number;
+        fat: number | null;
+      }[];
       return {
         unit: units === 'us' ? 'lb' : 'kg',
         weighings: rows.map((w) => ({
           date: w.date,
           weight: weightFromKg(w.kg, units),
+          bodyFatPct: w.fat,
         })),
       };
     },

@@ -17,6 +17,7 @@ import {
   type DrinkInput,
   type DrinkSnapshot,
   type IllustrationId,
+  type Micros,
 } from '@oct/shared';
 import type { OwnDrink } from '../ai/questions.js';
 import type { AppDeps } from '../app.js';
@@ -25,6 +26,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
+import { microsRememberer } from '../barcodes/remember.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -64,6 +66,8 @@ export interface EntryRow {
   protein_g: number;
   fat_g: number;
   carbs_g: number;
+  micros: string | null;
+  barcode: string | null;
   deleted: 0 | 1;
   rev: number;
 }
@@ -95,6 +99,8 @@ export const toDrinkEntry = (r: EntryRow): DrinkEntry => ({
   proteinG: r.protein_g,
   fatG: r.fat_g,
   carbsG: r.carbs_g,
+  ...(r.micros !== null && { micros: JSON.parse(r.micros) as Micros }),
+  ...(r.barcode !== null && { barcode: r.barcode }),
   deleted: r.deleted === 1,
 });
 
@@ -187,6 +193,8 @@ export function drinkStore(db: Database) {
     );
   };
 
+  const rememberMicros = microsRememberer(db);
+
   /** Logs an entry; a replay of the same clientId gets the one it already made. */
   const addDrinkEntry = (
     userId: number,
@@ -204,8 +212,8 @@ export function drinkStore(db: Database) {
       const rev = bumpRev(db, userId);
       db.prepare(
         `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
-         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         userId,
         input.clientId,
@@ -220,10 +228,13 @@ export function drinkStore(db: Database) {
         snap.proteinG,
         snap.fatG,
         snap.carbsG,
+        input.micros ? JSON.stringify(input.micros) : null,
+        input.barcode ?? null,
         rev,
       );
       if (mcpKey !== undefined)
         markMcpWrite(db, userId, mcpKey, 'drink', input.clientId, rev);
+      rememberMicros(userId, input.barcode, input.micros, snap.ml, Date.now());
     })();
     return {
       entry: toDrinkEntry(findEntry(userId, input.clientId)!),
@@ -257,7 +268,8 @@ export function drinkStore(db: Database) {
       db
         .prepare(
           `UPDATE drink_entries SET taken_at = ?, drink_key = ?, name = ?, illustration = ?,
-           ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, rev = ?
+           ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, micros = ?,
+           barcode = ?, rev = ?
            WHERE user_id = ? AND client_id = ?`,
         )
         .run(
@@ -271,11 +283,15 @@ export function drinkStore(db: Database) {
           next.proteinG,
           next.fatG,
           next.carbsG,
+          next.micros ? JSON.stringify(next.micros) : null,
+          next.barcode ?? null,
           bumpRev(db, userId),
           userId,
           row.client_id,
         ),
     )();
+    // Same idempotent merge as on create (ADR-0064 §3).
+    rememberMicros(userId, next.barcode, next.micros, next.ml, Date.now());
     return toDrinkEntry(findEntry(userId, row.client_id)!);
   };
 

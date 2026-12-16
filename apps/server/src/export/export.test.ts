@@ -143,7 +143,7 @@ describe('GET /api/export', () => {
     await t.app.request('/api/weighings/2026-11-20', {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie: t.cookie },
-      body: JSON.stringify({ weightKg: 62.4 }),
+      body: JSON.stringify({ weightKg: 62.4, bodyFatPct: 24.1 }),
     });
     // Energy: in the period, out of it, and another user's.
     const energy = (days: unknown, cookie = t.cookie) =>
@@ -192,6 +192,9 @@ describe('GET /api/export', () => {
     expect(file.norm).toEqual(norm);
     expect(file.meals).toHaveLength(1);
     expect(file.energyDays).toEqual([{ date: '2026-11-20', activeKcal: 412 }]);
+    expect(file.weighings).toEqual([
+      { date: '2026-11-20', weightKg: 62.4, bodyFatPct: 24.1 },
+    ]);
     expect(file.meals[0]).toMatchObject({
       mealType: 'breakfast',
       localDate: '2026-11-20',
@@ -209,6 +212,9 @@ describe('GET /api/export', () => {
     const csv = (await t.download('/export?format=csv')).body;
     expect(await entry(csv, 'energy.csv')).toBe(
       '\ufeffdate,active_kcal\r\n2026-10-01,300\r\n2026-11-20,412\r\n',
+    );
+    expect(await entry(csv, 'weighings.csv')).toBe(
+      '\ufeffdate,weight_kg,body_fat_pct\r\n2026-11-20,62.4,24.1\r\n',
     );
     // Deleted energy leaves the export.
     await t.app.request('/api/energy', {
@@ -259,7 +265,9 @@ describe('GET /api/export', () => {
         '2026-11-20,11:15,breakfast,"Soup, ""hot""\nbowl",183.4,g,250.37,8.1,4.4,44.12,manual,\r\n' +
         '2026-11-20,11:15,breakfast,Milk,200,ml,104,6,5,9.4,manual,\r\n',
     );
-    expect(await entry(body, 'weighings.csv')).toBe('\ufeffdate,weight_kg\r\n');
+    expect(await entry(body, 'weighings.csv')).toBe(
+      '\ufeffdate,weight_kg,body_fat_pct\r\n',
+    );
     expect(await (await t.get('/integrations')).json()).toMatchObject({
       export: { lastFormat: 'csv' },
     });
@@ -313,7 +321,16 @@ describe('GET /api/export', () => {
       204,
     );
     expect((await log({ drinkKey: `custom:${latte.id}` })).status).toBe(201);
-    expect((await log({ drinkKey: 'juice', ml: 200 })).status).toBe(201);
+    expect(
+      (
+        await log({
+          drinkKey: 'juice',
+          ml: 200,
+          micros: { vitCMg: 40 },
+          barcode: '4006381333931',
+        })
+      ).status,
+    ).toBe(201);
     const deleted = randomUUID();
     await log({ clientId: deleted, drinkKey: 'milk' });
     expect(
@@ -333,6 +350,12 @@ describe('GET /api/export', () => {
       [`custom:${latte.id}`, 'Latte'],
       ['juice', undefined],
     ]);
+    // The file keeps the entry's micros and barcode (ADR-0064 §4).
+    expect(file.drinkEntries![1]).toMatchObject({
+      micros: { vitCMg: 40 },
+      barcode: '4006381333931',
+    });
+    expect(file.drinkEntries![0]).not.toHaveProperty('micros');
     expect(file.drinks).toEqual([
       expect.objectContaining({ key: `custom:${latte.id}`, name: 'Latte' }),
     ]);

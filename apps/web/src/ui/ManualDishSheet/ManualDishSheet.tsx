@@ -335,7 +335,10 @@ export function ManualDishSheet({
   const set = (k: Fields) => (e: { target: { value: string } }) => {
     if (k === 'kcal' || k === 'proteinG' || k === 'fatG' || k === 'carbsG') {
       setFoodId(null);
-      setMicros100(undefined);
+      // Own numbers: only keys read from the package stay, the rest was the source's (ADR-0064 §2, E-6).
+      setMicros100((m) =>
+        scaleMicros(m, (v, key) => (m?.label?.includes(key) ? v : undefined)),
+      );
     }
     // A typed fiber is no longer the database's numbers, but the other micros stay.
     if (k === 'fiberG') setFoodId(null);

@@ -17,6 +17,8 @@ import {
 } from '@oct/shared';
 import type { RowEdible } from '../../features/meals/refine';
 import type { BarcodeResult } from '../../data/products';
+import { mergePack, packAt, type Pack100 } from '../../features/micros/pack';
+import type { PackRead } from '../../features/micros/usePackRead';
 import { useT } from '../../i18n';
 import {
   AltBarcodeHint,
@@ -40,7 +42,9 @@ import {
   type ReplaceSearch,
   type Swap,
 } from '../ManualDishSheet/ReplaceDishSheet';
+import { PackageMicrosForm } from '../PackageMicrosForm/PackageMicrosForm';
 import { Sheet } from '../Sheet/Sheet';
+import { useToast } from '../Toast/Toast';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
 import './DishSheet.css';
 
@@ -91,6 +95,7 @@ type Props = {
     amount?: Amount,
     pack?: Pack,
     edible?: RowEdible,
+    micros100?: Pack100,
   ) => void;
   onDelete: () => void;
   /** Close button, Esc, scrim, swipe down: the draft is dropped. */
@@ -109,6 +114,8 @@ type Props = {
   revert?: { kcal: number; onRevert: () => void };
   /** The micros module is on: the dish's source, for its micros block (ADR-0053 §8); none: no block. */
   microsSource?: string;
+  /** Set with `microsSource`: «From the package» is offered (ADR-0064 §6); `read`: AI with photos is ready. */
+  packMicros?: { read?: (file: File) => Promise<PackRead | null | undefined> };
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */
@@ -132,8 +139,10 @@ export function DishSheet({
   find,
   revert,
   microsSource,
+  packMicros,
 }: Props) {
   const { t, num } = useT();
+  const toast = useToast();
   const [name, setName] = useState(original.name);
   // An out-of-range AI weight starts invalid, so «Done» can't pass it on as valid (AC-3.4).
   const [grams, setGrams] = useState<number | null>(
@@ -156,6 +165,9 @@ export function DishSheet({
   const [pack, setPack] = useState<Pack>({});
   // The share is part of the draft too: «Close» drops it.
   const [edible, setEdible] = useState(initialEdible);
+  // «From the package»: the step open, then its fields per 100 (part of the draft too).
+  const [packing, setPacking] = useState(false);
+  const [pack100, setPack100] = useState<Pack100>({});
   const merged = prod && { ...prod, ...pack };
   const [hint, setHint] = useState<AltHintState | undefined>(
     alt && {
@@ -185,6 +197,7 @@ export function DishSheet({
     unit === 'ml' && (replaced?.dish || (source && source.kind !== 'code'));
   // A name change never recalculates: the numbers follow the weight only (AC-3.5).
   const shown = scaleItem(base, grams ?? initial);
+  const micros = mergePack(shown.micros, packAt(pack100, grams ?? initial));
 
   const take = (
     code: string,
@@ -249,6 +262,8 @@ export function DishSheet({
         prod && amount,
         prod && pack,
         edible,
+        // Only when typed: the callers' six-argument calls stay as they were.
+        ...(Object.keys(pack100).length ? [pack100] : []),
       );
   };
 
@@ -268,6 +283,28 @@ export function DishSheet({
   };
   // The kcal before the replacement, at the weight now: «350 → 220 kcal» (OCT-587 4.3).
   const was = swap ? scaleItem(original, grams ?? initial).kcal : revert?.kcal;
+
+  const code = replaced?.barcode ?? source?.code;
+  if (packing)
+    return (
+      <PackageMicrosForm
+        product={`${name.trim() || base.name} · ${w.text(grams ?? initial)}`}
+        unit={unit}
+        grams={grams ?? initial}
+        micros={micros}
+        barcode={!!code}
+        read={packMicros?.read}
+        onBack={() => setPacking(false)}
+        onSave={(p) => {
+          // Back in «Dish» first, or the toast lands in the closing step.
+          flushSync(() => setPacking(false));
+          setPack100((was) => ({ ...was, ...p }));
+          toast({
+            text: t(code ? 'micros.pack.saved_barcode' : 'micros.pack.saved'),
+          });
+        }}
+      />
+    );
 
   if (finding && find)
     return (
@@ -465,11 +502,12 @@ export function DishSheet({
         )}
         {microsSource && (
           <DishMicros
-            micros={shown.micros}
+            micros={micros}
             source={
               swap ? swap.source : replaced?.dish ? 'barcode' : microsSource
             }
             amount={w.text(grams ?? initial)}
+            onPack={packMicros && !swap ? () => setPacking(true) : undefined}
           />
         )}
       </div>

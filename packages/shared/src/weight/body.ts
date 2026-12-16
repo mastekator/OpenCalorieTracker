@@ -1,0 +1,50 @@
+import type { Weighing } from './schemas.js';
+import { fatTrend, weightTrend } from './trend.js';
+
+export interface BodyChange {
+  /** Body fat change in percentage points. */
+  fatPp: number;
+  fatMassKg: number;
+  leanMassKg: number;
+  /** Start and end days of the change: weighings where both trends exist. */
+  from: string;
+  to: string;
+}
+
+/**
+ * Fat and lean mass change by trend (ADR-0065 §6), on weighing days where both the weight
+ * and the fat trend exist; the fat trend holds between its points. Starts at the last such day
+ * on or before `from` (or the first one after it) and ends at the last one, like `trendChange`.
+ */
+export const bodyChange = (
+  points: readonly Weighing[],
+  from: string,
+): BodyChange | null => {
+  const weight = weightTrend(points);
+  const fat = fatTrend(points);
+  if (!weight || !fat) return null;
+  const days: { date: string; kg: number; pct: number }[] = [];
+  let f = -1;
+  points.forEach((p, i) => {
+    while (f + 1 < fat.length && fat[f + 1]!.date <= p.date) f++;
+    if (f >= 0) days.push({ date: p.date, kg: weight[i]!, pct: fat[f]!.pct });
+  });
+  const start =
+    days[
+      Math.max(
+        days.findLastIndex((d) => d.date <= from),
+        0,
+      )
+    ];
+  const end = days[days.length - 1];
+  if (!start || !end || start === end) return null;
+  const fatKg = (d: { kg: number; pct: number }) => (d.kg * d.pct) / 100;
+  const fatMassKg = fatKg(end) - fatKg(start);
+  return {
+    fatPp: end.pct - start.pct,
+    fatMassKg,
+    leanMassKg: end.kg - start.kg - fatMassKg,
+    from: start.date,
+    to: end.date,
+  };
+};

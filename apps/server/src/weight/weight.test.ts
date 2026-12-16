@@ -76,11 +76,49 @@ describe('PUT/DELETE /api/weighings/:date', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      weighing: { date: TODAY, weightKg: 79.5 },
+      weighing: { date: TODAY, weightKg: 79.5, bodyFatPct: null },
       profile: await t.profile(),
     });
     expect(body.profile.profile.weightKg).toBe(79.5);
     expect(t.rows()).toHaveLength(1);
+  });
+
+  it('keeps body fat % without the key, clears it on null and on delete (ADR-0065 §2)', async () => {
+    const t = await setup();
+    const put = (body: object) => t.call('PUT', `/weighings/${TODAY}`, body);
+    const fat = () =>
+      t.db
+        .prepare('SELECT body_fat_pct, import_id FROM weighings WHERE date = ?')
+        .get(TODAY);
+    expect(
+      (await (await put({ weightKg: 80, bodyFatPct: 23.6 })).json()).weighing,
+    ).toEqual({ date: TODAY, weightKg: 80, bodyFatPct: 23.6 });
+    // A write of the user is no longer the import's.
+    t.db.exec(
+      "INSERT INTO imports (id, user_id, source, file_sha256, status, created_at) VALUES (7, 1, 'csv', 'x', 'done', 0)",
+    );
+    t.db.exec('UPDATE weighings SET import_id = 7');
+    expect(
+      (await (await put({ weightKg: 79.5 })).json()).weighing,
+    ).toMatchObject({ bodyFatPct: 23.6 });
+    expect(fat()).toEqual({ body_fat_pct: 23.6, import_id: null });
+    // Saving the weight from the profile keeps the day's body fat.
+    await t.call('PUT', '/profile', {
+      profile: { ...EMPTY, weightKg: 79 },
+      manual: null,
+    });
+    expect(fat()).toEqual({ body_fat_pct: 23.6, import_id: null });
+    const res = await t.call('GET', '/sync?since=0');
+    expect((await res.json()).weighings).toEqual([
+      { date: TODAY, weightKg: 79, bodyFatPct: 23.6 },
+    ]);
+    await put({ weightKg: 79, bodyFatPct: null });
+    expect(fat()).toEqual({ body_fat_pct: null, import_id: null });
+    for (const bodyFatPct of [2.9, 60.1, 23.65])
+      expect((await put({ weightKg: 79, bodyFatPct })).status).toBe(400);
+    await put({ weightKg: 79, bodyFatPct: 60 });
+    await t.unweigh(TODAY);
+    expect(fat()).toEqual({ body_fat_pct: null, import_id: null });
   });
 
   it('leaves the profile alone for a back-dated weighing', async () => {
@@ -229,7 +267,13 @@ describe('migration 0009', () => {
     ).run(savedAt, savedAt);
 
     migrate(db);
-    expect(db.prepare('SELECT * FROM weighings').all()).toEqual([
+    expect(
+      db
+        .prepare(
+          'SELECT user_id, date, weight_kg, rev, updated_at FROM weighings',
+        )
+        .all(),
+    ).toEqual([
       {
         user_id: 1,
         date: '2026-10-03',

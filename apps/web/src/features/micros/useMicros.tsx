@@ -1,4 +1,4 @@
-import type { Meal } from '@oct/shared';
+import type { DrinkEntry, Meal } from '@oct/shared';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import {
@@ -8,7 +8,6 @@ import {
   useSupplements,
 } from '../../data/DataContext';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
-import type { MicrosDrink } from './day';
 import { MicrosLine } from './MicrosLine';
 import { MicrosSheet } from './MicrosSheet';
 
@@ -19,9 +18,10 @@ import { MicrosSheet } from './MicrosSheet';
 export function useMicros(
   date: string,
   meals: readonly Meal[] | undefined,
-  drinks: readonly MicrosDrink[] | undefined,
+  drinks: readonly DrinkEntry[] | undefined,
   today: boolean,
   onMeal: (meal: Meal) => void,
+  onDrink: (entry: DrinkEntry) => void,
 ) {
   const settings = useSettings();
   const profile = useProfile()?.profile;
@@ -58,11 +58,13 @@ export function useMicros(
         date={date}
         meals={meals}
         drinks={drinks}
+        units={settings.units}
         profile={who}
         onProfile={() => navigate('/profile')}
         onMeal={onMeal}
         supplements={supplements}
         onSupplement={(id) => navigate(`${SUPPLEMENTS_PATH}?open=${id}`)}
+        onDrink={onDrink}
       />
     ),
   };

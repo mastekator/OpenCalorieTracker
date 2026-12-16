@@ -679,6 +679,25 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
     expect(juice).not.toHaveProperty('alcohol');
   });
 
+  it('OCT-1091: a scanned drink brings its micros on the entry ml and its barcode', () => {
+    const juice = {
+      ...latte,
+      name: 'Juice',
+      grams: 2500,
+      source: 'barcode' as const,
+      barcode: '4006381333931',
+      micros: { vitCMg: 250, potassiumMg: 5000, label: ['vitCMg' as const] },
+    };
+    const d = drinkOf(juice, 'drinks');
+    expect(d.ml).toBe(2000);
+    expect(d.barcode).toBe('4006381333931');
+    expect(d.micros).toMatchObject({ vitCMg: 200, potassiumMg: 4000 });
+    // Without a barcode (AI, own drink, recipe) the entry carries none.
+    const ai = drinkOf({ ...juice, barcode: undefined }, 'drinks');
+    expect(ai).not.toHaveProperty('micros');
+    expect(ai).not.toHaveProperty('barcode');
+  });
+
   it('keeps an ordinary drink as it is, counted in water', () => {
     expect(drinkOf(latte, 'coffee')).toEqual({
       ml: 250,

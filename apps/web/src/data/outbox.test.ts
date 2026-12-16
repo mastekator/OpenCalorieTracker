@@ -1503,6 +1503,24 @@ describe('editing a drink entry (ADR-0051 §4)', () => {
     expect(sent().filter((k) => k.includes('drink-entries/'))).toEqual([]);
   });
 
+  it('OCT-1091: an unsent scanned entry keeps its micros and barcode in the queued body', async () => {
+    const id = await createDrinkEntry(db, {
+      ...tea,
+      micros: { vitCMg: 40 },
+      barcode: '4006381333931',
+    });
+    await settle();
+    await unsend();
+    serve({});
+    expect(await editDrinkEntry(db, id, { ml: 400 })).toBe('done');
+    expect(await ops()).toMatchObject([
+      {
+        kind: 'createDrinkEntry',
+        body: { ml: 400, micros: { vitCMg: 80 }, barcode: '4006381333931' },
+      },
+    ]);
+  });
+
   it('a new drink takes its snapshot into the queued body', async () => {
     await db.put('drinks', cocoa as never);
     const id = await createDrinkEntry(db, tea);

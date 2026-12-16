@@ -390,8 +390,13 @@ export function TodayScreen() {
     norm,
     meals && drinks && sumDay([...meals, ...drinks]),
   );
-  const micros = useMicros(today, meals, drinks, true, (meal) =>
-    navigate(mealPath(meal.clientId)),
+  const micros = useMicros(
+    today,
+    meals,
+    drinks,
+    true,
+    (meal) => navigate(mealPath(meal.clientId)),
+    editDrink.open,
   );
 
   // Through the outbox, so it works offline; no AI (ADR-0044 §1).

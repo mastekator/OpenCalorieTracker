@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { DrinkEntry, Units } from '@oct/shared';
-import { useDb, useMealStatus } from '../../data/DataContext';
+import {
+  useAiStatus,
+  useDb,
+  useMealStatus,
+  useSettings,
+} from '../../data/DataContext';
 import {
   deleteDrinkEntry,
   drinkEntryEditable,
@@ -8,6 +13,7 @@ import {
 } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { NATIVE } from '../../native/flag';
+import { usePackRead } from '../micros/usePackRead';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useToday } from '../diary/useToday';
 import { useUndoDelete } from '../diary/undoDelete';
@@ -25,6 +31,10 @@ export function useDrinkEdit(units: Units) {
   const [entry, setEntry] = useState<DrinkEntry | null>(null);
   const [editable, setEditable] = useState(true);
   const clientId = entry?.clientId;
+  const microsOn = useSettings()?.microsEnabled;
+  // The cached status only: a request of its own on Today's mount is one too many.
+  const vision = useAiStatus(false).status?.recognition === 'ready';
+  const packRead = usePackRead();
   const status = useMealStatus(`drink:${clientId}`);
   // Again on online/offline: the fields come alive with the network (AC-1.9).
   useEffect(() => {
@@ -52,6 +62,9 @@ export function useDrinkEdit(units: Units) {
         hide(id, t('water.deleted'), () => deleteDrinkEntry(db, id));
       }}
       onClose={() => setEntry(null)}
+      packMicros={
+        microsOn ? { read: vision ? packRead : undefined } : undefined
+      }
     />
   );
   const open = (e: DrinkEntry) => {

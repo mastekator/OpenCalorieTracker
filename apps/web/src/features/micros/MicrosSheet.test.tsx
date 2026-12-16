@@ -6,7 +6,8 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import type { Dose, Meal, Supplement } from '@oct/shared';
+import type { Dose, DrinkEntry, Meal, Supplement } from '@oct/shared';
+import { entry } from '../water/fixtures';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { MicrosProfile } from './day';
 import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
@@ -188,8 +189,9 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     ]),
   ];
 
-  function showWith(meals: Meal[], doses: Dose[]) {
+  function showWith(meals: Meal[], doses: Dose[], drinks?: DrinkEntry[]) {
     const onSupplement = vi.fn();
+    const onDrink = vi.fn();
     render(
       <I18nProvider>
         <MicrosSheet
@@ -203,10 +205,12 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
           onMeal={vi.fn()}
           supplements={{ doses, list: LIST }}
           onSupplement={onSupplement}
+          drinks={drinks}
+          onDrink={onDrink}
         />
       </I18nProvider>,
     );
-    return { onSupplement };
+    return { onSupplement, onDrink };
   }
 
   it('total is food plus supplements with the split, the UL note, «More from supplements» and the footer', async () => {
@@ -253,6 +257,33 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     );
     fireEvent.click(row);
     expect(onSupplement).toHaveBeenCalledWith(2);
+  });
+
+  it('OCT-1091: a drink entry counts once with a supplement, a row of its own that opens the drink', async () => {
+    const juice = entry({
+      clientId: 'j1',
+      date: '2026-12-03',
+      drinkKey: null,
+      name: 'Orange juice',
+      ml: 250,
+      kcal: 110,
+      barcode: '4006381333931',
+      micros: { vitCMg: 80 },
+    });
+    const gone = { ...juice, clientId: 'j2', deleted: true };
+    const { onDrink } = showWith([], DOSES, [juice, gone]);
+    await screen.findByRole('dialog');
+    // 500 from the supplement plus 80 from the juice; the deleted entry adds nothing.
+    expect(rowOf(/^Vitamin C/).textContent).toContain('580 / 95\u00a0mg');
+    fireEvent.click(rowOf(/^Vitamin C/));
+    const row = await screen.findByRole('button', { name: /^Orange juice/ });
+    expect(row.textContent).toMatch(/Drinks · 250\smL/i);
+    screen.getByRole('button', { name: /^Multivitamin Daily/ });
+    expect(
+      screen.getAllByRole('button', { name: /^Orange juice/ }),
+    ).toHaveLength(1);
+    fireEvent.click(row);
+    expect(onDrink).toHaveBeenCalledWith(juice);
   });
 
   it('a deleted mark adds nothing: the screen is as without supplements', async () => {

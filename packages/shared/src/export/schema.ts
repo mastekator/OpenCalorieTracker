@@ -107,6 +107,9 @@ export const octExportDrinkEntrySchema = z.object({
   proteinG: z.number().min(0),
   fatG: z.number().min(0),
   carbsG: z.number().min(0),
+  // A broken value drops only the micros, not the entry (as for dishes).
+  micros: microsSchema.optional().catch(undefined),
+  barcode: z.string().min(1).optional(),
 });
 export type OctExportDrinkEntry = z.infer<typeof octExportDrinkEntrySchema>;
 
@@ -162,6 +165,7 @@ export const octExportSchema = z.object({
     hiddenDrinks: z.array(builtinDrinkKeySchema).optional(),
     microsEnabled: z.boolean().optional(),
     reportWeight: z.boolean().optional(),
+    reportBody: z.boolean().optional(),
     reportProfile: z.boolean().optional(),
     supplementsEnabled: z.boolean().optional(),
     favoriteDrinks: favoriteDrinksSchema.optional(),
@@ -212,7 +216,11 @@ export const MEALS_CSV_HEADER = [
   'photo',
 ] as const;
 
-export const WEIGHINGS_CSV_HEADER = ['date', 'weight_kg'] as const;
+export const WEIGHINGS_CSV_HEADER = [
+  'date',
+  'weight_kg',
+  'body_fat_pct',
+] as const;
 
 export const ENERGY_CSV_HEADER = ['date', 'active_kcal'] as const;
 

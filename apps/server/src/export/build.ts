@@ -153,7 +153,7 @@ export async function planExport(
   }
   const weighings = db
     .prepare(
-      `SELECT date, weight_kg AS weightKg FROM weighings
+      `SELECT date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings
        WHERE user_id = @userId AND weight_kg IS NOT NULL AND ${inPeriod('date')} ORDER BY date`,
     )
     .all(params) as OctExport['weighings'];
@@ -269,6 +269,7 @@ export async function planExport(
         hiddenDrinks: settings.hiddenDrinks,
         microsEnabled: settings.microsEnabled,
         reportWeight: settings.reportWeight,
+        reportBody: settings.reportBody,
         reportProfile: settings.reportProfile,
         supplementsEnabled: settings.supplementsEnabled,
         favoriteDrinks: settings.favoriteDrinks,
@@ -317,7 +318,9 @@ export async function planExport(
       data: Buffer.from(
         BOM +
           csvLine([...WEIGHINGS_CSV_HEADER]) +
-          weighings.map((w) => csvLine([w.date, w.weightKg])).join(''),
+          weighings
+            .map((w) => csvLine([w.date, w.weightKg, w.bodyFatPct ?? '']))
+            .join(''),
       ),
     });
     text.push({

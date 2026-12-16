@@ -212,7 +212,7 @@ Tools:
 | `get_supplements` | none                            | Supplements: dose and unit, times a day (`null` — as needed), contents of one dose, note, `stoppedOn`. Only with the Supplements module on                               |
 | `find_recipes`    | `query` or `id` (both optional) | Without `id` a short list with kcal per serving and ready dishes left; with `id` the whole recipe: ingredients in grams, steps, servings, kcal per 100 g and per serving |
 | `get_kitchen`     | none                            | Fridge items (quantity, kcal and macros per 100 g, `finished`) and ready dishes in leftovers                                                                             |
-| `get_weight`      | `from`, `to`                    | Weighings of a period of up to 366 days in the user's units                                                                                                              |
+| `get_weight`      | `from`, `to`                    | Weighings of a period of up to 366 days in the user's units, with body fat %                                                                                             |
 | `get_reports`     | `id` (optional)                 | Without `id` a short list of period reports, newest first; with `id` the whole report                                                                                    |
 | `search_foods`    | `query`                         | Up to 10 products: the user's own first (`own: true`), then the built-in base; kcal and macros per 100 g or ml, portions. Uses no AI key                                 |
 

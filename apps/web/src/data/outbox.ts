@@ -628,7 +628,13 @@ export function createDrinkEntry(
   const body = { ...input, clientId } as DrinkEntryInput;
   return local(db, async (tx) => {
     let entry: DrinkEntry;
-    const base = { clientId, date: body.date, takenAt: body.takenAt };
+    const base = {
+      clientId,
+      date: body.date,
+      takenAt: body.takenAt,
+      ...(body.micros && { micros: body.micros }),
+      ...(body.barcode && { barcode: body.barcode }),
+    };
     if ('photo' in body)
       entry = {
         ...body.photo,
@@ -744,7 +750,16 @@ export async function editDrinkEntry(
     }
     const next = editEntry(entry, patch, snap);
     const { date, takenAt, ml, countsWater, drinkKey } = next;
-    const base = { clientId, date, takenAt, ml, countsWater };
+    const { micros, barcode } = next;
+    const base = {
+      clientId,
+      date,
+      takenAt,
+      ml,
+      countsWater,
+      ...(micros && { micros }),
+      ...(barcode && { barcode }),
+    };
     const totals = {
       name: next.name!,
       illustration: next.illustration,

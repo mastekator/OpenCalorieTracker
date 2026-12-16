@@ -1,3 +1,4 @@
+import type { MicroKey } from '@oct/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DishMicros } from './DishMicros';
 
@@ -20,7 +21,7 @@ const meta = {
   argTypes: {
     source: {
       control: 'inline-radio',
-      options: ['food', 'barcode', 'recipe', 'ai', 'manual'],
+      options: ['food', 'barcode', 'recipe', 'ai', 'label', 'manual'],
     },
   },
   decorators: [(Story) => <div style={{ maxWidth: 420 }}>{Story()}</div>],
@@ -50,7 +51,7 @@ export const PhotoRussian: Story = { args: ai, globals: ru };
 export const PhotoNoFiber: Story = {
   args: { source: 'ai', micros: undefined },
 };
-/** Entered by hand without fiber: no source line, everything «no data». */
+/** Entered by hand without fiber: the manual source line, everything «no data». */
 const none = { source: 'manual', micros: undefined };
 export const NoData: Story = { args: none };
 export const NoDataDark: Story = { args: none, globals: dark };
@@ -66,3 +67,52 @@ const partial = {
 };
 export const RecipePartial: Story = { args: partial };
 export const RecipePartialDark: Story = { args: partial, globals: dark };
+
+/** Package micros (ADR-0064 §2): part — a tag on those values; all — one line, no tags. */
+const labelPart = {
+  source: 'barcode',
+  amount: '500\u00a0ml',
+  micros: {
+    potassiumMg: 40,
+    vitCMg: 100,
+    sodiumMg: 20,
+    label: ['vitCMg', 'sodiumMg'] as MicroKey[],
+  },
+};
+const labelAll = {
+  ...labelPart,
+  micros: {
+    vitCMg: 100,
+    sodiumMg: 20,
+    label: ['vitCMg', 'sodiumMg'] as MicroKey[],
+  },
+};
+/** The dish itself is from a label photo: only the source line. */
+const labelDish = { ...labelAll, source: 'label' };
+const narrow = { viewport: { value: 'phone320' }, locale: 'ru' };
+export const LabelPart: Story = { args: labelPart };
+export const LabelPartDark: Story = { args: labelPart, globals: dark };
+export const LabelPartNarrow: Story = { args: labelPart, globals: narrow };
+export const LabelAll: Story = { args: labelAll };
+export const LabelAllDark: Story = { args: labelAll, globals: dark };
+export const LabelAllNarrow: Story = { args: labelAll, globals: narrow };
+export const LabelDish: Story = { args: labelDish };
+export const LabelDishDark: Story = { args: labelDish, globals: dark };
+/** Entered by hand with fiber: the manual source line. */
+const manual = { source: 'manual', micros: { fiberG: 3 } };
+export const Manual: Story = { args: manual };
+export const ManualDark: Story = { args: manual, globals: dark };
+
+/** «From the package» offered (ADR-0064 §6): some keys missing → «Add». */
+const addPack = { source: 'barcode', onPack: () => {} };
+export const AddFromPackage: Story = { args: addPack };
+export const AddFromPackageDark: Story = { args: addPack, globals: dark };
+export const AddFromPackageNarrow: Story = { args: addPack, globals: narrow };
+/** All eight known, some from the package → «Edit». */
+const editPack = {
+  source: 'barcode',
+  onPack: () => {},
+  micros: { ...meta.args.micros, vitDMcg: 2, label: ['vitDMcg'] as MicroKey[] },
+};
+export const EditFromPackage: Story = { args: editPack };
+export const EditFromPackageDark: Story = { args: editPack, globals: dark };
