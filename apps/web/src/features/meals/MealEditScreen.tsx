@@ -117,6 +117,8 @@ import type { Pack } from '../../ui/AmountPicker/AmountPicker';
 import { DishRow } from '../../ui/DishRow/DishRow';
 import { MayContainDisclaimer } from '../../ui/MayContainLine/MayContainLine';
 import { DishSheet, type Replaced } from '../../ui/DishSheet/DishSheet';
+import { mergePack, packAt, type Pack100 } from '../micros/pack';
+import { usePackRead } from '../micros/usePackRead';
 import { HistoryHint } from '../../ui/HistoryHint/HistoryHint';
 import { List, ListRow } from '../../ui/List/List';
 import { IllustrationPicker } from '../../ui/IllustrationPicker/IllustrationPicker';
@@ -711,6 +713,7 @@ export function MealEditScreen({
     amount?: Amount,
     pack?: Pack,
     edible?: RowEdible,
+    micros100?: Pack100,
   ) => {
     setEditing(null);
     if (replaced && 'swap' in replaced) {
@@ -749,6 +752,13 @@ export function MealEditScreen({
       );
       return;
     }
+    // «From the package»: the filled keys over the dish's micros at its own weight (ADR-0064 §6).
+    const packed = <T extends Pick<Row['original'], 'micros' | 'grams'>>(
+      o: T,
+    ): T =>
+      micros100
+        ? { ...o, micros: mergePack(o.micros, packAt(micros100, o.grams)) }
+        : o;
     const row = rows.find((r) => r.id === id);
     const renamed =
       !!row && name !== (replaced?.dish?.name ?? row.original.name);
@@ -765,26 +775,28 @@ export function MealEditScreen({
                 : grams !== r.grams
                   ? unlink(r)
                   : r),
-              original: replaced
-                ? {
-                    ...r.original,
-                    ...(replaced.dish && {
-                      ...replaced.dish,
-                      // A product without micros must not keep the old dish's.
-                      micros: replaced.dish.micros,
-                      check: undefined,
-                    }),
-                    name,
-                    barcode: replaced.barcode,
-                    alt: undefined,
-                    // The mark was about the recognized dish, not the one typed (ADR-0049 §4).
-                    ...(renamed && { mayContain: undefined }),
-                  }
-                : {
-                    ...r.original,
-                    name,
-                    ...(renamed && { mayContain: undefined }),
-                  },
+              original: packed(
+                replaced
+                  ? {
+                      ...r.original,
+                      ...(replaced.dish && {
+                        ...replaced.dish,
+                        // A product without micros must not keep the old dish's.
+                        micros: replaced.dish.micros,
+                        check: undefined,
+                      }),
+                      name,
+                      barcode: replaced.barcode,
+                      alt: undefined,
+                      // The mark was about the recognized dish, not the one typed (ADR-0049 §4).
+                      ...(renamed && { mayContain: undefined }),
+                    }
+                  : {
+                      ...r.original,
+                      name,
+                      ...(renamed && { mayContain: undefined }),
+                    },
+              ),
               ...(replaced?.dish && {
                 source: 'barcode' as const,
                 edible: undefined,
@@ -1269,6 +1281,7 @@ export function MealEditScreen({
   const queued = !!photo && 'blob' in photo;
   const canRefine = !!recognition && recognition !== 'not_configured';
   const vision = recognition === 'ready' && !noVision;
+  const packRead = usePackRead();
   const canAgain = canRefine && vision && !!serverPhoto;
   const aiRows = rows.some((r) => r.source === 'ai');
   // Package numbers: where they come from (OCT-313 §2).
@@ -2279,7 +2292,10 @@ export function MealEditScreen({
               },
             }
           }
-          onDone={(name, grams, replaced, amount, pack, edible) =>
+          packMicros={
+            microsEnabled ? { read: vision ? packRead : undefined } : undefined
+          }
+          onDone={(name, grams, replaced, amount, pack, edible, micros100) =>
             applySheet(
               editingRow.id,
               name,
@@ -2288,6 +2304,7 @@ export function MealEditScreen({
               amount,
               pack,
               edible,
+              micros100,
             )
           }
           onDelete={() => {
