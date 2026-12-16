@@ -20,6 +20,8 @@ export const MAX_PHOTOS_BASE64 = 8 * 1024 * 1024;
 const TIMEOUT_MS = 5_000;
 // Saving a change waits for this one.
 const COLLECT_TIMEOUT_MS = 2_000;
+// How often an open app tells the runner so.
+export const ACTIVE_EVERY_MS = 60_000;
 
 type MirroredOp = {
   seq: number;
@@ -155,18 +157,28 @@ export function startMirror(db: Db) {
     running = false;
   }
 
-  // Coming back is marked by collectSent.
-  const onHidden = () => {
-    if (document.visibilityState === 'hidden')
-      void dispatch('active').catch(() => {});
+  // The runner holds back for 5 minutes after the last mark (ACTIVE_MS), so an app left open
+  // marks itself every minute: else both could send the same edit and one gets a false conflict.
+  const markActive = () => void dispatch('active').catch(() => {});
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const onVisibility = () => {
+    markActive();
+    clearInterval(timer);
+    timer =
+      document.visibilityState === 'visible'
+        ? setInterval(markActive, ACTIVE_EVERY_MS)
+        : undefined;
   };
-  document.addEventListener('visibilitychange', onHidden);
+  document.addEventListener('visibilitychange', onVisibility);
+  if (document.visibilityState === 'visible')
+    timer = setInterval(markActive, ACTIVE_EVERY_MS);
   const unlisten = onChange(() => void run());
   void run();
   return () => {
     stopped = true;
     unlisten();
-    document.removeEventListener('visibilitychange', onHidden);
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisibility);
   };
 }
 

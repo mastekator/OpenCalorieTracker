@@ -1,8 +1,8 @@
 name: Mobile
 
 # Not a required check (ADR-0048 §9). On a PR it runs only for what the native flows reach: the app, sign-in
-# and the link to the server, the camera and the links. Every app change on main runs it, so a break elsewhere
-# still shows up there.
+# and the link to the server, the camera and the links, the offline queue and sign-out (src/data), the native
+# build config, Health and reminders. Every app change on main runs it, so a break elsewhere still shows up there.
 on:
   pull_request:
     paths:
@@ -17,6 +17,10 @@ on:
       - apps/web/src/app/connection.*
       - apps/web/src/app/link.*
       - apps/web/src/features/meals/CaptureContext.*
+      - apps/web/src/features/settings/HealthScreen.*
+      - apps/web/src/features/settings/RemindersScreen.*
+      - apps/web/src/data/**
+      - apps/web/vite.config.ts
       - apps/server/src/auth/**
       - packages/shared/src/auth.ts
       - .github/workflows/mobile.yml

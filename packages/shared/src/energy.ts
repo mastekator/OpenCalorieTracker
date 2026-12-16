@@ -7,8 +7,20 @@ export const energyDaySchema = z.object({
 });
 export type EnergyDay = z.infer<typeof energyDaySchema>;
 
+/** Latest date a phone may send: tomorrow by UTC is today east of it. */
+const tomorrowUtc = () =>
+  new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
 /** `PUT /api/energy` body; a repeated date takes the last entry. */
 export const energyPutSchema = z.object({
-  days: z.array(energyDaySchema).min(1).max(31),
+  days: z
+    .array(
+      energyDaySchema.refine(
+        (d) => d.date >= '2000-01-01' && d.date <= tomorrowUtc(),
+        { path: ['date'] },
+      ),
+    )
+    .min(1)
+    .max(31),
 });
 export type EnergyPutRequest = z.infer<typeof energyPutSchema>;
