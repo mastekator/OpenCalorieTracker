@@ -1,0 +1,26 @@
+[
+  {
+    "name": "vitamin C per bottle",
+    "photo": "juice-vitamin-c.jpg",
+    "source": "synthetic: rendered from HTML by the project",
+    "per100": { "vitCMg": 40, "potassiumMg": 200 }
+  },
+  {
+    "name": "salt instead of sodium",
+    "photo": "crackers-salt.jpg",
+    "source": "synthetic: rendered from HTML by the project",
+    "per100": { "fiberG": 8, "sodiumMg": 600 }
+  },
+  {
+    "name": "vitamin D in IU",
+    "photo": "milk-vitamin-d.jpg",
+    "source": "synthetic: rendered from HTML by the project",
+    "per100": { "calciumMg": 120, "vitDMcg": 1 }
+  },
+  {
+    "name": "percent-only rows",
+    "photo": "cereal-percent-only.jpg",
+    "source": "synthetic: rendered from HTML by the project",
+    "per100": { "ironMg": 8 }
+  }
+]

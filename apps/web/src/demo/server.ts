@@ -18,6 +18,7 @@ import {
   drinkEntryPatchSchema,
   editEntry,
   fridgeAddSchema,
+  fromPrinted,
   fridgeItemSchema,
   fridgeItemInputSchema,
   fridgeItemUpdateSchema,
@@ -60,6 +61,7 @@ import {
   type MealInput,
   type MealItemInput,
   type MeResponse,
+  type PackageRecognition,
   type PreviousDishesResponse,
   type ProfileResponse,
   type ReadyDish,
@@ -1263,7 +1265,35 @@ async function route(
             }
       ) satisfies SupplementPhoto;
     case 'POST /photos/:id/recognize': {
-      // A label or the ingredients (`mode`) are not in the demo.
+      // A label reads one prepared juice table with printed micronutrients (ADR-0064 §1); ingredients are not in the demo.
+      if (url.searchParams.get('mode') === 'label')
+        return {
+          dishes: [
+            {
+              name:
+                (await get(db, 'settings')).locale === 'ru'
+                  ? 'Апельсиновый сок'
+                  : 'Orange juice',
+              grams: 330,
+              kcal: 149,
+              proteinG: 2.3,
+              fatG: 0.3,
+              carbsG: 34.3,
+              confidence: 1,
+              unit: 'ml',
+              drink: true,
+              label: true,
+              micros: fromPrinted(
+                [
+                  { key: 'vitCMg', value: 132, unit: 'mg' },
+                  { key: 'potassiumMg', value: 660, unit: 'mg' },
+                ],
+                330,
+              ),
+            },
+          ],
+          questions: [],
+        } satisfies PackageRecognition;
       if (url.search) break;
       const photo = await db.get('photos', path.split('/')[2]!);
       if (!photo) throw new ApiError(404, 'not_found');

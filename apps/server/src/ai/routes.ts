@@ -449,15 +449,17 @@ export function aiRoutes({
       if (ingredients)
         return c.json(await recognizeIngredientsOf(user, photoId, call));
       const label = c.req.query('mode') === 'label';
-      const code = label ? normalizeGtin(c.req.query('barcode') ?? '') : null;
-      if (label && !code) throw new ApiError(400, 'barcode_invalid');
+      // The code is optional (ADR-0064 §1); one sent must be valid.
+      const rawCode = label ? c.req.query('barcode') || null : null;
+      const code = rawCode && normalizeGtin(rawCode);
+      if (rawCode && !code) throw new ApiError(400, 'barcode_invalid');
       const jpg = photoPath(config.dataDir, user.id, photoId, 'full');
       if (!jpg) throw new ApiError(404, 'not_found');
 
       const preview = photoPath(config.dataDir, user.id, photoId, 'preview')!;
       const photoKey = `${user.id}:${photoId}`;
-      const result = code
-        ? once(`${photoKey}:label:${code}`, user.id, () =>
+      const result = label
+        ? once(`${photoKey}:label:${code ?? ''}`, user.id, () =>
             readJpeg(jpg, preview)
               .then((bytes) => readLabel(call, bytes, user.locale, code))
               .then((r) => {

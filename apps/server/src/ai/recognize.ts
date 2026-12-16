@@ -7,10 +7,13 @@ import {
 import {
   AI_ATTEMPT_TIMEOUT_MS,
   NO_DIET,
+  fromPrinted,
+  labelModelSchema,
   normalizeGtin,
   packageModelDietSchema,
   packageModelSchema,
   packPrefsSchema,
+  printedSchema,
   sanitizeMayContain,
   round1,
   type AiQuestion,
@@ -44,7 +47,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 20;
+export const RECOGNIZE_PROMPT_VERSION = 21;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -114,12 +117,15 @@ For a package set packG to the net weight of the whole package printed on it, in
 ${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
 }
 
-/** `?mode=label` (ADR-0034 §2): only the nutrition table of one package. */
-export function labelPrompt(locale: string, code: string) {
-  return `You read the nutrition table of the package with barcode ${code} on the photo.
+/** `?mode=label` (ADR-0034 §2, ADR-0064 §1): only the nutrition table of one package; `code` names it when known. */
+export function labelPrompt(locale: string, code: string | null) {
+  return `You read the nutrition table of ${code ? `the package with barcode ${code}` : 'the package'} on the photo.
 Return one dish: the product name in ${languageName(locale)}; grams is one serving if the table states it, otherwise 100;
 kcal, protein, fat and carbohydrates in grams for that weight, computed from the table; confidence 1.
 Set packG to the net weight of the whole package printed on it, in grams or ml, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed.
+Set printed to the vitamins and minerals the table prints with an amount, one row each: key is one of fiberG, sodiumMg, potassiumMg, calciumMg, ironMg, magnesiumMg, vitCMg, vitDMcg, or salt when the table prints salt; value and unit (g, mg, mcg or iu) as printed.
+The values must be for the same weight as kcal: when the table is per 100 g or 100 ml and grams is a serving, scale them to grams.
+Leave out a row that has only a % of the daily value and no amount, and anything you cannot read; null when there are none.
 ${PET_FOOD_RULE}
 If the photo has no readable nutrition table or the package is pet food, return an empty list.
 Do not ask questions: return an empty questions list.`;
@@ -204,12 +210,15 @@ export function recognizeMeal(
   );
 }
 
-/** `?mode=label`: one dish with `label: true` from the package's table, or none (ADR-0034 §2). */
+/**
+ * `?mode=label`: one dish with `label: true` from the package's table, or none (ADR-0034 §2).
+ * The printed rows become `micros` (ADR-0064 §1); the raw rows never leave the server.
+ */
 export function readLabel(
   ai: AiCall,
   jpeg: Uint8Array,
   locale: string,
-  code: string,
+  code: string | null,
   signal?: AbortSignal,
 ): Promise<PackageRecognition & { questions: AiQuestion[] }> {
   return askVision(
@@ -218,16 +227,29 @@ export function readLabel(
     {
       op: 'label',
       system: labelPrompt(locale, code),
-      text: `<barcodes>${code}</barcodes>`,
+      text: code ? `<barcodes>${code}</barcodes>` : undefined,
+      schema: labelModelSchema,
       signal,
     },
     (output) => ({
-      dishes: output.dishes.slice(0, 1).map((d) => ({
+      dishes: output.dishes.slice(0, 1).map(({ printed, ...d }) => {
         // Only packG and pieces are taken from the package hints (OCT-914).
-        ...sanitizePackageDish({ ...d, printedBarcode: null, label: true }, []),
-        barcode: code,
-        label: true,
-      })),
+        const dish = sanitizePackageDish(
+          { ...d, printedBarcode: null, label: true },
+          [],
+        );
+        const rows = (printed ?? []).flatMap(
+          (p) => printedSchema.safeParse(p).data ?? [],
+        );
+        const micros =
+          dish.confidence > 0 ? fromPrinted(rows, dish.grams) : undefined;
+        return {
+          ...dish,
+          ...(code && { barcode: code }),
+          label: true,
+          ...(micros && { micros }),
+        };
+      }),
       questions: [],
     }),
   );

@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=20 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=21 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -349,7 +349,54 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=20 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=21 /);
+  });
+
+  it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const model = mockModel({
+      dishes: [
+        {
+          ...egg,
+          grams: 330,
+          printed: [
+            { key: 'vitCMg', value: 132, unit: 'mg' },
+            { key: 'salt', value: 0.5, unit: 'g' },
+            { key: 'vitDMcg', value: 40, unit: 'iu' },
+            { key: 'calciumMg', value: 15, unit: '%' },
+            { key: 'ironMg', value: 2, unit: 'iu' },
+            { key: 'kcal', value: 100, unit: 'g' },
+          ],
+        },
+      ],
+    });
+    const got = await readLabel({ model }, jpeg, 'en', null);
+    expect(got.dishes).toEqual([
+      {
+        ...egg,
+        grams: 330,
+        label: true,
+        micros: {
+          vitCMg: 132,
+          sodiumMg: 200,
+          vitDMcg: 1,
+          label: ['sodiumMg', 'vitCMg', 'vitDMcg'],
+        },
+      },
+    ]);
+    const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+    expect(prompt).toContain('nutrition table of the package on the photo');
+    expect(prompt).not.toContain('<barcodes>');
+    expect(prompt).toContain('scale them to grams');
+    expect(prompt).toContain('only a % of the daily value');
+  });
+
+  it('ADR-0064: no printed rows, no micros; the food prompt never asks for them', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const model = mockModel({ dishes: [{ ...egg, printed: null }] });
+    const got = await readLabel({ model }, jpeg, 'en', '4006381333931');
+    expect(got.dishes[0]).not.toHaveProperty('micros');
+    expect(recognizePrompt('en')).not.toContain('Set printed');
   });
 
   it('OCT-914: a label dish keeps the printed package weight and pieces', async () => {
@@ -500,7 +547,7 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(20);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(21);
     expect(REFINE_PROMPT_VERSION).toBe(15);
   });
 
