@@ -1,5 +1,5 @@
 import { useId, useRef, type PointerEvent, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronLeft, type LucideIcon } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useModalDialog } from '../useModalDialog';
 import './Sheet.css';
@@ -20,6 +20,8 @@ type Props = {
   fit?: boolean;
   /** On desktop as wide as the main area, for multi-column content (ideas, OCT-860). */
   wide?: boolean;
+  /** «Back» left of the title, for a sheet with steps (mockup OCT-929). */
+  back?: { label: string; onClick: () => void };
   /** An icon button left of the close button, e.g. «More» in the chat (9.13). */
   action?: { label: string; icon: LucideIcon; onClick: () => void };
   /** The close button's label when closing means more than «Close». */
@@ -40,6 +42,7 @@ export function Sheet({
   fit = false,
   wide = false,
   action,
+  back,
   closeLabel,
 }: Props) {
   const { t } = useT();
@@ -89,7 +92,21 @@ export function Sheet({
             onPointerCancel={(event) => drag(event, true)}
           >
             <div className="sheet__handle" aria-hidden="true" />
-            <div className="sheet__header">
+            <div
+              className={
+                back ? 'sheet__header sheet__header--back' : 'sheet__header'
+              }
+            >
+              {back && (
+                <button
+                  type="button"
+                  className="sheet__close"
+                  aria-label={back.label}
+                  onClick={back.onClick}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </button>
+              )}
               {icon && (
                 <span className="sheet__icon" aria-hidden="true">
                   {icon}
