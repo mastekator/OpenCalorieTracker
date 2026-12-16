@@ -90,7 +90,7 @@ export const FluidOunces: Story = { args: { units: 'us' } };
 /** OCT-1091: a scanned drink with its package micros; «From the package» edits them. */
 const JUICE = entry({
   ...BEER,
-  name: 'Orange juice not from concentrate with pulp, chilled, 100 % fruit',
+  name: 'Orange juice OrangeMangoPassionfruitGuavaJuiceBlended, chilled, 100 % fruit pulp',
   countsWater: true,
   kcal: 225,
   proteinG: 3.5,
@@ -110,7 +110,7 @@ const micros = { packMicros: {} };
 export const Micros: Story = { args: { entry: JUICE, ...micros } };
 export const MicrosDark: Story = { ...Micros, globals: dark };
 export const MicrosRussian: Story = { ...Micros, globals: { locale: 'ru' } };
-/** 320 px with the long name and every key: nothing clips. */
+/** 320 px with an 80-char name, a 40-char word and every key: nothing clips. */
 export const MicrosNarrow: Story = {
   ...Micros,
   globals: { viewport: { value: 'phone320' } },
