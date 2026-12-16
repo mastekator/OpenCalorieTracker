@@ -564,7 +564,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
     },
     log_weight: {
       description:
-        "Log the day's weighing in the user's units (kg, or lb when units is 'us'); one per day. Another value already there answers `exists` with it and saves nothing, unless `replace: true`. The profile weight follows the latest weighing.",
+        "Log the day's weighing in the user's units (kg, or lb when units is 'us'); one per day. A weighing already there answers `exists` with it and saves nothing; `replace: true` changes a different value. The profile weight follows the latest weighing.",
       args: logWeightArgs,
       annotations: CHANGE,
       visible: canWrite,
@@ -594,12 +594,15 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         const kg = toKg(userId, 'weight', a.weight);
         const old = weighing(day);
         // One weighing a day: a different one is changed only on request (AC-2.5).
-        if (old && old.kg !== kg && !a.replace)
+        if (old && (old.kg === kg || !a.replace))
           return { exists: shown(day, old.kg).weighing };
+        // A replaced weighing of the user stays the user's: the assistant may not delete it.
+        const own = !old || isOwnEntry(db, userId, 'weight', day, old.rev);
         db.transaction(() => {
           putWeighing(db, userId, day, kg);
           syncProfileWeight(db, userId);
-          markMcpWrite(db, userId, a.key, 'weight', day, weighing(day)!.rev);
+          if (own)
+            markMcpWrite(db, userId, a.key, 'weight', day, weighing(day)!.rev);
         })();
         return { created: true, ...shown(day, kg) };
       },
