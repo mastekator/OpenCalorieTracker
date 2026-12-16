@@ -259,6 +259,25 @@ export const packageModelSchema = z.object({
 export type PackageModelRecognition = z.infer<typeof packageModelSchema>;
 
 /**
+ * `?mode=label` (ADR-0064 §1): each dish may carry the printed micronutrient rows for `grams`.
+ * Loose rows, so one odd key or unit cannot fail the answer; the server keeps only `printedSchema` rows.
+ */
+export const labelModelSchema = z.object({
+  dishes: z
+    .array(
+      packageModelDishSchema.extend({
+        printed: orNull(
+          z.array(
+            z.object({ key: z.string(), value: z.number(), unit: z.string() }),
+          ),
+        ),
+      }),
+    )
+    .refine(lengthIn(0, 20)),
+  questions: modelQuestions,
+});
+
+/**
  * The model's `mayContain`, only in the schemas sent for a user with restrictions (ADR-0049 §1).
  * Anything but an array becomes null and non-strings are dropped; `sanitizeMayContain` checks the rest.
  */
@@ -297,6 +316,8 @@ export const packageDishSchema = recognizedDishSchema.extend({
   printed: z
     .object({ code: z.string(), result: barcodeLookupSchema })
     .optional(),
+  /** `?mode=label` only: the printed micronutrients for `grams`, every key in `label` (ADR-0064 §1). */
+  micros: microsSchema.optional(),
 });
 export type PackageDish = z.infer<typeof packageDishSchema>;
 

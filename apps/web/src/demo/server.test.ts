@@ -505,7 +505,23 @@ describe('demoApi: sample photos and the unavailable sheet (OCT-608)', () => {
     expect(await post(`/api/photos/${id}/barcodes`)).toEqual({ codes: [] });
   });
 
-  it('the user own photo is not recognized; a label or ingredients are not in the demo', async () => {
+  it('a label answers the prepared juice with printed micros (ADR-0064 §1)', async () => {
+    URL.createObjectURL = () => 'blob:demo/1';
+    const id = await upload(new File(['jpeg'], 'IMG_0001.jpg'));
+    const answer = (await post(`/api/photos/${id}/recognize?mode=label`)) as {
+      dishes: { label: boolean; micros: object }[];
+    };
+    expect(answer.dishes[0]).toMatchObject({
+      label: true,
+      micros: {
+        vitCMg: 132,
+        potassiumMg: 660,
+        label: ['potassiumMg', 'vitCMg'],
+      },
+    });
+  });
+
+  it('the user own photo is not recognized; ingredients are not in the demo', async () => {
     URL.createObjectURL = () => 'blob:demo/1';
     const id = await upload(new File(['jpeg'], 'IMG_0001.jpg'));
     await expect(post(`/api/photos/${id}/recognize`)).rejects.toMatchObject({

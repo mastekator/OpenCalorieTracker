@@ -2,8 +2,10 @@ import type { SupplementLabel } from '@oct/shared';
 import { describe, expect, it } from 'vitest';
 import {
   checkLabel,
+  checkPackageLabel,
   parseLabelCases,
   readLabelCases,
+  readPackageLabelCases,
   type LabelCase,
 } from './label-cases.js';
 
@@ -78,5 +80,43 @@ describe('label cases', () => {
         ]),
       ),
     ).toBe('extra vitCMg');
+  });
+});
+
+describe('package label cases (ADR-0064 §1)', () => {
+  const juice = {
+    name: 'juice',
+    photo: 'juice.jpg',
+    source: 'synthetic',
+    per100: { vitCMg: 40 },
+  };
+  const dish = (grams: number, micros: object) =>
+    ({
+      name: 'Juice',
+      grams,
+      kcal: 1,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      confidence: 1,
+      micros,
+    }) as never;
+
+  it('reads the cases in the folder', async () => {
+    expect((await readPackageLabelCases()).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('compares per 100 of the dish grams, with label keys and nothing extra', () => {
+    const ok = { vitCMg: 132, label: ['vitCMg'] };
+    expect(checkPackageLabel(juice, dish(330, ok))).toBeNull();
+    expect(checkPackageLabel(juice, dish(100, ok))).toBe('vitCMg 132/100');
+    expect(checkPackageLabel(juice, dish(330, { vitCMg: 132 }))).toBe(
+      'vitCMg not in label',
+    );
+    expect(checkPackageLabel(juice, dish(330, { ...ok, ironMg: 1 }))).toBe(
+      'extra ironMg',
+    );
+    expect(checkPackageLabel(juice, dish(330, {}))).toBe('no vitCMg');
+    expect(checkPackageLabel(juice, undefined)).toBe('no dish');
   });
 });
