@@ -72,9 +72,10 @@ it('outside the app build never loads the plugin, so the PWA bundle does not car
 });
 
 describe('in the app build', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv('MODE', 'native');
-    setServerUrl('https://oct.example.com');
+    await setServerUrl('https://oct.example.com');
+    vi.clearAllMocks();
   });
 
   const authOf = (n: number) =>
@@ -120,12 +121,14 @@ describe('in the app build', () => {
     expect(authOf(0)).toBe('Bearer s3ss10n');
   });
 
-  it('the first address saved clears nothing and does not fail', async () => {
+  it('the first address saved drops a session the secure storage kept over a reinstall', async () => {
     localStorage.clear();
-    await expect(
-      setServerUrl('https://oct.example.com'),
-    ).resolves.toBeUndefined();
-    expect(plugin.clearToken).not.toHaveBeenCalled();
+    await loadToken();
+    await setServerUrl('https://new.example.com');
+    expect(plugin.clearToken).toHaveBeenCalledOnce();
+    await nativeFetch('/api/x');
+    expect(sent().url).toBe('https://new.example.com/api/x');
+    expect(authOf(0)).toBeNull();
   });
 
   it('exchanges the sign-in code without Authorization and keeps the session on its 401', async () => {
