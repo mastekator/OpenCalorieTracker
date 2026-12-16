@@ -33,6 +33,8 @@ export function useMicros(
   const list = useSupplementList();
   if (!settings?.microsEnabled || !meals || !drinks)
     return { line: undefined, sheet: undefined };
+  const supplements =
+    settings.supplementsEnabled && doses && list ? { doses, list } : undefined;
   const who = {
     sex: profile?.sex ?? null,
     birthDate: profile?.birthDate ?? null,
@@ -44,6 +46,7 @@ export function useMicros(
         drinks={drinks}
         profile={who}
         date={date}
+        doses={supplements?.doses}
         onOpen={() => setOpen(true)}
       />
     ),
@@ -58,11 +61,7 @@ export function useMicros(
         profile={who}
         onProfile={() => navigate('/profile')}
         onMeal={onMeal}
-        supplements={
-          settings.supplementsEnabled && doses && list
-            ? { doses, list }
-            : undefined
-        }
+        supplements={supplements}
         onSupplement={() => navigate(SUPPLEMENTS_PATH)}
       />
     ),

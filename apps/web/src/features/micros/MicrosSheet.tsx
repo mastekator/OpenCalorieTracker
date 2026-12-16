@@ -1,13 +1,10 @@
 import {
   aboveUpperLevel,
   dayContributors,
-  dayMicrosTotal,
-  daySupplementTotals,
   MICRO_COVERAGE_FULL,
   MICRO_COVERAGE_PARTIAL,
   MICRO_KEYS,
   moreFromSupplements,
-  percentShown,
   SUBSTANCES,
   SUPPS_ONLY_UL,
   type Dose,
@@ -26,7 +23,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from '../supplements/format';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
 import { Spoken } from './MicrosLine';
-import { coverageOf, microNum, microPct, microShare } from './share';
+import { coverageOf, microNum, microPct } from './share';
 import './MicrosSheet.css';
 
 type Props = {
@@ -65,29 +62,11 @@ export function MicrosSheet({
   const { t, num, locale } = useT();
   const doseText = useDoseText();
   const [key, setKey] = useState<MicroKey | null>(null);
-  const { dishes, day, refOf } = microsDay(meals, profile, date, drinks);
-  const doses = supplements?.doses ?? [];
-  const supps = daySupplementTotals(doses);
-  const totals = dayMicrosTotal(day, supps);
+  const { dishes, day, refOf, supps, totals, withSupps, empty, shareOf } =
+    microsDay(meals, profile, date, drinks, supplements?.doses);
   const names = new Map(supplements?.list.map((s) => [s.id, s.name]));
-  // Any mark with a composition: the day counts supplements (E-6).
-  const withSupps = doses.some((d) => !d.deleted && d.composition?.length);
-  const empty = meals.length === 0 && !withSupps;
   const amount = (k: SubstanceKey, v: number) =>
     `${microNum(locale, v)}\u00a0${t(`micros.unit.${SUBSTANCES[k].unit}`)}`;
-  /** % of the reference from food plus supplements; supplements alone at the reference show it on low coverage. */
-  const shareOf = (k: MicroKey) => {
-    const tot = totals[k];
-    if (!tot) return null;
-    const ref = refOf(k);
-    if (tot.supps === undefined)
-      return microShare(tot.total, ref, day.coverage[k]);
-    if (!percentShown(day.coverage[k], tot.supps, ref)) return null;
-    return {
-      ratio: tot.total / ref,
-      atLeast: tot.supps < ref && (day.coverage[k] ?? 0) < MICRO_COVERAGE_FULL,
-    };
-  };
   const split = (k: MicroKey) => {
     const tot = totals[k];
     if (!tot?.supps) return null;
@@ -161,7 +140,7 @@ export function MicrosSheet({
     const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
     /** «Supplement · 1 capsule, 08:10» from its latest mark that day. */
     const suppSub = (id: number) => {
-      const last = doses
+      const last = (supplements?.doses ?? [])
         .filter((d) => d.supplementId === id && !d.deleted)
         .reduce<Dose | undefined>(
           (a, d) => (!a || d.takenAt > a.takenAt ? d : a),

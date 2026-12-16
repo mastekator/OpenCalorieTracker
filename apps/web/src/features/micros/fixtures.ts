@@ -167,3 +167,6 @@ export const SUPPS_EDGE = {
     ]),
   ],
 };
+
+/** OCT-1079: a psyllium mark, 5 g of fiber — counted by the line as by the sheet. */
+export const PSYLLIUM = [mark(1, [{ key: 'fiberG', amount: 5, unit: 'g' }])];

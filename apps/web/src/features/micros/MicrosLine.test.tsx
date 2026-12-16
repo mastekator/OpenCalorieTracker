@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import type { Meal } from '@oct/shared';
+import type { Dose, Meal } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
+import { PSYLLIUM } from './fixtures';
 import { MicrosLine } from './MicrosLine';
+import { MicrosSheet } from './MicrosSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
@@ -61,5 +63,58 @@ describe('MicrosLine', () => {
   it('shows «≥» once drinks add kcal without micronutrients', async () => {
     line(MILK);
     expect((await screen.findByRole('button')).textContent).toContain('≥');
+  });
+
+  const withSheet = (meals: Meal[], doses: Dose[]) =>
+    render(
+      <I18nProvider>
+        <MicrosLine
+          meals={meals}
+          profile={FEMALE}
+          date="2026-12-03"
+          doses={doses}
+          onOpen={() => {}}
+        />
+        <MicrosSheet
+          open
+          onClose={() => {}}
+          day={null}
+          date="2026-12-03"
+          meals={meals}
+          profile={FEMALE}
+          onProfile={() => {}}
+          onMeal={() => {}}
+          supplements={{ doses, list: [] }}
+          onSupplement={() => {}}
+        />
+      </I18nProvider>,
+    );
+  const pct = (text: string | null) => text?.match(/(≥\u00a0)?\d+%/)?.[0];
+
+  it('counts a marked supplement on a day with no meals, as the sheet does (E-6)', async () => {
+    withSheet([], PSYLLIUM);
+    const sheet = await screen.findByRole('dialog');
+    const line = screen.getAllByRole('button', { hidden: true })[0]!;
+    expect(line.textContent).not.toContain('Shows up after your first entry');
+    expect(line.textContent).toContain('5');
+    expect(sheet.textContent).not.toContain('Nothing to count yet');
+  });
+
+  it('shows the empty line with no meals and no marks', async () => {
+    withSheet([], []);
+    const line = (await screen.findAllByRole('button', { hidden: true }))[0]!;
+    expect(line.textContent).toContain('Shows up after your first entry');
+  });
+
+  it('fiber % with meals and supplements matches the sheet', async () => {
+    withSheet(MEALS, PSYLLIUM);
+    const sheet = await screen.findByRole('dialog');
+    const line = screen.getAllByRole('button', { hidden: true })[0]!;
+    const fiberRow = Array.from(sheet.querySelectorAll('button')).find((b) =>
+      b.textContent?.startsWith('Fiber'),
+    )!;
+    // 20 g of food + 5 g of psyllium over the 25 g reference.
+    expect(pct(line.textContent)).toBe('100%');
+    expect(pct(fiberRow.textContent)).toBe(pct(line.textContent));
   });
 });

@@ -32,6 +32,7 @@ import {
   type FoodHit,
   type Product,
   type Recipe,
+  type RecognizedIngredient,
   type RecipeInput,
   type Units,
   scaleMicros,
@@ -1219,19 +1220,7 @@ export function RecipeEditor({
                     kind: 'manual',
                     name: '',
                     ai: true,
-                    product: {
-                      code: '',
-                      name: item.name,
-                      brand: null,
-                      kcal100: item.per100.kcal,
-                      protein100: item.per100.proteinG,
-                      fat100: item.per100.fatG,
-                      carbs100: item.per100.carbsG,
-                      per: item.unit ?? 'g',
-                      servingG: null,
-                      servingText: null,
-                      last: { mode: 'weight', value: item.grams },
-                    },
+                    product: photoProduct(item),
                   },
             )
           }
@@ -1330,4 +1319,26 @@ export function RecipeEditor({
       )}
     </div>
   );
+}
+
+/** A product from one ingredient recognized on a photo; its micros are for its grams, a product's per 100 g (ADR-0063 §2). */
+export function photoProduct(item: RecognizedIngredient): Product {
+  const micros =
+    item.grams > 0
+      ? scaleMicros(item.micros, (v) => (v * 100) / item.grams)
+      : undefined;
+  return {
+    code: '',
+    name: item.name,
+    brand: null,
+    kcal100: item.per100.kcal,
+    protein100: item.per100.proteinG,
+    fat100: item.per100.fatG,
+    carbs100: item.per100.carbsG,
+    per: item.unit ?? 'g',
+    servingG: null,
+    servingText: null,
+    last: { mode: 'weight', value: item.grams },
+    ...(micros && { micros }),
+  };
 }
