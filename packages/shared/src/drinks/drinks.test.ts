@@ -555,6 +555,36 @@ describe('editEntry', () => {
     });
   });
 
+  it('scales micros with ml; a new drink drops micros and barcode; the patch wins', () => {
+    const scanned = {
+      ...juice,
+      micros: {
+        vitCMg: 50,
+        known: { vitCMg: 0.5 },
+        label: ['vitCMg' as const],
+      },
+      barcode: '4006381333931',
+    };
+    expect(editEntry(scanned, { ml: 500 })).toMatchObject({
+      micros: { vitCMg: 100, known: { vitCMg: 0.5 }, label: ['vitCMg'] },
+      barcode: '4006381333931',
+    });
+    const milk = editEntry(
+      scanned,
+      { drinkKey: 'milk' },
+      entryFrom(BUILTIN_DRINKS[5], 250),
+    );
+    expect(milk).not.toHaveProperty('micros');
+    expect(milk).not.toHaveProperty('barcode');
+    const reset = editEntry(scanned, { micros: null, barcode: null });
+    expect(reset).not.toHaveProperty('micros');
+    expect(reset).not.toHaveProperty('barcode');
+    expect(
+      editEntry(scanned, { ml: 500, micros: { calciumMg: 10 } }).micros,
+    ).toEqual({ calciumMg: 10 });
+    expect(editEntry(juice, { ml: 500 })).not.toHaveProperty('micros');
+  });
+
   it('changes the drink keeping ml and takenAt', () => {
     const e = editEntry(
       juice,

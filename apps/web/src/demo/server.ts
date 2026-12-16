@@ -919,6 +919,8 @@ async function route(
         date: input.date,
         takenAt: new Date(input.takenAt).toISOString(),
         drinkKey: 'drinkKey' in input ? input.drinkKey : null,
+        ...(input.micros && { micros: input.micros }),
+        ...(input.barcode && { barcode: input.barcode }),
         deleted: false,
       };
       entries[input.clientId] = { ...entry, rev: await bump(db) };
