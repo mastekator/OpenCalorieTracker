@@ -3,6 +3,7 @@ import {
   MICRO_KEYS,
   MICRO_MAX_100,
   dayMicros,
+  fromPrinted,
   microOverGrams,
   microReference,
   microsSchema,
@@ -221,5 +222,111 @@ describe('microReference (EFSA, ADR-0053 §5)', () => {
     expect(microReference('ironMg', 'female', undefined, on)).toBe(16);
     expect(microReference('fiberG', 'female', born(14), on)).toBe(21);
     expect(microReference('ironMg', 'female', born(10), on)).toBe(13);
+  });
+});
+
+describe('label (ADR-0064 §1)', () => {
+  it('is accepted by the schema and carried by scaleMicros for kept keys only', () => {
+    const m: Micros = { vitCMg: 10, ironMg: 2, label: ['vitCMg', 'ironMg'] };
+    expect(microsSchema.parse(m)).toEqual(m);
+    expect(() => microsSchema.parse({ label: ['zincMg'] })).toThrow();
+    expect(
+      scaleMicros(m, (v, k) => (k === 'ironMg' ? undefined : v * 2)),
+    ).toEqual({ vitCMg: 20, label: ['vitCMg'] });
+    expect(scaleMicros({ vitCMg: 1, label: [] }, (v) => v)).toEqual({
+      vitCMg: 1,
+    });
+  });
+
+  it('does not change day totals or coverage', () => {
+    const plain = dayMicros([{ kcal: 100, micros: { vitCMg: 5 } }]);
+    expect(
+      dayMicros([{ kcal: 100, micros: { vitCMg: 5, label: ['vitCMg'] } }]),
+    ).toEqual(plain);
+  });
+});
+
+describe('fromPrinted (ADR-0064 §2)', () => {
+  it('converts units to the key unit and lists every key in label', () => {
+    expect(
+      fromPrinted(
+        [
+          { key: 'fiberG', value: 500, unit: 'mg' },
+          { key: 'calciumMg', value: 0.12, unit: 'g' },
+          { key: 'ironMg', value: 800, unit: 'mcg' },
+          { key: 'vitDMcg', value: 0.002, unit: 'mg' },
+        ],
+        100,
+      ),
+    ).toEqual({
+      fiberG: 0.5,
+      calciumMg: 120,
+      ironMg: 0.8,
+      vitDMcg: 2,
+      label: ['fiberG', 'calciumMg', 'ironMg', 'vitDMcg'],
+    });
+  });
+
+  it('takes sodium from salt only when sodium is not printed', () => {
+    expect(fromPrinted([{ key: 'salt', value: 1, unit: 'g' }], 100)).toEqual({
+      sodiumMg: 400,
+      label: ['sodiumMg'],
+    });
+    expect(
+      fromPrinted(
+        [
+          { key: 'salt', value: 1, unit: 'g' },
+          { key: 'sodiumMg', value: 300, unit: 'mg' },
+        ],
+        100,
+      ),
+    ).toEqual({ sodiumMg: 300, label: ['sodiumMg'] });
+  });
+
+  it('takes IU for vitamin D only', () => {
+    expect(
+      fromPrinted(
+        [
+          { key: 'vitDMcg', value: 200, unit: 'iu' },
+          { key: 'vitCMg', value: 200, unit: 'iu' },
+        ],
+        100,
+      ),
+    ).toEqual({ vitDMcg: 5, label: ['vitDMcg'] });
+  });
+
+  it('drops a key above the cap for the amount and keeps the first of a repeated key', () => {
+    expect(
+      fromPrinted(
+        [
+          { key: 'vitDMcg', value: 300, unit: 'mcg' },
+          { key: 'ironMg', value: 2, unit: 'mg' },
+          { key: 'ironMg', value: 9, unit: 'mg' },
+        ],
+        100,
+      ),
+    ).toEqual({ ironMg: 2, label: ['ironMg'] });
+    expect(
+      fromPrinted([{ key: 'vitDMcg', value: 300, unit: 'mcg' }], 200),
+    ).toEqual({ vitDMcg: 300, label: ['vitDMcg'] });
+  });
+
+  it('gives undefined for an empty or fully dropped table', () => {
+    expect(fromPrinted([], 100)).toBeUndefined();
+    expect(
+      fromPrinted([{ key: 'vitCMg', value: 1, unit: 'iu' }], 100),
+    ).toBeUndefined();
+  });
+});
+
+describe('dayMicros with drink marks (ADR-0064 §4)', () => {
+  it('adds a drink mark to totals; with 0 kcal coverage stays the same', () => {
+    const meals = [{ kcal: 200, micros: { calciumMg: 100 } }, { kcal: 200 }];
+    const day = dayMicros([
+      ...meals,
+      { kcal: 0, micros: { calciumMg: 50, label: ['calciumMg' as const] } },
+    ]);
+    expect(day.totals.calciumMg).toBe(150);
+    expect(day.coverage.calciumMg).toBe(dayMicros(meals).coverage.calciumMg);
   });
 });
