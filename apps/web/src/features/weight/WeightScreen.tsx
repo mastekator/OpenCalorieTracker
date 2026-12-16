@@ -407,6 +407,21 @@ const WeightRow = memo(function WeightRow({
         type="button"
         className="list-row list-row--interactive weight-screen__row"
         data-selected={selected || undefined}
+        // VoiceOver reads date, weight, fat, change, status (OCT-1093 §8), not the visual order.
+        aria-label={[
+          day,
+          weight,
+          fat && t('weight_screen.row_fat', { fat }),
+          diff,
+          status !== 'synced' &&
+            t(
+              status === 'pending'
+                ? 'meal.status.pending'
+                : 'meal.status.error',
+            ),
+        ]
+          .filter(Boolean)
+          .join(', ')}
         onClick={() => onEdit(date)}
         onPointerEnter={(e) => {
           if (e.pointerType === 'mouse') onHover(date);

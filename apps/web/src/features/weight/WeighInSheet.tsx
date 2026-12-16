@@ -441,37 +441,39 @@ function WeighIn({
               label={t('weighing.fat')}
               description={t('weighing.fat_hint')}
             >
-              <InlineNumber
-                label={t('weighing.fat_a11y')}
-                value={fat}
-                onChange={(n) => {
-                  setFat(n);
-                  setFatError(false);
-                }}
-                decimals={1}
-                minDecimals={0}
-                unit="%"
-                unitAlways
-                placeholder="—"
-                error={fatError}
-              />
-              {edit !== undefined && fat !== null && (
-                <button
-                  type="button"
-                  className="weigh-in__fat-clear"
-                  aria-label={t('weighing.fat_clear')}
-                  onClick={() => {
-                    // Rendered empty first, or the field starts typing from the old value.
-                    flushSync(() => {
-                      setFat(null);
-                      setFatError(false);
-                    });
-                    fatInput()?.focus();
+              <span className="weigh-in__fat-value">
+                <InlineNumber
+                  label={t('weighing.fat_a11y')}
+                  value={fat}
+                  onChange={(n) => {
+                    setFat(n);
+                    setFatError(false);
                   }}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              )}
+                  decimals={1}
+                  minDecimals={0}
+                  unit="%"
+                  unitAlways
+                  placeholder="—"
+                  error={fatError}
+                />
+                {edit !== undefined && fat !== null && (
+                  <button
+                    type="button"
+                    className="weigh-in__fat-clear"
+                    aria-label={t('weighing.fat_clear')}
+                    onClick={() => {
+                      // Rendered empty first, or the field starts typing from the old value.
+                      flushSync(() => {
+                        setFat(null);
+                        setFatError(false);
+                      });
+                      fatInput()?.focus();
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+              </span>
             </FormRow>
           </List>
           {fatError && (

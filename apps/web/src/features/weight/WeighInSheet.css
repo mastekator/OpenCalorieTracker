@@ -97,6 +97,23 @@
   color: var(--color-danger);
 }
 
+/* The date never breaks inside a word; when it does not fit, it moves under the label. */
+.weigh-in .list-row:has(> .list-row__value) {
+  flex-wrap: wrap;
+}
+
+.weigh-in .list-row__value {
+  margin-inline-start: auto;
+  overflow-wrap: normal;
+}
+
+/* The field and its × wrap together, next to the label or under it. */
+.weigh-in__fat-value {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
 /* Body fat row (OCT-1093 sheet A–D): the clear button keeps a 44pt target. */
 .weigh-in__fat-clear {
   display: grid;
