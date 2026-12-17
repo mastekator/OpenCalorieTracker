@@ -1,5 +1,5 @@
 import type { RecognizedDish } from '../recognition.js';
-import { scaleMicros } from '../micros/micros.js';
+import { scaleMicros, type Micros } from '../micros/micros.js';
 import { round1, type DishUnit } from '../units.js';
 import { amountGrams, defaultAmount } from './amount.js';
 import type {
@@ -20,6 +20,8 @@ export type PackageHintDish = RecognizedDish & {
   packG?: number;
   /** Pieces in the package, when printed (ADR-0050 §1). */
   pieces?: number;
+  /** `?mode=label`: the printed micronutrients for `grams` (ADR-0064 §1). */
+  micros?: Micros;
 };
 
 /** A dish for the edit screen after `mergePackages`. */
@@ -36,6 +38,8 @@ export type MergedDish = Omit<RecognizedDish, 'confidence' | 'ref' | 'unit'> & {
   /** A dish without a found product: the printed package weight and pieces, counted in shares (ADR-0050 §2). */
   packG?: number;
   pieces?: number;
+  /** A found product's or the label's printed micronutrients. */
+  micros?: Micros;
   /** Another code the AI read on the package, offered as «Replace» (ADR-0036 §4). */
   alt?: {
     code: string;
@@ -161,6 +165,8 @@ export function mergePackages(
         unit: product?.per ?? unit,
         ...(product?.per === 'ml' && { drink: true }),
         ...(product?.per === 'ml' && product.alcohol && { alcohol: true }),
+        // The printed vitamins and minerals, lost here before (OCT-1113).
+        ...(dish.micros && { micros: dish.micros }),
         source: 'label',
         barcode,
         ...(alt && { alt }),
