@@ -9,6 +9,7 @@ import {
 import { explainCheckin, getExplanation } from '../../api/checkin';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import { useSession } from '../../app/SessionContext';
+import { glueNumbers } from './glueNumbers';
 import { hasConsent, readConsents } from '../../data/aiConsents';
 import {
   saveExplanation,
@@ -97,8 +98,8 @@ export function ExplainNote({ state }: { state: ExplainState }) {
     body = (
       <>
         <div className="ain__txt">
-          <p>{state.text.happened}</p>
-          <p>{state.text.toTry}</p>
+          <p>{glueNumbers(state.text.happened)}</p>
+          <p>{glueNumbers(state.text.toTry)}</p>
         </div>
         {state.meta && <p className="ain__meta">{state.meta}</p>}
         {state.stale === 'refresh' ? (
