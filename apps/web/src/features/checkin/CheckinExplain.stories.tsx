@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useT } from '../../i18n';
 import { ExplainNote, type ExplainState } from './CheckinExplain';
-import { EXPLAIN_LONG, explainText } from './checkinFixtures';
+import { CHECKIN_TODAY, EXPLAIN_LONG, explainText } from './checkinFixtures';
 
 const noop = () => {};
 const text = (o: Partial<Extract<ExplainState, { kind: 'text' }>> = {}) =>
   ({
     kind: 'text',
     text: explainText('en'),
-    meta: 'Nov 23 · Text: Google Gemini, gemini-2.5-flash',
+    meta: 'Google Gemini|gemini-2.5-flash',
     stale: null,
     onRefresh: noop,
     ...o,
@@ -23,18 +24,33 @@ const meta = {
     ),
   ],
   args: { state: text() },
-  // The sample text follows the toolbar's language.
-  render: (args, { globals }) => (
-    <ExplainNote
-      state={
-        args.state.kind === 'text' && args.state.text === explainText('en')
-          ? { ...args.state, text: explainText(globals.locale) }
-          : args.state
-      }
-    />
-  ),
+  render: (args) => <Localized state={args.state} />,
 } satisfies Meta<typeof ExplainNote>;
 export default meta;
+
+/** The sample text and the «date · Text: provider, model» line follow the toolbar's language. */
+function Localized({ state }: { state: ExplainState }) {
+  const { t, locale } = useT();
+  if (state.kind !== 'text') return <ExplainNote state={state} />;
+  const [provider = '', model = ''] = state.meta?.split('|') ?? [];
+  return (
+    <ExplainNote
+      state={{
+        ...state,
+        text:
+          state.text === explainText('en') ? explainText(locale) : state.text,
+        meta: t('checkin.ai.meta', {
+          provider,
+          model,
+          date: new Intl.DateTimeFormat(locale, {
+            day: 'numeric',
+            month: 'short',
+          }).format(new Date(`${CHECKIN_TODAY}T12:00:00`)),
+        }),
+      }}
+    />
+  );
+}
 type Story = StoryObj<typeof meta>;
 
 const dark = { theme: 'dark' };
@@ -47,7 +63,7 @@ export const TextDark: Story = { globals: dark };
 export const TextRussian: Story = { globals: ru };
 /** The fallback model answered: its name in the same line (ADR-0052). */
 export const Fallback: Story = {
-  args: { state: text({ meta: 'Nov 23 · Text: OpenAI, gpt-4.1-mini' }) },
+  args: { state: text({ meta: 'OpenAI|gpt-4.1-mini' }) },
 };
 /** The setting is off: one tap asks. */
 export const Ask: Story = {
@@ -86,5 +102,19 @@ export const Long320: Story = {
 };
 export const Long320Dark: Story = {
   ...Long320,
+  globals: { ...ru, ...phone320, ...dark },
+};
+/** 320 px, Russian, text at 150 %: «Данные недели изменились» keeps whole words, «Обновить» wraps. */
+export const StaleRussian320LargeText: Story = {
+  ...Stale,
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '150%';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  globals: { ...ru, ...phone320 },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const StaleRussian320LargeTextDark: Story = {
+  ...StaleRussian320LargeText,
   globals: { ...ru, ...phone320, ...dark },
 };

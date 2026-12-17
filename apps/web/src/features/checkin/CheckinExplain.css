@@ -77,7 +77,9 @@
   border-top: 1px solid var(--color-separator);
 }
 .ain__bar .ain__line {
-  flex: 1 1 min-content;
+  /* Whole words: on a narrow card «Update» wraps under the line instead. */
+  flex: 1 1 12em;
+  overflow-wrap: normal;
   padding: var(--space-2) 0;
 }
 .ain__wait {

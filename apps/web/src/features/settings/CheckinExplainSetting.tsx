@@ -17,18 +17,34 @@ export function CheckinExplainSetting() {
 }
 
 function Group() {
-  const { t } = useT();
   const db = useDb();
   const settings = useSettings();
   const { status } = useAiStatus(false);
   if (!settings || !status || status.recognition === 'not_configured')
     return null;
-  const on = settings.checkinExplainEnabled !== false;
-  const sent = t(
-    settings.reportWeight !== false && settings.reportProfile !== false
-      ? 'checkin.ai.sent'
-      : 'checkin.ai.sent_no_weight',
+  return (
+    <CheckinExplainGroup
+      on={settings.checkinExplainEnabled !== false}
+      withWeight={
+        settings.reportWeight !== false && settings.reportProfile !== false
+      }
+      onChange={(v) => void patchSettings(db, { checkinExplainEnabled: v })}
+    />
   );
+}
+
+/** The group itself, for stories. */
+export function CheckinExplainGroup({
+  on,
+  withWeight,
+  onChange,
+}: {
+  on: boolean;
+  withWeight: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const { t } = useT();
+  const sent = t(withWeight ? 'checkin.ai.sent' : 'checkin.ai.sent_no_weight');
   return (
     <List title={t('ai_settings.checkin_group')}>
       <ListRow
@@ -41,9 +57,7 @@ function Group() {
         value={
           <Switch
             checked={on}
-            onChange={(v) =>
-              void patchSettings(db, { checkinExplainEnabled: v })
-            }
+            onChange={onChange}
             label={t('ai_settings.checkin_explain')}
           />
         }
