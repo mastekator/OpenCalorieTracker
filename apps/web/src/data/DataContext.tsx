@@ -10,6 +10,7 @@ import {
   accountSettingsSchema,
   activeOn,
   dayProgress,
+  type CheckinExplanation,
   type Supplement,
   type SupplementCreate,
   type SupplementPatch,
@@ -412,6 +413,26 @@ export const useSettings = () =>
     async (db) =>
       (await db.get('kv', 'settings')) as AccountSettings | undefined,
   );
+
+/** The weekly check-in's explanation row from sync or the last POST/GET (ADR-0058 §2). */
+export const useCheckinExplanation = () =>
+  useLocal(
+    'checkinExplanation',
+    async (db) =>
+      ((await db.get('kv', 'checkinExplanation')) ??
+        null) as CheckinExplanation | null,
+  );
+
+/** Keeps a POST or GET answer unless sync already brought a newer one. */
+export async function saveExplanation(db: Db, row: CheckinExplanation | null) {
+  const tx = db.transaction('kv', 'readwrite');
+  const kept = (await tx.store.get('checkinExplanation')) as
+    CheckinExplanation | undefined;
+  if (row && !(kept && kept.updatedAt > row.updatedAt))
+    await tx.store.put(row, 'checkinExplanation');
+  await tx.done;
+  emitChange();
+}
 
 /**
  * GET /api/ai/status, one request per screen online; offline (or while it loads) the last

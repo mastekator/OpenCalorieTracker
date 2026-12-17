@@ -1463,6 +1463,26 @@ export const en = {
       'On Mondays on Today: how the week went and whether your target fits. Your target changes only when you tap Apply.',
   },
   checkin: {
+    ai: {
+      title: 'In words',
+      aria: 'AI explanation',
+      ask_lead:
+        'Why the week went this way and what to try next, in 2–4 sentences.',
+      ask: 'Explain in words',
+      sent: 'Daily totals for the week, dish names and your weight change are sent to the provider\u00a0— no photos, name or email.',
+      sent_no_weight:
+        'Daily totals for the week and dish names are sent to the provider\u00a0— no weight, photos, name or email.',
+      loading: 'Writing the explanation…',
+      ready: 'Explanation ready',
+      error: 'Couldn’t get an explanation',
+      retry: 'Try again',
+      meta: '{date} · Text: {provider}, {model}',
+      stale: 'This week’s data has changed',
+      refresh: 'Update',
+      stale_offline:
+        'This week’s data has changed. You can update it when you’re online.',
+      stale_limit: 'This week’s data has changed. No more updates this week.',
+    },
     title: 'Weekly check-in',
     card_ok: 'Your target fits',
     card_offer: 'A target suggestion is ready',
@@ -2229,6 +2249,11 @@ export const en = {
     },
   },
   ai_settings: {
+    checkin_group: 'Weekly check-in',
+    checkin_explain: 'AI explanation in the weekly check-in',
+    checkin_explain_on: 'Once a week, when you open the check-in. {sent}',
+    checkin_explain_off:
+      'Off: the check-in shows an Explain in words button. {sent}',
     device: 'On this device',
     device_switch: 'AI on this device',
     device_note:

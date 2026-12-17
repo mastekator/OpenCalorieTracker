@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
 import { actualExpenditure, addDays, suggestNorm } from '@oct/shared';
+import { ExplainNote } from './CheckinExplain';
 import { CheckinView } from './CheckinScreen';
 import {
   CHECKIN_NORM,
@@ -10,6 +11,8 @@ import {
   checkinDays,
   checkinOf,
   checkinWeighings,
+  EXPLAIN_LONG,
+  explainText,
 } from './checkinFixtures';
 
 const meta = {
@@ -217,4 +220,57 @@ export const Extreme320Russian: Story = { ...Extreme320, globals: ru };
 export const Extreme320RussianDark: Story = {
   ...Extreme320,
   globals: { ...dark, ...ru },
+};
+
+/** OCT-923: the explanation under the conclusion, above the report; the conclusion stays above the fold. */
+export const Explained: Story = {
+  render: (args, { globals }) => (
+    <CheckinView
+      {...args}
+      explain={
+        <ExplainNote
+          state={{
+            kind: 'text',
+            text: explainText(globals.locale),
+            meta: 'Nov 23 · Text: Google Gemini, gemini-2.5-flash',
+            stale: null,
+            onRefresh: () => {},
+          }}
+        />
+      }
+    />
+  ),
+};
+export const ExplainedDark: Story = { ...Explained, globals: dark };
+export const ExplainedRussian: Story = { ...Explained, globals: ru };
+export const ExplainedDesktop: Story = {
+  ...Explained,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** Writing the explanation: the rest of the screen works. */
+export const Explaining: Story = {
+  args: { explain: <ExplainNote state={{ kind: 'wait' }} /> },
+};
+export const ExplainingDark: Story = { ...Explaining, globals: dark };
+/** 320 px, Russian: the longest dish name and word, data changed. */
+export const Explained320: Story = {
+  args: {
+    explain: (
+      <ExplainNote
+        state={{
+          kind: 'text',
+          text: EXPLAIN_LONG,
+          meta: '23 нояб. · Текст: OpenAI, gpt-4.1-mini',
+          stale: 'refresh',
+          onRefresh: () => {},
+        }}
+      />
+    ),
+  },
+  globals: { ...ru, viewport: { value: 'phone320' } },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const Explained320Dark: Story = {
+  ...Explained320,
+  globals: { ...ru, ...dark, viewport: { value: 'phone320' } },
 };

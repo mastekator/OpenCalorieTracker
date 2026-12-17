@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type {
+  CheckinExplanation,
   Cook,
   FridgeItem,
   Meal,
@@ -10,10 +11,12 @@ import type {
   SyncResponse,
 } from '@oct/shared';
 import {
+  addDays,
   octExportSupplementDoseSchema,
   octExportSupplementSchema,
   recipeInputSchema,
   supplementPhotoSchema,
+  weekOf,
 } from '@oct/shared';
 import { deleteDB, openDB } from 'idb';
 import { ApiError } from '../api/client';
@@ -29,6 +32,7 @@ import {
   UNAVAILABLE_EVENT,
 } from './server';
 import { sampleFileName } from './samples';
+import { localToday } from '../features/diary/day';
 
 const any = z.unknown();
 const sync = (since: number) =>
@@ -219,6 +223,28 @@ describe('demoApi', () => {
         { method: 'POST', body: new Blob(['jpeg']) },
       ),
     ).toMatchObject({ source: 'none', label: 'not_found' });
+  });
+
+  it('check-in explanation: ready at once, idempotent per week, in the next sync (OCT-1128)', async () => {
+    const today = localToday();
+    const body = {
+      week: weekOf(addDays(today, -7)).from,
+      today,
+      useProfile: true,
+      locale: 'en',
+    };
+    const { rev } = await sync(0);
+    const post = () =>
+      demoApi('/api/checkin/explanation', any, {
+        method: 'POST',
+        body,
+      }) as Promise<CheckinExplanation>;
+    const first = await post();
+    expect(first).toMatchObject({ week: body.week, status: 'ready', calls: 1 });
+    expect(first.text?.happened).toBeTruthy();
+    expect(await post()).toEqual(first);
+    expect((await sync(rev)).checkinExplanation).toEqual(first);
+    expect(await demoApi('/api/checkin/explanation', any, {})).toEqual(first);
   });
 
   it('answers an unknown route with demo_unavailable', async () => {

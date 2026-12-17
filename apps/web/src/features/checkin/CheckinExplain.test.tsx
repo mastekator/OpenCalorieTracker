@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import {
+  checkinFingerprint,
+  type AccountSettings,
+  type AiStatus,
+  type CheckinExplainRequest,
+  type CheckinExplanation,
+  type MeResponse,
+} from '@oct/shared';
+import { SessionContext } from '../../app/SessionContext';
+import { DataProvider } from '../../data/DataContext';
+import { openUserDb } from '../../data/db';
+import { clearLocal } from '../../data/user';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { CheckinExplain } from './CheckinExplain';
+import { CHECKIN_TODAY, checkinDays, checkinOf } from './checkinFixtures';
+
+const USER = { id: 11, units: 'metric' } as MeResponse;
+const c = checkinOf();
+const AI: AiStatus = {
+  recognition: 'ready',
+  interview: 'ready',
+  providerName: 'Google Gemini',
+  baseUrlHost: null,
+  refineLimit: null,
+  userKeysDisabledNotice: false,
+  serverAdminOnly: false,
+};
+const TEXT = {
+  happened: 'You ate close to target.',
+  toTry: 'Try lighter dinners.',
+};
+const row = (o: Partial<CheckinExplanation> = {}): CheckinExplanation => ({
+  week: c.from,
+  status: 'ready',
+  error: null,
+  text: TEXT,
+  fingerprint: checkinFingerprint(c),
+  locale: 'en',
+  useProfile: true,
+  provider: 'Google Gemini',
+  model: 'gemini-2.5-flash',
+  calls: 1,
+  createdAt: Date.UTC(2026, 10, 23),
+  updatedAt: Date.UTC(2026, 10, 23),
+  ...o,
+});
+const SYNC = { rev: 3, more: false, meals: [], deletedMealClientIds: [] };
+
+let posts: CheckinExplainRequest[] = [];
+let gets = 0;
+let answer: () => Response;
+let polled: () => Response;
+
+beforeEach(() => {
+  localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
+  posts = [];
+  gets = 0;
+  answer = () => Response.json(row(), { status: 202 });
+  polled = () => Response.json(row());
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/sync')) return Response.json(SYNC);
+      if (url === '/api/checkin/explanation' && init?.method === 'POST') {
+        posts.push(JSON.parse(init.body as string) as CheckinExplainRequest);
+        return answer();
+      }
+      if (url === '/api/checkin/explanation') {
+        gets++;
+        return polled();
+      }
+      throw new TypeError('no server in this test');
+    }),
+  );
+});
+afterEach(async () => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  await clearLocal(USER.id);
+});
+
+const mount = async ({
+  settings = {},
+  ai = AI as AiStatus | null,
+  kept = null as CheckinExplanation | null,
+  online = true,
+  week = c,
+} = {}) => {
+  const db = await openUserDb(USER.id);
+  await db.put('kv', 3, 'rev');
+  await db.put(
+    'kv',
+    { locale: 'en', ...settings } as AccountSettings,
+    'settings',
+  );
+  if (ai) await db.put('kv', ai, 'aiStatus');
+  if (kept) await db.put('kv', kept, 'checkinExplanation');
+  db.close();
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+  render(
+    <I18nProvider>
+      <SessionContext
+        value={{
+          user: USER,
+          refresh: async () => {},
+          signedIn: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <DataProvider user={USER}>
+          <CheckinExplain
+            c={week}
+            today={CHECKIN_TODAY}
+            normKcal={2400}
+            online={online}
+          />
+        </DataProvider>
+      </SessionContext>
+    </I18nProvider>,
+  );
+};
+const block = () => screen.queryByRole('region', { name: 'AI explanation' });
+// Lets the local reads and a would-be request settle before asserting nothing happened.
+const settle = () => act(() => new Promise((r) => setTimeout(r, 50)));
+
+describe('CheckinExplain (OCT-1128)', () => {
+  it('setting on: asks once on opening and shows the text with the answerer', async () => {
+    await mount();
+    expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+    expect(posts).toEqual([
+      { week: c.from, today: CHECKIN_TODAY, useProfile: true, locale: 'en' },
+    ]);
+    expect(block()!.textContent).toContain(
+      'Text: Google Gemini, gemini-2.5-flash',
+    );
+    await settle();
+    expect(posts).toHaveLength(1);
+  });
+
+  it('a second tab: a pending row from sync sends no POST and is polled until ready', async () => {
+    await mount({ kept: row({ status: 'pending', text: null }) });
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(block()!.getAttribute('aria-busy')).toBe('true');
+    expect(
+      await screen.findByText(TEXT.happened, {}, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(gets).toBeGreaterThan(0);
+    expect(posts).toHaveLength(0);
+  });
+
+  it('a row of last week counts as none', async () => {
+    await mount({
+      kept: row({
+        week: '2026-11-09',
+        text: { happened: 'Old', toTry: 'Old' },
+      }),
+    });
+    await screen.findByText(TEXT.happened);
+    expect(screen.queryByText('Old')).toBeNull();
+    expect(posts).toHaveLength(1);
+  });
+
+  it('setting off: the button, one tap is one POST', async () => {
+    await mount({ settings: { checkinExplainEnabled: false } });
+    const ask = await screen.findByRole('button', { name: 'Explain in words' });
+    await settle();
+    expect(posts).toHaveLength(0);
+    fireEvent.click(ask);
+    await screen.findByText(TEXT.happened);
+    expect(posts).toHaveLength(1);
+  });
+
+  it('without «Use my profile» the button says no weight is sent and the request says so', async () => {
+    await mount({
+      settings: { checkinExplainEnabled: false, reportProfile: false },
+    });
+    const ask = await screen.findByRole('button', { name: 'Explain in words' });
+    expect(block()!.textContent).toContain('no weight');
+    fireEvent.click(ask);
+    await screen.findByText(TEXT.happened);
+    expect(posts[0]!.useProfile).toBe(false);
+  });
+
+  it('offline with this week’s text: the text, no Update even when the data changed', async () => {
+    await mount({ online: false, kept: row({ fingerprint: 'changed' }) });
+    await screen.findByText(TEXT.happened);
+    expect(block()!.textContent).toContain(
+      'You can update it when you’re online',
+    );
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('offline without text, no AI, or fewer than 3 days: no block, no requests', async () => {
+    await mount({ online: false });
+    await settle();
+    expect(block()).toBeNull();
+    cleanup();
+    await clearLocal(USER.id);
+    await mount({ ai: null });
+    await settle();
+    expect(block()).toBeNull();
+    cleanup();
+    await clearLocal(USER.id);
+    await mount({ week: checkinOf({ days: checkinDays(2000, 6) }) });
+    await settle();
+    expect(block()).toBeNull();
+    expect(posts).toHaveLength(0);
+  });
+
+  it('a failed row: «Couldn’t get an explanation», not asked again, Try again refreshes', async () => {
+    await mount({
+      kept: row({ status: 'failed', text: null, error: 'ai_unavailable' }),
+    });
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await settle();
+    expect(posts).toHaveLength(0);
+    fireEvent.click(retry);
+    await screen.findByText(TEXT.happened);
+    expect(posts[0]!.refresh).toBe(true);
+  });
+
+  it('the limit: an error without Try again; a stale text without Update', async () => {
+    await mount({ kept: row({ status: 'failed', text: null, calls: 3 }) });
+    await screen.findByText('Couldn’t get an explanation');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    cleanup();
+    await clearLocal(USER.id);
+    await mount({ kept: row({ fingerprint: 'changed', calls: 3 }) });
+    await screen.findByText(
+      'This week’s data has changed. No more updates this week.',
+    );
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+  });
+
+  it('a 429 limit answer hides Try again; a busy one keeps it', async () => {
+    answer = () =>
+      Response.json(
+        { error: { code: 'checkin_explain_limit' } },
+        { status: 429 },
+      );
+    await mount();
+    await screen.findByText('Couldn’t get an explanation');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    cleanup();
+    await clearLocal(USER.id);
+    answer = () =>
+      Response.json({ error: { code: 'too_many_attempts' } }, { status: 429 });
+    await mount();
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }),
+    ).toBeTruthy();
+  });
+
+  it('the week’s data changed: Update asks again with refresh', async () => {
+    await mount({ kept: row({ fingerprint: 'changed' }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]!.refresh).toBe(true);
+  });
+
+  it('a 422 hides the block', async () => {
+    answer = () =>
+      Response.json(
+        { error: { code: 'checkin_too_few_days' } },
+        { status: 422 },
+      );
+    await mount();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    await waitFor(() => expect(block()).toBeNull());
+  });
+});

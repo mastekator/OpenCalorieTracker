@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { IDBPTransaction, StoreNames } from 'idb';
-import type { ProfileResponse, StoredAward, SyncResponse } from '@oct/shared';
+import type {
+  CheckinExplanation,
+  ProfileResponse,
+  StoredAward,
+  SyncResponse,
+} from '@oct/shared';
 import { api } from '../api/client';
 import { emitChange } from './changes';
 import type { Choices, Db, OctDb } from './db';
@@ -99,6 +104,12 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   const profile = (await kv.get('profile')) as ProfileResponse | undefined;
   if (page.profile && !(profile && profile.rev > page.profile.rev))
     await kv.put(page.profile, 'profile');
+  // A POST or GET answer stored while this page was in flight may be newer.
+  const explanation = page.checkinExplanation;
+  const kept = (await kv.get('checkinExplanation')) as
+    CheckinExplanation | undefined;
+  if (explanation && !(kept && kept.updatedAt > explanation.updatedAt))
+    await kv.put(explanation, 'checkinExplanation');
   const weighings = tx.objectStore('weighings');
   for (const { date, weightKg, bodyFatPct } of page.weighings ?? [])
     if (await pending.count(`weighing:${date}`)) continue;

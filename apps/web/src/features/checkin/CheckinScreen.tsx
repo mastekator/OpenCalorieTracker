@@ -49,6 +49,7 @@ import { OfferActs, OfferNote, OfferPair } from '../weight/OfferCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import '../weight/BurnCard.css';
 import '../weight/OfferCard.css';
+import { CheckinExplain } from './CheckinExplain';
 import { useWeekCheckin } from './useWeekCheckin';
 import './CheckinScreen.css';
 
@@ -83,6 +84,8 @@ type ViewProps = {
   /** The profile: a goal or a target. */
   onProfile: () => void;
   onReport: () => void;
+  /** The AI explanation under the conclusion (OCT-923); absent without AI. */
+  explain?: ReactNode;
 };
 
 type Calc = [label: string, value: string, sub?: string, sum?: boolean];
@@ -107,6 +110,7 @@ export function CheckinView({
   onLogWeight,
   onProfile,
   onReport,
+  explain,
 }: ViewProps) {
   const { t, num, locale } = useT();
   const f = useWeightFormat(units);
@@ -589,6 +593,7 @@ export function CheckinView({
         </h2>
         {verdict[2]}
       </section>
+      {explain}
       <List>
         <ListRow onClick={onReport}>{t('checkin.report')}</ListRow>
       </List>
@@ -693,6 +698,14 @@ export function CheckinScreen() {
         onLogWeight={() => setLogging(true)}
         onProfile={() => navigate('/profile')}
         onReport={() => navigate(reportPath(c.from, c.to))}
+        explain={
+          <CheckinExplain
+            c={c}
+            today={today}
+            normKcal={norm?.kcal ?? null}
+            online={online}
+          />
+        }
       />
       <WeighInSheet
         open={logging}

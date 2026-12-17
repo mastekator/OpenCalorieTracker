@@ -3,6 +3,14 @@ import { z } from 'zod';
 import {
   accountSettingsPatchSchema,
   addDays,
+  checkinExplainRequestSchema,
+  checkinFingerprint,
+  CHECKIN_EXPLAIN_WEEK_LIMIT,
+  effectiveNorm,
+  EXPENDITURE_RULES,
+  periodDays,
+  weekCheckin,
+  type CheckinExplanation,
   API_VERSION,
   MIN_CLIENT_VERSION,
   awardsPutSchema,
@@ -133,6 +141,8 @@ type Kv = {
   fridgeItems: Rows<FridgeItem>;
   cooks: Record<string, StoredCook>;
   readyDishes: Rows<ReadyDish>;
+  /** Absent until the first «Explain in words» (ADR-0058 §1). */
+  checkinExplanation?: CheckinExplanation & { rev: number };
   /** By id; a deleted one stays as a tombstone for the sync. */
   supplements: Record<string, Supplement & { deleted?: true }>;
   /** By clientId. */
@@ -464,6 +474,7 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
   const changed = (await db.getAll('meals')).filter((m) => m.rev > since);
   const settings = await get(db, 'settings');
   const profile = await get(db, 'profile');
+  const explanation = await get(db, 'checkinExplanation');
   const newChoices = Object.entries(choices).filter(([, c]) => c.rev > since);
   // shortcut: one page; the demo holds a few hundred changes at most, far below SYNC_PAGE_SIZE.
   return {
@@ -475,6 +486,8 @@ async function sync(db: ServerDb, since: number): Promise<SyncResponse> {
       .map((m) => m.clientId),
     ...(settings.settingsRev > since && { settings }),
     ...(profile.rev > since && { profile }),
+    ...(explanation &&
+      explanation.rev > since && { checkinExplanation: strip(explanation) }),
     ...(newChoices.length && {
       illustrationChoices: newChoices.map(([key, c]) => ({
         nameKey: key,
@@ -792,6 +805,12 @@ async function route(
       await put(db, 'settings', settings);
       return settings;
     }
+    case 'GET /checkin/explanation': {
+      const row = await get(db, 'checkinExplanation');
+      return row ? strip(row) : null;
+    }
+    case 'POST /checkin/explanation':
+      return strip(await explainCheckin(db, body));
     case 'GET /illustrations/choices':
       return Object.entries(await get(db, 'choices'))
         .filter(([, c]) => c.illustration)
@@ -1366,4 +1385,82 @@ export async function demoApi<T>(
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new ApiError(500, 'internal');
   return parsed.data;
+}
+
+/** Canned in place of a provider: the demo has no AI calls (ADR-0058 §2 in the browser). */
+const DEMO_CHECKIN_TEXT = {
+  en: {
+    happened:
+      'Most days landed close to your target, and the heavier dinners were balanced by lighter lunches. Your weight trend moved in the planned direction.',
+    toTry:
+      'Try planning the weekend dinner in advance so Saturday stays as even as the weekdays.',
+  },
+  ru: {
+    happened:
+      'Большинство дней вышли около нормы, а плотные ужины уравновешивались лёгкими обедами. Вес двигался в запланированную сторону.',
+    toTry:
+      'Попробуйте заранее продумать ужин в выходные, чтобы суббота была такой же ровной, как будни.',
+  },
+};
+
+/** The server's POST in one step: the check-in from the demo data, the answer ready at once. */
+async function explainCheckin(db: ServerDb, body: unknown) {
+  const { week, today, locale, useProfile, refresh } = valid(
+    checkinExplainRequestSchema,
+    body,
+  );
+  const kept = await get(db, 'checkinExplanation');
+  const same = kept?.week === week;
+  if (same && !refresh) return kept;
+  if (same && kept.calls >= CHECKIN_EXPLAIN_WEEK_LIMIT)
+    throw new ApiError(429, 'checkin_explain_limit');
+  const from = addDays(today, -EXPENDITURE_RULES.window);
+  const choices = await get(db, 'choices');
+  const meals = (await db.getAll('meals'))
+    .filter((m) => !m.deleted)
+    .map((m) => view(m, choices));
+  const drinks = Object.values(await get(db, 'drinkEntries')).filter(
+    (e) => !e.deleted,
+  );
+  const weighings = Object.values(await get(db, 'weighings')).flatMap(
+    ({ date, weightKg }) => (weightKg === null ? [] : [{ date, weightKg }]),
+  );
+  weighings.sort((a, b) => a.date.localeCompare(b.date));
+  const { profile, manual } = await get(db, 'profile');
+  const norm = effectiveNorm(profile, manual, today);
+  const settings = await get(db, 'settings');
+  const checkin = weekCheckin({
+    days: periodDays(meals, from, today, drinks),
+    weighings,
+    profile,
+    norm,
+    settings: {
+      normSuggestEnabled: settings.normSuggestEnabled ?? null,
+      normSnoozedUntil: settings.normSnoozedUntil ?? null,
+      adaptiveAt: manual?.adaptiveAt,
+      checkinSeenWeek: settings.checkinSeenWeek ?? null,
+      goalKeptAtKg: settings.goalKeptAtKg ?? null,
+    },
+    today,
+  });
+  if (!checkin || !norm || checkin.week.daysWithMeals < 3)
+    throw new ApiError(422, 'checkin_too_few_days');
+  const now = Date.now();
+  const row = {
+    week,
+    status: 'ready' as const,
+    error: null,
+    text: DEMO_CHECKIN_TEXT[locale === 'ru' ? 'ru' : 'en'],
+    fingerprint: checkinFingerprint(checkin),
+    locale,
+    useProfile,
+    provider: 'Demo',
+    model: 'demo',
+    calls: (same ? kept.calls : 0) + 1,
+    createdAt: same ? kept.createdAt : now,
+    updatedAt: now,
+    rev: await bump(db),
+  };
+  await put(db, 'checkinExplanation', row);
+  return row;
 }
