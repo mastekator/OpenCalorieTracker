@@ -41,7 +41,6 @@ export function ReportSettingsScreen() {
           return (
             <ListRow
               key={key}
-              disabled={inert}
               description={t(
                 inert
                   ? 'settings.report.body_needs_weight'
