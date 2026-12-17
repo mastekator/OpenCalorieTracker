@@ -7,12 +7,15 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { addDays, weighingMappingSchema } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv, type User } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import type { MealRow } from '../meals/read.js';
 import { deleteMeals } from '../meals/remove.js';
+import { serverToday } from '../profile/routes.js';
+import { deleteImportWeighings, syncProfileWeight } from '../weight/store.js';
 import {
   COMMIT_BATCH,
   commitEnergy,
@@ -28,15 +31,17 @@ import {
   readOct,
   type Draft,
 } from './draft.js';
-import {
-  guessColumns,
-  mappingSchema,
-  trackerMapping,
-  type SourceMapping,
-} from './rules.js';
+import { guessColumns, mappingSchema, trackerMapping } from './rules.js';
 import { isZip, readZipEntry } from './unzip.js';
+import {
+  commitWeighings,
+  guessWeighingColumns,
+  previewWeighings,
+  weighingMappingOf,
+  weighingRecords,
+} from './weighings.js';
 
-const SOURCES = ['oct', 'csv', 'mfp', 'cronometer'] as const;
+const SOURCES = ['oct', 'csv', 'mfp', 'cronometer', 'weighings'] as const;
 /** The meals file of an MFP export ZIP; other entries (exercise, measurements) are skipped. */
 const MFP_ENTRY = /(^|\/)nutrition[-_ ]?summary[^/]*\.csv$/i;
 
@@ -62,7 +67,9 @@ export function importRoutes({ config, db }: AppDeps) {
     if (!row) throw new ApiError(404, 'not_found');
     return {
       ...row,
-      mapping: row.mapping ? (JSON.parse(row.mapping) as SourceMapping) : null,
+      mapping: row.mapping
+        ? (JSON.parse(row.mapping) as Draft['mapping'])
+        : null,
     };
   };
 
@@ -70,11 +77,12 @@ export function importRoutes({ config, db }: AppDeps) {
     /^\d+$/.test(id)
       ? (db
           .prepare(
-            'SELECT id, status, records, committed_at FROM imports WHERE id = ? AND user_id = ?',
+            'SELECT id, source, status, records, committed_at FROM imports WHERE id = ? AND user_id = ?',
           )
           .get(Number(id), user.id) as
           | {
               id: number;
+              source: Draft['source'];
               status: 'draft' | 'done';
               records: number;
               committed_at: number;
@@ -82,17 +90,30 @@ export function importRoutes({ config, db }: AppDeps) {
           | undefined)
       : undefined;
 
+  // Today + 1: the device may already be in tomorrow, as a weighing PUT (ADR-0016 §3).
+  const maxWeighingDate = () => addDays(serverToday(), 1);
+
   const preview = (user: User, draft: Draft, include?: string) =>
-    previewDraft(draft, draftPath(config.dataDir, draft.id), {
-      daysWithEntries: new Set(
-        db
-          .prepare('SELECT DISTINCT local_date FROM meals WHERE user_id = ?')
-          .pluck()
-          .all(user.id) as string[],
-      ),
-      includeDaysWithEntries: include === '1',
-      locale: user.locale,
-    });
+    draft.source === 'weighings'
+      ? previewWeighings(
+          db,
+          user.id,
+          draftPath(config.dataDir, draft.id),
+          weighingMappingOf(draft.mapping),
+          maxWeighingDate(),
+        ).then((p) => ({ id: draft.id, ...p }))
+      : previewDraft(draft, draftPath(config.dataDir, draft.id), {
+          daysWithEntries: new Set(
+            db
+              .prepare(
+                'SELECT DISTINCT local_date FROM meals WHERE user_id = ?',
+              )
+              .pluck()
+              .all(user.id) as string[],
+          ),
+          includeDaysWithEntries: include === '1',
+          locale: user.locale,
+        });
 
   return new Hono<AuthEnv>()
     .post('/imports', requireUser, async (c) => {
@@ -174,7 +195,9 @@ export function importRoutes({ config, db }: AppDeps) {
             id,
             needsMapping: true,
             headers: head.headers,
-            columns: guessColumns(head.headers),
+            ...(source === 'weighings'
+              ? guessWeighingColumns(head.headers)
+              : { columns: guessColumns(head.headers) }),
             sample: head.sample,
           });
         return c.json(await preview(c.var.user, { id, source, mapping }));
@@ -189,12 +212,16 @@ export function importRoutes({ config, db }: AppDeps) {
     .put(
       '/imports/:id/mapping',
       requireUser,
-      validate('json', mappingSchema),
+      validate('json', z.union([mappingSchema, weighingMappingSchema])),
       async (c) => {
         const draft = draftOf(c.var.user, c.req.param('id'));
-        if (draft.source !== 'csv')
-          throw new ApiError(400, 'validation_failed');
         const mapping = c.req.valid('json');
+        if (
+          draft.source === 'weighings'
+            ? !('weight' in mapping.columns)
+            : draft.source !== 'csv' || !('name' in mapping.columns)
+        )
+          throw new ApiError(400, 'validation_failed');
         const { headers } = await csvHead(
           draftPath(config.dataDir, draft.id),
           0,
@@ -235,6 +262,21 @@ export function importRoutes({ config, db }: AppDeps) {
         const draft = draftOf(user, c.req.param('id'));
         const body = c.req.valid('json');
         const path = draftPath(config.dataDir, draft.id);
+        const finish = async (records: number) => {
+          db.prepare(
+            "UPDATE imports SET status = 'done', records = ?, committed_at = ? WHERE id = ?",
+          ).run(records, Date.now(), draft.id);
+          await rm(path, { force: true });
+          return c.json({ records });
+        };
+        if (draft.source === 'weighings') {
+          const { records } = await weighingRecords(
+            path,
+            weighingMappingOf(draft.mapping),
+            maxWeighingDate(),
+          );
+          return finish(await commitWeighings(db, user.id, draft.id, records));
+        }
         const meals = await draftMeals(
           draft,
           path,
@@ -252,11 +294,7 @@ export function importRoutes({ config, db }: AppDeps) {
         // drops a day the health app has since written with the same value.
         if (draft.source === 'oct')
           commitEnergy(db, user.id, (await readOct(path)).energyDays ?? []);
-        db.prepare(
-          "UPDATE imports SET status = 'done', records = ?, committed_at = ? WHERE id = ?",
-        ).run(records, Date.now(), draft.id);
-        await rm(path, { force: true });
-        return c.json({ records });
+        return finish(records);
       },
     )
     .get('/imports', requireUser, (c) =>
@@ -272,6 +310,16 @@ export function importRoutes({ config, db }: AppDeps) {
     .get('/imports/:id/delete-info', requireUser, (c) => {
       const row = ownImport(c.var.user, c.req.param('id'));
       if (row?.status !== 'done') throw new ApiError(404, 'not_found');
+      // An edited weighing is no longer the import's (putWeighing), so none count as edited.
+      if (row.source === 'weighings')
+        return c.json(
+          db
+            .prepare(
+              `SELECT count(*) AS records, 0 AS edited, count(*) AS days FROM weighings
+               WHERE import_id = ? AND weight_kg IS NOT NULL`,
+            )
+            .get(row.id) as { records: number; edited: number; days: number },
+        );
       return c.json(
         db
           .prepare(
@@ -301,7 +349,13 @@ export function importRoutes({ config, db }: AppDeps) {
           await deleteMeals(db, config.dataDir, user.id, meals);
           await new Promise(setImmediate);
         }
-        db.prepare('DELETE FROM imports WHERE id = ?').run(row.id);
+        db.transaction(() => {
+          if (row.source === 'weighings') {
+            deleteImportWeighings(db, user.id, row.id);
+            syncProfileWeight(db, user.id);
+          }
+          db.prepare('DELETE FROM imports WHERE id = ?').run(row.id);
+        })();
         await rm(draftPath(config.dataDir, row.id), { force: true });
       }
       return c.body(null, 204);

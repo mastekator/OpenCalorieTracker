@@ -21,6 +21,7 @@ import {
   type RowReason,
   type SourceMapping,
 } from './rules.js';
+import type { WeighingMapping } from '@oct/shared';
 
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
@@ -108,7 +109,7 @@ async function* octRows(data: OctExport): AsyncGenerator<Row> {
 
 /** The CSV rows (any non-OCT source) as dishes, the same for the preview and the commit; the date order is guessed when unset. */
 export async function csvRecords(path: string, draft: Draft, locale: Locale) {
-  const { mapping } = draft;
+  const mapping = draft.mapping as SourceMapping | null;
   if (!mapping) throw new ApiError(400, 'validation_failed');
   const { headers } = await csvHead(path, 0);
   let dateOrder = mapping.dateOrder;
@@ -141,8 +142,8 @@ export async function csvRecords(path: string, draft: Draft, locale: Locale) {
 
 export interface Draft {
   id: number;
-  source: 'oct' | 'csv' | 'mfp' | 'cronometer';
-  mapping: SourceMapping | null;
+  source: 'oct' | 'csv' | 'mfp' | 'cronometer' | 'weighings';
+  mapping: SourceMapping | WeighingMapping | null;
 }
 
 /** The preview of a draft (ADR-0026 §5): reads the file again, writes nothing. */

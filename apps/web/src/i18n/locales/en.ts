@@ -508,6 +508,7 @@ export const en = {
       mfp: 'MyFitnessPal',
       mfp_desc: 'The ZIP from “Export data” on the MFP site, or the CSV in it',
       cronometer: 'Cronometer',
+      weighings: 'Weigh-ins',
       cronometer_desc:
         'The “Servings” CSV from Export Data in account settings',
       csv: 'Other CSV',

@@ -1147,3 +1147,172 @@ describe('sweepImports', () => {
     expect(await t.files()).toEqual([]);
   });
 });
+
+describe('weighings import (ADR-0065 §4)', () => {
+  const weighing = (db: Database, date: string) =>
+    db
+      .prepare(
+        'SELECT weight_kg, body_fat_pct, import_id, rev FROM weighings WHERE date = ?',
+      )
+      .get(date) as
+      | {
+          weight_kg: number | null;
+          body_fat_pct: number | null;
+          import_id: number | null;
+          rev: number;
+        }
+      | undefined;
+  const profileWeight = (db: Database) =>
+    db
+      .prepare(
+        "SELECT p.weight_kg FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.email = 'admin@example.com'",
+      )
+      .pluck()
+      .get();
+
+  it('guesses the columns and pounds from the headers', async () => {
+    const { upload } = await setup();
+    const res = await upload(
+      'weighings',
+      'Date;Time;Weight (lbs);Body Fat %;Fat mass (kg)\n2024-03-01;07:00;176,4;25;20\n',
+    );
+    expect(await res.json()).toMatchObject({
+      needsMapping: true,
+      columns: { date: 0, time: 1, weight: 2, fat: 3 },
+      unit: 'lb',
+    });
+  });
+
+  it('previews and writes one weighing a day, never over the user’s own, and undoes the import', async () => {
+    const { db, upload, call } = await setup();
+    expect(
+      (await call('PUT', '/weighings/2024-03-02', { weightKg: 81 })).status,
+    ).toBe(200);
+    await call('PUT', '/weighings/2024-03-03', { weightKg: 85 });
+    await call('DELETE', '/weighings/2024-03-03');
+    const deletedRev = weighing(db, '2024-03-03')!.rev;
+
+    const { id } = (await (
+      await upload(
+        'weighings',
+        [
+          'Date,Time,Weight,Fat %',
+          '2024-03-01,08:30,80.2,25.1',
+          '2024-03-01,07:10,80.0,24.9',
+          '2024-03-02,07:00,79.5,24.0',
+          '2024-03-03,,79.4,70',
+          '2024-03-04,,79.3,',
+          '2024-03-04,,90,',
+          '2024-03-05,,500,',
+          '2099-01-01,,79,',
+          'bad,,79,',
+          '2024-03-06,,,',
+        ].join('\n'),
+      )
+    ).json()) as { id: number };
+    const mapping = {
+      columns: { date: 0, time: 1, weight: 2, fat: 3 },
+      unit: 'kg',
+    };
+    const res = await call('PUT', `/imports/${id}/mapping`, mapping);
+    expect(await res.json()).toEqual({
+      id,
+      period: { from: '2024-03-01', to: '2024-03-04' },
+      weighings: 3,
+      withFat: 1,
+      existingDays: 1,
+      first: [
+        { date: '2024-03-01', weightKg: 80, bodyFatPct: 24.9 },
+        { date: '2024-03-03', weightKg: 79.4, bodyFatPct: null },
+        { date: '2024-03-04', weightKg: 79.3, bodyFatPct: null },
+      ],
+      fatOutOfRange: { count: 1, rows: [{ line: 5 }] },
+      unrecognized: {
+        count: 4,
+        rows: [
+          { line: 8, reason: 'weight_out_of_range' },
+          { line: 9, reason: 'future_date' },
+          { line: 10, reason: 'bad_date' },
+          { line: 11, reason: 'no_weight' },
+        ],
+      },
+      ambiguousDates: false,
+    });
+
+    const commit = () => call('POST', `/imports/${id}/commit`, {});
+    expect(await (await commit()).json()).toEqual({ records: 3 });
+    expect(await (await commit()).json()).toEqual({ records: 3 });
+    expect(weighing(db, '2024-03-01')).toMatchObject({
+      weight_kg: 80,
+      body_fat_pct: 24.9,
+      import_id: id,
+    });
+    expect(weighing(db, '2024-03-02')).toMatchObject({
+      weight_kg: 81,
+      import_id: null,
+    });
+    // The deleted day is free, and takes a new rev so devices pull it.
+    const filled = weighing(db, '2024-03-03')!;
+    expect(filled).toMatchObject({
+      weight_kg: 79.4,
+      body_fat_pct: null,
+      import_id: id,
+    });
+    expect(filled.rev).toBeGreaterThan(deletedRev);
+    expect(profileWeight(db)).toBe(79.3);
+    expect(await (await call('GET', '/imports')).json()).toMatchObject([
+      { id, source: 'weighings', records: 3 },
+    ]);
+
+    // Edited after the import: no longer the import's, it stays.
+    await call('PUT', '/weighings/2024-03-01', { weightKg: 80.5 });
+    expect(
+      await (await call('GET', `/imports/${id}/delete-info`)).json(),
+    ).toEqual({
+      records: 2,
+      edited: 0,
+      days: 2,
+    });
+    expect((await call('DELETE', `/imports/${id}`)).status).toBe(204);
+    expect(weighing(db, '2024-03-01')).toMatchObject({ weight_kg: 80.5 });
+    expect(weighing(db, '2024-03-03')).toMatchObject({ weight_kg: null });
+    expect(weighing(db, '2024-03-04')).toMatchObject({ weight_kg: null });
+    expect(profileWeight(db)).toBe(81);
+    expect(await (await call('GET', '/imports')).json()).toEqual([]);
+  });
+
+  it('reads pounds and comma decimals, and keeps each source to its own mapping', async () => {
+    const { upload, call } = await setup();
+    const { id, unit } = (await (
+      await upload('weighings', 'Date;Weight (lbs)\n01.03.2024;176,4\n')
+    ).json()) as { id: number; unit: string };
+    expect(unit).toBe('lb');
+    expect(
+      (
+        await call('PUT', `/imports/${id}/mapping`, {
+          columns: { date: 0, name: 1, kcal: 1 },
+        })
+      ).status,
+    ).toBe(400);
+    const res = await call('PUT', `/imports/${id}/mapping`, {
+      columns: { date: 0, weight: 1 },
+      unit,
+    });
+    expect(await res.json()).toMatchObject({
+      first: [{ date: '2024-03-01', weightKg: 80, bodyFatPct: null }],
+      ambiguousDates: true,
+    });
+
+    const csv = (await (
+      await upload('csv', 'Date;Food;Calories\n2024-03-01;Rice;200\n')
+    ).json()) as { id: number };
+    expect(
+      (
+        await call('PUT', `/imports/${csv.id}/mapping`, {
+          columns: { date: 0, weight: 2 },
+          unit: 'kg',
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
