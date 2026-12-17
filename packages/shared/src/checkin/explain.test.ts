@@ -135,11 +135,24 @@ describe('checkinInput (ADR-0058 §3)', () => {
     ]);
   });
 
-  it('without the profile: no weight and no profile', () => {
+  it('without the profile: no weight, goal, age, sex or height', () => {
     const i = input(false);
     expect(i.weight).toBeNull();
     expect(i.profile).toBeNull();
+    expect(i.goal).toBeNull();
+    const json = JSON.stringify(i);
+    for (const bad of ['toGoalKg', '"age"', '"sex"', 'heightCm'])
+      expect(json).not.toContain(bad);
+  });
+
+  it('with the profile: goal, age, sex and height', () => {
+    const i = input(true);
     expect(i.goal).toBe('lose');
+    expect(i.profile).toEqual({
+      age: expect.any(Number),
+      sex: PROFILE.sex,
+      heightCm: PROFILE.heightCm,
+    });
   });
 
   it('without weighings: no weight', () => {
