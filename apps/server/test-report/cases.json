@@ -7535,5 +7535,2039 @@
       },
       "profileUpdatedOn": null
     }
+  },
+  {
+    "name": "body-fat-down-ru",
+    "locale": "ru",
+    "useProfile": true,
+    "useWeight": true,
+    "profile": {
+      "sex": "male",
+      "birthDate": "1990-05-14",
+      "heightCm": 180,
+      "weightKg": 84,
+      "activity": "light",
+      "goal": "lose",
+      "targetWeightKg": 78,
+      "deadline": null
+    },
+    "input": {
+      "from": "2026-10-05",
+      "to": "2026-11-03",
+      "today": "2026-11-03",
+      "meals": [
+        {
+          "localDate": "2026-10-05",
+          "eatenAt": "2026-10-05T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 370.5,
+          "proteinG": 11.4,
+          "fatG": 7.6,
+          "carbsG": 64.6,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 285,
+              "kcal": 370.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-05",
+          "eatenAt": "2026-10-05T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 399,
+          "proteinG": 19,
+          "fatG": 28.5,
+          "carbsG": 15.2,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 237.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-05",
+          "eatenAt": "2026-10-05T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 617.5,
+          "proteinG": 28.5,
+          "fatG": 20.9,
+          "carbsG": 76,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 361,
+              "kcal": 617.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-05",
+          "eatenAt": "2026-10-05T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 399,
+          "proteinG": 16.2,
+          "fatG": 15.2,
+          "carbsG": 47.5,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 142.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-06",
+          "eatenAt": "2026-10-06T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-06",
+          "eatenAt": "2026-10-06T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-06",
+          "eatenAt": "2026-10-06T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-06",
+          "eatenAt": "2026-10-06T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-07",
+          "eatenAt": "2026-10-07T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-07",
+          "eatenAt": "2026-10-07T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-07",
+          "eatenAt": "2026-10-07T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-07",
+          "eatenAt": "2026-10-07T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-09",
+          "eatenAt": "2026-10-09T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-09",
+          "eatenAt": "2026-10-09T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-09",
+          "eatenAt": "2026-10-09T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-09",
+          "eatenAt": "2026-10-09T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-10",
+          "eatenAt": "2026-10-10T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 243.7,
+          "proteinG": 23.1,
+          "fatG": 12.8,
+          "carbsG": 10.3,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 256.5,
+              "kcal": 243.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-10",
+          "eatenAt": "2026-10-10T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 718.2,
+          "proteinG": 48.7,
+          "fatG": 15.4,
+          "carbsG": 94.9,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 448.9,
+              "kcal": 718.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-10",
+          "eatenAt": "2026-10-10T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 666.9,
+          "proteinG": 43.6,
+          "fatG": 20.5,
+          "carbsG": 74.4,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 448.9,
+              "kcal": 666.9
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-10",
+          "eatenAt": "2026-10-10T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 346.3,
+          "proteinG": 3.8,
+          "fatG": 19.2,
+          "carbsG": 38.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 64.1,
+              "kcal": 346.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-10",
+          "eatenAt": "2026-10-09T22:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 270,
+          "proteinG": 3,
+          "fatG": 15,
+          "carbsG": 30,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 50,
+              "kcal": 270
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-11",
+          "eatenAt": "2026-10-11T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 500.2,
+          "proteinG": 15.4,
+          "fatG": 10.3,
+          "carbsG": 87.2,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 384.8,
+              "kcal": 500.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-11",
+          "eatenAt": "2026-10-11T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 538.7,
+          "proteinG": 25.7,
+          "fatG": 38.5,
+          "carbsG": 20.5,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 320.6,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-11",
+          "eatenAt": "2026-10-11T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 833.6,
+          "proteinG": 38.5,
+          "fatG": 28.2,
+          "carbsG": 102.6,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 487.4,
+              "kcal": 833.6
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-11",
+          "eatenAt": "2026-10-11T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 538.7,
+          "proteinG": 21.8,
+          "fatG": 20.5,
+          "carbsG": 64.1,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 192.4,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-12",
+          "eatenAt": "2026-10-12T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-12",
+          "eatenAt": "2026-10-12T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-12",
+          "eatenAt": "2026-10-12T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-12",
+          "eatenAt": "2026-10-12T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-13",
+          "eatenAt": "2026-10-13T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-13",
+          "eatenAt": "2026-10-13T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-13",
+          "eatenAt": "2026-10-13T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-13",
+          "eatenAt": "2026-10-13T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-14",
+          "eatenAt": "2026-10-14T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 370.5,
+          "proteinG": 11.4,
+          "fatG": 7.6,
+          "carbsG": 64.6,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 285,
+              "kcal": 370.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-14",
+          "eatenAt": "2026-10-14T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 399,
+          "proteinG": 19,
+          "fatG": 28.5,
+          "carbsG": 15.2,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 237.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-14",
+          "eatenAt": "2026-10-14T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 617.5,
+          "proteinG": 28.5,
+          "fatG": 20.9,
+          "carbsG": 76,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 361,
+              "kcal": 617.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-14",
+          "eatenAt": "2026-10-14T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 399,
+          "proteinG": 16.2,
+          "fatG": 15.2,
+          "carbsG": 47.5,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 142.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-15",
+          "eatenAt": "2026-10-15T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-15",
+          "eatenAt": "2026-10-15T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-15",
+          "eatenAt": "2026-10-15T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-15",
+          "eatenAt": "2026-10-15T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-17",
+          "eatenAt": "2026-10-17T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 500.2,
+          "proteinG": 15.4,
+          "fatG": 10.3,
+          "carbsG": 87.2,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 384.8,
+              "kcal": 500.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-17",
+          "eatenAt": "2026-10-17T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 538.7,
+          "proteinG": 25.7,
+          "fatG": 38.5,
+          "carbsG": 20.5,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 320.6,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-17",
+          "eatenAt": "2026-10-17T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 833.6,
+          "proteinG": 38.5,
+          "fatG": 28.2,
+          "carbsG": 102.6,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 487.4,
+              "kcal": 833.6
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-17",
+          "eatenAt": "2026-10-17T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 538.7,
+          "proteinG": 21.8,
+          "fatG": 20.5,
+          "carbsG": 64.1,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 192.4,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-17",
+          "eatenAt": "2026-10-16T22:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 270,
+          "proteinG": 3,
+          "fatG": 15,
+          "carbsG": 30,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 50,
+              "kcal": 270
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-18",
+          "eatenAt": "2026-10-18T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 295,
+          "proteinG": 20.5,
+          "fatG": 21.8,
+          "carbsG": 2.6,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 192.4,
+              "kcal": 295
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-18",
+          "eatenAt": "2026-10-18T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 359.1,
+          "proteinG": 28.2,
+          "fatG": 11.5,
+          "carbsG": 33.3,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 513,
+              "kcal": 359.1
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-18",
+          "eatenAt": "2026-10-18T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 795.2,
+          "proteinG": 46.2,
+          "fatG": 35.9,
+          "carbsG": 66.7,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 513,
+              "kcal": 795.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-18",
+          "eatenAt": "2026-10-18T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 121.8,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 32.1,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 230.9,
+              "kcal": 121.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-19",
+          "eatenAt": "2026-10-19T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-19",
+          "eatenAt": "2026-10-19T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-19",
+          "eatenAt": "2026-10-19T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-19",
+          "eatenAt": "2026-10-19T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-20",
+          "eatenAt": "2026-10-20T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 370.5,
+          "proteinG": 11.4,
+          "fatG": 7.6,
+          "carbsG": 64.6,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 285,
+              "kcal": 370.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-20",
+          "eatenAt": "2026-10-20T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 399,
+          "proteinG": 19,
+          "fatG": 28.5,
+          "carbsG": 15.2,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 237.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-20",
+          "eatenAt": "2026-10-20T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 617.5,
+          "proteinG": 28.5,
+          "fatG": 20.9,
+          "carbsG": 76,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 361,
+              "kcal": 617.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-20",
+          "eatenAt": "2026-10-20T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 399,
+          "proteinG": 16.2,
+          "fatG": 15.2,
+          "carbsG": 47.5,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 142.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-21",
+          "eatenAt": "2026-10-21T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-21",
+          "eatenAt": "2026-10-21T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-21",
+          "eatenAt": "2026-10-21T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-21",
+          "eatenAt": "2026-10-21T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-22",
+          "eatenAt": "2026-10-22T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-22",
+          "eatenAt": "2026-10-22T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-22",
+          "eatenAt": "2026-10-22T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-22",
+          "eatenAt": "2026-10-22T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-24",
+          "eatenAt": "2026-10-24T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 295,
+          "proteinG": 20.5,
+          "fatG": 21.8,
+          "carbsG": 2.6,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 192.4,
+              "kcal": 295
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-24",
+          "eatenAt": "2026-10-24T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 359.1,
+          "proteinG": 28.2,
+          "fatG": 11.5,
+          "carbsG": 33.3,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 513,
+              "kcal": 359.1
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-24",
+          "eatenAt": "2026-10-24T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 795.2,
+          "proteinG": 46.2,
+          "fatG": 35.9,
+          "carbsG": 66.7,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 513,
+              "kcal": 795.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-24",
+          "eatenAt": "2026-10-24T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 121.8,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 32.1,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 230.9,
+              "kcal": 121.8
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-24",
+          "eatenAt": "2026-10-23T22:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 270,
+          "proteinG": 3,
+          "fatG": 15,
+          "carbsG": 30,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 50,
+              "kcal": 270
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-25",
+          "eatenAt": "2026-10-25T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 243.7,
+          "proteinG": 23.1,
+          "fatG": 12.8,
+          "carbsG": 10.3,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 256.5,
+              "kcal": 243.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-25",
+          "eatenAt": "2026-10-25T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 718.2,
+          "proteinG": 48.7,
+          "fatG": 15.4,
+          "carbsG": 94.9,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 448.9,
+              "kcal": 718.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-25",
+          "eatenAt": "2026-10-25T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 666.9,
+          "proteinG": 43.6,
+          "fatG": 20.5,
+          "carbsG": 74.4,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 448.9,
+              "kcal": 666.9
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-25",
+          "eatenAt": "2026-10-25T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 346.3,
+          "proteinG": 3.8,
+          "fatG": 19.2,
+          "carbsG": 38.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 64.1,
+              "kcal": 346.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-26",
+          "eatenAt": "2026-10-26T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 370.5,
+          "proteinG": 11.4,
+          "fatG": 7.6,
+          "carbsG": 64.6,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 285,
+              "kcal": 370.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-26",
+          "eatenAt": "2026-10-26T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 399,
+          "proteinG": 19,
+          "fatG": 28.5,
+          "carbsG": 15.2,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 237.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-26",
+          "eatenAt": "2026-10-26T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 617.5,
+          "proteinG": 28.5,
+          "fatG": 20.9,
+          "carbsG": 76,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 361,
+              "kcal": 617.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-26",
+          "eatenAt": "2026-10-26T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 399,
+          "proteinG": 16.2,
+          "fatG": 15.2,
+          "carbsG": 47.5,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 142.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-27",
+          "eatenAt": "2026-10-27T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-27",
+          "eatenAt": "2026-10-27T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-27",
+          "eatenAt": "2026-10-27T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-27",
+          "eatenAt": "2026-10-27T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-28",
+          "eatenAt": "2026-10-28T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-28",
+          "eatenAt": "2026-10-28T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-28",
+          "eatenAt": "2026-10-28T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-28",
+          "eatenAt": "2026-10-28T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-29",
+          "eatenAt": "2026-10-29T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 370.5,
+          "proteinG": 11.4,
+          "fatG": 7.6,
+          "carbsG": 64.6,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 285,
+              "kcal": 370.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-29",
+          "eatenAt": "2026-10-29T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 399,
+          "proteinG": 19,
+          "fatG": 28.5,
+          "carbsG": 15.2,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 237.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-29",
+          "eatenAt": "2026-10-29T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 617.5,
+          "proteinG": 28.5,
+          "fatG": 20.9,
+          "carbsG": 76,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 361,
+              "kcal": 617.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-29",
+          "eatenAt": "2026-10-29T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 399,
+          "proteinG": 16.2,
+          "fatG": 15.2,
+          "carbsG": 47.5,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 142.5,
+              "kcal": 399
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-30",
+          "eatenAt": "2026-10-30T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-30",
+          "eatenAt": "2026-10-30T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-30",
+          "eatenAt": "2026-10-30T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-30",
+          "eatenAt": "2026-10-30T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-31",
+          "eatenAt": "2026-10-31T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 243.7,
+          "proteinG": 23.1,
+          "fatG": 12.8,
+          "carbsG": 10.3,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 256.5,
+              "kcal": 243.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-31",
+          "eatenAt": "2026-10-31T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 718.2,
+          "proteinG": 48.7,
+          "fatG": 15.4,
+          "carbsG": 94.9,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 448.9,
+              "kcal": 718.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-31",
+          "eatenAt": "2026-10-31T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 666.9,
+          "proteinG": 43.6,
+          "fatG": 20.5,
+          "carbsG": 74.4,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 448.9,
+              "kcal": 666.9
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-31",
+          "eatenAt": "2026-10-31T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 346.3,
+          "proteinG": 3.8,
+          "fatG": 19.2,
+          "carbsG": 38.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 64.1,
+              "kcal": 346.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-31",
+          "eatenAt": "2026-10-30T22:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 270,
+          "proteinG": 3,
+          "fatG": 15,
+          "carbsG": 30,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 50,
+              "kcal": 270
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-01",
+          "eatenAt": "2026-11-01T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 500.2,
+          "proteinG": 15.4,
+          "fatG": 10.3,
+          "carbsG": 87.2,
+          "items": [
+            {
+              "name": "Oatmeal with banana",
+              "grams": 384.8,
+              "kcal": 500.2
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-01",
+          "eatenAt": "2026-11-01T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 538.7,
+          "proteinG": 25.7,
+          "fatG": 38.5,
+          "carbsG": 20.5,
+          "items": [
+            {
+              "name": "Caesar salad",
+              "grams": 320.6,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-01",
+          "eatenAt": "2026-11-01T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 833.6,
+          "proteinG": 38.5,
+          "fatG": 28.2,
+          "carbsG": 102.6,
+          "items": [
+            {
+              "name": "Pasta bolognese",
+              "grams": 487.4,
+              "kcal": 833.6
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-01",
+          "eatenAt": "2026-11-01T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 538.7,
+          "proteinG": 21.8,
+          "fatG": 20.5,
+          "carbsG": 64.1,
+          "items": [
+            {
+              "name": "Pizza slice",
+              "grams": 192.4,
+              "kcal": 538.7
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-02",
+          "eatenAt": "2026-11-02T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 218.5,
+          "proteinG": 15.2,
+          "fatG": 16.2,
+          "carbsG": 1.9,
+          "items": [
+            {
+              "name": "Scrambled eggs",
+              "grams": 142.5,
+              "kcal": 218.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-02",
+          "eatenAt": "2026-11-02T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 266,
+          "proteinG": 20.9,
+          "fatG": 8.5,
+          "carbsG": 24.7,
+          "items": [
+            {
+              "name": "Chicken soup",
+              "grams": 380,
+              "kcal": 266
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-02",
+          "eatenAt": "2026-11-02T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 589,
+          "proteinG": 34.2,
+          "fatG": 26.6,
+          "carbsG": 49.4,
+          "items": [
+            {
+              "name": "Salmon with potatoes",
+              "grams": 380,
+              "kcal": 589
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-02",
+          "eatenAt": "2026-11-02T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 90.3,
+          "proteinG": 0,
+          "fatG": 0,
+          "carbsG": 23.8,
+          "items": [
+            {
+              "name": "Apple",
+              "grams": 171,
+              "kcal": 90.3
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "eatenAt": "2026-11-03T05:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "breakfast",
+          "kcal": 180.5,
+          "proteinG": 17.1,
+          "fatG": 9.5,
+          "carbsG": 7.6,
+          "items": [
+            {
+              "name": "Greek yogurt",
+              "grams": 190,
+              "kcal": 180.5
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "eatenAt": "2026-11-03T10:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "lunch",
+          "kcal": 532,
+          "proteinG": 36.1,
+          "fatG": 11.4,
+          "carbsG": 70.3,
+          "items": [
+            {
+              "name": "Rice with chicken",
+              "grams": 332.5,
+              "kcal": 532
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "eatenAt": "2026-11-03T16:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "dinner",
+          "kcal": 494,
+          "proteinG": 32.3,
+          "fatG": 15.2,
+          "carbsG": 55.1,
+          "items": [
+            {
+              "name": "Buckwheat with beef",
+              "grams": 332.5,
+              "kcal": 494
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "eatenAt": "2026-11-03T13:15:00.000Z",
+          "tzOffsetMin": 180,
+          "mealType": "snack",
+          "kcal": 256.5,
+          "proteinG": 2.8,
+          "fatG": 14.3,
+          "carbsG": 28.5,
+          "items": [
+            {
+              "name": "Chocolate bar",
+              "grams": 47.5,
+              "kcal": 256.5
+            }
+          ]
+        }
+      ],
+      "weighings": [
+        {
+          "date": "2026-09-28",
+          "weightKg": 85.2
+        },
+        {
+          "date": "2026-09-30",
+          "weightKg": 84.9
+        },
+        {
+          "date": "2026-10-02",
+          "weightKg": 85.1,
+          "bodyFatPct": 26.7
+        },
+        {
+          "date": "2026-10-04",
+          "weightKg": 84.8,
+          "bodyFatPct": 26.4
+        },
+        {
+          "date": "2026-10-06",
+          "weightKg": 85,
+          "bodyFatPct": 26.6
+        },
+        {
+          "date": "2026-10-08",
+          "weightKg": 85.1,
+          "bodyFatPct": 26.3
+        },
+        {
+          "date": "2026-10-10",
+          "weightKg": 84.9,
+          "bodyFatPct": 26
+        },
+        {
+          "date": "2026-10-12",
+          "weightKg": 85.2,
+          "bodyFatPct": 26.2
+        },
+        {
+          "date": "2026-10-14",
+          "weightKg": 85,
+          "bodyFatPct": 25.8
+        },
+        {
+          "date": "2026-10-16",
+          "weightKg": 84.9,
+          "bodyFatPct": 25.9
+        },
+        {
+          "date": "2026-10-18",
+          "weightKg": 85.2,
+          "bodyFatPct": 25.5
+        },
+        {
+          "date": "2026-10-20",
+          "weightKg": 84.9,
+          "bodyFatPct": 25.6
+        },
+        {
+          "date": "2026-10-22",
+          "weightKg": 85.1,
+          "bodyFatPct": 25.6
+        },
+        {
+          "date": "2026-10-24",
+          "weightKg": 84.8,
+          "bodyFatPct": 25.2
+        },
+        {
+          "date": "2026-10-26",
+          "weightKg": 85,
+          "bodyFatPct": 25.4
+        },
+        {
+          "date": "2026-10-28",
+          "weightKg": 85.1,
+          "bodyFatPct": 25.1
+        },
+        {
+          "date": "2026-10-30",
+          "weightKg": 84.9,
+          "bodyFatPct": 24.9
+        },
+        {
+          "date": "2026-11-01",
+          "weightKg": 85.2,
+          "bodyFatPct": 25.1
+        },
+        {
+          "date": "2026-11-03",
+          "weightKg": 85,
+          "bodyFatPct": 24.7
+        }
+      ],
+      "norm": {
+        "kcal": 2000,
+        "proteinG": 110,
+        "fatG": 65,
+        "carbsG": 245
+      },
+      "plan": {
+        "goal": "lose",
+        "kgPerWeek": 0.5
+      },
+      "profileUpdatedOn": "2026-09-01"
+    },
+    "useBody": true
   }
 ]

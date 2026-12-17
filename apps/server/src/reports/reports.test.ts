@@ -139,6 +139,7 @@ describe('reports (ADR-0030 §2–3)', () => {
       locale: 'en',
       useProfile: true,
       useWeight: true,
+      useBody: true,
       profile: expect.objectContaining({ sex: null }),
       // The dishes' macros reach the review only (ADR-0059 §3).
       meals: expect.arrayContaining([
@@ -379,6 +380,45 @@ describe('reports (ADR-0030 §2–3)', () => {
     const again = await t.read(on.id);
     expect(again).toMatchObject({ useProfile: true });
     expect(again.data.weight).toBeNull();
+  });
+
+  it('reads "Body composition" on POST and regenerate; only with "Weight" (ADR-0065 §5)', async () => {
+    const t = await setup();
+    await t.call('PUT', `/weighings/${FROM}`, { weightKg: 70, bodyFatPct: 25 });
+    await t.call('PUT', `/weighings/${TODAY}`, { weightKg: 69 });
+    const sent = () => review.fn.mock.lastCall![2];
+    const { id } = (await (await t.create()).json()) as { id: number };
+    await t.flush();
+    expect(sent()).toMatchObject({
+      useBody: true,
+      weighings: [
+        { date: FROM, weightKg: 70, bodyFatPct: 25 },
+        { date: TODAY, weightKg: 69 },
+      ],
+    });
+
+    await t.call('PATCH', '/account/settings', { reportBody: false });
+    // The switch alone does not turn a report stale; a fat change does.
+    expect((await t.read(id)).stale).toBe(false);
+    await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    await t.flush();
+    expect(sent()).toMatchObject({ useBody: false });
+    expect(JSON.stringify(sent().weighings)).not.toMatch(/bodyFatPct/);
+    await t.call('PUT', `/weighings/${FROM}`, { weightKg: 70, bodyFatPct: 24 });
+    expect((await t.read(id)).stale).toBe(true);
+
+    // E-3.1: "Weight" off, "Body composition" on: no fat at all.
+    await t.call('PATCH', '/account/settings', {
+      reportWeight: false,
+      reportBody: true,
+    });
+    await t.call('POST', `/reports/${id}/regenerate`, { today: TODAY });
+    await t.flush();
+    expect(sent()).toMatchObject({ useBody: false, weighings: [] });
+    expect((await t.read(id)).data.weightBlock).toEqual({
+      verdict: 'none',
+      why: 'off',
+    });
   });
 
   it('no weight verdict when the plan cannot be calculated; an old snapshot is cleaned on reading (OCT-971)', async () => {

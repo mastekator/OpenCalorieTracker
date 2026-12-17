@@ -1,6 +1,8 @@
+import { daysBetween } from '../dates.js';
 import { mealTypeSchema, type MealType } from '../meals.js';
 import { bmrOf } from '../norm/calculate.js';
 import { ACTIVITY_FACTORS, type Activity, type Sex } from '../norm/schemas.js';
+import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
 import type { ReportDataBase, ReportMeal } from './report.js';
 import type { ReviewRef } from './review.js';
@@ -11,8 +13,8 @@ export interface Finding {
   /** Stable: 'macro.protein', 'days.below', 'meal.lunch.share', 'gap.empty'… */
   id: string;
   kind: 'good' | 'improve' | 'gap';
-  /** 'weight' is cut by the "Weight" switch. */
-  topic: 'diet' | 'diary' | 'weight';
+  /** 'weight' is cut by the "Weight" switch; 'body' by "Body composition" and by sharing. */
+  topic: 'diet' | 'diary' | 'weight' | 'body';
   /** Ready numbers and date lists: { eaten: 83, norm: 124, diff: 41 }. */
   values: Record<string, number | string | string[]>;
   /** Deviation, for ordering. */
@@ -30,7 +32,9 @@ export interface WeightReason {
     | 'weekdays'
     | 'few_weighings'
     | 'water'
-    | 'stale_norm';
+    | 'stale_norm'
+    | 'lean_loss'
+    | 'lean_gain';
   likelihood: Likelihood;
   values: Record<string, number | string>;
 }
@@ -40,10 +44,18 @@ const REASON_FINDINGS: Record<string, string[]> = {
   undercount: ['gap.undercount'],
   gaps: ['gap.empty', 'gap.partial'],
 };
-export type WeightBlock =
-  | { verdict: 'on_plan'; helped: Finding[] }
+/** Body composition over the period (ADR-0065 §5); `significant`: |fatPp| ≥ FAT_PP_MIN. */
+export type ReportBody = BodyChange & { significant: boolean };
+
+/**
+ * `body`: absent without "Body composition" or enough fat weighings. `fatDown`: the weight stands
+ * or is slower than the plan to lose, but the fat went down (AC-3.3). `on_plan` and `faster` carry
+ * `reasons` only for `lean_loss` / `lean_gain`.
+ */
+export type WeightBlock = (
+  | { verdict: 'on_plan'; helped: Finding[]; reasons?: WeightReason[] }
   | { verdict: 'slower' | 'against'; reasons: WeightReason[] }
-  | { verdict: 'faster' }
+  | { verdict: 'faster'; reasons?: WeightReason[] }
   | {
       verdict: 'none';
       /**
@@ -51,7 +63,8 @@ export type WeightBlock =
        * `minor`: under 18, no pace even with a full profile.
        */
       why: 'off' | 'few' | 'no_profile' | 'no_pace' | 'minor';
-    };
+    }
+) & { body?: ReportBody; fatDown?: true };
 
 /** AC-1.6: the weight block when it has a verdict, else the first "improve", else the first "good". */
 export const takeawayOf = (
@@ -82,7 +95,7 @@ export function toldByWeight(
         ? named
         : block.helped.slice(0, HELPED_MAX).map((f) => f.id)
       : 'reasons' in block
-        ? [...block.reasons.map((r) => r.id), ...named]
+        ? [...(block.reasons ?? []).map((r) => r.id), ...named]
         : [];
   return new Set(ids.flatMap((id) => [id, ...(REASON_FINDINGS[id] ?? [])]));
 }
@@ -110,6 +123,8 @@ export interface FindingsInput {
   weighings: readonly Weighing[];
   plan: ReportPlan | null;
   weight: boolean;
+  /** "Body composition": the fat of the weighings; only with `weight`. */
+  body: boolean;
   profile: boolean;
   person: ReportPerson | null;
 }
@@ -140,6 +155,14 @@ export const WATER_DAYS = 14;
 export const STALE_NORM_KG = 2;
 /** Reasons shown in the weight block. */
 export const REASONS_MAX = 3;
+/** Body composition needs this many weighings with fat in the period, this many days apart (AC-3.1). */
+export const BODY_FAT_MIN = 4;
+export const BODY_DAYS_MIN = 14;
+/** A fat change of this many percentage points or more is significant (AC-3.2). */
+export const FAT_PP_MIN = 1;
+/** Lean mass above this part of the weight lost: the `lean_loss` reason (AC-3.4). */
+export const LEAN_SHARE_MAX = 0.5;
+// shortcut: the body thresholds are heuristic (ADR-0065 §5); tune them by check-report, the schema stays.
 // shortcut: likelihood thresholds are heuristic; if check-report shows a skew, tune the constants, the schema stays.
 
 const MEAL_TYPES = mealTypeSchema.options;
@@ -329,6 +352,72 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
       details: 'weight',
     });
 
+  // Body composition (ADR-0065 §5): whole history for the trends, enough fat in the period.
+  const history = input.weighings
+    .filter((p) => p.date <= last)
+    .toSorted((a, b) => a.date.localeCompare(b.date));
+  const inPeriod = history.filter((p) => p.date >= data.from);
+  const fatDays = inPeriod.filter((p) => p.bodyFatPct != null);
+  const change =
+    w &&
+    input.body &&
+    fatDays.length >= BODY_FAT_MIN &&
+    daysBetween(fatDays[0]!.date, fatDays.at(-1)!.date) >= BODY_DAYS_MIN
+      ? bodyChange(history, data.from)
+      : null;
+  const body: ReportBody | null = change && {
+    ...change,
+    significant: Math.abs(change.fatPp) >= FAT_PP_MIN,
+  };
+  const bodyKg = body ? body.fatMassKg + body.leanMassKg : 0;
+  const leanGain = !!body && bodyKg > 0 && body.fatMassKg <= 0;
+  const gainOnPlan = w?.goal === 'gain' && w.verdict === 'on_plan';
+  const bodyValues = body && {
+    fatPp: Math.round(body.fatPp * 10) / 10,
+    fatKg: Math.round(body.fatMassKg * 10) / 10,
+    leanKg: Math.round(body.leanMassKg * 10) / 10,
+    totalKg: Math.round(bodyKg * 10) / 10,
+  };
+  if (leanGain && gainOnPlan)
+    add({
+      id: 'body.lean_gain',
+      kind: 'good',
+      topic: 'body',
+      values: bodyValues!,
+      score: 1,
+      details: 'weight',
+    });
+  // Ahead of the other reasons, never above medium.
+  const bodyReasons: WeightReason[] = [];
+  if (
+    body &&
+    w?.goal === 'lose' &&
+    (w.verdict === 'on_plan' || w.verdict === 'faster') &&
+    bodyKg < 0 &&
+    body.leanMassKg / bodyKg > LEAN_SHARE_MAX
+  )
+    bodyReasons.push({
+      id: 'lean_loss',
+      likelihood: 'medium',
+      values: bodyValues!,
+    });
+  if (
+    leanGain &&
+    (w?.verdict === 'slower' ||
+      w?.verdict === 'against' ||
+      w?.verdict === 'faster')
+  )
+    bodyReasons.push({
+      id: 'lean_gain',
+      likelihood: 'medium',
+      values: bodyValues!,
+    });
+  const fatDown =
+    !!body?.significant &&
+    body.fatPp < 0 &&
+    w?.goal === 'lose' &&
+    (w.verdict === 'steady' || w.verdict === 'slower');
+
   // Good: the diary itself and the weight on plan.
   if (n && n >= LOGGED_SHARE_MIN * data.days.length)
     add({
@@ -370,14 +459,20 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
     weightBlock = {
       verdict: 'on_plan',
       helped: findings.filter((f) => f.kind === 'good' && f.topic !== 'weight'),
+      ...(bodyReasons.length && { reasons: bodyReasons }),
     };
-  else if (w.verdict === 'faster') weightBlock = { verdict: 'faster' };
+  else if (w.verdict === 'faster')
+    weightBlock = {
+      verdict: 'faster',
+      ...(bodyReasons.length && { reasons: bodyReasons }),
+    };
   else {
     const reasons: (WeightReason & { size: number })[] = [];
     if (missed !== null && missed >= MISSED_KCAL_MIN)
       reasons.push({
         id: 'undercount',
-        likelihood: missed >= MISSED_KCAL_HIGH ? 'high' : 'medium',
+        // The fat went down: missed calories are a weaker explanation (AC-3.3).
+        likelihood: missed >= MISSED_KCAL_HIGH && !fatDown ? 'high' : 'medium',
         values: { kcal: roundMissedKcal(missed) },
         size: missed / (norm?.kcal ?? missed),
       });
@@ -415,9 +510,6 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
         values: { count, days: data.days.length },
         size: 1 - count / Math.max(WEIGHINGS_MIN, weeks),
       });
-    const inPeriod = input.weighings
-      .filter((p) => p.date >= data.from && p.date <= last)
-      .toSorted((a, b) => a.date.localeCompare(b.date));
     const swing = inPeriod.reduce(
       (s, p, i) =>
         i ? Math.max(s, Math.abs(p.weightKg - inPeriod[i - 1]!.weightKg)) : s,
@@ -465,14 +557,19 @@ export function buildFindings(data: ReportDataBase, input: FindingsInput) {
     }
     weightBlock = {
       verdict: w.verdict,
-      reasons: reasons
-        .sort(
-          (a, b) => RANK[a.likelihood] - RANK[b.likelihood] || b.size - a.size,
-        )
-        .slice(0, REASONS_MAX)
-        .map(({ id, likelihood, values }) => ({ id, likelihood, values })),
+      reasons: [
+        ...bodyReasons,
+        ...reasons
+          .sort(
+            (a, b) =>
+              RANK[a.likelihood] - RANK[b.likelihood] || b.size - a.size,
+          )
+          .map(({ id, likelihood, values }) => ({ id, likelihood, values })),
+      ].slice(0, REASONS_MAX),
     };
   }
+  if (body) weightBlock.body = body;
+  if (fatDown) weightBlock.fatDown = true;
 
   const person = input.person;
   const lastWeighing = input.weighings

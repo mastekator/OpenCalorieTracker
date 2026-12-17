@@ -85,17 +85,27 @@ export function reportInput(
   // "Data in the report" (ADR-0059 §2) as it is now: a flag change alone never turns a report stale.
   const flags = db
     .prepare(
-      'SELECT report_weight AS useWeight, report_profile AS useProfile FROM users WHERE id = ?',
+      'SELECT report_weight AS useWeight, report_profile AS useProfile, report_body AS useBody FROM users WHERE id = ?',
     )
-    .get(userId) as { useWeight: 0 | 1; useProfile: 0 | 1 };
-  // Without "Weight" the weighings are neither in the snapshot nor in the hash.
-  const weighings = flags.useWeight
-    ? (db
-        .prepare(
-          'SELECT date, weight_kg AS weightKg FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
-        )
-        .all(userId) as Weighing[])
+    .get(userId) as { useWeight: 0 | 1; useProfile: 0 | 1; useBody: 0 | 1 };
+  // "Body composition" works only with "Weight" (ADR-0065 §5, E-3.1).
+  const useBody = flags.useWeight === 1 && flags.useBody === 1;
+  // Without "Weight" the weighings are neither in the snapshot nor in the hash. The hash keeps the fat
+  // whatever "Body composition" is, so the switch alone never changes it; no key without fat, as before.
+  const stored = flags.useWeight
+    ? (
+        db
+          .prepare(
+            'SELECT date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+          )
+          .all(userId) as Weighing[]
+      ).map(({ bodyFatPct, ...w }) =>
+        bodyFatPct == null ? w : { ...w, bodyFatPct },
+      )
     : [];
+  const weighings = useBody
+    ? stored
+    : stored.map(({ date, weightKg }) => ({ date, weightKg }));
   const { profile, manual } = readProfile(db, userId);
   const n = effectiveNorm(profile, manual, today);
   const norm = n && {
@@ -123,6 +133,7 @@ export function reportInput(
             timeZone: userTimeZone(db, userId),
           }),
     weight: flags.useWeight === 1,
+    body: useBody,
     profile: flags.useProfile === 1,
     // The age, never the birth date (ADR-0059 §3).
     person: {
@@ -139,7 +150,7 @@ export function reportInput(
     .update(
       JSON.stringify({
         meals,
-        weighings: weighings.filter((w) => w.date <= to),
+        weighings: stored.filter((w) => w.date <= to),
       }),
     )
     .digest('hex');
@@ -161,6 +172,7 @@ export function reportInput(
     })) satisfies ReviewMeal[],
     weighings,
     useWeight: flags.useWeight === 1,
+    useBody,
     useProfile: flags.useProfile === 1,
   };
 }

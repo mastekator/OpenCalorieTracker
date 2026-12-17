@@ -53,6 +53,11 @@ function findingText(finding: Finding, data: ReportDataV2, f: ReviewFormat) {
   );
   if (typeof values.perWeek === 'number')
     params.perWeek = f.signed(values.perWeek);
+  // Body composition: masses with sign and unit.
+  if (typeof values.totalKg === 'number' && typeof values.leanKg === 'number') {
+    params.total = f.signed(values.totalKg);
+    params.lean = f.signed(values.leanKg);
+  }
   if (typeof values.from === 'string' && typeof values.to === 'string')
     params.range = dateFormat(f.locale, {
       day: 'numeric',
@@ -121,6 +126,16 @@ function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
       ]
         .filter(Boolean)
         .join(' ');
+    case 'lean_loss':
+      return f.t('report.reason.lean_loss.text', {
+        total: f.signed(n('totalKg')),
+        lean: f.signed(n('leanKg')),
+      });
+    case 'lean_gain':
+      return f.t('report.reason.lean_gain.text', {
+        weight: f.signed(n('totalKg')),
+        pp: `${n('fatPp') > 0 ? '+' : n('fatPp') < 0 ? '\u2212' : ''}${new Intl.NumberFormat(f.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(n('fatPp')))}`,
+      });
   }
 }
 
@@ -198,18 +213,19 @@ export function templateReview(
       block.verdict === 'none'
         ? null
         : {
-            items:
-              'reasons' in block
-                ? block.reasons.map((r) => ({
-                    ref: { finding: r.id },
-                    text: reasonText(r, f),
-                    step: null,
-                    likelihood: r.likelihood,
-                  }))
-                : helped.map((x) => ({
-                    ...item(x),
-                    likelihood: 'high' as const,
-                  })),
+            // On plan, body reasons (ADR-0065 §5) come before what helped.
+            items: [
+              ...(('reasons' in block && block.reasons) || []).map((r) => ({
+                ref: { finding: r.id },
+                text: reasonText(r, f),
+                step: null,
+                likelihood: r.likelihood,
+              })),
+              ...helped.map((x) => ({
+                ...item(x),
+                likelihood: 'high' as const,
+              })),
+            ],
             step: null,
           },
     good: of('good'),

@@ -3947,6 +3947,9 @@ export const en = {
       weight: {
         on_plan: 'Your weight is on plan: {perWeek} a week.',
       },
+      body: {
+        lean_gain: 'The gain is mostly lean: {lean} of {total} by trend.',
+      },
     },
     reason: {
       undercount: {
@@ -3978,6 +3981,14 @@ export const en = {
         title: 'The target is set for another weight',
         text: 'The profile says {profile}, the scale says {last}.',
         tdee: 'At the new weight you burn about {kcal}\u00a0kcal a day.',
+      },
+      lean_loss: {
+        title: 'The change came from water or muscle, not fat',
+        text: 'Of the {total} trend, {lean} is lean mass: probably water. If it keeps going like this, check your protein.',
+      },
+      lean_gain: {
+        title: 'The gain is lean mass: water or muscle',
+        text: 'Weight {weight} by trend while body fat {pp}\u00a0pts: fat mass did not grow.',
       },
     },
     why: {
@@ -4237,7 +4248,7 @@ export const en = {
       title: 'What happened and what to try',
       lead: 'AI writes a short review and 2–5 steps for the next period. The app does the maths — the model doesn’t change the numbers.',
       sent_data:
-        'The provider gets your meals by day: dishes, grams and times. Also your weighings, height, age and sex — turn them off in Settings → Reports. No photos, notes, name or email.',
+        'The provider gets your meals by day: dishes, grams and times. Also your weighings with body fat, height, age and sex — turn them off in Settings → Reports. No photos, notes, name or email.',
       generating: 'Writing the review…',
       hint: 'Usually under a minute. You can leave — the report will appear in My reports.',
       happened: 'What happened',

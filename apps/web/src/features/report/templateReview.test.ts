@@ -128,6 +128,16 @@ const REASONS: WeightReason[] = [
     likelihood: 'medium',
     values: { profileKg: 91, lastKg: 88, tdee: 2300 },
   },
+  {
+    id: 'lean_loss',
+    likelihood: 'medium',
+    values: { fatPp: -0.4, fatKg: -0.8, leanKg: -1.6, totalKg: -2.4 },
+  },
+  {
+    id: 'lean_gain',
+    likelihood: 'medium',
+    values: { fatPp: -0.3, fatKg: -0.1, leanKg: 0.9, totalKg: 0.8 },
+  },
 ];
 
 /** The report with only these reasons in its weight block. */
@@ -164,11 +174,35 @@ describe('templateReview: every id has its words', () => {
       ...REASONS.map((r) => withReasons([r])),
     ].flatMap((r) => texts(r, f));
     all.push(...REASONS.map((r) => reasonTitle(r, f)));
+    // Body composition (ADR-0065 §5): the good finding of a lean gain.
+    const lean = {
+      id: 'body.lean_gain',
+      kind: 'good',
+      topic: 'body',
+      values: { fatPp: 0.2, fatKg: 0.3, leanKg: 1.2, totalKg: 1.5 },
+      score: 1,
+      details: 'weight',
+    } as const;
+    all.push(
+      ...texts({ ...REPORTS[0]!, findings: [lean], takeaway: lean.id }, f),
+    );
     for (const text of all) {
       expect(text).not.toContain('report.');
       expect(text).not.toMatch(/[{}]|NaN|undefined/);
     }
   });
+});
+
+it('words the body reasons with signs and units', () => {
+  const [loss, gain] = REASONS.slice(-2).map(
+    (r) => templateReview(withReasons([r]), en).weight!.items[0]!.text,
+  );
+  expect(loss).toBe(
+    'Of the \u22122.4 kg trend, \u22121.6 kg is lean mass: probably water. If it keeps going like this, check your protein.',
+  );
+  expect(gain).toBe(
+    'Weight +0.8 kg by trend while body fat \u22120.3\u00a0pts: fat mass did not grow.',
+  );
 });
 
 describe('templateReview: the main conclusion', () => {
