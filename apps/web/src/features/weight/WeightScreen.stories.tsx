@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { addDays } from '@oct/shared';
+import { addDays, daysBetween } from '@oct/shared';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
@@ -162,4 +162,66 @@ export const WithBurnDesktop: Story = { ...WithBurn, globals: desktop };
 export const WithBurnDesktopDark: Story = {
   ...WithBurn,
   globals: { ...desktop, ...dark },
+};
+
+/** Body fat on the last `days` days of DIARY, `every`-th weighing, drifting from 26.8% to 25.4%. */
+function withFat(days: number, every = 1, drop = 1.4): CardWeighing[] {
+  const from = addDays(TODAY, -days);
+  let n = 0;
+  return DIARY.map((w) => {
+    if (w.date < from || n++ % every) return w;
+    const k = 1 - daysBetween(w.date, TODAY) / days;
+    return {
+      ...w,
+      bodyFatPct:
+        Math.round((25.4 + drop * (1 - k) + Math.sin(n) * 0.3) * 10) / 10,
+    };
+  });
+}
+const FAT = withFat(80);
+/** Opens the «Body fat» tab. */
+const fatTab: Story['play'] = async ({ canvas, userEvent }) => {
+  await userEvent.click(
+    await canvas.findByRole('radio', { name: /^(Body fat|Жир)$/ }),
+  );
+};
+
+/** F: body fat in the diary: the «Weight | Body fat» switch over the number, weight tab. */
+export const FatWeightTab: Story = { args: { weighings: FAT } };
+export const FatWeightTabDark: Story = { ...FatWeightTab, globals: dark };
+/** G: the body fat tab: chart with hollow dots, change by trend, the scale note. */
+export const Fat: Story = { args: { weighings: FAT }, play: fatTab };
+export const FatDark: Story = { ...Fat, globals: dark };
+export const FatRussian: Story = { ...Fat, globals: { locale: 'ru' } };
+export const FatRussianDark: Story = {
+  ...Fat,
+  globals: { locale: 'ru', ...dark },
+};
+export const FatDesktop: Story = { ...Fat, globals: desktop };
+export const FatDesktopDark: Story = {
+  ...Fat,
+  globals: { ...desktop, ...dark },
+};
+/** H: two values with body fat: points only, no change rows. */
+export const FatFew: Story = {
+  args: { weighings: withFat(6, 3) },
+  play: fatTab,
+};
+export const FatFewDark: Story = { ...FatFew, globals: dark };
+export const FatFewRussian: Story = { ...FatFew, globals: { locale: 'ru' } };
+/** Body fat once a week: the trend holds between the fat weighings. */
+export const FatWeekly: Story = {
+  args: { weighings: withFat(80, 7) },
+  play: fatTab,
+};
+export const FatWeeklyDark: Story = { ...FatWeekly, globals: dark };
+/** Y2: 320 px, pounds, big changes: values never wrap, a mass name may take a second line. */
+export const FatNarrowPounds: Story = {
+  args: { weighings: withFat(80, 1, 4.8), units: 'us' },
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: fatTab,
+};
+export const FatNarrowPoundsEnglish: Story = {
+  ...FatNarrowPounds,
+  globals: { viewport: { value: 'phone320' } },
 };

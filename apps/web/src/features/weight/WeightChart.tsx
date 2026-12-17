@@ -37,6 +37,11 @@ type Props = {
   plan?: { fromKg: number; toKg: number } | null;
   /** Dates of weighings ringed in warning, e.g. jumps. */
   marked?: readonly string[];
+  /**
+   * Body fat (OCT-1098): values are `bodyFatPct` and `trend` is in percent, never converted to
+   * pounds; the dots are hollow. Pass only weighings with body fat.
+   */
+  fat?: boolean;
 };
 
 /**
@@ -59,6 +64,7 @@ export function WeightChart({
   onEdit,
   plan = null,
   marked = [],
+  fat = false,
 }: Props) {
   const { t, locale } = useT();
   const f = useWeightFormat(units);
@@ -83,8 +89,10 @@ export function WeightChart({
   const span = Math.max(daysBetween(start, today), 1);
   const days = points.map((p) => daysBetween(start, p.date));
   const xOf = (day: number) => day / span;
-  const values = points.map((p) => f.shown(p.weightKg));
-  const trendValues = trend?.map(f.shown) ?? [];
+  const values = points.map((p) => (fat ? p.bodyFatPct! : f.shown(p.weightKg)));
+  const trendValues = (fat ? trend : trend?.map(f.shown)) ?? [];
+  const valueText = (p: Weighing) =>
+    fat ? f.fat(p.bodyFatPct!) : f.weight(p.weightKg);
   const goal = target === null ? null : f.shown(target);
   const planValues = plan ? [f.shown(plan.fromKg), f.shown(plan.toKg)] : [];
   const axis = weightAxis([
@@ -139,7 +147,7 @@ export function WeightChart({
     axis.step < 1 ? f.n1(v) : new Intl.NumberFormat(locale).format(v);
 
   return (
-    <div ref={root} className="wchart">
+    <div ref={root} className={fat ? 'wchart wchart--fat' : 'wchart'}>
       <div className="wchart__body">
         <div className="wchart__area">
           <div
@@ -227,6 +235,12 @@ export function WeightChart({
                   d={points.map((_, i) => `M${at(i)}h0`).join('')}
                 />
               )}
+              {fat && points.length > 1 && points.length <= MAX_DOTS && (
+                <path
+                  className="wchart__holes"
+                  d={points.map((_, i) => `M${at(i)}h0`).join('')}
+                />
+              )}
               {trend && points.length > 1 && (
                 <path
                   className="wchart__trend"
@@ -306,8 +320,7 @@ export function WeightChart({
               }}
               onClick={() => onEdit(points[sel]!.date)}
             >
-              {f.day(points[sel]!.date)} ·{' '}
-              <b>{f.weight(points[sel]!.weightKg)}</b>
+              {f.day(points[sel]!.date)} · <b>{valueText(points[sel]!)}</b>
               <span className="wchart__tip-go">
                 {t('weight_screen.edit')}
                 <ChevronRight aria-hidden="true" />
@@ -317,7 +330,7 @@ export function WeightChart({
         </div>
         <span className="wchart__live" aria-live="polite">
           {sel >= 0 &&
-            `${f.day(points[sel]!.date)} · ${f.weight(points[sel]!.weightKg)}`}
+            `${f.day(points[sel]!.date)} · ${valueText(points[sel]!)}`}
         </span>
         <ol className="wchart__axis" aria-hidden="true">
           {axis.ticks.map((v) => (

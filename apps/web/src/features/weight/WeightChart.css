@@ -60,6 +60,16 @@
   stroke-linecap: round;
   opacity: var(--weight-point-opacity);
 }
+/* OCT-1098: body fat dots are hollow: a wider ring path with a soft hole path on top. */
+.wchart--fat .wchart__dots {
+  stroke-width: calc((var(--weight-point-r) + var(--weight-ring-width)) * 2);
+  opacity: 1;
+}
+.wchart__holes {
+  stroke: var(--color-weight-soft);
+  stroke-width: calc(var(--weight-point-r) * 2);
+  stroke-linecap: round;
+}
 .wchart__trend {
   stroke: var(--color-weight);
   stroke-width: var(--weight-trend-width);
