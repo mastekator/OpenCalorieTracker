@@ -1,5 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { WEIGHT_KG, type DateOrder, type WeighingMapping } from '@oct/shared';
+import {
+  WEIGHT_KG,
+  type DateOrder,
+  type Units,
+  type WeighingMapping,
+} from '@oct/shared';
 import type { WeighingDraft, WeighingHead } from '../../api/imports';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -217,6 +222,8 @@ type PreviewProps = {
   onCancel: () => void;
   /** «Pick another file» when there is nothing to import. */
   onFile: (file: File) => void;
+  /** The user's units: the first weigh-ins read as on the Weight screen. */
+  units?: Units;
 };
 
 /** OCT-1093 M, N: what the import writes; days with a weighing are never overwritten. */
@@ -230,9 +237,10 @@ export function WeighingPreviewStep({
   onCommit,
   onCancel,
   onFile,
+  units = 'metric',
 }: PreviewProps) {
   const { t, num, locale } = useT();
-  const f = useWeightFormat('metric');
+  const f = useWeightFormat(units);
   const input = useRef<HTMLInputElement>(null);
   const [allBad, setAllBad] = useState(false);
   const n = preview.weighings;
