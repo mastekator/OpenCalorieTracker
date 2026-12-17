@@ -11,7 +11,7 @@ import {
   type WeightReason,
 } from '@oct/shared';
 import { loadDict, translate } from '../../i18n/translate';
-import { BY_WEIGHT, draftOf, NO_NORM, NORM } from './fixtures';
+import { BY_WEIGHT, draftOf, fatMonth, lose, NO_NORM, NORM } from './fixtures';
 import {
   reasonTitle,
   templateReview,
@@ -217,6 +217,14 @@ describe('templateReview: the main conclusion', () => {
     );
     expect(takeaway(BY_WEIGHT.slower)).toMatch(
       /^Weight: −.* by trend, .* expected from calories/,
+    );
+  });
+
+  it('the weight stands but the fat went down: says so (AC-3.3)', () => {
+    const { data } = fatMonth(0, lose(0.4), -0.15);
+    expect(data.v === 2 && data.weightBlock.fatDown).toBe(true);
+    expect(takeaway(data as ReportDataV2)).toMatch(
+      /^The weight barely moved, but body fat fell by 1\.\d\u00a0pts/,
     );
   });
 

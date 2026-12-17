@@ -56,3 +56,18 @@ export const WeightOff: Story = {
   beforeEach: seed({ reportWeight: false, reportProfile: true }),
 };
 export const WeightOffDark: Story = { ...WeightOff, globals: dark };
+export const WeightOffRussian: Story = { ...WeightOff, globals: ru };
+/** OCT-1102: body composition off by itself. */
+export const BodyOff: Story = {
+  beforeEach: seed({ reportWeight: true, reportBody: false }),
+};
+export const BodyOffDark: Story = { ...BodyOff, globals: dark };
+/** Weight off: body composition is inert, its own position stays. */
+export const WeightOffNarrow: Story = {
+  ...WeightOff,
+  globals: { ...w320, ...ru },
+};
+export const WeightOffDesktop: Story = {
+  ...WeightOff,
+  globals: { viewport: { value: 'desktop' } },
+};

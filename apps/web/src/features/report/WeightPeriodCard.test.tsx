@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReportData, Weighing } from '@oct/shared';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { lose, OCTOBER, weightMonth } from './fixtures';
+import { fatMonth, lose, OCTOBER, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 afterEach(cleanup);
@@ -144,5 +144,28 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(await planY(old)).toBe(atFrom);
     // A start 7 days earlier: the plan is 0.4 kg lower by `from`.
     expect(await planY({ ...old, startDate: '2026-09-24' })).not.toBe(atFrom);
+  });
+
+  it('body composition (ADR-0065 §5): fat, fat and lean mass, the scale note', async () => {
+    const { data, weighings } = fatMonth(0, lose(0.4), -0.15);
+    const el = await card(data, weighings);
+    expect(
+      screen.getByRole('heading', { name: 'Body composition' }),
+    ).toBeTruthy();
+    const terms = [...el.querySelectorAll('dt')].map((x) => x.textContent);
+    expect(terms).toEqual(['Body fat', 'Fat mass', 'Lean mass']);
+    expect(el.querySelector('dd')!.textContent).toMatch(/^−1\.\d\u00a0pts$/);
+    expect(el.textContent).toMatch(
+      /By the trend of \d+ weigh-ins with body fat/,
+    );
+  });
+
+  it('without enough fat or with the switch off the card has no body block', async () => {
+    for (const o of [{ fat: 2 }, { body: false }]) {
+      const { data, weighings } = fatMonth(0, lose(0.4), -0.15, o);
+      await card(data, weighings);
+      expect(screen.queryByText('Body composition')).toBeNull();
+      cleanup();
+    }
   });
 });
