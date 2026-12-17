@@ -73,8 +73,8 @@ const IN_MG = { g: 1e3, mg: 1, mcg: 1e-3 } as const;
 const KEY_MG = (k: MicroKey) =>
   k.endsWith('Mcg') ? 1e-3 : k.endsWith('Mg') ? 1 : 1e3;
 /** Sodium = salt / 2.5; vitamin D: 40 IU = 1 mcg. */
-const SALT_PER_SODIUM = 2.5;
-const IU_PER_MCG_D = 40;
+export const SALT_PER_SODIUM = 2.5;
+export const IU_PER_MCG_D = 40;
 
 /**
  * Printed rows, already for `grams`, as `micros` with every kept key in `label` (ADR-0064 §2).

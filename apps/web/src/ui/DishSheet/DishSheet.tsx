@@ -215,6 +215,9 @@ export function DishSheet({
     setNameErr(false);
     setProd(r.product);
     setPack({});
+    // Printed values were about the old product; kept, they would be saved under the new code.
+    setPack100({});
+    setPacking(false);
     const a = defaultAmount(r.product);
     setAmount(a);
     setGrams(hasShares(r.product) ? amountGrams(r.product, a) : dish.grams);
@@ -232,6 +235,7 @@ export function DishSheet({
       });
     // No product: only the code changes, then the usual search (AC-4).
     setReplaced({ barcode: alt.code });
+    setPack100({});
     setHint({ kind: 'searching', code: alt.code });
     let r: BarcodeResult;
     try {
