@@ -28,6 +28,7 @@ import {
   waterGoalOn,
   uuid,
   waterOfDay,
+  periodDays,
 } from '@oct/shared';
 import { CopyDay, CopyDayButton } from '../meals/CopyDay';
 import { logPortion } from '../kitchen/portion';
@@ -87,7 +88,6 @@ import { drinkTiles } from '../water/drinkTiles';
 import { useDrinkEdit } from '../water/useDrinkEdit';
 import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
-import { periodDays } from '../week/period';
 import { nowOn } from '../supplements/format';
 import { SupplementDaySheet } from '../supplements/SupplementDaySheet';
 import { SupplementsCard } from '../supplements/SupplementsCard';

@@ -1,4 +1,4 @@
-import { daysBetween } from '../dates.js';
+import { addDays, daysBetween } from '../dates.js';
 import type { Meal } from '../meals.js';
 import type { EffectiveNorm, Macros } from '../norm/calculate.js';
 
@@ -18,6 +18,23 @@ export interface DayTotals extends Macros {
 /** The day's totals from its meals, unrounded (AC-0.3); the web and the server use the same sum. */
 export const sumDay = (meals: readonly Macros[]): Macros =>
   each((k) => meals.reduce((s, m) => s + m[k], 0));
+
+/** Every day of `from..to` with its totals (`sumDay`), empty days as zeros: what `summarize` takes. */
+export function periodDays(
+  meals: readonly (Macros & Pick<Meal, 'localDate'>)[],
+  from: string,
+  to: string,
+  drinks: readonly (Macros & { date: string })[] = [],
+): DayTotals[] {
+  const days = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const dayMeals = meals.filter((m) => m.localDate === d);
+    // Drinks add kcal, not meals: `meals` counts food only (ADR-0028 §5).
+    const eaten = sumDay([...dayMeals, ...drinks.filter((e) => e.date === d)]);
+    days.push({ date: d, ...eaten, meals: dayMeals.length });
+  }
+  return days;
+}
 
 /** `norm − eaten` for kcal and each macro: negative is over, exactly 0 is not (E-1.1). */
 export const remainingOf = (norm: Macros, eaten: Macros): Macros =>

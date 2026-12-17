@@ -3,11 +3,7 @@ import {
   isoWeekId,
   monthOf,
   parsePeriodId,
-  sumDay,
   weekOf,
-  type DayTotals,
-  type DrinkEntry,
-  type Meal,
 } from '@oct/shared';
 
 export type PeriodMode = 'week' | 'month';
@@ -72,21 +68,4 @@ export function periodLabel(
     label: range('short'),
     sub: to.slice(0, 4) === today.slice(0, 4) ? null : to.slice(0, 4),
   };
-}
-
-/** Every day of `from..to` with its totals (`sumDay`), empty days as zeros: what `summarize` takes. */
-export function periodDays(
-  meals: readonly Meal[],
-  from: string,
-  to: string,
-  drinks: readonly DrinkEntry[] = [],
-): DayTotals[] {
-  const days = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    const dayMeals = meals.filter((m) => m.localDate === d);
-    // Drinks add kcal, not meals: `meals` counts food only (ADR-0028 §5).
-    const eaten = sumDay([...dayMeals, ...drinks.filter((e) => e.date === d)]);
-    days.push({ date: d, ...eaten, meals: dayMeals.length });
-  }
-  return days;
 }

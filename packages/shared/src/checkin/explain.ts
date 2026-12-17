@@ -3,12 +3,23 @@ import { ageYears } from '../dates.js';
 import type { Macros } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
 import type { ErrorCode } from '../index.js';
-import type { Locale } from '../locales.js';
+import { LOCALES, type Locale } from '../locales.js';
 import { dishesOf, mealTimesOf, type ReportMeal } from '../report/report.js';
 import type { WeekCheckin } from './checkin.js';
 
 /** Provider calls for one week's explanation (ADR-0058 §5). */
 export const CHECKIN_EXPLAIN_WEEK_LIMIT = 3;
+
+/** `POST /api/checkin/explanation` (ADR-0058 §2); `refresh` asks again for a ready or failed row. */
+export const checkinExplainRequestSchema = z.object({
+  /** Monday of the week before `today`. */
+  week: z.iso.date(),
+  today: z.iso.date(),
+  useProfile: z.boolean(),
+  locale: z.enum(LOCALES),
+  refresh: z.boolean().optional(),
+});
+export type CheckinExplainRequest = z.infer<typeof checkinExplainRequestSchema>;
 
 /** The model's answer (ADR-0058 §6): two short paragraphs, 500 characters together. */
 export const checkinTextSchema = z

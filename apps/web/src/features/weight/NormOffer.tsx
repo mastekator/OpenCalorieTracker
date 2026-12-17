@@ -10,6 +10,7 @@ import {
   type NormSuggestion,
   type Profile,
   type ProfileResponse,
+  periodDays,
 } from '@oct/shared';
 import {
   useDb,
@@ -32,7 +33,6 @@ import {
   type MaintenancePlan,
 } from '../profile/goalReached';
 import { saveProfile } from '../profile/ProfileScreen';
-import { periodDays } from '../week/period';
 import { OfferCard } from './OfferCard';
 
 /** Day totals of the «Actual expenditure» window; undefined while loading. */

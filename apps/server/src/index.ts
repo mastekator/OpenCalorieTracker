@@ -17,6 +17,7 @@ import { openDb } from './db/open.js';
 import { backfillFoodMicros } from './foods/backfill.js';
 import { foodIndex } from './foods/search.js';
 import { failPendingReports } from './reports/routes.js';
+import { failPendingCheckins } from './checkin/routes.js';
 import { sweepImports } from './imports/sweep.js';
 import { sweepOauth } from './oauth/routes.js';
 import { SWEEP_INTERVAL_MS, sweepPhotos } from './photos/sweep.js';
@@ -35,6 +36,7 @@ backfillFoodMicros(
   foodIndex().map((f) => f.food),
 );
 failPendingReports(db);
+failPendingCheckins(db);
 applyUserKeysEnv(db, config);
 if (config.dataDirWritable) await ensureAdmin(config, db);
 
