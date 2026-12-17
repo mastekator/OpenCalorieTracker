@@ -367,6 +367,15 @@ export const WeighingsMappingLongDark: Story = {
   ...WeighingsMappingLong,
   globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };
+/** 320 px with large text: long column names end with an ellipsis. */
+export const WeighingsMappingLongLarge: Story = {
+  ...WeighingsMappingLong,
+  decorators: [largeText],
+};
+export const WeighingsMappingLongLargeDark: Story = {
+  ...WeighingsMappingLongDark,
+  decorators: [largeText],
+};
 
 const wPreview: WeighingDraft = {
   id: 9,
@@ -439,6 +448,10 @@ export const WeighingsPreview320Large: Story = {
   ...WeighingsPreview,
   globals: { viewport: { value: 'phone320' } },
   decorators: [largeText],
+};
+export const WeighingsPreview320LargeDark: Story = {
+  ...WeighingsPreview320Large,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };
 /** N: every day is already there; «Pick another file» instead of Import. */
 export const WeighingsNothing: Story = {

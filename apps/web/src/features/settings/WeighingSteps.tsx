@@ -281,15 +281,12 @@ export function WeighingPreviewStep({
               key={r.date}
               chevron={false}
               value={
-                <>
-                  <span className="import__nowrap">{f.weight(r.weightKg)}</span>{' '}
-                  <span className="import__nowrap">
-                    ·{' '}
-                    {r.bodyFatPct === null
-                      ? t('integr.import.w.no_fat_short')
-                      : f.fat(r.bodyFatPct)}
-                  </span>
-                </>
+                <span className="import__nowrap">
+                  {f.weight(r.weightKg)} ·{' '}
+                  {r.bodyFatPct === null
+                    ? t('integr.import.w.no_fat_short')
+                    : f.fat(r.bodyFatPct)}
+                </span>
               }
             >
               {formatDate(r.date, locale)}

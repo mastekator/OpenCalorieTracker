@@ -88,11 +88,10 @@ export function labelChanged(
 }
 
 /**
- * Prepares the statements once and returns `rememberItem(userId, item, now)` (ADR-0040 §2):
- * the user's own product, the pack choice and the edible share, for meals and recipes alike.
+ * Returns `rememberProduct(userId, code, name, totals, grams, unit, now)`: the user's own product,
+ * per 100 g or ml of the unit (ADR-0034 §6, ADR-0038 §2), for meals, recipes and drinks alike.
  */
-export function rememberer(db: Database) {
-  // The user's own product, per 100 g or ml of the dish's unit (ADR-0034 §6, ADR-0038 §2): only values the user typed in are remembered.
+export function productRememberer(db: Database) {
   const product = db.prepare(
     `INSERT INTO user_products (user_id, code, name, kcal_100, protein_100, fat_100, carbs_100,
        per, created_at, updated_at)
@@ -102,6 +101,35 @@ export function rememberer(db: Database) {
        fat_100 = excluded.fat_100, carbs_100 = excluded.carbs_100, per = excluded.per,
        updated_at = excluded.updated_at`,
   );
+  const per100 = (v: number, g: number) => Math.round((v * 1000) / g) / 10;
+  return (
+    userId: number,
+    code: string,
+    name: string,
+    t: { kcal: number; proteinG: number; fatG: number; carbsG: number },
+    grams: number,
+    unit: DishUnit,
+    now: number,
+  ) =>
+    product.run(
+      userId,
+      code,
+      name,
+      per100(t.kcal, grams),
+      per100(t.proteinG, grams),
+      per100(t.fatG, grams),
+      per100(t.carbsG, grams),
+      unit,
+      now,
+      now,
+    );
+}
+
+/**
+ * Prepares the statements once and returns `rememberItem(userId, item, now)` (ADR-0040 §2):
+ * the user's own product, the pack choice and the edible share, for meals and recipes alike.
+ */
+export function rememberer(db: Database) {
   // Fields the client did not send keep their stored value; mode and value go as a pair.
   const prefs = db.prepare(
     `INSERT INTO product_prefs (user_id, code, pack_g, pieces, amount_mode, amount_value, updated_at)
@@ -117,7 +145,7 @@ export function rememberer(db: Database) {
     `INSERT INTO edible_prefs (user_id, key, pct, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (user_id, key) DO UPDATE SET pct = excluded.pct, updated_at = excluded.updated_at`,
   );
-  const per100 = (v: number, g: number) => Math.round((v * 1000) / g) / 10;
+  const product = productRememberer(db);
   const micros = microsRememberer(db);
   return (userId: number, i: RememberedItem, now: number) => {
     micros(userId, i.barcode, i.micros, i.grams, now);
@@ -135,24 +163,13 @@ export function rememberer(db: Database) {
     if (i.foodId && i.source === 'food' && i.grams > 0)
       prefs.run(userId, i.foodId, null, null, 'weight', i.grams, now);
     if (i.edible) edible.run(userId, i.edible.key, i.edible.pct, now);
-    // grams > 0: a recipe ingredient may weigh 0 g ("to taste").
+    // Only values the user typed in are remembered; grams > 0: a recipe ingredient may weigh 0 g ("to taste").
     if (
       i.barcode &&
       i.kcal > 0 &&
       i.grams > 0 &&
       (i.source === 'label' || i.source === 'manual')
     )
-      product.run(
-        userId,
-        i.barcode,
-        i.name,
-        per100(i.kcal, i.grams),
-        per100(i.proteinG, i.grams),
-        per100(i.fatG, i.grams),
-        per100(i.carbsG, i.grams),
-        i.unit ?? 'g',
-        now,
-        now,
-      );
+      product(userId, i.barcode, i.name, i, i.grams, i.unit ?? 'g', now);
   };
 }
