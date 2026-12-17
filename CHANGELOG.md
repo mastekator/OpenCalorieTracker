@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.8.1 — 2026-12-18
+
+An AI explanation in words under the weekly check-in.
+
+### Added
+
+- Weekly check-in: an AI explanation in plain words of why the weight moved the way it did this week. It comes once a week when you open the check-in, or on «Explain in words» if you turn the automatic explanation off in the AI settings. Up to 3 explanations per week.
+- The AI settings say which data is sent for the explanation: daily totals and dish names; weight change, goal, age, sex and height only with the consent to send the profile. No photos, name or email.
+
+### Fixed
+
+- The check-in explanation and the period report ask for the server AI consent first instead of showing an error with «Try again».
+- A number and its unit no longer break across lines in the check-in explanation.
+
+### Upgrade from 0.8.0
+
+Change the image tag to `0.8.1`. One database migration runs on start. No new environment variables.
+
 ## 0.8.0 — 2026-12-17
 
 A mobile app for iOS and Android, a weekly check-in, a reworked period report, body fat from smart scales, vitamins and minerals from the package, supplement composition, and an MCP assistant that can also write.
