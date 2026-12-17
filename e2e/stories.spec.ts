@@ -39,9 +39,23 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
     ].map((name) => [`ui-weightruler--${name}`, RULER]),
   ),
   ...Object.fromEntries(
-    ['day-logged', 'desktop', 'edit', 'jump', 'new', 'pounds', 'russian'].map(
-      (name) => [`screens-weight-weighinsheet--${name}`, RULER],
-    ),
+    [
+      'day-logged',
+      'desktop',
+      'edit',
+      'jump',
+      'new',
+      'pounds',
+      'russian',
+      'body-fat',
+      'body-fat-dark',
+      'body-fat-error',
+      'body-fat-error-dark',
+      'body-fat-edit',
+      'body-fat-edit-dark',
+      'body-fat-day-logged',
+      'body-fat-narrow',
+    ].map((name) => [`screens-weight-weighinsheet--${name}`, RULER]),
   ),
   'diary-mealrow--swipe-open': SWIPED_ROW,
 };

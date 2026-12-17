@@ -1299,6 +1299,15 @@ export const en = {
     replace_body: 'Replace it with {weight}?',
     replace: 'Replace',
     saved: 'Logged {weight}',
+    saved_with_fat: 'Logged {weight} · body fat {fat}',
+    replace_with_fat:
+      'You already logged {weight}, body fat {fat} for {date}. Saving will replace them.',
+    fat_stays: 'Body fat is empty, so {fat} stays.',
+    fat: 'Body fat, %',
+    fat_a11y: 'Body fat, percent, optional',
+    fat_hint: 'Optional · from a smart scale',
+    fat_clear: 'Clear body fat',
+    fat_range: 'Enter 3–60%',
     saved_norm: 'Logged {weight} · target {kcal} kcal',
     saved_for: 'Logged weight for {date}',
     deleted: 'Deleted {date} · {weight}',
@@ -1516,6 +1525,7 @@ export const en = {
       'Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.',
   },
   weight_screen: {
+    row_fat: 'body fat {fat}',
     period: 'Period',
     month: 'Month',
     quarter: '3\u00a0mo',

@@ -1002,6 +1002,60 @@ describe('weighings', () => {
     expect(await weight()).toBe(78);
   });
 
+  it('body fat (ADR-0065 §2): no key keeps the queued one, null clears, a delete drops it', async () => {
+    await putWeighing(db, '2026-11-14', 79, 25.4);
+    await putWeighing(db, '2026-11-14', 78.6);
+    await settle();
+    expect(await db.get('weighings', '2026-11-14')).toEqual({
+      date: '2026-11-14',
+      weightKg: 78.6,
+      bodyFatPct: 25.4,
+    });
+    expect(await ops()).toMatchObject([
+      { body: { date: '2026-11-14', weightKg: 78.6, bodyFatPct: 25.4 } },
+    ]);
+    await putWeighing(db, '2026-11-14', 78.6, null);
+    await settle();
+    expect(await db.get('weighings', '2026-11-14')).toMatchObject({
+      bodyFatPct: null,
+    });
+    await deleteWeighing(db, '2026-11-14');
+    await putWeighing(db, '2026-11-14', 78);
+    await settle();
+    // The delete is replaced, so the put clears what the server keeps.
+    expect(await ops()).toMatchObject([{ body: { bodyFatPct: null } }]);
+    serve({
+      'PUT /api/weighings/2026-11-14': () =>
+        Response.json({ profile: profile(78, 4) }),
+    });
+    await flush(db);
+    expect(calls[0]).toEqual([
+      'PUT /api/weighings/2026-11-14',
+      { weightKg: 78, bodyFatPct: null },
+    ]);
+  });
+
+  it('weight only: the body has no bodyFatPct key and the local fat stays', async () => {
+    await db.put('weighings', {
+      date: '2026-11-14',
+      weightKg: 79,
+      bodyFatPct: 25,
+    });
+    await putWeighing(db, '2026-11-14', 78);
+    await settle();
+    expect(await db.get('weighings', '2026-11-14')).toEqual({
+      date: '2026-11-14',
+      weightKg: 78,
+      bodyFatPct: 25,
+    });
+    serve({
+      'PUT /api/weighings/2026-11-14': () =>
+        Response.json({ profile: profile(78, 4) }),
+    });
+    await flush(db);
+    expect(JSON.stringify(calls[0]![1])).toBe('{"weightKg":78}');
+  });
+
   it('marks a refused weighing; a new value for the day replaces it', async () => {
     await putWeighing(db, '2026-11-14', 79);
     await settle();

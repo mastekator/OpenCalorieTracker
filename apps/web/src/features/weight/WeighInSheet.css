@@ -44,7 +44,8 @@
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--text-display-size);
+  /* Large text on a 320 px phone: the number shrinks instead of spilling past − / +. */
+  font-size: min(var(--text-display-size), 12vw);
   line-height: var(--text-display-lh);
   font-weight: var(--text-display-weight);
   cursor: text;
@@ -94,4 +95,49 @@
 
 .weigh-in__range--error {
   color: var(--color-danger);
+}
+
+/* The date never breaks inside a word; when it does not fit, it moves under the label. */
+.weigh-in .list-row:has(> .list-row__value) {
+  flex-wrap: wrap;
+}
+
+.weigh-in .list-row__value {
+  margin-inline-start: auto;
+  overflow-wrap: normal;
+}
+
+/* The field and its × wrap together, next to the label or under it. */
+.weigh-in__fat-value {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* Body fat row (OCT-1093 sheet A–D): the clear button keeps a 44pt target. */
+.weigh-in__fat-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.weigh-in__fat-clear svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.weigh-in__fat-error {
+  margin: var(--space-1) var(--space-4) 0;
+  color: var(--color-danger);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
 }
