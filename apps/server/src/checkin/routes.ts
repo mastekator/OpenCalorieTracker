@@ -166,6 +166,8 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
         if (raced) return c.json(raced, 202);
         const row = readExplanation(db, userId);
         const same = row?.week === week;
+        // Only forward: going back to an earlier week would reset `calls` (two weeks are valid near Monday).
+        if (row && row.week > week) throw new ApiError(422, 'invalid_period');
         if (running.has(userId))
           throw new ApiError(429, 'too_many_attempts', { retryAfterSec: 5 });
         if (same && row.calls >= CHECKIN_EXPLAIN_WEEK_LIMIT)
