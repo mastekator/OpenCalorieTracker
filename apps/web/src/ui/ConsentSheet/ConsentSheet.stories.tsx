@@ -45,6 +45,11 @@ const compatible = {
   host: 'llm.example.com',
   aiSource: 'server',
 } as const;
+export const Report: Story = { args: { what: 'report', details: openai } };
+export const ReportDark: Story = {
+  args: { what: 'report', details: openai },
+  globals: { theme: 'dark' },
+};
 export const Compatible: Story = { args: { details: compatible } };
 export const CompatibleDark: Story = {
   args: { details: compatible },

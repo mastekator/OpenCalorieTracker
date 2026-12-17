@@ -35,6 +35,7 @@ import {
   useWeighings,
 } from '../../data/DataContext';
 import { useSession } from '../../app/SessionContext';
+import { useAiConsent } from '../ai/AiConsent';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -364,6 +365,7 @@ function Draft({
   const online = useOnline();
   const { status } = useAiStatus();
   const db = useDb();
+  const withConsent = useAiConsent();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const meals = usePeriod(from, to);
@@ -430,15 +432,12 @@ function Draft({
         setError(unsent);
         return setSending(false);
       }
-      const { id } = await createReport({
-        from,
-        to,
-        today,
-        locale,
-      });
+      const { id } = await withConsent('report', () =>
+        createReport({ from, to, today, locale }),
+      );
       navigate(`${REPORTS_PATH}/${id}`);
     } catch (err) {
-      setError(codeOf(err));
+      setError(declinedOr(err));
       setSending(false);
     }
   };
@@ -542,6 +541,11 @@ export const POLL_MS = 2000;
 
 const codeOf = (err: unknown): ClientErrorCode =>
   err instanceof ApiError ? err.code : 'internal';
+/** «Not now» on the consent sheet is no error: the button stays for another try. */
+const declinedOr = (err: unknown) => {
+  const code = codeOf(err);
+  return code === 'ai_consent_required' ? null : code;
+};
 
 /** «October 2026», or «20 Oct – 9 Nov 2026» for a week or a custom period. */
 export function periodTitle(
@@ -711,6 +715,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const [loadError, setLoadError] = useState<ClientErrorCode | null>(null);
   const [error, setError] = useState<ClientErrorCode | null>(null);
   const [sending, setSending] = useState(false);
+  const withConsent = useAiConsent();
   // Bumped after «Create again» to start polling anew.
   const [round, setRound] = useState(0);
 
@@ -766,11 +771,11 @@ export function SavedReportScreen({ id }: { id: number }) {
     try {
       const unsent = await reportSettingsError(db);
       if (unsent) return setError(unsent);
-      await regenerateReport(id, today);
+      await withConsent('report', () => regenerateReport(id, today));
       setReport({ ...report, status: 'pending', stale: false });
       setRound((r) => r + 1);
     } catch (err) {
-      setError(codeOf(err));
+      setError(declinedOr(err));
     } finally {
       setSending(false);
     }

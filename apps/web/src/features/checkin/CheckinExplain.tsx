@@ -8,6 +8,8 @@ import {
 } from '@oct/shared';
 import { explainCheckin, getExplanation } from '../../api/checkin';
 import { ApiError, type ClientErrorCode } from '../../api/client';
+import { useSession } from '../../app/SessionContext';
+import { hasConsent, readConsents } from '../../data/aiConsents';
 import {
   saveExplanation,
   useAiStatus,
@@ -18,6 +20,7 @@ import {
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
+import { useAiConsent } from '../ai/AiConsent';
 import './CheckinExplain.css';
 
 /** As the period report polls its pending text. */
@@ -159,6 +162,17 @@ export function CheckinExplain({
   const row = useCheckinExplanation();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ClientErrorCode | null>(null);
+  const withConsent = useAiConsent();
+  const userId = useSession().user?.id;
+  const [declined, setDeclined] = useState(false);
+  // Opening the check-in is no AI action: without the server AI's consent it waits for «Explain».
+  const server = userId ? readConsents(userId)?.server : null;
+  const askFirst =
+    declined ||
+    (!!userId &&
+      !!server &&
+      !server.local &&
+      !hasConsent(userId, server.providerKey));
   // One automatic request per opening; a failed one waits for «Try again».
   const asked = useRef(false);
   // A row of another week is no row for this check-in (E-9).
@@ -181,24 +195,38 @@ export function CheckinExplain({
     setSending(true);
     setError(null);
     try {
-      const r = await explainCheckin({
-        week: c.from,
-        today,
-        useProfile,
-        locale,
-        ...(refresh && { refresh }),
-      });
+      const r = await withConsent('report', () =>
+        explainCheckin({
+          week: c.from,
+          today,
+          useProfile,
+          locale,
+          ...(refresh && { refresh }),
+        }),
+      );
       await saveExplanation(db, r);
+      setDeclined(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.code : 'internal');
+      const code = err instanceof ApiError ? err.code : 'internal';
+      // «Not now» on the consent sheet: back to «Explain», no error.
+      if (code === 'ai_consent_required') setDeclined(true);
+      else setError(code);
     }
     setSending(false);
   };
 
   useEffect(() => {
-    if (shown && auto && online && settings && row !== undefined && !mine)
+    if (
+      shown &&
+      auto &&
+      !askFirst &&
+      online &&
+      settings &&
+      row !== undefined &&
+      !mine
+    )
       if (!asked.current) void explain(false);
-  }, [shown, auto, online, settings, row, mine]);
+  }, [shown, auto, askFirst, online, settings, row, mine]);
 
   useEffect(() => {
     if (!pending || !online) return;
@@ -257,7 +285,7 @@ export function CheckinExplain({
       onRetry: limit ? undefined : () => void explain(!!mine),
     };
   else if (text) state = text;
-  else if (!auto)
+  else if (!auto || askFirst)
     state = {
       kind: 'ask',
       withWeight: useProfile,
