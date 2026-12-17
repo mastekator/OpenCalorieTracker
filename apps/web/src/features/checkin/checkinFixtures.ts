@@ -72,3 +72,27 @@ export const checkinOf = (o: Partial<Parameters<typeof weekCheckin>[0]> = {}) =>
     today: CHECKIN_TODAY,
     ...o,
   })!;
+
+/** Story text of the AI explanation (OCT-923), in the toolbar's language. */
+export const explainText = (locale: string) =>
+  locale === 'ru'
+    ? {
+        happened:
+          'Вы ели в среднем 1 920 ккал — чуть выше нормы, а вес всё равно снижался почти по плану: −0,3 кг за неделю. Выше всего выходили ужины: дважды паста карбонара, по 820 ккал.',
+        toTry:
+          'Попробуйте держать ужин около 600 ккал — тогда неделя ляжет ровно в норму.',
+      }
+    : {
+        happened:
+          'You ate 1,920 kcal a day on average, a bit above your target, and your weight still went down almost on plan: −0.3 kg this week. Dinners ran highest: pasta carbonara twice, 820 kcal each.',
+        toTry:
+          'Try keeping dinner around 600 kcal so the week lands right on target.',
+      };
+
+/** An 80-character dish name and a 40-character word without spaces (OCT-1128 AC-1). */
+export const EXPLAIN_LONG = {
+  happened:
+    'Чаще всего был «Бефстроганов по-домашнему с картофельным пюре, солёными огурцами и сметаной (XL)»: 4 раза по 780 ккал.',
+  toTry:
+    'Попробуйте заменить ночной перекус: Сверхкалорийныйпротеиновыйбатончикшокола — 520 ккал.',
+};

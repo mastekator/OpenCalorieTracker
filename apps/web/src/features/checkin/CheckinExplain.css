@@ -1,0 +1,108 @@
+/* OCT-923: the AI explanation under the conclusion; a neutral card, so the conclusion stays the accent one. */
+.ain {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.ain p {
+  margin: 0;
+}
+.ain__cap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-lh);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-accent);
+}
+.ain__cap svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+.ain__lead {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+.ain > .button {
+  justify-self: start;
+}
+.ain__icon {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+.ain__txt {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  animation: ain-in var(--duration-base) var(--ease-out);
+}
+.ain__meta,
+.ain__line {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+.ain__meta {
+  font-variant-numeric: tabular-nums;
+}
+.ain__line {
+  display: flex;
+  gap: var(--space-2);
+}
+.ain__line svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-top: 1px;
+}
+.ain__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-separator);
+}
+.ain__bar .ain__line {
+  flex: 1 1 min-content;
+  padding: var(--space-2) 0;
+}
+.ain__wait {
+  display: grid;
+  gap: var(--space-2);
+}
+.ain__err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    calc(-1 * var(--space-2)) 0;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+@keyframes ain-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ain__txt {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@ import type {
   FridgeItem,
   AccountSettings,
   AiStatus,
+  CheckinExplanation,
   ChallengeMonth,
   ChallengeMonthPut,
   Drink,
@@ -54,6 +55,7 @@ export interface OctDb extends DBSchema {
      * import was committed; `awardsQuiet`: keys granted retro here, never congratulated.
      * `pulledAt`: when a pull page last landed; `freezeNoticeSeen`: Monday of the frozen week whose
      * notice was closed on this device (OCT-184 3.3, not synced).
+     * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
      */
     key:
       | 'rev'
@@ -68,7 +70,8 @@ export interface OctDb extends DBSchema {
       | 'awardsRetro'
       | 'awardsQuiet'
       | 'pulledAt'
-      | 'freezeNoticeSeen';
+      | 'freezeNoticeSeen'
+      | 'checkinExplanation';
     value:
       | number
       | MeResponse
@@ -77,6 +80,7 @@ export interface OctDb extends DBSchema {
       | ProfileResponse
       | AiStatus
       | Integrations
+      | CheckinExplanation
       | string
       | string[];
   };

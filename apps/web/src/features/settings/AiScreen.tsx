@@ -19,6 +19,7 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { AiSource } from './AiSource';
+import { CheckinExplainSetting } from './CheckinExplainSetting';
 import './settings.css';
 
 export const AI_SETTINGS_PATH = '/settings/ai';
@@ -137,6 +138,7 @@ export function AiScreen({ user }: { user: MeResponse }) {
               .catch(() => {})
           }
         />
+        <CheckinExplainSetting />
       </div>
       <div className="settings__col" ref={consentsCol}>
         {data && (
