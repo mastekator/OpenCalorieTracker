@@ -31,7 +31,24 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  margin-inline-start: auto;
   white-space: nowrap;
+}
+
+/* Text unit and unit switch share one width: fits «г соли» / «g salt» at large text. */
+.pack-form__unit,
+.pack-form__value > .button {
+  box-sizing: border-box;
+  inline-size: 4.5em;
+  justify-content: flex-start;
+  padding-inline: var(--space-1);
+  font-size: var(--text-subhead-size);
+  text-align: start;
+}
+
+.pack-form__unit {
+  font-weight: 400;
+  color: var(--color-text-secondary);
 }
 
 .pack-form__err {
