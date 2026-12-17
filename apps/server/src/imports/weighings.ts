@@ -1,6 +1,8 @@
 import type { Database } from 'better-sqlite3';
 import {
+  round1,
   WEIGHT_KG,
+  weightToKg,
   type WeighingMapping,
   type WeighingPreview,
   type WeighingRowReason,
@@ -17,7 +19,6 @@ import {
   parseTime,
 } from './rules.js';
 
-const KG_PER_LB = 0.45359237;
 const FAT = { min: 3, max: 60 };
 
 // Header words of scale apps' exports, RU/EN.
@@ -26,7 +27,7 @@ const HEADERS: [keyof WeighingMapping['columns'], RegExp][] = [
   ['time', /^(time|время)(?!\p{L})/iu],
   ['weight', /^(body\s*)?(weight|вес|масса тела)(?!\p{L})/iu],
   // Not «Fat mass (kg)»: only the percentage is imported.
-  ['fat', /^(body\s*fat|fat|жир)(?!.*(mass|масса|kg|кг|lb))/iu],
+  ['fat', /^(body[\s_]*fat|fat|жир)(?!.*(mass|масса|kg|кг|lb))/iu],
 ];
 
 /** The guessed columns and unit of a weighings CSV: pounds when the weight header says so. */
@@ -42,8 +43,6 @@ export function guessWeighingColumns(headers: string[]) {
     : 'kg';
   return { columns, unit };
 }
-
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export interface WeighingRecord {
   date: string;
@@ -108,8 +107,10 @@ export async function weighingRecords(
       fail(line, 'no_weight');
       continue;
     }
-    const weightKg = round1(
-      mapping.unit === 'lb' ? weight * KG_PER_LB : weight,
+    // As the app stores a typed weight, so 150 lb reads back as 150.0 lb.
+    const weightKg = weightToKg(
+      weight,
+      mapping.unit === 'lb' ? 'us' : 'metric',
     );
     if (weightKg < WEIGHT_KG.min || weightKg > WEIGHT_KG.max) {
       fail(line, 'weight_out_of_range');

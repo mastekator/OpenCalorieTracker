@@ -1159,6 +1159,30 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
       bodyFatPct: 61,
     });
     expect(bad.content[0].text).toMatch(/bodyFatPct/);
+    // Two decimals are rounded to 0.1, not refused.
+    expect(
+      await t.tool('log_weight', {
+        key: 'fat-0006',
+        weight: 69,
+        bodyFatPct: 23.46,
+        replace: true,
+      }),
+    ).toMatchObject({ weighing: { weight: 69, bodyFatPct: 23.5 } });
+    expect(
+      (
+        await t.res('log_weight', {
+          key: 'fat-0007',
+          weight: 69,
+          bodyFatPct: 2.9,
+        })
+      ).content[0].text,
+    ).toMatch(/bodyFatPct/);
+    await t.tool('log_weight', {
+      key: 'fat-0008',
+      weight: 69,
+      bodyFatPct: null,
+      replace: true,
+    });
     const read = await t.tool('get_weight', { from: day, to: day });
     expect(read.weighings).toEqual([
       { date: day, weight: 69, bodyFatPct: null },

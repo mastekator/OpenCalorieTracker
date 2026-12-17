@@ -11,7 +11,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Database } from 'better-sqlite3';
-import { inputItem, OCT_EXPORT_VERSION, sumDay, type Meal } from '@oct/shared';
+import {
+  inputItem,
+  lbToKg,
+  OCT_EXPORT_VERSION,
+  sumDay,
+  weightFromKg,
+  type Meal,
+} from '@oct/shared';
 import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
 import { writeZip } from '../export/zip.js';
@@ -1183,6 +1190,28 @@ describe('weighings import (ADR-0065 §4)', () => {
     });
   });
 
+  it('reads back typed pounds unchanged and guesses its own export', async () => {
+    const { upload, call } = await setup();
+    const { id, columns } = (await (
+      await upload(
+        'weighings',
+        'date,weight_lb,body_fat_pct\n2024-03-01,150,24.5\n2024-03-02,123.3,\n',
+      )
+    ).json()) as { id: number; columns: object };
+    expect(columns).toEqual({ date: 0, weight: 1, fat: 2 });
+    const res = await call('PUT', `/imports/${id}/mapping`, {
+      columns,
+      unit: 'lb',
+    });
+    const { first } = (await res.json()) as {
+      first: { weightKg: number; bodyFatPct: number | null }[];
+    };
+    expect(first.map((w) => weightFromKg(w.weightKg, 'us'))).toEqual([
+      150, 123.3,
+    ]);
+    expect(first[0]!.bodyFatPct).toBe(24.5);
+  });
+
   it('previews and writes one weighing a day, never over the user’s own, and undoes the import', async () => {
     const { db, upload, call } = await setup();
     expect(
@@ -1301,7 +1330,9 @@ describe('weighings import (ADR-0065 §4)', () => {
       unit,
     });
     expect(await res.json()).toMatchObject({
-      first: [{ date: '2024-03-01', weightKg: 80, bodyFatPct: null }],
+      first: [
+        { date: '2024-03-01', weightKg: lbToKg(176.4), bodyFatPct: null },
+      ],
       ambiguousDates: true,
     });
 
