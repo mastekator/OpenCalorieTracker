@@ -550,6 +550,13 @@ describe('ImportScreen: weigh-ins from CSV (ADR-0065 §4, OCT-1093 J–P)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Import 3' }));
     expect(await screen.findByText('Imported 3 weigh-ins')).toBeTruthy();
     expect(screen.getByText(/^2 of them have body fat/)).toBeTruthy();
+    // Let the post-commit sync settle before teardown clears the local db.
+    const after = calls.findIndex((c) => c.url.endsWith('/commit'));
+    await waitFor(() =>
+      expect(
+        calls.slice(after).some((c) => c.url.startsWith('/api/sync')),
+      ).toBe(true),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open weight' }));
     expect(localStorage.getItem(CHART_MODE_KEY)).toBe('fat');
     expect(window.location.pathname).toBe('/weight');
