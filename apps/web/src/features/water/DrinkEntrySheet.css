@@ -34,6 +34,11 @@
   line-height: var(--text-title-lh);
   font-weight: 600;
   overflow-wrap: anywhere;
+  /* Three lines at most; the full name stays in the DOM for screen readers. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 .drink-entry__kcal {

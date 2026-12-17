@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import type { PackRead } from '../../features/micros/usePackRead';
 import { PackageMicrosForm } from './PackageMicrosForm';
 
@@ -114,4 +115,27 @@ export const LongNarrow: Story = { ...long, globals: narrow };
 export const LongNarrowDark: Story = {
   ...long,
   globals: { ...narrow, ...dark },
+};
+
+/** OCT-1118: large text, units switched to salt and IU; all 8 fields in one column. */
+const switched = {
+  decorators: [largeText],
+  play: async () => {
+    const body = within(document.body);
+    fireEvent.click(
+      await body.findByRole('button', { name: /^(Unit|Единица): (mg|мг)/ }),
+    );
+    fireEvent.click(
+      body.getByRole('button', { name: /^(Unit|Единица): (µg|мкг)/ }),
+    );
+  },
+};
+export const LargeTextSwitchedNarrow: Story = { ...switched, globals: narrow };
+export const LargeTextSwitchedNarrowDark: Story = {
+  ...switched,
+  globals: { ...narrow, ...dark },
+};
+export const LargeTextSwitchedDesktop: Story = {
+  ...switched,
+  globals: desktop,
 };

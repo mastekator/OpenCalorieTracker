@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import type { DrinkEditResult } from '../../data/outbox';
 import { DrinkEntrySheet } from './DrinkEntrySheet';
 import { entry, useRow } from './fixtures';
@@ -138,5 +139,16 @@ export const MicrosPackage: Story = {
 };
 export const MicrosPackageNarrowDark: Story = {
   ...MicrosPackage,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+
+/** OCT-1118: large text at 320 px, the long name clamped to 3 lines. */
+export const LongNameLargeTextNarrow: Story = {
+  ...Micros,
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' } },
+};
+export const LongNameLargeTextNarrowDark: Story = {
+  ...LongNameLargeTextNarrow,
   globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };

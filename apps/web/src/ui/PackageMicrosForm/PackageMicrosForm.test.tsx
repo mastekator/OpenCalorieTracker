@@ -36,8 +36,10 @@ describe('PackageMicrosForm', () => {
     expect((shoot as HTMLButtonElement).disabled).toBe(true);
     screen.getByText(/Reading a photo needs a connection/);
     type(/^Vitamin C/, '12,5');
+    // The unit sits outside the field (OCT-1118) but stays in its name.
+    screen.getByRole('textbox', { name: /^Vitamin C, mg, / });
     fireEvent.click(screen.getByRole('button', { name: 'Unit: mg. Change' }));
-    type(/^Sodium \(salt\)/, '1');
+    type(/^Sodium \(salt\), g salt, /, '1');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({ vitCMg: 12.5, sodiumMg: 400 });
   });

@@ -312,15 +312,14 @@ export function PackageMicrosForm({
                       label={`${name}, ${unitText(u)}, ${basis === '100' ? t('micros.pack.per100', { unit: t(`fridge.unit.${unit}`) }) : t('micros.pack.per_serving')}`}
                       value={v ?? null}
                       onChange={(n) => setVals((was) => ({ ...was, [k]: n }))}
-                      unit={switchable ? undefined : unitText(u)}
-                      unitAlways
                       decimals={2}
                       minDecimals={0}
                       placeholder="—"
                       error={!!errors[k]}
                       readOnly={reading}
                     />
-                    {switchable && (
+                    {/* One unit column for text and switch, so all fields line up (OCT-1118). */}
+                    {switchable ? (
                       <Button
                         variant="plain"
                         small
@@ -343,6 +342,10 @@ export function PackageMicrosForm({
                       >
                         {unitText(u)}
                       </Button>
+                    ) : (
+                      <span className="pack-form__unit" aria-hidden="true">
+                        {unitText(u)}
+                      </span>
                     )}
                   </span>
                 </FormRow>
