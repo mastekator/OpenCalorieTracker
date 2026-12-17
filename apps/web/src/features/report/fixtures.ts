@@ -61,6 +61,7 @@ export const draftOf = (
     plan = null as ReportPlan | null,
     weight = true,
     person = null as ReportPerson | null,
+    body = true,
   } = {},
 ) =>
   buildReport({
@@ -82,6 +83,7 @@ export const draftOf = (
     plan,
     profileUpdatedOn: null,
     weight,
+    body,
     person,
   });
 
@@ -216,6 +218,28 @@ export type DishSpec = readonly [
   number | null,
   ReportMeal['mealType'],
 ];
+
+/**
+ * OCT-1102: `weightMonth` with body fat changing `pp` a weigh-in; `fat` is how many of the last
+ * weigh-ins have it (all by default). `body: false` is the switch «Body composition» off.
+ */
+export const fatMonth = (
+  perWeek: number,
+  plan: ReportPlan | null,
+  pp: number,
+  { fat = Infinity, body = true } = {},
+) => {
+  const all = weighingsOf(perWeek);
+  const weighings = all.map((w, i) =>
+    all.length - i > fat
+      ? w
+      : { ...w, bodyFatPct: Math.round((27 + pp * i) * 10) / 10 },
+  );
+  return {
+    data: draftOf('2026-10-01', KCALS, { weighings, plan, body }),
+    weighings,
+  };
+};
 
 /** One entry per serving, spread over October 2026 (OCT-153 2.9). */
 export const dishMealsOf = (specs: readonly DishSpec[]): ReportMeal[] =>

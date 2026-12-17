@@ -6,6 +6,8 @@ type Props = {
   /** Accessible name; inside a FormRow the row's label is the visible one. */
   label: string;
   disabled?: boolean;
+  /** Greyed and inert but focusable, so its reason is read out; keeps its position. */
+  'aria-disabled'?: boolean;
   id?: string;
   /** Id of the text that explains the switch, e.g. its ListRow description. */
   'aria-describedby'?: string;
@@ -19,6 +21,7 @@ export function Switch({
   disabled,
   id,
   'aria-describedby': describedBy,
+  'aria-disabled': inert,
 }: Props) {
   return (
     <button
@@ -28,9 +31,10 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       aria-describedby={describedBy}
+      aria-disabled={inert || undefined}
       disabled={disabled}
       className="switch"
-      onClick={() => onChange(!checked)}
+      onClick={() => inert || onChange(!checked)}
     />
   );
 }

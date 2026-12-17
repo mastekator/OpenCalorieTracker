@@ -242,6 +242,9 @@ export const en = {
       weight: 'Weight',
       weight_hint: 'Weigh-ins of the period and why the weight moved',
       profile: 'Height, age and sex',
+      body: 'Body composition',
+      body_hint: 'Body fat from your scale',
+      body_needs_weight: 'Works together with weight',
       profile_hint: 'The header line and the energy use estimate',
       hint: 'This data is shown in the report and sent to the AI provider when a report is created. Your name, email, photos and notes never are.',
     },
@@ -4191,6 +4194,18 @@ export const en = {
       },
       foot: 'Daily weight jumps with water and salt, so we compare the trend.',
       open: 'Open weight',
+      fat_down:
+        'The weight barely moved, but body fat fell by {pp}\u00a0pts — it looks like fat is going',
+      body: 'Body composition',
+      body_fat: 'Body fat',
+      fat_mass: 'Fat mass',
+      lean_mass: 'Lean mass',
+      pp: '{pp}\u00a0pts',
+      body_foot: {
+        one: 'By the trend of {count} weigh-in with body fat. Home scales estimate body fat roughly — a guide, not a measurement.',
+        other:
+          'By the trend of {count} weigh-ins with body fat. Home scales estimate body fat roughly — a guide, not a measurement.',
+      },
       add: 'Log weight',
       few: {
         one: '{count} weigh-in: {list}',
@@ -4296,6 +4311,8 @@ export const en = {
         title: 'Weight and personal details',
         on: 'Weight card and the reasons your weight moved',
         on_me: 'Weight card, weight reasons and the line “{me}”',
+        on_me_body:
+          'Weight card, body composition, weight reasons and the line “{me}”',
         off: 'Export without weight and personal details. Conclusions come from your diary numbers, without AI advice.',
       },
       send: 'Send',

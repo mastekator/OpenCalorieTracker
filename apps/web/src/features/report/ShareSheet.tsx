@@ -299,7 +299,12 @@ export function ShareSheet({
                 <small id={hintId}>
                   {on
                     ? me
-                      ? t('report.share.personal.on_me', { me })
+                      ? t(
+                          data.v === 2 && data.weightBlock.body
+                            ? 'report.share.personal.on_me_body'
+                            : 'report.share.personal.on_me',
+                          { me },
+                        )
                       : t('report.share.personal.on')
                     : t('report.share.personal.off')}
                 </small>

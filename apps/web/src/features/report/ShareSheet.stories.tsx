@@ -7,7 +7,15 @@ import { exportDoc } from './export/exportDoc';
 import { renderImage } from './export/image';
 import { renderPdf } from './export/pdfPages';
 import { renderStories } from './export/stories';
-import { BY_WEIGHT, draftOf, LONG_DISH, NO_NORM, REVIEW_V2 } from './fixtures';
+import {
+  BY_WEIGHT,
+  draftOf,
+  fatMonth,
+  lose,
+  LONG_DISH,
+  NO_NORM,
+  REVIEW_V2,
+} from './fixtures';
 import { PERSONAL_KEY, ShareSheet, WAY_KEY } from './ShareSheet';
 
 const item = (text: string, step: string | null = null) => ({
@@ -270,4 +278,25 @@ export const PdfWithoutWeight: StoryObj = {
 };
 export const PdfExtreme: StoryObj = {
   render: () => <Picture pdf data={EXTREME} review={LONG_REVIEW} />,
+};
+
+/** OCT-1102: the switch names body composition; the image has its rows. */
+const BODY = fatMonth(0, lose(0.4), -0.15).data;
+export const WithBody: Story = { args: { data: BODY } };
+export const WithBodyDark: Story = { ...WithBody, globals: dark };
+export const WithBodyRussian: Story = {
+  ...WithBody,
+  globals: { locale: 'ru' },
+};
+export const ImageBody: StoryObj = {
+  render: () => <Picture data={BODY as ReportDataV2} review={null} />,
+};
+export const ImageBodyRussian: StoryObj = {
+  ...ImageBody,
+  globals: { locale: 'ru' },
+};
+export const ImageBodyWithoutWeight: StoryObj = {
+  render: () => (
+    <Picture data={BODY as ReportDataV2} review={null} personal={false} />
+  ),
 };

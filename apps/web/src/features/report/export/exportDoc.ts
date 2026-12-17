@@ -16,6 +16,7 @@ import { metaLine, personalLine } from '../ReportHeader';
 import { seriesItems } from '../SeriesList';
 import {
   reviewLists,
+  signedPp,
   templateReview,
   type ReviewFormat,
 } from '../templateReview';
@@ -250,6 +251,25 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
         ],
       !!w.diary && [t('report.share.expected'), f.signed(w.diary.expectedKg)],
       !!w.count && [t('report.share.weighings'), num(w.count)],
+      // Body composition (ADR-0065 §5); an impersonal share has no weightBlock.body.
+      ...(data.weightBlock.body
+        ? ([
+            [
+              t('report.weight.body_fat'),
+              t('report.weight.pp', {
+                pp: signedPp(data.weightBlock.body.fatPp, f.locale),
+              }),
+            ],
+            [
+              t('report.weight.fat_mass'),
+              f.signed(data.weightBlock.body.fatMassKg),
+            ],
+            [
+              t('report.weight.lean_mass'),
+              f.signed(data.weightBlock.body.leanMassKg),
+            ],
+          ] as [string, string][])
+        : []),
     ]);
   if (average)
     table(
