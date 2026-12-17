@@ -20,6 +20,7 @@ import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { AiConsentProvider } from '../ai/AiConsent';
 import { CheckinExplain } from './CheckinExplain';
 import { CHECKIN_TODAY, checkinDays, checkinOf } from './checkinFixtures';
 
@@ -59,6 +60,31 @@ let posts: CheckinExplainRequest[] = [];
 let gets = 0;
 let answer: () => Response;
 let polled: () => Response;
+let consents: unknown;
+/** GET /api/ai/consents with `consent: true`: the server AI with no consent yet. */
+const NO_CONSENT = {
+  consents: [],
+  server: {
+    providerKey: 'google',
+    provider: 'google',
+    host: null,
+    local: false,
+  },
+};
+const denied = () =>
+  Response.json(
+    {
+      error: {
+        code: 'ai_consent_required',
+        details: {
+          providerKey: 'google',
+          provider: 'google',
+          aiSource: 'server',
+        },
+      },
+    },
+    { status: 403 },
+  );
 
 beforeEach(() => {
   localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
@@ -66,11 +92,16 @@ beforeEach(() => {
   gets = 0;
   answer = () => Response.json(row(), { status: 202 });
   polled = () => Response.json(row());
+  consents = { consents: [], server: null };
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/sync')) return Response.json(SYNC);
+      if (url === '/api/ai/consents')
+        return init?.method === 'POST'
+          ? new Response(null, { status: 204 })
+          : Response.json(consents);
       if (url === '/api/checkin/explanation' && init?.method === 'POST') {
         posts.push(JSON.parse(init.body as string) as CheckinExplainRequest);
         return answer();
@@ -89,6 +120,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   await clearLocal(USER.id);
+  localStorage.removeItem(`oct.aiConsents.${USER.id}`);
 });
 
 const mount = async ({
@@ -97,7 +129,14 @@ const mount = async ({
   kept = null as CheckinExplanation | null,
   online = true,
   week = c,
+  consent = false,
 } = {}) => {
+  if (consent) consents = NO_CONSENT;
+  if (consent)
+    localStorage.setItem(
+      `oct.aiConsents.${USER.id}`,
+      JSON.stringify(NO_CONSENT),
+    );
   const db = await openUserDb(USER.id);
   await db.put('kv', 3, 'rev');
   await db.put(
@@ -120,12 +159,14 @@ const mount = async ({
         }}
       >
         <DataProvider user={USER}>
-          <CheckinExplain
-            c={week}
-            today={CHECKIN_TODAY}
-            normKcal={2400}
-            online={online}
-          />
+          <AiConsentProvider>
+            <CheckinExplain
+              c={week}
+              today={CHECKIN_TODAY}
+              normKcal={2400}
+              online={online}
+            />
+          </AiConsentProvider>
         </DataProvider>
       </SessionContext>
     </I18nProvider>,
@@ -280,5 +321,37 @@ describe('CheckinExplain (OCT-1128)', () => {
     await mount();
     await waitFor(() => expect(posts).toHaveLength(1));
     await waitFor(() => expect(block()).toBeNull());
+  });
+
+  describe('without consent to the server AI (OCT-1135)', () => {
+    it('opening sends nothing; Explain → the sheet → Allow → the request repeats', async () => {
+      const replies = [denied, () => Response.json(row(), { status: 202 })];
+      answer = () => replies.shift()!();
+      await mount({ consent: true });
+      const ask = await screen.findByRole('button', {
+        name: 'Explain in words',
+      });
+      await settle();
+      expect(posts).toHaveLength(0);
+      expect(screen.queryByText('Send data to Google Gemini?')).toBeNull();
+      fireEvent.click(ask);
+      fireEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+      expect(await screen.findByText(TEXT.happened)).toBeTruthy();
+      expect(posts).toHaveLength(2);
+    });
+
+    it('Not now: back to the button, no error', async () => {
+      answer = denied;
+      await mount({ consent: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Explain in words' }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+      expect(
+        await screen.findByRole('button', { name: 'Explain in words' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Couldn’t get an explanation')).toBeNull();
+      expect(posts).toHaveLength(1);
+    });
   });
 });
