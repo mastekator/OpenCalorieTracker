@@ -26,6 +26,7 @@ import type {
 import { openUserDb, type Db } from '../../data/db';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
+import { AiConsentProvider } from '../ai/AiConsent';
 import { reportOf } from '../settings/ReportSettingsScreen';
 import { BY_WEIGHT, EVEN, REVIEW_RETRO, REVIEW_V2, WEEK } from './fixtures';
 import { POLL_MS, ReportScreen, SavedReportScreen } from './ReportScreen';
@@ -114,8 +115,24 @@ const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     return json(report(gets.shift() ?? 'ready'));
   if (url === '/api/reports/7' && method === 'DELETE')
     return new Response(null, { status: 204 });
+  if (url === '/api/ai/consents' && method === 'POST')
+    return new Response(null, { status: 204 });
   throw new Error(`unexpected ${method} ${url}`);
 });
+const denied = async () =>
+  json(
+    {
+      error: {
+        code: 'ai_consent_required',
+        details: {
+          providerKey: 'google',
+          provider: 'google',
+          aiSource: 'server',
+        },
+      },
+    },
+    403,
+  );
 const calls = (method: string, url: string) =>
   fetch.mock.calls.filter(
     ([u, i]) => u === url && (i?.method ?? 'GET') === method,
@@ -141,14 +158,16 @@ const renderAt = async (path: string) => {
   const memory = memoryLocation({ path, record: true });
   await renderLoaded(
     <I18nProvider>
-      <Router hook={memory.hook} searchHook={memory.searchHook}>
-        <Switch>
-          <Route path="/report" component={ReportScreen} />
-          <Route path="/reports/:id">
-            {({ id }) => <SavedReportScreen id={Number(id)} />}
-          </Route>
-        </Switch>
-      </Router>
+      <AiConsentProvider>
+        <Router hook={memory.hook} searchHook={memory.searchHook}>
+          <Switch>
+            <Route path="/report" component={ReportScreen} />
+            <Route path="/reports/:id">
+              {({ id }) => <SavedReportScreen id={Number(id)} />}
+            </Route>
+          </Switch>
+        </Router>
+      </AiConsentProvider>
     </I18nProvider>,
   );
   return memory;
@@ -262,6 +281,19 @@ describe('report generation (OCT-743)', () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Can’t create a review offline')).toBeTruthy();
     vi.restoreAllMocks();
+  });
+
+  it('no consent: the sheet, and after «Allow» the report is created (OCT-1135)', async () => {
+    gets = ['ready'];
+    const memory = await renderAt(`/report?from=${FROM}&to=${TO}`);
+    fetch.mockImplementationOnce(denied);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create report' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+    await vi.waitFor(() => expect(memory.history!.at(-1)).toBe('/reports/7'));
+    expect(calls('POST', '/api/reports')).toHaveLength(2);
+    expect(calls('POST', '/api/ai/consents')).toHaveLength(1);
   });
 
   it('a server refusal shows errors.<code> and the limit keeps the button off', async () => {
@@ -594,6 +626,28 @@ describe('report states (OCT-954)', () => {
       expect(document.querySelector('.report-bar p')?.textContent).toBeTruthy(),
     );
     expect(screen.getByText(REVIEW_RETRO.takeaway)).toBeTruthy();
+  });
+
+  it('no consent on «Create again»: «Not now» leaves no error and the text stays (OCT-1135)', async () => {
+    gets = ['ready'];
+    patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+    await renderAt('/reports/7');
+    const again = await screen.findByRole('button', { name: 'Create again' });
+    fetch.mockImplementationOnce(denied);
+    fireEvent.click(again);
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull(),
+    );
+    expect(document.querySelector('.report-bar p')).toBeNull();
+    expect(screen.getByText(REVIEW_RETRO.takeaway)).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Create again',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
   });
 
   it('an old report that failed keeps «Try again» at the bottom', async () => {

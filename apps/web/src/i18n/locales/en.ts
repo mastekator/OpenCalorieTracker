@@ -2723,6 +2723,9 @@ export const en = {
       what_fridge:
         'The list of your fridge items, dietary restrictions and your wish',
       what_fridge_sub: 'No photos, dates or diary',
+      what_report:
+        'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height and goal if included',
+      what_report_sub: 'No photos, name or meal times',
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
