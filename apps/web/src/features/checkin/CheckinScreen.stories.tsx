@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
 import { actualExpenditure, addDays, suggestNorm } from '@oct/shared';
-import { ExplainNote } from './CheckinExplain';
+import { useT } from '../../i18n';
+import { ExplainNote, type ExplainState } from './CheckinExplain';
 import { CheckinView } from './CheckinScreen';
 import {
   CHECKIN_NORM,
@@ -14,6 +15,31 @@ import {
   EXPLAIN_LONG,
   explainText,
 } from './checkinFixtures';
+
+/** The «date · Text: provider, model» line from the app's dictionary, in the toolbar's language. */
+function Note({
+  state,
+  provider,
+  model,
+}: {
+  state: Omit<Extract<ExplainState, { kind: 'text' }>, 'meta'>;
+  provider: string;
+  model: string;
+}) {
+  const { t, locale } = useT();
+  const date = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${CHECKIN_TODAY}T12:00:00`));
+  return (
+    <ExplainNote
+      state={{
+        ...state,
+        meta: t('checkin.ai.meta', { provider, model, date }),
+      }}
+    />
+  );
+}
 
 const meta = {
   title: 'Screens/Weight/Checkin',
@@ -228,14 +254,15 @@ export const Explained: Story = {
     <CheckinView
       {...args}
       explain={
-        <ExplainNote
+        <Note
           state={{
             kind: 'text',
             text: explainText(globals.locale),
-            meta: 'Nov 23 · Text: Google Gemini, gemini-2.5-flash',
             stale: null,
             onRefresh: () => {},
           }}
+          provider="Google Gemini"
+          model="gemini-2.5-flash"
         />
       }
     />
@@ -256,14 +283,15 @@ export const ExplainingDark: Story = { ...Explaining, globals: dark };
 export const Explained320: Story = {
   args: {
     explain: (
-      <ExplainNote
+      <Note
         state={{
           kind: 'text',
           text: EXPLAIN_LONG,
-          meta: '23 нояб. · Текст: OpenAI, gpt-4.1-mini',
           stale: 'refresh',
           onRefresh: () => {},
         }}
+        provider="OpenAI"
+        model="gpt-4.1-mini"
       />
     ),
   },
