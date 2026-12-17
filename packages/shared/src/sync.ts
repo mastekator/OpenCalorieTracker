@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CheckinExplanation } from './checkin/explain.js';
 import type { Drink, DrinkEntry, WaterGoal } from './drinks/drinks.js';
 import type { IllustrationId } from './illustrations/dictionary.js';
 import type { FridgeItem } from './fridge/fridge.js';
@@ -31,6 +32,8 @@ export interface SyncResponse {
   settings?: AccountSettings;
   /** A profile that was never saved is not sent. */
   profile?: ProfileResponse;
+  /** The check-in explanation row, sent when it changed (ADR-0058 §2); null never comes from this server. */
+  checkinExplanation?: CheckinExplanation | null;
   /** `illustration: null` = back to automatic. */
   illustrationChoices?: {
     nameKey: string;

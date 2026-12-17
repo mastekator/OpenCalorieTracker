@@ -273,6 +273,7 @@ export async function planExport(
         reportProfile: settings.reportProfile,
         supplementsEnabled: settings.supplementsEnabled,
         favoriteDrinks: settings.favoriteDrinks,
+        checkinExplainEnabled: settings.checkinExplainEnabled,
       },
       meals,
       weighings,

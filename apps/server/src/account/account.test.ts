@@ -52,6 +52,7 @@ describe('PATCH /api/account/settings', () => {
       favoriteDrinks: [],
       streaksEnabled: null,
       normSuggestEnabled: null,
+      checkinExplainEnabled: null,
       normSnoozedUntil: null,
       checkinSeenWeek: null,
       goalKeptAtKg: null,
@@ -84,6 +85,7 @@ describe('PATCH /api/account/settings', () => {
       favoriteDrinks: [],
       streaksEnabled: null,
       normSuggestEnabled: null,
+      checkinExplainEnabled: null,
       normSnoozedUntil: null,
       checkinSeenWeek: null,
       goalKeptAtKg: null,
@@ -153,6 +155,19 @@ describe('PATCH /api/account/settings', () => {
       ).json(),
     ).toMatchObject({ normSuggestEnabled: null, normSnoozedUntil: null });
     expect((await patch({ normSnoozedUntil: '14.12.2026' })).status).toBe(400);
+  });
+
+  it('saves the check-in explanation switch with a new settingsRev (ADR-0058 §7)', async () => {
+    const { patch, syncRev } = await setup();
+    const before = syncRev();
+    expect(
+      await (await patch({ checkinExplainEnabled: false })).json(),
+    ).toMatchObject({ checkinExplainEnabled: false });
+    expect(syncRev()).toBe(before + 1);
+    expect(
+      await (await patch({ checkinExplainEnabled: null })).json(),
+    ).toMatchObject({ checkinExplainEnabled: null });
+    expect((await patch({ checkinExplainEnabled: 'no' })).status).toBe(400);
   });
 
   it('saves the weekly check-in answers and clears them (ADR-0057 §6)', async () => {

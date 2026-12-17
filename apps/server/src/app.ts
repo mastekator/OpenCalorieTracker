@@ -10,6 +10,7 @@ import {
   type ConfigResponse,
 } from '@oct/shared';
 import { accountRoutes } from './account/routes.js';
+import { checkinRoutes } from './checkin/routes.js';
 import { adminRoutes } from './admin/routes.js';
 import { aiRoutes } from './ai/routes.js';
 import { consentRoutes } from './ai/consents.js';
@@ -158,6 +159,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', adminRoutes(deps));
   app.route('/api', profileRoutes(deps));
   app.route('/api', accountRoutes(deps));
+  app.route('/api', checkinRoutes(deps));
   app.route('/api', integrationRoutes(deps));
   app.route('/api', tokenRoutes(deps));
   app.route('/api', oauthApiRoutes(deps));

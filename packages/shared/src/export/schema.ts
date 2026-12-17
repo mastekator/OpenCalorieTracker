@@ -169,6 +169,8 @@ export const octExportSchema = z.object({
     reportProfile: z.boolean().optional(),
     supplementsEnabled: z.boolean().optional(),
     favoriteDrinks: favoriteDrinksSchema.optional(),
+    /** null = on; absent in files from before ADR-0058. */
+    checkinExplainEnabled: z.boolean().nullable().optional(),
   }),
   meals: z.array(octExportMealSchema),
   weighings: z.array(weighingSchema),
