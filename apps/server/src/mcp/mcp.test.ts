@@ -641,6 +641,7 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
           takenAt: new Date().toISOString(),
           ml: 250,
           drinkKey: 'milk',
+          micros: { vitCMg: 132 },
         })
       ).status,
     ).toBe(201);
@@ -690,6 +691,8 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
     // Food plus the supplement mark (ADR-0060).
     expect(on.micros.calciumMg.total).toBe(550);
     expect(on.micros.vitDMcg.total).toBeNull(); // AC-1.3
+    // A drink's micros count, as in the app (OCT-1114).
+    expect(on.micros.vitCMg.total).toBe(132);
     expect(on.micros.coverage).toBe(Math.round(food.minCoverage! * 10) / 10);
     expect(on.streak).toMatchObject({
       current: streak.current,

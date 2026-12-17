@@ -23,7 +23,7 @@ import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
-import { rememberer } from '../barcodes/remember.js';
+import { labelChanged, rememberer } from '../barcodes/remember.js';
 import { parseMicros, readMeal, storedMicros, type MealRow } from './read.js';
 import { deleteMeals } from './remove.js';
 import { enqueueMealSaved } from '../webhooks/outbox.js';
@@ -106,6 +106,8 @@ export function mealStore({
       model: string | null;
       source: string | null;
     } | null = photoAi(mealId) ?? currentAi(userId),
+    // The meal's dishes before an edit: their label values are not remembered again (OCT-1114).
+    prev: { barcode: string; grams: number; micros: string | null }[] = [],
   ) => {
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
@@ -156,7 +158,18 @@ export function mealStore({
         // An empty object is stored as unknown; scaleMicros drops `known` entries without a value.
         storedMicros(d?.micros),
       );
-      if (d) remember(userId, d, now);
+      if (d)
+        remember(
+          userId,
+          prev.some(
+            (p) =>
+              p.barcode === d.barcode &&
+              !labelChanged(d.micros, d.grams, parseMicros(p.micros), p.grams),
+          )
+            ? { ...d, micros: undefined }
+            : d,
+          now,
+        );
     });
     const recognized = items.some((i) => i.source === 'ai');
     // `recognized` is sticky (ADR-0032 §2): rewriting the dishes by hand never clears it.
@@ -388,8 +401,17 @@ export function mealStore({
                     source: string | null;
                   }
                 | undefined));
+        const prev = db
+          .prepare(
+            'SELECT barcode, grams, micros FROM meal_items WHERE meal_id = ? AND barcode IS NOT NULL AND grams > 0',
+          )
+          .all(meal.id) as {
+          barcode: string;
+          grams: number;
+          micros: string | null;
+        }[];
         db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
-        insertItems(userId, meal.id, patch.items, recognizedBy);
+        insertItems(userId, meal.id, patch.items, recognizedBy, prev);
       }
       touchRecipes(userId, meal.id, eatenAt);
       enqueueMealSaved(db, config, userId, 'updated', () =>
