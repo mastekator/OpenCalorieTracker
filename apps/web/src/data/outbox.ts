@@ -453,7 +453,7 @@ export function patchSettings(
  * there first. Why it did not; null when it did or there was nothing to send.
  */
 export const reportSettingsError = (db: Db) =>
-  settingsError(db, ['reportWeight', 'reportProfile']);
+  settingsError(db, ['reportWeight', 'reportBody', 'reportProfile']);
 
 /** Sends the queued switches among `keys` now; why they did not reach the server, null when they did. */
 export async function settingsError(

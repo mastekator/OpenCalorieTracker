@@ -32,23 +32,34 @@ export function ReportSettingsScreen() {
         {(
           [
             ['reportWeight', 'weight'],
+            ['reportBody', 'body'],
             ['reportProfile', 'profile'],
           ] as const
-        ).map(([key, name]) => (
-          <ListRow
-            key={key}
-            description={t(`settings.report.${name}_hint`)}
-            value={
-              <Switch
-                checked={settings[key] !== false}
-                onChange={(on) => void patchSettings(db, { [key]: on })}
-                label={t(`settings.report.${name}`)}
-              />
-            }
-          >
-            {t(`settings.report.${name}`)}
-          </ListRow>
-        ))}
+        ).map(([key, name]) => {
+          // Body composition comes with the weight only (ADR-0065 §5); its own choice is kept.
+          const inert = key === 'reportBody' && settings.reportWeight === false;
+          return (
+            <ListRow
+              key={key}
+              disabled={inert}
+              description={t(
+                inert
+                  ? 'settings.report.body_needs_weight'
+                  : `settings.report.${name}_hint`,
+              )}
+              value={
+                <Switch
+                  checked={settings[key] !== false}
+                  onChange={(on) => void patchSettings(db, { [key]: on })}
+                  label={t(`settings.report.${name}`)}
+                  aria-disabled={inert}
+                />
+              }
+            >
+              {t(`settings.report.${name}`)}
+            </ListRow>
+          );
+        })}
       </List>
     </div>
   );

@@ -23,6 +23,7 @@ import { ListRow } from '../../ui/List/List';
 import { StatGrid, StatTile } from '../../ui/StatTile/StatTile';
 import { NormInvite } from '../diary/NormInvite';
 import { NB, useWeightFormat } from '../weight/format';
+import { signedPp } from './templateReview';
 import { WeightChart } from '../weight/WeightChart';
 import '../week/WeekCards.css';
 import './ReportNumbers.css';
@@ -72,6 +73,8 @@ export function WeightPeriodCard({
   const first = all.findIndex((p) => p.date >= data.from);
   const points = first < 0 ? [] : all.slice(first);
   const kg = (v: number) => `${f.signed(f.shown(v))}${NB}${f.unit}`;
+  const body = data.v === 2 ? data.weightBlock.body : undefined;
+  const fatCount = points.filter((p) => p.bodyFatPct != null).length;
 
   const head = (verdict: WeightVerdict | null) =>
     verdict && (
@@ -226,6 +229,32 @@ export function WeightPeriodCard({
             />
           </StatGrid>
         )}
+      {body && (
+        <div className="report-weight__body">
+          <h3>{t('report.weight.body')}</h3>
+          <dl>
+            <div>
+              <dt>{t('report.weight.body_fat')}</dt>
+              <dd>
+                {t('report.weight.pp', { pp: signedPp(body.fatPp, locale) })}
+              </dd>
+            </div>
+            <div>
+              <dt>{t('report.weight.fat_mass')}</dt>
+              <dd>{kg(body.fatMassKg)}</dd>
+            </div>
+            <div>
+              <dt>{t('report.weight.lean_mass')}</dt>
+              <dd>{kg(body.leanMassKg)}</dd>
+            </div>
+          </dl>
+          {fatCount > 0 && (
+            <p className="wcard__note">
+              {t('report.weight.body_foot', { count: fatCount })}
+            </p>
+          )}
+        </div>
+      )}
       {(w.verdict === 'on_plan' || w.verdict === 'steady') && (
         <p className="wcard__note">{t(`report.weight.hint.${w.verdict}`)}</p>
       )}

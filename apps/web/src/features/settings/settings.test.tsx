@@ -124,6 +124,43 @@ describe('ReportSettingsScreen (OCT-938)', () => {
     });
     db.close();
   });
+
+  it('body composition: on by default; with the weight off it is inert and keeps its value', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const db = await openUserDb(user.id);
+    await db.put(
+      'kv',
+      { units: 'metric', locale: 'en', reportBody: false } as AccountSettings,
+      'settings',
+    );
+    await wrap(<ReportSettingsScreen />, true);
+    const weight = await screen.findByRole('switch', { name: 'Weight' });
+    const body = screen.getByRole('switch', { name: 'Body composition' });
+    expect(
+      screen.getAllByRole('switch').map((x) => x.getAttribute('aria-label')),
+    ).toEqual(['Weight', 'Body composition', 'Height, age and sex']);
+    expect(body.getAttribute('aria-checked')).toBe('false');
+    expect(body.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(body);
+    await waitFor(() => expect(body.getAttribute('aria-checked')).toBe('true'));
+    fireEvent.click(weight);
+    await waitFor(() =>
+      expect(body.getAttribute('aria-disabled')).toBe('true'),
+    );
+    expect(body.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Works together with weight')).toBeTruthy();
+    const before = await db.getAll('outbox');
+    fireEvent.click(body);
+    expect(body.getAttribute('aria-checked')).toBe('true');
+    expect(await db.getAll('outbox')).toEqual(before);
+    expect(await db.get('kv', 'settings')).toMatchObject({
+      reportWeight: false,
+      reportBody: true,
+    });
+    db.close();
+  });
 });
 
 describe('SettingsScreen', () => {

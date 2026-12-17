@@ -36,6 +36,17 @@ export function useReviewFormat(units: Units): ReviewFormat {
   };
 }
 
+/** «1.4»: body fat percentage points, one decimal. */
+const ppOf = (pp: number, locale: string) =>
+  new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(pp);
+
+/** «−1.4»: body fat percentage points with a sign. */
+export const signedPp = (pp: number, locale: string) =>
+  `${pp > 0 ? '+' : pp < 0 ? '\u2212' : ''}${ppOf(Math.abs(pp), locale)}`;
+
 /** On a low intake these never come without the fixed warning (ADR-0059 §1). */
 const LOW_INTAKE_IDS = new Set(['kcal.below', 'days.below']);
 
@@ -134,7 +145,7 @@ function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
     case 'lean_gain':
       return f.t('report.reason.lean_gain.text', {
         weight: f.signed(n('totalKg')),
-        pp: `${n('fatPp') > 0 ? '+' : n('fatPp') < 0 ? '\u2212' : ''}${new Intl.NumberFormat(f.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(n('fatPp')))}`,
+        pp: signedPp(n('fatPp'), f.locale),
       });
   }
 }
@@ -142,6 +153,11 @@ function reasonText({ id, values }: WeightReason, f: ReviewFormat) {
 function weightTakeaway(data: ReportDataV2, f: ReviewFormat) {
   const { weightBlock, weight, findings } = data;
   const params = { change: f.signed(weight?.change ?? 0) };
+  // The weight stands or lags, but the fat went down (ADR-0065 §5, AC-3.3).
+  if (weightBlock.fatDown && weightBlock.body)
+    return f.t('report.weight.fat_down', {
+      pp: ppOf(Math.abs(weightBlock.body.fatPp), f.locale),
+    });
   switch (weightBlock.verdict) {
     case 'on_plan':
       return weight?.goal === 'maintain'

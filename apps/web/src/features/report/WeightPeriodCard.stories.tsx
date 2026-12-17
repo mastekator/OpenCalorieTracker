@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { lose, OCTOBER, weightMonth } from './fixtures';
+import { fatMonth, lose, OCTOBER, weightMonth } from './fixtures';
 import { WeightPeriodCard } from './WeightPeriodCard';
 
 const month = (...args: Parameters<typeof weightMonth>) => {
@@ -34,6 +34,7 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const ru = { locale: 'ru' };
 const desktop = { viewport: { value: 'desktop' } };
+const w320 = { viewport: { value: 'phone320' } };
 
 /** 2.8: slower than the plan, the diary check, a jump, the AI's words. */
 export const Slower: Story = {
@@ -82,3 +83,31 @@ export const FewRussian: Story = { ...Few, globals: ru };
 export const None: Story = { args: { data: OCTOBER, weighings: [] } };
 export const NoneDark: Story = { ...None, globals: dark };
 export const NoneRussian: Story = { ...None, globals: ru };
+
+/** OCT-1102: the weight stands, the fat went down: «Body composition» after the tiles. */
+export const Body: Story = { args: fatMonth(0, lose(0.4), -0.15) };
+export const BodyDark: Story = { ...Body, globals: dark };
+export const BodyRussian: Story = { ...Body, globals: ru };
+export const BodyDesktop: Story = { ...Body, globals: desktop };
+export const BodyDesktopDark: Story = {
+  ...Body,
+  globals: { ...desktop, ...dark },
+};
+/** 320 px: long names wrap, values do not; an 80-character text and a 40-character word. */
+export const BodyNarrow: Story = {
+  args: {
+    ...Body.args,
+    text: `Mushrooms with sour cream and herbs, baked potatoes and a very large salad today ${'a'.repeat(40)}`,
+  },
+  globals: { ...w320, ...ru },
+};
+/** Body fat on two weigh-ins only: too few, no block. */
+export const BodyFew: Story = {
+  args: fatMonth(0, lose(0.4), -0.15, { fat: 2 }),
+};
+export const BodyFewDark: Story = { ...BodyFew, globals: dark };
+/** «Body composition» is off in «Data in the report». */
+export const BodyOff: Story = {
+  args: fatMonth(0, lose(0.4), -0.15, { body: false }),
+};
+export const BodyOffRussian: Story = { ...BodyOff, globals: ru };

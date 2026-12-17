@@ -3,6 +3,7 @@ import { en } from '../../../i18n/locales/en';
 import { translate, type Key, type Params } from '../../../i18n/translate';
 import {
   draftOf,
+  fatMonth,
   LONG_DISH,
   NORM,
   REVIEW_V2,
@@ -10,7 +11,12 @@ import {
   lose,
   PERSON,
 } from '../fixtures';
-import { exportDoc, type Block, type ExportFormat } from './exportDoc';
+import {
+  exportDoc,
+  reportText,
+  type Block,
+  type ExportFormat,
+} from './exportDoc';
 import {
   ABOVE_SHOWN,
   drawImage,
@@ -20,6 +26,7 @@ import {
 } from './image';
 import { BODY, drawBody, drawFrame, storyFrames } from './stories';
 import { drawBlock, PAD, WIDTH, wrap, type Theme } from './layout';
+import { drawPage, pdfPages } from './pdfPages';
 
 /** Every character is 0.6 of the font size wide. */
 function fakeContext() {
@@ -281,5 +288,45 @@ describe('the long image', () => {
       width: 540,
       height: MAX_HEIGHT,
     });
+  });
+});
+
+describe('body composition (ADR-0065 §5)', () => {
+  const { data } = fatMonth(0, lose(0.4), -0.15);
+  /** All the words of the image, the stories, the PDF and the text. */
+  const formats = (personal: boolean) => {
+    const blocks = exportDoc(data, null, { personal }, f);
+    const ctx = fakeContext();
+    const said = vi.fn<(text: string) => void>();
+    Object.defineProperty(ctx, 'fillText', { value: said });
+    drawImage(ctx, imageBlocks(blocks, f), theme, f);
+    const image = said.mock.calls.map(([s]) => s).join(' ');
+    const stories = storyFrames(ctx, blocks, theme, f)
+      .flatMap((frame) => drawBody(ctx, frame, theme, f).fragments)
+      .map((x) => x.text)
+      .join(' ');
+    const pages = pdfPages(ctx, blocks, theme, f);
+    const pdf = pages
+      .flatMap((p, i) => drawPage(ctx, p, i + 1, pages.length, theme, f))
+      .map((x) => x.text)
+      .join(' ');
+    return { image, stories, pdf, text: reportText(blocks, f) };
+  };
+
+  it('the personal export has it in every format', () => {
+    expect(data.v === 2 && data.weightBlock.body).toBeTruthy();
+    for (const [name, words] of Object.entries(formats(true)))
+      expect([name, words]).toEqual([
+        name,
+        expect.stringMatching(/Body fat.*Fat mass.*Lean mass/s),
+      ]);
+  });
+
+  it('without «Weight and personal details» no format has it', () => {
+    for (const [name, words] of Object.entries(formats(false)))
+      expect([name, words]).toEqual([
+        name,
+        expect.not.stringMatching(/Body fat|Fat mass|Lean mass|fat is going/),
+      ]);
   });
 });
