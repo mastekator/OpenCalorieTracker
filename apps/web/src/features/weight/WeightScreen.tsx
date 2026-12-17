@@ -17,6 +17,7 @@ import {
 } from '@oct/shared';
 import { useLocation } from 'wouter';
 import { useSession } from '../../app/SessionContext';
+import { DEMO } from '../../demo/flag';
 import { IMPORT_PATH } from '../settings/IntegrationsScreen';
 import {
   useDb,
@@ -563,21 +564,24 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   return (
     <>
       {/* Picked here, in the tap's gesture; the import opens on its columns step (OCT-1100). */}
-      <input
-        ref={file}
-        type="file"
-        accept=".csv,text/csv"
-        hidden
-        aria-hidden="true"
-        tabIndex={-1}
-        data-testid="weighings-file"
-        onChange={(event) => {
-          const picked = event.target.files?.[0];
-          event.target.value = '';
-          if (picked)
-            navigate(IMPORT_PATH, { state: { [IMPORT_FILE_STATE]: picked } });
-        }}
-      />
+      {/* The demo has no import route (ADR-0043 §5), so no row either. */}
+      {!DEMO && (
+        <input
+          ref={file}
+          type="file"
+          accept=".csv,text/csv"
+          hidden
+          aria-hidden="true"
+          tabIndex={-1}
+          data-testid="weighings-file"
+          onChange={(event) => {
+            const picked = event.target.files?.[0];
+            event.target.value = '';
+            if (picked)
+              navigate(IMPORT_PATH, { state: { [IMPORT_FILE_STATE]: picked } });
+          }}
+        />
+      )}
       <WeightView
         today={today}
         units={units}
@@ -592,7 +596,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         maintenance={maintenance}
         keptGoal={keptGoal}
-        onImport={() => file.current?.click()}
+        onImport={DEMO ? undefined : () => file.current?.click()}
       />
       {profile && weighings && (
         <WeighInSheet
