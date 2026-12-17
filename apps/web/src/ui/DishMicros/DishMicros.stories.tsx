@@ -1,5 +1,7 @@
 import type { MicroKey } from '@oct/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { DishMicros } from './DishMicros';
 
 const meta = {
@@ -93,6 +95,47 @@ const narrow = { viewport: { value: 'phone320' }, locale: 'ru' };
 export const LabelPart: Story = { args: labelPart };
 export const LabelPartDark: Story = { args: labelPart, globals: dark };
 export const LabelPartNarrow: Story = { args: labelPart, globals: narrow };
+/** 320 px, large text, long values with the tag (OCT-1117): names and values never overlap. */
+const labelLong = {
+  ...labelPart,
+  micros: {
+    potassiumMg: 1240,
+    vitCMg: 1000,
+    calciumMg: 1200,
+    sodiumMg: 1450,
+    label: ['vitCMg', 'calciumMg', 'sodiumMg'] as MicroKey[],
+  },
+};
+const noOverlap: Story['play'] = async ({ canvasElement }) => {
+  const c = within(canvasElement);
+  await c.findAllByText(/с этикетки|from the label/);
+  for (const dt of canvasElement.querySelectorAll('dt')) {
+    const dd = dt.nextElementSibling as HTMLElement;
+    // Text overflowing its own cell is what overlapped the neighbour.
+    for (const cell of [dt, dd])
+      await expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+    const a = dt.getBoundingClientRect();
+    await expect(a.right).toBeLessThanOrEqual(dd.getBoundingClientRect().left);
+  }
+};
+export const LabelPart320LargeText: Story = {
+  args: labelLong,
+  globals: narrow,
+  decorators: [largeText],
+  play: noOverlap,
+};
+export const LabelPart320LargeTextEnglish: Story = {
+  args: labelLong,
+  globals: { ...narrow, locale: 'en' },
+  decorators: [largeText],
+  play: noOverlap,
+};
+export const LabelPart320LargeTextDark: Story = {
+  args: labelLong,
+  globals: { ...narrow, theme: 'dark' },
+  decorators: [largeText],
+  play: noOverlap,
+};
 export const LabelAll: Story = { args: labelAll };
 export const LabelAllDark: Story = { args: labelAll, globals: dark };
 export const LabelAllNarrow: Story = { args: labelAll, globals: narrow };
