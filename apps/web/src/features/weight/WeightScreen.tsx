@@ -1,11 +1,12 @@
 import {
   memo,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { CircleAlert, CloudOff, Plus, Weight } from 'lucide-react';
+import { CircleAlert, CloudOff, Plus, Upload, Weight } from 'lucide-react';
 import {
   ageYears,
   trendChange,
@@ -14,7 +15,9 @@ import {
   type ProfileResponse,
   type Units,
 } from '@oct/shared';
+import { useLocation } from 'wouter';
 import { useSession } from '../../app/SessionContext';
+import { IMPORT_PATH } from '../settings/IntegrationsScreen';
 import {
   useDb,
   useNorm,
@@ -56,12 +59,15 @@ import {
   PERIODS,
   type WeightPeriod,
 } from './weightScale';
+import { List, ListRow } from '../../ui/List/List';
 import '../../ui/List/List.css';
 import './WeightCard.css';
 import './WeightScreen.css';
 
 /** The weight card's tab, «Weight» or «Body fat», kept on this device (OCT-1098). */
 export const CHART_MODE_KEY = 'oct.weightChart';
+/** The history-state key of the CSV the import row hands to the import screen (OCT-1100). */
+export const IMPORT_FILE_STATE = 'weighingsFile';
 type ChartMode = 'weight' | 'fat';
 
 type Props = {
@@ -85,6 +91,8 @@ type Props = {
   normKcal?: number | null;
   /** The norm offer inside «Actual expenditure». */
   offer?: ReactNode;
+  /** «Import weigh-ins from CSV» at the end of the list (OCT-1093 I). */
+  onImport?: () => void;
 };
 
 /** The weight screen (OCT-189 §3): summary, chart by period, every weighing by month. */
@@ -102,6 +110,7 @@ export function WeightView({
   days,
   normKcal,
   offer,
+  onImport,
 }: Props) {
   const { t } = useT();
   const f = useWeightFormat(units);
@@ -329,6 +338,20 @@ export function WeightView({
         onHover={setSelected}
         onEdit={onEdit}
       />
+      {onImport && (
+        <div className="weight-screen__import">
+          <List>
+            <ListRow
+              icon={<Upload />}
+              description={t('weight_screen.import_hint')}
+              disabled={!online}
+              onClick={() => online && onImport()}
+            >
+              {t('weight_screen.import')}
+            </ListRow>
+          </List>
+        </div>
+      )}
     </div>
   );
 }
@@ -524,9 +547,27 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const keptGoal = useKeptGoal();
   // undefined: closed; null: a new weighing; a date: that weighing.
   const [sheet, setSheet] = useState<string | null | undefined>();
+  const [, navigate] = useLocation();
+  const file = useRef<HTMLInputElement>(null);
 
   return (
     <>
+      {/* Picked here, in the tap's gesture; the import opens on its columns step (OCT-1100). */}
+      <input
+        ref={file}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        data-testid="weighings-file"
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = '';
+          if (picked)
+            navigate(IMPORT_PATH, { state: { [IMPORT_FILE_STATE]: picked } });
+        }}
+      />
       <WeightView
         today={today}
         units={units}
@@ -541,6 +582,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         maintenance={maintenance}
         keptGoal={keptGoal}
+        onImport={() => file.current?.click()}
       />
       {profile && weighings && (
         <WeighInSheet

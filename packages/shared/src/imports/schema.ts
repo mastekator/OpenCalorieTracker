@@ -117,5 +117,7 @@ export const weighingPreviewSchema = z.object({
     ),
   }),
   ambiguousDates: z.boolean(),
+  /** Days with several weighings in the file: the earliest is taken. */
+  sameDay: z.number().optional(),
 });
 export type WeighingPreview = z.infer<typeof weighingPreviewSchema>;

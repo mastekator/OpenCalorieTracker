@@ -1,8 +1,15 @@
 import { z } from 'zod';
-import { mappingSchema, previewSchema, type Mapping } from '@oct/shared';
+import {
+  mappingSchema,
+  previewSchema,
+  weighingMappingSchema,
+  weighingPreviewSchema,
+  type Mapping,
+  type WeighingMapping,
+} from '@oct/shared';
 import { api } from './client';
 
-export type ImportSource = 'oct' | 'csv' | 'mfp' | 'cronometer';
+export type ImportSource = 'oct' | 'csv' | 'mfp' | 'cronometer' | 'weighings';
 
 const draftPreviewSchema = previewSchema.extend({ id: z.number() });
 export type DraftPreview = z.infer<typeof draftPreviewSchema>;
@@ -15,6 +22,28 @@ const needsMappingSchema = z.object({
   sample: z.array(z.array(z.string())),
 });
 export type NeedsMapping = z.infer<typeof needsMappingSchema>;
+
+/** A weighings CSV always asks for its columns first (ADR-0065 §4); the unit is guessed from the header. */
+const weighingHeadSchema = needsMappingSchema.extend({
+  columns: weighingMappingSchema.shape.columns.partial(),
+  unit: weighingMappingSchema.shape.unit,
+});
+export type WeighingHead = z.infer<typeof weighingHeadSchema>;
+
+const weighingDraftSchema = weighingPreviewSchema.extend({ id: z.number() });
+export type WeighingDraft = z.infer<typeof weighingDraftSchema>;
+
+export const uploadWeighings = (file: Blob) =>
+  api('/api/imports?source=weighings', weighingHeadSchema, {
+    method: 'POST',
+    body: file,
+  });
+
+export const putWeighingMapping = (id: number, mapping: WeighingMapping) =>
+  api(`/api/imports/${id}/mapping`, weighingDraftSchema, {
+    method: 'PUT',
+    body: mapping,
+  });
 
 const include = (all: boolean) => (all ? '?includeDaysWithEntries=1' : '');
 

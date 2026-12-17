@@ -13,6 +13,7 @@ import { openUserDb } from '../../data/db';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
+import { CHART_MODE_KEY, IMPORT_FILE_STATE } from '../weight/WeightScreen';
 import { ImportScreen } from './ImportScreen';
 
 const user: MeResponse = {
@@ -109,7 +110,12 @@ async function wrap() {
 }
 
 async function upload(
-  source: 'OCT export (JSON)' | 'Other CSV' | 'MyFitnessPal' | 'Cronometer',
+  source:
+    | 'OCT export (JSON)'
+    | 'Other CSV'
+    | 'MyFitnessPal'
+    | 'Cronometer'
+    | 'Weigh-ins from CSV',
   name: string,
 ) {
   fireEvent.click(
@@ -476,4 +482,123 @@ it('offline: sources are off and say why', async () => {
       .getByRole('button', { name: /OCT export/ })
       .getAttribute('aria-disabled'),
   ).toBe('true');
+});
+
+describe('ImportScreen: weigh-ins from CSV (ADR-0065 §4, OCT-1093 J–P)', () => {
+  const wHead = {
+    id: 9,
+    needsMapping: true,
+    headers: ['Date', 'Weight (lbs)', 'Body Fat'],
+    columns: { date: 0, weight: 1 },
+    unit: 'lb',
+    sample: [
+      ['2024-03-01', '176,4', '25'],
+      ['2024-03-02', '170', ''],
+    ],
+  };
+  const wPreview = (over = {}) => ({
+    id: 9,
+    period: { from: '2024-03-01', to: '2024-03-04' },
+    weighings: 3,
+    withFat: 2,
+    existingDays: 1,
+    sameDay: 1,
+    first: [{ date: '2024-03-01', weightKg: 80, bodyFatPct: 24.9 }],
+    fatOutOfRange: { count: 1, rows: [{ line: 5 }] },
+    unrecognized: { count: 1, rows: [{ line: 4, reason: 'no_weight' }] },
+    ambiguousDates: false,
+    ...over,
+  });
+
+  it('maps the columns in pounds, previews, commits and opens the Body fat tab', async () => {
+    serve({
+      'POST /api/imports?source=weighings': () => Response.json(wHead),
+      'PUT /api/imports/9/mapping': () => Response.json(wPreview()),
+      'POST /api/imports/9/commit': () => Response.json({ records: 3 }),
+    });
+    await wrap();
+    await upload('Weigh-ins from CSV', 'scale.csv');
+
+    expect(
+      await screen.findByText('not in the file — only weight will be imported'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Looks like pounds: values 170\.0–176\.4\. Saved as 77\.1/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('radio', { name: 'Pounds' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.change(select('Body fat'), { target: { value: '2' } });
+    fireEvent.click(next());
+
+    expect(await screen.findByText('Row 4 · no weight')).toBeTruthy();
+    expect(
+      screen.getByText('Row 5 · body fat outside 3–60% — weight only'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Several weigh-ins a day — we take the earliest'),
+    ).toBeTruthy();
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({
+      columns: { date: 0, weight: 1, fat: 2 },
+      unit: 'lb',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3' }));
+    expect(await screen.findByText('Imported 3 weigh-ins')).toBeTruthy();
+    expect(screen.getByText(/^2 of them have body fat/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open weight' }));
+    expect(localStorage.getItem(CHART_MODE_KEY)).toBe('fat');
+    expect(window.location.pathname).toBe('/weight');
+  });
+
+  it('nothing new: says the days are there and offers another file', async () => {
+    serve({
+      'POST /api/imports?source=weighings': () => Response.json(wHead),
+      'PUT /api/imports/9/mapping': () =>
+        Response.json(
+          wPreview({
+            weighings: 0,
+            withFat: 0,
+            existingDays: 5,
+            first: [],
+            fatOutOfRange: { count: 0, rows: [] },
+            unrecognized: { count: 0, rows: [] },
+          }),
+        ),
+    });
+    await wrap();
+    await upload('Weigh-ins from CSV', 'scale.csv');
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(
+      await screen.findByText(/^All these days are already in your diary/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Pick another file' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).toBeNull();
+  });
+
+  it('a file handed over by the Weight screen opens the columns step once', async () => {
+    serve({ 'POST /api/imports?source=weighings': () => Response.json(wHead) });
+    const file = new File(['x'], 'scale.csv');
+    window.history.replaceState({ [IMPORT_FILE_STATE]: file }, '');
+    await wrap();
+    expect(await screen.findByText(/scale\.csv/)).toBeTruthy();
+    expect(calls.find((c) => c.method === 'POST')?.body).toBe(file);
+    expect(window.history.state).toBeNull();
+
+    // A reload: no file in the state, the source step without an error.
+    cleanup();
+    serve({});
+    await wrap();
+    expect(
+      await screen.findByRole('button', { name: /^Weigh-ins from CSV/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Couldn’t read the file')).toBeNull();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
 });
