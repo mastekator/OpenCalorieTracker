@@ -33,6 +33,7 @@ import {
   throttle,
 } from '../ai/check.js';
 import { readExpected, TEST_PHOTOS_DIR } from '../ai/model-test/compare.js';
+import { readCheckinCases } from '../ai/model-test/checkin-cases.js';
 import { modelsMdRow, reportMarkdown } from '../ai/model-test/format.js';
 import {
   readReportCases,
@@ -183,7 +184,8 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
       fallbackStats: fallbackStats(),
       state,
       testPhotoCount: (await readExpected()).photos.length,
-      reportCaseCount: (await readReportCases()).length,
+      reportCaseCount:
+        (await readReportCases()).length + (await readCheckinCases()).length,
       checkedAt,
       ...redacted(details, settings?.apiKey),
     };

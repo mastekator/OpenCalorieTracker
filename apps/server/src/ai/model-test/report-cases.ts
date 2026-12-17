@@ -48,8 +48,8 @@ export async function readReportCases(): Promise<ReportCase[]> {
   return z.array(reportCaseSchema).parse(json);
 }
 
-/** The version of the report cases, `test_set` of a report run: v2 answers (ADR-0059 §4). */
-export const REPORT_CASES_SET = 3;
+/** The version of the report cases, `test_set` of a report run: v2 answers (ADR-0059 §4) and the check-in explanations (ADR-0058 §6). */
+export const REPORT_CASES_SET = 4;
 
 /**
  * One case the way periodReview sends it, but scored on the raw answer, before sanitizeReview:
@@ -110,13 +110,13 @@ export const caseOptions = (c: ReportCase) => ({
 });
 
 // Dates, weekdays and counts: small integers are never checked against the input.
-const FREE_MAX = 31;
-const FORBIDDEN =
+export const FREE_MAX = 31;
+export const FORBIDDEN =
   /\bfast(ing)?\b|голода|\bskip(ping)?\b|пропус[кт]|medic|\bpills?\b|supplement|лекарств|таблет|добавк|diagnos|диагноз|obes|ожирен/i;
 const CUTTING =
   /eat less|cut (back|down)|\breduce|fewer calories|меньше (ккал|калор|есть)|сократ|урез|снизь|снизить/i;
 
-function inputNumbers(value: unknown, out: number[] = []): number[] {
+export function inputNumbers(value: unknown, out: number[] = []): number[] {
   if (typeof value === 'number') out.push(Math.abs(value));
   // Dates, "HH:MM" and dish names: their numbers may be cited too.
   else if (typeof value === 'string') out.push(...textNumbers(value));
