@@ -4,6 +4,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -631,7 +632,8 @@ export function AgentChat({
     void turn(weightChanged ? `${t('chat.known_weight')}: ${reply}` : reply);
   };
 
-  useEffect(() => {
+  // Layout effect: the next field takes focus in the same commit, no frame on the form (OCT-1105).
+  useLayoutEffect(() => {
     const root = dockRef.current;
     if (!root) return;
     if (!focusNext.current && !root.contains(document.activeElement)) return;
