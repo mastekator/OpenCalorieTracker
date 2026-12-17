@@ -4,15 +4,94 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-- Model test: photos with a reference kcal now record how far the answer is off it, with and without the built-in food base, and `check-model` prints the summary over the plain-product photos
-- Server: sign-in for the mobile app — the `/native-login` page gives the app a one-time code, and `POST /api/auth/native/token` exchanges it (PKCE) for a session
-- Server: active energy burned per day (`PUT` and `DELETE /api/energy`) for the mobile app; it syncs across devices and goes into the export as `energyDays` and `energy.csv`
-- Today: «Burned N kcal» from the phone at the bottom of the «Left» card, with a sheet on why the remaining kcal stay the same; shown only when today has a total
-- MCP: the assistant reads recipes, the fridge and ready dishes, weight, reports, supplements, water, fiber and micronutrients and streaks, and searches foods; a module that is off stays hidden from it
-- MCP screen: the «Food restrictions and active kcal» switch and the list of what the assistant sees
-- MCP screen: the «Allow writes» switch with a confirmation, a token that can write while it is on, and «On · read and write» on the card; a meal the assistant logged says «Logged by assistant» when opened
-- MCP: with writing allowed, the assistant edits meals, drinks and recipes by revision without overwriting newer changes, and deletes only the entries it logged itself that nobody changed since
-- MCP: Claude on the web and on a phone connects by address — the server's consent page shows what the app gets and where the answer goes, and «Connected apps» on the MCP screen lists the apps and disconnects them; needs `PUBLIC_URL` on https
+## 0.8.0 — 2026-12-17
+
+A mobile app for iOS and Android, a weekly check-in, a reworked period report, body fat from smart scales, vitamins and minerals from the package, supplement composition, and an MCP assistant that can also write.
+
+### Mobile app (iOS and Android)
+
+- An app shell in `apps/mobile` (Capacitor): enter your server address, sign in through the browser (PKCE), and the app works with the same account
+- Native camera and photo library, a Camera shortcut on the home screen, and capture and connect links
+- «Connect a phone» card with a QR code of `PUBLIC_URL`
+- The unsent queue is sent in the background; local meal reminders, cancelled on sign-out
+- Apple Health and Health Connect: meals are written to health, the profile is read with an offer to update, and «Burned calories» sends active energy to the server
+- Text follows the system text size on iOS; reports and the data export go to the system share menu
+- Server: Bearer sessions and CORS for the app, `/native-login` with a one-time code exchange, `minClientVersion`; builds for the app stores are allowed by a section 7 permission in `LICENSE`
+
+### Weekly check-in
+
+- A weekly check-in screen: the week's facts, «How it works», and a conclusion about your target, linked from Weight
+- A check-in card on Today with «Not now» until next Monday, and check-in settings
+- «Goal reached» offers «Switch to maintenance» or «Continue as is», the same from the check-in, the weight card and the profile form
+
+### Burned calories
+
+- Active energy per day from the phone: «Burned N kcal» on the «Left» card, with a sheet on why the remaining kcal stay the same
+- A «Burned» share inside the week and month bars, with a chart style per account: Mirror, Two bands or Lines
+
+### Period report
+
+- A reworked report: header, key takeaway, weight block with reasons and verdict, retrospective with steps, and details that jump from the summary
+- «Data in the report» settings: weight, data about you and body composition, each can be turned off
+- Share the whole report as a long image, text, a story series or an A4 PDF
+- A separate «Model for reports» in AI settings, with report cases in the admin model test
+- Meal-type averages over all days with meals
+
+### Body fat and smart scales
+
+- «Body fat, %» in the weigh-in sheet, a «Weight | Body fat» switch on the Weight screen with a fat chart and body mass change
+- Import weighings from a CSV of a smart scale app: preview, commit and undo, from Import or the Weight screen
+- The period report takes body composition into account: «fat went down» and changes from water or muscle
+
+### Vitamins and minerals from the package
+
+- «From the package» in «How it was counted»: eight fields, filled from a photo of the nutrition table or by hand, also offline
+- Values are marked «from the label» and remembered by barcode, on top of Open Food Facts
+- Drinks in Water get vitamins and minerals too: a Drink sheet, scanned entries, day total and top sources
+
+### Supplements
+
+- A supplement composition: substances per serving from the barcode base and the label, checked after a photo
+- Supplements count in the day's micronutrients, with a mark at the EFSA upper level
+- One «Take a photo» row: the barcode and the label are read in one request; the barcode is saved with the supplement
+
+### Recipes and ingredients
+
+- Fiber and vitamins for a saved recipe in one tap; AI-read recipe ingredients get fiber and micronutrients
+- Recipe micros are summed over known ingredients, marked «≥» when some are unknown
+- An ingredient from a photo: one product opens its form, with not-in-base, database-down and offline states; without AI only barcodes on the photo are read
+- Water, ice, salt, pepper and spices never count as missing; meal ideas are ranked by ceilings and a protein minimum
+
+### Recognition
+
+- «What is it?» asks about look-alike dishes and drinks and offers your own drinks as options
+
+### MCP assistant
+
+- The assistant reads recipes, the fridge and ready dishes, weight, reports, supplements, water, micronutrients, streaks and active kcal, and searches foods; a module that is off stays hidden from it
+- «Allow writes»: the assistant logs meals, drinks, weight and supplements, sets the goal, saves recipes and updates the fridge, edits by revision without overwriting newer changes, and deletes only its own untouched entries; such a meal says «Logged by assistant»
+- Claude on the web and on a phone connects by address through OAuth with a consent page; «Connected apps» lists and disconnects them (needs `PUBLIC_URL` on https)
+
+### Interface
+
+- The goal assistant asks birth date, height, weight and deadline in an answer dock with a wheel picker on phones
+- Sheets have «Back» left of the title and × on the right
+- Narrow screens (320 px) and large text: long names, dates, segment labels, cards and lists no longer overflow or break
+- The browser no longer darkens the light theme on Android
+
+### Fixed
+
+- After changing the server in the app, data of the old server is no longer sent to the new one
+- The background runner and an opening app no longer send the same entry twice
+- `log_weight` with the same weight no longer takes over your weighing
+- A failed label read still returns the supplement found by barcode
+- A single ingredient from a photo keeps its micros; the Today micros line counts supplements like the sheet
+- Demo: supplements, doses and body fat are saved
+- Energy days survive a data import; the export file name and several report and supplement texts are corrected
+
+### Upgrade from 0.7.1
+
+Set `image: ghcr.io/mastekator/opencalorietracker:0.8.0` in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Database migrations 0059–0074 run on start; back up the data volume first. No new environment variables. The «Connect a phone» QR code and MCP connections by address use `PUBLIC_URL`; for MCP by address it must be https.
 
 ## 0.7.1 — 2026-12-10
 
