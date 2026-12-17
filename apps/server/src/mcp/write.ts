@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { z } from 'zod';
 import {
-  bodyFatPctSchema,
   BUILTIN_DRINKS,
   builtinDrinkKeySchema,
   DEFAULT_MANUAL_PCT,
@@ -29,6 +28,7 @@ import {
   normalizeGtin,
   quickItemInputSchema,
   recipePortion,
+  round1,
   type DishSource,
   type MealItemInput,
   type MealType,
@@ -148,10 +148,16 @@ const logWeightArgs = z.object({
   key,
   date,
   weight: z.number().positive(),
-  bodyFatPct: bodyFatPctSchema
+  // Any precision: run() rounds it to 0.1 as the CSV import does.
+  bodyFatPct: z
+    .number()
+    .min(3)
+    .max(60)
     .nullable()
     .optional()
-    .describe('Body fat %, 3–60; omit to keep the stored one, null clears it'),
+    .describe(
+      'Body fat %, 3–60, rounded to 0.1; omit to keep the stored one, null clears it',
+    ),
   replace: z.boolean().optional(),
 });
 type LogWeightArgs = z.infer<typeof logWeightArgs>;
@@ -602,17 +608,16 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         );
         if (code) throw invalid('date', code);
         const kg = toKg(userId, 'weight', a.weight);
+        const fat = a.bodyFatPct == null ? a.bodyFatPct : round1(a.bodyFatPct);
         const old = weighing(day);
         // One weighing a day: a different one is changed only on request (AC-2.5).
-        const same =
-          old?.kg === kg &&
-          (a.bodyFatPct === undefined || a.bodyFatPct === old.fat);
+        const same = old?.kg === kg && (fat === undefined || fat === old.fat);
         if (old && (same || !a.replace))
           return { exists: shown(day, old).weighing };
         // A replaced weighing of the user stays the user's: the assistant may not delete it.
         const own = !old || isOwnEntry(db, userId, 'weight', day, old.rev);
         db.transaction(() => {
-          putWeighing(db, userId, day, kg, a.bodyFatPct);
+          putWeighing(db, userId, day, kg, fat);
           syncProfileWeight(db, userId);
           if (own)
             markMcpWrite(db, userId, a.key, 'weight', day, weighing(day)!.rev);
