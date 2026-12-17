@@ -370,6 +370,42 @@ describe('WeightView: import row (OCT-1093 I)', () => {
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the import from the empty screen, not offline (OCT-1106)', async () => {
+    const onImport = vi.fn();
+    const empty = (online: boolean) =>
+      render(
+        <I18nProvider>
+          <WeightView
+            today={TODAY}
+            units="metric"
+            weighings={[]}
+            profile={PROFILE}
+            online={online}
+            onAdd={vi.fn()}
+            onEdit={vi.fn()}
+            onSetGoal={vi.fn()}
+            onImport={onImport}
+          />
+        </I18nProvider>,
+      );
+    empty(true);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Import weigh-ins from CSV/ }),
+    );
+    expect(onImport).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    empty(false);
+    const row = await screen.findByRole('button', {
+      name: /^Import weigh-ins from CSV/,
+    });
+    expect(row.textContent).toContain(
+      'Needs a connection: the file is read on the server',
+    );
+    fireEvent.click(row);
+    expect(onImport).toHaveBeenCalledTimes(1);
+  });
+
   it('no row without the handler', async () => {
     await show();
     expect(screen.queryByText('Import weigh-ins from CSV')).toBeNull();

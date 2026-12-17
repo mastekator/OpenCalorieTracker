@@ -124,6 +124,10 @@ export const EmptyPeriodRussian: Story = {
 /** 3.6: no chart, an invitation. */
 export const Empty: Story = { args: { weighings: [] } };
 export const EmptyDark: Story = { ...Empty, globals: dark };
+export const EmptyRussian: Story = { ...Empty, globals: { locale: 'ru' } };
+/** OCT-1106: offline the import row on the empty screen is greyed out too. */
+export const EmptyOffline: Story = { args: { weighings: [], online: false } };
+export const EmptyOfflineDark: Story = { ...EmptyOffline, globals: dark };
 export const Loading: Story = { args: { weighings: undefined } };
 export const LoadingDark: Story = { ...Loading, globals: dark };
 /** Offline: unsent weighings wait in the list, they can still be edited and deleted. */
