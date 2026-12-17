@@ -277,6 +277,14 @@ describe('fiber (ADR-0053 §3)', () => {
     );
     expect(dishOf(refined.rows[0]!).micros).toEqual({ fiberG: 2.4 });
   });
+
+  it('OCT-1113: printed micros win over the AI fiber estimate', () => {
+    const micros = { vitCMg: 1000, fiberG: 3 };
+    const [row] = toRows([
+      { ...dish('Juice', 250, 110), source: 'label', micros, fiberG: 9 },
+    ]);
+    expect(dishOf(row!).micros).toEqual(micros);
+  });
 });
 
 describe('applyAgain', () => {

@@ -476,8 +476,9 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
       }) => ({
         ...toRow(
           {
+            // A label's printed micros keep their fiber; the AI estimate only fills in none (OCT-1113).
+            ...(!d.micros && fiberOf(fiberG)),
             ...d,
-            ...fiberOf(fiberG),
             ...unitOf(unit),
             ...(barcode && { barcode }),
             ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),

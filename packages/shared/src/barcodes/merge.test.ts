@@ -372,4 +372,13 @@ describe('mergePackages', () => {
       ]);
     });
   });
+
+  it('OCT-1113: a label dish keeps the printed micros', () => {
+    const micros = { vitCMg: 1000, fiberG: 3 };
+    const [label] = mergePackages(
+      [ai({ barcode: B, label: true, micros })],
+      [hit(B, null)],
+    );
+    expect(label).toMatchObject({ source: 'label', micros });
+  });
 });
