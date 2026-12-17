@@ -123,9 +123,20 @@
   white-space: nowrap;
 }
 
-/* «78.6 kg · no fat»: each half stays whole, a narrow row wraps between them. */
+/* «78.6 kg · 25.4 %» stays on one line; a narrow row wraps the date instead (Y5). */
 .import__nowrap {
   white-space: nowrap;
+}
+
+.list-row__value:has(> .import__nowrap) {
+  flex-shrink: 0;
+}
+
+/* The date wraps between words only: «Jan 2, 2023», never «202 / 3». */
+.list-row__label:has(+ .list-row__value > .import__nowrap) {
+  min-width: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 
 .import__error {
@@ -133,7 +144,10 @@
 }
 
 .import__select {
-  max-inline-size: 50%;
+  max-inline-size: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-block-size: var(--tap-min);
   margin-inline-start: auto;
   padding-inline: var(--space-2);
