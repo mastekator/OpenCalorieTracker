@@ -105,7 +105,10 @@ export const hasPersonal = (data: ReportData, text: ReportText) =>
 
 /** The same report as if the weight and the profile were never in it. */
 function impersonal(data: ReportDataV2): ReportDataV2 {
-  const findings = data.findings.filter((x) => x.topic !== 'weight');
+  // 'body' is the body composition (ADR-0065 §5): as personal as the weight.
+  const findings = data.findings.filter(
+    (x) => x.topic !== 'weight' && x.topic !== 'body',
+  );
   const first = (kind: Finding['kind']) =>
     findings.find((x) => x.kind === kind)?.id;
   return {
