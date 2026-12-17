@@ -115,6 +115,19 @@
   }
 }
 
+/* OCT-1093 Y4: an 80-character file name stays one line. */
+.import__file-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «78.6 kg · no fat»: each half stays whole, a narrow row wraps between them. */
+.import__nowrap {
+  white-space: nowrap;
+}
+
 .import__error {
   color: var(--color-danger);
 }

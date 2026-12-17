@@ -1,17 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { fn } from 'storybook/test';
-import type { DraftPreview, NeedsMapping, PastImport } from '../../api/imports';
+import { largeText } from '../../../.storybook/largeText';
+import type {
+  DraftPreview,
+  NeedsMapping,
+  PastImport,
+  WeighingDraft,
+  WeighingHead,
+} from '../../api/imports';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { atPath } from '../../ui/navStory';
 import {
   DeleteImportDialog,
   DoneStep,
+  FileLine,
   MappingStep,
   PreviewStep,
   SourceStep,
 } from './ImportScreen';
+import { WeighingMappingStep, WeighingPreviewStep } from './WeighingSteps';
 
 const csv = { id: 5, file: 'diary-2024.csv', source: 'csv' as const };
 const oct = { id: 5, file: 'oct-export-2026.json', source: 'oct' as const };
@@ -287,3 +296,175 @@ export const PreviewDesktopDark: Story = {
 /** 3.5: done. */
 export const Done: Story = { render: () => <DoneStep records={4212} /> };
 export const DoneDark: Story = { ...Done, ...dark };
+
+/* OCT-1093 J–P: weigh-ins from CSV. */
+const LONG_FILE = `${'Smart_scale_bathroom_weigh-ins_export_2023-2026_all_users'.padEnd(76, '_')}.csv`;
+const LONG_COLUMN = 'Body_fat_percentage_bioimpedance_estimate';
+const scale = {
+  id: 9,
+  file: 'scale-export-2026.csv',
+  source: 'weighings' as const,
+};
+const wHead: WeighingHead = {
+  id: 9,
+  needsMapping: true,
+  headers: ['Time', 'Weight', 'Body Fat', 'BMI'],
+  columns: { date: 0, weight: 1, fat: 2 },
+  unit: 'lb',
+  sample: [
+    ['2026-12-15 07:12', '172.9', '25.4', '24.1'],
+    ['2026-12-14 07:30', '168.0', '', '23.9'],
+    ['2026-12-13 06:58', '176.0', '25.6', '24.3'],
+  ],
+};
+const wMapping = (head = wHead, draft = scale) => (
+  <WeighingMappingStep
+    file={<FileLine draft={draft} />}
+    head={head}
+    busy={false}
+    online
+    banner={null}
+    onNext={fn()}
+    onCancel={fn()}
+  />
+);
+/** K: the columns guessed; the values look like pounds, the kg result shown. */
+export const WeighingsMapping: Story = { render: () => wMapping() };
+export const WeighingsMappingDark: Story = { ...WeighingsMapping, ...dark };
+export const WeighingsMappingRussian: Story = {
+  ...WeighingsMapping,
+  globals: { locale: 'ru' },
+};
+export const WeighingsMappingDesktop: Story = {
+  render: () => column(wMapping()),
+  globals: desktop,
+};
+/** L: no weight column (an error at the field), no fat column (not an error). */
+export const WeighingsMappingErrors: Story = {
+  render: () => wMapping({ ...wHead, columns: { date: 0 } }),
+};
+export const WeighingsMappingErrorsDark: Story = {
+  ...WeighingsMappingErrors,
+  ...dark,
+};
+/** Y4: 320 px, an 80-character file name and 40+ character column names without spaces. */
+export const WeighingsMappingLong: Story = {
+  render: () =>
+    wMapping(
+      {
+        ...wHead,
+        headers: [
+          LONG_COLUMN.replace('Body_fat', 'Measured_at'),
+          `${LONG_COLUMN}_weight_kg`,
+          LONG_COLUMN,
+        ],
+      },
+      { ...scale, file: LONG_FILE },
+    ),
+  globals: { viewport: { value: 'phone320' } },
+};
+export const WeighingsMappingLongDark: Story = {
+  ...WeighingsMappingLong,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+
+const wPreview: WeighingDraft = {
+  id: 9,
+  period: { from: '2023-01-02', to: '2026-12-15' },
+  weighings: 360,
+  withFat: 336,
+  existingDays: 26,
+  sameDay: 14,
+  first: [
+    { date: '2023-01-02', weightKg: 78.4, bodyFatPct: 25.4 },
+    { date: '2023-01-03', weightKg: 78.6, bodyFatPct: null },
+    { date: '2023-01-04', weightKg: 78.3, bodyFatPct: 25.6 },
+  ],
+  fatOutOfRange: { count: 1, rows: [{ line: 77 }] },
+  unrecognized: {
+    count: 4,
+    rows: [
+      { line: 18, reason: 'no_weight' },
+      { line: 52, reason: 'weight_out_of_range' },
+      { line: 90, reason: 'bad_date' },
+      { line: 91, reason: 'future_date' },
+    ],
+  },
+  ambiguousDates: false,
+};
+const wPreviewStep = (p = wPreview, draft = scale) => (
+  <WeighingPreviewStep
+    file={<FileLine draft={draft} />}
+    preview={p}
+    busy={false}
+    committing={false}
+    online
+    banner={null}
+    onCommit={fn()}
+    onCancel={fn()}
+    onFile={fn()}
+  />
+);
+/** M: counts, the first rows, rows with errors (fat out of range keeps the weight). */
+export const WeighingsPreview: Story = { render: () => wPreviewStep() };
+export const WeighingsPreviewDark: Story = { ...WeighingsPreview, ...dark };
+export const WeighingsPreviewRussian: Story = {
+  ...WeighingsPreview,
+  globals: { locale: 'ru' },
+};
+export const WeighingsPreviewDesktop: Story = {
+  render: () => column(wPreviewStep()),
+  globals: desktop,
+};
+export const WeighingsPreviewDesktopDark: Story = {
+  ...WeighingsPreviewDesktop,
+  globals: { ...desktop, theme: 'dark' },
+};
+/** Y5: 320 px, 5-digit numbers, a long file name. */
+export const WeighingsPreviewBig: Story = {
+  render: () =>
+    wPreviewStep(
+      { ...wPreview, weighings: 11276, withFat: 10902, existingDays: 1204 },
+      { ...scale, file: LONG_FILE },
+    ),
+  globals: { viewport: { value: 'phone320' } },
+};
+/** 320 px in Russian: the first rows' values wrap between weight and fat. */
+export const WeighingsPreview320Russian: Story = {
+  ...WeighingsPreview,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** 320 px with large text: the values stay inside the card. */
+export const WeighingsPreview320Large: Story = {
+  ...WeighingsPreview,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
+};
+/** N: every day is already there; «Pick another file» instead of Import. */
+export const WeighingsNothing: Story = {
+  render: () =>
+    wPreviewStep({
+      ...wPreview,
+      weighings: 0,
+      withFat: 0,
+      existingDays: 120,
+      sameDay: 0,
+      first: [],
+      fatOutOfRange: { count: 0, rows: [] },
+      unrecognized: { count: 0, rows: [] },
+    }),
+};
+export const WeighingsNothingDark: Story = { ...WeighingsNothing, ...dark };
+/** O: an unreadable file — the food import's banner with its own reason. */
+export const WeighingsWrongFile: Story = {
+  render: () => source(<FileError text="integr.import.wrong_weighings" />),
+};
+/** P: done; «Open weight» opens the Body fat tab when there is fat. */
+export const WeighingsDone: Story = {
+  render: () => <DoneStep records={360} withFat={336} />,
+};
+export const WeighingsDoneDark: Story = { ...WeighingsDone, ...dark };
+export const WeighingsDoneRussian: Story = {
+  ...WeighingsDone,
+  globals: { locale: 'ru' },
+};

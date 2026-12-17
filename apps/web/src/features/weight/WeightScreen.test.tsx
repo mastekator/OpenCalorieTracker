@@ -351,3 +351,27 @@ describe('WeightView', () => {
     });
   });
 });
+
+describe('WeightView: import row (OCT-1093 I)', () => {
+  it('opens the import at the end of the list, not offline', async () => {
+    const onImport = vi.fn();
+    await show({ onImport });
+    const row = screen.getByRole('button', {
+      name: /^Import weigh-ins from CSV/,
+    });
+    fireEvent.click(row);
+    expect(onImport).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    await show({ onImport, online: false });
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Import weigh-ins from CSV/ }),
+    );
+    expect(onImport).toHaveBeenCalledTimes(1);
+  });
+
+  it('no row without the handler', async () => {
+    await show();
+    expect(screen.queryByText('Import weigh-ins from CSV')).toBeNull();
+  });
+});

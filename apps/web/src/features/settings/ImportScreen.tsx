@@ -5,7 +5,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react';
-import { Check, FileText, Lock, Upload } from 'lucide-react';
+import { Check, FileText, Lock, Upload, Weight } from 'lucide-react';
 import { useLocation } from 'wouter';
 import type { Columns, DateOrder, ImportRecord, Mapping } from '@oct/shared';
 import {
@@ -15,15 +15,19 @@ import {
   getPreview,
   listImports,
   putMapping,
+  putWeighingMapping,
   uploadImport,
+  uploadWeighings,
   type DeleteInfo,
   type DraftPreview,
   type ImportSource,
   type NeedsMapping,
   type PastImport,
+  type WeighingDraft,
+  type WeighingHead,
 } from '../../api/imports';
 import { ApiError } from '../../api/client';
-import { useDb, usePendingCount } from '../../data/DataContext';
+import { useDb, usePendingCount, useSettings } from '../../data/DataContext';
 import { flush } from '../../data/outbox';
 import { markImportRetro } from '../../data/streaks';
 import { useT } from '../../i18n';
@@ -37,7 +41,9 @@ import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
+import { CHART_MODE_KEY, IMPORT_FILE_STATE } from '../weight/WeightScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
+import { WeighingMappingStep, WeighingPreviewStep } from './WeighingSteps';
 import './settings.css';
 
 /** ADR-0026 §5: the server refuses more with 413; checked here before the upload. */
@@ -61,6 +67,7 @@ const ACCEPT: Record<ImportSource, string> = {
   // The whole export ZIP or the nutrition summary CSV taken out of it.
   mfp: '.zip,.csv,application/zip,text/csv',
   cronometer: '.csv,text/csv',
+  weighings: '.csv,text/csv',
 };
 
 type Draft = { id: number; file: string; source: ImportSource };
@@ -68,7 +75,9 @@ type Step =
   | { name: 'source' }
   | { name: 'mapping'; draft: Draft; head: NeedsMapping }
   | { name: 'preview'; draft: Draft; preview: DraftPreview; all: boolean }
-  | { name: 'done'; records: number };
+  | { name: 'wmapping'; draft: Draft; head: WeighingHead }
+  | { name: 'wpreview'; draft: Draft; preview: WeighingDraft }
+  | { name: 'done'; records: number; withFat?: number };
 
 /** The upload's error as the design words it (OCT-187 3.6). */
 function uploadError(err: unknown, source: ImportSource) {
@@ -85,6 +94,8 @@ export function ImportScreen() {
   const { t } = useT();
   const online = useOnline();
   const db = useDb();
+  const settings = useSettings();
+  const units = settings?.units ?? 'metric';
   const unsynced = (usePendingCount() ?? 0) > 0;
   const [step, setStep] = useState<Step>({ name: 'source' });
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +161,11 @@ export function ImportScreen() {
     const draft = { id: 0, file: file.name, source };
     await run(
       async () => {
+        if (source === 'weighings') {
+          const head = await uploadWeighings(file);
+          draft.id = head.id;
+          return setStep({ name: 'wmapping', draft, head });
+        }
         const res = await uploadImport(source, file);
         draft.id = res.id;
         setStep(
@@ -161,6 +177,15 @@ export function ImportScreen() {
       (err) => t(uploadError(err, source)),
     );
   }
+
+  // The Weight screen's row picks the file there (a user gesture) and hands it over (OCT-1100).
+  useEffect(() => {
+    const file: unknown = window.history.state?.[IMPORT_FILE_STATE];
+    if (!(file instanceof File)) return;
+    // Taken once: a reload or Back shows the source step.
+    window.history.replaceState(null, '');
+    void upload('weighings', file);
+  }, []);
 
   const cancel = () => {
     setError(null);
@@ -226,7 +251,53 @@ export function ImportScreen() {
         onCancel={cancel}
       />
     );
-  if (step.name === 'done') return <DoneStep records={step.records} />;
+  if (step.name === 'wmapping')
+    return (
+      <WeighingMappingStep
+        file={<FileLine draft={step.draft} />}
+        head={step.head}
+        busy={busy}
+        online={online}
+        banner={banner}
+        onNext={(mapping) =>
+          run(async () => {
+            const preview = await putWeighingMapping(step.draft.id, mapping);
+            if (preview.ambiguousDates && !mapping.dateOrder) return true;
+            setStep({ name: 'wpreview', draft: step.draft, preview });
+          })
+        }
+        onCancel={cancel}
+      />
+    );
+  if (step.name === 'wpreview')
+    return (
+      <WeighingPreviewStep
+        file={<FileLine draft={step.draft} />}
+        preview={step.preview}
+        busy={busy}
+        committing={committing}
+        online={online}
+        banner={banner}
+        units={units}
+        onFile={(file) => void upload('weighings', file)}
+        onCommit={() => {
+          setCommitting(true);
+          void run(async () => {
+            const { records } = await commitImport(step.draft.id, false);
+            // The weighings come down with the pull at the end of a flush.
+            void flush(db);
+            setStep({
+              name: 'done',
+              records,
+              withFat: step.preview.withFat,
+            });
+          }).finally(() => setCommitting(false));
+        }}
+        onCancel={cancel}
+      />
+    );
+  if (step.name === 'done')
+    return <DoneStep records={step.records} withFat={step.withFat} />;
   return (
     <>
       <SourceStep
@@ -385,6 +456,17 @@ export function SourceStep({
           {t('integr.import.csv')}
         </ListRow>
       </List>
+      {/* OCT-1093 J: weigh-ins are not mixed with food trackers. */}
+      <List title={t('integr.import.weight_group')}>
+        <ListRow
+          icon={<Weight />}
+          description={t('integr.import.weighings_desc')}
+          disabled={off}
+          onClick={() => pick('weighings')}
+        >
+          {t('integr.import.weighings_csv')}
+        </ListRow>
+      </List>
       <div
         className={`import__drop${over ? ' import__drop--over' : ''}`}
         onDragOver={(event) => {
@@ -454,12 +536,14 @@ export function SourceStep({
   );
 }
 
-function FileLine({ draft }: { draft: Draft }) {
+export function FileLine({ draft }: { draft: Draft }) {
   const { t } = useT();
   return (
     <p className="import__file">
       <FileText aria-hidden="true" />
-      {t(`integr.import.${draft.source}`)} · {draft.file}
+      <span className="import__file-name">
+        {t(`integr.import.${draft.source}`)} · {draft.file}
+      </span>
     </p>
   );
 }
@@ -799,20 +883,48 @@ export function PreviewStep({
   );
 }
 
-export function DoneStep({ records }: { records: number }) {
+/** `withFat` is set for a weighings import (OCT-1093 P). */
+export function DoneStep({
+  records,
+  withFat,
+}: {
+  records: number;
+  withFat?: number;
+}) {
   const { t, num } = useT();
   const [, navigate] = useLocation();
+  const weighings = withFat !== undefined;
+  const count = { count: records, n: num(records) };
   return (
     <ScreenState
       icon={<Check />}
-      title={t('integr.import.done', { count: records, n: num(records) })}
+      title={
+        weighings
+          ? t('integr.import.w.done', count)
+          : t('integr.import.done', count)
+      }
       role="status"
       focusTitle
-      details={<p>{t('integr.import.done_sub')}</p>}
+      details={
+        <p>
+          {!weighings
+            ? t('integr.import.done_sub')
+            : withFat > 0
+              ? t('integr.import.w.done_fat', { m: num(withFat) })
+              : t('integr.import.w.done_sub')}
+        </p>
+      }
       action={
         <>
-          <Button onClick={() => navigate('/')}>
-            {t('integr.import.open_diary')}
+          <Button
+            onClick={() => {
+              if (!weighings) return navigate('/');
+              // With body fat the Weight screen opens on its tab.
+              if (withFat > 0) localStorage.setItem(CHART_MODE_KEY, 'fat');
+              navigate('/weight');
+            }}
+          >
+            {t(weighings ? 'integr.import.w.open' : 'integr.import.open_diary')}
           </Button>
           <Button variant="plain" onClick={() => navigate(INTEGRATIONS_PATH)}>
             {t('integr.import.back')}

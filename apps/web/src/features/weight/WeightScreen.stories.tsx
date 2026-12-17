@@ -75,6 +75,7 @@ const meta = {
     onAdd: fn(),
     onEdit: fn(),
     onSetGoal: fn(),
+    onImport: fn(),
     maintenance: { kcal: 2340, maintain: fn(async () => {}) },
     keptGoal: { keptAtKg: null, keep: fn() },
   },
@@ -89,6 +90,9 @@ const desktop = { viewport: { value: 'desktop' } };
 export const Normal: Story = {};
 export const NormalDark: Story = { globals: dark };
 export const Russian: Story = { globals: { locale: 'ru' } };
+/** OCT-1093 I: offline the import row is greyed out (the file is read on the server). */
+export const ImportOffline: Story = { args: { online: false } };
+export const ImportOfflineDark: Story = { ...ImportOffline, globals: dark };
 /** 3.2: a weighing picked (← from the keyboard; a tap or a drag on a phone): line, ring, tip. */
 export const Picked: Story = {
   play: async ({ canvas, userEvent }) => {
