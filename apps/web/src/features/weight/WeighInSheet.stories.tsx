@@ -181,3 +181,9 @@ export const BodyFatNarrow: Story = {
   decorators: [largeText],
   play: () => fatAndSave('72'),
 };
+
+/** 320 px, RU, large text: the date and its chevron move under the label together. */
+export const DateNarrow: Story = {
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largeText],
+};

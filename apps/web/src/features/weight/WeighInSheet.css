@@ -107,6 +107,17 @@
   overflow-wrap: normal;
 }
 
+/* The date and its chevron are one block: they wrap under the label only together. */
+.weigh-in__date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3); /* the row's own gap before its chevron */
+}
+
+.weigh-in__date .list-row__chevron {
+  flex: none;
+}
+
 /* The field and its × wrap together, next to the label or under it. */
 .weigh-in__fat-value {
   display: flex;
