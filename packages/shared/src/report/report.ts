@@ -263,7 +263,7 @@ function weekdaysOf(days: readonly ReportDay[]): ReportWeekday[] {
   return out;
 }
 
-function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
+export function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
   const groups = new Map<
     string,
     {
@@ -326,7 +326,7 @@ function dishesOf(meals: readonly ReportMeal[]): ReportDishes {
   };
 }
 
-function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
+export function mealTimesOf(meals: readonly ReportMeal[]): ReportMealTimes {
   const byType = {} as Record<MealType, number | null>;
   const days = new Set(meals.map((m) => m.localDate)).size;
   for (const type of MEAL_TYPES) {

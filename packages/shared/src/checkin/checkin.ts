@@ -68,7 +68,12 @@ export interface WeekCheckin {
   /** The past Monday–Sunday week. */
   from: string;
   to: string;
+  /** The week's days, Monday to Sunday, as `days` gave them. */
+  days: DayTotals[];
   week: Summary;
+  norm: Macros | null;
+  /** The week's weighings, by date. */
+  weighings: Weighing[];
   weight: CheckinWeight;
   pace: CheckinPace;
   expenditure: Expenditure;
@@ -200,7 +205,10 @@ export function weekCheckin({
   return {
     from,
     to,
+    days: weekDays,
     week,
+    norm,
+    weighings: sorted.filter((w) => w.date >= from && w.date <= to),
     weight,
     pace,
     expenditure,
