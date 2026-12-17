@@ -67,7 +67,7 @@ const weekday = (date: string) =>
 
 /**
  * What the provider gets for the week's explanation (ADR-0058 §3). Never photos, name, email,
- * birth date or the time of a meal. Weight and the profile only with `useProfile`; weight also
+ * birth date or the time of a meal. Weight, the goal and the profile only with `useProfile`; weight also
  * needs `ok` weighings and pace, and an `insufficient` conclusion sends the food alone (E-2, E-3).
  */
 export function checkinInput(
@@ -94,7 +94,7 @@ export function checkinInput(
   return {
     week: { from: c.from, to: c.to },
     locale,
-    goal: profile?.goal ?? null,
+    goal: (useProfile && profile?.goal) || null,
     days: c.days.map((d) => [
       d.date,
       weekday(d.date),

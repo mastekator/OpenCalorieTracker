@@ -1469,9 +1469,9 @@ export const en = {
       ask_lead:
         'Why the week went this way and what to try next, in 2–4 sentences.',
       ask: 'Explain in words',
-      sent: 'Daily totals for the week, dish names and your weight change are sent to the provider\u00a0— no photos, name or email.',
+      sent: 'Daily totals for the week, dish names, your weight change, goal, age, sex and height are sent to the provider\u00a0— no photos, name or email.',
       sent_no_weight:
-        'Daily totals for the week and dish names are sent to the provider\u00a0— no weight, photos, name or email.',
+        'Daily totals for the week and dish names are sent to the provider\u00a0— no weight, goal, profile, photos, name or email.',
       loading: 'Writing the explanation…',
       ready: 'Explanation ready',
       error: 'Couldn’t get an explanation',
