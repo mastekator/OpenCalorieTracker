@@ -123,7 +123,7 @@
   white-space: nowrap;
 }
 
-/* OCT-1093 Y5: «78.6 kg · no fat» never wraps. */
+/* «78.6 kg · no fat»: each half stays whole, a narrow row wraps between them. */
 .import__nowrap {
   white-space: nowrap;
 }

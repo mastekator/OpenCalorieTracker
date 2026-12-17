@@ -343,7 +343,11 @@ export function WeightView({
           <List>
             <ListRow
               icon={<Upload />}
-              description={t('weight_screen.import_hint')}
+              description={
+                online
+                  ? t('weight_screen.import_hint')
+                  : t('integr.import.need_net')
+              }
               disabled={!online}
               onClick={() => online && onImport()}
             >

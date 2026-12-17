@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { fn } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import type {
   DraftPreview,
   NeedsMapping,
@@ -427,6 +428,17 @@ export const WeighingsPreviewBig: Story = {
       { ...scale, file: LONG_FILE },
     ),
   globals: { viewport: { value: 'phone320' } },
+};
+/** 320 px in Russian: the first rows' values wrap between weight and fat. */
+export const WeighingsPreview320Russian: Story = {
+  ...WeighingsPreview,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** 320 px with large text: the values stay inside the card. */
+export const WeighingsPreview320Large: Story = {
+  ...WeighingsPreview,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largeText],
 };
 /** N: every day is already there; «Pick another file» instead of Import. */
 export const WeighingsNothing: Story = {
