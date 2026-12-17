@@ -99,6 +99,14 @@ describe('WeighInSheet: log a weighing (OCT-189 §2)', () => {
     expect(await screen.findByText('Logged 79.9 kg')).toBeTruthy();
   });
 
+  it('the date row has one chevron, inside the value (OCT-1119)', async () => {
+    await setup();
+    const row = button(/^Date/);
+    const chevrons = row.querySelectorAll('.list-row__chevron');
+    expect(chevrons.length).toBe(1);
+    expect(chevrons[0]!.closest('.list-row__value')).toBeTruthy();
+  });
+
   it('names the new norm in the toast only when it changed (AC-9.7)', async () => {
     const profile: ProfileResponse = {
       ...EMPTY_PROFILE,

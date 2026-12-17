@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   CalendarDays,
+  ChevronRight,
   Info,
   Minus,
   Plus,
@@ -345,7 +346,17 @@ function WeighIn({
         <List>
           <ListRow
             icon={<CalendarDays />}
-            value={dayName(date)}
+            value={
+              // The chevron sits inside the value so they wrap under the label together.
+              <span className="weigh-in__date">
+                {dayName(date)}
+                <ChevronRight
+                  className="list-row__chevron"
+                  aria-hidden="true"
+                />
+              </span>
+            }
+            chevron={false}
             onClick={() => setPicking(true)}
           >
             {t('weighing.date')}

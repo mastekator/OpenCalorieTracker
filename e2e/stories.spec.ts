@@ -55,6 +55,7 @@ const SKIP_ELEMENT: Record<string, { selector: string; reason: string }> = {
       'body-fat-edit-dark',
       'body-fat-day-logged',
       'body-fat-narrow',
+      'date-narrow',
     ].map((name) => [`screens-weight-weighinsheet--${name}`, RULER]),
   ),
   'diary-mealrow--swipe-open': SWIPED_ROW,
