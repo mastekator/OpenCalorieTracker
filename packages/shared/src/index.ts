@@ -145,6 +145,7 @@ export * from './norm/calculate.js';
 export * from './norm/adaptive.js';
 export * from './norm/interview.js';
 export * from './checkin/checkin.js';
+export * from './checkin/explain.js';
 export * from './dates.js';
 export * from './diary/summarize.js';
 export * from './diary/burned.js';
