@@ -23,7 +23,7 @@ import {
 } from './common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REPORT_PROMPT_VERSION = 4;
+export const REPORT_PROMPT_VERSION = 5;
 export const REPORT_TIMEOUT_MS = 90_000;
 /** The JSON of `reviewInput` is squeezed under this (ADR-0059 §3, E-2.4). */
 // shortcut: a budget in characters, not provider tokens; if providers refuse by size, count tokens.
@@ -43,6 +43,8 @@ export interface ReviewOptions {
   useProfile: boolean;
   /** The weight block and the weighings go to the model. */
   useWeight: boolean;
+  /** "Body composition": the fat of the weighings and `weightBlock.body`; only with `useWeight`. */
+  useBody?: boolean;
   /** The profile on the server; only the goal leaves it without the flags. */
   profile: Profile;
   /** The period's meals with the macros of each dish (AC-2.10). */
@@ -90,9 +92,10 @@ export function reviewInput(
     weighings,
     useProfile,
     useWeight,
+    useBody = false,
   }: Pick<
     ReviewOptions,
-    'profile' | 'meals' | 'weighings' | 'useProfile' | 'useWeight'
+    'profile' | 'meals' | 'weighings' | 'useProfile' | 'useWeight' | 'useBody'
   >,
 ) {
   const byDay = new Map<string, ReviewMeal[]>();
@@ -135,11 +138,10 @@ export function reviewInput(
     ]);
   // A model that does not see the weight block cannot know that a finding repeats it.
   const told = useWeight ? null : toldByWeight(data.weightBlock);
-  // Not `why`: «minor» tells the age, which may be switched off.
-  const block =
-    data.weightBlock.verdict === 'none'
-      ? { verdict: 'none' as const }
-      : data.weightBlock;
+  // Not `why`: «minor» tells the age, which may be switched off. The body goes rounded in `body`.
+  const { body, fatDown, ...rest } = data.weightBlock;
+  const block = rest.verdict === 'none' ? { verdict: 'none' as const } : rest;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
   const base = {
     period: { from: data.from, to: data.to },
     goal: profile.goal,
@@ -156,8 +158,25 @@ export function reviewInput(
     weighings: useWeight
       ? weighings
           .filter((w) => w.date >= data.from && w.date <= data.to)
-          .map((w) => [w.date, Math.round(w.weightKg * 10) / 10])
+          .map((w) =>
+            useBody
+              ? [w.date, r1(w.weightKg), w.bodyFatPct ?? null]
+              : [w.date, r1(w.weightKg)],
+          )
       : null,
+    // Ready numbers for the body composition (ADR-0065 §5): the model never computes them.
+    body:
+      useWeight && useBody && body
+        ? {
+            fatPp: r1(body.fatPp),
+            fatMassKg: r1(body.fatMassKg),
+            leanMassKg: r1(body.leanMassKg),
+            from: body.from,
+            to: body.to,
+            significant: body.significant,
+            fatDown: !!fatDown,
+          }
+        : null,
     profile: useProfile
       ? {
           age: profile.birthDate ? ageYears(profile.birthDate, data.to) : null,
@@ -183,7 +202,7 @@ export function reportPrompt(
 ) {
   return `You write a short review of a person's food diary for a period. The data is in <report_data> in the user message.
 The code already found what matters: "findings" (each with "id", "kind" good / improve / gap, and ready numbers in "values") and "weightBlock" (the verdict on weight and the likely reasons, each with "id" and "likelihood"). "takeaway" is the id of the main finding, or "weight" for the weight block.
-"days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. "weighings" are [date, kg].
+"days" lists every day with meals: [date, weekday, kcal, protein g, fat g, carbs g, state against the norm, meals]; a meal is [type, local "HH:MM", dishes] and a dish is [name, grams, kcal, protein g, fat g, carbs g] (macros may be missing). In long periods a meal of an older day is [type, "HH:MM", kcal]. "weighings" are [date, kg] or [date, kg, body fat % or null].
 Answer:
 - "takeaway": one sentence, at most 200 characters, about the main finding, with one of its numbers.
 - "good", "improve", "gaps": the findings of that kind, in the order given, at most 3 each; "good" has at least 1 item, your own observation when no finding is left for it; "improve" and "gaps" may be empty. Each item has "ref", "text" and "step".
@@ -192,8 +211,13 @@ Answer:
 - "step" for "improve" is required; for "good" and "gaps" it may be null. A step is one concrete action at a place in the day, built on the person's own meals and dishes: "add 2 eggs to the 08:30 breakfast", not "watch your protein". Never "keep an eye on", "be mindful of" or "try to eat better".
 - "weight": ${
     withWeight
-      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
+      ? `null when "weightBlock" is null or its verdict is "none". Else "items": the reasons of "weightBlock" in its order, each with "ref": {"finding": "<reason id>"}, "text" and "likelihood" copied from the reason; for "on_plan", its reasons first, then the findings in "helped". At most 1 item may be your own observation, with "likelihood" "medium" or "low". "step": one step for the weight, or null. Reasons are hypotheses: "may", "likely", never certainties. A finding told in "weight" is not repeated in the other lists. That means the same id, and the findings behind a reason of "weightBlock": "undercount" tells "gap.undercount", "gaps" tells "gap.empty" and "gap.partial".`
       : 'always null. Do not judge the weight or its pace against the goal, and never suggest changing calories because of the weight.'
+  }${
+    withWeight
+      ? `
+"body", when not null, is the body composition by trend over the period: "fatPp" (body fat change in percentage points), "fatMassKg" and "leanMassKg" (fat and lean mass change), "significant" and "fatDown" (the weight barely moved or was slower than planned, but the body fat went down: "takeaway" says so). Body numbers come only from "body", never computed from "weighings". Never judge the body or its fat percent: no "high", "low", "normal", "too much" or "healthy". What lean mass changes mean (water or muscle) is a hypothesis: "probably", "may", never a certainty.`
+      : ''
   }
 Tone: calm, supportive and factual, like a coach who respects the person. No blame, no praise of the body, no exclamation marks.
 Never: suggest eating under 1200 kcal (women) or 1500 kcal (men) a day, fasting, skipping meals, medicines or supplements, diagnoses, or judgements about the body or appearance.${
@@ -225,7 +249,7 @@ export function sanitizeReview(
 ): ReviewTextV2 | null {
   const findings = new Set(data.findings.map((f) => f.id));
   const reasons = new Map(
-    'reasons' in data.weightBlock
+    'reasons' in data.weightBlock && data.weightBlock.reasons
       ? data.weightBlock.reasons.map((r) => [r.id as string, r.likelihood])
       : [],
   );

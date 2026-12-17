@@ -115,6 +115,7 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
         "dishes",
         "days",
         "weighings",
+        "body",
         "profile",
       ]
     `);
@@ -184,6 +185,26 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
     expect(off.weighings).toBeNull();
     expect(off.weightBlock).toBeNull();
     expect(off.goal).toBe('lose');
+  });
+
+  it('sends the body fat and ready body numbers only with "Weight" and "Body composition" (ADR-0065 §5)', () => {
+    const fat = byName('body-fat-down-ru');
+    const on = inputOf(fat);
+    expect(on.weighings!.at(-1)).toHaveLength(3);
+    expect(on.body).toMatchObject({ significant: true, fatDown: true });
+    expect(on.body!.fatPp).toBeCloseTo(-1.4, 1);
+    expect(on.weightBlock).toMatchObject({ verdict: 'slower' });
+    expect(on.weightBlock).not.toHaveProperty('body');
+    expect(on.takeaway).toBe('weight');
+    for (const off of [
+      { ...fat, useBody: false },
+      { ...fat, useWeight: false },
+    ]) {
+      const input = inputOf(off);
+      expect(input.body).toBeNull();
+      expect(JSON.stringify(input)).not.toMatch(/fatPp|fatDown|lean/);
+      for (const w of input.weighings ?? []) expect(w).toHaveLength(2);
+    }
   });
 
   it.each(cases.map((c) => [c.name, c] as const))(
@@ -459,7 +480,7 @@ describe('periodReview v2 (ADR-0059 §3–4)', () => {
       );
       expect(logs()).toEqual([
         expect.stringMatching(
-          /^ai\.period_review provider=mock model=vision-1 prompt=4 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
+          /^ai\.period_review provider=mock model=vision-1 prompt=5 ms=\d+ days=\d+ chars=\d+ profile=[01] weight=[01] low=[01] good=\d improve=\d gaps=\d result=ok$/,
         ),
       ]);
     },

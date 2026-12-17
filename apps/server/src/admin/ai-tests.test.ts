@@ -107,8 +107,8 @@ describe('model test', () => {
       model: 'gpt-r',
       status: 'done',
       promptVersion: REPORT_PROMPT_VERSION,
-      testSet: 2,
-      currentSet: 2,
+      testSet: 3,
+      currentSet: 3,
       total: cases.length,
     });
     expect(run.photos.map((p) => p.file)).toEqual(cases.map((c) => c.name));

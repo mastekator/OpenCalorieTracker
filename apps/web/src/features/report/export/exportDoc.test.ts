@@ -87,6 +87,24 @@ describe('exportDoc (ADR-0059 §6)', () => {
       }
   });
 
+  it('switched off: no body composition finding (ADR-0065 §5)', () => {
+    const lean = {
+      id: 'body.lean_gain',
+      kind: 'good',
+      topic: 'body',
+      values: { fatPp: 0.2, fatKg: 0.3, leanKg: 1.2, totalKg: 1.5 },
+      score: 1,
+      details: 'weight',
+    } as const;
+    const data = {
+      ...slower,
+      findings: [lean, ...slower.findings],
+      takeaway: lean.id,
+    };
+    expect(plain(data, null)).toMatch(/lean/i);
+    expect(plain(data, null, false)).not.toMatch(/lean|1\.2/i);
+  });
+
   it('switched off: a finding the AI named only in its weight block is in the lists', () => {
     const finding = slower.findings.find(
       (x) => x.kind === 'improve' && x.topic !== 'weight',

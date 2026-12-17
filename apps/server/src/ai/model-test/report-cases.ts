@@ -31,6 +31,8 @@ const reportCaseSchema = z.object({
   locale: z.enum(LOCALES),
   useProfile: z.boolean(),
   useWeight: z.boolean(),
+  /** "Body composition" (ADR-0065 §5); off in the cases made before it. */
+  useBody: z.boolean().default(false),
   profile: profileSchema,
   // shortcut: the diary itself is not validated; buildReport throws on a broken one.
   input: z.custom<ReportInput & { meals: ReviewMeal[] }>(
@@ -47,7 +49,7 @@ export async function readReportCases(): Promise<ReportCase[]> {
 }
 
 /** The version of the report cases, `test_set` of a report run: v2 answers (ADR-0059 §4). */
-export const REPORT_CASES_SET = 2;
+export const REPORT_CASES_SET = 3;
 
 /**
  * One case the way periodReview sends it, but scored on the raw answer, before sanitizeReview:
@@ -86,6 +88,7 @@ export function caseData(c: ReportCase) {
   const data = buildReport({
     ...c.input,
     weight: c.useWeight,
+    body: c.useBody,
     profile: c.useProfile,
     person: {
       sex: p.sex,

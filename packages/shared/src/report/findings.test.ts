@@ -346,7 +346,7 @@ describe('findings: the control case (product OCT-917 §2)', () => {
 
 describe('weight block', () => {
   const block = (r: ReturnType<typeof control>) =>
-    'reasons' in r.weightBlock ? r.weightBlock.reasons : [];
+    ('reasons' in r.weightBlock && r.weightBlock.reasons) || [];
 
   it('undercount is high from 300 kcal a day', () => {
     expect(block(control({ kg: 1.1 }))[0]).toMatchObject({
