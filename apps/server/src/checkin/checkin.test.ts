@@ -195,6 +195,24 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
     expect(await t.settled()).toMatchObject({ week: WEEK, calls: 1 });
   });
 
+  it('refuses going back to an earlier week, so alternating weeks keeps the count', async () => {
+    const model = mockModel(TEXT, TEXT);
+    const t = await postSetup(model);
+    await t.post();
+    await t.settled();
+    const later = addDays(WEEK, 7);
+    t.db.prepare('UPDATE checkin_explanations SET week = ?').run(later);
+    const before = await t.row();
+    for (const refresh of [false, true])
+      expect(await t.code(await t.post({ refresh }))).toEqual([
+        422,
+        'invalid_period',
+      ]);
+    expect(await t.row()).toEqual(before);
+    expect(before).toMatchObject({ week: later, calls: 1 });
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
   it('refuses a wrong week or day, too few days, no norm and a running call, without counting', async () => {
     const t = await postSetup(
       new MockLanguageModelV4({
