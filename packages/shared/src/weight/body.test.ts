@@ -24,7 +24,7 @@ describe('bodyChange', () => {
 
   it('counts masses with fat once a week and daily weight (E-2.1)', () => {
     const c = bodyChange(run(0, 30, 80, 25, 7), day(0));
-    expect(c).toMatchObject({ from: day(0), to: day(29) });
+    expect(c).toMatchObject({ from: day(0), to: day(28) });
     expect(c!.fatPp).toBeCloseTo(0, 9);
   });
 
@@ -37,6 +37,26 @@ describe('bodyChange', () => {
       from: day(5),
       to: day(9),
     });
+  });
+
+  it('ends on the last fat reading, not on later plain weighings', () => {
+    const points = [
+      ...run(0, 10, 80, 25),
+      ...run(10, 5, 79, 0).map((p) => ({ ...p, bodyFatPct: null })),
+    ];
+    expect(bodyChange(points, day(0))).toMatchObject({
+      from: day(0),
+      to: day(9),
+    });
+  });
+
+  it('is null when fat was measured only in March and the period is December', () => {
+    const march = run(59, 31, 80, 25);
+    const later = run(90, 300, 78, 0).map((p) => ({ ...p, bodyFatPct: null }));
+    expect(bodyChange([...march, ...later], '2026-12-01')).toBeNull();
+    // One fat reading before the period and none in it.
+    const one = [{ date: day(0), weightKg: 80, bodyFatPct: 25 }, ...later];
+    expect(bodyChange(one, '2026-12-01')).toBeNull();
   });
 
   it('is null without enough fat values or with one day', () => {
