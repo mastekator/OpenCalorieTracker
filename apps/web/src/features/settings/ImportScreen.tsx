@@ -27,7 +27,7 @@ import {
   type WeighingHead,
 } from '../../api/imports';
 import { ApiError } from '../../api/client';
-import { useDb, usePendingCount } from '../../data/DataContext';
+import { useDb, usePendingCount, useSettings } from '../../data/DataContext';
 import { flush } from '../../data/outbox';
 import { markImportRetro } from '../../data/streaks';
 import { useT } from '../../i18n';
@@ -94,6 +94,8 @@ export function ImportScreen() {
   const { t } = useT();
   const online = useOnline();
   const db = useDb();
+  const settings = useSettings();
+  const units = settings?.units ?? 'metric';
   const unsynced = (usePendingCount() ?? 0) > 0;
   const [step, setStep] = useState<Step>({ name: 'source' });
   const [error, setError] = useState<string | null>(null);
@@ -276,6 +278,7 @@ export function ImportScreen() {
         committing={committing}
         online={online}
         banner={banner}
+        units={units}
         onFile={(file) => void upload('weighings', file)}
         onCommit={() => {
           setCommitting(true);
