@@ -1,6 +1,16 @@
 import { useId, useRef, useState } from 'react';
-import { CalendarDays, Info, Minus, Plus, Trash2, Weight } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import {
+  CalendarDays,
+  Info,
+  Minus,
+  Plus,
+  Trash2,
+  Weight,
+  X,
+} from 'lucide-react';
+import {
+  bodyFatPctSchema,
   commaFix,
   daysBetween,
   effectiveNorm,
@@ -17,6 +27,7 @@ import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { DayCalendar } from '../../ui/DayCalendar/DayCalendar';
+import { FormRow, InlineNumber } from '../../ui/FormList/FormList';
 import { List, ListRow } from '../../ui/List/List';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
@@ -42,8 +53,15 @@ type Props = {
   profile: ProfileResponse;
   /** Date of the weighing to edit; without it the sheet logs a new one. */
   edit?: string;
-  /** Records the day's weight; the sheet is closed after it. */
-  onPut: (date: string, weightKg: number) => Promise<void>;
+  /**
+   * Records the day's weight; the sheet is closed after it.
+   * No `bodyFatPct` keeps the day's stored one, `null` clears it (ADR-0065 §2).
+   */
+  onPut: (
+    date: string,
+    weightKg: number,
+    bodyFatPct?: number | null,
+  ) => Promise<void>;
   onDelete: (date: string) => Promise<void>;
 };
 
@@ -74,6 +92,8 @@ function WeighIn({
   const range = unitRanges(units).weight;
   const unit = t(units === 'us' ? 'unit.lb' : 'unit.kg');
   const byDate = new Map(weighings.map((w) => [w.date, w.weightKg]));
+  const fatOf = (d: string) =>
+    weighings.find((w) => w.date === d)?.bodyFatPct ?? undefined;
   const latest = weighings.reduce<Weighing | null>(
     (a, w) => (!a || w.date > a.date ? w : a),
     null,
@@ -92,6 +112,17 @@ function WeighIn({
   const [error, setError] = useState(false);
   const [picking, setPicking] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [startFat] = useState(() =>
+    edit === undefined ? null : (fatOf(edit) ?? null),
+  );
+  const [fat, setFat] = useState(startFat);
+  const [fatError, setFatError] = useState(false);
+  const fatRef = useRef<HTMLDivElement>(null);
+  const fatOk = fat === null || bodyFatPctSchema.safeParse(round1(fat)).success;
+  // Empty keeps the day's stored value; emptied while editing clears it.
+  const fatSent =
+    fat !== null ? round1(fat) : startFat !== null ? null : undefined;
+  const fatInput = () => fatRef.current?.querySelector('input');
 
   const num = (n: number, digits = 1) =>
     new Intl.NumberFormat(locale, {
@@ -151,6 +182,10 @@ function WeighIn({
   }
 
   function submit() {
+    if (!fatOk) {
+      setFatError(true);
+      return fatInput()?.focus();
+    }
     if (text === null) return check(value, 'jump');
     const n = parse(text);
     if (inRange(n)) {
@@ -201,8 +236,9 @@ function WeighIn({
     const now = kcal(after.weightKg);
     // Moving a weighing to another day is delete + put (ADR-0016).
     if (edit !== undefined && edit !== date) await onDelete(edit);
-    await onPut(date, kg);
+    await onPut(date, kg, fatSent);
     onClose();
+    const fatAfter = fatSent === undefined ? fatOf(date) : fatSent;
     toast({
       icon: <Weight />,
       text:
@@ -213,7 +249,12 @@ function WeighIn({
                 weight: weight(v),
                 kcal: new Intl.NumberFormat(locale).format(now),
               })
-            : t('weighing.saved', { weight: weight(v) }),
+            : fatAfter != null
+              ? t('weighing.saved_with_fat', {
+                  weight: weight(v),
+                  fat: fmt.fat(fatAfter),
+                })
+              : t('weighing.saved', { weight: weight(v) }),
     });
   }
 
@@ -229,7 +270,10 @@ function WeighIn({
         weight: weight(weightFromKg(kg, units)),
       }),
       ms: UNDO_MS,
-      action: { label: t('common.undo'), onClick: () => void onPut(day, kg) },
+      action: {
+        label: t('common.undo'),
+        onClick: () => void onPut(day, kg, fatOf(day)),
+      },
     });
   }
 
@@ -256,6 +300,7 @@ function WeighIn({
     );
 
   const taken = byDate.get(date);
+  const takenFat = fatOf(date);
   const stepText = `${num(0.1)}${NB}${unit}`;
   const stepButton = (dir: 1 | -1) => (
     <button
@@ -309,10 +354,19 @@ function WeighIn({
         {edit === undefined && taken !== undefined && (
           <p className="weigh-in__note">
             <Info aria-hidden="true" />
-            {t('weighing.exists', {
-              date: short(date),
-              weight: weight(weightFromKg(taken, units)),
-            })}
+            {takenFat === undefined
+              ? t('weighing.exists', {
+                  date: short(date),
+                  weight: weight(weightFromKg(taken, units)),
+                })
+              : t('weighing.replace_with_fat', {
+                  date: short(date),
+                  weight: weight(weightFromKg(taken, units)),
+                  fat: fmt.fat(takenFat),
+                })}
+            {takenFat !== undefined &&
+              fat === null &&
+              ` ${t('weighing.fat_stays', { fat: fmt.fat(takenFat) })}`}
           </p>
         )}
         <div className="weigh-in__value">
@@ -377,6 +431,57 @@ function WeighIn({
             })}
           </p>
         )}
+        <div
+          ref={fatRef}
+          className="weigh-in__fat"
+          onBlur={() => setFatError(!fatOk)}
+        >
+          <List>
+            <FormRow
+              label={t('weighing.fat')}
+              description={t('weighing.fat_hint')}
+            >
+              <span className="weigh-in__fat-value">
+                <InlineNumber
+                  label={t('weighing.fat_a11y')}
+                  value={fat}
+                  onChange={(n) => {
+                    setFat(n);
+                    setFatError(false);
+                  }}
+                  decimals={1}
+                  minDecimals={0}
+                  unit="%"
+                  unitAlways
+                  placeholder="—"
+                  error={fatError}
+                />
+                {edit !== undefined && fat !== null && (
+                  <button
+                    type="button"
+                    className="weigh-in__fat-clear"
+                    aria-label={t('weighing.fat_clear')}
+                    onClick={() => {
+                      // Rendered empty first, or the field starts typing from the old value.
+                      flushSync(() => {
+                        setFat(null);
+                        setFatError(false);
+                      });
+                      fatInput()?.focus();
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+              </span>
+            </FormRow>
+          </List>
+          {fatError && (
+            <p className="weigh-in__fat-error" role="alert">
+              {t('weighing.fat_range')}
+            </p>
+          )}
+        </div>
         <p className="weigh-in__hint">{t('weighing.hint')}</p>
       </div>
 

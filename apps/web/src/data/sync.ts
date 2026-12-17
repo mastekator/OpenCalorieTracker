@@ -100,10 +100,10 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   if (page.profile && !(profile && profile.rev > page.profile.rev))
     await kv.put(page.profile, 'profile');
   const weighings = tx.objectStore('weighings');
-  for (const { date, weightKg } of page.weighings ?? [])
+  for (const { date, weightKg, bodyFatPct } of page.weighings ?? [])
     if (await pending.count(`weighing:${date}`)) continue;
     else if (weightKg === null) await weighings.delete(date);
-    else await weighings.put({ date, weightKg });
+    else await weighings.put({ date, weightKg, bodyFatPct });
   // The server's profile does not know the queued weighings yet.
   if (await weighingsQueued(pending)) await followLatest(tx);
   if (page.illustrationChoices) {

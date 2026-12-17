@@ -528,12 +528,23 @@ export function putPhotoRetention(db: Db, days: PhotoRetentionDays) {
   });
 }
 
-/** Records the day's weight (`YYYY-MM-DD`); moving a weighing to another day is delete + put. */
-export const putWeighing = (db: Db, date: string, weightKg: number) =>
+/**
+ * Records the day's weight (`YYYY-MM-DD`); moving a weighing to another day is delete + put.
+ * No `bodyFatPct` keeps the day's stored one, `null` clears it (ADR-0065 §2).
+ */
+export const putWeighing = (
+  db: Db,
+  date: string,
+  weightKg: number,
+  bodyFatPct?: number | null,
+) =>
   weighing(db, {
     kind: 'putWeighing',
     clientId: `weighing:${date}`,
-    body: { date, weightKg },
+    body:
+      bodyFatPct === undefined
+        ? { date, weightKg }
+        : { date, weightKg, bodyFatPct },
   });
 
 /** Always queued: the day may be on the server already, and the DELETE is idempotent. */
@@ -543,12 +554,22 @@ export const deleteWeighing = (db: Db, date: string) =>
 function weighing(db: Db, op: Op & { kind: 'putWeighing' | 'deleteWeighing' }) {
   return local(db, async (tx) => {
     const weighings = tx.objectStore('weighings');
-    if (op.kind === 'putWeighing') await weighings.put(op.body);
-    else await weighings.delete(op.date);
+    const replaced = await queued(db, tx, op.clientId);
+    if (op.kind === 'putWeighing') {
+      // The replaced op's body fat goes on: a put kept it, a delete cleared it.
+      const last = replaced.at(-1);
+      if (!('bodyFatPct' in op.body) && last) {
+        const bodyFatPct =
+          last.kind === 'putWeighing' ? last.body.bodyFatPct : null;
+        if (bodyFatPct !== undefined)
+          op = { ...op, body: { ...op.body, bodyFatPct } };
+      }
+      const kept = (await weighings.get(op.body.date))?.bodyFatPct;
+      await weighings.put({ bodyFatPct: kept, ...op.body });
+    } else await weighings.delete(op.date);
     // One op per day: the new one replaces an unsent or refused one.
     const outbox = tx.objectStore('outbox');
-    for (const o of await queued(db, tx, op.clientId))
-      await outbox.delete(o.seq!);
+    for (const o of replaced) await outbox.delete(o.seq!);
     await outbox.add(op);
     await followLatest(tx);
   });
@@ -994,7 +1015,7 @@ export function requestOf(op: Op): {
       return {
         method: 'PUT',
         path: `/api/weighings/${op.body.date}`,
-        body: { weightKg: op.body.weightKg },
+        body: { weightKg: op.body.weightKg, bodyFatPct: op.body.bodyFatPct },
       };
     case 'deleteWeighing':
       return { method: 'DELETE', path: `/api/weighings/${op.date}` };

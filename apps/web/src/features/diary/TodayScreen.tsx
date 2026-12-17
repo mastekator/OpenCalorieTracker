@@ -491,7 +491,14 @@ export function TodayScreen() {
               onSetGoal={() => navigate('/profile')}
               maintenance={maintenance}
               keptGoal={keptGoal}
-              onRetry={(w) => void putWeighing(db, w.date, w.weightKg)}
+              onRetry={(w) =>
+                void putWeighing(
+                  db,
+                  w.date,
+                  w.weightKg,
+                  w.bodyFatPct ?? undefined,
+                )
+              }
             />
             {profile && weighings && (
               <WeighInSheet
@@ -501,7 +508,7 @@ export function TodayScreen() {
                 units={units}
                 weighings={weighings}
                 profile={profile}
-                onPut={(date, kg) => putWeighing(db, date, kg)}
+                onPut={(date, kg, fat) => putWeighing(db, date, kg, fat)}
                 onDelete={(date) => deleteWeighing(db, date)}
               />
             )}

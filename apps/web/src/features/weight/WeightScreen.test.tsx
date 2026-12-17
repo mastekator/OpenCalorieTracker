@@ -182,9 +182,12 @@ describe('WeightView', () => {
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent);
     expect(months).toEqual(['November', 'October', 'December 2025']);
-    const rows = screen
-      .getAllByRole('button', { name: /kg$|waiting/ })
-      .map((b) => plain(b.textContent));
+    const buttons = screen.getAllByRole('button', { name: /\d.kg/ });
+    // Read as date, weight, change, status (OCT-1093 §8).
+    expect(plain(buttons[0]!.getAttribute('aria-label'))).toBe(
+      'Mon, Nov 16, 80.6 kg, 0.0, waiting to sync',
+    );
+    const rows = buttons.map((b) => plain(b.textContent));
     expect(rows).toEqual([
       'Mon, Nov 16waiting to sync0.080.6 kg',
       'Thu, Nov 12−0.880.6 kg',

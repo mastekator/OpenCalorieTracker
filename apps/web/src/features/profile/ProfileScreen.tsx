@@ -264,7 +264,7 @@ export function ProfileScreen() {
           units={units}
           weighings={weighings}
           profile={profile}
-          onPut={(date, kg) => putWeighing(db, date, kg)}
+          onPut={(date, kg, fat) => putWeighing(db, date, kg, fat)}
           onDelete={(date) => deleteWeighing(db, date)}
         />
       )}
