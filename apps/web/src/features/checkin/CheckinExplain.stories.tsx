@@ -4,10 +4,11 @@ import { ExplainNote, type ExplainState } from './CheckinExplain';
 import { CHECKIN_TODAY, EXPLAIN_LONG, explainText } from './checkinFixtures';
 
 const noop = () => {};
+const EN = explainText('en');
 const text = (o: Partial<Extract<ExplainState, { kind: 'text' }>> = {}) =>
   ({
     kind: 'text',
-    text: explainText('en'),
+    text: EN,
     meta: 'Google Gemini|gemini-2.5-flash',
     stale: null,
     onRefresh: noop,
@@ -37,8 +38,7 @@ function Localized({ state }: { state: ExplainState }) {
     <ExplainNote
       state={{
         ...state,
-        text:
-          state.text === explainText('en') ? explainText(locale) : state.text,
+        text: state.text === EN ? explainText(locale) : state.text,
         meta: t('checkin.ai.meta', {
           provider,
           model,
