@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ageYears } from '../dates.js';
 import type { Macros } from '../norm/calculate.js';
 import type { Profile } from '../norm/schemas.js';
+import type { ErrorCode } from '../index.js';
 import type { Locale } from '../locales.js';
 import { dishesOf, mealTimesOf, type ReportMeal } from '../report/report.js';
 import type { WeekCheckin } from './checkin.js';
@@ -19,6 +20,26 @@ export const checkinTextSchema = z
     message: 'too_long',
   });
 export type CheckinText = z.infer<typeof checkinTextSchema>;
+
+/** The user's one explanation row (ADR-0058 §1): `GET /api/checkin/explanation` and `/api/sync`. */
+export interface CheckinExplanation {
+  /** Monday of the week the text is about. */
+  week: string;
+  status: 'pending' | 'ready' | 'failed';
+  error: ErrorCode | null;
+  text: CheckinText | null;
+  /** `checkinFingerprint` at request time; another one now means the week's data changed. */
+  fingerprint: string;
+  locale: Locale;
+  useProfile: boolean;
+  /** Who answered; null before the provider is asked. */
+  provider: string | null;
+  model: string | null;
+  /** Provider calls this week, up to `CHECKIN_EXPLAIN_WEEK_LIMIT`. */
+  calls: number;
+  createdAt: number;
+  updatedAt: number;
+}
 
 const r0 = Math.round;
 const r1 = (v: number) => Math.round(v * 10) / 10;

@@ -24,6 +24,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        report_weight AS reportWeight, report_body AS reportBody, report_profile AS reportProfile, hidden_drinks AS hiddenDrinks,
        favorite_drinks AS favoriteDrinks,
        streaks_enabled AS streaksEnabled, norm_suggest_enabled AS normSuggestEnabled,
+       checkin_explain_enabled AS checkinExplainEnabled,
        norm_snoozed_until AS normSnoozedUntil,
        checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg,
        burned_chart_style AS burnedChartStyle
@@ -46,6 +47,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'favoriteDrinks'
     | 'streaksEnabled'
     | 'normSuggestEnabled'
+    | 'checkinExplainEnabled'
   > & {
     normDisclaimerHidden: 0 | 1;
     offEnabled: 0 | 1;
@@ -62,6 +64,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     favoriteDrinks: string;
     streaksEnabled: 0 | 1 | null;
     normSuggestEnabled: 0 | 1 | null;
+    checkinExplainEnabled: 0 | 1 | null;
   };
   return {
     ...row,
@@ -86,6 +89,10 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
       row.streaksEnabled === null ? null : row.streaksEnabled === 1,
     normSuggestEnabled:
       row.normSuggestEnabled === null ? null : row.normSuggestEnabled === 1,
+    checkinExplainEnabled:
+      row.checkinExplainEnabled === null
+        ? null
+        : row.checkinExplainEnabled === 1,
   };
 };
 
@@ -106,6 +113,7 @@ const COLUMNS: Record<string, string> = {
   favoriteDrinks: 'favorite_drinks',
   streaksEnabled: 'streaks_enabled',
   normSuggestEnabled: 'norm_suggest_enabled',
+  checkinExplainEnabled: 'checkin_explain_enabled',
   normSnoozedUntil: 'norm_snoozed_until',
   checkinSeenWeek: 'checkin_seen_week',
   goalKeptAtKg: 'goal_kept_at_kg',

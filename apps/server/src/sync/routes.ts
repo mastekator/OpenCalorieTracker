@@ -23,6 +23,7 @@ import {
 } from '../supplements/routes.js';
 import { readFridgeItemsByRev } from '../fridge/routes.js';
 import { readMealsByRev } from '../meals/read.js';
+import { readExplanation } from '../checkin/routes.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
 import { readReadyDishesByRev } from '../recipes/ready.js';
@@ -42,6 +43,7 @@ type Change =
     }
   | { rev: number; kind: 'settings' }
   | { rev: number; kind: 'profile' }
+  | { rev: number; kind: 'checkinExplanation' }
   | {
       rev: number;
       kind: 'weighing';
@@ -144,6 +146,9 @@ export function syncRoutes({ db }: AppDeps) {
   const profile = db.prepare(
     `SELECT rev, 'profile' AS kind FROM profiles WHERE user_id = ? AND rev > ?`,
   );
+  const explanation = db.prepare(
+    `SELECT rev, 'checkinExplanation' AS kind FROM checkin_explanations WHERE user_id = ? AND rev > ?`,
+  );
   const user = db.prepare(
     'SELECT settings_rev AS settingsRev, sync_rev AS syncRev FROM users WHERE id = ?',
   );
@@ -179,6 +184,7 @@ export function syncRoutes({ db }: AppDeps) {
           ...(awards.all(userId, since) as Change[]),
           ...(challengeMonths.all(userId, since) as Change[]),
           ...(profile.all(userId, since) as Change[]),
+          ...(explanation.all(userId, since) as Change[]),
           // since = 0 is the first load: never-changed settings (settings_rev 0) come too.
           ...(settingsRev > since || since === 0
             ? [{ rev: settingsRev, kind: 'settings' } as Change]
@@ -220,6 +226,8 @@ export function syncRoutes({ db }: AppDeps) {
           else if (x.kind === 'settings')
             out.settings = readSettings(db, userId);
           else if (x.kind === 'profile') out.profile = readProfile(db, userId);
+          else if (x.kind === 'checkinExplanation')
+            out.checkinExplanation = readExplanation(db, userId);
           else if (x.kind === 'weighing')
             (out.weighings ??= []).push({
               date: x.date,

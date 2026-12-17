@@ -693,7 +693,13 @@ describe('GET /api/export', () => {
     const them = id('b@example.com');
     t.db
       .prepare(
-        `UPDATE users SET micros_enabled = 1, supplements_enabled = 1, favorite_drinks = '["coffee"]' WHERE id = ?`,
+        `UPDATE users SET micros_enabled = 1, supplements_enabled = 1, favorite_drinks = '["coffee"]', checkin_explain_enabled = 0 WHERE id = ?`,
+      )
+      .run(me);
+    t.db
+      .prepare(
+        `INSERT INTO checkin_explanations (user_id, week, status, text, fingerprint, locale, use_profile, created_at, updated_at, rev)
+         VALUES (?, '2026-12-07', 'ready', '{"happened":"secret-happened","toTry":"t"}', 'fp', 'en', 1, 0, 0, 1)`,
       )
       .run(me);
     const addItem = t.db.prepare(
@@ -711,10 +717,12 @@ describe('GET /api/export', () => {
     addDish.run(me, 'Old stew', 1764700000000);
     addDish.run(them, 'Their soup', null);
 
-    const file = octExportSchema.parse(
-      JSON.parse((await t.download('/export')).body.toString()),
-    );
+    const raw = (await t.download('/export')).body.toString();
+    // The explanation row is not exported (ADR-0058 §7), only its switch.
+    expect(raw).not.toContain('secret-happened');
+    const file = octExportSchema.parse(JSON.parse(raw));
     expect(file.settings).toMatchObject({
+      checkinExplainEnabled: false,
       microsEnabled: true,
       supplementsEnabled: true,
       favoriteDrinks: ['coffee'],

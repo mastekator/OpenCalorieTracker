@@ -106,6 +106,8 @@ export const accountSettingsSchema = z.object({
   streaksEnabled: z.boolean().nullable().optional(),
   /** Norm suggestions from the actual expenditure (ADR-0045 §2); null = on. Absent in settings stored by older clients. */
   normSuggestEnabled: z.boolean().nullable().optional(),
+  /** The AI explanation under the weekly check-in (ADR-0058 §7); null = on. Absent in settings stored by older clients. */
+  checkinExplainEnabled: z.boolean().nullable().optional(),
   /** "Not now" on the norm suggestion: no suggestion until this day. Absent in settings stored by older clients. */
   normSnoozedUntil: z.iso.date().nullable().optional(),
   /** Monday of the last weekly check-in the user has seen (ADR-0057 §6); null = none. Absent in settings stored by older clients. */
@@ -142,6 +144,7 @@ export const accountSettingsPatchSchema = z.object({
   favoriteDrinks: favoriteDrinksSchema.optional(),
   streaksEnabled: z.boolean().nullable().optional(),
   normSuggestEnabled: z.boolean().nullable().optional(),
+  checkinExplainEnabled: z.boolean().nullable().optional(),
   normSnoozedUntil: z.iso.date().nullable().optional(),
   checkinSeenWeek: z.iso.date().nullable().optional(),
   goalKeptAtKg: weightKgSchema.nullable().optional(),
