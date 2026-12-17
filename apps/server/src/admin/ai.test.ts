@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readExpected } from '../ai/model-test/compare.js';
+import { readCheckinCases } from '../ai/model-test/checkin-cases.js';
 import { readReportCases } from '../ai/model-test/report-cases.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
@@ -66,7 +67,8 @@ describe('GET /api/admin/ai', () => {
       state: 'unknown',
       // The screen's texts need the set size before the first run (OCT-323).
       testPhotoCount: (await readExpected()).photos.length,
-      reportCaseCount: (await readReportCases()).length,
+      reportCaseCount:
+        (await readReportCases()).length + (await readCheckinCases()).length,
       checkedAt: null,
     });
   });

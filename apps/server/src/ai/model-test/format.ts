@@ -9,7 +9,8 @@ export interface ModelTestRun {
   provider: string;
   model: string;
   appVersion: string;
-  promptVersion: number;
+  /** A number; check-report gives both prompts, "5, check-in 1". */
+  promptVersion: number | string;
   /** The `set` of expected.json the run used (ADR-0033 §4). */
   testSet: number;
   /** Epoch ms. */

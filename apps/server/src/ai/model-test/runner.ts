@@ -33,6 +33,11 @@ import {
   REPORT_CASES_SET,
   testReportCase,
 } from './report-cases.js';
+import {
+  CHECKIN_ROW,
+  readCheckinCases,
+  testCheckinCase,
+} from './checkin-cases.js';
 
 const KEEP_RUNS = 20;
 const HOUR_MS = 60 * 60 * 1000;
@@ -159,12 +164,16 @@ export async function testPhotos(
 
 type TestOptions = NonNullable<Parameters<typeof testPhotos>[2]>;
 
-/** The report cases, none run yet; a case's id goes in `file` (ADR-0059 §5). */
+/** The report cases, then the check-in ones (ADR-0058 §6), none run yet; a case's id goes in `file` (ADR-0059 §5). */
 async function pendingReports() {
+  const files = [
+    ...(await readReportCases()).map((c) => c.name),
+    ...(await readCheckinCases()).map((c) => CHECKIN_ROW + c.name),
+  ];
   return {
     set: REPORT_CASES_SET,
-    photos: (await readReportCases()).map((c): AiTestPhoto => ({
-      file: c.name,
+    photos: files.map((file): AiTestPhoto => ({
+      file,
       expected: '',
       result: 'pending',
     })),
@@ -178,16 +187,23 @@ export async function testReports(
   opts: TestOptions = {},
 ): Promise<AiTestStopReason | undefined> {
   const cases = await readReportCases();
+  const checkins = await readCheckinCases();
   for (const [i, row] of rows.entries()) {
     if (opts.signal?.aborted) return 'user';
     const started = Date.now();
     let fatal: AiTestStopReason | undefined;
     try {
-      const { problems } = await testReportCase(
-        model,
-        cases.find((c) => c.name === row.file)!,
-        opts,
-      );
+      const { problems } = row.file.startsWith(CHECKIN_ROW)
+        ? await testCheckinCase(
+            model,
+            checkins.find((c) => CHECKIN_ROW + c.name === row.file)!,
+            opts,
+          )
+        : await testReportCase(
+            model,
+            cases.find((c) => c.name === row.file)!,
+            opts,
+          );
       rows[i] = { ...row, result: problems.join('; ') || 'ok', problems };
     } catch (err) {
       if (opts.signal?.aborted) return 'user';

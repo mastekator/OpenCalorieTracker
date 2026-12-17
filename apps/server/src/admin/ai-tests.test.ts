@@ -3,6 +3,7 @@ import type { AiTestRun } from '@oct/shared';
 import { createModel } from '../ai/model.js';
 import { readExpected } from '../ai/model-test/compare.js';
 import { modelsMdRow } from '../ai/model-test/format.js';
+import { readCheckinCases } from '../ai/model-test/checkin-cases.js';
 import { readReportCases } from '../ai/model-test/report-cases.js';
 import { REPORT_PROMPT_VERSION } from '../ai/report.js';
 import { createApp } from '../app.js';
@@ -88,9 +89,12 @@ describe('model test', () => {
       improve: [],
       gaps: [],
     };
-    vi.mocked(createModel).mockResolvedValue(
-      mockModel(...cases.map(() => review)),
-    );
+    const checkins = await readCheckinCases();
+    const answers = () => [
+      ...cases.map(() => review),
+      ...checkins.map(() => ({ happened: 'Fine week.', toTry: 'Keep going.' })),
+    ];
+    vi.mocked(createModel).mockResolvedValue(mockModel(...answers()));
     const id = await t.startId({
       ...draft,
       target: 'report',
@@ -107,11 +111,16 @@ describe('model test', () => {
       model: 'gpt-r',
       status: 'done',
       promptVersion: REPORT_PROMPT_VERSION,
-      testSet: 3,
-      currentSet: 3,
-      total: cases.length,
+      testSet: 4,
+      currentSet: 4,
+      total: cases.length + checkins.length,
     });
-    expect(run.photos.map((p) => p.file)).toEqual(cases.map((c) => c.name));
+    // The check-in explanations run after the reports (ADR-0058 §6).
+    expect(run.photos.map((p) => p.file)).toEqual([
+      ...cases.map((c) => c.name),
+      ...checkins.map((c) => `checkin:${c.name}`),
+    ]);
+    expect(run.photos.at(-1)).toMatchObject({ result: 'ok', problems: [] });
     expect(run.photos[0]).toMatchObject({ expected: '' });
     expect(run.photos[0]!.problems).toContain(
       '1 item(s) dropped by sanitizeReview',
@@ -122,13 +131,15 @@ describe('model test', () => {
     expect(row).toMatchObject({ id, kind: 'report' });
 
     // Without reportModel: the photo model.
-    vi.mocked(createModel).mockResolvedValue(
-      mockModel(...cases.map(() => review)),
-    );
+    vi.mocked(createModel).mockResolvedValue(mockModel(...answers()));
     const plain = await t.finished(
       await t.startId({ ...draft, target: 'report' }),
     );
     expect(plain).toMatchObject({ kind: 'report', model: 'gpt-x' });
+
+    // A run of the set before the check-in cases is stale now.
+    t.db.prepare('UPDATE ai_test_runs SET test_set = 3 WHERE id = ?').run(id);
+    expect(await t.get(id)).toMatchObject({ testSet: 3, currentSet: 4 });
   });
 
   it('runs every photo and gives the MODELS.md row', async () => {
