@@ -33,6 +33,8 @@ export type ErrorCode =
   | 'refine_limit_reached'
   | 'report_limit_reached'
   | 'report_too_few_days'
+  | 'checkin_too_few_days'
+  | 'checkin_explain_limit'
   | 'invalid_period'
   | 'device_blocked'
   | 'ip_blocked'

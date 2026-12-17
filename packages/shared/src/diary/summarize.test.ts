@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates.js';
 import type { Meal } from '../meals.js';
-import { remainingOf, sumDay, summarize, type DayTotals } from './summarize.js';
+import type { DrinkEntry } from '../drinks/drinks.js';
+import {
+  periodDays,
+  remainingOf,
+  sumDay,
+  summarize,
+  type DayTotals,
+} from './summarize.js';
 
 const NORM = { kcal: 2000, proteinG: 100, fatG: 70, carbsG: 250 };
 const ZERO = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
@@ -141,5 +148,30 @@ describe('summarize', () => {
     expect(
       summarize(period('2026-11-09', '2026-11-15'), NORM, '2026-11-12'),
     ).toMatchObject({ average: null, daysWithMeals: 0 });
+  });
+});
+
+describe('periodDays', () => {
+  it('adds drink kcal to the days, not to the meal count', () => {
+    const meal = {
+      localDate: '2026-11-12',
+      kcal: 500,
+      proteinG: 20,
+      fatG: 10,
+      carbsG: 60,
+    } as Meal;
+    const drink = {
+      date: '2026-11-12',
+      kcal: 100,
+      proteinG: 1,
+      fatG: 0,
+      carbsG: 20,
+    } as DrinkEntry;
+    const [day, next] = periodDays([meal], '2026-11-12', '2026-11-13', [
+      drink,
+      { ...drink, date: '2026-11-13' },
+    ]);
+    expect(day).toMatchObject({ kcal: 600, carbsG: 80, meals: 1 });
+    expect(next).toMatchObject({ kcal: 100, meals: 0 });
   });
 });

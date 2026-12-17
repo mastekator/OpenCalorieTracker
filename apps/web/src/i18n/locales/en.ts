@@ -5402,6 +5402,9 @@ export const en = {
     refine_limit_reached: 'Refinement limit reached — edit by hand',
     report_limit_reached: 'You’ve made 10 reports today. Try again tomorrow',
     report_too_few_days: 'A report needs at least 3 days with meals',
+    checkin_too_few_days:
+      'An explanation needs a daily target and at least 3 days with meals last week',
+    checkin_explain_limit: 'No more explanations for this week',
     invalid_period: 'Pick a period of 3 to 92 days that ends today or earlier',
     device_blocked: 'Sign-in from this device is temporarily blocked',
     ip_blocked: 'Sign-in from this network is temporarily blocked',

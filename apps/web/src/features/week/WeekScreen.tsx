@@ -5,6 +5,7 @@ import {
   type DayTotals,
   type EnergyDay,
   type Macros,
+  periodDays,
 } from '@oct/shared';
 import { useState, type ReactNode } from 'react';
 import { Redirect, useLocation } from 'wouter';
@@ -38,7 +39,6 @@ import { KcalChart } from './KcalChart';
 import { MacroAveragesCard } from './MacroAveragesCard';
 import { WeekBudgetCard } from './WeekBudgetCard';
 import {
-  periodDays,
   periodOf,
   periodOfId,
   periodPath,
