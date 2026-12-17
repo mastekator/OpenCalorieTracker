@@ -130,6 +130,26 @@ export function WeightView({
     </Button>
   );
 
+  // The same row at the end of the list and on the empty screen, where it matters most (OCT-1106).
+  const importRow = onImport && (
+    <div className="weight-screen__import">
+      <List>
+        <ListRow
+          icon={<Upload />}
+          description={
+            online
+              ? t('weight_screen.import_hint')
+              : t('integr.import.need_net')
+          }
+          disabled={!online}
+          onClick={() => online && onImport()}
+        >
+          {t('weight_screen.import')}
+        </ListRow>
+      </List>
+    </div>
+  );
+
   if (!weighings || !profile)
     return (
       <div className="weight-screen" aria-busy="true">
@@ -143,13 +163,16 @@ export function WeightView({
 
   if (!weighings.length)
     return (
-      <ScreenState
-        icon={<Weight />}
-        title={t('weight_screen.empty_title')}
-        action={add}
-      >
-        {t('weight_screen.empty_body')}
-      </ScreenState>
+      <div className="weight-screen__empty">
+        <ScreenState
+          icon={<Weight />}
+          title={t('weight_screen.empty_title')}
+          action={add}
+        >
+          {t('weight_screen.empty_body')}
+        </ScreenState>
+        {importRow}
+      </div>
     );
 
   // The switch shows once any weighing has body fat; without one the screen is as before.
@@ -338,24 +361,7 @@ export function WeightView({
         onHover={setSelected}
         onEdit={onEdit}
       />
-      {onImport && (
-        <div className="weight-screen__import">
-          <List>
-            <ListRow
-              icon={<Upload />}
-              description={
-                online
-                  ? t('weight_screen.import_hint')
-                  : t('integr.import.need_net')
-              }
-              disabled={!online}
-              onClick={() => online && onImport()}
-            >
-              {t('weight_screen.import')}
-            </ListRow>
-          </List>
-        </div>
-      )}
+      {importRow}
     </div>
   );
 }

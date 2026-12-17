@@ -183,3 +183,9 @@
     grid-column: 2;
   }
 }
+
+/* OCT-1106: on the empty screen the row sits under the invitation, as wide as it. */
+.weight-screen__empty .weight-screen__import {
+  max-width: var(--dialog-max-width);
+  margin-inline: auto;
+}
