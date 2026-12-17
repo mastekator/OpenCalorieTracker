@@ -238,10 +238,10 @@ const dayModules = (
   }
 
   if (settings.microsEnabled) {
-    // Drinks count as kcal without micros, as on the client's day sheet.
+    // Drinks count with their micros, as on the client's day sheet (ADR-0064 §4).
     const food = dayMicros([
       ...readMeals(db, userId, date, date).flatMap((m) => m.items),
-      ...drinks.map(({ kcal }) => ({ kcal })),
+      ...drinks,
     ]);
     const totals = dayMicrosTotal(food, daySupplementTotals(doses));
     res.micros = {

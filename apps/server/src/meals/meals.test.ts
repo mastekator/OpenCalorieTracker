@@ -625,6 +625,42 @@ describe('meals', () => {
     expect(remembered()).toEqual({ vitCMg: 20, sodiumMg: 300 });
   });
 
+  it('an edit of an older meal keeps a newer label value unless it changes it (OCT-1114)', async () => {
+    const t = await setup();
+    const code = '4006381333931';
+    const dish = (grams: number, vitCMg: number) => ({
+      ...input().items[1]!,
+      name: 'Bar',
+      grams,
+      kcal: 250,
+      source: 'barcode' as const,
+      barcode: code,
+      micros: { vitCMg, label: ['vitCMg' as const] },
+    });
+    const remembered = () =>
+      JSON.parse(
+        t.db
+          .prepare('SELECT micros_100 FROM user_product_micros WHERE code = ?')
+          .pluck()
+          .get(code) as string,
+      );
+    const monday = (await (
+      await t.call(t.cookie, 'POST', '/meals', input({ items: [dish(50, 20)] }))
+    ).json()) as Meal;
+    await t.call(t.cookie, 'POST', '/meals', input({ items: [dish(50, 15)] }));
+    expect(remembered()).toEqual({ vitCMg: 30 });
+    const edit = (grams: number, vitCMg: number) =>
+      t.call(t.cookie, 'PATCH', `/meals/${monday.id}`, {
+        items: [dish(grams, vitCMg)],
+      });
+    // A weight change re-sends the old value scaled.
+    expect((await edit(100, 40)).status).toBe(200);
+    expect(remembered()).toEqual({ vitCMg: 30 });
+    // A new label value is remembered.
+    await edit(100, 50);
+    expect(remembered()).toEqual({ vitCMg: 50 });
+  });
+
   it('remembers the package weight, pieces and last amount per user (ADR-0037 §2, §3)', async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');
