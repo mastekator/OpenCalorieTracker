@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { addDays, type ProfileResponse } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { CardWeighing } from './WeightCard';
-import { WeightView } from './WeightScreen';
+import { CHART_MODE_KEY, WeightView } from './WeightScreen';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(() => {
@@ -279,5 +279,75 @@ describe('WeightView', () => {
     expect(
       screen.queryByRole('region', { name: 'Actual expenditure' }),
     ).toBeNull();
+  });
+
+  describe('body fat (OCT-1098)', () => {
+    /** Weekly weighings, body fat on the last `n` of them, falling 0.2 points a week. */
+    const withFat = (n: number) =>
+      daily(30, 7).map((x, i) =>
+        i >= 30 - n ? { ...x, bodyFatPct: 26 - (i - 30 + n) * 0.2 } : x,
+      );
+    const fatTab = () => screen.getByRole('radio', { name: 'Body fat' });
+    const rows = (c: HTMLElement) =>
+      [...c.querySelectorAll('.weight-screen__fat-change div')].map((d) =>
+        plain(d.textContent),
+      );
+
+    it('without body fat the screen has no switch', async () => {
+      const { container } = await show();
+      expect(screen.queryByRole('radiogroup', { name: 'Chart' })).toBeNull();
+      expect(container.querySelector('.wchart--fat')).toBeNull();
+    });
+
+    it('switches to body fat, keeps the choice on the device', async () => {
+      const { container } = await show({ weighings: withFat(10) });
+      expect(screen.getByRole('radio', { name: 'Weight' }).ariaChecked).toBe(
+        'true',
+      );
+      fireEvent.click(fatTab());
+      expect(localStorage.getItem(CHART_MODE_KEY)).toBe('fat');
+      screen.getByRole('region', { name: 'Body fat' });
+      // 24.2% today; the period started before the fat history, so from its first day.
+      expect(
+        plain(container.querySelector('.weight-card__big')!.textContent),
+      ).toMatch(/^24\.2%body fat · today$/);
+      screen.getByRole('img', {
+        name: /^Body fat chart: 10 readings, trend −/,
+      });
+      expect(dots(container)).toBe(10);
+      expect(rows(container)).toEqual([
+        expect.stringMatching(/^Body fat−\d\.\d pts$/),
+        expect.stringMatching(/^Fat mass−\d\.\d kg$/),
+        expect.stringMatching(/^Lean mass[+−]?\d\.\d kg$/),
+      ]);
+      screen.getByText(/^Home scales estimate body fat roughly/);
+      cleanup();
+      await show({ weighings: withFat(10) });
+      expect(fatTab().ariaChecked).toBe('true');
+    });
+
+    it('below 3 values: no trend, no change rows', async () => {
+      localStorage.setItem(CHART_MODE_KEY, 'fat');
+      const { container } = await show({ weighings: withFat(2) });
+      screen.getByText('The trend appears after 3 weigh-ins with body fat');
+      expect(rows(container)).toEqual([]);
+      expect(
+        container.querySelector('.weight-card__now .weight-card__muted'),
+      ).toBeNull();
+    });
+
+    it('masses in pounds, body fat in points', async () => {
+      localStorage.setItem(CHART_MODE_KEY, 'fat');
+      const { container } = await show({ weighings: withFat(10), units: 'us' });
+      expect(rows(container)[0]).toMatch(/pts$/);
+      expect(rows(container)[1]).toMatch(/ lb$/);
+      expect(rows(container)[2]).toMatch(/ lb$/);
+    });
+
+    it('a saved «fat» without any body fat shows the weight', async () => {
+      localStorage.setItem(CHART_MODE_KEY, 'fat');
+      await show();
+      screen.getByRole('region', { name: 'Weight' });
+    });
   });
 });
