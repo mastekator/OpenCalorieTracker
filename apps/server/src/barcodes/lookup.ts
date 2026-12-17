@@ -1,4 +1,4 @@
-import type { Database } from 'better-sqlite3';
+import type { Database, Statement } from 'better-sqlite3';
 import {
   microsSchema,
   type BarcodeLookup,
@@ -9,6 +9,16 @@ import {
 import type { Config } from '../config.js';
 import { integrationsPolicy } from '../integrations/routes.js';
 import type { OffProduct, OffResult } from './off.js';
+
+const statements = new WeakMap<Database, Map<string, Statement>>();
+/** Prepared once per database: the product list reads these for every product (OCT-1116). */
+function prepared(db: Database, sql: string) {
+  let byDb = statements.get(db);
+  if (!byDb) statements.set(db, (byDb = new Map()));
+  let st = byDb.get(sql);
+  if (!st) byDb.set(sql, (st = db.prepare(sql)));
+  return st;
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 export const FOUND_TTL = 30 * DAY;
@@ -67,10 +77,10 @@ const fromRow = (
  */
 export const mineToProduct = (db: Database, r: MineRow): Product => {
   const micros = parseMicros(
-    db
-      .prepare(
-        "SELECT micros_100 FROM food_products WHERE code = ? AND status = 'found'",
-      )
+    prepared(
+      db,
+      "SELECT micros_100 FROM food_products WHERE code = ? AND status = 'found'",
+    )
       .pluck()
       .get(r.code) as string | undefined,
   );
@@ -88,10 +98,10 @@ export function withLabelMicros(
   p: Product,
 ): Product {
   const own = parseMicros(
-    db
-      .prepare(
-        'SELECT micros_100 FROM user_product_micros WHERE user_id = ? AND code = ?',
-      )
+    prepared(
+      db,
+      'SELECT micros_100 FROM user_product_micros WHERE user_id = ? AND code = ?',
+    )
       .pluck()
       .get(userId, p.code) as string | undefined,
   );
@@ -113,9 +123,10 @@ export function withPrefs(
   product: Product,
 ): Product {
   const p = withLabelMicros(db, userId, product);
-  const r = db
-    .prepare('SELECT * FROM product_prefs WHERE user_id = ? AND code = ?')
-    .get(userId, p.code) as PrefsRow | undefined;
+  const r = prepared(
+    db,
+    'SELECT * FROM product_prefs WHERE user_id = ? AND code = ?',
+  ).get(userId, p.code) as PrefsRow | undefined;
   if (!r) return p;
   return {
     ...p,

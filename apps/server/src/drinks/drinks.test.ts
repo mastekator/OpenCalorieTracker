@@ -585,6 +585,47 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     expect(remembered()).toEqual({ vitCMg: 30 });
   });
 
+  it('remembers a scanned drink OFF does not know, found again with its label (OCT-1116)', async () => {
+    const t = await setup();
+    const code = '4006381333931';
+    await t.log({
+      photo: SNAP,
+      ml: 250,
+      micros: { vitCMg: 40, label: ['vitCMg'] },
+      barcode: code,
+    });
+    const own = {
+      code,
+      name: 'Shake',
+      kcal100: 60,
+      protein100: 4,
+      fat100: 1,
+      carbs100: 8,
+      per: 'ml',
+      micros: { vitCMg: 16, label: ['vitCMg'] },
+    };
+    expect(
+      await (await t.call('GET', `/barcodes/${code}`)).json(),
+    ).toMatchObject({ product: own, from: 'mine' });
+    const mine = (await (await t.call('GET', '/products/mine')).json()) as {
+      products: unknown[];
+    };
+    expect(mine.products).toEqual([expect.objectContaining(own)]);
+
+    // A drink from the list or one OFF knows stays as it is.
+    await t.log({ drinkKey: 'juice', barcode: '5000112637922' });
+    t.db
+      .prepare(
+        `INSERT INTO food_products (code, status, names, kcal_100, per, fetched_at)
+         VALUES ('96385074', 'found', '{"default":"Cola"}', 42, 'ml', 0)`,
+      )
+      .run();
+    await t.log({ photo: SNAP, barcode: '96385074' });
+    expect(
+      t.db.prepare('SELECT code FROM user_products').pluck().all(),
+    ).toEqual([code]);
+  });
+
   it('checks micros against the volume (OCT-1114)', async () => {
     const t = await setup();
     const over = { vitDMcg: 12_500 };

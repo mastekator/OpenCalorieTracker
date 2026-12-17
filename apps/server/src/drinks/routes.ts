@@ -27,7 +27,11 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
-import { labelChanged, microsRememberer } from '../barcodes/remember.js';
+import {
+  labelChanged,
+  microsRememberer,
+  productRememberer,
+} from '../barcodes/remember.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -195,6 +199,10 @@ export function drinkStore(db: Database) {
   };
 
   const rememberMicros = microsRememberer(db);
+  const rememberProduct = productRememberer(db);
+  const offKnows = db
+    .prepare("SELECT 1 FROM food_products WHERE code = ? AND status = 'found'")
+    .pluck();
 
   /** Logs an entry; a replay of the same clientId gets the one it already made. */
   const addDrinkEntry = (
@@ -235,7 +243,25 @@ export function drinkStore(db: Database) {
       );
       if (mcpKey !== undefined)
         markMcpWrite(db, userId, mcpKey, 'drink', input.clientId, rev);
-      rememberMicros(userId, input.barcode, input.micros, snap.ml, Date.now());
+      const now = Date.now();
+      rememberMicros(userId, input.barcode, input.micros, snap.ml, now);
+      // A scanned drink OFF does not know is found again with its label values, as food is (OCT-1116).
+      if (
+        'photo' in input &&
+        input.barcode &&
+        snap.kcal > 0 &&
+        snap.ml > 0 &&
+        !offKnows.get(input.barcode)
+      )
+        rememberProduct(
+          userId,
+          input.barcode,
+          input.photo.name,
+          snap,
+          snap.ml,
+          'ml',
+          now,
+        );
     })();
     return {
       entry: toDrinkEntry(findEntry(userId, input.clientId)!),
