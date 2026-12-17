@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import {
+  MICRO_KEYS,
   MICRO_MAX_100,
   type DishUnit,
   type EdibleChoice,
@@ -41,18 +42,49 @@ export function microsRememberer(db: Database) {
     grams: number,
     now: number,
   ) => {
-    if (!code || !m?.label?.length || !(grams > 0)) return;
-    const per100: Micros = {};
-    for (const k of m.label) {
-      const v = m[k];
-      if (v === undefined) continue;
-      const n = Math.round((v * 100_000) / grams) / 1000;
-      // A value past the per-100 cap is broken, as from any other source (ADR-0053 §3).
-      if (n <= MICRO_MAX_100[k]) per100[k] = n;
-    }
+    if (!code) return;
+    const per100 = labelPer100(m, grams);
     if (Object.keys(per100).length)
       merge.run(userId, code, JSON.stringify(per100), now);
   };
+}
+
+/** The `label` keys of `m` per 100 g/ml, as remembered (ADR-0064 §3). */
+function labelPer100(m: Micros | null | undefined, grams: number) {
+  const per100: Micros = {};
+  if (!m?.label?.length || !(grams > 0)) return per100;
+  for (const k of m.label) {
+    const v = m[k];
+    if (v === undefined) continue;
+    const n = Math.round((v * 100_000) / grams) / 1000;
+    // A value past the per-100 cap is broken, as from any other source (ADR-0053 §3).
+    if (n <= MICRO_MAX_100[k]) per100[k] = n;
+  }
+  return per100;
+}
+
+/**
+ * Whether an edit brings label values per 100 other than the old entry's (OCT-1114): a mere
+ * volume or weight change re-sends the old values scaled and must not undo a newer label.
+ * Tolerance: 1% plus a total rounded to 0.1. An old value sent back on purpose is not remembered again.
+ */
+export function labelChanged(
+  next: Micros | null | undefined,
+  nextGrams: number,
+  prev: Micros | null | undefined,
+  prevGrams: number,
+) {
+  const a = labelPer100(next, nextGrams);
+  const b = labelPer100(prev, prevGrams);
+  return MICRO_KEYS.some((k) => {
+    const x = a[k];
+    if (x === undefined) return false;
+    const y = b[k];
+    return (
+      y === undefined ||
+      Math.abs(x - y) > 0.01 * Math.max(x, y) + 5 / nextGrams + 5 / prevGrams
+    );
+  });
 }
 
 /**

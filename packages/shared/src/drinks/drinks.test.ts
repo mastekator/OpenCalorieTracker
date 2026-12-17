@@ -223,6 +223,25 @@ describe('schemas', () => {
       ).toBe(false);
   });
 
+  it('checks micros against the volume (OCT-1114)', () => {
+    const entry = (ml: number, vitDMcg: number) =>
+      drinkEntryInputSchema.safeParse({
+        ...base,
+        ml,
+        drinkKey: 'juice',
+        micros: { vitDMcg },
+      });
+    expect(entry(50, 12_500).error?.issues[0]?.path).toEqual([
+      'micros',
+      'vitDMcg',
+    ]);
+    expect(entry(50, 5).success).toBe(true);
+    const patch = (p: object) => drinkEntryPatchSchema.safeParse(p).success;
+    expect(patch({ ml: 50, micros: { vitDMcg: 12_500 } })).toBe(false);
+    // Without `ml` the route checks against the stored volume.
+    expect(patch({ micros: { vitDMcg: 12_500 } })).toBe(true);
+  });
+
   it('takes a photo snapshot instead of a key, never both or neither', () => {
     const photo = {
       name: 'Orange juice',

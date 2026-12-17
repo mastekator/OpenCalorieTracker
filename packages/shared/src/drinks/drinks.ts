@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { addDays } from '../dates.js';
 import { barcodeSchema } from '../meals.js';
-import { microsSchema, scaleMicros, type Micros } from '../micros/micros.js';
+import {
+  checkMicrosGrams,
+  microsSchema,
+  scaleMicros,
+  type Micros,
+} from '../micros/micros.js';
 import {
   illustrationIdSchema,
   type IllustrationId,
@@ -95,14 +100,16 @@ const entryBase = {
  * `POST /api/drink-entries` body: exactly one of `drinkKey` or a `photo` snapshot. An own
  * drink's `snapshot` keeps the entry as logged if the drink is edited or deleted before the send.
  */
-export const drinkEntryInputSchema = z.union([
-  z.strictObject({
-    ...entryBase,
-    drinkKey: drinkKeySchema,
-    snapshot: entrySnapshotSchema.optional(),
-  }),
-  z.strictObject({ ...entryBase, photo: entrySnapshotSchema }),
-]);
+export const drinkEntryInputSchema = z
+  .union([
+    z.strictObject({
+      ...entryBase,
+      drinkKey: drinkKeySchema,
+      snapshot: entrySnapshotSchema.optional(),
+    }),
+    z.strictObject({ ...entryBase, photo: entrySnapshotSchema }),
+  ])
+  .superRefine((e, ctx) => checkMicrosGrams({ ...e, grams: e.ml }, ctx));
 export type DrinkEntryInput = z.infer<typeof drinkEntryInputSchema>;
 
 /**
@@ -131,6 +138,10 @@ export const drinkEntryPatchSchema = z
   )
   .refine((p) => !p.snapshot || p.drinkKey !== undefined, {
     path: ['snapshot'],
+  })
+  // Without `ml` the route checks against the stored volume.
+  .superRefine((p, ctx) => {
+    if (p.ml !== undefined) checkMicrosGrams({ ...p, grams: p.ml }, ctx);
   });
 export type DrinkEntryPatch = z.infer<typeof drinkEntryPatchSchema>;
 

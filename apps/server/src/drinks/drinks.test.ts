@@ -555,6 +555,53 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     expect(remembered()).toEqual({ vitCMg: 20, potassiumMg: 200 });
   });
 
+  it('a volume edit of an older entry keeps a newer label value (OCT-1114)', async () => {
+    const t = await setup();
+    const remembered = () =>
+      JSON.parse(
+        t.db
+          .prepare('SELECT micros_100 FROM user_product_micros')
+          .pluck()
+          .get() as string,
+      );
+    const log = async (vitCMg: number) =>
+      (await (
+        await t.log({
+          drinkKey: 'juice',
+          ml: 100,
+          micros: { vitCMg, label: ['vitCMg'] },
+          barcode: '4006381333931',
+        })
+      ).json()) as DrinkEntry;
+    const monday = await log(40);
+    await log(30);
+    expect(remembered()).toEqual({ vitCMg: 30 });
+    // The app re-sends the old values scaled to the new volume.
+    await t.call('PATCH', `/drink-entries/${monday.clientId}`, {
+      ml: 330,
+      micros: { vitCMg: 132, label: ['vitCMg'] },
+    });
+    await t.call('PATCH', `/drink-entries/${monday.clientId}`, { ml: 250 });
+    expect(remembered()).toEqual({ vitCMg: 30 });
+  });
+
+  it('checks micros against the volume (OCT-1114)', async () => {
+    const t = await setup();
+    const over = { vitDMcg: 12_500 };
+    expect(
+      (await t.log({ drinkKey: 'juice', ml: 50, micros: over })).status,
+    ).toBe(400);
+    const entry = (await (
+      await t.log({ drinkKey: 'juice', ml: 50 })
+    ).json()) as DrinkEntry;
+    const patch = (body: object) =>
+      t.call('PATCH', `/drink-entries/${entry.clientId}`, body);
+    // Without `ml` the stored volume counts.
+    expect((await patch({ micros: over })).status).toBe(400);
+    expect((await patch({ ml: 60, micros: over })).status).toBe(400);
+    expect((await patch({ micros: { vitDMcg: 5 } })).status).toBe(200);
+  });
+
   it('keeps an entry without micros as before', async () => {
     const t = await setup();
     const entry = await (await t.log({ drinkKey: 'juice' })).json();

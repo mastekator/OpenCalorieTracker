@@ -18,6 +18,7 @@ import {
   type DrinkSnapshot,
   type IllustrationId,
   type Micros,
+  microOverGrams,
 } from '@oct/shared';
 import type { OwnDrink } from '../ai/questions.js';
 import type { AppDeps } from '../app.js';
@@ -26,7 +27,7 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { serverToday } from '../profile/routes.js';
-import { microsRememberer } from '../barcodes/remember.js';
+import { labelChanged, microsRememberer } from '../barcodes/remember.js';
 import { markMcpWrite } from '../mcp/mark.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -290,8 +291,12 @@ export function drinkStore(db: Database) {
           row.client_id,
         ),
     )();
-    // Same idempotent merge as on create (ADR-0064 §3).
-    rememberMicros(userId, next.barcode, next.micros, next.ml, Date.now());
+    // Same merge as on create (ADR-0064 §3), only for new label values (OCT-1114).
+    if (
+      next.barcode !== entry.barcode ||
+      labelChanged(next.micros, next.ml, entry.micros, entry.ml)
+    )
+      rememberMicros(userId, next.barcode, next.micros, next.ml, Date.now());
     return toDrinkEntry(findEntry(userId, row.client_id)!);
   };
 
@@ -460,6 +465,13 @@ export function drinkRoutes({ config, db }: AppDeps) {
         const row = findEntry(userId, c.req.param('clientId'));
         if (!row || row.deleted) throw new ApiError(404, 'not_found');
         const { snapshot, ...patch } = c.req.valid('json');
+        // The schema checks micros against a new `ml` only; else against the stored one.
+        const over =
+          patch.ml === undefined && microOverGrams(patch.micros, row.ml);
+        if (over)
+          throw new ApiError(400, 'validation_failed', [
+            { path: ['micros', over], code: 'custom' },
+          ]);
         return c.json(editDrinkEntry(userId, row, patch, snapshot));
       },
     )
