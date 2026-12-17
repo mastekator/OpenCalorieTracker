@@ -263,16 +263,43 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     const page = await sync(rev);
     expect(page.profile?.profile.weightKg).toBe(71.5);
     expect(page.weighings).toEqual([
-      { date: today, weightKg: 71.5 },
-      { date: '2020-01-01', weightKg: 90 },
+      { date: today, weightKg: 71.5, bodyFatPct: null },
+      { date: '2020-01-01', weightKg: 90, bodyFatPct: null },
     ]);
     await demoApi(`/api/weighings/${today}`, any, { method: 'DELETE' });
     const after = await sync(page.rev);
-    expect(after.weighings).toEqual([{ date: today, weightKg: null }]);
+    expect(after.weighings).toEqual([
+      { date: today, weightKg: null, bodyFatPct: null },
+    ]);
     expect(after.profile?.profile.weightKg).toBe(90);
     await expect(
       put('/api/weighings/2999-01-01', { weightKg: 70 }),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('weighings: body fat is kept without the key, cleared by null and synced', async () => {
+    const { rev } = await sync(0);
+    const saved = (await put(`/api/weighings/${today}`, {
+      weightKg: 70,
+      bodyFatPct: 25.4,
+    })) as { weighing: unknown };
+    expect(saved.weighing).toEqual({
+      date: today,
+      weightKg: 70,
+      bodyFatPct: 25.4,
+    });
+    const kept = (await put(`/api/weighings/${today}`, {
+      weightKg: 69.5,
+    })) as { weighing: unknown };
+    expect(kept.weighing).toMatchObject({ weightKg: 69.5, bodyFatPct: 25.4 });
+    const page = await sync(rev);
+    expect(page.weighings).toEqual([
+      { date: today, weightKg: 69.5, bodyFatPct: 25.4 },
+    ]);
+    await put(`/api/weighings/${today}`, { weightKg: 69.5, bodyFatPct: null });
+    expect((await sync(page.rev)).weighings).toEqual([
+      { date: today, weightKg: 69.5, bodyFatPct: null },
+    ]);
   });
 
   it('awards: the earlier day and seen win, a replay keeps the rev', async () => {
@@ -595,6 +622,20 @@ describe('demo reset and data version (OCT-626)', () => {
     db.close();
   });
 
+  it('a weighing stored before body fat syncs without the field and keeps no fat on PUT', async () => {
+    await sync(0);
+    await kv('weighings', { [today]: { date: today, weightKg: 70, rev: 1 } });
+    expect((await sync(0)).weighings).toEqual([{ date: today, weightKg: 70 }]);
+    const saved = (await put(`/api/weighings/${today}`, {
+      weightKg: 71,
+    })) as { weighing: unknown };
+    expect(saved.weighing).toEqual({
+      date: today,
+      weightKg: 71,
+      bodyFatPct: null,
+    });
+  });
+
   it('another tab deleting the base makes this one let go and reload (OCT-650)', async () => {
     await sync(0);
     const reload = vi.fn();
@@ -627,7 +668,9 @@ describe('demo reset and data version (OCT-626)', () => {
     vi.stubGlobal('indexedDB', undefined);
     await sync(0);
     await put(`/api/weighings/${today}`, { weightKg: 70 });
-    expect((await sync(0)).weighings).toEqual([{ date: today, weightKg: 70 }]);
+    expect((await sync(0)).weighings).toEqual([
+      { date: today, weightKg: 70, bodyFatPct: null },
+    ]);
     expect(noStore).toBe(true);
   });
 });

@@ -3,7 +3,9 @@ import { flushSync } from 'react-dom';
 import { Camera, CircleCheck } from 'lucide-react';
 import {
   MICRO_KEYS,
+  IU_PER_MCG_D,
   MICRO_MAX_100,
+  SALT_PER_SODIUM,
   type MicroKey,
   type Micros,
 } from '@oct/shared';
@@ -47,8 +49,8 @@ type Props = {
   onBack: () => void;
 };
 
-const SALT_MG = 400; // 1 g salt = 400 mg sodium
-const IU_MCG = 1 / 40;
+const SALT_MG = 1000 / SALT_PER_SODIUM; // mg of sodium in 1 g of salt
+const IU_MCG = 1 / IU_PER_MCG_D;
 
 /** «From the package» (ADR-0064 §6): the printed table typed or read from a photo, a step of the «Dish» sheet. */
 export function PackageMicrosForm({
