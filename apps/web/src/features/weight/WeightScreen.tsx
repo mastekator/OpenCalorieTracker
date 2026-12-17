@@ -33,6 +33,7 @@ import { Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useToday } from '../diary/useToday';
 import { CHECKIN_PATH } from '../checkin/CheckinScreen';
 import { BurnCard } from './BurnCard';
+import { FatPanel } from './FatPanel';
 import {
   NormOffer,
   useBurnDays,
@@ -58,6 +59,10 @@ import {
 import '../../ui/List/List.css';
 import './WeightCard.css';
 import './WeightScreen.css';
+
+/** The weight card's tab, «Weight» or «Body fat», kept on this device (OCT-1098). */
+export const CHART_MODE_KEY = 'oct.weightChart';
+type ChartMode = 'weight' | 'fat';
 
 type Props = {
   /** Local today, `YYYY-MM-DD`. */
@@ -105,6 +110,9 @@ export function WeightView({
   const [selected, setSelected] = useState<string | null>(null);
   // Once over the whole history, so the start of a period does not jump (ADR-0016 §6).
   const trend = useMemo(() => weighings && weightTrend(weighings), [weighings]);
+  const [mode, setMode] = useState<ChartMode>(() =>
+    localStorage.getItem(CHART_MODE_KEY) === 'fat' ? 'fat' : 'weight',
+  );
 
   const add = (
     <Button onClick={onAdd}>
@@ -135,6 +143,9 @@ export function WeightView({
       </ScreenState>
     );
 
+  // The switch shows once any weighing has body fat; without one the screen is as before.
+  const hasFat = weighings.some((w) => w.bodyFatPct != null);
+  const showFat = hasFat && mode === 'fat';
   const latest = weighings.at(-1)!;
   const start = periodStart(today, period);
   const from = start ?? weighings[0]!.date;
@@ -166,95 +177,130 @@ export function WeightView({
           }),
   });
 
+  const periodPicker = (
+    <Segment
+      label={t('weight_screen.period')}
+      options={PERIODS.map((value) => ({
+        value,
+        label: t(`weight_screen.${value}`),
+        aria: value === 'quarter' ? t('weight_screen.quarter_aria') : undefined,
+      }))}
+      value={period}
+      onChange={(p) => {
+        setPeriod(p);
+        setSelected(null);
+      }}
+    />
+  );
+
   return (
     <div className="weight-screen">
       <section
         className="weight-screen__card"
-        aria-label={t('weight_card.title')}
+        aria-label={t(
+          showFat ? 'weight_screen.fat_title' : 'weight_card.title',
+        )}
       >
-        <div className="weight-card__now">
-          <p className="weight-card__big">
-            <b>{f.n1(f.shown(latest.weightKg))}</b>
-            <span>
-              {f.unit} · {f.when(latest.date, today)}
-            </span>
-          </p>
-          <p className="weight-card__muted">
-            {f.since(latest, weighings.at(-2))}
-          </p>
-        </div>
-        <Segment
-          label={t('weight_screen.period')}
-          options={PERIODS.map((value) => ({
-            value,
-            label: t(`weight_screen.${value}`),
-            aria:
-              value === 'quarter' ? t('weight_screen.quarter_aria') : undefined,
-          }))}
-          value={period}
-          onChange={(p) => {
-            setPeriod(p);
-            setSelected(null);
-          }}
-        />
-        {points.length === 0 ? (
-          <p className="weight-card__muted weight-screen__none">
-            {t('weight_screen.none', { period: per })}
-          </p>
-        ) : (
-          <WeightChart
-            points={points}
-            trend={trend ? trend.slice(first) : null}
-            start={axisStart(points[0]!.date, start, today)}
+        {hasFat && (
+          <Segment
+            label={t('weight_screen.mode')}
+            options={(['weight', 'fat'] as const).map((value) => ({
+              value,
+              label: t(`weight_screen.mode_${value}`),
+            }))}
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              localStorage.setItem(CHART_MODE_KEY, m);
+              setSelected(null);
+            }}
+          />
+        )}
+        {showFat ? (
+          <FatPanel
             today={today}
             units={units}
-            target={target}
-            label={label}
+            weighings={weighings}
+            period={period}
+            periodPicker={periodPicker}
             selected={selected}
             onSelect={setSelected}
             onEdit={onEdit}
           />
-        )}
-        {points.length > 0 && (
-          <p className="weight-card__muted">
-            {diff === null
-              ? t('weight_screen.trend_soon')
-              : since
-                ? t('weight_screen.trend_since', { date: since, diff })
-                : t('weight_screen.trend', { period: per, diff })}
-          </p>
-        )}
-        {points.length > 0 && (
-          <p className="weight-screen__legend" aria-hidden="true">
-            <span>
-              <i className="weight-screen__key" />
-              {t('weight_screen.legend_points')}
-            </span>
-            {trend && (
-              <span>
-                <i className="weight-screen__key weight-screen__key--trend" />
-                {t('weight_screen.legend_trend')}
-              </span>
+        ) : (
+          <>
+            <div className="weight-card__now">
+              <p className="weight-card__big">
+                <b>{f.n1(f.shown(latest.weightKg))}</b>
+                <span>
+                  {f.unit} · {f.when(latest.date, today)}
+                </span>
+              </p>
+              <p className="weight-card__muted">
+                {f.since(latest, weighings.at(-2))}
+              </p>
+            </div>
+            {periodPicker}
+            {points.length === 0 ? (
+              <p className="weight-card__muted weight-screen__none">
+                {t('weight_screen.none', { period: per })}
+              </p>
+            ) : (
+              <WeightChart
+                points={points}
+                trend={trend ? trend.slice(first) : null}
+                start={axisStart(points[0]!.date, start, today)}
+                today={today}
+                units={units}
+                target={target}
+                label={label}
+                selected={selected}
+                onSelect={setSelected}
+                onEdit={onEdit}
+              />
             )}
-            {target !== null && (
-              <span>
-                <i className="weight-screen__key weight-screen__key--goal" />
-                {t('weight_screen.legend_goal')}
-              </span>
+            {points.length > 0 && (
+              <p className="weight-card__muted">
+                {diff === null
+                  ? t('weight_screen.trend_soon')
+                  : since
+                    ? t('weight_screen.trend_since', { date: since, diff })
+                    : t('weight_screen.trend', { period: per, diff })}
+              </p>
             )}
-          </p>
+            {points.length > 0 && (
+              <p className="weight-screen__legend" aria-hidden="true">
+                <span>
+                  <i className="weight-screen__key" />
+                  {t('weight_screen.legend_points')}
+                </span>
+                {trend && (
+                  <span>
+                    <i className="weight-screen__key weight-screen__key--trend" />
+                    {t('weight_screen.legend_trend')}
+                  </span>
+                )}
+                {target !== null && (
+                  <span>
+                    <i className="weight-screen__key weight-screen__key--goal" />
+                    {t('weight_screen.legend_goal')}
+                  </span>
+                )}
+              </p>
+            )}
+            <WeightGoal
+              today={today}
+              units={units}
+              profile={profile}
+              latest={latest}
+              online={online}
+              onSetGoal={onSetGoal}
+              maintenance={maintenance}
+              keptGoal={keptGoal}
+              weighings={weighings}
+            />
+          </>
         )}
-        <WeightGoal
-          today={today}
-          units={units}
-          profile={profile}
-          latest={latest}
-          online={online}
-          onSetGoal={onSetGoal}
-          maintenance={maintenance}
-          keptGoal={keptGoal}
-          weighings={weighings}
-        />
       </section>
       <div className="weight-screen__add">{add}</div>
       {days &&
