@@ -113,7 +113,11 @@ type Kv = {
   settings: AccountSettings;
   profile: ProfileResponse;
   choices: Record<string, Choice>;
-  weighings: Rows<{ date: string; weightKg: number | null }>;
+  weighings: Rows<{
+    date: string;
+    weightKg: number | null;
+    bodyFatPct?: number | null;
+  }>;
   /** Today's active energy, as a phone would send it (ADR-0048 §7). */
   energyDays: Rows<{
     date: string;
@@ -853,17 +857,23 @@ async function route(
     }
     case 'PUT /weighings/:id': {
       const date = valid(z.iso.date(), id);
-      const { weightKg } = valid(weighingRequestSchema, body);
+      const req = valid(weighingRequestSchema, body);
+      const { weightKg } = req;
       const profile = await get(db, 'profile');
       if (
         weighingDateError(date, addDays(today(), 1), profile.profile.birthDate)
       )
         throw new ApiError(400, 'validation_failed');
       const weighings = await get(db, 'weighings');
-      weighings[date] = { date, weightKg, rev: await bump(db) };
+      // No key keeps the stored fat, null clears it (ADR-0065 §2).
+      const bodyFatPct =
+        req.bodyFatPct === undefined
+          ? (weighings[date]?.bodyFatPct ?? null)
+          : req.bodyFatPct;
+      weighings[date] = { date, weightKg, bodyFatPct, rev: await bump(db) };
       await put(db, 'weighings', weighings);
       return {
-        weighing: { date, weightKg },
+        weighing: { date, weightKg, bodyFatPct },
         profile: await weighingsChanged(db),
       };
     }
@@ -872,7 +882,12 @@ async function route(
       const weighings = await get(db, 'weighings');
       // Deleted keeps a NULL row for sync; no weighing is a no-op.
       if (weighings[date]?.weightKg != null) {
-        weighings[date] = { date, weightKg: null, rev: await bump(db) };
+        weighings[date] = {
+          date,
+          weightKg: null,
+          bodyFatPct: null,
+          rev: await bump(db),
+        };
         await put(db, 'weighings', weighings);
       }
       return { profile: await weighingsChanged(db) };
