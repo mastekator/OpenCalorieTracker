@@ -512,6 +512,49 @@ export const en = {
       mfp_desc: 'The ZIP from “Export data” on the MFP site, or the CSV in it',
       cronometer: 'Cronometer',
       weighings: 'Weigh-ins',
+      weighings_csv: 'Weigh-ins from CSV',
+      weighings_desc: 'Date, weight and body fat from your smart scale app',
+      weight_group: 'Weight',
+      wrong_weighings:
+        'No dates or weight-like numbers found. You need a CSV with date and weight columns — the way scale apps export it.',
+      w: {
+        date: 'Date',
+        weight: 'Weight',
+        fat: 'Body fat, %',
+        need_weight: 'Pick a column — a weigh-in needs a weight',
+        no_fat: 'not in the file — only weight will be imported',
+        unit: 'Weight in the file',
+        kg: 'Kilograms',
+        lb: 'Pounds',
+        looks_lb:
+          'Looks like pounds: values {min}–{max}. Saved as {kgMin}–{kgMax}.',
+        looks_kg: 'Looks like kilograms: values {min}–{max}.',
+        values: 'Values in the file: {min}–{max}. Saved as {kgMin}–{kgMax}.',
+        in_file: 'Weigh-ins in the file',
+        with_fat: 'with body fat',
+        existing:
+          'Days already in the diary — skipped, your entries stay as they are',
+        same_day: 'Several weigh-ins a day — we take the earliest',
+        no_fat_short: 'no fat',
+        reason: {
+          no_date: 'no date',
+          bad_date: 'unreadable date',
+          future_date: 'date in the future',
+          no_weight: 'no weight',
+          weight_out_of_range: 'weight outside {min}–{max} kg',
+          fat: 'body fat outside 3–60% — weight only',
+        },
+        nothing:
+          'All these days are already in your diary — nothing to import. Your own weigh-ins are never overwritten.',
+        pick_other: 'Pick another file',
+        go: 'Import {n}',
+        done: { one: 'Imported {n} weigh-in', other: 'Imported {n} weigh-ins' },
+        done_fat:
+          '{m} of them have body fat. They’re already on the Weight screen and in reports, and edit like any other.',
+        done_sub:
+          'They’re already on the Weight screen and in reports, and edit like any other.',
+        open: 'Open weight',
+      },
       cronometer_desc:
         'The “Servings” CSV from Export Data in account settings',
       csv: 'Other CSV',
@@ -1528,6 +1571,8 @@ export const en = {
       'Pace is the change in your weight trend over 21 days, per week. A single week is too noisy: water moves the scale.',
   },
   weight_screen: {
+    import: 'Import weigh-ins from CSV',
+    import_hint: 'History from your smart scale: date, weight, body fat',
     mode: 'Chart',
     mode_weight: 'Weight',
     mode_fat: 'Body fat',

@@ -75,6 +75,8 @@ export async function weighingRecords(
     string,
     { record: WeighingRecord; time: string | null }
   >();
+  // Days with more than one weighing in the file: the preview says the earliest is taken.
+  const repeated = new Set<string>();
   const unrecognized: WeighingPreview['unrecognized'] = { count: 0, rows: [] };
   const fatOutOfRange: WeighingPreview['fatOutOfRange'] = {
     count: 0,
@@ -128,13 +130,20 @@ export async function weighingRecords(
       parseTime(cell(columns.time)) ??
       parseTime(dateParts(dateText)?.rest ?? '');
     const kept = days.get(date);
+    if (kept) repeated.add(date);
     if (!kept || (time && kept.time && time < kept.time))
       days.set(date, { record: { date, weightKg, bodyFatPct }, time });
   }
   const records = [...days.values()]
     .map((d) => d.record)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
-  return { records, unrecognized, fatOutOfRange, ambiguousDates };
+  return {
+    records,
+    unrecognized,
+    fatOutOfRange,
+    ambiguousDates,
+    sameDay: repeated.size,
+  };
 }
 
 /** Days that already have a weighing; a deleted day is free. */

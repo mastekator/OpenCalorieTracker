@@ -1237,6 +1237,8 @@ describe('weighings import (ADR-0065 §4)', () => {
         ],
       },
       ambiguousDates: false,
+      // 03-01 and 03-04 each have two rows: the earliest is taken, counted once a day.
+      sameDay: 2,
     });
 
     const commit = () => call('POST', `/imports/${id}/commit`, {});

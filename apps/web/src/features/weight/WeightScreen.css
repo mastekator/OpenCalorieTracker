@@ -176,3 +176,10 @@
   font-weight: 600;
   text-align: right;
 }
+
+/* OCT-1093 W: the import row under the list, in the right column on a wide screen. */
+@media (min-width: 1024px) {
+  .weight-screen__import {
+    grid-column: 2;
+  }
+}
