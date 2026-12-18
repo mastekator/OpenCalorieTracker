@@ -342,7 +342,13 @@ const anyHealthOn = (userId?: number) =>
  */
 export function syncHealthNow(db: Db, userId: number, energy = true) {
   if (pass) return pass.done;
-  if (!anyHealthOn(userId)) return Promise.resolve(true);
+  // Nothing to pass (only burned calories on, and this pass skips them): no time kept either.
+  if (!(
+    readHealthMeals(userId) ||
+    readHealthWeighings(userId) ||
+    (energy && readHealthEnergy(userId))
+  ))
+    return Promise.resolve(true);
   const done = (async () => {
     const plugin = (await healthPlugin().catch(() => undefined))?.plugin;
     if (!plugin) return false;

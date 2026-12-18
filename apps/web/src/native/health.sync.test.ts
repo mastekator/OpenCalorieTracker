@@ -52,6 +52,13 @@ it('nothing on: no pass', async () => {
   expect(synced()).toBeNull();
 });
 
+it('only burned calories on: a pass without them keeps no time', async () => {
+  vi.stubEnv('MODE', 'native');
+  localStorage.setItem('oct.healthEnergy.736', '1');
+  expect(await syncHealthNow(db, 736, false)).toBe(true);
+  expect(synced()).toBeNull();
+});
+
 it('every 15 minutes while open, not after stop', async () => {
   vi.stubEnv('MODE', 'native');
   vi.useFakeTimers();
