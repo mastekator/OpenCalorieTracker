@@ -28,40 +28,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Off: Story = {};
-/** OCT-1026: «Read into profile» on, Health has other values — «Update» or «Not now». */
-export const ProfileOffer: Story = {
-  args: {
-    on: true,
-    profileOn: true,
-    offer: [
-      { field: 'heightCm', health: 172, app: null },
-      { field: 'birthDate', health: '1991-04-12', app: '1990-04-12' },
-      { field: 'sex', health: 'female', app: 'male' },
-    ],
-    onToggleProfile: fn(),
-    onUpdate: fn(),
-    onDismiss: fn(),
-  },
-};
-/** One value differs, in US units. */
-export const ProfileOfferHeightUs: Story = {
-  args: {
-    profileOn: true,
-    units: 'us',
-    offer: [{ field: 'heightCm', health: 180, app: 172 }],
-  },
-};
-/** Edge case: 320 px and long values, no horizontal scroll. */
-export const ProfileOfferNarrow: Story = {
-  args: {
-    profileOn: true,
-    offer: [
-      { field: 'heightCm', health: 250, app: 100 },
-      { field: 'birthDate', health: '1928-09-30', app: '2008-12-31' },
-      { field: 'sex', health: 'female', app: null },
-    ],
-  },
-  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+/** OCT-1144: «Profile» on — Health's values come into the profile by themselves, no offer. */
+export const ProfileOn: Story = {
+  args: { on: true, profileOn: true, onToggleProfile: fn() },
 };
 /** Before the system screen for «Read into profile». */
 export const ProfileIntro: Story = { args: { intro: 'profile' } };
@@ -78,13 +47,8 @@ export const AndroidIntro: Story = { args: { android: true, intro: 'meals' } };
 export const AndroidProfileIntro: Story = {
   args: { android: true, intro: 'profile' },
 };
-export const AndroidProfileOffer: Story = {
-  args: {
-    android: true,
-    on: true,
-    profileOn: true,
-    offer: [{ field: 'heightCm', health: 172, app: 170 }],
-  },
+export const AndroidProfileOn: Story = {
+  args: { android: true, on: true, profileOn: true },
 };
 /** OCT-1027: «Burned calories» on, under «Read into profile». */
 export const EnergyOn: Story = {

@@ -33,14 +33,10 @@ const energyApi = vi.hoisted(() => ({
   deleteEnergy: vi.fn(async () => undefined),
 }));
 vi.mock('../../api/energy', () => energyApi);
-const healthProfile = vi.hoisted(() =>
-  vi.fn(async (): Promise<Record<string, unknown>> => ({})),
-);
 const weighingsApi = vi.hoisted(() => ({
   deleteHealthWeighings: vi.fn(async () => undefined),
 }));
 vi.mock('../../api/weighings', () => weighingsApi);
-const saveProfile = vi.hoisted(() => vi.fn(async () => {}));
 const data = vi.hoisted(() => ({
   profile: {
     profile: {
@@ -82,7 +78,6 @@ vi.mock('../../native/health', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../native/health')>()),
   healthAvailable: status,
   healthPlugin: async () => ({ plugin }),
-  healthProfile,
 }));
 vi.mock('../../data/DataContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../data/DataContext')>()),
@@ -91,7 +86,6 @@ vi.mock('../../data/DataContext', async (importOriginal) => ({
   useWeighings: () => data.weighings,
   useSettings: () => undefined,
 }));
-vi.mock('../profile/ProfileScreen', () => ({ saveProfile }));
 vi.mock('../../app/SessionContext', () => ({
   useUserId: () => 736,
   useSession: () => ({}),
@@ -186,7 +180,7 @@ it('Android without Health Connect: the message, no button', async () => {
   expect(screen.queryByRole('button')).toBeNull();
 });
 
-it('«Read into profile»: our sheet, then the OS asked for the profile only', async () => {
+it('«Read into profile»: our sheet, then the OS asked for the profile and writing height only', async () => {
   await show();
   fireEvent.click(await screen.findByRole('switch', { name: 'Profile' }));
   await screen.findByText('Read height, birth date and sex');
@@ -195,67 +189,9 @@ it('«Read into profile»: our sheet, then the OS asked for the profile only', a
     expect(localStorage.getItem('oct.healthProfile.736')).toBe('1'),
   );
   expect(plugin.requestAuthorization).toHaveBeenCalledWith({
-    types: ['profile'],
+    types: ['profile', 'height'],
   });
   expect(readHealthMeals(736)).toBe(false);
-});
-
-it('no offer when Health matches the latest weighing and the profile', async () => {
-  localStorage.setItem('oct.healthProfile.736', '1');
-  healthProfile.mockResolvedValueOnce({ weightKg: 73.1, heightCm: 172 });
-  await show();
-  await screen.findByRole('switch', { name: 'Profile' });
-  await vi.waitFor(() => expect(healthProfile).toHaveBeenCalled());
-  expect(screen.queryByText('Apple Health has other values')).toBeNull();
-});
-
-it('weight is no longer offered: it comes through «Weigh-ins»', async () => {
-  localStorage.setItem('oct.healthProfile.736', '1');
-  healthProfile.mockResolvedValueOnce({ weightKg: 72.4, heightCm: 172 });
-  await show();
-  await screen.findByRole('switch', { name: 'Profile' });
-  await vi.waitFor(() => expect(healthProfile).toHaveBeenCalled());
-  expect(screen.queryByText('Apple Health has other values')).toBeNull();
-});
-
-it('«Update» height: the profile with the rest kept and the latest weighing’s weight', async () => {
-  localStorage.setItem('oct.healthProfile.736', '1');
-  healthProfile.mockResolvedValueOnce({ weightKg: 72.4, heightCm: 180 });
-  await show();
-  fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
-  await vi.waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-  expect(saveProfile).toHaveBeenCalledWith(expect.anything(), {
-    profile: { ...data.profile.profile, heightCm: 180, weightKg: 73.1 },
-    manual: null,
-    diet: data.profile.diet,
-  });
-  await vi.waitFor(() =>
-    expect(document.activeElement).toBe(
-      screen.getByRole('switch', { name: 'Profile' }),
-    ),
-  );
-});
-
-it('«Not now» hides the offer and changes nothing', async () => {
-  localStorage.setItem('oct.healthProfile.736', '1');
-  localStorage.setItem('oct.healthWeighingsHint.736', '1');
-  healthProfile.mockResolvedValueOnce({ sex: 'male' });
-  await show();
-  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
-  expect(screen.queryByText('Apple Health has other values')).toBeNull();
-  expect(document.activeElement).toBe(
-    screen.getByRole('switch', { name: 'Profile' }),
-  );
-  expect(saveProfile).not.toHaveBeenCalled();
-});
-
-it('nothing read (refused or an error): the screen works, no offer', async () => {
-  localStorage.setItem('oct.healthProfile.736', '1');
-  plugin.requestAuthorization.mockRejectedValueOnce(new Error('denied'));
-  await show();
-  await screen.findByRole('switch', { name: 'Meals' });
-  await vi.waitFor(() => expect(healthProfile).toHaveBeenCalled());
-  expect(screen.queryByText('Apple Health has other values')).toBeNull();
 });
 
 const energySwitch = () =>

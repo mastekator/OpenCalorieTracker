@@ -408,14 +408,9 @@ export const en = {
       profile_desc: 'Height, birth date and sex',
       intro_profile: 'Read height, birth date and sex',
       intro_profile_desc:
-        'We’ll offer to update your profile — nothing changes without your OK.',
+        'Your profile updates by itself when these change in Apple Health. Change it by hand, and it stays until they change again.',
       intro_system_profile:
         'Next, the system asks about each data type — allow the ones you want in your profile.',
-      offer_title: 'Apple Health has other values',
-      offer_line: '{field}: {health} instead of {app}',
-      offer_line_new: '{field}: {health}',
-      offer_done: 'Profile updated',
-      offer_update: 'Update',
       energy_list: 'Read from Apple Health',
       energy: 'Burned calories',
       energy_desc: 'Active energy for each day',
@@ -492,7 +487,6 @@ export const en = {
         'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
       intro_system_energy:
         'Next, Health Connect asks for permissions. Turn on Active calories burned.',
-      offer_title: 'Health Connect has other values',
       both_note:
         'OCT never reads back what it wrote and never sends back what came from Health Connect — no duplicates. If you logged a day’s weight in OCT yourself, a weigh-in from Health Connect won’t replace it.',
       weighings_desc:

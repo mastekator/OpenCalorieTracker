@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Activity, CircleAlert, CircleCheck, Flame, Scale } from 'lucide-react';
-import { cmToFtIn, type Profile, type Units } from '@oct/shared';
-import { useSession, useUserId } from '../../app/SessionContext';
-import {
-  useDb,
-  useProfile,
-  useSettings,
-  useWeighings,
-} from '../../data/DataContext';
+import { useUserId } from '../../app/SessionContext';
+import { useDb, useWeighings } from '../../data/DataContext';
 import { deleteEnergy } from '../../api/energy';
 import { deleteHealthWeighings } from '../../api/weighings';
 import { useT } from '../../i18n';
@@ -17,8 +11,6 @@ import {
   healthAndroid,
   healthKey,
   healthPlugin,
-  healthProfile,
-  profileChanges,
   sendEnergy,
   startHealthSync,
   useHealthEnergy,
@@ -27,12 +19,8 @@ import {
   useHealthWeighings,
   useHealthWeighingsHint,
   useWeighingsImport,
-  type HealthProfile,
 } from '../../native/health';
 import { useToast } from '../../ui/Toast/Toast';
-import { localToday } from '../diary/day';
-import { saveProfile } from '../profile/ProfileScreen';
-import { NB } from '../weight/format';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -53,25 +41,7 @@ export function HealthSync() {
   return null;
 }
 
-type Field = 'heightCm' | 'birthDate' | 'sex';
-type Values = Pick<Profile, Field>;
-/** One line of the «Update» offer: the value in Health and the one in the profile. */
-export type OfferRow = {
-  [F in Field]: { field: F; health: NonNullable<Values[F]>; app: Values[F] };
-}[Field];
-
-const FIELD_KEYS = {
-  heightCm: 'field.height',
-  birthDate: 'field.birth',
-  sex: 'field.sex',
-} as const;
-
 type Intro = 'meals' | 'profile' | 'energy' | 'weighings';
-
-/** The offer goes away with the focused button: focus lands on the switch it came from. */
-const PROFILE_SWITCH = 'health-profile-switch';
-const focusProfileSwitch = () =>
-  document.getElementById(PROFILE_SWITCH)?.focus();
 
 type ViewProps = {
   /** null while asking the phone. */
@@ -102,9 +72,6 @@ type ViewProps = {
   hint?: boolean;
   /** Our sheet before the system one, for the switch being turned on. */
   intro?: Intro;
-  /** What differs between Health and the profile; empty or absent — no offer. */
-  offer?: OfferRow[];
-  units?: Units;
   onToggle: (on: boolean) => void;
   onToggleProfile?: (on: boolean) => void;
   onToggleEnergy?: (on: boolean) => void;
@@ -115,8 +82,6 @@ type ViewProps = {
   onKeepWeighings?: () => void;
   onHint?: () => void;
   onHintDismiss?: () => void;
-  onUpdate?: () => void;
-  onDismiss?: () => void;
   onContinue: () => void;
   onNotNow: () => void;
   onOpenSettings: () => void;
@@ -139,8 +104,6 @@ export function HealthView({
   weighingsOff,
   hint = false,
   intro,
-  offer = [],
-  units = 'metric',
   onToggle,
   onToggleProfile,
   onToggleEnergy,
@@ -151,32 +114,13 @@ export function HealthView({
   onKeepWeighings,
   onHint,
   onHintDismiss,
-  onUpdate,
-  onDismiss,
   onContinue,
   onNotNow,
   onOpenSettings,
 }: ViewProps) {
-  const { t, locale } = useT();
+  const { t } = useT();
   const h = (key: Parameters<typeof healthKey>[0]) =>
     t(healthKey(key, android));
-  const show = (row: OfferRow) => {
-    if (row.app === null) return null;
-    switch (row.field) {
-      case 'heightCm': {
-        if (units === 'metric') return `${row.app}${NB}${t('unit.cm')}`;
-        const { ft, in: inches } = cmToFtIn(row.app);
-        return `${ft}′${NB}${inches}″`;
-      }
-      case 'birthDate':
-        return new Intl.DateTimeFormat(locale, {
-          dateStyle: 'medium',
-          timeZone: 'UTC',
-        }).format(new Date(`${row.app}T00:00:00Z`));
-      case 'sex':
-        return t(`field.${row.app}`);
-    }
-  };
   const status = !weighingsOn ? null : imported ? (
     <span className="settings__sync" role="status">
       <CircleCheck aria-hidden="true" />
@@ -217,53 +161,6 @@ export function HealthView({
             </>
           }
         />
-      )}
-      {offer.length > 0 && (
-        <Banner
-          tone="accent"
-          icon={<Scale />}
-          title={h('offer_title')}
-          actions={
-            <>
-              <Button small onClick={onUpdate}>
-                {t('integr.health.offer_update')}
-              </Button>
-              <Button variant="plain" small onClick={onDismiss}>
-                {t('integr.health.not_now')}
-              </Button>
-            </>
-          }
-        >
-          <ul className="settings__offer">
-            {offer.map((row) => {
-              const app = show(row);
-              const values = {
-                health: show({ ...row, app: row.health } as OfferRow),
-                app,
-              };
-              // {health} and {app} stay in the text and become nowrap spans: a date never breaks inside.
-              const line = t(
-                app === null
-                  ? 'integr.health.offer_line_new'
-                  : 'integr.health.offer_line',
-                { field: t(FIELD_KEYS[row.field]) },
-              );
-              return (
-                <li key={row.field}>
-                  {line.split(/\{(health|app)\}/).map((part, i) =>
-                    i % 2 ? (
-                      <span key={i} className="settings__offer-value">
-                        {values[part as 'health' | 'app']}
-                      </span>
-                    ) : (
-                      part
-                    ),
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Banner>
       )}
       {denied && (
         <Banner
@@ -318,7 +215,6 @@ export function HealthView({
               disabled={!available}
               onChange={(v) => onToggleProfile?.(v)}
               label={t('integr.health.profile')}
-              id={PROFILE_SWITCH}
             />
           }
         >
@@ -458,9 +354,6 @@ export function HealthScreen() {
   const db = useDb();
   const toast = useToast();
   const userId = useUserId();
-  const { user } = useSession();
-  const settings = useSettings();
-  const profile = useProfile();
   const weighings = useWeighings();
   const [on, setOn] = useHealthMeals(userId);
   const [profileOn, setProfileOn] = useHealthProfile(userId);
@@ -478,49 +371,10 @@ export function HealthScreen() {
   } | null>(null);
   const [intro, setIntro] = useState<Intro>();
   const [denied, setDenied] = useState(false);
-  const [health, setHealth] = useState<HealthProfile>();
-  const [dismissed, setDismissed] = useState(false);
   useEffect(() => void healthAvailable().then(setStatus), []);
-  useEffect(() => {
-    if (!profileOn) return setHealth(undefined);
-    let live = true;
-    void healthProfile().then((p) => live && setHealth(p));
-    return () => void (live = false);
-  }, [profileOn]);
-  const today = localToday();
-  const current = profile?.profile;
-  const changes =
-    health && current && !dismissed
-      ? profileChanges(health, current, today)
-      : {};
   // What «Delete» takes: weighings from Health not edited in OCT.
   const fromHealth =
     weighings?.filter((w) => w.healthId && !w.healthEdited).length ?? 0;
-  const offer = (Object.keys(changes) as Field[]).map(
-    (field) =>
-      ({ field, health: changes[field], app: current![field] }) as OfferRow,
-  );
-  const update = async () => {
-    if (!profile) return;
-    try {
-      // The profile's weight is the app's current one, the latest weighing: a stale weight would
-      // become today's weighing on the server (AC-9.10).
-      await saveProfile(db, {
-        profile: {
-          ...current!,
-          weightKg: weighings?.at(-1)?.weightKg ?? current!.weightKg,
-          ...changes,
-        },
-        manual: profile.manual,
-        diet: profile.diet,
-      });
-      setDismissed(true);
-      focusProfileSwitch();
-      toast({ text: t('integr.health.offer_done') });
-    } catch {
-      toast({ text: t('save.error') });
-    }
-  };
   const allow = async () => {
     const asked = intro;
     setIntro(undefined);
@@ -549,9 +403,10 @@ export function HealthScreen() {
       return;
     }
     if (asked === 'profile') {
-      // Reads are never told (Apple keeps them private): an empty profile simply offers nothing.
+      // Reads are never told (Apple keeps them private): an empty profile simply changes nothing.
+      // Height is written back as well; refused, only that part is skipped.
       await plugin
-        ?.requestAuthorization({ types: ['profile'] })
+        ?.requestAuthorization({ types: ['profile', 'height'] })
         .catch(() => undefined);
       setProfileOn(true);
       return;
@@ -616,8 +471,6 @@ export function HealthScreen() {
       weighingsOff={weighingsOff}
       hint={profileOn && !weighingsOn && !hintSeen}
       intro={intro}
-      offer={offer}
-      units={settings?.units ?? user?.units ?? 'metric'}
       onToggle={(value) => (value ? setIntro('meals') : setOn(false))}
       onToggleProfile={(value) =>
         value ? setIntro('profile') : setProfileOn(false)
@@ -646,11 +499,6 @@ export function HealthScreen() {
       onKeepEnergy={() => {
         setEnergyOff(false);
         setEnergyOn(false);
-      }}
-      onUpdate={() => void update()}
-      onDismiss={() => {
-        setDismissed(true);
-        focusProfileSwitch();
       }}
       onContinue={() => void allow()}
       onNotNow={() => setIntro(undefined)}

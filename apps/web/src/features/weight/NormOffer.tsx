@@ -32,7 +32,7 @@ import {
   type KeptGoal,
   type MaintenancePlan,
 } from '../profile/goalReached';
-import { saveProfile } from '../profile/ProfileScreen';
+import { saveProfile } from '../../api/profile';
 import { OfferCard } from './OfferCard';
 
 /** Day totals of the «Actual expenditure» window; undefined while loading. */
