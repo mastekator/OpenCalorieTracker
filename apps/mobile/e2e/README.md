@@ -62,7 +62,7 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
   Its Android branches stay inside a `runFlow` with `when: platform: iOS`; remove that wrapper to run it on Android.
 - `clearState` reinstalls the app on iOS, which resets its Apple Health access: the flow answers the system sheet each run.
   Maestro finds its buttons on iOS 18, as in CI. From iOS 26 the sheet is outside the app's view tree: answer it by hand
-  (select all topics, «Continue», «All Recorded Data», «Allow») within a minute. «Don't allow» («Cancel» on API 34) is checked on Android only,
+  (select all topics, «Continue», «All Recorded Data», «Allow») within a minute. «Don't allow» («Cancel» on API 34) is in the Android branch only,
   since iOS asks once per install.
 - The flow ends with the test samples deleted and «Weigh-ins» off. The weigh-in it typed stays in the log and in Health.
 
