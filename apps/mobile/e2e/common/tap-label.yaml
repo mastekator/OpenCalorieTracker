@@ -1,0 +1,15 @@
+# Taps the element with aria-label LABEL (a regex). On Android the devtools page tree puts aria-label
+# into resource-id, not into the text, so a text selector misses icon buttons there.
+appId: io.github.mastekator.opencalorietracker
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: '${LABEL}'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: '${LABEL}'

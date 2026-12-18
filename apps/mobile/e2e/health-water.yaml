@@ -19,16 +19,18 @@ androidWebViewHierarchy: devtools
 
 # The Health screen shows «Water» only with the Water module on.
 - tapOn: 'Profile'
-- tapOn: 'Settings'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Settings'
 - scrollUntilVisible:
-    element: 'Water and drinks'
+    element: 'A card on Today: how much you drank.*|Your water goal is in the profile.*'
     direction: DOWN
     timeout: 15000
+# The hint tells the switch is off: the Android devtools page tree has no «checked».
 - runFlow:
     when:
-      visible:
-        text: 'Water and drinks'
-        checked: false
+      visible: 'A card on Today: how much you drank.*'
     commands:
       - tapOn: 'Water and drinks'
 - runFlow:
@@ -88,7 +90,10 @@ androidWebViewHierarchy: devtools
     visible: '.*% of the goal'
     timeout: 30000
 # Water logged in the app: it goes to Health, and the next passes do not read it back as a second log.
-- tapOn: 'Water, add .*'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Water, add .*'
 - tapOn: '.*% of the goal'
 - extendedWaitUntil:
     visible: 'Water today'
@@ -103,16 +108,25 @@ androidWebViewHierarchy: devtools
     index: 1
 
 # Deleted in the app, the log from Health does not come back on the next passes.
-- tapOn: 'Delete: Water, .*, 300.ml'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Delete: Water, .*, 300.ml'
 - extendedWaitUntil:
     notVisible: 'Apple Health|Health Connect'
     timeout: 15000
 # The own log, deleted too: its copy leaves Health.
-- tapOn: 'Delete: Water, .*, 250.ml'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Delete: Water, .*, 250.ml'
 - extendedWaitUntil:
     notVisible: '.*250.ml'
     timeout: 15000
-- tapOn: 'Close'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
 - runFlow:
     file: common/health-seed.yaml
     env:
@@ -128,7 +142,10 @@ androidWebViewHierarchy: devtools
     timeout: 15000
 - assertNotVisible: 'Apple Health|Health Connect'
 - assertNotVisible: '.*300.ml'
-- tapOn: 'Close'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
 - runFlow:
     file: common/health-seed.yaml
     env:
