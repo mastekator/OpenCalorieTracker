@@ -1,8 +1,15 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { birthDateError, HEIGHT_CM, type Profile } from '@oct/shared';
+import {
+  birthDateError,
+  HEIGHT_CM,
+  type Profile,
+  type ProfileResponse,
+} from '@oct/shared';
 import type { HealthPlugin } from '@oct/health';
 import { putEnergy } from '../api/energy';
+import { saveProfile } from '../api/profile';
 import { onChange } from '../data/changes';
+import { EMPTY_PROFILE } from '../data/DataContext';
 import type { Db } from '../data/db';
 import { deleteWeighing, putWeighing } from '../data/outbox';
 import { planWeighings } from './weighings';
@@ -84,7 +91,26 @@ export const setHealthMeals = (userId: number, on: boolean) =>
 export const useHealthMeals = (userId?: number) => useFlag('Meals', userId);
 export const readHealthProfile = (userId?: number) =>
   readFlag('Profile', userId);
-export const useHealthProfile = (userId?: number) => useFlag('Profile', userId);
+
+// What «Profile» last read from Health, by field, and the profile rev last written as `oct:height`.
+const profileReadKey = (userId: number) => `oct.healthProfileRead.${userId}`;
+
+/** Turning «Profile» off forgets what was read: on again, Health's values count as new. */
+export function setHealthProfile(userId: number, on: boolean) {
+  if (!on) localStorage.removeItem(profileReadKey(userId));
+  setFlag('Profile', userId, on);
+}
+
+export function useHealthProfile(userId?: number) {
+  const [on] = useFlag('Profile', userId);
+  const set = useCallback(
+    (value: boolean) => {
+      if (userId !== undefined) setHealthProfile(userId, value);
+    },
+    [userId],
+  );
+  return [on, set] as const;
+}
 export const readHealthEnergy = (userId?: number) => readFlag('Energy', userId);
 export const useHealthEnergy = (userId?: number) => useFlag('Energy', userId);
 export const readHealthWeighings = (userId?: number) =>
@@ -128,12 +154,6 @@ export function useWeighingsImport(userId?: number) {
 
 export type HealthProfile = Awaited<ReturnType<HealthPlugin['readProfile']>>;
 
-/** The profile in Health; empty outside the app, when not allowed or on any error. */
-export async function healthProfile(): Promise<HealthProfile> {
-  const plugin = (await healthPlugin())?.plugin;
-  return plugin ? plugin.readProfile().catch(() => ({})) : {};
-}
-
 /**
  * What Health has that the app's profile doesn't (ADR-0048 §6): only values the profile accepts,
  * height to 1 cm. Weight comes through «Weigh-ins» (ADR-0066 §4).
@@ -160,6 +180,108 @@ export function profileChanges(
     changes.birthDate = birth;
   if (health.sex && health.sex !== profile.sex) changes.sex = health.sex;
   return changes;
+}
+
+type ProfileField = 'heightCm' | 'birthDate' | 'sex';
+type ProfileValues = Pick<Profile, ProfileField>;
+export type ProfileRead = ReturnType<typeof profileChanges> & { rev?: number };
+const NO_VALUES: ProfileValues = { heightCm: null, birthDate: null, sex: null };
+
+/**
+ * «Profile» (ADR-0066 §4): Health's values go into the profile only when they changed since the
+ * last read, so a hand edit stays until Health changes; `last` null (just turned on) — whatever
+ * differs. Empty in Health changes nothing. `read` is what to keep as the last read.
+ */
+export function planProfile(
+  health: HealthProfile,
+  last: ProfileRead | null,
+  profile: ProfileValues,
+  today: string,
+) {
+  const changes = profileChanges(health, profile, today);
+  if (last)
+    for (const f of Object.keys(changes) as ProfileField[])
+      if (changes[f] === last[f]) delete changes[f];
+  const read: ProfileRead = {
+    ...last,
+    ...profileChanges(health, NO_VALUES, today),
+  };
+  return { changes, read };
+}
+
+/**
+ * Health into the profile as a hand edit would (the server recounts the norm), then the profile's
+ * height back as `oct:height`, versioned by the profile's rev. Height is the latest sample not ours:
+ * readProfile would see `oct:height` too.
+ */
+export async function syncHealthProfile(
+  db: Db,
+  plugin: HealthPlugin,
+  userId: number,
+  now = new Date(),
+) {
+  const [kept, synced] = await Promise.all([
+    db.get('kv', 'profile'),
+    db.get('kv', 'fullSyncAt'),
+  ]);
+  // Before the first pull the server's profile isn't known: a save would replace it.
+  if (!synced) return;
+  const stored = (kept as ProfileResponse | undefined) ?? EMPTY_PROFILE;
+  const range = {
+    from: daysBack(now, 365).toISOString(),
+    to: now.toISOString(),
+  };
+  const [health, { samples }] = await Promise.all([
+    plugin.readProfile(),
+    plugin.readSamples({ type: 'height', ...range }),
+  ]);
+  const raw = localStorage.getItem(profileReadKey(userId));
+  const plan = planProfile(
+    { ...health, heightCm: samples.at(-1)?.value },
+    raw === null ? null : (JSON.parse(raw) as ProfileRead),
+    stored.profile,
+    now.toLocaleDateString('sv'),
+  );
+  // Turned off meanwhile: nothing more comes in.
+  if (!readHealthProfile(userId)) return;
+  let saved = stored;
+  if (Object.keys(plan.changes).length) {
+    // The profile's weight is the latest weighing: a stale one would become today's weighing (AC-9.10).
+    const latest = (await db.getAll('weighings')).at(-1);
+    saved = await saveProfile(db, {
+      profile: {
+        ...stored.profile,
+        weightKg: latest?.weightKg ?? stored.profile.weightKg,
+        ...plan.changes,
+      },
+      manual: stored.manual,
+      diet: stored.diet,
+    });
+  }
+  const cm = saved.profile.heightCm;
+  if (
+    cm !== null &&
+    saved.rev !== plan.read.rev &&
+    Math.round(cm) !== plan.read.heightCm
+  )
+    // Writing may be refused while reading is allowed: tried again on the next pass.
+    await plugin
+      .writeSamples({
+        type: 'height',
+        items: [
+          {
+            id: 'oct:height',
+            time: now.toISOString(),
+            value: cm,
+            version: saved.rev,
+          },
+        ],
+      })
+      .then(
+        () => (plan.read.rev = saved.rev),
+        () => undefined,
+      );
+  localStorage.setItem(profileReadKey(userId), JSON.stringify(plan.read));
 }
 
 const dayMs = 86_400_000;
@@ -333,6 +455,7 @@ const subscribeSync = (listener: () => void) => {
 const anyHealthOn = (userId?: number) =>
   readHealthMeals(userId) ||
   readHealthWeighings(userId) ||
+  readHealthProfile(userId) ||
   readHealthEnergy(userId);
 
 /**
@@ -346,6 +469,7 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
   if (!(
     readHealthMeals(userId) ||
     readHealthWeighings(userId) ||
+    readHealthProfile(userId) ||
     (energy && readHealthEnergy(userId))
   ))
     return Promise.resolve(true);
@@ -363,6 +487,8 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
     if (readHealthMeals(userId)) await attempt(syncHealthMeals(db, plugin));
     if (readHealthWeighings(userId))
       await attempt(syncHealthWeighings(db, plugin, userId));
+    if (readHealthProfile(userId))
+      await attempt(syncHealthProfile(db, plugin, userId));
     if (energy && readHealthEnergy(userId))
       await attempt(sendEnergy(db, plugin, 2));
     return ok;
