@@ -9,7 +9,7 @@ import {
   readHealthMeals,
   readHealthWeighings,
 } from '../../native/health';
-import { HealthScreen } from './HealthScreen';
+import { HealthScreen, HealthView, syncedTime } from './HealthScreen';
 
 const plugin = {
   isAvailable: vi.fn(async () => ({ available: true })),
@@ -453,4 +453,80 @@ it('the hint’s «Turn on» opens the «Weigh-ins» sheet; no hint without «Pr
   await show();
   await screen.findByRole('switch', { name: 'Weigh-ins' });
   expect(screen.queryByText(HINT)).toBeNull();
+});
+
+it('the sync line: none with every type off', async () => {
+  await show();
+  await screen.findByRole('switch', { name: 'Meals' });
+  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+});
+
+it('the sync line: the last time, then «Couldn’t refresh» after a failed «Refresh»; switches and time kept', async () => {
+  localStorage.setItem('oct.healthEnergy.736', '1');
+  localStorage.setItem(
+    'oct.healthSyncedAt.736',
+    String(Date.now() - 5 * 60_000),
+  );
+  await show();
+  await screen.findByText('Updated 5 minutes ago');
+  // The test build has no plugin: the pass fails.
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await screen.findByText('Couldn’t refresh');
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  expect(readHealthEnergy(736)).toBe(true);
+  expect(
+    screen
+      .getByRole('switch', { name: 'Burned calories' })
+      .getAttribute('aria-checked'),
+  ).toBe('true');
+});
+
+it('the sync line while a pass runs: «Refreshing…», no button', async () => {
+  await renderLoaded(
+    <I18nProvider>
+      <HealthView
+        available
+        on
+        denied={false}
+        sync={{ at: null, state: 'busy' }}
+        onToggle={() => {}}
+        onContinue={() => {}}
+        onNotNow={() => {}}
+        onOpenSettings={() => {}}
+      />
+    </I18nProvider>,
+  );
+  await screen.findByText('Refreshing…');
+  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+});
+
+it('the sync time: just now, minutes, today and yesterday at a time, a date further back', () => {
+  const t = ((key: string, v?: Record<string, string>) =>
+    key.endsWith('synced_now')
+      ? 'now'
+      : key.endsWith('synced_day')
+        ? `${v!.day} at ${v!.time}`
+        : `Updated ${v!.time}`) as never;
+  const now = new Date(2026, 11, 18, 14, 0).getTime();
+  const at = (d: number, h: number, m = 0) =>
+    new Date(2026, 11, d, h, m).getTime();
+  expect(syncedTime(now - 30_000, now, 'en', t)).toBe('now');
+  expect(syncedTime(now - 5 * 60_000, now, 'en', t)).toBe(
+    'Updated 5 minutes ago',
+  );
+  expect(syncedTime(at(18, 9, 5), now, 'en', t)).toBe(
+    'Updated today at 9:05 AM',
+  );
+  expect(syncedTime(at(17, 21, 40), now, 'ru', t)).toBe(
+    'Updated вчера at 21:40',
+  );
+  expect(syncedTime(at(10, 9), now, 'en', t)).toBe(
+    'Updated December 10 at 9:00 AM',
+  );
+  expect(syncedTime(at(10, 9), now, 'ru', t)).toBe(
+    'Updated 10 декабря at 09:00',
+  );
+  expect(
+    syncedTime(new Date(2025, 8, 30, 21, 40).getTime(), now, 'en', t),
+  ).toBe('Updated September 30, 2025 at 9:40 PM');
 });

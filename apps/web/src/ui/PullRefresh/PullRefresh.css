@@ -1,0 +1,30 @@
+.pull-refresh {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  overflow: hidden;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.pull-refresh__spin {
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  border: 2px solid var(--color-accent-soft);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+}
+
+.pull-refresh__spin--busy {
+  animation: pull-refresh-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes pull-refresh-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

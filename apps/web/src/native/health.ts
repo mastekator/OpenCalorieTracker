@@ -318,64 +318,120 @@ export async function syncHealthWeighings(
   }
 }
 
+// The last pass that went through, ms; kept on this phone per user. The pass running now and the
+// user whose last pass failed: the sync line (ADR-0066 §5). Their own listeners: a toggle's run a pass.
+const syncedKey = (userId: number) => `oct.healthSyncedAt.${userId}`;
+let pass: { userId: number; done: Promise<boolean> } | undefined;
+let failedUser: number | undefined;
+const syncListeners = new Set<() => void>();
+const syncChanged = () => syncListeners.forEach((l) => l());
+const subscribeSync = (listener: () => void) => {
+  syncListeners.add(listener);
+  return () => void syncListeners.delete(listener);
+};
+
+const anyHealthOn = (userId?: number) =>
+  readHealthMeals(userId) ||
+  readHealthWeighings(userId) ||
+  readHealthEnergy(userId);
+
 /**
- * Passes at start, on return to the app and after each change of the local copy (a pull, an edit,
- * a delete): meals while «Write meals» is on, weigh-ins while «Weigh-ins» is on, each on its own. Passes never overlap: a change during one runs
- * one more after it. Burned calories go at start and on return only, today and yesterday (a late
- * workout lands after midnight); a failure waits for the next time.
+ * One pass over every type that is on, one at a time: a call during a pass gets that pass. Each
+ * type goes on its own when another fails. True only when all went through: then the time is kept.
+ * Burned calories go only with `energy` (start, return, every 15 minutes, «Refresh»), not on each edit.
+ */
+export function syncHealthNow(db: Db, userId: number, energy = true) {
+  if (pass) return pass.done;
+  // Nothing to pass (only burned calories on, and this pass skips them): no time kept either.
+  if (!(
+    readHealthMeals(userId) ||
+    readHealthWeighings(userId) ||
+    (energy && readHealthEnergy(userId))
+  ))
+    return Promise.resolve(true);
+  const done = (async () => {
+    const plugin = (await healthPlugin().catch(() => undefined))?.plugin;
+    if (!plugin) return false;
+    let ok = true;
+    const attempt = (op: Promise<unknown>) =>
+      op.then(
+        (r) => {
+          if ((r as { failed?: number } | undefined)?.failed) ok = false;
+        },
+        () => void (ok = false),
+      );
+    if (readHealthMeals(userId)) await attempt(syncHealthMeals(db, plugin));
+    if (readHealthWeighings(userId))
+      await attempt(syncHealthWeighings(db, plugin, userId));
+    if (energy && readHealthEnergy(userId))
+      await attempt(sendEnergy(db, plugin, 2));
+    return ok;
+  })().then((ok) => {
+    pass = undefined;
+    failedUser = ok ? undefined : userId;
+    if (ok) localStorage.setItem(syncedKey(userId), String(Date.now()));
+    syncChanged();
+    return ok;
+  });
+  pass = { userId, done };
+  syncChanged();
+  return done;
+}
+
+/** The sync line's state: when the last pass went through (ms or null), and the pass now. */
+export function useHealthSync(userId?: number) {
+  const raw = useSyncExternalStore(subscribeSync, () =>
+    userId === undefined ? null : localStorage.getItem(syncedKey(userId)),
+  );
+  const state = useSyncExternalStore(subscribeSync, () =>
+    pass?.userId === userId ? 'busy' : failedUser === userId ? 'fail' : 'idle',
+  );
+  return { at: raw === null ? null : Number(raw), state } as const;
+}
+
+/** Whether any type syncs: the pull gesture syncs Health too then. */
+export const useHealthOn = (userId?: number) =>
+  useSyncExternalStore(subscribe, () => anyHealthOn(userId));
+
+export const HEALTH_SYNC_MS = 15 * 60_000;
+
+/**
+ * Passes at start, on return to the app, every 15 minutes while open and after each change of the
+ * local copy (a pull, an edit, a delete) or of a switch. A change during a pass runs one more after
+ * it; the timer skips while one runs.
  */
 export function startHealthSync(db: Db, userId: number) {
   let stopped = false;
-  let running = false;
   let again = false;
-  const run = async () => {
-    if (stopped || !(readHealthMeals(userId) || readHealthWeighings(userId)))
-      return;
-    if (running) {
-      again = true;
-      return;
-    }
-    running = true;
-    try {
-      const plugin = (await healthPlugin())?.plugin;
-      // Health or the database refused one: the other still goes, the next pass tries again.
-      if (plugin && readHealthMeals(userId))
-        await syncHealthMeals(db, plugin).catch(() => undefined);
-      if (plugin && readHealthWeighings(userId))
-        await syncHealthWeighings(db, plugin, userId).catch(() => undefined);
-    } catch {
-      // No plugin: the next pass tries again.
-    } finally {
-      running = false;
-      if (again) {
-        again = false;
-        void run();
-      }
-    }
+  const run = (energy = false) => {
+    if (stopped) return;
+    if (!pass) return void syncHealthNow(db, userId, energy);
+    if (energy || again) return;
+    again = true;
+    void pass.done.then(() => {
+      again = false;
+      run();
+    });
   };
-  const energy = async () => {
-    if (stopped || !readHealthEnergy(userId)) return;
-    const plugin = (await healthPlugin())?.plugin;
-    if (plugin) await sendEnergy(db, plugin, 2).catch(() => undefined);
-  };
-  const offChange = onChange(() => void run());
-  const offToggle = subscribe(() => void run());
+  const offChange = onChange(() => run());
+  const offToggle = subscribe(() => run());
+  const timer = setInterval(() => {
+    if (!pass) run(true);
+  }, HEALTH_SYNC_MS);
   let removeApp: (() => Promise<void>) | undefined;
   void (async () => {
     if (import.meta.env.MODE !== 'native') return;
     const { App } = await import('@capacitor/app');
     const listener = await App.addListener('appStateChange', (state) => {
-      if (!state.isActive) return;
-      void run();
-      void energy();
+      if (state.isActive) run(true);
     });
     if (stopped) await listener.remove();
     else removeApp = () => listener.remove();
   })();
-  void run();
-  void energy();
+  run(true);
   return () => {
     stopped = true;
+    clearInterval(timer);
     offChange();
     offToggle();
     void removeApp?.();
