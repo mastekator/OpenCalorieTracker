@@ -22,6 +22,11 @@ androidWebViewHierarchy: devtools
     env:
       SEED: clear
 
+# «Steps» is below the first screen on a small emulator.
+- scrollUntilVisible:
+    element: 'Steps'
+    direction: DOWN
+    centerElement: true
 - tapOn: 'Steps'
 - extendedWaitUntil:
     visible: 'Continue'
@@ -79,4 +84,9 @@ androidWebViewHierarchy: devtools
     file: common/health-seed.yaml
     env:
       SEED: clear
+# «Steps» is below the first screen on a small emulator.
+- scrollUntilVisible:
+    element: 'Steps'
+    direction: DOWN
+    centerElement: true
 - tapOn: 'Steps'
