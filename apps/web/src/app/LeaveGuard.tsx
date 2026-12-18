@@ -11,10 +11,15 @@ const pathOf = (to: string) => to.split(/[?#]/)[0];
 // The page the user is on: «back» has already changed the URL by the time we hear of it.
 let here = url();
 let ask: ((go: () => void) => void) | undefined;
-for (const type of ['pushState', 'replaceState'])
-  addEventListener(type, () => {
-    here = url();
-  });
+// A new screen opens at its top (OCT-1151); redirects (replace), back and forward keep
+// the browser's own restoring. Putting the page back on «back» below compares equal to `here`.
+addEventListener('pushState', () => {
+  if (location.pathname !== pathOf(here)) scrollTo(0, 0);
+  here = url();
+});
+addEventListener('replaceState', () => {
+  here = url();
+});
 // Added at import, before wouter subscribes, so it can stop wouter from rendering the new page.
 addEventListener('popstate', (e) => {
   // Same screen, another view of it (/profile ↔ /profile?how): nothing is left.

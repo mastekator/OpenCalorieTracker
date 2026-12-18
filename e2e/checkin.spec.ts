@@ -257,3 +257,26 @@ for (const locale of ['en', 'ru'] as const)
     await expect(value).toBeVisible();
     expect(await below()).toBe(false);
   });
+
+// Here for seed(): a user with weigh-ins, so Today's weight card links to the screen.
+test('A new screen opens at its top; back returns to the scrolled Today (OCT-1151)', async ({
+  page,
+  browserName,
+}) => {
+  await seed(page, `scroll-${browserName}`);
+  await page.goto('/');
+  const all = page.getByRole('button', { name: 'All weigh-ins' });
+  await all.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 200));
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(0);
+  await all.click();
+  await expect(page).toHaveURL(/\/weight$/);
+  await expect(page.locator('.weight-screen__list')).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect
+    .poll(() => page.evaluate(() => scrollY))
+    .toBeGreaterThan(before / 2);
+});
