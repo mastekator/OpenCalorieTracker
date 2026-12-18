@@ -16,6 +16,33 @@ androidWebViewHierarchy: devtools
     visible: 'Connect your server'
     timeout: 60000
 - runFlow: common/login.yaml
+# A failed earlier attempt leaves its logs on the server (same user): they go first, or the counts below break.
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: '.*% of the goal'
+    commands:
+      - tapOn: '.*% of the goal'
+      - extendedWaitUntil:
+          visible: 'Water today'
+          timeout: 15000
+      - repeat:
+          while:
+            visible: 'Delete: Water, .*'
+          times: 6
+          commands:
+            - runFlow:
+                file: common/tap-label.yaml
+                env:
+                  LABEL: 'Delete: Water, .*'
+            - waitForAnimationToEnd
+      - runFlow:
+          file: common/tap-label.yaml
+          env:
+            LABEL: 'Close'
 
 # The Health screen shows «Water» only with the Water module on.
 - tapOn: 'Profile'
@@ -124,10 +151,8 @@ androidWebViewHierarchy: devtools
           index: 1
 
 # Edited in the app, the own log goes to Health with the new amount: after «Refresh» it is still one log, now 400 ml.
-- runFlow:
-    file: common/tap-label.yaml
-    env:
-      LABEL: 'Edit: Water, .*, 250.ml'
+# The edit button has text inside, so on Android its aria-label lands in the text, not in resource-id.
+- tapOn: 'Edit: Water, .*, 250.ml'
 - extendedWaitUntil:
     visible: 'Amount'
     timeout: 15000
@@ -144,8 +169,9 @@ androidWebViewHierarchy: devtools
 - tapOn: 'Drink'
 - waitForAnimationToEnd
 - tapOn: 'Save'
+# Saved: the list shows the 400 ml row («Entry updated» toast is gone too fast for iOS Maestro).
 - extendedWaitUntil:
-    visible: 'Entry updated'
+    visible: 'Edit: Water, .*, 400.ml'
     timeout: 15000
 - runFlow:
     file: common/tap-label.yaml
