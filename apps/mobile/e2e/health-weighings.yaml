@@ -94,8 +94,10 @@ androidWebViewHierarchy: devtools
 
 # Today's weigh-in typed in the app.
 - tapOn: 'Today'
-- extendedWaitUntil:
-    visible: 'All weigh-ins.*'
+# The weight card is below the first screen on the Android emulator.
+- scrollUntilVisible:
+    element: 'All weigh-ins.*'
+    direction: DOWN
     timeout: 15000
 - tapOn: 'All weigh-ins.*'
 - extendedWaitUntil:
@@ -129,8 +131,10 @@ androidWebViewHierarchy: devtools
     env:
       SEED: manual
 - tapOn: 'Today'
-- extendedWaitUntil:
-    visible: 'All weigh-ins.*'
+# The weight card is below the first screen on the Android emulator.
+- scrollUntilVisible:
+    element: 'All weigh-ins.*'
+    direction: DOWN
     timeout: 15000
 - tapOn: 'All weigh-ins.*'
 - extendedWaitUntil:
