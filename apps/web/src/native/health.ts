@@ -418,22 +418,40 @@ export function startHealthSync(db: Db, userId: number) {
   const timer = setInterval(() => {
     if (!pass) run(true);
   }, HEALTH_SYNC_MS);
-  let removeApp: (() => Promise<void>) | undefined;
+  const removers: (() => Promise<void>)[] = [];
+  const keep = async (listener: { remove: () => Promise<void> }) => {
+    if (stopped) await listener.remove();
+    else removers.push(() => listener.remove());
+  };
+  // iOS wakes the app on a new weighing (ADR-0066 §5); the observer stays on after sign-out.
+  let observe = () => {};
+  const offObserve = subscribe(() => observe());
   void (async () => {
     if (import.meta.env.MODE !== 'native') return;
     const { App } = await import('@capacitor/app');
-    const listener = await App.addListener('appStateChange', (state) => {
-      if (state.isActive) run(true);
-    });
-    if (stopped) await listener.remove();
-    else removeApp = () => listener.remove();
-  })();
+    await keep(
+      await App.addListener('appStateChange', (state) => {
+        if (state.isActive) run(true);
+      }),
+    );
+    const plugin = (await healthPlugin())?.plugin;
+    if (!plugin || stopped) return;
+    observe = () =>
+      void Promise.resolve()
+        .then(() =>
+          plugin.observeWeighings({ on: readHealthWeighings(userId) }),
+        )
+        .catch(() => {}); // Android: not implemented
+    observe();
+    await keep(await plugin.addListener('weighingsChanged', () => run()));
+  })().catch(() => {});
   run(true);
   return () => {
     stopped = true;
     clearInterval(timer);
     offChange();
     offToggle();
-    void removeApp?.();
+    offObserve();
+    removers.forEach((remove) => void remove());
   };
 }

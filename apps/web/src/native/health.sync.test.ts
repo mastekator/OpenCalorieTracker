@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Db } from '../data/db';
-import { HEALTH_SYNC_MS, startHealthSync, syncHealthNow } from './health';
+import {
+  HEALTH_SYNC_MS,
+  setHealthWeighings,
+  startHealthSync,
+  syncHealthNow,
+} from './health';
 
 const plugin = vi.hoisted(() => ({
   listMeals: vi.fn(async () => ({ meals: [] })),
@@ -70,4 +75,43 @@ it('every 15 minutes while open, not after stop', async () => {
   stop();
   await vi.advanceTimersByTimeAsync(HEALTH_SYNC_MS);
   expect(plugin.listMeals).toHaveBeenCalledTimes(2);
+});
+
+it('iOS observes weighings while on; a new one runs a pass, not after stop', async () => {
+  vi.stubEnv('MODE', 'native');
+  let changed: (() => void) | undefined;
+  const remove = vi.fn(async () => {});
+  const observeWeighings = vi.fn<(options: { on: boolean }) => Promise<void>>(
+    async () => {},
+  );
+  Object.assign(plugin, {
+    observeWeighings,
+    addListener: async (_: string, listener: () => void) => {
+      changed = listener;
+      return { remove };
+    },
+  });
+  localStorage.setItem('oct.healthMeals.736', '1');
+  stop = startHealthSync(db, 736);
+  await vi.waitFor(() =>
+    expect(observeWeighings).toHaveBeenLastCalledWith({ on: false }),
+  );
+  setHealthWeighings(736, true);
+  await vi.waitFor(() =>
+    expect(observeWeighings).toHaveBeenLastCalledWith({ on: true }),
+  );
+  setHealthWeighings(736, false);
+  await vi.waitFor(() =>
+    expect(observeWeighings).toHaveBeenLastCalledWith({ on: false }),
+  );
+  await vi.waitFor(() => expect(changed).toBeDefined());
+  await syncHealthNow(db, 736);
+  const before = plugin.listMeals.mock.calls.length;
+  changed!();
+  await vi.waitFor(() =>
+    expect(plugin.listMeals.mock.calls.length).toBe(before + 1),
+  );
+  stop();
+  stop = undefined;
+  expect(remove).toHaveBeenCalled();
 });

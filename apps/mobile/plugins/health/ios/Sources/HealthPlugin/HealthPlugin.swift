@@ -23,6 +23,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "writeSamples", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteSamples", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readSteps", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "observeWeighings", returnType: CAPPluginReturnPromise),
         ]
         #if DEBUG
         // Absent from a release build: the bridge answers «not implemented».
@@ -54,6 +55,43 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         HKQuantityType(.bodyMass), HKQuantityType(.height),
         HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
     ]
+
+    /// ADR-0066 §5: the weight observer, kept on across launches while «Weigh-ins» is on.
+    private var observer: HKObserverQuery?
+    private let observingKey = "oct.healthObserveWeighings"
+
+    override public func load() {
+        // A background launch by HealthKit delivers the change to the query registered here.
+        if UserDefaults.standard.bool(forKey: observingKey) { observe(true) }
+    }
+
+    @objc func observeWeighings(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        UserDefaults.standard.set(on, forKey: observingKey)
+        DispatchQueue.main.async {
+            self.observe(on)
+            call.resolve()
+        }
+    }
+
+    private func observe(_ on: Bool) {
+        let weight = samples["weight"]!.type
+        guard on != (observer != nil) else { return }
+        guard on else {
+            store.stop(observer!)
+            observer = nil
+            store.disableBackgroundDelivery(for: weight) { _, _ in }
+            return
+        }
+        let query = HKObserverQuery(sampleType: weight, predicate: nil) { [weak self] _, completion, error in
+            // Always: without it HealthKit wakes the app less and less often.
+            defer { completion() }
+            if error == nil { self?.notifyListeners("weighingsChanged", data: [:]) }
+        }
+        store.execute(query)
+        observer = query
+        store.enableBackgroundDelivery(for: weight, frequency: .immediate) { _, _ in }
+    }
 
     @objc func isAvailable(_ call: CAPPluginCall) {
         call.resolve(["available": HKHealthStore.isHealthDataAvailable()])
