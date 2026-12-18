@@ -328,6 +328,8 @@ describe('GET /api/export', () => {
           ml: 200,
           micros: { vitCMg: 40 },
           barcode: '4006381333931',
+          clientId: 'hc:juice',
+          healthId: 'hc:juice',
         })
       ).status,
     ).toBe(201);
@@ -339,13 +341,12 @@ describe('GET /api/export', () => {
     await log({ drinkKey: 'water', date: '2026-10-01' });
     await call('PUT', '/water/goal', { date: '2026-10-01', goalMl: 2500 });
 
-    const file = octExportSchema.parse(
-      JSON.parse(
-        (
-          await t.download('/export?from=2026-11-01&to=2026-11-30')
-        ).body.toString(),
-      ),
-    );
+    const raw = (
+      await t.download('/export?from=2026-11-01&to=2026-11-30')
+    ).body.toString();
+    // Where an entry came from stays out of the file (ADR-0066 §1).
+    expect(raw).not.toContain('health');
+    const file = octExportSchema.parse(JSON.parse(raw));
     expect(file.drinkEntries!.map((e) => [e.drinkKey, e.name])).toEqual([
       [`custom:${latte.id}`, 'Latte'],
       ['juice', undefined],
