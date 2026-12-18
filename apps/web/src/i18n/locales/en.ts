@@ -3457,6 +3457,10 @@ export const en = {
     edit_row: 'Edit: {name}, {time}, {amount}',
     edit_amount: 'Amount',
     edit_time: 'Time',
+    from_apple_health:
+      'From Apple Health. Once you edit or delete it, Apple Health won’t change it or bring it back.',
+    from_health_connect:
+      'From Health Connect. Once you edit or delete it, Health Connect won’t change it or bring it back.',
     edit_time_err: 'No later than {time}',
     edit_drink_label: 'Drink',
     edit_counts: 'Count as water',

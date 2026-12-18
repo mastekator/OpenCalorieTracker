@@ -152,3 +152,26 @@ export const LongNameLargeTextNarrowDark: Story = {
   ...LongNameLargeTextNarrow,
   globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };
+
+/** W2: a log from Health, before any edit: the note says Health won't touch it after. */
+const FROM_HEALTH = { ...BEER, clientId: 'hk:w1', healthId: 'hk:w1' };
+export const FromHealth: Story = { args: { entry: FROM_HEALTH } };
+export const FromHealthDark: Story = { ...FromHealth, globals: dark };
+export const FromHealthConnectRussian: Story = {
+  args: { entry: { ...FROM_HEALTH, clientId: 'hc:w1', healthId: 'hc:w1' } },
+  globals: { locale: 'ru' },
+};
+/** 320 px, RU, large text: the note wraps, nothing scrolls sideways. */
+export const FromHealthLargeTextNarrow: Story = {
+  ...FromHealth,
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+export const FromHealthLargeTextNarrowDark: Story = {
+  ...FromHealthLargeTextNarrow,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
+};
+/** Once edited, Health no longer owns it: no note. */
+export const FromHealthEdited: Story = {
+  args: { entry: { ...FROM_HEALTH, healthEdited: true } },
+};

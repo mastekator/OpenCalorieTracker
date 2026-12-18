@@ -3649,6 +3649,10 @@ const ru: DeepPartial<typeof en> = {
     edit_row: 'Изменить: {name}, {time}, {amount}',
     edit_amount: 'Объём',
     edit_time: 'Время',
+    from_apple_health:
+      'Из «Здоровья». Если поправить или удалить, «Здоровье» её больше не изменит и не вернёт.',
+    from_health_connect:
+      'Из Health Connect. Если поправить или удалить, Health Connect её больше не изменит и не вернёт.',
     edit_time_err: 'Не позже {time}',
     edit_drink_label: 'Напиток',
     edit_counts: 'Считать в воду',
