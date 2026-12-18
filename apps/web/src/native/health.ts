@@ -488,6 +488,12 @@ export async function syncHealthWeighings(
 ) {
   // As for meals: before the whole history is here, typed weighings would look missing.
   if (!(await db.get('kv', 'fullSyncAt'))) return;
+  // Revoked in the system settings (or the check failed): skipped, the screen turns the switch off.
+  const allowed = await plugin.checkAuthorization().then(
+    (r) => r.weighings || r.weighingsRead,
+    () => false,
+  );
+  if (!allowed) return;
   const first = localStorage.getItem(importKey(userId)) === null;
   const from = daysBack(now, first ? 365 : HEALTH_DAYS);
   const range = { from: from.toISOString(), to: now.toISOString() };
