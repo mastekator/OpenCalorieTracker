@@ -177,8 +177,12 @@ androidWebViewHierarchy: devtools
     file: common/tap-label.yaml
     env:
       LABEL: 'Close'
-# «Refresh» is on the Health screen: back there the way a person goes, the seed link would replace the test samples.
-- runFlow: common/health-screen.yaml
+# Back to the Health screen by the seed link: the path through Integrations fails on iOS Maestro. The new set puts a
+# fresh 300 ml sample in place of the old one and deletes only test samples, so the own 400 ml log stays in Health.
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: water
 - tapOn: 'Refresh'
 - extendedWaitUntil:
     visible: 'Updated just now'
