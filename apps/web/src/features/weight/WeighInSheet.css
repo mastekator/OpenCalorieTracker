@@ -25,6 +25,10 @@
   height: var(--icon-size-sm);
 }
 
+.weigh-in__note--health svg {
+  color: var(--color-accent);
+}
+
 .weigh-in__value {
   display: flex;
   align-items: center;

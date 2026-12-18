@@ -1312,6 +1312,10 @@ export const en = {
     fl_oz: 'fl oz',
   },
   weighing: {
+    from_apple_health:
+      'From Apple Health. Once you edit or delete it, Apple Health won’t change it or bring it back.',
+    from_health_connect:
+      'From Health Connect. Once you edit or delete it, Health Connect won’t change it or bring it back.',
     has: 'has a weighing',
     legend_has: 'weigh-in logged',
     legend_future: 'future days unavailable',
@@ -1357,6 +1361,21 @@ export const en = {
     saved_norm: 'Logged {weight} · target {kcal} kcal',
     saved_for: 'Logged weight for {date}',
     deleted: 'Deleted {date} · {weight}',
+  },
+  weight: {
+    // A weighing's origin (ADR-0066 §1): the mark in the list and the Source column.
+    source: {
+      apple_health: 'Apple Health',
+      health_connect: 'Health Connect',
+      apple_health_from: 'from Apple Health',
+      health_connect_from: 'from Health Connect',
+    },
+    table: {
+      when: 'When',
+      weight: 'Weight',
+      fat: 'Body fat',
+      source: 'Source',
+    },
   },
   weight_card: {
     all: 'All weigh-ins',

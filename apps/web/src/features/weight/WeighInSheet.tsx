@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import {
   CalendarDays,
   ChevronRight,
+  Heart,
   Info,
   Minus,
   Plus,
@@ -22,6 +23,7 @@ import {
   weightToKg,
   type ProfileResponse,
   type Units,
+  type HealthWeighing,
   type Weighing,
 } from '@oct/shared';
 import { useT } from '../../i18n';
@@ -36,7 +38,7 @@ import { usePressRepeat } from '../../ui/usePressRepeat';
 import { WeightRuler } from '../../ui/WeightRuler/WeightRuler';
 import '../../ui/WeightStepper/WeightStepper.css';
 import { UNDO_MS } from '../diary/undoDelete';
-import { NB, useWeightFormat } from './format';
+import { healthSource, NB, useWeightFormat } from './format';
 import './WeighInSheet.css';
 
 /** Where the ruler starts with no weighing and no profile weight. */
@@ -49,7 +51,7 @@ type Props = {
   today: string;
   units: Units;
   /** The weight diary, any order. */
-  weighings: readonly Weighing[];
+  weighings: readonly HealthWeighing[];
   /** Birth date bounds the calendar; profile and manual norm go into the «saved» toast. */
   profile: ProfileResponse;
   /** Date of the weighing to edit; without it the sheet logs a new one. */
@@ -132,6 +134,10 @@ function WeighIn({
     }).format(n);
   const weight = (v: number) => `${num(v)}${NB}${unit}`;
   const fmt = useWeightFormat(units);
+  const editedOne =
+    edit === undefined ? undefined : weighings.find((w) => w.date === edit);
+  // Health's note until the weighing is edited (ADR-0066 §1).
+  const source = editedOne ? healthSource(editedOne) : null;
   const short = fmt.short;
   const dayName = (d: string) =>
     d === today ? t('weighing.today', { date: short(d) }) : fmt.day(d);
@@ -378,6 +384,12 @@ function WeighIn({
             {takenFat !== undefined &&
               fat === null &&
               ` ${t('weighing.fat_stays', { fat: fmt.fat(takenFat) })}`}
+          </p>
+        )}
+        {source && (
+          <p className="weigh-in__note weigh-in__note--health">
+            <Heart aria-hidden="true" />
+            {t(`weighing.from_${source}`)}
           </p>
         )}
         <div className="weigh-in__value">
