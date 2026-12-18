@@ -50,13 +50,13 @@ const set = (label: RegExp, value: string) => async () => {
   fireEvent.change(field, { target: { value } });
 };
 
-/** The Amount and Time fields: [box, field] of each, once the sheet is up. */
+/** The Amount and Time fields, once the sheet is up. */
 const fields = async () => {
   const time = await within(document.body).findByLabelText(/^(Time|Время)$/);
   const amount = await within(document.body).findByLabelText(
     /^(Amount|Объём)$/,
   );
-  return [amount, time].map((input) => input.closest('.field')!);
+  return [amount.closest('.field')!, time.closest('.field')!] as const;
 };
 
 /** Opened: the entry as logged, «Save» off until something changes. */
@@ -65,7 +65,7 @@ export const Opened: Story = {
   play: async () => {
     const [amount, time] = (await fields()).map((f) =>
       f.getBoundingClientRect(),
-    );
+    ) as [DOMRect, DOMRect];
     await expect(time.top).toBe(amount.top);
     await expect(Math.round(time.width)).toBe(Math.round(amount.width));
   },
