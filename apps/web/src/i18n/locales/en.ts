@@ -416,7 +416,7 @@ export const en = {
       energy: 'Burned calories',
       energy_desc: 'Active energy for each day',
       energy_note:
-        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+        'Connect your scale and watch to Apple Health\u00a0— OCT takes the data from there.',
       intro_energy: 'Read burned calories',
       intro_energy_desc:
         'Active energy for each day, shown next to what you ate.',
@@ -503,7 +503,7 @@ export const en = {
         'Next, Health Connect asks for permissions. Turn on Height.',
       energy_list: 'Read from Health Connect',
       energy_note:
-        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+        'Connect your scale and watch to Health Connect\u00a0— OCT takes the data from there.',
       intro_system_energy:
         'Next, Health Connect asks for permissions. Turn on Active calories burned.',
       intro_system_steps:
