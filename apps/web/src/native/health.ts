@@ -59,6 +59,9 @@ function setFlag(flag: Flag, userId: number, on: boolean) {
   listeners.forEach((l) => l());
 }
 
+/** Runs one more sync pass, as a switch change does: native e2e put new samples in (ADR-0066 §7). */
+export const healthChanged = () => listeners.forEach((l) => l());
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);

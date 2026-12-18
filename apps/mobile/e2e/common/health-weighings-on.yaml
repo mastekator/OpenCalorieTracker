@@ -1,0 +1,9 @@
+# Turns «Weigh-ins» on from the Health screen, up to the system question if there is one.
+appId: io.github.mastekator.opencalorietracker
+---
+- tapOn: 'Weigh-ins'
+- extendedWaitUntil:
+    visible: 'Continue'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Continue'

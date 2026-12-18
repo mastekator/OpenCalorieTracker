@@ -3,6 +3,8 @@ import { useLocation, useSearch } from 'wouter';
 import { ApiError } from '../api/client';
 import { useSignOut } from '../features/settings/useSignOut';
 import { useT } from '../i18n';
+import { HEALTH_PATH } from '../features/settings/IntegrationsScreen';
+import { seedE2eHealth } from '../native/e2eHealth';
 import { listenDeepLinks } from '../native/links';
 import { serverUrl } from '../native/server';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
@@ -21,6 +23,11 @@ export function DeepLinks() {
   useEffect(
     () =>
       listenDeepLinks((link) => {
+        // No trace where the plugin refuses (a release build): no toast, no other screen.
+        if (link.kind === 'e2eHealth')
+          return void seedE2eHealth(link.seed).then(
+            (done) => done && signedIn.current && navigate(HEALTH_PATH),
+          );
         const url = link.kind === 'connect' ? encodeURIComponent(link.url) : '';
         if (signedIn.current)
           navigate(url ? `/?connect=${url}` : '/?capture', { replace: true });

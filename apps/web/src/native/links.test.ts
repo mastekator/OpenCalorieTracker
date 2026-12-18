@@ -20,6 +20,18 @@ vi.mock('@capacitor/app', () => {
 });
 
 describe('parseDeepLink', () => {
+  it('reads the e2e Health seed links only with a known set', () => {
+    expect(
+      parseDeepLink('opencalorietracker://e2e/health?seed=weighings'),
+    ).toEqual({ kind: 'e2eHealth', seed: 'weighings' });
+    expect(
+      parseDeepLink('opencalorietracker://e2e/health?seed=nope'),
+    ).toBeNull();
+    expect(
+      parseDeepLink('opencalorietracker://e2e/other?seed=clear'),
+    ).toBeNull();
+  });
+
   it('reads capture and connect', () => {
     expect(parseDeepLink('opencalorietracker://capture')).toEqual({
       kind: 'capture',
