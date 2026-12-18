@@ -31,17 +31,18 @@ androidWebViewHierarchy: devtools
       - runFlow: common/health-weighings-on.yaml
       # A fresh emulator shows the Health Connect onboarding once before the first permission screen.
       - extendedWaitUntil:
-          visible: 'Don.t allow|Get started'
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?|Get started'
           timeout: 60000
       - runFlow:
           when:
             visible: 'Get started'
           commands:
             - tapOn: 'Get started'
+      # API 34 opens on a header with «Cancel» and «Allow»; newer versions name «Cancel» «Don't allow».
       - extendedWaitUntil:
-          visible: 'Don.t allow'
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
           timeout: 30000
-      - tapOn: 'Don.t allow'
+      - tapOn: 'Don.t allow|Cancel'
       - extendedWaitUntil:
           visible: 'No access to weight in Health Connect'
           timeout: 15000
@@ -52,8 +53,12 @@ androidWebViewHierarchy: devtools
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: 'Allow all'
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
           timeout: 60000
+      # The «Allow all» switch is below the header, out of the first screen on API 34.
+      - scrollUntilVisible:
+          element: 'Allow all'
+          direction: DOWN
       - tapOn: 'Allow all'
       - tapOn: 'Allow'
 # Apple Health asks once per install: a run on the same simulator finds the answer given.
