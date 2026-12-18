@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, Info } from 'lucide-react';
+import { Activity, ChevronRight, Footprints, Info } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
@@ -10,15 +10,49 @@ type Props = {
   kcal: number;
   /** When the phone last sent it, ISO. */
   updatedAt: string;
+  /** Today's steps read on this phone (ADR-0066 §6), for reference only. */
+  steps?: number;
   /** The norm comes from the adaptive estimate: the sheet says it already counts what is burned. */
   adaptive?: boolean;
 };
 
-/** «Burned N kcal» at the bottom of the day card and its explanation sheet (OCT-164 4.1). */
-export function BurnedLine({ kcal, updatedAt, adaptive = false }: Props) {
+function StepsText({ steps }: { steps: number }) {
+  const { t, num } = useT();
+  return (
+    <span>
+      <b>{t('today.steps', { count: steps, n: num(steps) })}</b>
+    </span>
+  );
+}
+
+/** Steps alone, «Burned calories» off: a plain line, nothing to open (OCT-1129 L2). */
+export function StepsLine({ steps }: { steps: number }) {
+  const { t, num } = useT();
+  return (
+    <div
+      className="burned-line"
+      role="group"
+      aria-label={t('today.steps_label', { n: num(steps) })}
+    >
+      <Footprints aria-hidden="true" />
+      <span className="burned-line__text">
+        <StepsText steps={steps} />
+        <small>{t('today.burned_from')}</small>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * «Burned N kcal» at the bottom of the day card and its explanation sheet (OCT-164 4.1), with
+ * today's steps as a second item (OCT-1129 L1).
+ */
+export function BurnedLine(props: Props) {
   const { t, num, locale } = useT();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const { steps } = props;
+  const { kcal, updatedAt, adaptive = false } = props;
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(
     new Date(updatedAt),
   );
@@ -27,7 +61,15 @@ export function BurnedLine({ kcal, updatedAt, adaptive = false }: Props) {
       <button
         type="button"
         className="burned-line"
-        aria-label={t('today.burned_label', { kcal: num(kcal), time })}
+        aria-label={
+          steps === undefined
+            ? t('today.burned_label', { kcal: num(kcal), time })
+            : t('today.burned_steps_label', {
+                kcal: num(kcal),
+                n: num(steps),
+                time,
+              })
+        }
         onClick={() => setOpen(true)}
       >
         <Activity aria-hidden="true" />
@@ -40,6 +82,7 @@ export function BurnedLine({ kcal, updatedAt, adaptive = false }: Props) {
               {t('today.kcal')}
             </b>
           </span>
+          {steps !== undefined && <StepsText steps={steps} />}
           <small>{t('today.burned_from')}</small>
         </span>
         <ChevronRight aria-hidden="true" />
@@ -61,10 +104,17 @@ export function BurnedLine({ kcal, updatedAt, adaptive = false }: Props) {
           <p className="burned-sheet__body">
             {t('burned.sheet.body', { time })}
           </p>
+          {steps !== undefined && (
+            <p className="burned-sheet__steps">
+              <span>{t('burned.sheet.steps')}</span>
+              <b>{num(steps)}</b>
+            </p>
+          )}
           <p className="burned-sheet__note">
             <Info aria-hidden="true" />
             <span>
               {t(adaptive ? 'burned.sheet.note_adaptive' : 'burned.sheet.note')}
+              {steps !== undefined && ` ${t('burned.sheet.steps_note')}`}
             </span>
           </p>
         </div>

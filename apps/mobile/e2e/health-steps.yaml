@@ -1,0 +1,82 @@
+# «Steps» with Health (ADR-0066 §6): today's steps from another source show on Today, kept on this phone only.
+# Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Steps» off.
+appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
+---
+# Clearing the data of an open app makes Android kill its next process too, a second later.
+- stopApp
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+    # No access to Health Connect: the flow answers the system itself. Maestro never changes Apple Health access.
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- runFlow: common/login.yaml
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: clear
+
+- tapOn: 'Steps'
+- extendedWaitUntil:
+    visible: 'Continue'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Continue'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # A fresh emulator shows the Health Connect onboarding once before the first permission screen.
+      - extendedWaitUntil:
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?|Get started'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Get started'
+          commands:
+            - tapOn: 'Get started'
+      - extendedWaitUntil:
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
+          timeout: 30000
+      # The «Allow all» switch is below the header, out of the first screen on API 34.
+      - scrollUntilVisible:
+          element: 'Allow all'
+          direction: DOWN
+      - tapOn: 'Allow all'
+      - tapOn: 'Allow'
+# Apple Health asks once per install: a run on the same simulator finds the answer given.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Turn On All|Weigh-ins'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Turn On All'
+          commands:
+            - tapOn: 'Turn On All'
+            - tapOn: 'Allow'
+
+# Steps in Health: the pass after the seed reads them, Today shows them.
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: steps
+- tapOn: 'Today'
+- extendedWaitUntil:
+    visible: '.*8.420 steps.*'
+    timeout: 30000
+
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: clear
+- tapOn: 'Steps'

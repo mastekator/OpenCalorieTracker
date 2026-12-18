@@ -19,6 +19,10 @@
   cursor: pointer;
 }
 
+div.burned-line {
+  cursor: default;
+}
+
 .burned-line:not(:last-child) {
   margin-bottom: 0;
   border-radius: 0;
@@ -54,7 +58,7 @@
 }
 
 @media (hover: hover) {
-  .burned-line:hover {
+  button.burned-line:hover {
     background: var(--color-hover);
   }
 }
@@ -63,7 +67,7 @@
   outline-offset: calc(var(--focus-ring-width) * -1);
 }
 
-.burned-line:active {
+button.burned-line:active {
   background: var(--color-surface-2);
 }
 
@@ -90,6 +94,19 @@
   font-weight: normal;
   letter-spacing: normal;
   color: var(--color-text-secondary);
+}
+
+.burned-sheet__steps {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-separator);
+}
+
+.burned-sheet__steps b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .burned-sheet__body {
