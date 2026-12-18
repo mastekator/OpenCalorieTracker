@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { addDays } from '../dates.js';
 import { barcodeSchema } from '../meals.js';
+import { healthIdSchema } from '../weight/schemas.js';
 import {
   checkMicrosGrams,
   microsSchema,
@@ -85,7 +86,10 @@ const entrySnapshotSchema = z.object({
 });
 
 const entryBase = {
-  clientId: z.uuid(),
+  /** A uuid, or the `healthId` of a drink from Health (ADR-0066 §1): a replay keeps the first one. */
+  clientId: z.union([z.uuid(), healthIdSchema]),
+  /** The Health sample the entry came from; equals `clientId`. */
+  healthId: healthIdSchema.optional(),
   date: z.iso.date(),
   takenAt: z.iso.datetime({ offset: true }),
   ml: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max),
@@ -109,7 +113,19 @@ export const drinkEntryInputSchema = z
     }),
     z.strictObject({ ...entryBase, photo: entrySnapshotSchema }),
   ])
-  .superRefine((e, ctx) => checkMicrosGrams({ ...e, grams: e.ml }, ctx));
+  .superRefine((e, ctx) => {
+    checkMicrosGrams({ ...e, grams: e.ml }, ctx);
+    // A Health clientId comes with its healthId, a uuid without one.
+    if (
+      (e.healthId ?? e.clientId) !== e.clientId ||
+      (!e.healthId && !z.uuid().safeParse(e.clientId).success)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['healthId'],
+        message: 'clientId must be the healthId',
+      });
+  });
 export type DrinkEntryInput = z.infer<typeof drinkEntryInputSchema>;
 
 /**
@@ -379,6 +395,9 @@ export interface DrinkEntry extends DrinkSnapshot {
   drinkKey: string | null;
   micros?: Micros;
   barcode?: string;
+  /** Only on entries from Health (ADR-0066 §1); `healthEdited` once edited in OCT. */
+  healthId?: string;
+  healthEdited?: boolean;
   deleted: boolean;
 }
 

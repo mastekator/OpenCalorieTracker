@@ -19,7 +19,9 @@ import {
   type IllustrationId,
   type Micros,
   microOverGrams,
+  healthIdSchema,
 } from '@oct/shared';
+import { z } from 'zod';
 import type { OwnDrink } from '../ai/questions.js';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -73,6 +75,8 @@ export interface EntryRow {
   carbs_g: number;
   micros: string | null;
   barcode: string | null;
+  health_id: string | null;
+  health_edited: 0 | 1;
   deleted: 0 | 1;
   rev: number;
 }
@@ -106,6 +110,10 @@ export const toDrinkEntry = (r: EntryRow): DrinkEntry => ({
   carbsG: r.carbs_g,
   ...(r.micros !== null && { micros: JSON.parse(r.micros) as Micros }),
   ...(r.barcode !== null && { barcode: r.barcode }),
+  ...(r.health_id !== null && {
+    healthId: r.health_id,
+    healthEdited: r.health_edited === 1,
+  }),
   deleted: r.deleted === 1,
 });
 
@@ -221,8 +229,8 @@ export function drinkStore(db: Database) {
       const rev = bumpRev(db, userId);
       db.prepare(
         `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
-         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, health_id, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         userId,
         input.clientId,
@@ -239,6 +247,7 @@ export function drinkStore(db: Database) {
         snap.carbsG,
         input.micros ? JSON.stringify(input.micros) : null,
         input.barcode ?? null,
+        input.healthId ?? null,
         rev,
       );
       if (mcpKey !== undefined)
@@ -296,7 +305,7 @@ export function drinkStore(db: Database) {
         .prepare(
           `UPDATE drink_entries SET taken_at = ?, drink_key = ?, name = ?, illustration = ?,
            ml = ?, counts_water = ?, kcal = ?, protein_g = ?, fat_g = ?, carbs_g = ?, micros = ?,
-           barcode = ?, rev = ?
+           barcode = ?, health_edited = health_id IS NOT NULL, rev = ?
            WHERE user_id = ? AND client_id = ?`,
         )
         .run(
@@ -345,6 +354,8 @@ export function drinkStore(db: Database) {
     deleteDrinkEntry,
   };
 }
+
+const healthQuery = z.object({ healthId: healthIdSchema.optional() });
 
 /** The user's own drinks, water goal and drink entries (ADR-0028 §3); reads come through /api/sync. */
 export function drinkRoutes({ config, db }: AppDeps) {
@@ -501,11 +512,27 @@ export function drinkRoutes({ config, db }: AppDeps) {
         return c.json(editDrinkEntry(userId, row, patch, snapshot));
       },
     )
-    .delete('/drink-entries/:clientId', requireUser, (c) => {
-      const userId = c.var.user.id;
-      const entry = findEntry(userId, c.req.param('clientId'));
-      if (!entry) throw new ApiError(404, 'not_found');
-      if (!entry.deleted) deleteDrinkEntry(userId, entry.client_id);
-      return c.body(null, 204);
-    });
+    .delete(
+      '/drink-entries/:clientId',
+      requireUser,
+      validate('query', healthQuery),
+      (c) => {
+        const userId = c.var.user.id;
+        const { healthId } = c.req.valid('query');
+        const entry = findEntry(userId, c.req.param('clientId'));
+        // Deleted in Health (ADR-0066 §1): only an unedited entry of that sample goes, else a no-op.
+        if (healthId !== undefined) {
+          if (
+            entry?.health_id === healthId &&
+            !entry.health_edited &&
+            !entry.deleted
+          )
+            deleteDrinkEntry(userId, entry.client_id);
+          return c.body(null, 204);
+        }
+        if (!entry) throw new ApiError(404, 'not_found');
+        if (!entry.deleted) deleteDrinkEntry(userId, entry.client_id);
+        return c.body(null, 204);
+      },
+    );
 }

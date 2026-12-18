@@ -171,7 +171,12 @@ export async function planExport(
          WHERE user_id = @userId AND deleted = 0 AND ${inPeriod('date')} ORDER BY date, taken_at, id`,
       )
       .all(params) as EntryRow[]
-  ).map((r) => ({ ...toDrinkEntry(r), deleted: undefined }));
+  ).map((r) => ({
+    ...toDrinkEntry(r),
+    deleted: undefined,
+    healthId: undefined,
+    healthEdited: undefined,
+  }));
   // Own drinks and goals are settings, exported whole: a period's first-day goal may come from an earlier row.
   const drinks = (
     db

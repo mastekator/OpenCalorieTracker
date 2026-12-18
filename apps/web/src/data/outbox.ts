@@ -740,8 +740,11 @@ async function drinkSource(tx: Tx, key: string) {
   return own && { ...own, per100: own };
 }
 
-/** Removes a drink entry by its uuid; an unsent one just leaves the queue, nothing is sent. */
-export const deleteDrinkEntry = (db: Db, clientId: string) =>
+/**
+ * Removes a drink entry by its uuid; an unsent one just leaves the queue, nothing is sent.
+ * `healthId`: deleted in Health, the server keeps an entry edited in OCT (ADR-0066 §1).
+ */
+export const deleteDrinkEntry = (db: Db, clientId: string, healthId?: string) =>
   local(db, async (tx) => {
     await tx.objectStore('drinkEntries').delete(clientId);
     const opId = `drink:${clientId}`;
@@ -751,7 +754,11 @@ export const deleteDrinkEntry = (db: Db, clientId: string) =>
     for (const o of ops) await outbox.delete(o.seq!);
     const create = ops.find((o) => o.kind === 'createDrinkEntry');
     if (!create || create.sent)
-      await outbox.add({ kind: 'deleteDrinkEntry', clientId: opId });
+      await outbox.add({
+        kind: 'deleteDrinkEntry',
+        clientId: opId,
+        ...(healthId !== undefined && { healthId }),
+      });
   });
 
 type CreateDrinkOp = Extract<Op, { kind: 'createDrinkEntry' }>;
@@ -1070,7 +1077,7 @@ export function requestOf(op: Op): {
     case 'deleteDrinkEntry':
       return {
         method: 'DELETE',
-        path: `/api/drink-entries/${op.clientId.slice('drink:'.length)}`,
+        path: `/api/drink-entries/${op.clientId.slice('drink:'.length)}${op.healthId === undefined ? '' : `?healthId=${encodeURIComponent(op.healthId)}`}`,
       };
     case 'createDose':
       return { method: 'POST', path: '/api/supplement-doses', body: op.body };
