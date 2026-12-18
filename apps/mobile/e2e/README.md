@@ -59,7 +59,9 @@ Health screen. A release build ignores the link. The sets are in `apps/web/src/n
 Writing needs Health access, so a flow seeds after it allowed «Weigh-ins»; `common/health-seed.yaml` opens the link.
 Run one flow alone with its file instead of the folder: `maestro test … apps/mobile/e2e/health-weighings.yaml`.
 
-- `health-weighings.yaml` (weigh-ins, then «Refresh») and `health-profile.yaml` run on iOS only for now: on the Android emulator later steps do not find the page text.
+- `health-weighings.yaml` (weigh-ins, then «Refresh») runs on Android and iOS. It scrolls up to the Weight screen header
+  before its checks: the screen opens scrolled as far down as «Today» was. A second run on the same server passes too.
+- `health-profile.yaml` runs on iOS only for now: on the Android emulator later steps do not find the page text.
   Its Android branches stay inside a `runFlow` with `when: platform: iOS`; remove that wrapper to run it on Android.
 - `clearState` reinstalls the app on iOS, which resets its Apple Health access: the flow answers the system sheet each run.
   Maestro finds its buttons on iOS 18, as in CI. From iOS 26 the sheet is outside the app's view tree: answer it by hand

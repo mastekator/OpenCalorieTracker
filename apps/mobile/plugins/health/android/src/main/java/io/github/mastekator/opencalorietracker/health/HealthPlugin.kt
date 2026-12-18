@@ -201,15 +201,15 @@ class HealthPlugin : Plugin() {
         if (id == null || eaten == null) return call.reject("id and date are required")
         val version = (call.getInt("version") ?: 0).toLong()
         val grams = { key: String -> Mass.grams(maxOf(0.0, call.getDouble(key) ?: 0.0)) }
-        val offset = ZoneId.systemDefault().rules.getOffset(eaten)
         run(call) {
+            val (start, end) = span(eaten)
+            val offset = ZoneId.systemDefault().rules.getOffset(start)
             client.insertRecords(
                 listOf(
                     NutritionRecord(
-                        // A record is an interval: one minute from the meal's time.
-                        startTime = eaten,
+                        startTime = start,
                         startZoneOffset = offset,
-                        endTime = eaten.plusSeconds(60),
+                        endTime = end,
                         endZoneOffset = offset,
                         metadata = Metadata.manualEntry(clientRecordId = id, clientRecordVersion = version),
                         energy = Energy.kilocalories(maxOf(0.0, call.getDouble("kcal") ?: 0.0)),
@@ -284,16 +284,18 @@ class HealthPlugin : Plugin() {
     fun writeSamples(call: PluginCall) {
         val type = sampleType(call) ?: return
         val items = call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()
-        val records = items.map { item ->
-            val id = item.optString("id")
-            val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull()
-            if (!id.startsWith(OWN) || time == null || !item.has("value")) {
-                return call.reject("each item needs an oct: id, time and value")
-            }
-            // Health Connect replaces on a higher version and ignores the same or a lower one.
-            record(type, time, item.getDouble("value"), Metadata.manualEntry(clientRecordId = id, clientRecordVersion = item.optLong("version")))
+        val valid = items.all { item ->
+            item.optString("id").startsWith(OWN) && item.has("value") &&
+                runCatching { Instant.parse(item.optString("time")) }.isSuccess
         }
+        if (!valid) return call.reject("each item needs an oct: id, time and value")
+        // Built inside run: a record Health Connect refuses rejects the call instead of crashing the app.
         run(call) {
+            val records = items.map { item ->
+                // Health Connect replaces on a higher version and ignores the same or a lower one.
+                val metadata = Metadata.manualEntry(clientRecordId = item.getString("id"), clientRecordVersion = item.optLong("version"))
+                record(type, Instant.parse(item.getString("time")), item.getDouble("value"), metadata)
+            }
             if (records.isNotEmpty()) client.insertRecords(records)
             call.resolve()
         }
@@ -317,11 +319,12 @@ class HealthPlugin : Plugin() {
         if (!BuildConfig.DEBUG) return call.unimplemented()
         val name = call.getString("type") ?: ""
         val type = if (name == "steps") StepsRecord::class else sampleTypes[name] ?: return call.reject("unknown type")
-        val records = (call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()).mapNotNull { item ->
-            val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull() ?: return@mapNotNull null
-            record(type, time, item.optDouble("value"), Metadata.manualEntry(clientRecordId = "$TEST${UUID.randomUUID()}", clientRecordVersion = 1))
-        }
+        val items = call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()
         run(call) {
+            val records = items.mapNotNull { item ->
+                val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull() ?: return@mapNotNull null
+                record(type, time, item.optDouble("value"), Metadata.manualEntry(clientRecordId = "$TEST${UUID.randomUUID()}", clientRecordVersion = 1))
+            }
             if (records.isNotEmpty()) client.insertRecords(records)
             call.resolve()
         }
@@ -373,10 +376,20 @@ class HealthPlugin : Plugin() {
         else -> error("unsupported record")
     }
 
-    /** Instant records at `time`; interval ones (water, steps) one minute from it. */
-    private fun record(type: KClass<out Record>, time: Instant, value: Double, metadata: Metadata): Record {
+    /**
+     * One minute from `time`, never after now: Health Connect throws on a future record, and the
+     * time may come from a clock a little ahead of the phone's. A future time lands on now on purpose.
+     */
+    private fun span(time: Instant): Pair<Instant, Instant> {
+        val now = Instant.now()
+        val start = minOf(time, now.minusSeconds(1))
+        return start to minOf(start.plusSeconds(60), now)
+    }
+
+    /** Instant records at `time`; interval ones (water, steps) one minute from it; never in the future. */
+    private fun record(type: KClass<out Record>, at: Instant, value: Double, metadata: Metadata): Record {
+        val (time, end) = span(at)
         val offset = ZoneId.systemDefault().rules.getOffset(time)
-        val end = time.plusSeconds(60)
         return when (type) {
             WeightRecord::class -> WeightRecord(time = time, zoneOffset = offset, weight = Mass.kilograms(value), metadata = metadata)
             BodyFatRecord::class -> BodyFatRecord(time = time, zoneOffset = offset, percentage = Percentage(value), metadata = metadata)
