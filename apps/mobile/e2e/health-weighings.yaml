@@ -121,9 +121,18 @@ androidWebViewHierarchy: devtools
 - waitForAnimationToEnd
 - tapOn: 'Save'
 # The Weight screen opens scrolled as far down as «Today» was (OCT-1151): back to its header first.
-- scrollUntilVisible:
-    element: 'First weigh-in'
-    direction: UP
+# Swipes start mid-screen: scrollUntilVisible UP starts at the top edge and pulls down the Android notification shade.
+- repeat:
+    while:
+      notVisible: 'First weigh-in'
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 40%
+          end: 50%, 85%
+          duration: 400
+- extendedWaitUntil:
+    visible: 'First weigh-in'
     timeout: 15000
 - extendedWaitUntil:
     visible: '81.0'
@@ -143,9 +152,18 @@ androidWebViewHierarchy: devtools
     timeout: 15000
 - tapOn: 'All weigh-ins.*'
 # The Weight screen opens scrolled as far down as «Today» was (OCT-1151): back to its header first.
-- scrollUntilVisible:
-    element: 'First weigh-in'
-    direction: UP
+# Swipes start mid-screen: scrollUntilVisible UP starts at the top edge and pulls down the Android notification shade.
+- repeat:
+    while:
+      notVisible: 'First weigh-in'
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 40%
+          end: 50%, 85%
+          duration: 400
+- extendedWaitUntil:
+    visible: 'First weigh-in'
     timeout: 30000
 - assertVisible: '81.0'
 - assertNotVisible: '.*90.2.*'
