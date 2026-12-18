@@ -122,9 +122,10 @@ androidWebViewHierarchy: devtools
 - tapOn: 'Save'
 # The Weight screen opens scrolled as far down as «Today» was (OCT-1151): back to its header first.
 # Swipes start mid-screen: scrollUntilVisible UP starts at the top edge and pulls down the Android notification shade.
+# The «Body fat» tab marks the header: with the three test weigh-ins the card says «since …», not «First weigh-in».
 - repeat:
     while:
-      notVisible: 'First weigh-in'
+      notVisible: 'Body fat'
     times: 6
     commands:
       - swipe:
@@ -132,7 +133,7 @@ androidWebViewHierarchy: devtools
           end: 50%, 85%
           duration: 400
 - extendedWaitUntil:
-    visible: 'First weigh-in'
+    visible: 'Body fat'
     timeout: 15000
 - extendedWaitUntil:
     visible: '81.0'
