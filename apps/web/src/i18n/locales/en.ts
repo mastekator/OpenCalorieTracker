@@ -405,7 +405,8 @@ export const en = {
         'Meals aren’t written: writing energy, protein, fat and carbs isn’t allowed. Allow it in Settings → Privacy & Security → Health → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Settings',
       profile: 'Profile',
-      profile_desc: 'Height, birth date and sex',
+      profile_desc:
+        'Height, birth date and sex update your profile automatically; height from OCT goes to Apple Health',
       intro_profile: 'Read height, birth date and sex',
       intro_profile_desc:
         'Your profile updates by itself when these change in Apple Health. Change it by hand, and it stays until they change again.',
@@ -478,7 +479,9 @@ export const en = {
       denied_body:
         'Meals aren’t written: writing nutrition isn’t allowed. Allow it in Health Connect → App permissions → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Health Connect',
-      profile_desc: 'Height',
+      profile: 'Height',
+      profile_desc:
+        'Updates your profile automatically, from OCT to Health Connect',
       intro_profile: 'Read height',
       intro_profile_desc:
         'Your profile updates by itself when your height changes in Health Connect. Change it by hand, and it stays until it changes again.',

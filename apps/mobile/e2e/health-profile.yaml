@@ -27,7 +27,7 @@ androidWebViewHierarchy: devtools
             SEED: clear
 
       # By the row's own words: «Profile» is the tab's name too, and a relative selector found the tab.
-      - tapOn: 'Height, birth date and sex'
+      - tapOn: 'Height, birth date and sex.*'
       - extendedWaitUntil:
           visible: 'Continue'
           timeout: 15000
@@ -62,4 +62,4 @@ androidWebViewHierarchy: devtools
           file: common/health-seed.yaml
           env:
             SEED: clear
-      - tapOn: 'Height, birth date and sex'
+      - tapOn: 'Height, birth date and sex.*'

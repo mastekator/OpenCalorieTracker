@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Activity, CircleAlert, CircleCheck, Flame, Scale } from 'lucide-react';
+import {
+  Activity,
+  CircleAlert,
+  CircleCheck,
+  Flame,
+  Scale,
+  UserRound,
+} from 'lucide-react';
 import { useUserId } from '../../app/SessionContext';
 import { useDb, useWeighings } from '../../data/DataContext';
 import { deleteEnergy } from '../../api/energy';
@@ -214,11 +221,11 @@ export function HealthView({
               checked={profileOn}
               disabled={!available}
               onChange={(v) => onToggleProfile?.(v)}
-              label={t('integr.health.profile')}
+              label={h('profile')}
             />
           }
         >
-          {t('integr.health.profile')}
+          {h('profile')}
         </ListRow>
       </List>
       <List
@@ -293,7 +300,7 @@ export function HealthView({
             </ListRow>
           ) : intro === 'profile' ? (
             <ListRow
-              icon={<Scale />}
+              icon={<UserRound />}
               description={h('intro_profile_desc')}
               chevron={false}
             >
