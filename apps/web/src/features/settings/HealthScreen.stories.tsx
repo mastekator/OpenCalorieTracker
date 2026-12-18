@@ -73,6 +73,24 @@ export const EnergyOffNarrow: Story = {
 export const AndroidEnergyIntro: Story = {
   args: { android: true, intro: 'energy' },
 };
+/** OCT-1129: «Steps» under «Burned calories» in «Read from…». */
+export const StepsOn: Story = {
+  args: { energyOn: true, stepsOn: true, onToggleSteps: fn() },
+};
+export const StepsOnDark: Story = {
+  ...StepsOn,
+  globals: { theme: 'dark' },
+};
+/** G4: the sheet stresses that steps never leave the phone. */
+export const StepsIntro: Story = { args: { intro: 'steps' } };
+export const AndroidStepsIntro: Story = {
+  args: { android: true, intro: 'steps' },
+};
+/** 320 px, Russian: the caption wraps, the switch stays right. */
+export const StepsNarrow: Story = {
+  ...StepsOn,
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
 export const AndroidDenied: Story = { args: { android: true, denied: true } };
 /** Android 9–13 without a current Health Connect: install or update it from Google Play. */
 export const AndroidInstall: Story = {

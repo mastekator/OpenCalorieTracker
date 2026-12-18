@@ -54,6 +54,7 @@ Health screen. A release build ignores the link. The sets are in `apps/web/src/n
 | `weighings` | weight 3, 2 and 1 days ago, body fat 3 and 2 days ago: «Imported 3 weigh-ins, 2 with body fat» |
 | `manual`    | weight 90.2 kg today, where `health-weighings.yaml` typed its own                              |
 | `profile`   | height 181 cm today: `health-profile.yaml` sees it come into the profile by itself             |
+| `steps`     | 8,420 steps today: `health-steps.yaml` sees them on Today                                      |
 | `clear`     | none                                                                                           |
 
 Writing needs Health access, so a flow seeds after it allowed «Weigh-ins»; `common/health-seed.yaml` opens the link.
@@ -63,6 +64,7 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
   before its checks: the screen opens scrolled as far down as «Today» was. A second run on the same server passes too.
 - `health-profile.yaml` runs on iOS only for now: on the Android emulator later steps do not find the page text.
   Its Android branches stay inside a `runFlow` with `when: platform: iOS`; remove that wrapper to run it on Android.
+- `health-steps.yaml` turns «Steps» on, seeds today's steps and finds them in the Burned line on Today.
 - `clearState` reinstalls the app on iOS, which resets its Apple Health access: the flow answers the system sheet each run.
   Maestro finds its buttons on iOS 18, as in CI. From iOS 26 the sheet is outside the app's view tree: answer it by hand
   (select all topics, «Continue», «All Recorded Data», «Allow») within a minute. «Don't allow» («Cancel» on API 34) is in the Android branch only,

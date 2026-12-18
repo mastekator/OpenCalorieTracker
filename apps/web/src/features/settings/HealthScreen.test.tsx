@@ -6,6 +6,7 @@ import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import {
   readHealthEnergy,
+  readHealthSteps,
   readHealthMeals,
   readHealthWeighings,
 } from '../../native/health';
@@ -229,6 +230,20 @@ it('«Burned calories» «Not now»: nothing read or sent', async () => {
   expect(plugin.readActiveEnergy).not.toHaveBeenCalled();
   expect(energyApi.putEnergy).not.toHaveBeenCalled();
   expect(readHealthEnergy(736)).toBe(false);
+});
+
+it('«Steps»: our sheet says they stay on the phone, the OS asked for steps, off forgets', async () => {
+  await show();
+  fireEvent.click(await screen.findByRole('switch', { name: 'Steps' }));
+  await screen.findByText('Show steps');
+  expect(screen.getByText(/never go to the server/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() => expect(readHealthSteps(736)).toBe(true));
+  expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+    types: ['steps'],
+  });
+  fireEvent.click(screen.getByRole('switch', { name: 'Steps' }));
+  expect(readHealthSteps(736)).toBe(false);
 });
 
 it('turning «Burned calories» off and «Delete»: the server’s energy is deleted', async () => {
