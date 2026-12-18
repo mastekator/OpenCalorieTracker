@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 /** What the app asks the OS for: each type only when its switch is turned on (ADR-0048 §6). */
 export type HealthType =
@@ -91,6 +91,16 @@ export interface HealthPlugin {
   }): Promise<void>;
   /** Debug builds only: deletes every `e2e:` sample. */
   clearTestSamples(): Promise<void>;
+  /**
+   * iOS only (ADR-0066 §5): watches new weighings, waking the app in the background too, and stays on
+   * across launches until called with `on: false`. Android answers «not implemented».
+   */
+  observeWeighings(options: { on: boolean }): Promise<void>;
+  /** A weighing was added or deleted in Health (iOS, while `observeWeighings` is on). */
+  addListener(
+    eventName: 'weighingsChanged',
+    listener: () => void,
+  ): Promise<PluginListenerHandle>;
   /** The app's page in the system settings, where Health access is changed. */
   openSettings(): Promise<void>;
 }
