@@ -1,7 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { HealthPlugin } from '@oct/health';
 import type { Db } from '../data/db';
-import { startHealthSync, syncHealthWeighings } from './health';
+import {
+  readHealthWeighings,
+  startHealthSync,
+  syncHealthNow,
+  syncHealthWeighings,
+} from './health';
 
 const outbox = vi.hoisted(() => ({
   putWeighing: vi.fn(async () => {}),
@@ -14,6 +19,13 @@ const plugin = vi.hoisted(() => ({
   writeSamples: vi.fn(async () => {}),
   deleteSamples: vi.fn(async () => {}),
   listMeals: vi.fn(async () => ({ meals: [] })),
+  checkAuthorization: vi.fn<HealthPlugin['checkAuthorization']>(async () => ({
+    meals: true,
+    weighings: true,
+    weighingsRead: true,
+    water: true,
+    height: true,
+  })),
 }));
 vi.mock('../data/outbox', () => outbox);
 vi.mock('@oct/health', () => ({ Health: plugin }));
@@ -149,4 +161,29 @@ it('«Weigh-ins» off: nothing read', async () => {
   stop = startHealthSync(db, 736);
   await vi.waitFor(() => expect(plugin.listMeals).toHaveBeenCalled());
   expect(plugin.readSamples).not.toHaveBeenCalled();
+});
+
+it('access revoked, or the check failed: weigh-ins skipped, meals still go, the pass does not fail', async () => {
+  vi.stubEnv('MODE', 'native');
+  localStorage.setItem('oct.healthMeals.736', '1');
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  for (const check of [
+    () =>
+      plugin.checkAuthorization.mockResolvedValueOnce({
+        meals: true,
+        weighings: false,
+        weighingsRead: false,
+        water: false,
+        height: false,
+      }),
+    () => plugin.checkAuthorization.mockRejectedValueOnce(new Error('gone')),
+  ]) {
+    vi.clearAllMocks();
+    check();
+    expect(await syncHealthNow(db, 736)).toBe(true);
+    expect(plugin.listMeals).toHaveBeenCalledTimes(1);
+    expect(plugin.readSamples).not.toHaveBeenCalled();
+    expect(plugin.writeSamples).not.toHaveBeenCalled();
+    expect(readHealthWeighings(736)).toBe(true);
+  }
 });
