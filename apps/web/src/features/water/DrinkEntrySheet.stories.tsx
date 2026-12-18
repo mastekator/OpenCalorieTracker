@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, within } from 'storybook/test';
+import { expect, fireEvent, within } from 'storybook/test';
 import { largeText } from '../../../.storybook/largeText';
 import type { DrinkEditResult } from '../../data/outbox';
 import { DrinkEntrySheet } from './DrinkEntrySheet';
@@ -50,8 +50,26 @@ const set = (label: RegExp, value: string) => async () => {
   fireEvent.change(field, { target: { value } });
 };
 
+/** The Amount and Time fields: [box, field] of each, once the sheet is up. */
+const fields = async () => {
+  const time = await within(document.body).findByLabelText(/^(Time|Время)$/);
+  const amount = await within(document.body).findByLabelText(
+    /^(Amount|Объём)$/,
+  );
+  return [amount, time].map((input) => input.closest('.field')!);
+};
+
 /** Opened: the entry as logged, «Save» off until something changes. */
-export const Opened: Story = {};
+export const Opened: Story = {
+  // OCT-1154: with the usual text size both fields share one row, as halves.
+  play: async () => {
+    const [amount, time] = (await fields()).map((f) =>
+      f.getBoundingClientRect(),
+    );
+    await expect(time.top).toBe(amount.top);
+    await expect(Math.round(time.width)).toBe(Math.round(amount.width));
+  },
+};
 export const OpenedDark: Story = { globals: dark };
 export const OpenedRussian: Story = { globals: { locale: 'ru' } };
 /** The owner's example: 500 → 330 ml, the old kcal struck through, «Save» on. */
@@ -150,5 +168,26 @@ export const LongNameLargeTextNarrow: Story = {
 };
 export const LongNameLargeTextNarrowDark: Story = {
   ...LongNameLargeTextNarrow,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
+};
+
+/** OCT-1154: large text at 320 px: the whole time shows, Time wraps under Amount. */
+export const TimeLargeTextNarrow: Story = {
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' } },
+  play: async () => {
+    const [, time] = await fields();
+    const box = time.querySelector<HTMLElement>('.field__box')!;
+    const shown = box.getBoundingClientRect().width;
+    box.style.width = 'max-content';
+    const needed = box.getBoundingClientRect().width;
+    box.style.width = '';
+    await expect(shown).toBeGreaterThanOrEqual(needed);
+    const root = document.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+export const TimeLargeTextNarrowDark: Story = {
+  ...TimeLargeTextNarrow,
   globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };
