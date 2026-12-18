@@ -1,5 +1,5 @@
 # «Water» with Health (ADR-0066 §4, §7): the system question, water another app logged comes into «Water today»
-# with the source mark; water logged in the app goes to Health and is not read back; a deleted log from Health
+# with the source mark; water logged and edited in the app goes to Health and is not read back; a deleted log from Health
 # does not come back. Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Water» off.
 appId: io.github.mastekator.opencalorietracker
 # On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
@@ -123,6 +123,67 @@ androidWebViewHierarchy: devtools
           text: 'Delete: Water, .*, 250.ml'
           index: 1
 
+# Edited in the app, the own log goes to Health with the new amount: after «Refresh» it is still one log, now 400 ml.
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Edit: Water, .*, 250.ml'
+- extendedWaitUntil:
+    visible: 'Amount'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Amount'
+- extendedWaitUntil:
+    visible:
+      text: '.*'
+      focused: true
+    timeout: 15000
+- eraseText
+- inputText: '400'
+# Closes the keyboard, which covers «Save»: the sheet title.
+- tapOn: 'Drink'
+- waitForAnimationToEnd
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'Entry updated'
+    timeout: 15000
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
+- tapOn: 'Refresh'
+- extendedWaitUntil:
+    visible: 'Updated just now'
+    timeout: 30000
+- tapOn: 'Today'
+- tapOn: '.*% of the goal'
+- extendedWaitUntil:
+    visible: 'Water today'
+    timeout: 15000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: 'Delete: Water, .*, 300.ml'
+      - assertVisible:
+          id: 'Delete: Water, .*, 400.ml'
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 400.ml'
+          index: 1
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 250.ml'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: 'Delete: Water, .*, 300.ml'
+      - assertVisible: 'Delete: Water, .*, 400.ml'
+      - assertNotVisible:
+          text: 'Delete: Water, .*, 400.ml'
+          index: 1
+      - assertNotVisible: 'Delete: Water, .*, 250.ml'
+
 # Deleted in the app, the log from Health does not come back on the next passes.
 - runFlow:
     file: common/tap-label.yaml
@@ -135,9 +196,9 @@ androidWebViewHierarchy: devtools
 - runFlow:
     file: common/tap-label.yaml
     env:
-      LABEL: 'Delete: Water, .*, 250.ml'
+      LABEL: 'Delete: Water, .*, 400.ml'
 - extendedWaitUntil:
-    notVisible: '.*250.ml'
+    notVisible: '.*400.ml'
     timeout: 15000
 - runFlow:
     file: common/tap-label.yaml
