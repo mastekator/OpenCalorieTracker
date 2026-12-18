@@ -70,6 +70,18 @@ androidWebViewHierarchy: devtools
             - tapOn: 'Turn On All'
             - tapOn: 'Allow'
 
+# Back to the top of the Health screen: the seed waits for «Weigh-ins», and the link keeps the scroll.
+# A swipe from mid-screen, as a scroll UP from the top edge opens the notification shade on Android.
+- repeat:
+    while:
+      notVisible: 'Weigh-ins'
+    times: 5
+    commands:
+      - swipe:
+          start: 50%, 40%
+          end: 50%, 85%
+      - waitForAnimationToEnd
+
 # Steps in Health: the pass after the seed reads them, Today shows them.
 - runFlow:
     file: common/health-seed.yaml
