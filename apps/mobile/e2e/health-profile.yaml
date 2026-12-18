@@ -26,10 +26,8 @@ androidWebViewHierarchy: devtools
           env:
             SEED: clear
 
-      # The «Profile» row, not the «Profile» tab below the lists.
-      - tapOn:
-          text: 'Profile'
-          above: 'Write to .*'
+      # By the row's own words: «Profile» is the tab's name too, and a relative selector found the tab.
+      - tapOn: 'Height, birth date and sex'
       - extendedWaitUntil:
           visible: 'Continue'
           timeout: 15000
@@ -51,17 +49,17 @@ androidWebViewHierarchy: devtools
           file: common/health-seed.yaml
           env:
             SEED: profile
+      # The «Profile» tab, the last one of the bar.
       - tapOn:
-          text: 'Profile'
-          below: 'Write to .*'
-      - extendedWaitUntil:
-          visible: '181'
+          point: '90%,95%'
+      # Height is below the first screen of the profile.
+      - scrollUntilVisible:
+          element: '181'
+          direction: DOWN
           timeout: 30000
 
       - runFlow:
           file: common/health-seed.yaml
           env:
             SEED: clear
-      - tapOn:
-          text: 'Profile'
-          above: 'Write to .*'
+      - tapOn: 'Height, birth date and sex'
