@@ -79,6 +79,7 @@ import {
 import { useCapture } from '../meals/CaptureContext';
 import { DropZone } from '../meals/DropZone';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
+import { SyncPull } from '../settings/HealthScreen';
 import { DrinksMealRow, kcalDrinks } from '../water/DrinksMealRow';
 import { useVolume } from '../water/format';
 import { AmountSheet } from '../water/AmountSheet';
@@ -432,6 +433,7 @@ export function TodayScreen() {
 
   return (
     <>
+      {NATIVE && <SyncPull />}
       <TodayView
         today={today}
         meals={meals}
