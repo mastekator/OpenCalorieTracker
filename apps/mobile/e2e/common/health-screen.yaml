@@ -1,0 +1,22 @@
+# Opens the Health screen from any tab: Profile, Settings, Integrations, then the Health row.
+appId: io.github.mastekator.opencalorietracker
+---
+- tapOn: 'Profile'
+- runFlow:
+    file: tap-label.yaml
+    env:
+      LABEL: 'Settings'
+- scrollUntilVisible:
+    element: 'Integrations'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Integrations'
+- scrollUntilVisible:
+    element: 'Apple Health|Health Connect'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Apple Health|Health Connect'
+- extendedWaitUntil:
+    visible: 'Weigh-ins'
+    timeout: 30000
+- waitForAnimationToEnd

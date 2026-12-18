@@ -177,6 +177,8 @@ androidWebViewHierarchy: devtools
     file: common/tap-label.yaml
     env:
       LABEL: 'Close'
+# «Refresh» is on the Health screen: back there the way a person goes, the seed link would replace the test samples.
+- runFlow: common/health-screen.yaml
 - tapOn: 'Refresh'
 - extendedWaitUntil:
     visible: 'Updated just now'
