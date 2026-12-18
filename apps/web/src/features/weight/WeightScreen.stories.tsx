@@ -233,3 +233,42 @@ export const FatNarrowPoundsEnglish: Story = {
   ...FatNarrowPounds,
   globals: { viewport: { value: 'phone320' } },
 };
+
+/** OCT-1141: the last weighings from Health, one edited (no mark), one entered by hand. */
+const HEALTH: CardWeighing[] = DIARY.map((w, i, all) => {
+  const back = all.length - 1 - i;
+  if (back > 6 || back === 2) return w;
+  if (back === 4) return { ...w, healthId: 'hk:edited', healthEdited: true };
+  return {
+    ...w,
+    bodyFatPct: 25.4 + back / 10,
+    healthId: back === 5 ? `hc:${w.date}` : `hk:${w.date}`,
+  };
+});
+/** The page fits the window, no sideways scroll (320 px, OCT-1141 AC-2). */
+const noSideScroll: Story['play'] = async ({ canvas }) => {
+  await canvas.findAllByText(/^(Apple Health|Здоровье)$/);
+  const page = document.documentElement;
+  if (page.scrollWidth > page.clientWidth)
+    throw new Error(`scrolls sideways: ${page.scrollWidth}px`);
+};
+export const FromHealth: Story = { args: { weighings: HEALTH } };
+export const FromHealthDark: Story = { ...FromHealth, globals: dark };
+export const FromHealth320: Story = {
+  ...FromHealth,
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  play: noSideScroll,
+};
+export const FromHealth320Dark: Story = {
+  ...FromHealth320,
+  globals: { ...FromHealth320.globals, ...dark },
+};
+export const FromHealthDesktop: Story = { ...FromHealth, globals: desktop };
+export const FromHealthDesktopDark: Story = {
+  ...FromHealth,
+  globals: { ...desktop, ...dark },
+};
+export const FromHealthDesktopRussian: Story = {
+  ...FromHealth,
+  globals: { ...desktop, locale: 'ru' },
+};

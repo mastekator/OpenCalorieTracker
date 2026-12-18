@@ -15,6 +15,7 @@ import {
   round1,
   type ProfileResponse,
   type Units,
+  type HealthWeighing,
   type Weighing,
 } from '@oct/shared';
 import type { MealStatus } from '../../data/outbox';
@@ -36,7 +37,7 @@ const PAD = 6;
 /** The smallest vertical span, kg: small swings stay small (OCT-189 §1). */
 const MIN_RANGE_KG = 2;
 
-export type CardWeighing = Weighing & { status: MealStatus };
+export type CardWeighing = HealthWeighing & { status: MealStatus };
 
 type Props = {
   /** Local today, `YYYY-MM-DD`. */
