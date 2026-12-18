@@ -125,6 +125,8 @@ type Kv = {
     date: string;
     weightKg: number | null;
     bodyFatPct?: number | null;
+    healthId?: string | null;
+    healthEdited?: boolean;
   }>;
   /** Today's active energy, as a phone would send it (ADR-0048 §7). */
   energyDays: Rows<{
@@ -531,6 +533,33 @@ function nextSupplementPosition(all: Kv['supplements']) {
 const activeSupplements = (all: Kv['supplements']) =>
   Object.values(all).filter((s) => !s.deleted && s.stoppedOn === null);
 
+/**
+ * Deleted keeps a NULL row for sync; no weighing is a no-op. The user's deletion keeps
+ * `healthId`; with `healthId` (deleted in Health) only an unedited weighing of that sample goes.
+ */
+async function deleteWeighing(
+  db: ServerDb,
+  weighings: Kv['weighings'],
+  date: string,
+  healthId: string | null,
+) {
+  const w = weighings[date];
+  if (
+    w?.weightKg == null ||
+    (healthId !== null && (w.healthId !== healthId || w.healthEdited))
+  )
+    return;
+  weighings[date] = {
+    date,
+    weightKg: null,
+    bodyFatPct: null,
+    healthId: healthId === null ? w.healthId : null,
+    healthEdited: healthId === null && !!w.healthEdited,
+    rev: await bump(db),
+  };
+  await put(db, 'weighings', weighings);
+}
+
 /** The profile weight follows the latest weighing by date, as `syncProfileWeight` on the server (ADR-0016 §2). */
 async function weighingsChanged(db: ServerDb) {
   const latest = Object.values(await get(db, 'weighings'))
@@ -877,38 +906,60 @@ async function route(
     case 'PUT /weighings/:id': {
       const date = valid(z.iso.date(), id);
       const req = valid(weighingRequestSchema, body);
-      const { weightKg } = req;
+      const { weightKg, healthId } = req;
       const profile = await get(db, 'profile');
       if (
         weighingDateError(date, addDays(today(), 1), profile.profile.birthDate)
       )
         throw new ApiError(400, 'validation_failed');
       const weighings = await get(db, 'weighings');
-      // No key keeps the stored fat, null clears it (ADR-0065 §2).
-      const bodyFatPct =
-        req.bodyFatPct === undefined
-          ? (weighings[date]?.bodyFatPct ?? null)
-          : req.bodyFatPct;
-      weighings[date] = { date, weightKg, bodyFatPct, rev: await bump(db) };
-      await put(db, 'weighings', weighings);
+      const old = weighings[date];
+      // From Health: never over a typed weighing or the user's deletion of that sample (ADR-0066 §1).
+      const kept =
+        healthId !== undefined &&
+        old &&
+        (old.weightKg === null
+          ? old.healthId === healthId
+          : !old.healthId || old.healthEdited);
+      if (!kept) {
+        // No key keeps the stored fat, null clears it (ADR-0065 §2).
+        const bodyFatPct =
+          req.bodyFatPct === undefined
+            ? (old?.bodyFatPct ?? null)
+            : req.bodyFatPct;
+        weighings[date] = {
+          date,
+          weightKg,
+          bodyFatPct,
+          healthId: healthId ?? old?.healthId ?? null,
+          healthEdited: healthId === undefined && !!old?.healthId,
+          rev: await bump(db),
+        };
+        await put(db, 'weighings', weighings);
+      }
+      const now = weighings[date]!;
       return {
-        weighing: { date, weightKg, bodyFatPct },
+        weighing:
+          now.weightKg === null
+            ? null
+            : strip({ ...now, date, weightKg: now.weightKg }),
         profile: await weighingsChanged(db),
       };
     }
     case 'DELETE /weighings/:id': {
       const date = valid(z.iso.date(), id);
+      const healthId = url.searchParams.get('healthId');
       const weighings = await get(db, 'weighings');
-      // Deleted keeps a NULL row for sync; no weighing is a no-op.
-      if (weighings[date]?.weightKg != null) {
-        weighings[date] = {
-          date,
-          weightKg: null,
-          bodyFatPct: null,
-          rev: await bump(db),
-        };
-        await put(db, 'weighings', weighings);
-      }
+      await deleteWeighing(db, weighings, date, healthId);
+      return { profile: await weighingsChanged(db) };
+    }
+    case 'DELETE /weighings': {
+      if (url.searchParams.get('source') !== 'health')
+        throw new ApiError(400, 'validation_failed');
+      const weighings = await get(db, 'weighings');
+      for (const w of Object.values(weighings))
+        if (w.healthId && !w.healthEdited)
+          await deleteWeighing(db, weighings, w.date, w.healthId);
       return { profile: await weighingsChanged(db) };
     }
     case 'PUT /awards': {

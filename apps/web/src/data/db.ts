@@ -31,6 +31,7 @@ import type {
   StoredAward,
   Supplement,
   WaterGoal,
+  HealthWeighing,
   Weighing,
 } from '@oct/shared';
 
@@ -87,7 +88,7 @@ export interface OctDb extends DBSchema {
   /** Photos taken offline, by meal clientId (OCT-77). */
   photos: { key: string; value: StoredPhoto };
   /** The weight diary, one weighing per day (ADR-0016 §4). */
-  weighings: { key: string; value: Weighing };
+  weighings: { key: string; value: HealthWeighing };
   /** Active energy per day from the phone, read-only here (ADR-0048 §7). */
   energyDays: { key: string; value: StoredEnergyDay };
   /** Recipes, read-only offline (ADR-0023 §4). */
@@ -152,8 +153,8 @@ export type Op = {
   | { kind: 'patchSettings'; body: AccountSettingsPatch }
   | { kind: 'putIllustrationChoice'; body: IllustrationChoiceInput }
   | { kind: 'putPhotoRetention'; body: PhotoRetention }
-  | { kind: 'putWeighing'; body: Weighing }
-  | { kind: 'deleteWeighing'; date: string }
+  | { kind: 'putWeighing'; body: Weighing & { healthId?: string } }
+  | { kind: 'deleteWeighing'; date: string; healthId?: string }
   | { kind: 'putAwards'; body: StoredAward[] }
   | { kind: 'putChallengeMonth'; month: string; body: ChallengeMonthPut }
   | { kind: 'createDrinkEntry'; body: DrinkEntryInput }

@@ -6,7 +6,9 @@ import { bumpRev } from '../sync/rev.js';
 /**
  * Saves the day's weighing, replacing one already there; call inside a transaction. No
  * `bodyFatPct` keeps the stored one, `null` clears it (ADR-0065 §2). A write of the user is no
- * longer the import's.
+ * longer the import's, and one over a weighing from Health marks it edited (ADR-0066 §1).
+ * With `healthId` it is written from Health: a live weighing entered by hand or a deletion of
+ * that same sample stays. Returns whether anything was written.
  */
 export function putWeighing(
   db: Database,
@@ -14,34 +16,66 @@ export function putWeighing(
   date: string,
   weightKg: number,
   bodyFatPct?: number | null,
+  healthId?: string,
 ) {
+  if (healthId !== undefined) {
+    const row = db
+      .prepare(
+        'SELECT weight_kg AS kg, health_id AS id, health_edited AS edited FROM weighings WHERE user_id = ? AND date = ?',
+      )
+      .get(userId, date) as
+      { kg: number | null; id: string | null; edited: number } | undefined;
+    if (row && row.kg !== null && (row.id === null || row.edited)) return false;
+    if (row && row.kg === null && row.id === healthId) return false;
+  }
   const fat =
     bodyFatPct === undefined ? '' : ', body_fat_pct = excluded.body_fat_pct';
+  const origin =
+    healthId === undefined
+      ? 'health_edited = weighings.health_id IS NOT NULL'
+      : 'health_id = excluded.health_id, health_edited = 0';
   db.prepare(
-    `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, health_id, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, date) DO UPDATE SET
-       weight_kg = excluded.weight_kg${fat}, import_id = NULL, rev = excluded.rev, updated_at = excluded.updated_at`,
+       weight_kg = excluded.weight_kg${fat}, import_id = NULL, ${origin}, rev = excluded.rev, updated_at = excluded.updated_at`,
   ).run(
     userId,
     date,
     weightKg,
     bodyFatPct ?? null,
+    healthId ?? null,
     bumpRev(db, userId),
     Date.now(),
   );
+  return true;
 }
 
-/** Marks the day's weighing deleted (NULL keeps it for sync); no weighing is a no-op. Inside a transaction. */
-export function deleteWeighing(db: Database, userId: number, date: string) {
+/**
+ * Marks the day's weighing deleted (NULL keeps it for sync); no weighing is a no-op. Inside a
+ * transaction. The user's deletion keeps `health_id`, so the same Health sample never returns;
+ * with `healthId` (deleted in Health) only an unedited weighing from that sample goes, and its
+ * day is free for a new one (ADR-0066 §1). Returns whether anything was deleted.
+ */
+export function deleteWeighing(
+  db: Database,
+  userId: number,
+  date: string,
+  healthId?: string,
+) {
   const exists = db
     .prepare(
-      'SELECT 1 FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL',
+      `SELECT 1 FROM weighings WHERE user_id = ? AND date = ? AND weight_kg IS NOT NULL${
+        healthId === undefined ? '' : ' AND health_id = ? AND health_edited = 0'
+      }`,
     )
-    .get(userId, date);
-  if (!exists) return;
+    .get(userId, date, ...(healthId === undefined ? [] : [healthId]));
+  if (!exists) return false;
   db.prepare(
-    'UPDATE weighings SET weight_kg = NULL, body_fat_pct = NULL, import_id = NULL, rev = ?, updated_at = ? WHERE user_id = ? AND date = ?',
+    `UPDATE weighings SET weight_kg = NULL, body_fat_pct = NULL, import_id = NULL${
+      healthId === undefined ? '' : ', health_id = NULL'
+    }, rev = ?, updated_at = ? WHERE user_id = ? AND date = ?`,
   ).run(bumpRev(db, userId), Date.now(), userId, date);
+  return true;
 }
 
 /**
@@ -67,7 +101,8 @@ export function importWeighing(
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, date) DO UPDATE SET
        weight_kg = excluded.weight_kg, body_fat_pct = excluded.body_fat_pct,
-       import_id = excluded.import_id, rev = excluded.rev, updated_at = excluded.updated_at
+       import_id = excluded.import_id, health_id = NULL, health_edited = 0,
+       rev = excluded.rev, updated_at = excluded.updated_at
      WHERE weighings.weight_kg IS NULL`,
   ).run(
     userId,
@@ -96,6 +131,19 @@ export function deleteImportWeighings(
     .pluck()
     .all(userId, importId) as string[];
   for (const date of dates) deleteWeighing(db, userId, date);
+}
+
+/**
+ * "Delete weighings from Health" (ADR-0066 §1): the unedited ones; edited, typed and imported
+ * stay. As deleted in Health, so turning the sync on again brings them back. Inside a transaction.
+ */
+export function deleteHealthWeighings(db: Database, userId: number) {
+  const rows = db
+    .prepare(
+      'SELECT date, health_id AS id FROM weighings WHERE user_id = ? AND health_id IS NOT NULL AND health_edited = 0 AND weight_kg IS NOT NULL',
+    )
+    .all(userId) as { date: string; id: string }[];
+  for (const r of rows) deleteWeighing(db, userId, r.date, r.id);
 }
 
 /**

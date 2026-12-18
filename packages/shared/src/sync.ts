@@ -45,6 +45,9 @@ export interface SyncResponse {
     weightKg: number | null;
     /** Absent from servers before ADR-0065. */
     bodyFatPct?: number | null;
+    /** Absent from servers before ADR-0066. */
+    healthId?: string | null;
+    healthEdited?: boolean;
   }[];
   /** Active energy per day; `activeKcal: null` = deleted (ADR-0048 §7). */
   energyDays?: { date: string; activeKcal: number | null; updatedAt: string }[];

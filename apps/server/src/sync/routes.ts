@@ -50,6 +50,8 @@ type Change =
       date: string;
       weightKg: number | null;
       bodyFatPct: number | null;
+      healthId: string | null;
+      healthEdited: number;
     }
   | {
       rev: number;
@@ -95,7 +97,8 @@ export function syncRoutes({ db }: AppDeps) {
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const weighings = db.prepare(
-    `SELECT rev, 'weighing' AS kind, date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings
+    `SELECT rev, 'weighing' AS kind, date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct,
+       health_id AS healthId, health_edited AS healthEdited FROM weighings
      WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const energyDays = db.prepare(
@@ -233,6 +236,8 @@ export function syncRoutes({ db }: AppDeps) {
               date: x.date,
               weightKg: x.weightKg,
               bodyFatPct: x.bodyFatPct,
+              healthId: x.healthId,
+              healthEdited: x.healthEdited === 1,
             });
           else if (x.kind === 'energyDay')
             (out.energyDays ??= []).push({
