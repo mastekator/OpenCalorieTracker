@@ -158,7 +158,7 @@ export type Op = {
   | { kind: 'putAwards'; body: StoredAward[] }
   | { kind: 'putChallengeMonth'; month: string; body: ChallengeMonthPut }
   | { kind: 'createDrinkEntry'; body: DrinkEntryInput }
-  | { kind: 'deleteDrinkEntry' }
+  | { kind: 'deleteDrinkEntry'; healthId?: string }
   | { kind: 'createDose'; body: DoseInput }
   | { kind: 'deleteDose' }
 );

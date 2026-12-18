@@ -458,6 +458,39 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('drink entries from Health: no revival, a Health delete skips an edited one', async () => {
+    const post = (clientId: string) =>
+      demoApi('/api/drink-entries', any, {
+        method: 'POST',
+        body: { ...drink, clientId, healthId: clientId },
+      });
+    const del = (clientId: string, healthId: string) =>
+      demoApi(`/api/drink-entries/${clientId}?healthId=${healthId}`, any, {
+        method: 'DELETE',
+      });
+    expect(await post('hk:a')).toMatchObject({
+      healthId: 'hk:a',
+      healthEdited: false,
+    });
+    await post('hk:b');
+    await del('hk:a', 'hk:b');
+    await del('hk:nope', 'hk:nope');
+    await demoApi('/api/drink-entries/hk:a', any, {
+      method: 'PATCH',
+      body: { ml: 300 },
+    });
+    await del('hk:a', 'hk:a');
+    await del('hk:b', 'hk:b');
+    expect(await post('hk:b')).toMatchObject({ deleted: true });
+    const { drinkEntries } = await sync(0);
+    expect(
+      drinkEntries!.map((e) => [e.clientId, e.healthEdited, e.deleted]),
+    ).toEqual([
+      ['hk:a', true, false],
+      ['hk:b', false, true],
+    ]);
+  });
+
   it('drink entries: PATCH edits in place, 404 for a deleted one', async () => {
     const entry = await demoApi('/api/drink-entries', any, {
       method: 'POST',

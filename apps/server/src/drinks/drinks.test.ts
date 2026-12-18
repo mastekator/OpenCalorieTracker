@@ -714,3 +714,122 @@ it("deletes the user's drinks, entries and goals with the user", async () => {
     count('water_goals'),
   ]).toEqual([0, 1, 0]);
 });
+
+describe('drink entries from Health (ADR-0066 §1)', () => {
+  const HK = 'hk:2C1E5A3B-0000-4000-8000-000000000001';
+  const fromHealth = (t: Awaited<ReturnType<typeof setup>>, id = HK) =>
+    t.log({ drinkKey: 'water', clientId: id, healthId: id });
+  const count = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.db.prepare('SELECT COUNT(*) FROM drink_entries').pluck().get();
+
+  it('keeps the first entry of a sample and never brings a deleted one back', async () => {
+    const t = await setup();
+    const first = await fromHealth(t);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toMatchObject({
+      clientId: HK,
+      healthId: HK,
+      healthEdited: false,
+    });
+    expect((await fromHealth(t)).status).toBe(200);
+    expect(count(t)).toBe(1);
+    const page = (await (await t.call('GET', '/sync?since=0')).json()) as {
+      drinkEntries: DrinkEntry[];
+    };
+    expect(page.drinkEntries).toEqual([
+      expect.objectContaining({ healthId: HK, healthEdited: false }),
+    ]);
+
+    expect((await t.call('DELETE', `/drink-entries/${HK}`)).status).toBe(204);
+    const again = await fromHealth(t);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ deleted: true });
+    expect(count(t)).toBe(1);
+  });
+
+  it('refuses a healthId that is not the clientId, and a non-uuid clientId without one', async () => {
+    const t = await setup();
+    expect(
+      (await t.log({ drinkKey: 'water', clientId: HK, healthId: 'hk:x' }))
+        .status,
+    ).toBe(400);
+    expect((await t.log({ drinkKey: 'water', healthId: HK })).status).toBe(400);
+    expect((await t.log({ drinkKey: 'water', clientId: HK })).status).toBe(400);
+    expect(
+      (await t.log({ drinkKey: 'water', clientId: 'x:1', healthId: 'x:1' }))
+        .status,
+    ).toBe(400);
+  });
+
+  it('deletes by healthId only an unedited entry of that sample', async () => {
+    const t = await setup();
+    await fromHealth(t);
+    const other = 'hc:other';
+    await fromHealth(t, other);
+    const deleted = () =>
+      t.db
+        .prepare(
+          'SELECT client_id, deleted FROM drink_entries ORDER BY client_id',
+        )
+        .all();
+    // Another sample's id, or an unknown entry: nothing changes.
+    expect(
+      (await t.call('DELETE', `/drink-entries/${HK}?healthId=${other}`)).status,
+    ).toBe(204);
+    expect(
+      (await t.call('DELETE', `/drink-entries/nope?healthId=${HK}`)).status,
+    ).toBe(204);
+    expect(deleted()).toEqual([
+      { client_id: other, deleted: 0 },
+      { client_id: HK, deleted: 0 },
+    ]);
+
+    const patched = await t.call('PATCH', `/drink-entries/${HK}`, { ml: 300 });
+    expect(await patched.json()).toMatchObject({
+      ml: 300,
+      healthEdited: true,
+    });
+    const rev = t.syncRev();
+    expect(
+      (await t.call('DELETE', `/drink-entries/${HK}?healthId=${HK}`)).status,
+    ).toBe(204);
+    expect(t.syncRev()).toBe(rev);
+
+    expect(
+      (await t.call('DELETE', `/drink-entries/${other}?healthId=${other}`))
+        .status,
+    ).toBe(204);
+    expect(deleted()).toEqual([
+      { client_id: other, deleted: 1 },
+      { client_id: HK, deleted: 0 },
+    ]);
+    // The user still deletes an edited one by hand.
+    expect((await t.call('DELETE', `/drink-entries/${HK}`)).status).toBe(204);
+  });
+
+  it('leaves entries logged in OCT as they were', async () => {
+    const t = await setup();
+    const entry = (await (
+      await t.log({ drinkKey: 'water' })
+    ).json()) as DrinkEntry;
+    expect(entry).not.toHaveProperty('healthId');
+    const patched = await (
+      await t.call('PATCH', `/drink-entries/${entry.clientId}`, { ml: 300 })
+    ).json();
+    expect(patched).not.toHaveProperty('healthEdited');
+    expect(
+      t.db.prepare('SELECT health_edited FROM drink_entries').pluck().get(),
+    ).toBe(0);
+    expect(
+      (
+        await t.call(
+          'DELETE',
+          `/drink-entries/${entry.clientId}?healthId=${HK}`,
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      t.db.prepare('SELECT deleted FROM drink_entries').pluck().get(),
+    ).toBe(0);
+  });
+});

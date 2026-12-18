@@ -1008,6 +1008,10 @@ async function route(
         drinkKey: 'drinkKey' in input ? input.drinkKey : null,
         ...(input.micros && { micros: input.micros }),
         ...(input.barcode && { barcode: input.barcode }),
+        ...(input.healthId && {
+          healthId: input.healthId,
+          healthEdited: false,
+        }),
         deleted: false,
       };
       entries[input.clientId] = { ...entry, rev: await bump(db) };
@@ -1033,6 +1037,7 @@ async function route(
             })
           : undefined,
       );
+      if (next.healthId) next.healthEdited = true;
       entries[id] = { ...next, rev: await bump(db) };
       await put(db, 'drinkEntries', entries);
       return next;
@@ -1040,6 +1045,13 @@ async function route(
     case 'DELETE /drink-entries/:id': {
       const entries = await get(db, 'drinkEntries');
       const entry = entries[id];
+      const healthId = url.searchParams.get('healthId');
+      // As the server: a Health delete takes only an unedited entry of that sample.
+      if (
+        healthId !== null &&
+        (entry?.healthId !== healthId || entry.healthEdited)
+      )
+        return null;
       if (!entry) throw new ApiError(404, 'not_found');
       if (!entry.deleted) {
         entries[id] = { ...entry, deleted: true, rev: await bump(db) };
