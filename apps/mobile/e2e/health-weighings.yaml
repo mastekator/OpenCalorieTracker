@@ -111,7 +111,7 @@ androidWebViewHierarchy: devtools
 - tapOn: '.*Enter weight with the keyboard'
 - extendedWaitUntil:
     visible:
-      text: 'Weight'
+      text: 'Weight.*' # Android exposes the hint "Weight 30 to 300 kg · …", the text is the value
       focused: true
     timeout: 15000
 - eraseText
