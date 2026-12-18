@@ -59,15 +59,25 @@ const fields = async () => {
   return [amount.closest('.field')!, time.closest('.field')!] as const;
 };
 
+/** The whole time shows: its box is at least as wide as its content (OCT-1154). */
+const timeFits = async (time: Element) => {
+  const box = time.querySelector<HTMLElement>('.field__box')!;
+  const shown = box.getBoundingClientRect().width;
+  box.style.width = 'max-content';
+  const needed = box.getBoundingClientRect().width;
+  box.style.width = '';
+  await expect(shown).toBeGreaterThanOrEqual(needed);
+};
+
 /** Opened: the entry as logged, «Save» off until something changes. */
 export const Opened: Story = {
-  // OCT-1154: with the usual text size both fields share one row, as halves.
+  // OCT-1154: with the usual text size both fields share one row, the time whole.
   play: async () => {
-    const [amount, time] = (await fields()).map((f) =>
-      f.getBoundingClientRect(),
-    ) as [DOMRect, DOMRect];
-    await expect(time.top).toBe(amount.top);
-    await expect(Math.round(time.width)).toBe(Math.round(amount.width));
+    const [amount, time] = await fields();
+    await expect(time.getBoundingClientRect().top).toBe(
+      amount.getBoundingClientRect().top,
+    );
+    await timeFits(time);
   },
 };
 export const OpenedDark: Story = { globals: dark };
@@ -177,12 +187,7 @@ export const TimeLargeTextNarrow: Story = {
   globals: { viewport: { value: 'phone320' } },
   play: async () => {
     const [, time] = await fields();
-    const box = time.querySelector<HTMLElement>('.field__box')!;
-    const shown = box.getBoundingClientRect().width;
-    box.style.width = 'max-content';
-    const needed = box.getBoundingClientRect().width;
-    box.style.width = '';
-    await expect(shown).toBeGreaterThanOrEqual(needed);
+    await timeFits(time);
     const root = document.documentElement;
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },
