@@ -101,11 +101,27 @@ androidWebViewHierarchy: devtools
 - extendedWaitUntil:
     visible: 'Apple Health|Health Connect'
     timeout: 30000
-- assertVisible: '.*300.ml'
-- assertVisible: '.*250.ml'
-- assertNotVisible:
-    text: '.*250.ml'
-    index: 1
+# One delete button per log: the amount text repeats in several nodes of a row (labels, «time · amount»).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: 'Delete: Water, .*, 300.ml'
+      - assertVisible:
+          id: 'Delete: Water, .*, 250.ml'
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 250.ml'
+          index: 1
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: 'Delete: Water, .*, 300.ml'
+      - assertVisible: 'Delete: Water, .*, 250.ml'
+      - assertNotVisible:
+          text: 'Delete: Water, .*, 250.ml'
+          index: 1
 
 # Deleted in the app, the log from Health does not come back on the next passes.
 - runFlow:
