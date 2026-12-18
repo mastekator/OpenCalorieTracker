@@ -1,0 +1,191 @@
+import { expect, it } from 'vitest';
+import type { HealthWeighing } from '@oct/shared';
+import { planWeighings } from './weighings';
+
+// Local times: the phone's day decides the weighing's date.
+const at = (day: number, hour: number) =>
+  new Date(2026, 11, day, hour).toISOString();
+const sample = (id: string, day: number, hour: number, value: number) => ({
+  id,
+  time: at(day, hour),
+  value,
+});
+const WINDOW = {
+  readFrom: '2026-12-10',
+  writeFrom: '2026-12-13',
+  today: '2026-12-14',
+};
+const plan = (
+  weight: ReturnType<typeof sample>[],
+  bodyFat: ReturnType<typeof sample>[],
+  local: HealthWeighing[] = [],
+  seen?: Set<string>,
+) => planWeighings({ weight, bodyFat }, local, WINDOW, seen);
+
+it('the day’s last weight and last body fat, rounded to 0.1', () => {
+  const p = plan(
+    [sample('hk:1', 12, 7, 72.04), sample('hk:2', 12, 21, 71.66)],
+    [sample('hk:f1', 12, 7, 23.44), sample('hk:f2', 12, 20, 22.96)],
+  );
+  expect(p.put).toEqual([
+    { date: '2026-12-12', weightKg: 71.7, bodyFatPct: 23, healthId: 'hk:2' },
+  ]);
+  expect(p.seen).toEqual(['hk:2']);
+});
+
+it('body fat without a weight that day is not taken', () => {
+  const p = plan([sample('hk:1', 12, 7, 72)], [sample('hk:f', 11, 7, 23)]);
+  expect(p.put).toEqual([
+    { date: '2026-12-12', weightKg: 72, bodyFatPct: null, healthId: 'hk:1' },
+  ]);
+});
+
+it('values outside the manual entry’s range pass by quietly', () => {
+  const p = plan(
+    [
+      sample('hk:1', 11, 7, 72),
+      sample('hk:2', 11, 9, 1000),
+      sample('hk:3', 12, 7, 5),
+    ],
+    [sample('hk:f', 11, 7, 80)],
+  );
+  expect(p.put).toEqual([
+    { date: '2026-12-11', weightKg: 72, bodyFatPct: null, healthId: 'hk:1' },
+  ]);
+});
+
+it('a typed or edited weighing wins; one from Health follows a new sample or value', () => {
+  const p = plan(
+    [
+      sample('hk:a', 10, 7, 70),
+      sample('hk:b', 11, 7, 71),
+      sample('hk:c2', 12, 7, 72),
+      sample('hk:d', 13, 7, 73.5),
+      sample('hk:e', 14, 7, 74),
+    ],
+    [],
+    [
+      { date: '2026-12-10', weightKg: 69, healthId: null },
+      {
+        date: '2026-12-11',
+        weightKg: 70.5,
+        healthId: 'hk:b',
+        healthEdited: true,
+      },
+      {
+        date: '2026-12-12',
+        weightKg: 72,
+        healthId: 'hk:c1',
+        healthEdited: false,
+      },
+      {
+        date: '2026-12-13',
+        weightKg: 73,
+        healthId: 'hk:d',
+        healthEdited: false,
+      },
+      { date: '2026-12-14', weightKg: 74, healthId: 'hk:e', bodyFatPct: null },
+    ],
+  );
+  expect(p.put.map((w) => [w.date, w.healthId, w.weightKg])).toEqual([
+    ['2026-12-12', 'hk:c2', 72],
+    ['2026-12-13', 'hk:d', 73.5],
+  ]);
+  expect(p.del).toEqual([]);
+});
+
+it('a deleted weighing does not come back: its sample was seen', () => {
+  const s = [sample('hk:a', 12, 7, 72), sample('hk:b', 13, 7, 73)];
+  expect(plan(s, [], [], new Set(['hk:a'])).put.map((w) => w.healthId)).toEqual(
+    ['hk:b'],
+  );
+});
+
+it('deleted in Health: the unedited weighing from it goes, a typed or edited one stays', () => {
+  const p = plan(
+    [sample('hk:z', 14, 7, 74)],
+    [],
+    [
+      { date: '2026-12-11', weightKg: 71, healthId: 'hk:b' },
+      {
+        date: '2026-12-12',
+        weightKg: 72,
+        healthId: 'hk:c',
+        healthEdited: true,
+      },
+      { date: '2026-12-13', weightKg: 73, healthId: null },
+      // Before the read window: not ours to judge.
+      { date: '2026-12-01', weightKg: 70, healthId: 'hk:old' },
+    ],
+  );
+  expect(p.del).toEqual([{ date: '2026-12-11', healthId: 'hk:b' }]);
+});
+
+it('nothing read at all (iOS hides a refusal): nothing deleted', () => {
+  const p = plan(
+    [],
+    [],
+    [{ date: '2026-12-11', weightKg: 71, healthId: 'hk:b' }],
+  );
+  expect(p.del).toEqual([]);
+});
+
+it('writes the weighings typed in OCT, erases the rest of the window', () => {
+  const updatedAt = at(14, 8);
+  const p = plan(
+    [],
+    [],
+    [
+      { date: '2026-12-10', weightKg: 70, healthId: null, rev: 3 },
+      {
+        date: '2026-12-13',
+        weightKg: 73,
+        bodyFatPct: 21.5,
+        healthId: null,
+        rev: 7,
+        updatedAt,
+      },
+      { date: '2026-12-14', weightKg: 74, healthId: null, rev: 9, updatedAt },
+    ],
+  );
+  expect(p.write.weight).toEqual([
+    { id: 'oct:w:2026-12-13', version: 7, time: at(13, 12), value: 73 },
+    { id: 'oct:w:2026-12-14', version: 9, time: updatedAt, value: 74 },
+  ]);
+  expect(p.write.bodyFat).toEqual([
+    { id: 'oct:w:2026-12-13:fat', version: 7, time: at(13, 12), value: 21.5 },
+  ]);
+  expect(p.erase).toEqual({ weight: [], bodyFat: ['oct:w:2026-12-14:fat'] });
+});
+
+it('erases ours when the day was deleted, came from Health or was edited from Health (AC-1.14)', () => {
+  const p = plan(
+    [sample('hk:e', 14, 7, 74)],
+    [],
+    [
+      {
+        date: '2026-12-13',
+        weightKg: 73,
+        healthId: 'hk:d',
+        healthEdited: true,
+        rev: 4,
+      },
+      { date: '2026-12-14', weightKg: 74, healthId: 'hk:e', rev: 5 },
+    ],
+  );
+  expect(p.write).toEqual({ weight: [], bodyFat: [] });
+  expect(p.erase).toEqual({
+    weight: ['oct:w:2026-12-13', 'oct:w:2026-12-14'],
+    bodyFat: ['oct:w:2026-12-13:fat', 'oct:w:2026-12-14:fat'],
+  });
+});
+
+it('a typed weighing not yet on the server waits: neither written nor erased', () => {
+  const p = plan(
+    [],
+    [],
+    [{ date: '2026-12-14', weightKg: 74, healthId: null }],
+  );
+  expect(p.write.weight).toEqual([]);
+  expect(p.erase.weight).toEqual(['oct:w:2026-12-13']);
+});

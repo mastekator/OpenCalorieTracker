@@ -1,14 +1,28 @@
+import type { HealthWeighing } from '@oct/shared';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { readHealthEnergy, readHealthMeals } from '../../native/health';
+import {
+  readHealthEnergy,
+  readHealthMeals,
+  readHealthWeighings,
+} from '../../native/health';
 import { HealthScreen } from './HealthScreen';
 
 const plugin = {
   isAvailable: vi.fn(async () => ({ available: true })),
-  requestAuthorization: vi.fn(async () => ({ meals: true })),
+  requestAuthorization: vi.fn(
+    async (): Promise<{
+      meals?: boolean;
+      weighings?: boolean;
+      weighingsRead?: boolean;
+    }> => ({
+      meals: true,
+      weighings: true,
+    }),
+  ),
   openSettings: vi.fn(async () => {}),
   readActiveEnergy: vi.fn(async () => ({
     days: [{ date: '2026-12-14', kcal: 412 }],
@@ -22,7 +36,10 @@ vi.mock('../../api/energy', () => energyApi);
 const healthProfile = vi.hoisted(() =>
   vi.fn(async (): Promise<Record<string, unknown>> => ({})),
 );
-const putWeighing = vi.hoisted(() => vi.fn(async () => {}));
+const weighingsApi = vi.hoisted(() => ({
+  deleteHealthWeighings: vi.fn(async () => undefined),
+}));
+vi.mock('../../api/weighings', () => weighingsApi);
 const saveProfile = vi.hoisted(() => vi.fn(async () => {}));
 const data = vi.hoisted(() => ({
   profile: {
@@ -40,7 +57,15 @@ const data = vi.hoisted(() => ({
     diet: { type: 'none', avoid: [], custom: null },
     rev: 3,
   },
-  weighings: [{ date: '2026-12-01', weightKg: 73.1, status: 'synced' }],
+  weighings: [
+    {
+      date: '2026-11-30',
+      weightKg: 73.4,
+      healthId: 'hk:a',
+      healthEdited: true,
+    },
+    { date: '2026-12-01', weightKg: 73.1, healthId: 'hk:b' },
+  ] as HealthWeighing[],
 }));
 const status = vi.hoisted(() =>
   vi.fn(
@@ -65,10 +90,6 @@ vi.mock('../../data/DataContext', async (importOriginal) => ({
   useProfile: () => data.profile,
   useWeighings: () => data.weighings,
   useSettings: () => undefined,
-}));
-vi.mock('../../data/outbox', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../data/outbox')>()),
-  putWeighing,
 }));
 vi.mock('../profile/ProfileScreen', () => ({ saveProfile }));
 vi.mock('../../app/SessionContext', () => ({
@@ -168,7 +189,7 @@ it('Android without Health Connect: the message, no button', async () => {
 it('«Read into profile»: our sheet, then the OS asked for the profile only', async () => {
   await show();
   fireEvent.click(await screen.findByRole('switch', { name: 'Profile' }));
-  await screen.findByText('Read weight, height, birth date and sex');
+  await screen.findByText('Read height, birth date and sex');
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await vi.waitFor(() =>
     expect(localStorage.getItem('oct.healthProfile.736')).toBe('1'),
@@ -188,33 +209,23 @@ it('no offer when Health matches the latest weighing and the profile', async () 
   expect(screen.queryByText('Apple Health has other values')).toBeNull();
 });
 
-it('«Update» only the weight: one weighing for today, no profile save', async () => {
+it('weight is no longer offered: it comes through «Weigh-ins»', async () => {
   localStorage.setItem('oct.healthProfile.736', '1');
   healthProfile.mockResolvedValueOnce({ weightKg: 72.4, heightCm: 172 });
   await show();
-  await screen.findByText('Apple Health has other values');
-  expect(document.querySelector('.settings__offer li')?.textContent).toBe(
-    'Weight: 72.4\u00a0kg instead of 73.1\u00a0kg',
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
-  await vi.waitFor(() => expect(putWeighing).toHaveBeenCalledTimes(1));
-  expect(putWeighing).toHaveBeenCalledWith(
-    expect.anything(),
-    new Date().toLocaleDateString('sv'),
-    72.4,
-  );
-  expect(saveProfile).not.toHaveBeenCalled();
+  await screen.findByRole('switch', { name: 'Profile' });
+  await vi.waitFor(() => expect(healthProfile).toHaveBeenCalled());
+  expect(screen.queryByText('Apple Health has other values')).toBeNull();
 });
 
-it('«Update» height and weight: the weighing, then the profile with the rest kept', async () => {
+it('«Update» height: the profile with the rest kept and the latest weighing’s weight', async () => {
   localStorage.setItem('oct.healthProfile.736', '1');
   healthProfile.mockResolvedValueOnce({ weightKg: 72.4, heightCm: 180 });
   await show();
   fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
   await vi.waitFor(() => expect(saveProfile).toHaveBeenCalledTimes(1));
-  expect(putWeighing).toHaveBeenCalledTimes(1);
   expect(saveProfile).toHaveBeenCalledWith(expect.anything(), {
-    profile: { ...data.profile.profile, heightCm: 180, weightKg: 72.4 },
+    profile: { ...data.profile.profile, heightCm: 180, weightKg: 73.1 },
     manual: null,
     diet: data.profile.diet,
   });
@@ -227,6 +238,7 @@ it('«Update» height and weight: the weighing, then the profile with the rest k
 
 it('«Not now» hides the offer and changes nothing', async () => {
   localStorage.setItem('oct.healthProfile.736', '1');
+  localStorage.setItem('oct.healthWeighingsHint.736', '1');
   healthProfile.mockResolvedValueOnce({ sex: 'male' });
   await show();
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
@@ -234,7 +246,6 @@ it('«Not now» hides the offer and changes nothing', async () => {
   expect(document.activeElement).toBe(
     screen.getByRole('switch', { name: 'Profile' }),
   );
-  expect(putWeighing).not.toHaveBeenCalled();
   expect(saveProfile).not.toHaveBeenCalled();
 });
 
@@ -320,4 +331,126 @@ it('turning «Burned calories» off and «Keep»: off, nothing deleted', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
   expect(readHealthEnergy(736)).toBe(false);
   expect(energyApi.deleteEnergy).not.toHaveBeenCalled();
+});
+
+const weighingsSwitch = () =>
+  screen.findByRole('switch', { name: 'Weigh-ins' });
+
+it('«Weigh-ins»: our sheet, the OS asked for weight, then the past year is being imported', async () => {
+  await show();
+  fireEvent.click(await weighingsSwitch());
+  await screen.findByText(/starting with the past year/);
+  expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() => expect(readHealthWeighings(736)).toBe(true));
+  expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+    types: ['weighings'],
+  });
+  await screen.findByText('Importing weigh-ins from the past year…');
+  expect(readHealthMeals(736)).toBe(false);
+});
+
+it('«Weigh-ins» with reading allowed only: on, no banner', async () => {
+  plugin.requestAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: true,
+  });
+  await show();
+  fireEvent.click(await weighingsSwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() => expect(readHealthWeighings(736)).toBe(true));
+  expect(screen.queryByText('No access to weight in Apple Health')).toBeNull();
+});
+
+it('«Weigh-ins» refused both ways: stays off and shows where to allow weight', async () => {
+  plugin.requestAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: false,
+  });
+  await show();
+  fireEvent.click(await weighingsSwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  await screen.findByText('No access to weight in Apple Health');
+  expect(readHealthWeighings(736)).toBe(false);
+  expect((await weighingsSwitch()).getAttribute('aria-checked')).toBe('false');
+});
+
+it('the first transfer’s result under the switch', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem(
+    'oct.healthWeighingsImport.736',
+    JSON.stringify({ n: 214, m: 198 }),
+  );
+  await show();
+  await screen.findByText('Imported 214 weigh-ins, 198 with body fat');
+});
+
+it('turning «Weigh-ins» off and «Delete 1»: the unedited ones from Health go, the transfer is forgotten', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{"n":1,"m":0}');
+  renderLoaded(
+    <I18nProvider>
+      <ToastProvider>
+        <HealthScreen />
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  fireEvent.click(await weighingsSwitch());
+  await screen.findByRole('alertdialog', {
+    name: 'Delete weigh-ins from Apple Health?',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete 1' }));
+  await screen.findByText('Deleted 1 weigh-in from Apple Health');
+  expect(weighingsApi.deleteHealthWeighings).toHaveBeenCalledTimes(1);
+  expect(readHealthWeighings(736)).toBe(false);
+  expect(localStorage.getItem('oct.healthWeighingsImport.736')).toBeNull();
+});
+
+it('turning «Weigh-ins» off and «Keep»: off, nothing deleted', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  await show();
+  fireEvent.click(await weighingsSwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
+  expect(readHealthWeighings(736)).toBe(false);
+  expect(weighingsApi.deleteHealthWeighings).not.toHaveBeenCalled();
+});
+
+it('turning «Weigh-ins» off with none from Health: no question', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  const saved = data.weighings;
+  data.weighings = [{ date: '2026-12-01', weightKg: 73.1, healthId: null }];
+  try {
+    await show();
+    fireEvent.click(await weighingsSwitch());
+    expect(readHealthWeighings(736)).toBe(false);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  } finally {
+    data.weighings = saved;
+  }
+});
+
+const HINT = 'Weight can now arrive automatically — turn on Weigh-ins';
+
+it('the hint for those with «Profile» on: «Not now» hides it for good', async () => {
+  localStorage.setItem('oct.healthProfile.736', '1');
+  await show();
+  await screen.findByText(HINT);
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+  expect(screen.queryByText(HINT)).toBeNull();
+  cleanup();
+  await show();
+  await screen.findByRole('switch', { name: 'Weigh-ins' });
+  expect(screen.queryByText(HINT)).toBeNull();
+});
+
+it('the hint’s «Turn on» opens the «Weigh-ins» sheet; no hint without «Profile»', async () => {
+  localStorage.setItem('oct.healthProfile.736', '1');
+  await show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+  await screen.findByText(/starting with the past year/);
+  cleanup();
+  localStorage.clear();
+  await show();
+  await screen.findByRole('switch', { name: 'Weigh-ins' });
+  expect(screen.queryByText(HINT)).toBeNull();
 });

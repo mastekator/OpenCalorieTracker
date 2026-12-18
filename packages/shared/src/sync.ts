@@ -48,6 +48,8 @@ export interface SyncResponse {
     /** Absent from servers before ADR-0066. */
     healthId?: string | null;
     healthEdited?: boolean;
+    rev?: number;
+    updatedAt?: string;
   }[];
   /** Active energy per day; `activeKcal: null` = deleted (ADR-0048 §7). */
   energyDays?: { date: string; activeKcal: number | null; updatedAt: string }[];

@@ -53,13 +53,15 @@ export function weightRoutes({ db }: AppDeps) {
         })();
         const row = db
           .prepare(
-            'SELECT weight_kg AS weightKg, body_fat_pct AS bodyFatPct, health_id AS healthId, health_edited AS edited FROM weighings WHERE user_id = ? AND date = ?',
+            'SELECT weight_kg AS weightKg, body_fat_pct AS bodyFatPct, health_id AS healthId, health_edited AS edited, rev, updated_at AS updatedAt FROM weighings WHERE user_id = ? AND date = ?',
           )
           .get(userId, date) as {
           weightKg: number | null;
           bodyFatPct: number | null;
           healthId: string | null;
           edited: number;
+          rev: number;
+          updatedAt: number;
         };
         return c.json({
           // The current row: a Health write over a typed or deleted weighing did not apply.
@@ -72,6 +74,8 @@ export function weightRoutes({ db }: AppDeps) {
                   bodyFatPct: row.bodyFatPct,
                   healthId: row.healthId,
                   healthEdited: row.edited === 1,
+                  rev: row.rev,
+                  updatedAt: new Date(row.updatedAt).toISOString(),
                 },
           profile: readProfile(db, userId),
         } satisfies WeighingPutResponse);

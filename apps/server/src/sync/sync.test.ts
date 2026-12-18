@@ -363,6 +363,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
       {
         date: day(1),
@@ -370,6 +372,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
     ]);
     expect((await t.sync(first.rev)).weighings).toBeUndefined();
@@ -384,6 +388,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
       {
         date: day(0),
@@ -391,6 +397,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
     ]);
 
@@ -410,6 +418,8 @@ describe('GET /api/sync', () => {
           bodyFatPct: null,
           healthId: null,
           healthEdited: false,
+          rev: expect.any(Number),
+          updatedAt: expect.any(String),
         },
       ],
     });
@@ -419,6 +429,8 @@ describe('GET /api/sync', () => {
       bodyFatPct: null,
       healthId: null,
       healthEdited: false,
+      rev: expect.any(Number),
+      updatedAt: expect.any(String),
     });
   });
 
@@ -447,6 +459,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       })),
     );
   });
@@ -480,6 +494,8 @@ describe('GET /api/sync', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
     ]);
     expect(rev).toBeLessThanOrEqual(res.rev);
