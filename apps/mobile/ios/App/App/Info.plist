@@ -45,9 +45,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>To photograph your food and count its calories.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>To offer updating weight, height, birth date and sex in your profile and to show calories burned next to what you eat.</string>
+	<string>To offer updating weight, height, birth date and sex in your profile, to bring in weigh-ins and water, and to show calories burned and steps next to what you eat.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>To save the calories and macros of your meals.</string>
+	<string>To save the calories and macros of your meals, your weigh-ins, water and height.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save food photos to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -1,7 +1,23 @@
 import { registerPlugin } from '@capacitor/core';
 
 /** What the app asks the OS for: each type only when its switch is turned on (ADR-0048 §6). */
-export type HealthType = 'meals' | 'profile' | 'activeEnergy';
+export type HealthType =
+  | 'meals'
+  | 'profile'
+  | 'activeEnergy'
+  | 'weighings'
+  | 'water'
+  | 'height'
+  | 'steps';
+
+/** Units: weight kg, bodyFat %, height cm, water ml (the OS converts, ADR-0066 §3). */
+export type SampleType = 'weight' | 'bodyFat' | 'height' | 'water';
+
+/** A sample of another source: `id` is `hk:<UUID>` or `hc:<record id>`. */
+export type HealthSample = { id: string; time: string; value: number };
+
+/** The app's own sample: `id` starts with `oct:` (ADR-0066 §2). */
+export type OwnSample = HealthSample & { version: number };
 
 /** A meal as one food entry: its sync id is the meal's clientId, its version the meal's edit revision. */
 export type HealthMeal = {
@@ -19,10 +35,13 @@ export type HealthMeal = {
 export interface HealthPlugin {
   /** `installRequired`: Android 9–13, Health Connect is to be installed or updated from Google Play. */
   isAvailable(): Promise<{ available: boolean; installRequired?: boolean }>;
-  /** Shows the system screen for types not asked yet. `meals`: writing is allowed (reads are never told). */
-  requestAuthorization(options: {
-    types: HealthType[];
-  }): Promise<{ meals: boolean }>;
+  /** Shows the system screen for types not asked yet. Each field: writing is allowed (reads are never told). */
+  requestAuthorization(options: { types: HealthType[] }): Promise<{
+    meals: boolean;
+    weighings: boolean;
+    water: boolean;
+    height: boolean;
+  }>;
   /** The latest weight and height, birth date (YYYY-MM-DD) and sex; absent when unknown or not allowed. */
   readProfile(): Promise<{
     weightKg?: number;
@@ -43,8 +62,36 @@ export interface HealthPlugin {
     from: string;
     to: string;
   }): Promise<{ meals: { id: string; version: number }[] }>;
+  /** Samples between `from` and `to` (ISO), oldest first, without the app's own (`oct:`); empty when not allowed. */
+  readSamples(options: {
+    type: SampleType;
+    from: string;
+    to: string;
+  }): Promise<{ samples: HealthSample[] }>;
+  /** Writes or replaces by `oct:` id; the same or an older version is left as it is. */
+  writeSamples(options: {
+    type: SampleType;
+    items: OwnSample[];
+  }): Promise<void>;
+  /** Deletes the app's own samples; any id without `oct:` is refused. */
+  deleteSamples(options: { type: SampleType; ids: string[] }): Promise<void>;
+  /** Steps per local day, summed by the system across sources. */
+  readSteps(options: {
+    from: string;
+    to: string;
+  }): Promise<{ days: { date: string; steps: number }[] }>;
+  /** Debug builds only: samples of «another source» (`e2e:` ids) for native e2e (ADR-0066 §7). */
+  seedTestSamples(options: {
+    type: SampleType | 'steps';
+    items: { time: string; value: number }[];
+  }): Promise<void>;
+  /** Debug builds only: deletes every `e2e:` sample. */
+  clearTestSamples(): Promise<void>;
   /** The app's page in the system settings, where Health access is changed. */
   openSettings(): Promise<void>;
 }
 
-export const Health = registerPlugin<HealthPlugin>('Health');
+// The web has no Health: the rest rejects as not implemented.
+export const Health = registerPlugin<HealthPlugin>('Health', {
+  web: { isAvailable: async () => ({ available: false }) },
+});

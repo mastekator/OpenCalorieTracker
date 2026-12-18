@@ -6,9 +6,14 @@ import androidx.activity.result.ActivityResult
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.metadata.Metadata
@@ -16,7 +21,10 @@ import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Percentage
+import androidx.health.connect.client.units.Volume
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -28,6 +36,8 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
+import java.util.UUID
+import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,6 +61,23 @@ class HealthPlugin : Plugin() {
             HealthPermission.getReadPermission(HeightRecord::class),
         ),
         "activeEnergy" to setOf(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)),
+        "weighings" to readWrite(WeightRecord::class) + readWrite(BodyFatRecord::class),
+        "water" to readWrite(HydrationRecord::class),
+        "height" to setOf(HealthPermission.getWritePermission(HeightRecord::class)),
+        "steps" to setOf(HealthPermission.getReadPermission(StepsRecord::class)) +
+            // seedTestSamples writes steps; the permission is declared in the debug manifest only.
+            (if (BuildConfig.DEBUG) setOf(HealthPermission.getWritePermission(StepsRecord::class)) else emptySet()),
+    )
+
+    private fun readWrite(type: KClass<out Record>) =
+        setOf(HealthPermission.getReadPermission(type), HealthPermission.getWritePermission(type))
+
+    /** ADR-0066 §3: the plugin speaks kg, %, cm and ml, as Health Connect does after conversion. */
+    private val sampleTypes: Map<String, KClass<out Record>> = mapOf(
+        "weight" to WeightRecord::class,
+        "bodyFat" to BodyFatRecord::class,
+        "height" to HeightRecord::class,
+        "water" to HydrationRecord::class,
     )
 
     private fun sdkStatus() = HealthConnectClient.getSdkStatus(context, PROVIDER)
@@ -92,7 +119,15 @@ class HealthPlugin : Plugin() {
     }
 
     private suspend fun resolveGranted(call: PluginCall) {
-        call.resolve(JSObject().put("meals", mealsWrite in client.permissionController.getGrantedPermissions()))
+        val granted = client.permissionController.getGrantedPermissions()
+        val writes = { types: List<KClass<out Record>> -> types.all { HealthPermission.getWritePermission(it) in granted } }
+        call.resolve(
+            JSObject()
+                .put("meals", mealsWrite in granted)
+                .put("weighings", writes(listOf(WeightRecord::class, BodyFatRecord::class)))
+                .put("water", writes(listOf(HydrationRecord::class)))
+                .put("height", writes(listOf(HeightRecord::class))),
+        )
     }
 
     @PluginMethod
@@ -117,19 +152,31 @@ class HealthPlugin : Plugin() {
         ).records.firstOrNull()
 
     @PluginMethod
-    fun readActiveEnergy(call: PluginCall) {
+    fun readActiveEnergy(call: PluginCall) =
+        dailySums(call, ActiveCaloriesBurnedRecord::class, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, "kcal") { it.inKilocalories }
+
+    @PluginMethod
+    fun readSteps(call: PluginCall) = dailySums(call, StepsRecord::class, StepsRecord.COUNT_TOTAL, "steps") { it }
+
+    private fun <T : Any> dailySums(
+        call: PluginCall,
+        type: KClass<out Record>,
+        metric: AggregateMetric<T>,
+        key: String,
+        value: (T) -> Any,
+    ) {
         val zone = ZoneId.systemDefault()
         val from = instant(call, "from") ?: return call.reject("from and to are required")
         val to = instant(call, "to") ?: return call.reject("from and to are required")
         run(call) {
             // Not allowed: no days, as on iOS, instead of a SecurityException.
-            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) !in client.permissionController.getGrantedPermissions()) {
+            if (HealthPermission.getReadPermission(type) !in client.permissionController.getGrantedPermissions()) {
                 return@run call.resolve(JSObject().put("days", JSArray()))
             }
             // Local days, summed by the system across sources without double counting (AC-7.11).
             val groups = client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
-                    metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
+                    metrics = setOf(metric),
                     timeRangeFilter = TimeRangeFilter.between(
                         LocalDateTime.ofInstant(from, zone).toLocalDate().atStartOfDay(),
                         LocalDateTime.ofInstant(to, zone),
@@ -139,8 +186,8 @@ class HealthPlugin : Plugin() {
             )
             val days = JSArray()
             for (group in groups) {
-                val kcal = group.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL] ?: continue
-                days.put(JSObject().put("date", group.startTime.toLocalDate().toString()).put("kcal", kcal.inKilocalories))
+                val sum = group.result[metric] ?: continue
+                days.put(JSObject().put("date", group.startTime.toLocalDate().toString()).put(key, value(sum)))
             }
             call.resolve(JSObject().put("days", days))
         }
@@ -211,6 +258,139 @@ class HealthPlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun readSamples(call: PluginCall) {
+        val type = sampleType(call) ?: return
+        val from = instant(call, "from") ?: return call.reject("from and to are required")
+        val to = instant(call, "to") ?: return call.reject("from and to are required")
+        run(call) {
+            val samples = JSArray()
+            try {
+                for (r in readAll(type, TimeRangeFilter.between(from, to), null)) {
+                    // The app's own samples are skipped: no loop (ADR-0066 §2).
+                    if (r.metadata.clientRecordId?.startsWith(OWN) == true) continue
+                    val (time, value) = timeAndValue(r)
+                    samples.put(JSObject().put("id", "hc:${r.metadata.id}").put("time", time.toString()).put("value", value))
+                }
+            } catch (e: SecurityException) {
+                // Not allowed: an empty list, as on iOS.
+            }
+            call.resolve(JSObject().put("samples", samples))
+        }
+    }
+
+    @PluginMethod
+    fun writeSamples(call: PluginCall) {
+        val type = sampleType(call) ?: return
+        val items = call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()
+        val records = items.map { item ->
+            val id = item.optString("id")
+            val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull()
+            if (!id.startsWith(OWN) || time == null || !item.has("value")) {
+                return call.reject("each item needs an oct: id, time and value")
+            }
+            // Health Connect replaces on a higher version and ignores the same or a lower one.
+            record(type, time, item.getDouble("value"), Metadata.manualEntry(clientRecordId = id, clientRecordVersion = item.optLong("version")))
+        }
+        run(call) {
+            if (records.isNotEmpty()) client.insertRecords(records)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun deleteSamples(call: PluginCall) {
+        val type = sampleType(call) ?: return
+        val ids = call.getArray("ids")?.toList<String>() ?: emptyList()
+        // Another source's samples are never deleted, checked before the store.
+        if (!ids.all { it.startsWith(OWN) }) return call.reject(NOT_OWN)
+        run(call) {
+            if (ids.isNotEmpty()) client.deleteRecords(type, emptyList(), ids)
+            call.resolve()
+        }
+    }
+
+    /** Debug builds only (ADR-0066 §7): «another source's» samples for native e2e. */
+    @PluginMethod
+    fun seedTestSamples(call: PluginCall) {
+        if (!BuildConfig.DEBUG) return call.unimplemented()
+        val name = call.getString("type") ?: ""
+        val type = if (name == "steps") StepsRecord::class else sampleTypes[name] ?: return call.reject("unknown type")
+        val records = (call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()).mapNotNull { item ->
+            val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull() ?: return@mapNotNull null
+            record(type, time, item.optDouble("value"), Metadata.manualEntry(clientRecordId = "$TEST${UUID.randomUUID()}", clientRecordVersion = 1))
+        }
+        run(call) {
+            if (records.isNotEmpty()) client.insertRecords(records)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun clearTestSamples(call: PluginCall) {
+        if (!BuildConfig.DEBUG) return call.unimplemented()
+        run(call) {
+            for (type in sampleTypes.values + StepsRecord::class) {
+                val ids = try {
+                    readAll(type, TimeRangeFilter.after(Instant.EPOCH), setOf(DataOrigin(context.packageName)))
+                        .mapNotNull { it.metadata.clientRecordId }.filter { it.startsWith(TEST) }
+                } catch (e: SecurityException) {
+                    emptyList()
+                }
+                if (ids.isNotEmpty()) client.deleteRecords(type, emptyList(), ids)
+            }
+            call.resolve()
+        }
+    }
+
+    private fun sampleType(call: PluginCall): KClass<out Record>? =
+        sampleTypes[call.getString("type") ?: ""] ?: run {
+            call.reject("type must be weight, bodyFat, height or water")
+            null
+        }
+
+    /** Every page of a type's records. */
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun readAll(type: KClass<out Record>, range: TimeRangeFilter, origins: Set<DataOrigin>?): List<Record> {
+        val records = mutableListOf<Record>()
+        var page: String? = null
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(type as KClass<Record>, range, dataOriginFilter = origins ?: emptySet(), ascendingOrder = true, pageToken = page),
+            )
+            records += response.records
+            page = response.pageToken
+        } while (page != null)
+        return records
+    }
+
+    private fun timeAndValue(r: Record): Pair<Instant, Double> = when (r) {
+        is WeightRecord -> r.time to r.weight.inKilograms
+        is BodyFatRecord -> r.time to r.percentage.value
+        is HeightRecord -> r.time to r.height.inMeters * 100
+        is HydrationRecord -> r.startTime to r.volume.inMilliliters
+        else -> error("unsupported record")
+    }
+
+    /** Instant records at `time`; interval ones (water, steps) one minute from it. */
+    private fun record(type: KClass<out Record>, time: Instant, value: Double, metadata: Metadata): Record {
+        val offset = ZoneId.systemDefault().rules.getOffset(time)
+        val end = time.plusSeconds(60)
+        return when (type) {
+            WeightRecord::class -> WeightRecord(time = time, zoneOffset = offset, weight = Mass.kilograms(value), metadata = metadata)
+            BodyFatRecord::class -> BodyFatRecord(time = time, zoneOffset = offset, percentage = Percentage(value), metadata = metadata)
+            HeightRecord::class -> HeightRecord(time = time, zoneOffset = offset, height = Length.meters(value / 100), metadata = metadata)
+            HydrationRecord::class -> HydrationRecord(
+                startTime = time, startZoneOffset = offset, endTime = end, endZoneOffset = offset,
+                volume = Volume.milliliters(value), metadata = metadata,
+            )
+            else -> StepsRecord(
+                startTime = time, startZoneOffset = offset, endTime = end, endZoneOffset = offset,
+                count = value.toLong(), metadata = metadata,
+            )
+        }
+    }
+
     /** Health Connect's settings, or its page in Google Play when it is to be installed or updated. */
     @PluginMethod
     fun openSettings(call: PluginCall) {
@@ -238,5 +418,8 @@ class HealthPlugin : Plugin() {
 
     private companion object {
         const val PROVIDER = "com.google.android.apps.healthdata"
+        const val OWN = "oct:"
+        const val TEST = "e2e:"
+        const val NOT_OWN = "only the app's own (oct:) samples can be deleted"
     }
 }
