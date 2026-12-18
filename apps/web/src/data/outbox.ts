@@ -29,7 +29,6 @@ import {
   type MealPatch,
   type PhotoRetentionDays,
   type Product,
-  type ProfileResponse,
   type StoredAward,
   type WeighingDeleteResponse,
   type WeighingPutResponse,
@@ -530,31 +529,58 @@ export function putPhotoRetention(db: Db, days: PhotoRetentionDays) {
 
 /**
  * Records the day's weight (`YYYY-MM-DD`); moving a weighing to another day is delete + put.
- * No `bodyFatPct` keeps the day's stored one, `null` clears it (ADR-0065 §2).
+ * No `bodyFatPct` keeps the day's stored one, `null` clears it (ADR-0065 §2). `healthId`: from a
+ * Health sample, dropped over a weighing typed here, as the server would (ADR-0066 §1).
  */
 export const putWeighing = (
   db: Db,
   date: string,
   weightKg: number,
   bodyFatPct?: number | null,
+  healthId?: string,
 ) =>
   weighing(db, {
     kind: 'putWeighing',
     clientId: `weighing:${date}`,
-    body:
-      bodyFatPct === undefined
-        ? { date, weightKg }
-        : { date, weightKg, bodyFatPct },
+    body: {
+      date,
+      weightKg,
+      ...(bodyFatPct !== undefined && { bodyFatPct }),
+      ...(healthId !== undefined && { healthId }),
+    },
   });
 
-/** Always queued: the day may be on the server already, and the DELETE is idempotent. */
-export const deleteWeighing = (db: Db, date: string) =>
-  weighing(db, { kind: 'deleteWeighing', clientId: `weighing:${date}`, date });
+/**
+ * Always queued: the day may be on the server already, and the DELETE is idempotent. `healthId`:
+ * the sample was deleted in Health, so only an unedited weighing from it goes.
+ */
+export const deleteWeighing = (db: Db, date: string, healthId?: string) =>
+  weighing(db, {
+    kind: 'deleteWeighing',
+    clientId: `weighing:${date}`,
+    date,
+    ...(healthId !== undefined && { healthId }),
+  });
+
+const healthIdOf = (op: Op & { kind: 'putWeighing' | 'deleteWeighing' }) =>
+  op.kind === 'putWeighing' ? op.body.healthId : op.healthId;
 
 function weighing(db: Db, op: Op & { kind: 'putWeighing' | 'deleteWeighing' }) {
   return local(db, async (tx) => {
     const weighings = tx.objectStore('weighings');
+    const date = op.kind === 'putWeighing' ? op.body.date : op.date;
+    const old = await weighings.get(date);
     const replaced = await queued(db, tx, op.clientId);
+    const healthId = healthIdOf(op);
+    // From Health: a queued change of the user or a typed weighing wins (ADR-0066 §1).
+    if (
+      healthId !== undefined &&
+      (replaced.some((o) => !healthIdOf(o as typeof op)) ||
+        (op.kind === 'putWeighing'
+          ? old && (!old.healthId || old.healthEdited)
+          : old?.healthId !== healthId || old.healthEdited))
+    )
+      return;
     if (op.kind === 'putWeighing') {
       // The replaced op's body fat goes on: a put kept it, a delete cleared it.
       const last = replaced.at(-1);
@@ -564,9 +590,14 @@ function weighing(db: Db, op: Op & { kind: 'putWeighing' | 'deleteWeighing' }) {
         if (bodyFatPct !== undefined)
           op = { ...op, body: { ...op.body, bodyFatPct } };
       }
-      const kept = (await weighings.get(op.body.date))?.bodyFatPct;
-      await weighings.put({ bodyFatPct: kept, ...op.body });
-    } else await weighings.delete(op.date);
+      await weighings.put({
+        bodyFatPct: old?.bodyFatPct,
+        ...op.body,
+        ...(healthId !== undefined
+          ? { healthEdited: false }
+          : old?.healthId && { healthId: old.healthId, healthEdited: true }),
+      });
+    } else await weighings.delete(date);
     // One op per day: the new one replaces an unsent or refused one.
     const outbox = tx.objectStore('outbox');
     for (const o of replaced) await outbox.delete(o.seq!);
@@ -1015,10 +1046,17 @@ export function requestOf(op: Op): {
       return {
         method: 'PUT',
         path: `/api/weighings/${op.body.date}`,
-        body: { weightKg: op.body.weightKg, bodyFatPct: op.body.bodyFatPct },
+        body: {
+          weightKg: op.body.weightKg,
+          bodyFatPct: op.body.bodyFatPct,
+          healthId: op.body.healthId,
+        },
       };
     case 'deleteWeighing':
-      return { method: 'DELETE', path: `/api/weighings/${op.date}` };
+      return {
+        method: 'DELETE',
+        path: `/api/weighings/${op.date}${op.healthId === undefined ? '' : `?healthId=${encodeURIComponent(op.healthId)}`}`,
+      };
     case 'putAwards':
       return { method: 'PUT', path: '/api/awards', body: { awards: op.body } };
     case 'putChallengeMonth':
@@ -1087,7 +1125,7 @@ async function settle(db: Db, op: Op, answer: unknown) {
       return weighed(
         db,
         op,
-        (answer as WeighingPutResponse | WeighingDeleteResponse).profile,
+        answer as WeighingPutResponse | WeighingDeleteResponse,
       );
     case 'putAwards':
       return merged(
@@ -1225,11 +1263,24 @@ async function logged<S extends 'drinkEntries' | 'supplementDoses'>(
 }
 
 /** The server's profile, with the weight of weighings still queued on top. */
-async function weighed(db: Db, op: Op, profile: ProfileResponse) {
+async function weighed(
+  db: Db,
+  op: Op & { kind: 'putWeighing' | 'deleteWeighing' },
+  answer: WeighingPutResponse | WeighingDeleteResponse,
+) {
   const tx = db.transaction(['outbox', 'kv', 'weighings'], 'readwrite');
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);
-  await tx.objectStore('kv').put(profile, 'profile');
+  await tx.objectStore('kv').put(answer.profile, 'profile');
+  // The day as the server has it: a Health write it refused changes no rev, so no pull would fix it.
+  if (
+    'weighing' in answer &&
+    op.kind === 'putWeighing' &&
+    !(await outbox.index('clientId').count(op.clientId))
+  ) {
+    if (answer.weighing) await tx.objectStore('weighings').put(answer.weighing);
+    else await tx.objectStore('weighings').delete(op.body.date);
+  }
   if (await weighingsQueued(outbox.index('clientId'))) await followLatest(tx);
   await tx.done;
 }

@@ -111,10 +111,10 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   if (explanation && !(kept && kept.updatedAt > explanation.updatedAt))
     await kv.put(explanation, 'checkinExplanation');
   const weighings = tx.objectStore('weighings');
-  for (const { date, weightKg, bodyFatPct } of page.weighings ?? [])
-    if (await pending.count(`weighing:${date}`)) continue;
-    else if (weightKg === null) await weighings.delete(date);
-    else await weighings.put({ date, weightKg, bodyFatPct });
+  for (const { weightKg, ...w } of page.weighings ?? [])
+    if (await pending.count(`weighing:${w.date}`)) continue;
+    else if (weightKg === null) await weighings.delete(w.date);
+    else await weighings.put({ ...w, weightKg });
   // The server's profile does not know the queued weighings yet.
   if (await weighingsQueued(pending)) await followLatest(tx);
   if (page.illustrationChoices) {

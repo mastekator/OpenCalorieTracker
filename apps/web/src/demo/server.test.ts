@@ -289,18 +289,63 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     const page = await sync(rev);
     expect(page.profile?.profile.weightKg).toBe(71.5);
     expect(page.weighings).toEqual([
-      { date: today, weightKg: 71.5, bodyFatPct: null },
-      { date: '2020-01-01', weightKg: 90, bodyFatPct: null },
+      {
+        date: today,
+        weightKg: 71.5,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
+      {
+        date: '2020-01-01',
+        weightKg: 90,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
     await demoApi(`/api/weighings/${today}`, any, { method: 'DELETE' });
     const after = await sync(page.rev);
     expect(after.weighings).toEqual([
-      { date: today, weightKg: null, bodyFatPct: null },
+      {
+        date: today,
+        weightKg: null,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
     expect(after.profile?.profile.weightKg).toBe(90);
     await expect(
       put('/api/weighings/2999-01-01', { weightKg: 70 }),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('weighings from Health: typed wins, a deleted sample stays deleted, bulk delete (ADR-0066 §1)', async () => {
+    const day = (n: number) => addDays(today, -n);
+    await put(`/api/weighings/${day(1)}`, { weightKg: 80 });
+    expect(
+      await put(`/api/weighings/${day(1)}`, { weightKg: 70, healthId: 'hk:a' }),
+    ).toMatchObject({ weighing: { weightKg: 80, healthId: null } });
+    await put(`/api/weighings/${day(2)}`, { weightKg: 71, healthId: 'hk:b' });
+    await demoApi(`/api/weighings/${day(2)}`, any, { method: 'DELETE' });
+    expect(
+      await put(`/api/weighings/${day(2)}`, { weightKg: 71, healthId: 'hk:b' }),
+    ).toMatchObject({ weighing: null });
+    await put(`/api/weighings/${day(3)}`, { weightKg: 72, healthId: 'hk:c' });
+    await put(`/api/weighings/${day(4)}`, { weightKg: 73, healthId: 'hk:d' });
+    expect(
+      await put(`/api/weighings/${day(4)}`, { weightKg: 74 }),
+    ).toMatchObject({ weighing: { healthId: 'hk:d', healthEdited: true } });
+    await demoApi('/api/weighings?source=health', any, { method: 'DELETE' });
+    const { weighings } = await sync(0);
+    const kg = Object.fromEntries(weighings!.map((w) => [w.date, w.weightKg]));
+    expect([kg[day(1)], kg[day(2)], kg[day(3)], kg[day(4)]]).toEqual([
+      80,
+      null,
+      null,
+      74,
+    ]);
   });
 
   it('weighings: body fat is kept without the key, cleared by null and synced', async () => {
@@ -313,6 +358,8 @@ describe('demoApi: the queue routes (OCT-626)', () => {
       date: today,
       weightKg: 70,
       bodyFatPct: 25.4,
+      healthId: null,
+      healthEdited: false,
     });
     const kept = (await put(`/api/weighings/${today}`, {
       weightKg: 69.5,
@@ -320,11 +367,23 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     expect(kept.weighing).toMatchObject({ weightKg: 69.5, bodyFatPct: 25.4 });
     const page = await sync(rev);
     expect(page.weighings).toEqual([
-      { date: today, weightKg: 69.5, bodyFatPct: 25.4 },
+      {
+        date: today,
+        weightKg: 69.5,
+        bodyFatPct: 25.4,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
     await put(`/api/weighings/${today}`, { weightKg: 69.5, bodyFatPct: null });
     expect((await sync(page.rev)).weighings).toEqual([
-      { date: today, weightKg: 69.5, bodyFatPct: null },
+      {
+        date: today,
+        weightKg: 69.5,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
   });
 
@@ -659,6 +718,8 @@ describe('demo reset and data version (OCT-626)', () => {
       date: today,
       weightKg: 71,
       bodyFatPct: null,
+      healthId: null,
+      healthEdited: false,
     });
   });
 
@@ -695,7 +756,13 @@ describe('demo reset and data version (OCT-626)', () => {
     await sync(0);
     await put(`/api/weighings/${today}`, { weightKg: 70 });
     expect((await sync(0)).weighings).toEqual([
-      { date: today, weightKg: 70, bodyFatPct: null },
+      {
+        date: today,
+        weightKg: 70,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
     expect(noStore).toBe(true);
   });

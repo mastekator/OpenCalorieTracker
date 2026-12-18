@@ -20,20 +20,43 @@ export const weighingSchema = z.object({
 });
 export type Weighing = z.infer<typeof weighingSchema>;
 
-/** `PUT /api/weighings/:date` body. No `bodyFatPct` key keeps the stored one, `null` clears it. */
-export const weighingRequestSchema = weighingSchema.pick({
-  weightKg: true,
-  bodyFatPct: true,
-});
+/** The id of a sample in Apple Health (`hk:`) or Health Connect (`hc:`), ADR-0066 §1. */
+export const healthIdSchema = z
+  .string()
+  .max(100)
+  .regex(/^(hk|hc):/);
+
+/**
+ * A weighing with its origin (ADR-0066 §1): `healthId` of the Health sample it came from,
+ * `healthEdited` once edited in OCT (then it counts as entered by hand). Absent before ADR-0066.
+ */
+export type HealthWeighing = Weighing & {
+  healthId?: string | null;
+  healthEdited?: boolean;
+};
+
+/**
+ * `PUT /api/weighings/:date` body. No `bodyFatPct` key keeps the stored one, `null` clears it.
+ * `healthId`: written from Health, never over a weighing entered by hand or deleted by the user.
+ */
+export const weighingRequestSchema = weighingSchema
+  .pick({ weightKg: true, bodyFatPct: true })
+  .extend({ healthId: healthIdSchema.optional() });
 export type WeighingRequest = z.infer<typeof weighingRequestSchema>;
 
-/** The profile comes back too: its weight follows the latest weighing (ADR-0016 §2). */
+/**
+ * The day's weighing after the write, so the client sees whether a Health write applied; `null`
+ * = deleted. The profile comes back too: its weight follows the latest weighing (ADR-0016 §2).
+ */
 export interface WeighingPutResponse {
-  weighing: Weighing;
+  weighing: HealthWeighing | null;
   profile: ProfileResponse;
 }
 
-/** `DELETE /api/weighings/:date`, idempotent. */
+/**
+ * `DELETE /api/weighings/:date`, idempotent; `?healthId=` deletes only an unedited weighing from
+ * that sample. `DELETE /api/weighings?source=health` deletes all unedited ones from Health.
+ */
 export interface WeighingDeleteResponse {
   profile: ProfileResponse;
 }

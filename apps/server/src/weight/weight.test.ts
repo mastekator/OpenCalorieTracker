@@ -6,6 +6,7 @@ import { hashPassword } from '../auth/password.js';
 import { migrate } from '../db/migrate.js';
 import { openDb } from '../db/open.js';
 import { serverToday } from '../profile/routes.js';
+import { importWeighing } from './store.js';
 import { setCookie, testApp } from '../test/app.js';
 
 const PASSWORD = 'Correct-horse-battery-9';
@@ -76,7 +77,13 @@ describe('PUT/DELETE /api/weighings/:date', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      weighing: { date: TODAY, weightKg: 79.5, bodyFatPct: null },
+      weighing: {
+        date: TODAY,
+        weightKg: 79.5,
+        bodyFatPct: null,
+        healthId: null,
+        healthEdited: false,
+      },
       profile: await t.profile(),
     });
     expect(body.profile.profile.weightKg).toBe(79.5);
@@ -92,7 +99,13 @@ describe('PUT/DELETE /api/weighings/:date', () => {
         .get(TODAY);
     expect(
       (await (await put({ weightKg: 80, bodyFatPct: 23.6 })).json()).weighing,
-    ).toEqual({ date: TODAY, weightKg: 80, bodyFatPct: 23.6 });
+    ).toMatchObject({
+      date: TODAY,
+      weightKg: 80,
+      bodyFatPct: 23.6,
+      healthId: null,
+      healthEdited: false,
+    });
     // A write of the user is no longer the import's.
     t.db.exec(
       "INSERT INTO imports (id, user_id, source, file_sha256, status, created_at) VALUES (7, 1, 'csv', 'x', 'done', 0)",
@@ -110,7 +123,13 @@ describe('PUT/DELETE /api/weighings/:date', () => {
     expect(fat()).toEqual({ body_fat_pct: 23.6, import_id: null });
     const res = await t.call('GET', '/sync?since=0');
     expect((await res.json()).weighings).toEqual([
-      { date: TODAY, weightKg: 79, bodyFatPct: 23.6 },
+      {
+        date: TODAY,
+        weightKg: 79,
+        bodyFatPct: 23.6,
+        healthId: null,
+        healthEdited: false,
+      },
     ]);
     await put({ weightKg: 79, bodyFatPct: null });
     expect(fat()).toEqual({ body_fat_pct: null, import_id: null });
@@ -216,6 +235,169 @@ describe('PUT/DELETE /api/weighings/:date', () => {
 
     t.db.prepare('DELETE FROM users WHERE id = ?').run(other.id);
     expect(t.rows()).toEqual([{ user_id: 1, date: TODAY, weight_kg: 80 }]);
+  });
+});
+
+describe('weighings from Health (ADR-0066 §1)', () => {
+  const D1 = addDays(TODAY, -2);
+  const D2 = addDays(TODAY, -1);
+  const health = (
+    t: Awaited<ReturnType<typeof setup>>,
+    date: string,
+    weightKg: number,
+    healthId: string,
+  ) => t.call('PUT', `/weighings/${date}`, { weightKg, healthId });
+  const row = (t: Awaited<ReturnType<typeof setup>>, date: string) =>
+    t.db
+      .prepare(
+        'SELECT weight_kg AS kg, health_id AS id, health_edited AS edited, rev FROM weighings WHERE date = ?',
+      )
+      .get(date) as {
+      kg: number | null;
+      id: string | null;
+      edited: number;
+      rev: number;
+    };
+
+  it('keeps a typed weighing and answers with it (AC 1)', async () => {
+    const t = await setup();
+    await t.weigh(TODAY, 80);
+    const rev = row(t, TODAY).rev;
+    const res = await health(t, TODAY, 70, 'hk:a');
+    expect(res.status).toBe(200);
+    expect((await res.json()).weighing).toEqual({
+      date: TODAY,
+      weightKg: 80,
+      bodyFatPct: null,
+      healthId: null,
+      healthEdited: false,
+    });
+    expect(row(t, TODAY)).toMatchObject({ kg: 80, id: null, rev });
+    expect((await t.profile()).profile.weightKg).toBe(80);
+  });
+
+  it('writes a Health weighing and follows the profile; a deleted one does not return, another does (AC 2)', async () => {
+    const t = await setup();
+    const res = await health(t, TODAY, 70, 'hk:a');
+    expect((await res.json()).weighing).toEqual({
+      date: TODAY,
+      weightKg: 70,
+      bodyFatPct: null,
+      healthId: 'hk:a',
+      healthEdited: false,
+    });
+    expect((await t.profile()).profile.weightKg).toBe(70);
+    await t.unweigh(TODAY);
+    expect(row(t, TODAY)).toMatchObject({ kg: null, id: 'hk:a' });
+    const rev = row(t, TODAY).rev;
+    expect(
+      (await (await health(t, TODAY, 70, 'hk:a')).json()).weighing,
+    ).toBeNull();
+    expect(row(t, TODAY)).toMatchObject({ kg: null, rev });
+    await health(t, TODAY, 71, 'hk:b');
+    expect(row(t, TODAY)).toMatchObject({ kg: 71, id: 'hk:b', edited: 0 });
+  });
+
+  it('replaces an unedited Health weighing with another sample, and fills a typed day the user deleted', async () => {
+    const t = await setup();
+    await health(t, D1, 70, 'hk:a');
+    await health(t, D1, 69, 'hk:b');
+    expect(row(t, D1)).toMatchObject({ kg: 69, id: 'hk:b' });
+    await t.weigh(D2, 80);
+    await t.unweigh(D2);
+    await health(t, D2, 72, 'hk:c');
+    expect(row(t, D2)).toMatchObject({ kg: 72, id: 'hk:c', edited: 0 });
+  });
+
+  it('marks an edited Health weighing, which Health no longer touches (AC 3)', async () => {
+    const t = await setup();
+    await health(t, TODAY, 70, 'hc:a');
+    const res = await t.weigh(TODAY, 69.5);
+    expect((await res.json()).weighing).toMatchObject({
+      healthId: 'hc:a',
+      healthEdited: true,
+    });
+    await health(t, TODAY, 75, 'hc:a');
+    await health(t, TODAY, 75, 'hc:b');
+    expect(row(t, TODAY)).toMatchObject({ kg: 69.5, id: 'hc:a', edited: 1 });
+    const sync = await (await t.call('GET', '/sync?since=0')).json();
+    expect(sync.weighings).toEqual([
+      {
+        date: TODAY,
+        weightKg: 69.5,
+        bodyFatPct: null,
+        healthId: 'hc:a',
+        healthEdited: true,
+      },
+    ]);
+  });
+
+  it('deletes in Health only an unedited weighing of that sample, freeing the day (AC 4)', async () => {
+    const t = await setup();
+    await health(t, D1, 70, 'hk:a');
+    await t.weigh(D1, 70.5);
+    await health(t, D2, 71, 'hk:b');
+    await t.weigh(TODAY, 72);
+    for (const [date, id] of [
+      [D1, 'hk:a'],
+      [D2, 'hk:x'],
+      [TODAY, 'hk:a'],
+    ]) {
+      const res = await t.call('DELETE', `/weighings/${date}?healthId=${id}`);
+      expect(res.status).toBe(200);
+    }
+    expect([row(t, D1).kg, row(t, D2).kg, row(t, TODAY).kg]).toEqual([
+      70.5, 71, 72,
+    ]);
+    await t.call('DELETE', `/weighings/${D2}?healthId=hk:b`);
+    expect(row(t, D2)).toMatchObject({ kg: null, id: null });
+    await health(t, D2, 71, 'hk:b');
+    expect(row(t, D2).kg).toBe(71);
+    expect(
+      (await t.call('DELETE', `/weighings/${D2}?healthId=nope`)).status,
+    ).toBe(400);
+  });
+
+  it('deletes all unedited weighings from Health and follows the profile (AC 5)', async () => {
+    const t = await setup();
+    await t.weigh(D1, 80);
+    await health(t, D2, 70, 'hk:a');
+    await health(t, TODAY, 71, 'hk:b');
+    await t.weigh(TODAY, 71.5);
+    await health(t, addDays(TODAY, -3), 60, 'hk:c');
+    expect((await t.call('DELETE', '/weighings?source=health')).status).toBe(
+      200,
+    );
+    expect([
+      row(t, addDays(TODAY, -3)).kg,
+      row(t, D1).kg,
+      row(t, D2).kg,
+      row(t, TODAY).kg,
+    ]).toEqual([null, 80, null, 71.5]);
+    await t.unweigh(TODAY);
+    await t.call('DELETE', '/weighings?source=health');
+    expect((await t.profile()).profile.weightKg).toBe(80);
+    expect((await t.call('DELETE', '/weighings')).status).toBe(400);
+  });
+
+  it('a CSV weighing on a day deleted from Health is not from Health', async () => {
+    const t = await setup();
+    await health(t, TODAY, 70, 'hk:a');
+    await t.unweigh(TODAY);
+    t.db.exec(
+      "INSERT INTO imports (id, user_id, source, file_sha256, status, created_at) VALUES (7, 1, 'weighings', 'x', 'done', 0)",
+    );
+    t.db.transaction(() => importWeighing(t.db, 1, 7, TODAY, 72, null))();
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+  });
+
+  it('rejects a bad healthId', async () => {
+    const t = await setup();
+    for (const healthId of ['x:1', 'hk:' + 'a'.repeat(98), 5])
+      expect(
+        (await t.call('PUT', `/weighings/${TODAY}`, { weightKg: 70, healthId }))
+          .status,
+      ).toBe(400);
   });
 });
 

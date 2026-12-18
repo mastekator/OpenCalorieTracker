@@ -959,7 +959,10 @@ describe('weighings', () => {
     ]);
     serve({
       'PUT /api/weighings/2026-11-14': (b) =>
-        Response.json({ weighing: b, profile: profile(78.5, 4) }),
+        Response.json({
+          weighing: { date: '2026-11-14', ...(b as object) },
+          profile: profile(78.5, 4),
+        }),
       'DELETE /api/weighings/2026-11-15': () =>
         Response.json({ profile: profile(78.5, 5) }),
     });
@@ -1054,6 +1057,86 @@ describe('weighings', () => {
     });
     await flush(db);
     expect(JSON.stringify(calls[0]![1])).toBe('{"weightKg":78}');
+  });
+
+  it('from Health (ADR-0066 §1): typed wins here too, the answer sets the day', async () => {
+    await db.put('weighings', { date: '2026-11-13', weightKg: 80 });
+    await putWeighing(db, '2026-11-13', 70, undefined, 'hk:a');
+    await deleteWeighing(db, '2026-11-15');
+    await putWeighing(db, '2026-11-15', 70, undefined, 'hk:c');
+    await deleteWeighing(db, '2026-11-14', 'hk:x');
+    await putWeighing(db, '2026-11-14', 71, undefined, 'hk:b');
+    await settle();
+    expect(await db.getAll('weighings')).toEqual([
+      { date: '2026-11-13', weightKg: 80 },
+      {
+        date: '2026-11-14',
+        weightKg: 71,
+        healthId: 'hk:b',
+        healthEdited: false,
+      },
+    ]);
+    expect(await ops()).toMatchObject([
+      { kind: 'deleteWeighing', date: '2026-11-15' },
+      { body: { date: '2026-11-14', weightKg: 71, healthId: 'hk:b' } },
+    ]);
+    serve({
+      'DELETE /api/weighings/2026-11-15': () =>
+        Response.json({ profile: profile(80, 4) }),
+      // The user deleted this sample on another phone.
+      'PUT /api/weighings/2026-11-14': () =>
+        Response.json({ weighing: null, profile: profile(80, 5) }),
+    });
+    await flush(db);
+    expect(calls[1]).toEqual([
+      'PUT /api/weighings/2026-11-14',
+      { weightKg: 71, healthId: 'hk:b' },
+    ]);
+    expect(await db.get('weighings', '2026-11-14')).toBeUndefined();
+  });
+
+  it('from Health: a typed edit marks it, a Health delete names the sample', async () => {
+    await db.put('weighings', {
+      date: '2026-11-14',
+      weightKg: 71,
+      healthId: 'hc:a',
+      healthEdited: false,
+    });
+    await deleteWeighing(db, '2026-11-14', 'hc:a');
+    await settle();
+    expect(await db.getAll('weighings')).toEqual([]);
+    serve({
+      'DELETE /api/weighings/2026-11-14?healthId=hc%3Aa': () =>
+        Response.json({ profile: profile(80, 4) }),
+    });
+    await flush(db);
+    expect(calls[0]?.[0]).toBe(
+      'DELETE /api/weighings/2026-11-14?healthId=hc%3Aa',
+    );
+    await db.put('weighings', {
+      date: '2026-11-14',
+      weightKg: 71,
+      healthId: 'hc:a',
+      healthEdited: false,
+    });
+    await putWeighing(db, '2026-11-14', 70);
+    await settle();
+    expect(await db.get('weighings', '2026-11-14')).toEqual({
+      date: '2026-11-14',
+      weightKg: 70,
+      healthId: 'hc:a',
+      healthEdited: true,
+    });
+    expect(await ops()).toMatchObject([
+      { body: { date: '2026-11-14', weightKg: 70 } },
+    ]);
+    await putWeighing(db, '2026-11-14', 75, undefined, 'hc:b');
+    await deleteWeighing(db, '2026-11-14', 'hc:a');
+    await settle();
+    expect(await db.get('weighings', '2026-11-14')).toMatchObject({
+      weightKg: 70,
+    });
+    expect(await ops()).toHaveLength(1);
   });
 
   it('marks a refused weighing; a new value for the day replaces it', async () => {

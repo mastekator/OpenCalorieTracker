@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   addDays,
+  healthIdSchema,
   weighingDateError,
   weighingRequestSchema,
   type WeighingDeleteResponse,
@@ -13,9 +14,16 @@ import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readProfile } from '../profile/norm.js';
 import { serverToday } from '../profile/routes.js';
-import { deleteWeighing, putWeighing, syncProfileWeight } from './store.js';
+import {
+  deleteHealthWeighings,
+  deleteWeighing,
+  putWeighing,
+  syncProfileWeight,
+} from './store.js';
 
 const dateParam = z.object({ date: z.iso.date() });
+const healthQuery = z.object({ healthId: healthIdSchema.optional() });
+const sourceQuery = z.object({ source: z.literal('health') });
 
 /** The current user's weight diary (ADR-0016 §3). */
 export function weightRoutes({ db }: AppDeps) {
@@ -28,7 +36,7 @@ export function weightRoutes({ db }: AppDeps) {
       (c) => {
         const userId = c.var.user.id;
         const { date } = c.req.valid('param');
-        const { weightKg, bodyFatPct } = c.req.valid('json');
+        const { weightKg, bodyFatPct, healthId } = c.req.valid('json');
         // Today + 1: the device may already be in tomorrow (ADR-0016 §3).
         const code = weighingDateError(
           date,
@@ -40,17 +48,31 @@ export function weightRoutes({ db }: AppDeps) {
             { path: ['date'], code },
           ]);
         db.transaction(() => {
-          putWeighing(db, userId, date, weightKg, bodyFatPct);
-          syncProfileWeight(db, userId);
+          if (putWeighing(db, userId, date, weightKg, bodyFatPct, healthId))
+            syncProfileWeight(db, userId);
         })();
-        const fat = db
+        const row = db
           .prepare(
-            'SELECT body_fat_pct FROM weighings WHERE user_id = ? AND date = ?',
+            'SELECT weight_kg AS weightKg, body_fat_pct AS bodyFatPct, health_id AS healthId, health_edited AS edited FROM weighings WHERE user_id = ? AND date = ?',
           )
-          .pluck()
-          .get(userId, date) as number | null;
+          .get(userId, date) as {
+          weightKg: number | null;
+          bodyFatPct: number | null;
+          healthId: string | null;
+          edited: number;
+        };
         return c.json({
-          weighing: { date, weightKg, bodyFatPct: fat },
+          // The current row: a Health write over a typed or deleted weighing did not apply.
+          weighing:
+            row.weightKg === null
+              ? null
+              : {
+                  date,
+                  weightKg: row.weightKg,
+                  bodyFatPct: row.bodyFatPct,
+                  healthId: row.healthId,
+                  healthEdited: row.edited === 1,
+                },
           profile: readProfile(db, userId),
         } satisfies WeighingPutResponse);
       },
@@ -59,16 +81,29 @@ export function weightRoutes({ db }: AppDeps) {
       '/weighings/:date',
       requireUser,
       validate('param', dateParam),
+      validate('query', healthQuery),
       (c) => {
         const userId = c.var.user.id;
         const { date } = c.req.valid('param');
+        const { healthId } = c.req.valid('query');
+        // A Health deletion of a typed, edited or other weighing is a no-op, not a 404: the queue goes on.
         db.transaction(() => {
-          deleteWeighing(db, userId, date);
-          syncProfileWeight(db, userId);
+          if (deleteWeighing(db, userId, date, healthId))
+            syncProfileWeight(db, userId);
         })();
         return c.json({
           profile: readProfile(db, userId),
         } satisfies WeighingDeleteResponse);
       },
-    );
+    )
+    .delete('/weighings', requireUser, validate('query', sourceQuery), (c) => {
+      const userId = c.var.user.id;
+      db.transaction(() => {
+        deleteHealthWeighings(db, userId);
+        syncProfileWeight(db, userId);
+      })();
+      return c.json({
+        profile: readProfile(db, userId),
+      } satisfies WeighingDeleteResponse);
+    });
 }
