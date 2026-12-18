@@ -1,7 +1,14 @@
 import { isLanAddress, normalizeAddress } from './connect';
+import { E2E_SEEDS, type E2eSeed } from './e2eHealth';
 
-/** `opencalorietracker://capture` and `opencalorietracker://connect?url=…` (ADR-0048 §8). */
-export type DeepLink = { kind: 'capture' } | { kind: 'connect'; url: string };
+/**
+ * `opencalorietracker://capture` and `opencalorietracker://connect?url=…` (ADR-0048 §8);
+ * `e2e/health?seed=…` puts test samples into Health for native e2e, debug builds only (ADR-0066 §7).
+ */
+export type DeepLink =
+  | { kind: 'capture' }
+  | { kind: 'connect'; url: string }
+  | { kind: 'e2eHealth'; seed: E2eSeed };
 
 const SCHEME = /^opencalorietracker:\/\//i;
 
@@ -16,6 +23,12 @@ export function parseDeepLink(raw: string): DeepLink | null {
     return null;
   }
   if (link.host === 'capture') return { kind: 'capture' };
+  if (link.host === 'e2e') {
+    const seed = link.searchParams.get('seed') as E2eSeed;
+    return link.pathname === '/health' && E2E_SEEDS.includes(seed)
+      ? { kind: 'e2eHealth', seed }
+      : null;
+  }
   if (link.host !== 'connect') return null;
   let url: string;
   try {

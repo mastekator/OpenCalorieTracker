@@ -1,0 +1,12 @@
+# Puts the test set SEED into Health (apps/web/src/native/e2eHealth.ts), debug builds only, and opens the
+# Health screen. Each set first deletes every earlier test sample; `clear` puts none.
+appId: io.github.mastekator.opencalorietracker
+---
+- runFlow:
+    file: open-link-from-background.yaml
+    env:
+      LINK: 'opencalorietracker://e2e/health?seed=${SEED}'
+- extendedWaitUntil:
+    visible: 'Weigh-ins'
+    timeout: 60000
+- waitForAnimationToEnd

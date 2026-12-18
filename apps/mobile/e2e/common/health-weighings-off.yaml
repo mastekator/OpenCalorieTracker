@@ -1,0 +1,13 @@
+# Turns «Weigh-ins» off on the Health screen; weigh-ins left from Health are deleted from the log.
+appId: io.github.mastekator.opencalorietracker
+---
+- tapOn: 'Weigh-ins'
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: 'Delete \d+'
+    commands:
+      - tapOn: 'Delete \d+'
+- extendedWaitUntil:
+    notVisible: 'No weigh-ins in .*|.*Imported \d+ weigh-in.*'
+    timeout: 15000

@@ -43,4 +43,27 @@ holds subflows, such as sign-in.
 
 4. Run the flows as above, with `--device <simulator UDID>` after `maestro` if several devices run.
 
+## Health test samples
+
+Debug builds open `opencalorietracker://e2e/health?seed=<set>` (ADR-0066 §7): the app deletes every earlier test
+sample, puts the set into Apple Health or Health Connect as another source would, runs a sync pass and opens the
+Health screen. A release build ignores the link. The sets are in `apps/web/src/native/e2eHealth.ts`:
+
+| `seed`      | Samples                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `weighings` | weight 3, 2 and 1 days ago, body fat 3 and 2 days ago: «Imported 3 weigh-ins, 2 with body fat» |
+| `manual`    | weight 90.2 kg today, where `health-weighings.yaml` typed its own                              |
+| `clear`     | none                                                                                           |
+
+Writing needs Health access, so a flow seeds after it allowed «Weigh-ins»; `common/health-seed.yaml` opens the link.
+Run one flow alone with its file instead of the folder: `maestro test … apps/mobile/e2e/health-weighings.yaml`.
+
+- `health-weighings.yaml` runs on iOS only for now: on the Android emulator later steps do not find the page text.
+  Its Android branches stay inside a `runFlow` with `when: platform: iOS`; remove that wrapper to run it on Android.
+- `clearState` reinstalls the app on iOS, which resets its Apple Health access: the flow answers the system sheet each run.
+  Maestro finds its buttons on iOS 18, as in CI. From iOS 26 the sheet is outside the app's view tree: answer it by hand
+  (select all topics, «Continue», «All Recorded Data», «Allow») within a minute. «Don't allow» («Cancel» on API 34) is in the Android branch only,
+  since iOS asks once per install.
+- The flow ends with the test samples deleted and «Weigh-ins» off. The weigh-in it typed stays in the log and in Health.
+
 On a failure Maestro keeps screenshots and logs in `~/.maestro/tests`.
