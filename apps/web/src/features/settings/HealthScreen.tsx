@@ -3,13 +3,14 @@ import {
   Activity,
   CircleAlert,
   CircleCheck,
+  Droplet,
   Flame,
   RefreshCw,
   Scale,
   UserRound,
 } from 'lucide-react';
 import { useUserId } from '../../app/SessionContext';
-import { useDb, useWeighings } from '../../data/DataContext';
+import { useDb, useSettings, useWeighings } from '../../data/DataContext';
 import { deleteEnergy } from '../../api/energy';
 import { deleteHealthWeighings } from '../../api/weighings';
 import { useT } from '../../i18n';
@@ -26,6 +27,7 @@ import {
   useHealthOn,
   useHealthProfile,
   useHealthSync,
+  useHealthWater,
   useHealthWeighings,
   useHealthWeighingsHint,
   useWeighingsImport,
@@ -110,7 +112,7 @@ export function SyncPull() {
   );
 }
 
-type Intro = 'meals' | 'profile' | 'energy' | 'weighings';
+type Intro = 'meals' | 'profile' | 'energy' | 'weighings' | 'water';
 
 type ViewProps = {
   /** null while asking the phone. */
@@ -137,6 +139,12 @@ type ViewProps = {
   weighingsDenied?: boolean;
   /** Turning «Weigh-ins» off: how many unedited ones from Health a delete would take. */
   weighingsOff?: number;
+  /** The Water module is on: only then is there a «Water» row (OCT-1129). */
+  waterModule?: boolean;
+  /** «Water» is on. */
+  waterOn?: boolean;
+  /** Reading or writing water was refused. */
+  waterDenied?: boolean;
   /** «Profile» was on before «Weigh-ins» existed: the hint to turn them on. */
   hint?: boolean;
   /** Our sheet before the system one, for the switch being turned on. */
@@ -154,6 +162,7 @@ type ViewProps = {
   onToggleWeighings?: (on: boolean) => void;
   onDeleteWeighings?: () => void;
   onKeepWeighings?: () => void;
+  onToggleWater?: (on: boolean) => void;
   onHint?: () => void;
   onHintDismiss?: () => void;
   onContinue: () => void;
@@ -176,6 +185,9 @@ export function HealthView({
   offline = false,
   weighingsDenied = false,
   weighingsOff,
+  waterModule = false,
+  waterOn = false,
+  waterDenied = false,
   hint = false,
   intro,
   sync,
@@ -189,6 +201,7 @@ export function HealthView({
   onToggleWeighings,
   onDeleteWeighings,
   onKeepWeighings,
+  onToggleWater,
   onHint,
   onHintDismiss,
   onContinue,
@@ -265,7 +278,20 @@ export function HealthView({
           {h('weighings_denied_body')}
         </Banner>
       )}
-      {sync && (on || energyOn || weighingsOn) && (
+      {waterDenied && (
+        <Banner
+          tone="warning"
+          title={h('water_denied_title')}
+          actions={
+            <Button variant="tonal" small onClick={onOpenSettings}>
+              {h('open_settings')}
+            </Button>
+          }
+        >
+          {h('water_denied_body')}
+        </Banner>
+      )}
+      {sync && (on || energyOn || weighingsOn || waterOn) && (
         <div
           className={`settings__refresh${sync.state === 'fail' ? ' settings__refresh--warn' : ''}`}
           role="status"
@@ -313,6 +339,21 @@ export function HealthView({
         >
           {t('integr.health.weighings')}
         </ListRow>
+        {waterModule && (
+          <ListRow
+            description={h('water_desc')}
+            value={
+              <Switch
+                checked={waterOn}
+                disabled={!available}
+                onChange={(v) => onToggleWater?.(v)}
+                label={t('integr.health.water')}
+              />
+            }
+          >
+            {t('integr.health.water')}
+          </ListRow>
+        )}
         <ListRow
           description={h('profile_desc')}
           value={
@@ -389,6 +430,14 @@ export function HealthView({
             >
               {t('integr.health.weighings')}
             </ListRow>
+          ) : intro === 'water' ? (
+            <ListRow
+              icon={<Droplet />}
+              description={h('intro_water_desc')}
+              chevron={false}
+            >
+              {t('integr.health.water')}
+            </ListRow>
           ) : intro === 'energy' ? (
             <ListRow
               icon={<Flame />}
@@ -419,11 +468,13 @@ export function HealthView({
           {h(
             intro === 'weighings'
               ? 'intro_system_weighings'
-              : intro === 'energy'
-                ? 'intro_system_energy'
-                : intro === 'profile'
-                  ? 'intro_system_profile'
-                  : 'intro_system',
+              : intro === 'water'
+                ? 'intro_system_water'
+                : intro === 'energy'
+                  ? 'intro_system_energy'
+                  : intro === 'profile'
+                    ? 'intro_system_profile'
+                    : 'intro_system',
           )}
         </p>
       </Sheet>
@@ -472,6 +523,9 @@ export function HealthScreen() {
   const online = useOnline();
   const [weighingsOff, setWeighingsOff] = useState<number>();
   const [weighingsDenied, setWeighingsDenied] = useState(false);
+  const [waterOn, setWaterOn] = useHealthWater(userId);
+  const [waterDenied, setWaterDenied] = useState(false);
+  const settings = useSettings();
   const [status, setStatus] = useState<{
     available: boolean;
     installRequired?: boolean;
@@ -507,6 +561,18 @@ export function HealthScreen() {
         );
       setWeighingsDenied(!granted);
       if (granted) setWeighingsOn(true);
+      return;
+    }
+    if (asked === 'water') {
+      // Android does not tell reading apart: on when writing is allowed, as one switch covers both.
+      const granted = await plugin
+        ?.requestAuthorization({ types: ['water'] })
+        .then(
+          (r) => r.water,
+          () => false,
+        );
+      setWaterDenied(!granted);
+      if (granted) setWaterOn(true);
       return;
     }
     if (asked === 'profile') {
@@ -576,6 +642,10 @@ export function HealthScreen() {
       offline={!online}
       weighingsDenied={weighingsDenied}
       weighingsOff={weighingsOff}
+      waterModule={settings?.waterEnabled ?? false}
+      waterOn={waterOn}
+      waterDenied={waterDenied}
+      onToggleWater={(value) => (value ? setIntro('water') : setWaterOn(false))}
       hint={profileOn && !weighingsOn && !hintSeen}
       intro={intro}
       sync={sync}

@@ -665,19 +665,25 @@ export const putChallengeMonth = (
 
 /**
  * Logs a drink (ADR-0028 §4): the snapshot is built here as on the server, so the day's
- * totals change at once. Resolves to the entry's uuid `clientId`.
+ * totals change at once. Resolves to the entry's `clientId`: a uuid, or the sample's `healthId`
+ * for water from Health (ADR-0066 §1), so a replay or a deleted one never comes twice.
  */
 export function createDrinkEntry(
   db: Db,
   // Distributive: a plain Omit of the union loses `drinkKey` and `photo`.
   input: DrinkEntryInput extends infer T
     ? T extends unknown
-      ? Omit<T, 'clientId'>
+      ? Omit<T, 'clientId' | 'healthId'>
       : never
     : never,
+  healthId?: string,
 ) {
-  const clientId = crypto.randomUUID();
-  const body = { ...input, clientId } as DrinkEntryInput;
+  const clientId = healthId ?? crypto.randomUUID();
+  const body = {
+    ...input,
+    clientId,
+    ...(healthId && { healthId }),
+  } as DrinkEntryInput;
   return local(db, async (tx) => {
     let entry: DrinkEntry;
     const base = {
@@ -686,6 +692,7 @@ export function createDrinkEntry(
       takenAt: body.takenAt,
       ...(body.micros && { micros: body.micros }),
       ...(body.barcode && { barcode: body.barcode }),
+      ...(healthId && { healthId, healthEdited: false }),
     };
     if ('photo' in body)
       entry = {
@@ -818,6 +825,8 @@ export async function editDrinkEntry(
       countsWater,
       ...(micros && { micros }),
       ...(barcode && { barcode }),
+      // Water from Health: its clientId is the sample's id and needs it alongside.
+      ...(next.healthId && { healthId: next.healthId }),
     };
     const totals = {
       name: next.name!,
@@ -1264,8 +1273,13 @@ async function logged<S extends 'drinkEntries' | 'supplementDoses'>(
   const tx = db.transaction(['outbox', store], 'readwrite');
   const outbox = tx.objectStore('outbox');
   await outbox.delete(op.seq!);
-  if (!(await outbox.index('clientId').count(op.clientId)))
-    await tx.objectStore(store).put(value);
+  if (!(await outbox.index('clientId').count(op.clientId))) {
+    const entry = value as DrinkEntry;
+    // A create of water from Health the user deleted before answers with the deleted entry.
+    if (store === 'drinkEntries' && entry.deleted)
+      await tx.objectStore(store).delete(entry.clientId);
+    else await tx.objectStore(store).put(value);
+  }
   await tx.done;
 }
 

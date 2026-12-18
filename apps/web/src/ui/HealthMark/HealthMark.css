@@ -1,0 +1,14 @@
+/* OCT-1129: the source mark of weigh-ins and water logs from Health; wraps as a whole. */
+.health-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.health-mark svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  color: var(--color-accent);
+}

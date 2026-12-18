@@ -9,6 +9,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import { SaveDrinkButton } from './SaveDrinkButton';
 import { useVolume } from './format';
+import { HealthMark, healthSource } from '../../ui/HealthMark/HealthMark';
 import './WaterDaySheet.css';
 
 type Props = {
@@ -131,6 +132,7 @@ function EntryRow({
     can ? onDelete : undefined,
   );
   const name = entry.name ?? t(`drinks.${entry.drinkKey}` as 'drinks.water');
+  const source = healthSource(entry);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(
     new Date(entry.takenAt),
   );
@@ -168,6 +170,7 @@ function EntryRow({
               {time} · {volume(entry.ml)}
               {!entry.countsWater && ` · ${t('water.not_water')}`}
             </span>
+            {source && <HealthMark source={source} />}
             {pending && (
               <Badge>
                 <CloudOff aria-hidden="true" />

@@ -398,6 +398,8 @@ export interface DrinkEntry extends DrinkSnapshot {
   /** Only on entries from Health (ADR-0066 §1); `healthEdited` once edited in OCT. */
   healthId?: string;
   healthEdited?: boolean;
+  /** The server's rev, from /api/sync only: the version of the copy written to Health. */
+  rev?: number;
   deleted: boolean;
 }
 

@@ -4,9 +4,15 @@ import { healthChanged, healthPlugin } from './health';
 /**
  * Test samples for the native e2e flows (ADR-0066 §7), by days before today:
  * `weighings` three weigh-ins, two with body fat; `manual` one for today, where the flow typed its
- * own; `profile` a height of 181 cm today; `clear` none. Each set first deletes every earlier test sample.
+ * own; `profile` a height of 181 cm today; `water` 300 ml from another app today; `clear` none. Each set first deletes every earlier test sample.
  */
-export const E2E_SEEDS = ['weighings', 'manual', 'profile', 'clear'] as const;
+export const E2E_SEEDS = [
+  'weighings',
+  'manual',
+  'profile',
+  'water',
+  'clear',
+] as const;
 export type E2eSeed = (typeof E2E_SEEDS)[number];
 
 const SETS: Record<E2eSeed, Partial<Record<SampleType, [number, number][]>>> = {
@@ -23,6 +29,7 @@ const SETS: Record<E2eSeed, Partial<Record<SampleType, [number, number][]>>> = {
   },
   manual: { weight: [[0, 90.2]] },
   profile: { height: [[0, 181]] },
+  water: { water: [[0, 300]] },
   clear: {},
 };
 

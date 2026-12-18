@@ -515,7 +515,11 @@ describe('GET /api/sync', () => {
     const first = await t.sync(0);
     expect(first.drinks).toEqual([drink]);
     expect(first.drinkEntries).toEqual([
-      expect.objectContaining({ clientId: water.clientId, deleted: false }),
+      expect.objectContaining({
+        clientId: water.clientId,
+        deleted: false,
+        rev: expect.any(Number),
+      }),
     ]);
     expect(first.waterGoals).toEqual([{ fromDate: TODAY, goalMl: 2500 }]);
     expect((await t.sync(first.rev)).drinks).toBeUndefined();

@@ -458,6 +458,16 @@ export const en = {
       weighings_denied_title: 'No access to weight in Apple Health',
       weighings_denied_body:
         'Allow Weight and Body Fat Percentage in Settings → Privacy & Security → Health → OpenCalorieTracker. Everything else works as usual.',
+      water: 'Water',
+      water_desc:
+        'What you drink goes to Apple Health, water from other apps comes to OCT',
+      intro_water_desc:
+        'Your water logs go to Apple Health with volume and time; editing or deleting in OCT changes them there too. Water from other apps comes to OCT, for the past 30 days.',
+      intro_system_water:
+        'Next, the system asks for access — allow Water in both lists.',
+      water_denied_title: 'No access to water in Apple Health',
+      water_denied_body:
+        'Allow Water in Settings → Privacy & Security → Health → OpenCalorieTracker. Everything else works as usual.',
       weighings_off_title: 'Delete weigh-ins from Apple Health?',
       weighings_off_body:
         'Nothing new comes in or goes out. The {count} already imported stay in your weight log unless you delete them. Ones you edited stay either way, and the ones OCT wrote stay in Apple Health.',
@@ -513,6 +523,15 @@ export const en = {
       weighings_denied_title: 'No access to weight in Health Connect',
       weighings_denied_body:
         'Allow Weight and Body fat in Health Connect → App permissions → OpenCalorieTracker. Everything else works as usual.',
+      water_desc:
+        'What you drink goes to Health Connect, water from other apps comes to OCT',
+      intro_water_desc:
+        'Your water logs go to Health Connect with volume and time; editing or deleting in OCT changes them there too. Water from other apps comes to OCT, for the past 30 days.',
+      intro_system_water:
+        'Next, Health Connect asks for permissions. Turn on Hydration, both read and write.',
+      water_denied_title: 'No access to water in Health Connect',
+      water_denied_body:
+        'Allow Hydration in Health Connect → App permissions → OpenCalorieTracker. Everything else works as usual.',
       weighings_off_title: 'Delete weigh-ins from Health Connect?',
       weighings_off_body:
         'Nothing new comes in or goes out. The {count} already imported stay in your weight log unless you delete them. Ones you edited stay either way, and the ones OCT wrote stay in Health Connect.',

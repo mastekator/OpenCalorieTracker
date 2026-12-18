@@ -1423,6 +1423,32 @@ describe('drink entries', () => {
     expect(await db.get('drinkEntries', id)).toEqual(logged);
   });
 
+  it('water from Health is keyed by its sample; others still get a uuid', async () => {
+    expect(await createDrinkEntry(db, tea)).toMatch(/^[0-9a-f-]{36}$/);
+    const water = { ...tea, drinkKey: 'water' } as const;
+    const id = await createDrinkEntry(db, water, 'hk:1');
+    await settle();
+    expect(id).toBe('hk:1');
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      healthId: 'hk:1',
+      healthEdited: false,
+    });
+    expect((await ops())[1]).toMatchObject({
+      clientId: 'drink:hk:1',
+      body: { ...water, clientId: 'hk:1', healthId: 'hk:1' },
+    });
+  });
+
+  it('a create answered with an entry deleted before drops it here too', async () => {
+    const water = { ...tea, drinkKey: 'water' } as const;
+    const id = await createDrinkEntry(db, water, 'hk:1');
+    const deleted = { ...(await db.get('drinkEntries', id)), deleted: true };
+    serve({ 'POST /api/drink-entries': () => Response.json(deleted) });
+    await flush(db);
+    expect(await ops()).toEqual([]);
+    expect(await db.get('drinkEntries', id)).toBeUndefined();
+  });
+
   it('a built-in drink is sent by key alone', async () => {
     await createDrinkEntry(db, tea);
     await settle();

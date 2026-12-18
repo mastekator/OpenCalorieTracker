@@ -1,0 +1,81 @@
+import { DRINK_ML, type DrinkEntry } from '@oct/shared';
+import type { HealthSample, OwnSample } from '@oct/health';
+
+export type WaterPlan = {
+  /** Into the diary through the outbox, `clientId = healthId`. */
+  create: { healthId: string; ml: number; takenAt: string; date: string }[];
+  /** Deleted in Health: the unedited entry from it goes. */
+  del: { clientId: string; healthId: string }[];
+  /** The app's own water (`oct:d:<clientId>`) to write and to erase. */
+  write: OwnSample[];
+  erase: string[];
+  /** Ids of the samples planned against: one the user deleted in OCT is not logged again. */
+  seen: string[];
+  /** Own ids now in Health, as far as this plan knows: what a later pass may have to erase. */
+  written: string[];
+};
+
+const ownId = (clientId: string) => `oct:d:${clientId}`;
+
+/**
+ * Water both ways (ADR-0066 §4): only entries with `drinkKey = 'water'` go to Health; other
+ * apps' samples of the window come in. Our own samples are never read back (`oct:`), so nothing
+ * doubles. `from` is the window's first local date; `written` — own ids written by earlier passes.
+ */
+export function planWater(
+  samples: HealthSample[],
+  local: DrinkEntry[],
+  from: string,
+  seen: ReadonlySet<string> = new Set(),
+  written: readonly string[] = [],
+): WaterPlan {
+  const ids = new Set(local.map((e) => e.clientId));
+  const plan: WaterPlan = {
+    create: [],
+    del: [],
+    write: [],
+    erase: [],
+    seen: [],
+    written: [],
+  };
+  for (const s of samples) {
+    const ml = Math.round(s.value);
+    if (ml < DRINK_ML.min || ml > DRINK_ML.max) continue;
+    plan.seen.push(s.id);
+    if (!ids.has(s.id) && !seen.has(s.id))
+      plan.create.push({
+        healthId: s.id,
+        ml,
+        takenAt: s.time,
+        date: new Date(s.time).toLocaleDateString('sv'),
+      });
+  }
+  const inHealth = new Set(samples.map((s) => s.id));
+  const own = new Set<string>();
+  const pending = new Set<string>();
+  for (const e of local) {
+    if (e.date < from) {
+      // Out of the window: left in Health as it is, and no longer tracked.
+      if (!e.healthId && e.drinkKey === 'water') own.add(ownId(e.clientId));
+      continue;
+    }
+    // An empty read on iOS may be a refused one: then nothing is deleted.
+    if (e.healthId && !e.healthEdited && !inHealth.has(e.healthId)) {
+      if (samples.length)
+        plan.del.push({ clientId: e.clientId, healthId: e.healthId });
+      continue;
+    }
+    if (e.healthId || e.drinkKey !== 'water' || e.deleted) continue;
+    const id = ownId(e.clientId);
+    own.add(id);
+    // One without a rev waits for the server; an earlier copy of it stays.
+    if (e.rev === undefined) pending.add(id);
+    else plan.write.push({ id, version: e.rev, time: e.takenAt, value: e.ml });
+  }
+  plan.erase = written.filter((id) => !own.has(id));
+  plan.written = [
+    ...plan.write.map((w) => w.id),
+    ...written.filter((id) => pending.has(id)),
+  ];
+  return plan;
+}

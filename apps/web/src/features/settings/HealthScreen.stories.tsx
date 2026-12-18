@@ -153,6 +153,44 @@ export const WeighingsOffNarrow: Story = {
   args: { ...WeighingsOff.args, android: true },
   globals: { locale: 'ru', viewport: { value: 'phone320' } },
 };
+/** OCT-1145: «Water» both ways, only with the Water module on (OCT-1129). */
+export const WaterOn: Story = {
+  args: {
+    waterModule: true,
+    waterOn: true,
+    weighingsOn: true,
+    imported: { n: 3, m: 2 },
+  },
+};
+export const WaterOnDark: Story = { ...WaterOn, globals: { theme: 'dark' } };
+export const AndroidWaterOn: Story = {
+  args: { ...WaterOn.args, android: true },
+};
+export const WaterIntro: Story = {
+  args: { waterModule: true, intro: 'water' },
+};
+export const AndroidWaterIntro: Story = {
+  args: { waterModule: true, intro: 'water', android: true },
+};
+export const WaterDenied: Story = {
+  args: { waterModule: true, waterDenied: true },
+};
+export const AndroidWaterDenied: Story = {
+  args: { ...WaterDenied.args, android: true },
+};
+export const WaterDeniedDark: Story = {
+  ...WaterDenied,
+  globals: { theme: 'dark' },
+};
+/** 320 px, Russian, large captions: the switch stays right, no horizontal scroll. */
+export const WaterNarrow: Story = {
+  args: { waterModule: true, waterOn: true, waterDenied: true, android: true },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const WaterNarrowDark: Story = {
+  ...WaterNarrow,
+  globals: { ...WaterNarrow.globals, theme: 'dark' },
+};
 /** OCT-1143: the sync line above the groups — the last time and «Refresh». */
 const NOW = new Date(2026, 11, 18, 14, 20).getTime();
 export const SyncUpdated: Story = {

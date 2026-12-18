@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import {
+  type AccountSettings,
   birthDateError,
   HEIGHT_CM,
   type Profile,
@@ -11,8 +12,14 @@ import { saveProfile } from '../api/profile';
 import { onChange } from '../data/changes';
 import { EMPTY_PROFILE } from '../data/DataContext';
 import type { Db } from '../data/db';
-import { deleteWeighing, putWeighing } from '../data/outbox';
+import {
+  createDrinkEntry,
+  deleteDrinkEntry,
+  deleteWeighing,
+  putWeighing,
+} from '../data/outbox';
 import { planWeighings } from './weighings';
+import { planWater } from './water';
 import type { Key } from '../i18n/translate';
 import type { en } from '../i18n/locales/en';
 
@@ -53,7 +60,8 @@ export const healthKey = (
 
 // «Write meals», «Profile», «Burned calories» and «Weigh-ins» are kept on this phone per user, like
 // «AI on this device»: never sent to the server. `WeighingsHint`: the hint to turn on «Weigh-ins» was seen.
-type Flag = 'Meals' | 'Profile' | 'Energy' | 'Weighings' | 'WeighingsHint';
+type Flag =
+  'Meals' | 'Profile' | 'Energy' | 'Weighings' | 'WeighingsHint' | 'Water';
 const key = (flag: Flag, userId: number) => `oct.health${flag}.${userId}`;
 const listeners = new Set<() => void>();
 
@@ -150,6 +158,29 @@ export function useWeighingsImport(userId?: number) {
   return raw === null
     ? undefined
     : (JSON.parse(raw) as { n: number; m: number });
+}
+
+export const readHealthWater = (userId?: number) => readFlag('Water', userId);
+
+// Ids of the water samples seen and of our own `oct:d:` samples written (ADR-0066 §4).
+const waterSeenKey = (userId: number) => `oct.healthWaterSeen.${userId}`;
+const waterWrittenKey = (userId: number) => `oct.healthWaterWritten.${userId}`;
+
+/** Turning «Water» off forgets what was seen; the entries stay (no delete dialog, OCT-1129). */
+export function setHealthWater(userId: number, on: boolean) {
+  if (!on) localStorage.removeItem(waterSeenKey(userId));
+  setFlag('Water', userId, on);
+}
+
+export function useHealthWater(userId?: number) {
+  const [on] = useFlag('Water', userId);
+  const set = useCallback(
+    (value: boolean) => {
+      if (userId !== undefined) setHealthWater(userId, value);
+    },
+    [userId],
+  );
+  return [on, set] as const;
 }
 
 export type HealthProfile = Awaited<ReturnType<HealthPlugin['readProfile']>>;
@@ -440,6 +471,65 @@ export async function syncHealthWeighings(
   }
 }
 
+/**
+ * Water both ways (ADR-0066 §4) over the last 30 days, only while the Water module is on. Writing
+ * may be refused while reading is allowed: the diary still fills. A failed erase is tried again.
+ */
+export async function syncHealthWater(
+  db: Db,
+  plugin: HealthPlugin,
+  userId: number,
+  now = new Date(),
+) {
+  const [synced, settings] = await Promise.all([
+    db.get('kv', 'fullSyncAt'),
+    db.get('kv', 'settings') as Promise<AccountSettings | undefined>,
+  ]);
+  // As for meals: before the whole history is here, logged water would look missing.
+  if (!synced || !settings?.waterEnabled) return;
+  const from = daysBack(now, HEALTH_DAYS);
+  const { samples } = await plugin.readSamples({
+    type: 'water',
+    from: from.toISOString(),
+    to: now.toISOString(),
+  });
+  const seen = JSON.parse(localStorage.getItem(waterSeenKey(userId)) ?? '[]');
+  const written = JSON.parse(
+    localStorage.getItem(waterWrittenKey(userId)) ?? '[]',
+  );
+  const plan = planWater(
+    samples,
+    await db.getAll('drinkEntries'),
+    from.toLocaleDateString('sv'),
+    new Set(seen as string[]),
+    written as string[],
+  );
+  // Turned off meanwhile: nothing more comes in.
+  if (!readHealthWater(userId)) return;
+  for (const e of plan.create)
+    await createDrinkEntry(
+      db,
+      { drinkKey: 'water', ml: e.ml, date: e.date, takenAt: e.takenAt },
+      e.healthId,
+    );
+  for (const e of plan.del) await deleteDrinkEntry(db, e.clientId, e.healthId);
+  localStorage.setItem(waterSeenKey(userId), JSON.stringify(plan.seen));
+  if (plan.write.length)
+    await plugin
+      .writeSamples({ type: 'water', items: plan.write })
+      .catch(() => undefined);
+  const erased = plan.erase.length
+    ? await plugin.deleteSamples({ type: 'water', ids: plan.erase }).then(
+        () => true,
+        () => false,
+      )
+    : true;
+  localStorage.setItem(
+    waterWrittenKey(userId),
+    JSON.stringify(erased ? plan.written : [...plan.written, ...plan.erase]),
+  );
+}
+
 // The last pass that went through, ms; kept on this phone per user. The pass running now and the
 // user whose last pass failed: the sync line (ADR-0066 §5). Their own listeners: a toggle's run a pass.
 const syncedKey = (userId: number) => `oct.healthSyncedAt.${userId}`;
@@ -456,6 +546,7 @@ const anyHealthOn = (userId?: number) =>
   readHealthMeals(userId) ||
   readHealthWeighings(userId) ||
   readHealthProfile(userId) ||
+  readHealthWater(userId) ||
   readHealthEnergy(userId);
 
 /**
@@ -470,6 +561,7 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
     readHealthMeals(userId) ||
     readHealthWeighings(userId) ||
     readHealthProfile(userId) ||
+    readHealthWater(userId) ||
     (energy && readHealthEnergy(userId))
   ))
     return Promise.resolve(true);
@@ -487,6 +579,8 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
     if (readHealthMeals(userId)) await attempt(syncHealthMeals(db, plugin));
     if (readHealthWeighings(userId))
       await attempt(syncHealthWeighings(db, plugin, userId));
+    if (readHealthWater(userId))
+      await attempt(syncHealthWater(db, plugin, userId));
     if (readHealthProfile(userId))
       await attempt(syncHealthProfile(db, plugin, userId));
     if (energy && readHealthEnergy(userId))

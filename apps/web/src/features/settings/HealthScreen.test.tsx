@@ -7,6 +7,7 @@ import { renderLoaded } from '../../test-utils';
 import {
   readHealthEnergy,
   readHealthMeals,
+  readHealthWater,
   readHealthWeighings,
 } from '../../native/health';
 import { HealthScreen, HealthView, syncedTime } from './HealthScreen';
@@ -18,6 +19,7 @@ const plugin = {
       meals?: boolean;
       weighings?: boolean;
       weighingsRead?: boolean;
+      water?: boolean;
     }> => ({
       meals: true,
       weighings: true,
@@ -62,6 +64,7 @@ const data = vi.hoisted(() => ({
     },
     { date: '2026-12-01', weightKg: 73.1, healthId: 'hk:b' },
   ] as HealthWeighing[],
+  settings: undefined as { waterEnabled: boolean } | undefined,
 }));
 const status = vi.hoisted(() =>
   vi.fn(
@@ -84,7 +87,7 @@ vi.mock('../../data/DataContext', async (importOriginal) => ({
   useDb: () => ({}),
   useProfile: () => data.profile,
   useWeighings: () => data.weighings,
-  useSettings: () => undefined,
+  useSettings: () => data.settings,
 }));
 vi.mock('../../app/SessionContext', () => ({
   useUserId: () => 736,
@@ -92,6 +95,7 @@ vi.mock('../../app/SessionContext', () => ({
 }));
 
 afterEach(() => {
+  data.settings = undefined;
   cleanup();
   localStorage.clear();
   vi.clearAllMocks();
@@ -465,4 +469,47 @@ it('the sync time: just now, minutes, today and yesterday at a time, a date furt
   expect(
     syncedTime(new Date(2025, 8, 30, 21, 40).getTime(), now, 'en', t),
   ).toBe('Updated September 30, 2025 at 9:40 PM');
+});
+
+const waterSwitch = () => screen.findByRole('switch', { name: 'Water' });
+
+it('no «Water» row while the Water module is off', async () => {
+  await show();
+  await weighingsSwitch();
+  expect(screen.queryByRole('switch', { name: 'Water' })).toBeNull();
+});
+
+it('«Water»: our sheet, then the OS asked for water', async () => {
+  data.settings = { waterEnabled: true };
+  plugin.requestAuthorization.mockResolvedValueOnce({ water: true });
+  await show();
+  fireEvent.click(await waterSwitch());
+  await screen.findByText(/Water from other apps comes to OCT, for the past/);
+  expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() => expect(readHealthWater(736)).toBe(true));
+  expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+    types: ['water'],
+  });
+});
+
+it('«Water» refused: stays off and shows where to allow it', async () => {
+  data.settings = { waterEnabled: true };
+  plugin.requestAuthorization.mockResolvedValueOnce({ water: false });
+  await show();
+  fireEvent.click(await waterSwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  await screen.findByText('No access to water in Apple Health');
+  expect(readHealthWater(736)).toBe(false);
+});
+
+it('«Water» off: no dialog, what was seen is forgotten', async () => {
+  data.settings = { waterEnabled: true };
+  localStorage.setItem('oct.healthWater.736', '1');
+  localStorage.setItem('oct.healthWaterSeen.736', '["hk:1"]');
+  await show();
+  fireEvent.click(await waterSwitch());
+  await vi.waitFor(() => expect(readHealthWater(736)).toBe(false));
+  expect(localStorage.getItem('oct.healthWaterSeen.736')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
