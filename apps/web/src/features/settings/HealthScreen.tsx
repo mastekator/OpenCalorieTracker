@@ -86,7 +86,15 @@ export function syncedTime(
       day:
         days < 2
           ? rtf.format(-days, 'day')
-          : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at),
+          : new Intl.DateTimeFormat(locale, {
+              day: 'numeric',
+              month: 'long',
+              // The year only when it is not this one: «30 September», not «30 Sept 2026».
+              year:
+                new Date(at).getFullYear() === new Date(now).getFullYear()
+                  ? undefined
+                  : 'numeric',
+            }).format(at),
       time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at),
     });
   })();

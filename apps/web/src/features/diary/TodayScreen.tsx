@@ -120,6 +120,8 @@ export const mealPath = (clientId: string) =>
 export type TodayState = { saved?: string };
 
 type ViewProps = {
+  /** The pull-to-refresh indicator of the app build, under the date (OCT-1143). */
+  pull?: ReactNode;
   /** `YYYY-MM-DD`, shown as «Saturday, November 14». */
   today: string;
   /** Today's meals in any order; undefined while the local copy loads. */
@@ -167,6 +169,7 @@ const newestFirst = (a: Meal, b: Meal) => b.eatenAt.localeCompare(a.eatenAt);
 
 /** Screen 2 «Today» (OCT-19 §2, D.1), states 2.1–2.7. */
 export function TodayView({
+  pull,
   today,
   meals,
   drinks = [],
@@ -298,6 +301,8 @@ export function TodayView({
     <div className="today">
       <div className="today__main">
         <p className="today__date">{date}</p>
+        {/* Under the date, so the title and the date stay together (OCT-1143). */}
+        {pull}
         {aiOff && <DeviceAiOffNote href={AI_SETTINGS_PATH} />}
         {summary}
         <div className="today__capture">
@@ -433,8 +438,8 @@ export function TodayScreen() {
 
   return (
     <>
-      {NATIVE && <SyncPull />}
       <TodayView
+        pull={NATIVE && <SyncPull />}
         today={today}
         meals={meals}
         onCopyDay={() => setCopyDay(true)}

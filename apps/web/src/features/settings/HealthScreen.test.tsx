@@ -521,6 +521,12 @@ it('the sync time: just now, minutes, today and yesterday at a time, a date furt
     'Updated вчера at 21:40',
   );
   expect(syncedTime(at(10, 9), now, 'en', t)).toBe(
-    'Updated Dec 10, 2026 at 9:00 AM',
+    'Updated December 10 at 9:00 AM',
   );
+  expect(syncedTime(at(10, 9), now, 'ru', t)).toBe(
+    'Updated 10 декабря at 09:00',
+  );
+  expect(
+    syncedTime(new Date(2025, 8, 30, 21, 40).getTime(), now, 'en', t),
+  ).toBe('Updated September 30, 2025 at 9:40 PM');
 });
