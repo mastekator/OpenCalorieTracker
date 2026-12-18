@@ -46,7 +46,9 @@ jobs:
           languages: java-kotlin
           build-mode: manual
       # Plugin paths in capacitor.settings.gradle carry the pnpm patch hash; regenerate them as Mobile's sync does (OCT-1148).
-      - run: pnpm --filter @oct/mobile exec cap update android
+      # The assets folder is not in git; cap update writes the plugin list there.
+      - run: mkdir -p android/app/src/main/assets && pnpm exec cap update android
+        working-directory: apps/mobile
       # Compiling the app compiles every native plugin it includes, ours among them.
       - run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac
         working-directory: apps/mobile/android
