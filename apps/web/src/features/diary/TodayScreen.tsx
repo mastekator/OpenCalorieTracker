@@ -106,7 +106,8 @@ import { InstallHint } from './InstallHint';
 import { NormInvite } from './NormInvite';
 import { PendingConflicts } from './PendingConflicts';
 import { useMicros } from '../micros/useMicros';
-import { BurnedLine } from './BurnedLine';
+import { BurnedLine, StepsLine } from './BurnedLine';
+import { useHealthSteps } from '../../native/health';
 import { RemainingCard } from './RemainingCard';
 import { useToday } from './useToday';
 import { useUndoDelete } from './undoDelete';
@@ -368,6 +369,7 @@ export function TodayScreen() {
   const profile = useProfile();
   const weighings = useWeighings();
   const energy = useEnergyDay(today);
+  const steps = useHealthSteps(user?.id, today);
   const [weighIn, setWeighIn] = useState(false);
   const [copyDay, setCopyDay] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -448,12 +450,15 @@ export function TodayScreen() {
         ideas={ideas.card}
         micros={micros.line}
         burned={
-          energy && (
+          energy ? (
             <BurnedLine
               kcal={energy.activeKcal}
               updatedAt={energy.updatedAt}
               adaptive={!!profile?.manual?.adaptiveAt}
+              steps={steps}
             />
+          ) : (
+            steps !== undefined && <StepsLine steps={steps} />
           )
         }
         norm={norm}

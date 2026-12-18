@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent } from 'storybook/test';
-import { BurnedLine } from './BurnedLine';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { expect, userEvent, waitFor } from 'storybook/test';
+import { BurnedLine, StepsLine } from './BurnedLine';
 
 const meta = {
   title: 'Diary/BurnedLine',
@@ -49,4 +50,53 @@ export const SheetAdaptiveDark: Story = {
   args: { adaptive: true },
   play: open,
   globals: dark,
+};
+
+/** OCT-1129 L1: burned and today's steps in one line, one button. */
+export const Steps: Story = { args: { steps: 8420 } };
+export const StepsDark: Story = { args: { steps: 8420 }, globals: dark };
+/** L4: the sheet gets a «Steps» row and half a sentence in the note. */
+export const StepsSheet: Story = { args: { steps: 8420 }, play: open };
+export const StepsSheetDark: Story = {
+  args: { steps: 8420 },
+  play: open,
+  globals: dark,
+};
+/** L2: «Burned calories» off: a plain line, no chevron, nothing to open. */
+export const StepsOnly: Story = { render: () => <StepsLine steps={8420} /> };
+export const StepsOnlyDark: Story = { ...StepsOnly, globals: dark };
+
+function LargeText({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '150%';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, []);
+  return children;
+}
+
+/** O3: 320 px, large text, five digits: steps wrap as a whole, nothing scrolls sideways. */
+const narrow = (theme: string): Story => ({
+  args: { kcal: 10240, steps: 48215 },
+  globals: { viewport: { value: 'phone320' }, theme },
+  decorators: [(S) => <LargeText>{S()}</LargeText>],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const steps = [...canvasElement.querySelectorAll('.burned-line b')].at(
+        -1,
+      )!;
+      // One line box: the number never breaks from «steps».
+      expect(steps.getClientRects()).toHaveLength(1);
+      const root = document.documentElement;
+      expect(root.scrollWidth).toBe(root.clientWidth);
+    });
+  },
+});
+export const StepsLong320: Story = narrow('light');
+export const StepsLong320Dark: Story = narrow('dark');
+export const StepsOnlyLong320: Story = {
+  ...narrow('light'),
+  render: () => <StepsLine steps={148215} />,
 };

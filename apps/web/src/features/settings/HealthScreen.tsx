@@ -5,6 +5,7 @@ import {
   CircleCheck,
   Droplet,
   Flame,
+  Footprints,
   RefreshCw,
   Scale,
   UserRound,
@@ -26,6 +27,7 @@ import {
   useHealthMeals,
   useHealthOn,
   useHealthProfile,
+  useHealthStepsOn,
   useHealthSync,
   useHealthWater,
   useHealthWeighings,
@@ -112,7 +114,7 @@ export function SyncPull() {
   );
 }
 
-type Intro = 'meals' | 'profile' | 'energy' | 'weighings' | 'water';
+type Intro = 'meals' | 'profile' | 'energy' | 'weighings' | 'steps' | 'water';
 
 type ViewProps = {
   /** null while asking the phone. */
@@ -126,6 +128,8 @@ type ViewProps = {
   profileOn?: boolean;
   /** «Burned calories» is on. */
   energyOn?: boolean;
+  /** «Steps» is on: today's steps on Today, kept on this phone only. */
+  stepsOn?: boolean;
   /** Turning «Burned calories» off: delete what was sent, or keep it. */
   energyOff?: boolean;
   denied: boolean;
@@ -157,6 +161,7 @@ type ViewProps = {
   onToggle: (on: boolean) => void;
   onToggleProfile?: (on: boolean) => void;
   onToggleEnergy?: (on: boolean) => void;
+  onToggleSteps?: (on: boolean) => void;
   onDeleteEnergy?: () => void;
   onKeepEnergy?: () => void;
   onToggleWeighings?: (on: boolean) => void;
@@ -178,6 +183,7 @@ export function HealthView({
   on,
   profileOn = false,
   energyOn = false,
+  stepsOn = false,
   energyOff = false,
   denied,
   weighingsOn = false,
@@ -196,6 +202,7 @@ export function HealthView({
   onToggle,
   onToggleProfile,
   onToggleEnergy,
+  onToggleSteps,
   onDeleteEnergy,
   onKeepEnergy,
   onToggleWeighings,
@@ -291,7 +298,7 @@ export function HealthView({
           {h('water_denied_body')}
         </Banner>
       )}
-      {sync && (on || energyOn || weighingsOn || waterOn) && (
+      {sync && (on || energyOn || weighingsOn || waterOn || stepsOn) && (
         <div
           className={`settings__refresh${sync.state === 'fail' ? ' settings__refresh--warn' : ''}`}
           role="status"
@@ -402,6 +409,19 @@ export function HealthView({
         >
           {t('integr.health.energy')}
         </ListRow>
+        <ListRow
+          description={t('integr.health.steps_desc')}
+          value={
+            <Switch
+              checked={stepsOn}
+              disabled={!available}
+              onChange={(v) => onToggleSteps?.(v)}
+              label={t('integr.health.steps')}
+            />
+          }
+        >
+          {t('integr.health.steps')}
+        </ListRow>
       </List>
       {installRequired && (
         <Button variant="tonal" onClick={onOpenSettings}>
@@ -438,6 +458,14 @@ export function HealthView({
             >
               {t('integr.health.water')}
             </ListRow>
+          ) : intro === 'steps' ? (
+            <ListRow
+              icon={<Footprints />}
+              description={t('integr.health.intro_steps_desc')}
+              chevron={false}
+            >
+              {t('integr.health.intro_steps')}
+            </ListRow>
           ) : intro === 'energy' ? (
             <ListRow
               icon={<Flame />}
@@ -472,9 +500,11 @@ export function HealthView({
                 ? 'intro_system_water'
                 : intro === 'energy'
                   ? 'intro_system_energy'
-                  : intro === 'profile'
-                    ? 'intro_system_profile'
-                    : 'intro_system',
+                  : intro === 'steps'
+                    ? 'intro_system_steps'
+                    : intro === 'profile'
+                      ? 'intro_system_profile'
+                      : 'intro_system',
           )}
         </p>
       </Sheet>
@@ -516,6 +546,7 @@ export function HealthScreen() {
   const [profileOn, setProfileOn] = useHealthProfile(userId);
   const [energyOn, setEnergyOn] = useHealthEnergy(userId);
   const [energyOff, setEnergyOff] = useState(false);
+  const [stepsOn, setStepsOn] = useHealthStepsOn(userId);
   const [weighingsOn, setWeighingsOn] = useHealthWeighings(userId);
   const [hintSeen, setHintSeen] = useHealthWeighingsHint(userId);
   const imported = useWeighingsImport(userId);
@@ -549,6 +580,15 @@ export function HealthScreen() {
       // A failure is sent again on the next start (today and yesterday only).
       if (plugin)
         await sendEnergy(db, plugin, HEALTH_DAYS).catch(() => undefined);
+      return;
+    }
+    if (asked === 'steps') {
+      // Reads are never told: refused, the line on Today simply stays away.
+      await plugin
+        ?.requestAuthorization({ types: ['steps'] })
+        .catch(() => undefined);
+      // The switch runs a sync pass, which reads today's steps.
+      setStepsOn(true);
       return;
     }
     if (asked === 'weighings') {
@@ -636,6 +676,7 @@ export function HealthScreen() {
       profileOn={profileOn}
       energyOn={energyOn}
       energyOff={energyOff}
+      stepsOn={stepsOn}
       denied={denied}
       weighingsOn={weighingsOn}
       imported={imported}
@@ -658,6 +699,7 @@ export function HealthScreen() {
         value ? setIntro('energy') : setEnergyOff(true)
       }
       onDeleteEnergy={() => void removeEnergy()}
+      onToggleSteps={(value) => (value ? setIntro('steps') : setStepsOn(false))}
       onToggleWeighings={(value) =>
         value
           ? setIntro('weighings')

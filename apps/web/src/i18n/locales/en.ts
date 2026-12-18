@@ -416,7 +416,7 @@ export const en = {
       energy: 'Burned calories',
       energy_desc: 'Active energy for each day',
       energy_note:
-        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+        'Connect your scale and watch to Apple Health\u00a0— OCT takes the data from there.',
       intro_energy: 'Read burned calories',
       intro_energy_desc:
         'Active energy for each day, shown next to what you ate.',
@@ -429,6 +429,12 @@ export const en = {
       energy_keep: 'Keep',
       energy_deleted: 'Burned calories deleted',
       energy_delete_error: 'Couldn’t delete burned calories.',
+      steps: 'Steps',
+      steps_desc: 'On Today next to Burned. They stay on this phone',
+      intro_steps: 'Show steps',
+      intro_steps_desc:
+        'Steps for the day on Today, next to Burned. Only on this phone: they never go to the server and don’t affect your target.',
+      intro_system_steps: 'Next, the system asks about access — allow Steps.',
       both: 'Both ways',
       both_note:
         'OCT never reads back what it wrote and never sends back what came from Apple Health — no duplicates. If you logged a day’s weight in OCT yourself, a weigh-in from Apple Health won’t replace it.',
@@ -507,9 +513,11 @@ export const en = {
         'Next, Health Connect asks for permissions. Turn on Height.',
       energy_list: 'Read from Health Connect',
       energy_note:
-        'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
+        'Connect your scale and watch to Health Connect\u00a0— OCT takes the data from there.',
       intro_system_energy:
         'Next, Health Connect asks for permissions. Turn on Active calories burned.',
+      intro_system_steps:
+        'Next, Health Connect asks for permissions. Turn on Steps.',
       both_note:
         'OCT never reads back what it wrote and never sends back what came from Health Connect — no duplicates. If you logged a day’s weight in OCT yourself, a weigh-in from Health Connect won’t replace it.',
       weighings_desc:
@@ -2956,12 +2964,18 @@ export const en = {
       note: 'Your remaining target doesn’t change: it already counts the activity level from your profile.',
       note_adaptive:
         'Your target comes from your weight trend and already includes what you burn.',
+      steps: 'Steps',
+      steps_note: 'Steps are for reference, on this phone only.',
     },
   },
   today: {
     burned: 'Burned',
     burned_from: 'Health',
     burned_label: 'Burned {kcal} kcal, from Health, updated at {time}. Details',
+    burned_steps_label:
+      'Burned {kcal} kcal, steps {n}, from Health, updated at {time}. Details',
+    steps: { one: '{n} step', other: '{n} steps' },
+    steps_label: 'Steps {n}, from Health',
     ideas: 'What to eat?',
     ideas_label: 'What to eat? Meal ideas for what’s left',
     ideas_offline: 'Needs internet',

@@ -58,10 +58,16 @@ export const healthKey = (
   // install and install_button are Android's own: shown only there.
   (android ? `integr.health_android.${key}` : `integr.health.${key}`) as Key;
 
-// «Write meals», «Profile», «Burned calories» and «Weigh-ins» are kept on this phone per user, like
+// «Write meals», «Profile», «Burned calories», «Weigh-ins» and «Steps» are kept on this phone per user, like
 // «AI on this device»: never sent to the server. `WeighingsHint`: the hint to turn on «Weigh-ins» was seen.
 type Flag =
-  'Meals' | 'Profile' | 'Energy' | 'Weighings' | 'WeighingsHint' | 'Water';
+  | 'Meals'
+  | 'Profile'
+  | 'Energy'
+  | 'Weighings'
+  | 'WeighingsHint'
+  | 'Steps'
+  | 'Water';
 const key = (flag: Flag, userId: number) => `oct.health${flag}.${userId}`;
 const listeners = new Set<() => void>();
 
@@ -123,6 +129,65 @@ export const readHealthEnergy = (userId?: number) => readFlag('Energy', userId);
 export const useHealthEnergy = (userId?: number) => useFlag('Energy', userId);
 export const readHealthWeighings = (userId?: number) =>
   readFlag('Weighings', userId);
+
+// Today's steps as last read, `{date, steps}`: only on this phone, never sent (ADR-0066 §6).
+const stepsKey = (userId: number) => `oct.healthStepsDay.${userId}`;
+export const readHealthSteps = (userId?: number) => readFlag('Steps', userId);
+
+/** Turning «Steps» off forgets the last count: the line on Today goes at once. */
+export function setHealthSteps(userId: number, on: boolean) {
+  if (!on) localStorage.removeItem(stepsKey(userId));
+  setFlag('Steps', userId, on);
+}
+
+export function useHealthStepsOn(userId?: number) {
+  const [on] = useFlag('Steps', userId);
+  const set = useCallback(
+    (value: boolean) => {
+      if (userId !== undefined) setHealthSteps(userId, value);
+    },
+    [userId],
+  );
+  return [on, set] as const;
+}
+
+/** Steps for `date` (local `YYYY-MM-DD`) when «Steps» is on and the phone read them; else undefined. */
+export function useHealthSteps(userId: number | undefined, date: string) {
+  const raw = useSyncExternalStore(
+    (l) => {
+      const off = subscribe(l);
+      const offSync = subscribeSync(l);
+      return () => (off(), offSync());
+    },
+    () =>
+      readHealthSteps(userId) ? localStorage.getItem(stepsKey(userId!)) : null,
+  );
+  const day = raw ? (JSON.parse(raw) as { date: string; steps: number }) : null;
+  return day?.date === date && day.steps > 0 ? day.steps : undefined;
+}
+
+/** Reads today's steps into this phone's storage; none for today clears the last count. */
+export async function readStepsToday(
+  plugin: HealthPlugin,
+  userId: number,
+  now = new Date(),
+) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  const { days } = await plugin.readSteps({
+    from: from.toISOString(),
+    to: now.toISOString(),
+  });
+  const today = days.at(-1);
+  // Switched off while reading: nothing is kept.
+  if (!readHealthSteps(userId)) return;
+  if (today && today.steps > 0)
+    localStorage.setItem(
+      stepsKey(userId),
+      JSON.stringify({ date: today.date, steps: Math.round(today.steps) }),
+    );
+  else localStorage.removeItem(stepsKey(userId));
+}
 export const useHealthWeighingsHint = (userId?: number) =>
   useFlag('WeighingsHint', userId);
 
@@ -547,7 +612,8 @@ const anyHealthOn = (userId?: number) =>
   readHealthWeighings(userId) ||
   readHealthProfile(userId) ||
   readHealthWater(userId) ||
-  readHealthEnergy(userId);
+  readHealthEnergy(userId) ||
+  readHealthSteps(userId);
 
 /**
  * One pass over every type that is on, one at a time: a call during a pass gets that pass. Each
@@ -562,6 +628,7 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
     readHealthWeighings(userId) ||
     readHealthProfile(userId) ||
     readHealthWater(userId) ||
+    readHealthSteps(userId) ||
     (energy && readHealthEnergy(userId))
   ))
     return Promise.resolve(true);
@@ -585,6 +652,7 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
       await attempt(syncHealthProfile(db, plugin, userId));
     if (energy && readHealthEnergy(userId))
       await attempt(sendEnergy(db, plugin, 2));
+    if (readHealthSteps(userId)) await attempt(readStepsToday(plugin, userId));
     return ok;
   })().then((ok) => {
     pass = undefined;
