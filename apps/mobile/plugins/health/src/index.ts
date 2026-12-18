@@ -35,10 +35,14 @@ export type HealthMeal = {
 export interface HealthPlugin {
   /** `installRequired`: Android 9–13, Health Connect is to be installed or updated from Google Play. */
   isAvailable(): Promise<{ available: boolean; installRequired?: boolean }>;
-  /** Shows the system screen for types not asked yet. Each field: writing is allowed (reads are never told). */
+  /**
+   * Shows the system screen for types not asked yet. Each field: writing is allowed. `weighingsRead`:
+   * reading weight is allowed; iOS never tells reads, so there it is true whenever the request succeeds.
+   */
   requestAuthorization(options: { types: HealthType[] }): Promise<{
     meals: boolean;
     weighings: boolean;
+    weighingsRead: boolean;
     water: boolean;
     height: boolean;
   }>;

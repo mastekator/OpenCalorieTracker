@@ -537,11 +537,11 @@ export function HealthScreen() {
       return;
     }
     if (asked === 'weighings') {
-      // Writing is told; refused, the switch stays off like «Write meals», the banner says where.
+      // On when either way is allowed (AC-4.1): reading only still brings the scale's weight in.
       const granted = await plugin
         ?.requestAuthorization({ types: ['weighings'] })
         .then(
-          (r) => r.weighings,
+          (r) => r.weighings || r.weighingsRead,
           () => false,
         );
       setWeighingsDenied(!granted);

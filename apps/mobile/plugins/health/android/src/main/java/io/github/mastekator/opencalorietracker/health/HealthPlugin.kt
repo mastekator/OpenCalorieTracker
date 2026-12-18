@@ -125,6 +125,7 @@ class HealthPlugin : Plugin() {
             JSObject()
                 .put("meals", mealsWrite in granted)
                 .put("weighings", writes(listOf(WeightRecord::class, BodyFatRecord::class)))
+                .put("weighingsRead", HealthPermission.getReadPermission(WeightRecord::class) in granted)
                 .put("water", writes(listOf(HydrationRecord::class)))
                 .put("height", writes(listOf(HeightRecord::class))),
         )

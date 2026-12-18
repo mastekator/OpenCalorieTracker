@@ -14,7 +14,11 @@ import { HealthScreen } from './HealthScreen';
 const plugin = {
   isAvailable: vi.fn(async () => ({ available: true })),
   requestAuthorization: vi.fn(
-    async (): Promise<{ meals?: boolean; weighings?: boolean }> => ({
+    async (): Promise<{
+      meals?: boolean;
+      weighings?: boolean;
+      weighingsRead?: boolean;
+    }> => ({
       meals: true,
       weighings: true,
     }),
@@ -346,8 +350,23 @@ it('«Weigh-ins»: our sheet, the OS asked for weight, then the past year is bei
   expect(readHealthMeals(736)).toBe(false);
 });
 
-it('«Weigh-ins» refused: stays off and shows where to allow weight', async () => {
-  plugin.requestAuthorization.mockResolvedValueOnce({ weighings: false });
+it('«Weigh-ins» with reading allowed only: on, no banner', async () => {
+  plugin.requestAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: true,
+  });
+  await show();
+  fireEvent.click(await weighingsSwitch());
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  await vi.waitFor(() => expect(readHealthWeighings(736)).toBe(true));
+  expect(screen.queryByText('No access to weight in Apple Health')).toBeNull();
+});
+
+it('«Weigh-ins» refused both ways: stays off and shows where to allow weight', async () => {
+  plugin.requestAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: false,
+  });
   await show();
   fireEvent.click(await weighingsSwitch());
   fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));

@@ -85,6 +85,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve([
                 "meals": allowed(self.nutrients.map(\.type)),
                 "weighings": allowed(weighings),
+                // Apple keeps reads private: the request went through, reading may be allowed.
+                "weighingsRead": true,
                 "water": allowed([self.samples["water"]!.type]),
                 "height": allowed([self.samples["height"]!.type]),
             ])
