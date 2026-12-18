@@ -187,3 +187,26 @@ export const DateNarrow: Story = {
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
   decorators: [largeText],
 };
+
+/** OCT-1141: a weighing from Health notes it until edited. */
+export const FromHealth: Story = {
+  args: {
+    edit: '2026-11-12',
+    weighings: DIARY.map((w) =>
+      w.date === '2026-11-12' ? { ...w, healthId: 'hk:1' } : w,
+    ),
+  },
+};
+export const FromHealthDark: Story = {
+  ...FromHealth,
+  globals: { theme: 'dark' },
+};
+export const FromHealthConnect320: Story = {
+  args: {
+    edit: '2026-11-12',
+    weighings: DIARY.map((w) =>
+      w.date === '2026-11-12' ? { ...w, healthId: 'hc:1' } : w,
+    ),
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};

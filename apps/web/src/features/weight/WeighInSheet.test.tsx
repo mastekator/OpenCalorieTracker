@@ -11,6 +11,7 @@ import {
   lbToKg,
   type ProfileResponse,
   type Units,
+  type HealthWeighing,
   type Weighing,
 } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -35,7 +36,7 @@ async function setup({
   profile = EMPTY_PROFILE,
   edit,
 }: {
-  weighings?: Weighing[];
+  weighings?: HealthWeighing[];
   units?: Units;
   profile?: ProfileResponse;
   edit?: string;
@@ -319,5 +320,37 @@ describe('WeighInSheet: body fat (ADR-0065 §2, OCT-1093)', () => {
         normalizer: (s) => s.replace(/\u00a0/g, ' '),
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('WeighInSheet: a weighing from Health (OCT-1141)', () => {
+  const diary: HealthWeighing[] = [
+    { date: '2026-11-12', weightKg: 80.6, healthId: 'hk:12' },
+    { date: '2026-11-13', weightKg: 80.4, healthId: 'hc:13' },
+    {
+      date: '2026-11-14',
+      weightKg: 79.8,
+      healthId: 'hk:14',
+      healthEdited: true,
+    },
+    { date: '2026-11-15', weightKg: 79.6 },
+  ];
+  const note = () =>
+    screen.queryByText(/won’t change it or bring it back/)?.textContent;
+
+  it('notes Health until the weighing is edited', async () => {
+    await setup({ weighings: diary, edit: '2026-11-12' });
+    expect(note()).toMatch(/^From Apple Health\./);
+  });
+  it('names Health Connect by the prefix', async () => {
+    await setup({ weighings: diary, edit: '2026-11-13' });
+    expect(note()).toMatch(/^From Health Connect\./);
+  });
+  it('no note on an edited, a hand-entered or a new weighing', async () => {
+    for (const edit of ['2026-11-14', '2026-11-15', undefined]) {
+      await setup({ weighings: diary, edit });
+      expect(note()).toBeUndefined();
+      cleanup();
+    }
   });
 });

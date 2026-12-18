@@ -411,3 +411,59 @@ describe('WeightView: import row (OCT-1093 I)', () => {
     expect(screen.queryByText('Import weigh-ins from CSV')).toBeNull();
   });
 });
+
+describe('WeightView: source of a weighing from Health (OCT-1141)', () => {
+  const diary = [
+    { ...w('2026-11-13', 80.8), healthId: 'hc:13' },
+    w('2026-11-14', 80.6),
+    { ...w('2026-11-15', 80.4), healthId: 'hk:15', healthEdited: true },
+    { ...w('2026-11-16', 80.2), bodyFatPct: 25.4, healthId: 'hk:16' },
+  ];
+  const label = (day: RegExp) =>
+    plain(screen.getByRole('button', { name: day }).getAttribute('aria-label'));
+
+  it('marks an unedited one with its platform, not an edited or hand-entered one', async () => {
+    await show({ weighings: diary });
+    expect(label(/^Mon,.Nov.16/)).toBe(
+      'Mon, Nov 16, 80.2 kg, body fat 25.4%, −0.2, from Apple Health',
+    );
+    expect(label(/^Fri,.Nov.13/)).toMatch(/, from Health Connect$/);
+    expect(label(/^Sat,.Nov.14/)).not.toMatch(/from/);
+    expect(label(/^Sun,.Nov.15/)).not.toMatch(/from/);
+    expect(
+      [...document.querySelectorAll('.weight-screen__src')].map(
+        (m) => m.textContent,
+      ),
+    ).toEqual(['Apple Health', 'Health Connect']);
+  });
+
+  it('a wide screen shows a table with the Source column', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      const { props } = await show({ weighings: diary });
+      const rows = screen
+        .getAllByRole('row')
+        .map((r) =>
+          [...r.children].map((c) => plain(c.textContent)).join(' | '),
+        );
+      expect(rows).toEqual([
+        'When | Weight | Body fat | Source',
+        'Mon, Nov 16 | 80.2 kg | 25.4% | Apple Health',
+        'Sun, Nov 15 | 80.4 kg | — | —',
+        'Sat, Nov 14 | 80.6 kg | — | —',
+        'Fri, Nov 13 | 80.8 kg | — | Health Connect',
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: /^Sun,.Nov.15/ }));
+      expect(props.onEdit).toHaveBeenCalledWith('2026-11-15');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

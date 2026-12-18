@@ -1386,6 +1386,10 @@ const ru: DeepPartial<typeof en> = {
     fl_oz: 'fl oz',
   },
   weighing: {
+    from_apple_health:
+      'Из «Здоровья». Если поправить или удалить, «Здоровье» его больше не изменит и не вернёт.',
+    from_health_connect:
+      'Из Health Connect. Если поправить или удалить, Health Connect его больше не изменит и не вернёт.',
     has: 'есть взвешивание',
     legend_has: 'есть взвешивание',
     legend_future: 'будущие дни недоступны',
@@ -1432,6 +1436,20 @@ const ru: DeepPartial<typeof en> = {
     saved_norm: 'Записали {weight} · норма {kcal} ккал',
     saved_for: 'Записали вес за {date}',
     deleted: 'Удалили {date} · {weight}',
+  },
+  weight: {
+    source: {
+      apple_health: 'Здоровье',
+      health_connect: 'Health Connect',
+      apple_health_from: 'из «Здоровья»',
+      health_connect_from: 'из Health Connect',
+    },
+    table: {
+      when: 'Когда',
+      weight: 'Вес',
+      fat: 'Жир',
+      source: 'Откуда',
+    },
   },
   weight_card: {
     all: 'Все взвешивания',

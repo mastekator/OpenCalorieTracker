@@ -2,6 +2,7 @@ import {
   daysBetween,
   round1,
   weightFromKg,
+  type HealthWeighing,
   type Units,
   type Weighing,
 } from '@oct/shared';
@@ -88,3 +89,14 @@ export function useWeightFormat(units: Units) {
         : t('weight_card.first'),
   };
 }
+
+/** Where a weighing came from, by its sample id's prefix; null once edited or entered by hand (ADR-0066 §1). */
+export type HealthSource = 'apple_health' | 'health_connect';
+export const healthSource = (w: HealthWeighing): HealthSource | null =>
+  !w.healthId || w.healthEdited
+    ? null
+    : w.healthId.startsWith('hk:')
+      ? 'apple_health'
+      : w.healthId.startsWith('hc:')
+        ? 'health_connect'
+        : null;

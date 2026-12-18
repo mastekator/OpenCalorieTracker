@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NB, nbRange } from './format';
+import { NB, healthSource, nbRange } from './format';
 
 const range = (locale: string, from: string, to: string) =>
   nbRange(
@@ -31,5 +31,22 @@ describe('nbRange', () => {
     expect(range('en', '2026-11-30', '2026-12-06')).toBe(
       `Nov${NB}30${j}${WJ}–${WJ}${j}Dec${NB}6`,
     );
+  });
+});
+
+describe('healthSource', () => {
+  const w = { date: '2026-12-17', weightKg: 78.2 };
+  it('names the platform of an unedited Health weighing by its prefix', () => {
+    expect(healthSource({ ...w, healthId: 'hk:A1' })).toBe('apple_health');
+    expect(healthSource({ ...w, healthId: 'hc:b2', healthEdited: false })).toBe(
+      'health_connect',
+    );
+  });
+  it('is null for an edited or hand-entered weighing', () => {
+    expect(healthSource({ ...w, healthId: 'hk:A1', healthEdited: true })).toBe(
+      null,
+    );
+    expect(healthSource({ ...w, healthId: null })).toBe(null);
+    expect(healthSource(w)).toBe(null);
   });
 });

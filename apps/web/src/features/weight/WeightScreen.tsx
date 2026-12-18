@@ -3,10 +3,18 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { CircleAlert, CloudOff, Plus, Upload, Weight } from 'lucide-react';
+import {
+  CircleAlert,
+  CloudOff,
+  Heart,
+  Plus,
+  Upload,
+  Weight,
+} from 'lucide-react';
 import {
   ageYears,
   trendChange,
@@ -45,7 +53,8 @@ import {
   useMaintenance,
 } from './NormOffer';
 import type { KeptGoal } from '../profile/goalReached';
-import { NB, useWeightFormat } from './format';
+import { DESKTOP_MEDIA } from '../../styles/breakpoints';
+import { healthSource, NB, useWeightFormat, type HealthSource } from './format';
 import { WeighInSheet } from './WeighInSheet';
 import {
   goalTarget,
@@ -95,6 +104,29 @@ type Props = {
   /** «Import weigh-ins from CSV» at the end of the list (OCT-1093 I). */
   onImport?: () => void;
 };
+
+/** True on a wide screen, kept in step with the window (D.1). */
+function useDesktop() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia?.(DESKTOP_MEDIA);
+      m?.addEventListener('change', onChange);
+      return () => m?.removeEventListener('change', onChange);
+    },
+    () => !!window.matchMedia?.(DESKTOP_MEDIA).matches,
+  );
+}
+
+/** The heart and the platform name of a weighing from Health (OCT-1141). */
+function SourceMark({ source }: { source: HealthSource }) {
+  const { t } = useT();
+  return (
+    <span className="weight-screen__src">
+      <Heart aria-hidden="true" />
+      {t(`weight.source.${source}`)}
+    </span>
+  );
+}
 
 /** The weight screen (OCT-189 §3): summary, chart by period, every weighing by month. */
 export function WeightView({
@@ -388,6 +420,7 @@ const WeightList = memo(function WeightList({
 }) {
   const { t, locale } = useT();
   const f = useWeightFormat(units);
+  const desktop = useDesktop();
   // Formatted once per diary change, so a hover or a period switch re-renders two rows, not all.
   const months = useMemo(() => {
     const thisYear = weighings.at(-1)?.date.slice(0, 4);
@@ -421,10 +454,47 @@ const WeightList = memo(function WeightList({
         weight: f.weight(w.weightKg),
         fat: w.bodyFatPct == null ? '' : f.fat(w.bodyFatPct),
         status: w.status,
+        source: healthSource(w),
       });
     }
     return out;
   }, [weighings, units, locale]);
+
+  if (desktop)
+    // OCT-1129 N: one table with the Source column. shortcut: no content-visibility per month
+    // here (table rows cannot be contained); window the rows if years of daily entries lag.
+    return (
+      <section className="weight-screen__list">
+        <h2 className="list__title">{t('weight_card.all')}</h2>
+        <table className="weight-screen__table">
+          <thead>
+            <tr>
+              <th scope="col">{t('weight.table.when')}</th>
+              <th scope="col" className="weight-screen__num">
+                {t('weight.table.weight')}
+              </th>
+              <th scope="col" className="weight-screen__num">
+                {t('weight.table.fat')}
+              </th>
+              <th scope="col">{t('weight.table.source')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {months.flatMap(({ rows }) =>
+              rows.map((row) => (
+                <WeightTableRow
+                  key={row.date}
+                  {...row}
+                  selected={row.date === selected}
+                  onHover={onHover}
+                  onEdit={onEdit}
+                />
+              )),
+            )}
+          </tbody>
+        </table>
+      </section>
+    );
 
   return (
     <section className="weight-screen__list">
@@ -463,45 +533,117 @@ type RowProps = {
   /** «25.4%»; empty without body fat. */
   fat: string;
   status: CardWeighing['status'];
+  source: HealthSource | null;
 };
 
-const WeightRow = memo(function WeightRow({
-  date,
-  day,
-  diff,
-  weight,
-  fat,
-  status,
-  selected,
-  onHover,
-  onEdit,
-}: RowProps & {
+type RowEvents = {
   selected: boolean;
   onHover: (date: string | null) => void;
   onEdit: (date: string) => void;
-}) {
+};
+
+/** Not sent / not saved, next to the date. */
+function StatusBadge({ status }: { status: CardWeighing['status'] }) {
   const { t } = useT();
+  if (status === 'synced') return null;
+  return status === 'pending' ? (
+    <Badge>
+      <CloudOff aria-hidden="true" />
+      {t('meal.status.pending')}
+    </Badge>
+  ) : (
+    <Badge tone="err">
+      <CircleAlert aria-hidden="true" />
+      {t('meal.status.error')}
+    </Badge>
+  );
+}
+
+/** What a screen reader says for a row: date, weight, fat, change, source, status (OCT-1093 §8). */
+function useRowLabel({ day, weight, fat, diff, source, status }: RowProps) {
+  const { t } = useT();
+  return [
+    day,
+    weight,
+    fat && t('weight_screen.row_fat', { fat }),
+    diff,
+    source && t(`weight.source.${source}_from`),
+    status !== 'synced' &&
+      t(status === 'pending' ? 'meal.status.pending' : 'meal.status.error'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+const WeightTableRow = memo(function WeightTableRow(
+  props: RowProps & RowEvents,
+) {
+  const { date, day, weight, fat, status, source, selected, onHover, onEdit } =
+    props;
+  const label = useRowLabel(props);
+  return (
+    <tr
+      data-selected={selected || undefined}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') onHover(date);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') onHover(null);
+      }}
+    >
+      <td>
+        <span className="weight-screen__when">
+          {/* Its hit area covers the whole row (CSS). */}
+          <button
+            type="button"
+            className="weight-screen__cell-button"
+            aria-label={label}
+            onClick={() => onEdit(date)}
+          >
+            {day}
+          </button>
+          <StatusBadge status={status} />
+        </span>
+      </td>
+      <td className="weight-screen__num">
+        <b>{weight}</b>
+      </td>
+      <td
+        className="weight-screen__num weight-screen__none-cell"
+        data-none={!fat || undefined}
+      >
+        {fat || '—'}
+      </td>
+      <td data-none={!source || undefined} className="weight-screen__none-cell">
+        {source ? <SourceMark source={source} /> : '—'}
+      </td>
+    </tr>
+  );
+});
+
+const WeightRow = memo(function WeightRow(props: RowProps & RowEvents) {
+  const {
+    date,
+    day,
+    diff,
+    weight,
+    fat,
+    status,
+    source,
+    selected,
+    onHover,
+    onEdit,
+  } = props;
+  const { t } = useT();
+  const label = useRowLabel(props);
   return (
     <li className="list__item">
       <button
         type="button"
         className="list-row list-row--interactive weight-screen__row"
         data-selected={selected || undefined}
-        // VoiceOver reads date, weight, fat, change, status (OCT-1093 §8), not the visual order.
-        aria-label={[
-          day,
-          weight,
-          fat && t('weight_screen.row_fat', { fat }),
-          diff,
-          status !== 'synced' &&
-            t(
-              status === 'pending'
-                ? 'meal.status.pending'
-                : 'meal.status.error',
-            ),
-        ]
-          .filter(Boolean)
-          .join(', ')}
+        // VoiceOver reads date, weight, fat, change, source, status, not the visual order.
+        aria-label={label}
         onClick={() => onEdit(date)}
         onPointerEnter={(e) => {
           if (e.pointerType === 'mouse') onHover(date);
@@ -512,24 +654,15 @@ const WeightRow = memo(function WeightRow({
       >
         <span className="list-row__label">
           <span className="weight-screen__day">{day}</span>
-          {fat && (
-            <span className="list-row__description">
-              {t('weight_screen.row_fat', { fat })}
+          {(fat || source) && (
+            <span className="list-row__description weight-screen__sub">
+              {fat && <span>{t('weight_screen.row_fat', { fat })}</span>}
+              {source && <SourceMark source={source} />}
             </span>
           )}
           {status !== 'synced' && (
             <span className="list-row__description">
-              {status === 'pending' ? (
-                <Badge>
-                  <CloudOff aria-hidden="true" />
-                  {t('meal.status.pending')}
-                </Badge>
-              ) : (
-                <Badge tone="err">
-                  <CircleAlert aria-hidden="true" />
-                  {t('meal.status.error')}
-                </Badge>
-              )}
+              <StatusBadge status={status} />
             </span>
           )}
         </span>
