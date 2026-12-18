@@ -294,7 +294,7 @@ export function HealthView({
           ) : intro === 'profile' ? (
             <ListRow
               icon={<Scale />}
-              description={t('integr.health.intro_profile_desc')}
+              description={h('intro_profile_desc')}
               chevron={false}
             >
               {h('intro_profile')}

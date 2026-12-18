@@ -489,6 +489,8 @@ const ru: DeepPartial<typeof en> = {
       open_settings: 'Открыть Health Connect',
       profile_desc: 'Рост',
       intro_profile: 'Читать рост',
+      intro_profile_desc:
+        'Профиль обновляется сам, когда рост меняется в\u00a0Health Connect. Поправите вручную\u00a0— правка останется, пока там не изменится значение.',
       intro_system_profile:
         'Дальше Health Connect спросит разрешения. Включите «Рост».',
       energy_list: 'Читать из Health Connect',

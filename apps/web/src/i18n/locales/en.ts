@@ -480,6 +480,8 @@ export const en = {
       open_settings: 'Open Health Connect',
       profile_desc: 'Height',
       intro_profile: 'Read height',
+      intro_profile_desc:
+        'Your profile updates by itself when your height changes in Health Connect. Change it by hand, and it stays until it changes again.',
       intro_system_profile:
         'Next, Health Connect asks for permissions. Turn on Height.',
       energy_list: 'Read from Health Connect',
