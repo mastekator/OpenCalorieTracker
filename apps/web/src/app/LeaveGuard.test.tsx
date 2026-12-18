@@ -115,6 +115,29 @@ describe('LeaveGuard', () => {
     expect(location.pathname).toBe('/profile');
   });
 
+  it('opens a new screen at the top; query changes, back and the put-back page keep the scroll', async () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    history.replaceState(null, '', '/');
+    history.pushState(null, '', '/profile');
+    expect(scroll).toHaveBeenCalledWith(0, 0);
+    await setup(true);
+    scroll.mockClear();
+    fireEvent.click(screen.getByText('How'));
+    history.replaceState(null, '', '/diary');
+    act(() => history.back());
+    // Back on a dirty screen puts /diary back with pushState: same screen, no jump.
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(button('Stay'));
+    cleanup();
+    history.replaceState(null, '', '/profile');
+    await setup(false);
+    scroll.mockClear();
+    fireEvent.click(screen.getByText('Diary'));
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 0);
+    scroll.mockRestore();
+  });
+
   it('asks on closing the tab only while there are edits', async () => {
     const close = () => {
       const e = new Event('beforeunload', { cancelable: true });
