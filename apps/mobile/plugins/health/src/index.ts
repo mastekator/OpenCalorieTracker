@@ -31,6 +31,15 @@ export type HealthMeal = {
   carbsG: number;
 };
 
+/** Each field: writing is allowed; `weighingsRead`: reading weight is allowed (always true on iOS). */
+export type Authorization = {
+  meals: boolean;
+  weighings: boolean;
+  weighingsRead: boolean;
+  water: boolean;
+  height: boolean;
+};
+
 /** «Health» on the phone (ADR-0048 §6): Apple Health on iOS, Health Connect on Android. */
 export interface HealthPlugin {
   /** `installRequired`: Android 9–13, Health Connect is to be installed or updated from Google Play. */
@@ -39,13 +48,11 @@ export interface HealthPlugin {
    * Shows the system screen for types not asked yet. Each field: writing is allowed. `weighingsRead`:
    * reading weight is allowed; iOS never tells reads, so there it is true whenever the request succeeds.
    */
-  requestAuthorization(options: { types: HealthType[] }): Promise<{
-    meals: boolean;
-    weighings: boolean;
-    weighingsRead: boolean;
-    water: boolean;
-    height: boolean;
-  }>;
+  requestAuthorization(options: {
+    types: HealthType[];
+  }): Promise<Authorization>;
+  /** What `requestAuthorization` answers, without any system screen: access may be revoked in settings. */
+  checkAuthorization(): Promise<Authorization>;
   /** The latest weight and height, birth date (YYYY-MM-DD) and sex; absent when unknown or not allowed. */
   readProfile(): Promise<{
     weightKg?: number;

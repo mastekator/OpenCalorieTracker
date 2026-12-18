@@ -113,6 +113,13 @@ class HealthPlugin : Plugin() {
         }
     }
 
+    /** What `requestAuthorization` answers, without the system screen: access may be revoked in settings. */
+    @PluginMethod
+    fun checkAuthorization(call: PluginCall) {
+        if (sdkStatus() != HealthConnectClient.SDK_AVAILABLE) return call.reject("Health Connect is not available")
+        run(call) { resolveGranted(call) }
+    }
+
     @ActivityCallback
     private fun permissionsResult(call: PluginCall, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
         run(call) { resolveGranted(call) }

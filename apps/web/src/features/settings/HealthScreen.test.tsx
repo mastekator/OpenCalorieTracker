@@ -24,6 +24,10 @@ const plugin = {
       weighings: true,
     }),
   ),
+  checkAuthorization: vi.fn(async () => ({
+    weighings: true,
+    weighingsRead: true,
+  })),
   openSettings: vi.fn(async () => {}),
   readActiveEnergy: vi.fn(async () => ({
     days: [{ date: '2026-12-14', kcal: 412 }],
@@ -324,6 +328,30 @@ it('«Weigh-ins» refused both ways: stays off and shows where to allow weight',
   await screen.findByText('No access to weight in Apple Health');
   expect(readHealthWeighings(736)).toBe(false);
   expect((await weighingsSwitch()).getAttribute('aria-checked')).toBe('false');
+});
+
+it('«Weigh-ins» revoked in the system settings: off with the refusal banner', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  plugin.checkAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: false,
+  });
+  await show();
+  await screen.findByText('No access to weight in Apple Health');
+  expect(readHealthWeighings(736)).toBe(false);
+  expect((await weighingsSwitch()).getAttribute('aria-checked')).toBe('false');
+});
+
+it('«Weigh-ins» with reading still allowed: stays on, no banner', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  plugin.checkAuthorization.mockResolvedValueOnce({
+    weighings: false,
+    weighingsRead: true,
+  });
+  await show();
+  await vi.waitFor(() => expect(plugin.checkAuthorization).toHaveBeenCalled());
+  expect((await weighingsSwitch()).getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByText('No access to weight in Apple Health')).toBeNull();
 });
 
 it('the first transfer’s result under the switch', async () => {

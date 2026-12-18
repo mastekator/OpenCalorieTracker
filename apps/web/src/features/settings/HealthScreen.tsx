@@ -510,6 +510,38 @@ export function HealthScreen() {
   const [intro, setIntro] = useState<Intro>();
   const [denied, setDenied] = useState(false);
   useEffect(() => void healthAvailable().then(setStatus), []);
+  // Weight access revoked in the system settings: off with the refusal banner (AC-4.1). Checked on
+  // open and on return to the app while this screen is open.
+  useEffect(() => {
+    if (!weighingsOn) return;
+    let stopped = false;
+    let remove: (() => Promise<void>) | undefined;
+    const check = () =>
+      void healthPlugin()
+        .then((h) => h?.plugin.checkAuthorization())
+        .then((r) => {
+          if (stopped || !r || r.weighings || r.weighingsRead) return;
+          setWeighingsOn(false);
+          setWeighingsDenied(true);
+        })
+        .catch(() => {}); // unknown is not revoked: the sync skips weigh-ins meanwhile
+    check();
+    if (import.meta.env.MODE === 'native')
+      void import('@capacitor/app')
+        .then(({ App }) =>
+          App.addListener('appStateChange', (state) => {
+            if (state.isActive) check();
+          }),
+        )
+        .then((l) => {
+          if (stopped) void l.remove();
+          else remove = () => l.remove();
+        });
+    return () => {
+      stopped = true;
+      void remove?.();
+    };
+  }, [weighingsOn, setWeighingsOn]);
   // What «Delete» takes: weighings from Health not edited in OCT.
   const fromHealth =
     weighings?.filter((w) => w.healthId && !w.healthEdited).length ?? 0;

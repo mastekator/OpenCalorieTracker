@@ -13,6 +13,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         var methods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readProfile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readActiveEnergy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "writeMeal", returnType: CAPPluginReturnPromise),
@@ -119,16 +120,25 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         store.requestAuthorization(toShare: share, read: read) { _, error in
             if let error { return call.reject(error.localizedDescription) }
-            let allowed = { (types: [HKQuantityType]) in types.allSatisfy { self.store.authorizationStatus(for: $0) == .sharingAuthorized } }
-            call.resolve([
-                "meals": allowed(self.nutrients.map(\.type)),
-                "weighings": allowed(weighings),
-                // Apple keeps reads private: the request went through, reading may be allowed.
-                "weighingsRead": true,
-                "water": allowed([self.samples["water"]!.type]),
-                "height": allowed([self.samples["height"]!.type]),
-            ])
+            self.resolveAllowed(call)
         }
+    }
+
+    /** What `requestAuthorization` answers, without the system sheet. */
+    @objc func checkAuthorization(_ call: CAPPluginCall) {
+        resolveAllowed(call)
+    }
+
+    private func resolveAllowed(_ call: CAPPluginCall) {
+        let allowed = { (types: [HKQuantityType]) in types.allSatisfy { self.store.authorizationStatus(for: $0) == .sharingAuthorized } }
+        call.resolve([
+            "meals": allowed(nutrients.map(\.type)),
+            "weighings": allowed([samples["weight"]!.type, samples["bodyFat"]!.type]),
+            // Apple keeps reads private: reading may be allowed.
+            "weighingsRead": true,
+            "water": allowed([samples["water"]!.type]),
+            "height": allowed([samples["height"]!.type]),
+        ])
     }
 
     @objc func readProfile(_ call: CAPPluginCall) {
