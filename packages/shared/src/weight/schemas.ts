@@ -33,6 +33,9 @@ export const healthIdSchema = z
 export type HealthWeighing = Weighing & {
   healthId?: string | null;
   healthEdited?: boolean;
+  /** The server's rev and last change (ISO): the version and time of the copy written to Health. */
+  rev?: number;
+  updatedAt?: string;
 };
 
 /**

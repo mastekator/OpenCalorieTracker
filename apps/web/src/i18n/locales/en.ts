@@ -404,12 +404,9 @@ export const en = {
       denied_body:
         'Meals aren’t written: writing energy, protein, fat and carbs isn’t allowed. Allow it in Settings → Privacy & Security → Health → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Settings',
-      read: 'Read into profile',
       profile: 'Profile',
-      profile_desc: 'Weight, height, birth date and sex',
-      profile_note:
-        'We offer to update your profile when Apple Health has other values — nothing changes without your OK.',
-      intro_profile: 'Read weight, height, birth date and sex',
+      profile_desc: 'Height, birth date and sex',
+      intro_profile: 'Read height, birth date and sex',
       intro_profile_desc:
         'We’ll offer to update your profile — nothing changes without your OK.',
       intro_system_profile:
@@ -436,6 +433,39 @@ export const en = {
       energy_keep: 'Keep',
       energy_deleted: 'Burned calories deleted',
       energy_delete_error: 'Couldn’t delete burned calories.',
+      both: 'Both ways',
+      both_note:
+        'OCT never reads back what it wrote and never sends back what came from Apple Health — no duplicates. If you logged a day’s weight in OCT yourself, a weigh-in from Apple Health won’t replace it.',
+      weighings: 'Weigh-ins',
+      weighings_desc:
+        'Weight and body fat: from your scale to the weight log, from OCT to Apple Health',
+      weighings_busy: 'Importing weigh-ins from the past year…',
+      weighings_offline:
+        'Can’t reach the server — we’ll import once you’re back online.',
+      weighings_none:
+        'No weigh-ins in Apple Health for the past year. New ones will arrive on their own.',
+      weighings_imported: {
+        one: 'Imported {count} weigh-in, {m} with body fat',
+        other: 'Imported {count} weigh-ins, {m} with body fat',
+      },
+      intro_weighings_desc:
+        'Weight and body fat from your scale go to the weight log, starting with the past year. Days where you logged weight yourself stay as they are. Weigh-ins you enter in OCT go to Apple Health.',
+      intro_system_weighings:
+        'Next, the system asks for access — allow Weight and Body Fat Percentage in both lists: write and read.',
+      weighings_denied_title: 'No access to weight in Apple Health',
+      weighings_denied_body:
+        'Allow Weight and Body Fat Percentage in Settings → Privacy & Security → Health → OpenCalorieTracker. Everything else works as usual.',
+      weighings_off_title: 'Delete weigh-ins from Apple Health?',
+      weighings_off_body:
+        'Nothing new comes in or goes out. The {count} already imported stay in your weight log unless you delete them. Ones you edited stay either way, and the ones OCT wrote stay in Apple Health.',
+      weighings_delete: 'Delete {count}',
+      weighings_deleted: {
+        one: 'Deleted {count} weigh-in from Apple Health',
+        other: 'Deleted {count} weigh-ins from Apple Health',
+      },
+      weighings_delete_error: 'Couldn’t delete weigh-ins.',
+      weighings_hint: 'Weight can now arrive automatically — turn on Weigh-ins',
+      weighings_hint_on: 'Turn on',
     },
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
@@ -453,19 +483,36 @@ export const en = {
       denied_body:
         'Meals aren’t written: writing nutrition isn’t allowed. Allow it in Health Connect → App permissions → OpenCalorieTracker. Your diary works as usual.',
       open_settings: 'Open Health Connect',
-      read: 'Read into profile',
-      profile_desc: 'Weight and height',
-      profile_note:
-        'We offer to update your profile when Health Connect has other values — nothing changes without your OK.',
-      intro_profile: 'Read weight and height',
+      profile_desc: 'Height',
+      intro_profile: 'Read height',
       intro_system_profile:
-        'Next, Health Connect asks for permissions. Turn on Weight and Height.',
+        'Next, Health Connect asks for permissions. Turn on Height.',
       energy_list: 'Read from Health Connect',
       energy_note:
         'Shown on Today and Week next to what you ate. The last 30 days at first, then each time you open the app.',
       intro_system_energy:
         'Next, Health Connect asks for permissions. Turn on Active calories burned.',
       offer_title: 'Health Connect has other values',
+      both_note:
+        'OCT never reads back what it wrote and never sends back what came from Health Connect — no duplicates. If you logged a day’s weight in OCT yourself, a weigh-in from Health Connect won’t replace it.',
+      weighings_desc:
+        'Weight and body fat: from your scale to the weight log, from OCT to Health Connect',
+      weighings_none:
+        'No weigh-ins in Health Connect for the past year. New ones will arrive on their own.',
+      intro_weighings_desc:
+        'Weight and body fat from your scale go to the weight log, starting with the past year. Days where you logged weight yourself stay as they are. Weigh-ins you enter in OCT go to Health Connect.',
+      intro_system_weighings:
+        'Next, Health Connect asks for permissions. Turn on Weight and Body fat, both read and write.',
+      weighings_denied_title: 'No access to weight in Health Connect',
+      weighings_denied_body:
+        'Allow Weight and Body fat in Health Connect → App permissions → OpenCalorieTracker. Everything else works as usual.',
+      weighings_off_title: 'Delete weigh-ins from Health Connect?',
+      weighings_off_body:
+        'Nothing new comes in or goes out. The {count} already imported stay in your weight log unless you delete them. Ones you edited stay either way, and the ones OCT wrote stay in Health Connect.',
+      weighings_deleted: {
+        one: 'Deleted {count} weigh-in from Health Connect',
+        other: 'Deleted {count} weigh-ins from Health Connect',
+      },
     },
     export: {
       title: 'Export data',

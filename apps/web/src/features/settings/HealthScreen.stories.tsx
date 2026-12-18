@@ -34,7 +34,6 @@ export const ProfileOffer: Story = {
     on: true,
     profileOn: true,
     offer: [
-      { field: 'weightKg', health: 72.4, app: 73.1 },
       { field: 'heightCm', health: 172, app: null },
       { field: 'birthDate', health: '1991-04-12', app: '1990-04-12' },
       { field: 'sex', health: 'female', app: 'male' },
@@ -45,11 +44,11 @@ export const ProfileOffer: Story = {
   },
 };
 /** One value differs, in US units. */
-export const ProfileOfferWeightUs: Story = {
+export const ProfileOfferHeightUs: Story = {
   args: {
     profileOn: true,
     units: 'us',
-    offer: [{ field: 'weightKg', health: 72.4, app: 73.1 }],
+    offer: [{ field: 'heightCm', health: 180, app: 172 }],
   },
 };
 /** Edge case: 320 px and long values, no horizontal scroll. */
@@ -57,7 +56,6 @@ export const ProfileOfferNarrow: Story = {
   args: {
     profileOn: true,
     offer: [
-      { field: 'weightKg', health: 299.9, app: 30 },
       { field: 'heightCm', health: 250, app: 100 },
       { field: 'birthDate', health: '1928-09-30', app: '2008-12-31' },
       { field: 'sex', health: 'female', app: null },
@@ -119,4 +117,75 @@ export const AndroidInstall: Story = {
 /** Health Connect can't run on this device: no button. */
 export const AndroidUnavailable: Story = {
   args: { android: true, available: false },
+};
+/** OCT-1140: «Weigh-ins» both ways — before the system screen. */
+export const WeighingsIntro: Story = { args: { intro: 'weighings' } };
+export const AndroidWeighingsIntro: Story = {
+  args: { android: true, intro: 'weighings' },
+};
+/** The first transfer of the past year runs. */
+export const WeighingsBusy: Story = {
+  args: { weighingsOn: true, onToggleWeighings: fn() },
+};
+/** The first transfer waits for the network. */
+export const WeighingsOffline: Story = {
+  args: { weighingsOn: true, offline: true },
+};
+export const WeighingsImported: Story = {
+  args: { on: true, weighingsOn: true, imported: { n: 214, m: 198 } },
+};
+export const WeighingsImportedDark: Story = {
+  ...WeighingsImported,
+  globals: { theme: 'dark' },
+};
+/** Nothing in Health for the past year. */
+export const WeighingsNone: Story = {
+  args: { weighingsOn: true, imported: { n: 0, m: 0 } },
+};
+export const AndroidWeighingsNone: Story = {
+  args: { android: true, weighingsOn: true, imported: { n: 0, m: 0 } },
+};
+/** Weight refused on the system screen: the switch stays off. */
+export const WeighingsDenied: Story = { args: { weighingsDenied: true } };
+export const AndroidWeighingsDenied: Story = {
+  args: { android: true, weighingsDenied: true },
+};
+/** Turning «Weigh-ins» off: «Delete N» takes the unedited ones from Health, «Keep» only turns it off. */
+export const WeighingsOff: Story = {
+  args: {
+    weighingsOn: true,
+    imported: { n: 214, m: 198 },
+    weighingsOff: 214,
+    onDeleteWeighings: fn(),
+    onKeepWeighings: fn(),
+  },
+};
+/** «Profile» was on: the hint to turn on «Weigh-ins». */
+export const WeighingsHint: Story = {
+  args: { profileOn: true, hint: true, onHint: fn(), onHintDismiss: fn() },
+};
+export const WeighingsHintDark: Story = {
+  ...WeighingsHint,
+  globals: { theme: 'dark' },
+};
+/** Edge case: 320 px, Russian, the longest texts at once — no horizontal scroll. */
+export const WeighingsNarrow: Story = {
+  args: {
+    on: true,
+    profileOn: true,
+    hint: true,
+    weighingsDenied: true,
+    weighingsOn: true,
+    offline: true,
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const WeighingsNarrowDark: Story = {
+  args: { weighingsOn: true, imported: { n: 365, m: 365 } },
+  globals: { locale: 'ru', viewport: { value: 'phone320' }, theme: 'dark' },
+};
+export const WeighingsOffNarrow: Story = {
+  ...WeighingsOff,
+  args: { ...WeighingsOff.args, android: true },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
 };

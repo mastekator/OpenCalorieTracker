@@ -122,7 +122,7 @@ it('profileChanges: nothing when Health matches within rounding', () => {
   expect(profileChanges({}, app, '2026-12-14')).toEqual({});
 });
 
-it('profileChanges: what differs, only values the profile accepts', () => {
+it('profileChanges: what differs, only values the profile accepts; weight comes through «Weigh-ins»', () => {
   expect(
     profileChanges(
       {
@@ -131,11 +131,10 @@ it('profileChanges: what differs, only values the profile accepts', () => {
         birthDate: '1990-01-01',
         sex: 'male',
       },
-      { weightKg: null, heightCm: null, birthDate: null, sex: null },
+      { heightCm: null, birthDate: null, sex: null },
       '2026-12-14',
     ),
   ).toEqual({
-    weightKg: 72.4,
     heightCm: 181,
     birthDate: '1990-01-01',
     sex: 'male',

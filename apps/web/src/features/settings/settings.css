@@ -602,3 +602,46 @@
 .settings__offer-value {
   white-space: nowrap;
 }
+
+/* The «Weigh-ins» transfer under the row's description (OCT-1129): spinner, check or warning. */
+.settings__sync {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+.settings__sync svg,
+.settings__spin {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block-start: 0.15em;
+  color: var(--color-accent);
+}
+
+.settings__sync--warn svg {
+  color: var(--color-warning);
+}
+
+.settings__spin {
+  border: 2px solid var(--color-accent-soft);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: settings-spin var(--duration-spinner) linear infinite;
+}
+
+@keyframes settings-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings__spin {
+    animation: none;
+    border-style: dashed;
+    border-color: var(--color-accent);
+  }
+}

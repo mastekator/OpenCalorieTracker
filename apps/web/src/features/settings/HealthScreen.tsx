@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, Flame, Scale } from 'lucide-react';
+import { Activity, CircleAlert, CircleCheck, Flame, Scale } from 'lucide-react';
 import { cmToFtIn, type Profile, type Units } from '@oct/shared';
 import { useSession, useUserId } from '../../app/SessionContext';
 import {
@@ -8,8 +8,8 @@ import {
   useSettings,
   useWeighings,
 } from '../../data/DataContext';
-import { putWeighing } from '../../data/outbox';
 import { deleteEnergy } from '../../api/energy';
+import { deleteHealthWeighings } from '../../api/weighings';
 import { useT } from '../../i18n';
 import {
   HEALTH_DAYS,
@@ -24,12 +24,16 @@ import {
   useHealthEnergy,
   useHealthMeals,
   useHealthProfile,
+  useHealthWeighings,
+  useHealthWeighingsHint,
+  useWeighingsImport,
   type HealthProfile,
 } from '../../native/health';
 import { useToast } from '../../ui/Toast/Toast';
 import { localToday } from '../diary/day';
 import { saveProfile } from '../profile/ProfileScreen';
-import { NB, useWeightFormat } from '../weight/format';
+import { NB } from '../weight/format';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
@@ -49,7 +53,7 @@ export function HealthSync() {
   return null;
 }
 
-type Field = 'weightKg' | 'heightCm' | 'birthDate' | 'sex';
+type Field = 'heightCm' | 'birthDate' | 'sex';
 type Values = Pick<Profile, Field>;
 /** One line of the «Update» offer: the value in Health and the one in the profile. */
 export type OfferRow = {
@@ -57,13 +61,12 @@ export type OfferRow = {
 }[Field];
 
 const FIELD_KEYS = {
-  weightKg: 'field.weight',
   heightCm: 'field.height',
   birthDate: 'field.birth',
   sex: 'field.sex',
 } as const;
 
-type Intro = 'meals' | 'profile' | 'energy';
+type Intro = 'meals' | 'profile' | 'energy' | 'weighings';
 
 /** The offer goes away with the focused button: focus lands on the switch it came from. */
 const PROFILE_SWITCH = 'health-profile-switch';
@@ -85,6 +88,18 @@ type ViewProps = {
   /** Turning «Burned calories» off: delete what was sent, or keep it. */
   energyOff?: boolean;
   denied: boolean;
+  /** «Weigh-ins» is on. */
+  weighingsOn?: boolean;
+  /** The first transfer's result; absent while it runs. */
+  imported?: { n: number; m: number };
+  /** No network while the first transfer waits. */
+  offline?: boolean;
+  /** Reading or writing weight was refused. */
+  weighingsDenied?: boolean;
+  /** Turning «Weigh-ins» off: how many unedited ones from Health a delete would take. */
+  weighingsOff?: number;
+  /** «Profile» was on before «Weigh-ins» existed: the hint to turn them on. */
+  hint?: boolean;
   /** Our sheet before the system one, for the switch being turned on. */
   intro?: Intro;
   /** What differs between Health and the profile; empty or absent — no offer. */
@@ -95,6 +110,11 @@ type ViewProps = {
   onToggleEnergy?: (on: boolean) => void;
   onDeleteEnergy?: () => void;
   onKeepEnergy?: () => void;
+  onToggleWeighings?: (on: boolean) => void;
+  onDeleteWeighings?: () => void;
+  onKeepWeighings?: () => void;
+  onHint?: () => void;
+  onHintDismiss?: () => void;
   onUpdate?: () => void;
   onDismiss?: () => void;
   onContinue: () => void;
@@ -112,6 +132,12 @@ export function HealthView({
   energyOn = false,
   energyOff = false,
   denied,
+  weighingsOn = false,
+  imported,
+  offline = false,
+  weighingsDenied = false,
+  weighingsOff,
+  hint = false,
   intro,
   offer = [],
   units = 'metric',
@@ -120,6 +146,11 @@ export function HealthView({
   onToggleEnergy,
   onDeleteEnergy,
   onKeepEnergy,
+  onToggleWeighings,
+  onDeleteWeighings,
+  onKeepWeighings,
+  onHint,
+  onHintDismiss,
   onUpdate,
   onDismiss,
   onContinue,
@@ -127,14 +158,11 @@ export function HealthView({
   onOpenSettings,
 }: ViewProps) {
   const { t, locale } = useT();
-  const wf = useWeightFormat(units);
   const h = (key: Parameters<typeof healthKey>[0]) =>
     t(healthKey(key, android));
   const show = (row: OfferRow) => {
     if (row.app === null) return null;
     switch (row.field) {
-      case 'weightKg':
-        return wf.weight(row.app);
       case 'heightCm': {
         if (units === 'metric') return `${row.app}${NB}${t('unit.cm')}`;
         const { ft, in: inches } = cmToFtIn(row.app);
@@ -149,9 +177,47 @@ export function HealthView({
         return t(`field.${row.app}`);
     }
   };
+  const status = !weighingsOn ? null : imported ? (
+    <span className="settings__sync" role="status">
+      <CircleCheck aria-hidden="true" />
+      {imported.n
+        ? t('integr.health.weighings_imported', {
+            count: imported.n,
+            m: imported.m,
+          })
+        : h('weighings_none')}
+    </span>
+  ) : offline ? (
+    <span className="settings__sync settings__sync--warn" role="status">
+      <CircleAlert aria-hidden="true" />
+      {t('integr.health.weighings_offline')}
+    </span>
+  ) : (
+    <span className="settings__sync" role="status">
+      <i className="settings__spin" aria-hidden="true" />
+      {t('integr.health.weighings_busy')}
+    </span>
+  );
   if (available === null) return null;
   return (
     <div className="settings">
+      {hint && (
+        <Banner
+          tone="accent"
+          icon={<Scale />}
+          title={t('integr.health.weighings_hint')}
+          actions={
+            <>
+              <Button small onClick={onHint}>
+                {t('integr.health.weighings_hint_on')}
+              </Button>
+              <Button variant="plain" small onClick={onHintDismiss}>
+                {t('integr.health.not_now')}
+              </Button>
+            </>
+          }
+        />
+      )}
       {offer.length > 0 && (
         <Banner
           tone="accent"
@@ -212,6 +278,53 @@ export function HealthView({
           {h('denied_body')}
         </Banner>
       )}
+      {weighingsDenied && (
+        <Banner
+          tone="warning"
+          title={h('weighings_denied_title')}
+          actions={
+            <Button variant="tonal" small onClick={onOpenSettings}>
+              {h('open_settings')}
+            </Button>
+          }
+        >
+          {h('weighings_denied_body')}
+        </Banner>
+      )}
+      <List title={t('integr.health.both')} footer={h('both_note')}>
+        <ListRow
+          description={
+            <>
+              {h('weighings_desc')}
+              {status}
+            </>
+          }
+          value={
+            <Switch
+              checked={weighingsOn}
+              disabled={!available}
+              onChange={(v) => onToggleWeighings?.(v)}
+              label={t('integr.health.weighings')}
+            />
+          }
+        >
+          {t('integr.health.weighings')}
+        </ListRow>
+        <ListRow
+          description={h('profile_desc')}
+          value={
+            <Switch
+              checked={profileOn}
+              disabled={!available}
+              onChange={(v) => onToggleProfile?.(v)}
+              label={t('integr.health.profile')}
+              id={PROFILE_SWITCH}
+            />
+          }
+        >
+          {t('integr.health.profile')}
+        </ListRow>
+      </List>
       <List
         title={h('write')}
         footer={h(
@@ -230,22 +343,6 @@ export function HealthView({
           }
         >
           {t('integr.health.meals')}
-        </ListRow>
-      </List>
-      <List title={h('read')} footer={h('profile_note')}>
-        <ListRow
-          description={h('profile_desc')}
-          value={
-            <Switch
-              checked={profileOn}
-              disabled={!available}
-              onChange={(v) => onToggleProfile?.(v)}
-              label={t('integr.health.profile')}
-              id={PROFILE_SWITCH}
-            />
-          }
-        >
-          {t('integr.health.profile')}
         </ListRow>
       </List>
       <List title={h('energy_list')} footer={h('energy_note')}>
@@ -282,7 +379,15 @@ export function HealthView({
         }
       >
         <List>
-          {intro === 'energy' ? (
+          {intro === 'weighings' ? (
+            <ListRow
+              icon={<Scale />}
+              description={h('intro_weighings_desc')}
+              chevron={false}
+            >
+              {t('integr.health.weighings')}
+            </ListRow>
+          ) : intro === 'energy' ? (
             <ListRow
               icon={<Flame />}
               description={t('integr.health.intro_energy_desc')}
@@ -310,11 +415,13 @@ export function HealthView({
         </List>
         <p className="settings__lead">
           {h(
-            intro === 'energy'
-              ? 'intro_system_energy'
-              : intro === 'profile'
-                ? 'intro_system_profile'
-                : 'intro_system',
+            intro === 'weighings'
+              ? 'intro_system_weighings'
+              : intro === 'energy'
+                ? 'intro_system_energy'
+                : intro === 'profile'
+                  ? 'intro_system_profile'
+                  : 'intro_system',
           )}
         </p>
       </Sheet>
@@ -327,6 +434,20 @@ export function HealthView({
         stack
         onConfirm={() => onDeleteEnergy?.()}
         onCancel={() => onKeepEnergy?.()}
+      />
+      <ConfirmDialog
+        open={weighingsOff !== undefined}
+        title={h('weighings_off_title')}
+        body={t(healthKey('weighings_off_body', android), {
+          count: weighingsOff ?? 0,
+        })}
+        confirmLabel={t('integr.health.weighings_delete', {
+          count: weighingsOff ?? 0,
+        })}
+        cancelLabel={t('integr.health.energy_keep')}
+        stack
+        onConfirm={() => onDeleteWeighings?.()}
+        onCancel={() => onKeepWeighings?.()}
       />
     </div>
   );
@@ -345,6 +466,12 @@ export function HealthScreen() {
   const [profileOn, setProfileOn] = useHealthProfile(userId);
   const [energyOn, setEnergyOn] = useHealthEnergy(userId);
   const [energyOff, setEnergyOff] = useState(false);
+  const [weighingsOn, setWeighingsOn] = useHealthWeighings(userId);
+  const [hintSeen, setHintSeen] = useHealthWeighingsHint(userId);
+  const imported = useWeighingsImport(userId);
+  const online = useOnline();
+  const [weighingsOff, setWeighingsOff] = useState<number>();
+  const [weighingsDenied, setWeighingsDenied] = useState(false);
   const [status, setStatus] = useState<{
     available: boolean;
     installRequired?: boolean;
@@ -361,15 +488,14 @@ export function HealthScreen() {
     return () => void (live = false);
   }, [profileOn]);
   const today = localToday();
-  // The app's weight is the latest weighing, as the profile shows it (ADR-0016 §2).
-  const current = profile && {
-    ...profile.profile,
-    weightKg: weighings?.at(-1)?.weightKg ?? profile.profile.weightKg,
-  };
+  const current = profile?.profile;
   const changes =
-    health && current && weighings && !dismissed
+    health && current && !dismissed
       ? profileChanges(health, current, today)
       : {};
+  // What «Delete» takes: weighings from Health not edited in OCT.
+  const fromHealth =
+    weighings?.filter((w) => w.healthId && !w.healthEdited).length ?? 0;
   const offer = (Object.keys(changes) as Field[]).map(
     (field) =>
       ({ field, health: changes[field], app: current![field] }) as OfferRow,
@@ -377,17 +503,17 @@ export function HealthScreen() {
   const update = async () => {
     if (!profile) return;
     try {
-      // One weighing a day (ADR-0016): today's is replaced, never doubled.
-      if (changes.weightKg !== undefined)
-        await putWeighing(db, today, changes.weightKg);
-      // The rest is the profile. Its weight is the app's current one: a stale weight would become
-      // today's weighing on the server (AC-9.10).
-      if (Object.keys(changes).some((f) => f !== 'weightKg'))
-        await saveProfile(db, {
-          profile: { ...current!, ...changes },
-          manual: profile.manual,
-          diet: profile.diet,
-        });
+      // The profile's weight is the app's current one, the latest weighing: a stale weight would
+      // become today's weighing on the server (AC-9.10).
+      await saveProfile(db, {
+        profile: {
+          ...current!,
+          weightKg: weighings?.at(-1)?.weightKg ?? current!.weightKg,
+          ...changes,
+        },
+        manual: profile.manual,
+        diet: profile.diet,
+      });
       setDismissed(true);
       focusProfileSwitch();
       toast({ text: t('integr.health.offer_done') });
@@ -408,6 +534,18 @@ export function HealthScreen() {
       // A failure is sent again on the next start (today and yesterday only).
       if (plugin)
         await sendEnergy(db, plugin, HEALTH_DAYS).catch(() => undefined);
+      return;
+    }
+    if (asked === 'weighings') {
+      // Writing is told; refused, the switch stays off like «Write meals», the banner says where.
+      const granted = await plugin
+        ?.requestAuthorization({ types: ['weighings'] })
+        .then(
+          (r) => r.weighings,
+          () => false,
+        );
+      setWeighingsDenied(!granted);
+      if (granted) setWeighingsOn(true);
       return;
     }
     if (asked === 'profile') {
@@ -444,6 +582,24 @@ export function HealthScreen() {
       });
     }
   };
+  const removeWeighings = async (n: number) => {
+    setWeighingsOff(undefined);
+    setWeighingsOn(false);
+    try {
+      await deleteHealthWeighings(db);
+      toast({
+        text: t(healthKey('weighings_deleted'), { count: n }),
+      });
+    } catch {
+      toast({
+        text: t('integr.health.weighings_delete_error'),
+        action: {
+          label: t('common.retry'),
+          onClick: () => void removeWeighings(n),
+        },
+      });
+    }
+  };
   return (
     <HealthView
       available={status?.available ?? null}
@@ -453,6 +609,12 @@ export function HealthScreen() {
       energyOn={energyOn}
       energyOff={energyOff}
       denied={denied}
+      weighingsOn={weighingsOn}
+      imported={imported}
+      offline={!online}
+      weighingsDenied={weighingsDenied}
+      weighingsOff={weighingsOff}
+      hint={profileOn && !weighingsOn && !hintSeen}
       intro={intro}
       offer={offer}
       units={settings?.units ?? user?.units ?? 'metric'}
@@ -464,6 +626,23 @@ export function HealthScreen() {
         value ? setIntro('energy') : setEnergyOff(true)
       }
       onDeleteEnergy={() => void removeEnergy()}
+      onToggleWeighings={(value) =>
+        value
+          ? setIntro('weighings')
+          : fromHealth
+            ? setWeighingsOff(fromHealth)
+            : setWeighingsOn(false)
+      }
+      onDeleteWeighings={() => void removeWeighings(weighingsOff ?? 0)}
+      onKeepWeighings={() => {
+        setWeighingsOff(undefined);
+        setWeighingsOn(false);
+      }}
+      onHint={() => {
+        setHintSeen(true);
+        setIntro('weighings');
+      }}
+      onHintDismiss={() => setHintSeen(true)}
       onKeepEnergy={() => {
         setEnergyOff(false);
         setEnergyOn(false);

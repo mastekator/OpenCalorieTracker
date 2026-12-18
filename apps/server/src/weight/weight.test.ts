@@ -83,6 +83,8 @@ describe('PUT/DELETE /api/weighings/:date', () => {
         bodyFatPct: null,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
       profile: await t.profile(),
     });
@@ -105,6 +107,8 @@ describe('PUT/DELETE /api/weighings/:date', () => {
       bodyFatPct: 23.6,
       healthId: null,
       healthEdited: false,
+      rev: expect.any(Number),
+      updatedAt: expect.any(String),
     });
     // A write of the user is no longer the import's.
     t.db.exec(
@@ -129,6 +133,8 @@ describe('PUT/DELETE /api/weighings/:date', () => {
         bodyFatPct: 23.6,
         healthId: null,
         healthEdited: false,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
     ]);
     await put({ weightKg: 79, bodyFatPct: null });
@@ -271,6 +277,8 @@ describe('weighings from Health (ADR-0066 §1)', () => {
       bodyFatPct: null,
       healthId: null,
       healthEdited: false,
+      rev: expect.any(Number),
+      updatedAt: expect.any(String),
     });
     expect(row(t, TODAY)).toMatchObject({ kg: 80, id: null, rev });
     expect((await t.profile()).profile.weightKg).toBe(80);
@@ -285,6 +293,8 @@ describe('weighings from Health (ADR-0066 §1)', () => {
       bodyFatPct: null,
       healthId: 'hk:a',
       healthEdited: false,
+      rev: expect.any(Number),
+      updatedAt: expect.any(String),
     });
     expect((await t.profile()).profile.weightKg).toBe(70);
     await t.unweigh(TODAY);
@@ -316,6 +326,8 @@ describe('weighings from Health (ADR-0066 §1)', () => {
     expect((await res.json()).weighing).toMatchObject({
       healthId: 'hc:a',
       healthEdited: true,
+      rev: expect.any(Number),
+      updatedAt: expect.any(String),
     });
     await health(t, TODAY, 75, 'hc:a');
     await health(t, TODAY, 75, 'hc:b');
@@ -328,6 +340,8 @@ describe('weighings from Health (ADR-0066 §1)', () => {
         bodyFatPct: null,
         healthId: 'hc:a',
         healthEdited: true,
+        rev: expect.any(Number),
+        updatedAt: expect.any(String),
       },
     ]);
   });
