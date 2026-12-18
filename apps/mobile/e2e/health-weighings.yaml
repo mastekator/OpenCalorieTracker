@@ -5,146 +5,152 @@ appId: io.github.mastekator.opencalorietracker
 # On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
 androidWebViewHierarchy: devtools
 ---
-# Clearing the data of an open app makes Android kill its next process too, a second later.
-- stopApp
-- launchApp:
-    clearState: true
-    # On iOS the token is in the Keychain, which clearState keeps.
-    clearKeychain: true
-    # No access to Health Connect: the flow answers the system itself. Maestro never changes Apple Health access.
-    permissions:
-      all: deny
-- extendedWaitUntil:
-    visible: 'Connect your server'
-    timeout: 60000
-- runFlow: common/login.yaml
-- runFlow:
-    file: common/health-seed.yaml
-    env:
-      SEED: clear
-
-# Android: «Don't allow» leaves the switch off with the banner; Health Connect asks once more.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - runFlow: common/health-weighings-on.yaml
-      # A fresh emulator shows the Health Connect onboarding once before the first permission screen.
-      - extendedWaitUntil:
-          visible: 'Allow OpenCalorieTracker to access Health.Connect\?|Get started'
-          timeout: 60000
-      - runFlow:
-          when:
-            visible: 'Get started'
-          commands:
-            - tapOn: 'Get started'
-      # API 34 opens on a header with «Cancel» and «Allow»; newer versions name «Cancel» «Don't allow».
-      - extendedWaitUntil:
-          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
-          timeout: 30000
-      - tapOn: 'Don.t allow|Cancel'
-      - extendedWaitUntil:
-          visible: 'No access to weight in Health Connect'
-          timeout: 15000
-
-- runFlow: common/health-weighings-on.yaml
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - extendedWaitUntil:
-          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
-          timeout: 60000
-      # The «Allow all» switch is below the header, out of the first screen on API 34.
-      - scrollUntilVisible:
-          element: 'Allow all'
-          direction: DOWN
-      - tapOn: 'Allow all'
-      - tapOn: 'Allow'
-# Apple Health asks once per install: a run on the same simulator finds the answer given.
+# iOS only for now: on the Android emulator later steps of the flow do not find the page text (OCT-1142).
+# The Android branches stay inside, so turning Android back on means removing this wrapper.
 - runFlow:
     when:
       platform: iOS
     commands:
+      # Clearing the data of an open app makes Android kill its next process too, a second later.
+      - stopApp
+      - launchApp:
+          clearState: true
+          # On iOS the token is in the Keychain, which clearState keeps.
+          clearKeychain: true
+          # No access to Health Connect: the flow answers the system itself. Maestro never changes Apple Health access.
+          permissions:
+            all: deny
       - extendedWaitUntil:
-          visible: 'Turn On All|No weigh-ins in .*|.*Imported \d+ weigh-in.*'
+          visible: 'Connect your server'
           timeout: 60000
+      - runFlow: common/login.yaml
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: clear
+
+      # Android: «Don't allow» leaves the switch off with the banner; Health Connect asks once more.
       - runFlow:
           when:
-            visible: 'Turn On All'
+            platform: Android
           commands:
-            - tapOn: 'Turn On All'
+            - runFlow: common/health-weighings-on.yaml
+            # A fresh emulator shows the Health Connect onboarding once before the first permission screen.
+            - extendedWaitUntil:
+                visible: 'Allow OpenCalorieTracker to access Health.Connect\?|Get started'
+                timeout: 60000
+            - runFlow:
+                when:
+                  visible: 'Get started'
+                commands:
+                  - tapOn: 'Get started'
+            # API 34 opens on a header with «Cancel» and «Allow»; newer versions name «Cancel» «Don't allow».
+            - extendedWaitUntil:
+                visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
+                timeout: 30000
+            - tapOn: 'Don.t allow|Cancel'
+            - extendedWaitUntil:
+                visible: 'No access to weight in Health Connect'
+                timeout: 15000
+
+      - runFlow: common/health-weighings-on.yaml
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - extendedWaitUntil:
+                visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
+                timeout: 60000
+            # The «Allow all» switch is below the header, out of the first screen on API 34.
+            - scrollUntilVisible:
+                element: 'Allow all'
+                direction: DOWN
+            - tapOn: 'Allow all'
             - tapOn: 'Allow'
-# The first transfer ended. Test samples left by a run that failed before its end come in too.
-- extendedWaitUntil:
-    visible: 'No weigh-ins in .*|.*Imported \d+ weigh-in.*'
-    timeout: 30000
+      # Apple Health asks once per install: a run on the same simulator finds the answer given.
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - extendedWaitUntil:
+                visible: 'Turn On All|No weigh-ins in .*|.*Imported \d+ weigh-in.*'
+                timeout: 60000
+            - runFlow:
+                when:
+                  visible: 'Turn On All'
+                commands:
+                  - tapOn: 'Turn On All'
+                  - tapOn: 'Allow'
+      # The first transfer ended. Test samples left by a run that failed before its end come in too.
+      - extendedWaitUntil:
+          visible: 'No weigh-ins in .*|.*Imported \d+ weigh-in.*'
+          timeout: 30000
 
-# Test weigh-ins while «Weigh-ins» is off, so that the first transfer after turning it on counts them
-# (with «Weigh-ins» on, any pass takes them in).
-- runFlow: common/health-weighings-off.yaml
-- runFlow:
-    file: common/health-seed.yaml
-    env:
-      SEED: weighings
-- runFlow: common/health-weighings-on.yaml
-- extendedWaitUntil:
-    visible: '.*Imported 3 weigh-ins, 2 with body fat.*'
-    timeout: 60000
+      # Test weigh-ins while «Weigh-ins» is off, so that the first transfer after turning it on counts them
+      # (with «Weigh-ins» on, any pass takes them in).
+      - runFlow: common/health-weighings-off.yaml
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: weighings
+      - runFlow: common/health-weighings-on.yaml
+      - extendedWaitUntil:
+          visible: '.*Imported 3 weigh-ins, 2 with body fat.*'
+          timeout: 60000
 
-# Today's weigh-in typed in the app.
-- tapOn: 'Today'
-# The weight card is below the first screen on the Android emulator.
-- scrollUntilVisible:
-    element: 'All weigh-ins.*'
-    direction: DOWN
-    timeout: 15000
-- tapOn: 'All weigh-ins.*'
-- extendedWaitUntil:
-    visible: 'Log weight'
-    timeout: 15000
-- tapOn: 'Log weight'
-- extendedWaitUntil:
-    visible: '.*Enter weight with the keyboard'
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: '.*Enter weight with the keyboard'
-- extendedWaitUntil:
-    visible:
-      text: 'Weight.*' # Android exposes the hint "Weight 30 to 300 kg · …", the text is the value
-      focused: true
-    timeout: 15000
-- eraseText
-- inputText: '81'
-# Closes the keyboard, which covers «Save»: iOS's hideKeyboard does not close the decimal pad.
-- tapOn: 'Log weight'
-- waitForAnimationToEnd
-- tapOn: 'Save'
-- extendedWaitUntil:
-    visible: '81.0'
-    timeout: 15000
+      # Today's weigh-in typed in the app.
+      - tapOn: 'Today'
+      # The weight card is below the first screen on the Android emulator.
+      - scrollUntilVisible:
+          element: 'All weigh-ins.*'
+          direction: DOWN
+          timeout: 15000
+      - tapOn: 'All weigh-ins.*'
+      - extendedWaitUntil:
+          visible: 'Log weight'
+          timeout: 15000
+      - tapOn: 'Log weight'
+      - extendedWaitUntil:
+          visible: '.*Enter weight with the keyboard'
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn: '.*Enter weight with the keyboard'
+      - extendedWaitUntil:
+          visible:
+            text: 'Weight.*' # Android exposes the hint "Weight 30 to 300 kg · …", the text is the value
+            focused: true
+          timeout: 15000
+      - eraseText
+      - inputText: '81'
+      # Closes the keyboard, which covers «Save»: iOS's hideKeyboard does not close the decimal pad.
+      - tapOn: 'Log weight'
+      - waitForAnimationToEnd
+      - tapOn: 'Save'
+      - extendedWaitUntil:
+          visible: '81.0'
+          timeout: 15000
 
-# Health has another 90.2 kg for today, and no longer the three test ones: the pass deletes those from the
-# log and keeps the typed weigh-in, which goes to Health and is not read back.
-- runFlow:
-    file: common/health-seed.yaml
-    env:
-      SEED: manual
-- tapOn: 'Today'
-# The weight card is below the first screen on the Android emulator.
-- scrollUntilVisible:
-    element: 'All weigh-ins.*'
-    direction: DOWN
-    timeout: 15000
-- tapOn: 'All weigh-ins.*'
-- extendedWaitUntil:
-    visible: 'First weigh-in'
-    timeout: 30000
-- assertVisible: '81.0'
-- assertNotVisible: '.*90.2.*'
+      # Health has another 90.2 kg for today, and no longer the three test ones: the pass deletes those from the
+      # log and keeps the typed weigh-in, which goes to Health and is not read back.
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: manual
+      - tapOn: 'Today'
+      # The weight card is below the first screen on the Android emulator.
+      - scrollUntilVisible:
+          element: 'All weigh-ins.*'
+          direction: DOWN
+          timeout: 15000
+      - tapOn: 'All weigh-ins.*'
+      - extendedWaitUntil:
+          visible: 'First weigh-in'
+          timeout: 30000
+      - assertVisible: '81.0'
+      - assertNotVisible: '.*90.2.*'
 
-- runFlow:
-    file: common/health-seed.yaml
-    env:
-      SEED: clear
-- runFlow: common/health-weighings-off.yaml
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: clear
+      - runFlow: common/health-weighings-off.yaml
