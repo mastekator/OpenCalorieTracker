@@ -153,3 +153,53 @@ export const WeighingsOffNarrow: Story = {
   args: { ...WeighingsOff.args, android: true },
   globals: { locale: 'ru', viewport: { value: 'phone320' } },
 };
+/** OCT-1143: the sync line above the groups — the last time and «Refresh». */
+const NOW = new Date(2026, 11, 18, 14, 20).getTime();
+export const SyncUpdated: Story = {
+  args: {
+    on: true,
+    weighingsOn: true,
+    imported: { n: 214, m: 198 },
+    now: NOW,
+    sync: { at: NOW - 5 * 60_000, state: 'idle' },
+    onSync: fn(),
+  },
+};
+export const SyncYesterday: Story = {
+  args: {
+    energyOn: true,
+    now: NOW,
+    sync: { at: new Date(2026, 11, 17, 21, 40).getTime(), state: 'idle' },
+  },
+};
+/** A pass runs: the spinner, no button. */
+export const SyncBusy: Story = {
+  args: { on: true, sync: { at: NOW, state: 'busy' } },
+};
+/** The pass failed: the warning and «Refresh» again; switches stay as they are. */
+export const SyncFailed: Story = {
+  args: { on: true, energyOn: true, sync: { at: NOW, state: 'fail' } },
+};
+export const SyncFailedDark: Story = {
+  ...SyncFailed,
+  globals: { theme: 'dark' },
+};
+/** Every type off: no line. */
+export const SyncAllOff: Story = {
+  args: { sync: { at: NOW, state: 'idle' } },
+};
+/** Edge case: 320 px, Russian, Android, the long date — «Refresh» stays in place, the text wraps. */
+export const SyncNarrow: Story = {
+  args: {
+    android: true,
+    weighingsOn: true,
+    imported: { n: 214, m: 198 },
+    now: NOW,
+    sync: { at: new Date(2026, 8, 30, 21, 40).getTime(), state: 'idle' },
+  },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+};
+export const SyncNarrowFailedDark: Story = {
+  args: { android: true, on: true, sync: { at: null, state: 'fail' } },
+  globals: { locale: 'ru', viewport: { value: 'phone320' }, theme: 'dark' },
+};

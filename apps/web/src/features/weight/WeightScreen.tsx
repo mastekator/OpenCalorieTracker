@@ -26,6 +26,8 @@ import {
 import { useLocation } from 'wouter';
 import { useSession } from '../../app/SessionContext';
 import { DEMO } from '../../demo/flag';
+import { NATIVE } from '../../native/flag';
+import { SyncPull } from '../settings/HealthScreen';
 import { IMPORT_PATH } from '../settings/IntegrationsScreen';
 import {
   useDb,
@@ -696,6 +698,7 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
 
   return (
     <>
+      {NATIVE && <SyncPull />}
       {/* Picked here, in the tap's gesture; the import opens on its columns step (OCT-1100). */}
       {/* The demo has no import route (ADR-0043 §5), so no row either. */}
       {!DEMO && (

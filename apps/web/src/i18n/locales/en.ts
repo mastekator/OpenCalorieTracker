@@ -436,6 +436,13 @@ export const en = {
       weighings_desc:
         'Weight and body fat: from your scale to the weight log, from OCT to Apple Health',
       weighings_busy: 'Importing weigh-ins from the past year…',
+      synced: 'Updated {time}',
+      synced_now: 'Updated just now',
+      synced_day: '{day} at {time}',
+      sync: 'Refresh',
+      syncing: 'Refreshing…',
+      sync_failed: 'Couldn’t refresh',
+      pull: 'Refreshing, Apple Health too',
       weighings_offline:
         'Can’t reach the server — we’ll import once you’re back online.',
       weighings_none:
@@ -466,6 +473,7 @@ export const en = {
     // Health Connect on Android: the same screen, its own words (OCT-737).
     health_android: {
       screen_title: 'Health Connect',
+      pull: 'Refreshing, Health Connect too',
       write: 'Write to Health Connect',
       note: 'Meals of the last 30 days, ones added on the web too. Editing or deleting a meal changes it in Health Connect as well.',
       unavailable: 'Health Connect isn’t available on this device.',

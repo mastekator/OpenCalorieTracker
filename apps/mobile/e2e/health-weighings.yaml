@@ -1,6 +1,6 @@
 # «Weigh-ins» with Health (ADR-0066 §7, AC-5.1): the system question, the transfer of test weigh-ins with
 # body fat, and a weigh-in typed in the app that Health neither replaces nor brings back a second time.
-# Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Weigh-ins» off.
+# Then «Refresh» on the Health screen. Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Weigh-ins» off.
 appId: io.github.mastekator.opencalorietracker
 # On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
 androidWebViewHierarchy: devtools
@@ -153,4 +153,13 @@ androidWebViewHierarchy: devtools
           file: common/health-seed.yaml
           env:
             SEED: clear
+      # «Refresh» on the Health screen (ADR-0066 §5): every type that is on, then the time of this pass.
+      - extendedWaitUntil:
+          visible: 'Updated .*'
+          timeout: 30000
+      - tapOn: 'Refresh'
+      - extendedWaitUntil:
+          visible: 'Updated just now'
+          timeout: 30000
+      - assertNotVisible: 'Couldn.t refresh'
       - runFlow: common/health-weighings-off.yaml

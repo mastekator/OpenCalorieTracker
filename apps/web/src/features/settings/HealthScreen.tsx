@@ -4,6 +4,7 @@ import {
   CircleAlert,
   CircleCheck,
   Flame,
+  RefreshCw,
   Scale,
   UserRound,
 } from 'lucide-react';
@@ -22,12 +23,17 @@ import {
   startHealthSync,
   useHealthEnergy,
   useHealthMeals,
+  useHealthOn,
   useHealthProfile,
+  useHealthSync,
   useHealthWeighings,
   useHealthWeighingsHint,
   useWeighingsImport,
+  syncHealthNow,
 } from '../../native/health';
 import { useToast } from '../../ui/Toast/Toast';
+import { PullRefresh } from '../../ui/PullRefresh/PullRefresh';
+import { flush } from '../../data/outbox';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -46,6 +52,62 @@ export function HealthSync() {
     [db, userId],
   );
   return null;
+}
+
+/**
+ * «5 minutes ago», «today at 14:20», «yesterday at 21:40», a date further back (OCT-1129). Counted on
+ * each render: no ticker.
+ */
+export function syncedTime(
+  at: number,
+  now: number,
+  locale: string,
+  t: ReturnType<typeof useT>['t'],
+) {
+  const min = Math.floor((now - at) / 60_000);
+  if (min < 1) return t('integr.health.synced_now');
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const time = (() => {
+    if (min < 60) return rtf.format(-min, 'minute');
+    const day = (d: number) => new Date(d).setHours(0, 0, 0, 0);
+    const days = Math.round((day(now) - day(at)) / 86_400_000);
+    return t('integr.health.synced_day', {
+      day:
+        days < 2
+          ? rtf.format(-days, 'day')
+          : new Intl.DateTimeFormat(locale, {
+              day: 'numeric',
+              month: 'long',
+              // The year only when it is not this one: «30 September», not «30 Sept 2026».
+              year:
+                new Date(at).getFullYear() === new Date(now).getFullYear()
+                  ? undefined
+                  : 'numeric',
+            }).format(at),
+      time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at),
+    });
+  })();
+  return t('integr.health.synced', { time });
+}
+
+/** Pull to refresh on Today and Weight (ADR-0066 §5): the usual sync, and Health when a type is on. */
+export function SyncPull() {
+  const db = useDb();
+  const userId = useUserId();
+  const { t } = useT();
+  const health = useHealthOn(userId);
+  return (
+    <PullRefresh
+      label={health ? t(healthKey('pull')) : undefined}
+      busyLabel={t(health ? healthKey('pull') : 'integr.health.syncing')}
+      onRefresh={() =>
+        Promise.allSettled([
+          flush(db),
+          health && userId !== undefined && syncHealthNow(db, userId),
+        ])
+      }
+    />
+  );
 }
 
 type Intro = 'meals' | 'profile' | 'energy' | 'weighings';
@@ -79,6 +141,11 @@ type ViewProps = {
   hint?: boolean;
   /** Our sheet before the system one, for the switch being turned on. */
   intro?: Intro;
+  /** The sync line (ADR-0066 §5): the last pass that went through (ms) and the pass now. */
+  sync?: { at: number | null; state: 'idle' | 'busy' | 'fail' };
+  /** «Now» for the line's time; the clock by default. */
+  now?: number;
+  onSync?: () => void;
   onToggle: (on: boolean) => void;
   onToggleProfile?: (on: boolean) => void;
   onToggleEnergy?: (on: boolean) => void;
@@ -111,6 +178,9 @@ export function HealthView({
   weighingsOff,
   hint = false,
   intro,
+  sync,
+  now = Date.now(),
+  onSync,
   onToggle,
   onToggleProfile,
   onToggleEnergy,
@@ -125,7 +195,7 @@ export function HealthView({
   onNotNow,
   onOpenSettings,
 }: ViewProps) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const h = (key: Parameters<typeof healthKey>[0]) =>
     t(healthKey(key, android));
   const status = !weighingsOn ? null : imported ? (
@@ -194,6 +264,35 @@ export function HealthView({
         >
           {h('weighings_denied_body')}
         </Banner>
+      )}
+      {sync && (on || energyOn || weighingsOn) && (
+        <div
+          className={`settings__refresh${sync.state === 'fail' ? ' settings__refresh--warn' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            {sync.state === 'busy' ? (
+              <>
+                <i className="settings__spin" aria-hidden="true" />
+                {t('integr.health.syncing')}
+              </>
+            ) : sync.state === 'fail' ? (
+              <>
+                <CircleAlert aria-hidden="true" />
+                {t('integr.health.sync_failed')}
+              </>
+            ) : (
+              sync.at !== null && syncedTime(sync.at, now, locale, t)
+            )}
+          </span>
+          {sync.state !== 'busy' && (
+            <Button variant="plain" small onClick={onSync}>
+              <RefreshCw aria-hidden="true" />
+              {t('integr.health.sync')}
+            </Button>
+          )}
+        </div>
       )}
       <List title={t('integr.health.both')} footer={h('both_note')}>
         <ListRow
@@ -369,6 +468,7 @@ export function HealthScreen() {
   const [weighingsOn, setWeighingsOn] = useHealthWeighings(userId);
   const [hintSeen, setHintSeen] = useHealthWeighingsHint(userId);
   const imported = useWeighingsImport(userId);
+  const sync = useHealthSync(userId);
   const online = useOnline();
   const [weighingsOff, setWeighingsOff] = useState<number>();
   const [weighingsDenied, setWeighingsDenied] = useState(false);
@@ -478,6 +578,8 @@ export function HealthScreen() {
       weighingsOff={weighingsOff}
       hint={profileOn && !weighingsOn && !hintSeen}
       intro={intro}
+      sync={sync}
+      onSync={() => userId !== undefined && void syncHealthNow(db, userId)}
       onToggle={(value) => (value ? setIntro('meals') : setOn(false))}
       onToggleProfile={(value) =>
         value ? setIntro('profile') : setProfileOn(false)

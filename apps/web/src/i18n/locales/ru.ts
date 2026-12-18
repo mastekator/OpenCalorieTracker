@@ -441,6 +441,13 @@ const ru: DeepPartial<typeof en> = {
       weighings_desc:
         'Вес и процент жира: с весов\u00a0— в дневник веса, из OCT\u00a0— в «Здоровье»',
       weighings_busy: 'Переносим взвешивания за последний год…',
+      synced: 'Обновлено {time}',
+      synced_now: 'Обновлено только что',
+      synced_day: '{day} в {time}',
+      sync: 'Обновить',
+      syncing: 'Обновляем…',
+      sync_failed: 'Не удалось обновить',
+      pull: 'Обновляем, в том числе «Здоровье»',
       weighings_offline:
         'Нет связи с сервером\u00a0— перенесём, когда появится сеть.',
       weighings_none:
@@ -474,6 +481,7 @@ const ru: DeepPartial<typeof en> = {
       weighings_hint_on: 'Включить',
     },
     health_android: {
+      pull: 'Обновляем, в том числе Health Connect',
       screen_title: 'Health Connect',
       write: 'Записывать в Health Connect',
       note: 'Приёмы за последние 30 дней, в том числе добавленные в вебе. Правка или удаление приёма меняет его и в Health Connect.',
