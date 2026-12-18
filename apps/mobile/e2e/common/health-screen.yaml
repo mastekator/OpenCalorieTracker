@@ -11,11 +11,12 @@ appId: io.github.mastekator.opencalorietracker
     direction: DOWN
     timeout: 15000
 - tapOn: 'Integrations'
+# The row is a button: on Android its description joins the title in one text node.
 - scrollUntilVisible:
-    element: 'Apple Health|Health Connect'
+    element: '(Apple Health|Health Connect).*'
     direction: DOWN
     timeout: 15000
-- tapOn: 'Apple Health|Health Connect'
+- tapOn: '(Apple Health|Health Connect).*'
 - extendedWaitUntil:
     visible: 'Weigh-ins'
     timeout: 30000
