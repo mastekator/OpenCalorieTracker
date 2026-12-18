@@ -1,0 +1,65 @@
+# «Profile» with Health (ADR-0066 §4): a height that appears in Health comes into the profile by itself, no offer.
+# Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Profile» off.
+appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
+---
+# iOS only for now, as health-weighings.yaml: on the Android emulator the page text is not found (OCT-1142).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # Clearing the data of an open app makes Android kill its next process too, a second later.
+      - stopApp
+      - launchApp:
+          clearState: true
+          # On iOS the token is in the Keychain, which clearState keeps.
+          clearKeychain: true
+          permissions:
+            all: deny
+      - extendedWaitUntil:
+          visible: 'Connect your server'
+          timeout: 60000
+      - runFlow: common/login.yaml
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: clear
+
+      # By the row's own words: «Profile» is the tab's name too, and a relative selector found the tab.
+      - tapOn: 'Height, birth date and sex.*'
+      - extendedWaitUntil:
+          visible: 'Continue'
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn: 'Continue'
+      # Apple Health asks once per install: a run on the same simulator finds the answer given.
+      - extendedWaitUntil:
+          visible: 'Turn On All|Weigh-ins'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Turn On All'
+          commands:
+            - tapOn: 'Turn On All'
+            - tapOn: 'Allow'
+
+      # A new height in Health: the pass after the seed puts it into the profile.
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: profile
+      # The «Profile» tab, the last one of the bar.
+      - tapOn:
+          point: '90%,95%'
+      # Height is below the first screen of the profile.
+      - scrollUntilVisible:
+          element: '181'
+          direction: DOWN
+          timeout: 30000
+
+      - runFlow:
+          file: common/health-seed.yaml
+          env:
+            SEED: clear
+      - tapOn: 'Height, birth date and sex.*'
