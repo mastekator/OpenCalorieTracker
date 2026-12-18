@@ -48,7 +48,9 @@ export interface HealthPlugin {
    * Shows the system screen for types not asked yet. Each field: writing is allowed. `weighingsRead`:
    * reading weight is allowed; iOS never tells reads, so there it is true whenever the request succeeds.
    */
-  requestAuthorization(options: { types: HealthType[] }): Promise<Authorization>;
+  requestAuthorization(options: {
+    types: HealthType[];
+  }): Promise<Authorization>;
   /** What `requestAuthorization` answers, without any system screen: access may be revoked in settings. */
   checkAuthorization(): Promise<Authorization>;
   /** The latest weight and height, birth date (YYYY-MM-DD) and sex; absent when unknown or not allowed. */
