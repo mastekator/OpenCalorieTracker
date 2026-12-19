@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { fitsWindow, largerText } from '../../../.storybook/largeText';
+import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { awardItems } from './awards';
@@ -167,4 +168,20 @@ export const BigNumbersRussian: Story = {
 export const DesktopBigNumbersDark: Story = {
   ...BigNumbers,
   globals: { ...desktop, ...dark },
+};
+
+/** The challenge and day counts at 320 px with text at 175 %: it wraps under the title, no overflow (OCT-1181). */
+export const Running320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.challenges__head')).not.toBeNull(),
+    );
+    await expect(fitsWindow(canvasElement, '.challenges__head *')).toBe(true);
+  },
+};
+export const Running320LargeTextRussian: Story = {
+  ...Running320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
