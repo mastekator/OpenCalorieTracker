@@ -56,10 +56,24 @@
 }
 
 .drink-entry__fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
-  align-items: start;
+  align-items: flex-start;
+}
+
+/* OCT-1154: equal halves while the time fits; Amount gives way, then Time wraps under it. */
+.drink-entry__fields > .field {
+  flex: 1 1 0;
+}
+
+.drink-entry__fields > .field:first-child {
+  min-width: 5em;
+}
+
+/* Never narrower than the time input itself, so the value does not clip with large text. */
+.drink-entry__fields > .field:has(input[type='time']) {
+  grid-template-columns: minmax(min-content, 1fr);
 }
 
 .drink-entry__chips {
