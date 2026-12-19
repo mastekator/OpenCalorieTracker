@@ -304,7 +304,7 @@ export function WaterCard({
             {done && (
               <span className="water-card__done">
                 <Check aria-hidden="true" />
-                {t('water.done')}
+                <span>{t('water.done')}</span>
               </span>
             )}
           </button>

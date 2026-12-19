@@ -91,6 +91,7 @@
   align-items: center;
   gap: var(--space-1);
   align-self: flex-start;
+  max-width: 100%;
   padding: 2px var(--space-2) 2px var(--space-1);
   border-radius: var(--radius-full);
   background: var(--color-water-soft);
@@ -100,7 +101,14 @@
   font-weight: 600;
 }
 
+.water-card__done > span {
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
 .water-card__done svg {
+  flex-shrink: 0;
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
