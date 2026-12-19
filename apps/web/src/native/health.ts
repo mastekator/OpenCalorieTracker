@@ -191,7 +191,8 @@ export async function readStepsToday(
 export const useHealthWeighingsHint = (userId?: number) =>
   useFlag('WeighingsHint', userId);
 
-// The first transfer's result `{n, m}` (absent until it ends) and the ids of the day samples seen.
+// The first transfer's result `{n, m}` (absent until it ends; an empty one is replaced once by the
+// first pass that brings weighings) and the ids of the day samples seen.
 const importKey = (userId: number) => `oct.healthWeighingsImport.${userId}`;
 const seenKey = (userId: number) => `oct.healthWeighingsSeen.${userId}`;
 
@@ -496,7 +497,8 @@ export async function syncHealthWeighings(
   const before = await access();
   // Revoked in the system settings (or the check failed): skipped, the screen turns the switch off.
   if (!before?.weighings && !before?.weighingsRead) return;
-  const first = localStorage.getItem(importKey(userId)) === null;
+  const stored = localStorage.getItem(importKey(userId));
+  const first = stored === null;
   const from = daysBack(now, first ? 365 : HEALTH_DAYS);
   const range = { from: from.toISOString(), to: now.toISOString() };
   const [{ samples: weight }, { samples: bodyFat }] = await Promise.all([
@@ -539,7 +541,8 @@ export async function syncHealthWeighings(
         .deleteSamples({ type, ids: plan.erase[type] })
         .catch(() => undefined);
   }
-  if (first && readHealthWeighings(userId)) {
+  const wasEmpty = !first && JSON.parse(stored).n === 0;
+  if ((first || (wasEmpty && plan.put.length)) && readHealthWeighings(userId)) {
     // shortcut: counts the planned puts; one the server keeps typed is counted too, and never put again.
     localStorage.setItem(
       importKey(userId),
