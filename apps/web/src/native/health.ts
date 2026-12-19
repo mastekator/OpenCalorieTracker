@@ -356,28 +356,27 @@ export async function syncHealthProfile(
     });
   }
   const cm = saved.profile.heightCm;
-  if (
-    cm !== null &&
-    saved.rev !== plan.read.rev &&
-    Math.round(cm) !== plan.read.heightCm
-  )
-    // Writing may be refused while reading is allowed: tried again on the next pass.
-    await plugin
-      .writeSamples({
-        type: 'height',
-        items: [
-          {
-            id: 'oct:height',
-            time: now.toISOString(),
-            value: cm,
-            version: saved.rev,
-          },
-        ],
-      })
-      .then(
-        () => (plan.read.rev = saved.rev),
-        () => undefined,
-      );
+  // A new rev writes the height as `oct:height`, or, when Health already has it, deletes our
+  // sample so a stale one does not stay the latest. Either may be refused: tried again next pass.
+  if (cm !== null && saved.rev !== plan.read.rev)
+    await (
+      Math.round(cm) === plan.read.heightCm
+        ? plugin.deleteSamples({ type: 'height', ids: ['oct:height'] })
+        : plugin.writeSamples({
+            type: 'height',
+            items: [
+              {
+                id: 'oct:height',
+                time: now.toISOString(),
+                value: cm,
+                version: saved.rev,
+              },
+            ],
+          })
+    ).then(
+      () => (plan.read.rev = saved.rev),
+      () => undefined,
+    );
   localStorage.setItem(profileReadKey(userId), JSON.stringify(plan.read));
 }
 
