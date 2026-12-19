@@ -145,3 +145,8 @@
     background: var(--color-hover);
   }
 }
+
+/* The badge keeps its line: the label wraps instead (OCT-1179). */
+.norm-card__head > .badge {
+  white-space: nowrap;
+}
