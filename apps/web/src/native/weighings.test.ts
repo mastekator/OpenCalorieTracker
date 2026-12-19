@@ -223,3 +223,18 @@ it('a typed weighing not yet on the server waits: neither written nor erased', (
   expect(p.write.weight).toEqual([]);
   expect(p.erase.weight).toEqual(['oct:w:2026-12-13']);
 });
+
+it('typed over a deleted Health weighing goes to Health; deleted too, the old sample stays out (OCT-1161)', () => {
+  const s = [sample('hk:a', 13, 7, 80)];
+  const seen = new Set(['hk:a']);
+  const typed = plan(
+    s,
+    [],
+    [{ date: '2026-12-13', weightKg: 72, healthId: null, rev: 5 }],
+    seen,
+  );
+  expect(typed.put).toEqual([]);
+  expect(typed.write.weight.map((w) => w.id)).toContain('oct:w:2026-12-13');
+  expect(typed.erase.weight).not.toContain('oct:w:2026-12-13');
+  expect(plan(s, [], [], seen).put).toEqual([]);
+});

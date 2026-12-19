@@ -332,6 +332,14 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     expect(
       await put(`/api/weighings/${day(2)}`, { weightKg: 71, healthId: 'hk:b' }),
     ).toMatchObject({ weighing: null });
+    // Typed over that deletion: the user's own, not an edit of the sample (OCT-1161).
+    expect(
+      await put(`/api/weighings/${day(2)}`, { weightKg: 75 }),
+    ).toMatchObject({ weighing: { healthId: null, healthEdited: false } });
+    expect(
+      await put(`/api/weighings/${day(2)}`, { weightKg: 71, healthId: 'hk:b' }),
+    ).toMatchObject({ weighing: { weightKg: 75, healthId: null } });
+    await demoApi(`/api/weighings/${day(2)}`, any, { method: 'DELETE' });
     await put(`/api/weighings/${day(3)}`, { weightKg: 72, healthId: 'hk:c' });
     await put(`/api/weighings/${day(4)}`, { weightKg: 73, healthId: 'hk:d' });
     expect(

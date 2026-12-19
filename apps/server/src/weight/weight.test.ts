@@ -319,6 +319,22 @@ describe('weighings from Health (ADR-0066 §1)', () => {
     expect(row(t, D2)).toMatchObject({ kg: 72, id: 'hk:c', edited: 0 });
   });
 
+  it('typed over a deleted Health weighing is the user’s own, and Health does not overwrite it (OCT-1161)', async () => {
+    const t = await setup();
+    await health(t, TODAY, 70, 'hk:a');
+    await t.unweigh(TODAY);
+    const res = await t.weigh(TODAY, 72);
+    expect((await res.json()).weighing).toMatchObject({
+      weightKg: 72,
+      healthId: null,
+      healthEdited: false,
+    });
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+    await health(t, TODAY, 70, 'hk:a');
+    await health(t, TODAY, 71, 'hk:b');
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+  });
+
   it('marks an edited Health weighing, which Health no longer touches (AC 3)', async () => {
     const t = await setup();
     await health(t, TODAY, 70, 'hc:a');
