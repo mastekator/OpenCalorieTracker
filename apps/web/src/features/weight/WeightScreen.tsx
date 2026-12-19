@@ -435,7 +435,11 @@ const WeightList = memo(function WeightList({
       }
       out.at(-1)!.rows.push({
         date: w.date,
-        day: f.day(w.date),
+        // The table has no month titles: a row of another year shows the year (no weekday, to fit).
+        day:
+          desktop && !w.date.startsWith(thisYear!)
+            ? f.shortYear(w.date)
+            : f.day(w.date),
         diff: prev
           ? f.signed(f.shown(w.weightKg) - f.shown(prev.weightKg))
           : '',
@@ -446,7 +450,7 @@ const WeightList = memo(function WeightList({
       });
     }
     return out;
-  }, [weighings, units, locale]);
+  }, [weighings, units, locale, desktop]);
 
   if (desktop)
     // OCT-1129 N: one table with the Source column. shortcut: no content-visibility per month

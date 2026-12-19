@@ -210,10 +210,17 @@
 }
 .weight-screen__table th,
 .weight-screen__table td {
-  padding: var(--space-2) var(--space-4);
+  /* OCT-1173: tight inner gaps, or four nowrap columns overflow the 2fr column at 1024 px. */
+  padding: var(--space-2);
   border-bottom: 1px solid var(--color-separator);
   text-align: start;
   white-space: nowrap;
+}
+.weight-screen__table :is(th, td):first-child {
+  padding-inline-start: var(--space-4);
+}
+.weight-screen__table :is(th, td):last-child {
+  padding-inline-end: var(--space-4);
 }
 .weight-screen__table tbody tr:last-child td {
   border-bottom: 0;
