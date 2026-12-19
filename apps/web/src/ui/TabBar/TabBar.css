@@ -36,6 +36,8 @@
   gap: var(--space-1);
   width: 100%;
   min-width: var(--tap-min);
+  /* Keeps clipped labels off the screen edge and apart from each other. */
+  padding-inline: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--text-tab-size);
   font-weight: var(--text-tab-weight);
