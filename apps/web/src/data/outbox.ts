@@ -749,11 +749,18 @@ async function drinkSource(tx: Tx, key: string) {
 
 /**
  * Removes a drink entry by its uuid; an unsent one just leaves the queue, nothing is sent.
- * `healthId`: deleted in Health, the server keeps an entry edited in OCT (ADR-0066 §1).
+ * `healthId`: deleted in Health, the server keeps an entry edited in OCT (ADR-0066 §1);
+ * a local edit wins over the Health delete too, even one made while the pass was planning.
  */
 export const deleteDrinkEntry = (db: Db, clientId: string, healthId?: string) =>
   local(db, async (tx) => {
-    await tx.objectStore('drinkEntries').delete(clientId);
+    const entries = tx.objectStore('drinkEntries');
+    if (healthId !== undefined) {
+      // Checked in the transaction: the pass planned on a snapshot taken before its awaits.
+      const entry = await entries.get(clientId);
+      if (!entry || entry.healthId !== healthId || entry.healthEdited) return;
+    }
+    await entries.delete(clientId);
     const opId = `drink:${clientId}`;
     const outbox = tx.objectStore('outbox');
     // A create being sent is not in `queued`, a sent one may be there already: both need the delete.
