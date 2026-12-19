@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { pastWindow, largerText } from '../../../.storybook/largeText';
+import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { awardItems } from './awards';
@@ -104,3 +105,19 @@ export const CardSecretDesktop = { ...CardSecret, globals: desktop };
 /** 5.5: an earned secret reads as any other. */
 export const CardSecretGot = card('secret_freeze');
 export const CardSecretGotDark = { ...CardSecretGot, globals: dark };
+
+/** The award count at 320 px with text at 175 %: it wraps under the title, no overflow (OCT-1181). */
+export const Screen320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.challenges__head')).not.toBeNull(),
+    );
+    await expect(pastWindow(canvasElement, '.challenges__head *')).toEqual([]);
+  },
+};
+export const Screen320LargeTextRussian: Story = {
+  ...Screen320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};

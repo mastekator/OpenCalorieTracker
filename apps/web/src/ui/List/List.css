@@ -13,9 +13,11 @@
   color: var(--color-text-secondary);
 }
 
-/* The title and its action; the button's tap area overlaps the gap, not the rows. */
+/* The title and its action; the button's tap area overlaps the gap, not the rows.
+   With large text on a narrow screen the action wraps under the title (OCT-1181). */
 .list__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);

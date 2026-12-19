@@ -32,3 +32,31 @@ export const trackerLines = (root: HTMLElement, selector: string) => {
   return new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
     .size;
 };
+
+/** What runs past the window: the page's sideways scroll and `selector` matches ending outside it (OCT-1181). */
+export const pastWindow = (root: HTMLElement, selector: string) => {
+  const out = [...root.querySelectorAll(selector)]
+    .filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5)
+    .map(
+      (el) =>
+        `${el.getAttribute('class') ?? el.tagName} ${Math.round(el.getBoundingClientRect().right - innerWidth)}px`,
+    );
+  const scroll = document.documentElement.scrollWidth - innerWidth;
+  return scroll ? [`page scrolls ${scroll}px`, ...out] : out;
+};
+
+/** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
+export const brokenWords = (el: Element) => {
+  const text = el.firstChild!;
+  const broken: string[] = [];
+  for (const m of text.textContent!.matchAll(/\S+/g)) {
+    const range = document.createRange();
+    range.setStart(text, m.index);
+    range.setEnd(text, m.index + m[0].length);
+    const tops = new Set(
+      [...range.getClientRects()].map((r) => Math.round(r.top)),
+    );
+    if (tops.size > 1) broken.push(m[0]);
+  }
+  return broken;
+};

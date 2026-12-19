@@ -6,10 +6,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A long macro name in a narrow column with large text hyphenates instead of running past the screen (OCT-1181). */
 .macro__name {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
   color: var(--color-text-secondary);

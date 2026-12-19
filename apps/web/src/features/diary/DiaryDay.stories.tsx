@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import {
+  brokenWords,
+  pastWindow,
+  largerText,
+} from '../../../.storybook/largeText';
 import type { Macros, Meal } from '@oct/shared';
-import { fn } from 'storybook/test';
+import { expect, waitFor, fn } from 'storybook/test';
 import { entry } from '../water/fixtures';
 import { DiaryDay } from './DiaryDay';
 
@@ -181,3 +186,23 @@ export const OnlyDrinksRussian: Story = {
 };
 /** Module off: no rows, the juice kcal stay in the total. */
 export const WaterOff: Story = { args: { drinks: DRINKS } };
+
+/** «Copy day» at 320 px with text at 175 %: it wraps under the title instead of squeezing it (OCT-1181). */
+export const PastDay320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.list__head')).not.toBeNull(),
+    );
+    await expect(pastWindow(canvasElement, '.list__head *')).toEqual([]);
+    // Not squeezed beside the button, where the title broke letter by letter.
+    await expect(
+      brokenWords(canvasElement.querySelector('.list__head .list__title')!),
+    ).toEqual([]);
+  },
+};
+export const PastDay320LargeTextRussian: Story = {
+  ...PastDay320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};

@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import {
+  brokenWords,
+  pastWindow,
+  largerText,
+} from '../../../.storybook/largeText';
 import { dayProgress, type Macros, type Meal } from '@oct/shared';
-import { fn } from 'storybook/test';
+import { expect, waitFor, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { atPath } from '../../ui/navStory';
@@ -275,4 +280,24 @@ export const LongNamesDesktop: Story = { ...LONG_NAMES, globals: desktop };
 export const LongNamesDesktopDark: Story = {
   ...LONG_NAMES,
   globals: { ...desktop, ...dark },
+};
+
+/** «Copy day» at 320 px with text at 175 %: it wraps under the title instead of squeezing it (OCT-1181). */
+export const Normal320LargeText: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.list__head')).not.toBeNull(),
+    );
+    await expect(pastWindow(canvasElement, '.screen *')).toEqual([]);
+    // Not squeezed beside the button, where the title broke letter by letter.
+    await expect(
+      brokenWords(canvasElement.querySelector('.list__head .list__title')!),
+    ).toEqual([]);
+  },
+};
+export const Normal320LargeTextRussian: Story = {
+  ...Normal320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
