@@ -534,14 +534,16 @@ const activeSupplements = (all: Kv['supplements']) =>
   Object.values(all).filter((s) => !s.deleted && s.stoppedOn === null);
 
 /**
- * Deleted keeps a NULL row for sync; no weighing is a no-op. The user's deletion keeps
- * `healthId`; with `healthId` (deleted in Health) only an unedited weighing of that sample goes.
+ * Deleted keeps a NULL row for sync; no weighing is a no-op. The deletion keeps `healthId`, so
+ * a late repeat of that sample stays out (OCT-1172); with `healthId` (deleted in Health) only an
+ * unedited weighing of that sample goes. `forget` drops the id, so the sample may come back.
  */
 async function deleteWeighing(
   db: ServerDb,
   weighings: Kv['weighings'],
   date: string,
   healthId: string | null,
+  forget = false,
 ) {
   const w = weighings[date];
   if (
@@ -553,7 +555,7 @@ async function deleteWeighing(
     date,
     weightKg: null,
     bodyFatPct: null,
-    healthId: healthId === null ? w.healthId : null,
+    healthId: forget ? null : w.healthId,
     healthEdited: healthId === null && !!w.healthEdited,
     rev: await bump(db),
   };
@@ -961,7 +963,7 @@ async function route(
       const weighings = await get(db, 'weighings');
       for (const w of Object.values(weighings))
         if (w.healthId && !w.healthEdited)
-          await deleteWeighing(db, weighings, w.date, w.healthId);
+          await deleteWeighing(db, weighings, w.date, w.healthId, true);
       return { profile: await weighingsChanged(db) };
     }
     case 'PUT /awards': {
