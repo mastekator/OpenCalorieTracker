@@ -438,10 +438,14 @@ it('the hint’s «Turn on» opens the «Weigh-ins» sheet; no hint without «Pr
   expect(screen.queryByText(HINT)).toBeNull();
 });
 
-it('the sync line: none with every type off', async () => {
-  await show();
+it('the sync line: none with every type off, shown with only the profile on', async () => {
+  const { unmount } = await show();
   await screen.findByRole('switch', { name: 'Meals' });
   expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  unmount();
+  localStorage.setItem('oct.healthProfile.736', '1');
+  await show();
+  await screen.findByRole('button', { name: 'Refresh' });
 });
 
 it('the sync line: the last time, then «Couldn’t refresh» after a failed «Refresh»; switches and time kept', async () => {
