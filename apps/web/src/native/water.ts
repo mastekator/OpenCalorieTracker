@@ -57,9 +57,11 @@ export function planWater(
   const inHealth = new Set(samples.map((s) => s.id));
   const own = new Set<string>();
   const pending = new Set<string>();
+  // The read starts at this local midnight; after a time zone change an entry dated `from` may be earlier.
+  const start = new Date(`${from}T00:00`).getTime();
   for (const e of local) {
-    if (e.date < from) {
-      // Out of the window: left in Health as it is, and no longer tracked.
+    if (e.date < from || Date.parse(e.takenAt) < start) {
+      // Out of the window (or of the read): left in Health as it is, and no longer tracked.
       if (!e.healthId && e.drinkKey === 'water') own.add(ownId(e.clientId));
       continue;
     }
