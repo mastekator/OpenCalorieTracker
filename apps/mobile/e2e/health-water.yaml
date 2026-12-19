@@ -1,0 +1,268 @@
+# «Water» with Health (ADR-0066 §4, §7): the system question, water another app logged comes into «Water today»
+# with the source mark; water logged and edited in the app goes to Health and is not read back; a deleted log from Health
+# does not come back. Test samples come from common/health-seed.yaml; the flow ends with them deleted and «Water» off.
+appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
+---
+- stopApp
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- runFlow: common/login.yaml
+# A failed earlier attempt leaves its logs on the server (same user): they go first, or the counts below break.
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: '.*% of the goal'
+    commands:
+      - tapOn: '.*% of the goal'
+      - extendedWaitUntil:
+          visible: 'Water today'
+          timeout: 15000
+      - repeat:
+          while:
+            visible: 'Delete: Water, .*'
+          times: 6
+          commands:
+            - runFlow:
+                file: common/tap-label.yaml
+                env:
+                  LABEL: 'Delete: Water, .*'
+            - waitForAnimationToEnd
+      - runFlow:
+          file: common/tap-label.yaml
+          env:
+            LABEL: 'Close'
+
+# The Health screen shows «Water» only with the Water module on.
+- tapOn: 'Profile'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Settings'
+- scrollUntilVisible:
+    element: 'A card on Today: how much you drank.*|Your water goal is in the profile.*'
+    direction: DOWN
+    timeout: 15000
+# The hint tells the switch is off: the Android devtools page tree has no «checked».
+- runFlow:
+    when:
+      visible: 'A card on Today: how much you drank.*'
+    commands:
+      - tapOn: 'Water and drinks'
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: clear
+
+- tapOn: 'Water'
+- extendedWaitUntil:
+    visible: 'Continue'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Continue'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # A fresh emulator shows the Health Connect onboarding once before the first permission screen.
+      - extendedWaitUntil:
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?|Get started'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Get started'
+          commands:
+            - tapOn: 'Get started'
+      - extendedWaitUntil:
+          visible: 'Allow OpenCalorieTracker to access Health.Connect\?'
+          timeout: 30000
+      - scrollUntilVisible:
+          element: 'Allow all'
+          direction: DOWN
+      - tapOn: 'Allow all'
+      - tapOn: 'Allow'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: 'Turn On All|Updated .*'
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Turn On All'
+          commands:
+            - tapOn: 'Turn On All'
+            - tapOn: 'Allow'
+- assertNotVisible: 'No access to water in .*'
+
+# 300 ml another app logged today: it comes in with the mark.
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: water
+- tapOn: 'Today'
+- extendedWaitUntil:
+    visible: '.*% of the goal'
+    timeout: 30000
+# Water logged in the app: it goes to Health, and the next passes do not read it back as a second log.
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Water, add .*'
+- tapOn: '.*% of the goal'
+- extendedWaitUntil:
+    visible: 'Water today'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'Apple Health|Health Connect'
+    timeout: 30000
+# One delete button per log: the amount text repeats in several nodes of a row (labels, «time · amount»).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: 'Delete: Water, .*, 300.ml'
+      - assertVisible:
+          id: 'Delete: Water, .*, 250.ml'
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 250.ml'
+          index: 1
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: 'Delete: Water, .*, 300.ml'
+      - assertVisible: 'Delete: Water, .*, 250.ml'
+      - assertNotVisible:
+          text: 'Delete: Water, .*, 250.ml'
+          index: 1
+
+# Edited in the app, the own log goes to Health with the new amount: after «Refresh» it is still one log, now 400 ml.
+# The edit button has text inside, so on Android its aria-label lands in the text, not in resource-id.
+- tapOn: 'Edit: Water, .*, 250.ml'
+- extendedWaitUntil:
+    visible: 'Amount'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Amount'
+- extendedWaitUntil:
+    visible:
+      text: '.*'
+      focused: true
+    timeout: 15000
+- eraseText
+- inputText: '400'
+# Closes the keyboard, which covers «Save»: the sheet title.
+- tapOn: 'Drink'
+- waitForAnimationToEnd
+# On the Android emulator «Save» is below the first screen of the sheet.
+- scrollUntilVisible:
+    element: 'Save'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Save'
+# Saved: the list shows the 400 ml row («Entry updated» toast is gone too fast for iOS Maestro).
+- extendedWaitUntil:
+    visible: 'Edit: Water, .*, 400.ml'
+    timeout: 15000
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
+# Back to the Health screen by the seed link: the path through Integrations fails on iOS Maestro. The new set puts a
+# fresh 300 ml sample in place of the old one and deletes only test samples, so the own 400 ml log stays in Health.
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: water
+- tapOn: 'Refresh'
+- extendedWaitUntil:
+    visible: 'Updated just now'
+    timeout: 30000
+- tapOn: 'Today'
+- tapOn: '.*% of the goal'
+- extendedWaitUntil:
+    visible: 'Water today'
+    timeout: 15000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: 'Delete: Water, .*, 300.ml'
+      - assertVisible:
+          id: 'Delete: Water, .*, 400.ml'
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 400.ml'
+          index: 1
+      - assertNotVisible:
+          id: 'Delete: Water, .*, 250.ml'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: 'Delete: Water, .*, 300.ml'
+      - assertVisible: 'Delete: Water, .*, 400.ml'
+      - assertNotVisible:
+          text: 'Delete: Water, .*, 400.ml'
+          index: 1
+      - assertNotVisible: 'Delete: Water, .*, 250.ml'
+
+# Deleted in the app, the log from Health does not come back on the next passes.
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Delete: Water, .*, 300.ml'
+- extendedWaitUntil:
+    notVisible: 'Apple Health|Health Connect'
+    timeout: 15000
+# The own log, deleted too: its copy leaves Health.
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Delete: Water, .*, 400.ml'
+- extendedWaitUntil:
+    notVisible: '.*400.ml'
+    timeout: 15000
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: clear
+- tapOn: 'Refresh'
+- extendedWaitUntil:
+    visible: 'Updated just now'
+    timeout: 30000
+- tapOn: 'Today'
+- tapOn: '.*% of the goal'
+- extendedWaitUntil:
+    visible: 'Water today'
+    timeout: 15000
+- assertNotVisible: 'Apple Health|Health Connect'
+- assertNotVisible: '.*300.ml'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Close'
+- runFlow:
+    file: common/health-seed.yaml
+    env:
+      SEED: clear
+- tapOn: 'Water'
+- waitForAnimationToEnd

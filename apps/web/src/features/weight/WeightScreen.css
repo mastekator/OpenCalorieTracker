@@ -197,20 +197,6 @@
   flex-wrap: wrap;
   column-gap: var(--space-2);
 }
-.weight-screen__src {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-.weight-screen__src svg {
-  flex: none;
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-  color: var(--color-accent);
-}
-
 /* OCT-1129 N: the desktop table with the Source column. */
 .weight-screen__table {
   width: 100%;
@@ -243,7 +229,7 @@
 .weight-screen__table td[data-none] {
   color: var(--color-text-secondary);
 }
-.weight-screen__table .weight-screen__src {
+.weight-screen__table .health-mark {
   font-size: var(--text-footnote-size);
 }
 .weight-screen__table tbody tr {

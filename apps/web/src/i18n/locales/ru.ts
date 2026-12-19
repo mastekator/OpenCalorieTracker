@@ -472,6 +472,16 @@ const ru: DeepPartial<typeof en> = {
       weighings_denied_title: 'Нет доступа к весу в «Здоровье»',
       weighings_denied_body:
         'Разрешите «Вес» и «Процент жира» в Настройках → Конфиденциальность и безопасность → Здоровье → OpenCalorieTracker. Остальное работает как обычно.',
+      water: 'Вода',
+      water_desc:
+        'Выпитое\u00a0— в «Здоровье», вода из других приложений\u00a0— в OCT',
+      intro_water_desc:
+        'Ваши отметки воды\u00a0— в «Здоровье», с объёмом и временем; правка и удаление в OCT меняют их и там. Воду из других приложений\u00a0— в OCT, за последние 30 дней.',
+      intro_system_water:
+        'Дальше система спросит о доступе\u00a0— разрешите «Вода» в обоих списках.',
+      water_denied_title: 'Нет доступа к воде в «Здоровье»',
+      water_denied_body:
+        'Разрешите «Вода» в Настройках → Конфиденциальность и безопасность → Здоровье → OpenCalorieTracker. Остальное работает как обычно.',
       weighings_off_title: 'Удалить взвешивания из «Здоровья»?',
       weighings_off_body:
         'Новые больше не приходят и не уходят. Уже перенесённые {count} останутся в дневнике веса, если их не удалить. Поправленные вами останутся в любом случае, а записанные из OCT\u00a0— в «Здоровье».',
@@ -530,6 +540,15 @@ const ru: DeepPartial<typeof en> = {
       weighings_denied_title: 'Нет доступа к весу в Health Connect',
       weighings_denied_body:
         'Разрешите «Вес» и «Жировые отложения» в Health Connect → Разрешения приложений → OpenCalorieTracker. Остальное работает как обычно.',
+      water_desc:
+        'Выпитое\u00a0— в Health Connect, вода из других приложений\u00a0— в OCT',
+      intro_water_desc:
+        'Ваши отметки воды\u00a0— в Health Connect, с объёмом и временем; правка и удаление в OCT меняют их и там. Воду из других приложений\u00a0— в OCT, за последние 30 дней.',
+      intro_system_water:
+        'Дальше Health Connect спросит разрешения. Включите «Гидратация»\u00a0— и чтение, и запись.',
+      water_denied_title: 'Нет доступа к воде в Health Connect',
+      water_denied_body:
+        'Разрешите «Гидратация» в Health Connect → Разрешения приложений → OpenCalorieTracker. Остальное работает как обычно.',
       weighings_off_title: 'Удалить взвешивания из Health Connect?',
       weighings_off_body:
         'Новые больше не приходят и не уходят. Уже перенесённые {count} останутся в дневнике веса, если их не удалить. Поправленные вами останутся в любом случае, а записанные из OCT\u00a0— в Health Connect.',
@@ -3650,6 +3669,10 @@ const ru: DeepPartial<typeof en> = {
     edit_row: 'Изменить: {name}, {time}, {amount}',
     edit_amount: 'Объём',
     edit_time: 'Время',
+    from_apple_health:
+      'Из «Здоровья». Если поправить или удалить, «Здоровье» её больше не изменит и не вернёт.',
+    from_health_connect:
+      'Из Health Connect. Если поправить или удалить, Health Connect её больше не изменит и не вернёт.',
     edit_time_err: 'Не позже {time}',
     edit_drink_label: 'Напиток',
     edit_counts: 'Считать в воду',

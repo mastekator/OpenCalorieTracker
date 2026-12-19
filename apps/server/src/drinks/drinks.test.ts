@@ -432,7 +432,7 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     const sync = (await (await t.call('GET', `/sync?since=${rev}`)).json()) as {
       drinkEntries: DrinkEntry[];
     };
-    expect(sync.drinkEntries).toEqual([edited]);
+    expect(sync.drinkEntries).toEqual([{ ...edited, rev: rev + 1 }]);
   });
 
   it('changes the drink to an own one, keeping ml', async () => {
@@ -510,7 +510,8 @@ describe('PATCH /api/drink-entries/:clientId', () => {
     const sync = (await (await t.call('GET', `/sync?since=${rev}`)).json()) as {
       drinkEntries: DrinkEntry[];
     };
-    expect(sync.drinkEntries).toEqual([entry]);
+    // The rev only in /api/sync: the version of the copy written to Health (ADR-0066 §2).
+    expect(sync.drinkEntries).toEqual([{ ...entry, rev: expect.any(Number) }]);
     const patch = (body: object) =>
       t.call('PATCH', `/drink-entries/${entry.clientId}`, body);
     expect(await (await patch({ ml: 500 })).json()).toMatchObject({

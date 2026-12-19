@@ -7,14 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import {
-  CircleAlert,
-  CloudOff,
-  Heart,
-  Plus,
-  Upload,
-  Weight,
-} from 'lucide-react';
+import { CircleAlert, CloudOff, Plus, Upload, Weight } from 'lucide-react';
 import {
   ageYears,
   trendChange,
@@ -56,7 +49,8 @@ import {
 } from './NormOffer';
 import type { KeptGoal } from '../profile/goalReached';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
-import { healthSource, NB, useWeightFormat, type HealthSource } from './format';
+import { healthSource, NB, useWeightFormat } from './format';
+import { HealthMark, type HealthSource } from '../../ui/HealthMark/HealthMark';
 import { WeighInSheet } from './WeighInSheet';
 import {
   goalTarget,
@@ -116,17 +110,6 @@ function useDesktop() {
       return () => m?.removeEventListener('change', onChange);
     },
     () => !!window.matchMedia?.(DESKTOP_MEDIA).matches,
-  );
-}
-
-/** The heart and the platform name of a weighing from Health (OCT-1141). */
-function SourceMark({ source }: { source: HealthSource }) {
-  const { t } = useT();
-  return (
-    <span className="weight-screen__src">
-      <Heart aria-hidden="true" />
-      {t(`weight.source.${source}`)}
-    </span>
   );
 }
 
@@ -617,7 +600,7 @@ const WeightTableRow = memo(function WeightTableRow(
         {fat || '—'}
       </td>
       <td data-none={!source || undefined} className="weight-screen__none-cell">
-        {source ? <SourceMark source={source} /> : '—'}
+        {source ? <HealthMark source={source} /> : '—'}
       </td>
     </tr>
   );
@@ -659,7 +642,7 @@ const WeightRow = memo(function WeightRow(props: RowProps & RowEvents) {
           {(fat || source) && (
             <span className="list-row__description weight-screen__sub">
               {fat && <span>{t('weight_screen.row_fat', { fat })}</span>}
-              {source && <SourceMark source={source} />}
+              {source && <HealthMark source={source} />}
             </span>
           )}
           {status !== 'synced' && (

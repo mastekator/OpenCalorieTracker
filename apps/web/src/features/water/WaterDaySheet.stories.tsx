@@ -127,3 +127,71 @@ const fromPhoto = {
 };
 export const FromPhoto: Story = fromPhoto;
 export const FromPhotoDark: Story = { ...fromPhoto, globals: dark };
+
+// OCT-1129 W1/W3: logs other apps wrote to Health carry the mark; an edited one loses it.
+const health = (prefix: 'hk' | 'hc') =>
+  [
+    entry({ ...water, clientId: 'h1', takenAt: at('16:40'), ml: 300 }),
+    entry({ ...water, clientId: 'w2', takenAt: at('14:05') }),
+    entry({ ...latte, clientId: 'l1', takenAt: at('11:20'), ml: 200 }),
+    entry({ ...water, clientId: 'h2', takenAt: at('09:10'), ml: 500 }),
+    entry({ ...water, clientId: 'h3', takenAt: at('08:00') }),
+  ].map((e, i) =>
+    i === 0 || i === 3
+      ? { ...e, healthId: `${prefix}:${e.clientId}`, healthEdited: false }
+      : i === 4
+        ? { ...e, healthId: `${prefix}:h3`, healthEdited: true }
+        : e,
+  );
+export const FromHealth: Story = { args: { entries: health('hk'), ml: 1250 } };
+export const FromHealthDark: Story = { ...FromHealth, globals: dark };
+export const FromHealthConnect: Story = {
+  args: { entries: health('hc'), ml: 1250 },
+};
+export const FromHealthConnectDark: Story = {
+  ...FromHealthConnect,
+  globals: dark,
+};
+
+/** OCT-1129 O7: an 80-character name and a 40-character word at 320 px, the mark wraps whole, nothing scrolls sideways. */
+const noSideScroll: Story['play'] = async ({ canvas }) => {
+  await canvas.findAllByText(/^(Apple Health|Здоровье)$/);
+  for (const el of [
+    document.documentElement,
+    ...document.querySelectorAll('dialog'),
+  ])
+    if (el.scrollWidth > el.clientWidth)
+      throw new Error(`scrolls sideways: ${el.scrollWidth}px`);
+};
+const LONG = [
+  {
+    ...water,
+    name: 'Freshly squeezed orange juice with pulp and ice from the coffee shop, big glass',
+    drinkKey: 'custom:3',
+    clientId: 'x1',
+    takenAt: at('16:40'),
+    ml: 1000,
+  },
+  {
+    ...water,
+    name: 'Erdbeermilchshakegeschmacksverstärkerpul',
+    drinkKey: 'custom:4',
+    clientId: 'x2',
+    takenAt: at('14:05'),
+    ml: 2000,
+  },
+  { ...water, clientId: 'x3', takenAt: at('09:10'), ml: 500 },
+].map((e) => ({
+  ...entry(e),
+  healthId: `hk:${e.clientId}`,
+  healthEdited: false,
+}));
+export const FromHealth320: Story = {
+  args: { entries: LONG, ml: 3500 },
+  globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  play: noSideScroll,
+};
+export const FromHealth320Dark: Story = {
+  ...FromHealth320,
+  globals: { ...FromHealth320.globals, ...dark },
+};

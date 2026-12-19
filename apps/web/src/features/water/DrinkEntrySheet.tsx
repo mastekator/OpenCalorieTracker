@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { Heart } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import {
   DRINK_ML,
@@ -18,6 +19,7 @@ import { Button } from '../../ui/Button/Button';
 import { DishMicros } from '../../ui/DishMicros/DishMicros';
 import { DrinkThumb } from '../../ui/DrinkThumb/DrinkThumb';
 import { Field } from '../../ui/Field/Field';
+import { healthSource } from '../../ui/HealthMark/HealthMark';
 import { PackageMicrosForm } from '../../ui/PackageMicrosForm/PackageMicrosForm';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { Switch } from '../../ui/Switch/Switch';
@@ -27,6 +29,7 @@ import { DrinkArt } from './DrinkMenu';
 import { useVolume } from './format';
 import type { DrinkTileInfo } from './WaterCard';
 import './WaterCard.css';
+import '../weight/WeighInSheet.css';
 import './DrinkEntrySheet.css';
 
 /** Glass, can, bottle (OCT-797): ml, or fl oz in US units. */
@@ -89,6 +92,7 @@ function Form({
   now = () => new Date(),
 }: Props & { entry: DrinkEntry }) {
   const { t, num, locale } = useT();
+  const source = healthSource(entry);
   const toast = useToast();
   const volume = useVolume(units);
   const id = useId();
@@ -259,6 +263,13 @@ function Form({
           </p>
         </div>
       </div>
+      {/* Health won't touch it once edited (W2, OCT-1129); gone after the first edit. */}
+      {source && (
+        <p className="weigh-in__note weigh-in__note--health">
+          <Heart aria-hidden="true" />
+          {t(`water.from_${source}`)}
+        </p>
+      )}
       <fieldset className="drink-entry__fields" disabled={locked}>
         <Field
           label={t('water.edit_amount')}

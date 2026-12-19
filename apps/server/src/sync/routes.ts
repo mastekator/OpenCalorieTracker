@@ -252,7 +252,7 @@ export function syncRoutes({ db }: AppDeps) {
             (out.deletedRecipeIds ??= []).push(x.recipeId);
           else if (x.kind === 'drink') (out.drinks ??= []).push(toDrink(x));
           else if (x.kind === 'drink_entry')
-            (out.drinkEntries ??= []).push(toDrinkEntry(x));
+            (out.drinkEntries ??= []).push({ ...toDrinkEntry(x), rev: x.rev });
           else if (x.kind === 'water_goal')
             (out.waterGoals ??= []).push({
               fromDate: x.fromDate,

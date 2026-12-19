@@ -113,6 +113,17 @@ describe('DrinkEntrySheet', () => {
     expect(onSave).toHaveBeenCalledWith({ takenAt: at(23, 0) });
   });
 
+  it('a log from Health carries the note until it is edited (W2)', async () => {
+    const hk = { ...BEER, clientId: 'hk:w1', healthId: 'hk:w1' };
+    open({ entry: hk });
+    await amount();
+    expect(screen.getByText(/^From Apple Health\. Once you edit/)).toBeTruthy();
+    cleanup();
+    open({ entry: { ...hk, healthEdited: true } });
+    await amount();
+    expect(screen.queryByText(/^From Apple Health/)).toBeNull();
+  });
+
   it('a sent entry offline: fields off, the note says why', async () => {
     open({ locked: true });
     // Disabled by the fieldset around it.

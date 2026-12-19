@@ -431,9 +431,7 @@ describe('WeightView: source of a weighing from Health (OCT-1141)', () => {
     expect(label(/^Sat,.Nov.14/)).not.toMatch(/from/);
     expect(label(/^Sun,.Nov.15/)).not.toMatch(/from/);
     expect(
-      [...document.querySelectorAll('.weight-screen__src')].map(
-        (m) => m.textContent,
-      ),
+      [...document.querySelectorAll('.health-mark')].map((m) => m.textContent),
     ).toEqual(['Apple Health', 'Health Connect']);
   });
 

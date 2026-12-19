@@ -49,13 +49,14 @@ Debug builds open `opencalorietracker://e2e/health?seed=<set>` (ADR-0066 §7): t
 sample, puts the set into Apple Health or Health Connect as another source would, runs a sync pass and opens the
 Health screen. A release build ignores the link. The sets are in `apps/web/src/native/e2eHealth.ts`:
 
-| `seed`      | Samples                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| `weighings` | weight 3, 2 and 1 days ago, body fat 3 and 2 days ago: «Imported 3 weigh-ins, 2 with body fat» |
-| `manual`    | weight 90.2 kg today, where `health-weighings.yaml` typed its own                              |
-| `profile`   | height 181 cm today: `health-profile.yaml` sees it come into the profile by itself             |
-| `steps`     | 8,420 steps today: `health-steps.yaml` sees them on Today                                      |
-| `clear`     | none                                                                                           |
+| `seed`      | Samples                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `weighings` | weight 3, 2 and 1 days ago, body fat 3 and 2 days ago: «Imported 3 weigh-ins, 2 with body fat»  |
+| `manual`    | weight 90.2 kg today, where `health-weighings.yaml` typed its own                               |
+| `profile`   | height 181 cm today: `health-profile.yaml` sees it come into the profile by itself              |
+| `steps`     | 8,420 steps today: `health-steps.yaml` sees them on Today                                       |
+| `water`     | 300 ml of water today: `health-water.yaml` sees it come into «Water today» with the source mark |
+| `clear`     | none                                                                                            |
 
 Writing needs Health access, so a flow seeds after it allowed «Weigh-ins»; `common/health-seed.yaml` opens the link.
 Run one flow alone with its file instead of the folder: `maestro test … apps/mobile/e2e/health-weighings.yaml`.
@@ -71,5 +72,7 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
   since iOS asks once per install.
 - The flow ends with the test samples deleted and «Weigh-ins» off. The weigh-in it typed stays in the log and in Health.
 - `health-profile.yaml` ends with the test samples deleted and «Profile» off; the profile keeps the height of 181 cm.
+- `health-water.yaml` turns the Water module on, logs and deletes water in the app and deletes the log from Health;
+  it ends with the test samples deleted and «Water» off. Editing a log is covered by unit tests (`planWater`), not here.
 
 On a failure Maestro keeps screenshots and logs in `~/.maestro/tests`.
