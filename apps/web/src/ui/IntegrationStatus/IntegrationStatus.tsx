@@ -12,13 +12,13 @@ export function IntegrationStatus({
   children,
 }: {
   state: IntegrationState;
-  /** A plain note on the same line, after the state ("· read-only"). */
+  /** A plain note after the state ("· read-only"); with no room beside it, the note moves under the state. */
   children?: ReactNode;
 }) {
   const { t } = useT();
   return (
     <span
-      className={`status-line status-line--${state === 'on' ? 'ok' : state === 'error' ? 'err' : 'off'}`}
+      className={`status-line integration-status status-line--${state === 'on' ? 'ok' : state === 'error' ? 'err' : 'off'}`}
     >
       {state === 'blocked' ? (
         <Lock className="integration-status__lock" aria-hidden="true" />
