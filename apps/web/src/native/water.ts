@@ -52,6 +52,8 @@ export function planWater(
         date: new Date(s.time).toLocaleDateString('sv'),
       });
   }
+  // A maybe-refused empty read keeps what was seen: water deleted in OCT does not come back later.
+  if (!samples.length && !emptyKnown) plan.seen = [...seen];
   const inHealth = new Set(samples.map((s) => s.id));
   const own = new Set<string>();
   const pending = new Set<string>();

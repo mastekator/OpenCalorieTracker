@@ -107,8 +107,10 @@ describe('planWater', () => {
       [entry({ clientId: 'hk:1', healthId: 'hk:1' })],
       FROM,
       false,
+      new Set(['hk:1', 'hk:9']),
     );
     expect(plan.del).toEqual([]);
+    expect(plan.seen).toEqual(['hk:1', 'hk:9']);
   });
 
   it('an empty read known to be allowed deletes the last unedited entry', () => {
@@ -120,8 +122,10 @@ describe('planWater', () => {
       ],
       FROM,
       true,
+      new Set(['hk:1']),
     );
     expect(plan.del).toEqual([{ clientId: 'hk:1', healthId: 'hk:1' }]);
+    expect(plan.seen).toEqual([]);
   });
 
   it('erases own copies of deleted or changed entries, not old or unsent ones', () => {
