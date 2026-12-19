@@ -1010,7 +1010,7 @@ async function route(
         ...(input.barcode && { barcode: input.barcode }),
         ...(input.healthId && {
           healthId: input.healthId,
-          healthEdited: false,
+          healthEdited: !!input.healthEdited,
         }),
         deleted: false,
       };
