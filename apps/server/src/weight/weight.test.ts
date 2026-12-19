@@ -380,9 +380,12 @@ describe('weighings from Health (ADR-0066 §1)', () => {
       70.5, 71, 72,
     ]);
     await t.call('DELETE', `/weighings/${D2}?healthId=hk:b`);
-    expect(row(t, D2)).toMatchObject({ kg: null, id: null });
+    expect(row(t, D2)).toMatchObject({ kg: null, id: 'hk:b' });
+    // A late repeat of that sample from another device stays out (OCT-1172).
     await health(t, D2, 71, 'hk:b');
-    expect(row(t, D2).kg).toBe(71);
+    expect(row(t, D2).kg).toBe(null);
+    await health(t, D2, 71.2, 'hk:y');
+    expect(row(t, D2)).toMatchObject({ kg: 71.2, id: 'hk:y' });
     expect(
       (await t.call('DELETE', `/weighings/${D2}?healthId=nope`)).status,
     ).toBe(400);
