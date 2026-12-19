@@ -1,6 +1,8 @@
 /* OCT-189 §1: the «Weight» card on Today. */
 .weight-card {
   display: grid;
+  /* No child may widen the card past its column (OCT-1177). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
@@ -94,7 +96,9 @@
 }
 
 .weight-card__spark {
-  flex: none;
+  /* Gives way to a long weight at 320 px with large text (OCT-1177). */
+  flex: 0 1 auto;
+  min-width: 0;
   width: var(--weight-spark-width);
   height: var(--weight-spark-height);
   overflow: visible;
