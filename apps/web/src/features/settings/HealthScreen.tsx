@@ -298,35 +298,36 @@ export function HealthView({
           {h('water_denied_body')}
         </Banner>
       )}
-      {sync && (on || energyOn || weighingsOn || waterOn || stepsOn) && (
-        <div
-          className={`settings__refresh${sync.state === 'fail' ? ' settings__refresh--warn' : ''}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>
-            {sync.state === 'busy' ? (
-              <>
-                <i className="settings__spin" aria-hidden="true" />
-                {t('integr.health.syncing')}
-              </>
-            ) : sync.state === 'fail' ? (
-              <>
-                <CircleAlert aria-hidden="true" />
-                {t('integr.health.sync_failed')}
-              </>
-            ) : (
-              sync.at !== null && syncedTime(sync.at, now, locale, t)
+      {sync &&
+        (on || energyOn || weighingsOn || waterOn || stepsOn || profileOn) && (
+          <div
+            className={`settings__refresh${sync.state === 'fail' ? ' settings__refresh--warn' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span>
+              {sync.state === 'busy' ? (
+                <>
+                  <i className="settings__spin" aria-hidden="true" />
+                  {t('integr.health.syncing')}
+                </>
+              ) : sync.state === 'fail' ? (
+                <>
+                  <CircleAlert aria-hidden="true" />
+                  {t('integr.health.sync_failed')}
+                </>
+              ) : (
+                sync.at !== null && syncedTime(sync.at, now, locale, t)
+              )}
+            </span>
+            {sync.state !== 'busy' && (
+              <Button variant="plain" small onClick={onSync}>
+                <RefreshCw aria-hidden="true" />
+                {t('integr.health.sync')}
+              </Button>
             )}
-          </span>
-          {sync.state !== 'busy' && (
-            <Button variant="plain" small onClick={onSync}>
-              <RefreshCw aria-hidden="true" />
-              {t('integr.health.sync')}
-            </Button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
       <List title={t('integr.health.both')} footer={h('both_note')}>
         <ListRow
           description={
