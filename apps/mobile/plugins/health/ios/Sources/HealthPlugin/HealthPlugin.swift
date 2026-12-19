@@ -136,6 +136,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             "weighings": allowed([samples["weight"]!.type, samples["bodyFat"]!.type]),
             // Apple keeps reads private: reading may be allowed.
             "weighingsRead": true,
+            // Unknown here, so an empty water read deletes nothing (OCT-1155).
+            "waterRead": false,
             "water": allowed([samples["water"]!.type]),
             "height": allowed([samples["height"]!.type]),
         ])

@@ -559,11 +559,25 @@ export async function syncHealthWater(
   // As for meals: before the whole history is here, logged water would look missing.
   if (!synced || !settings?.waterEnabled) return;
   const from = daysBack(now, HEALTH_DAYS);
-  const { samples } = await plugin.readSamples({
-    type: 'water',
-    from: from.toISOString(),
-    to: now.toISOString(),
-  });
+  // iOS never tells reads: an empty read may be a refused one, so there it deletes nothing.
+  const android = healthAndroid();
+  const canRead = () =>
+    plugin.checkAuthorization().then(
+      (r) => r.waterRead,
+      () => false,
+    );
+  const allowed = android && (await canRead());
+  // Revoked on Android: nothing is read, so nothing that came in is deleted.
+  const { samples } =
+    android && !allowed
+      ? { samples: [] }
+      : await plugin.readSamples({
+          type: 'water',
+          from: from.toISOString(),
+          to: now.toISOString(),
+        });
+  // Android reads a refused type as empty: rechecked, so one revoked meanwhile deletes nothing.
+  const emptyKnown = allowed && (await canRead());
   const seen = JSON.parse(localStorage.getItem(waterSeenKey(userId)) ?? '[]');
   const written = JSON.parse(
     localStorage.getItem(waterWrittenKey(userId)) ?? '[]',
@@ -572,6 +586,7 @@ export async function syncHealthWater(
     samples,
     await db.getAll('drinkEntries'),
     from.toLocaleDateString('sv'),
+    emptyKnown,
     new Set(seen as string[]),
     written as string[],
   );
