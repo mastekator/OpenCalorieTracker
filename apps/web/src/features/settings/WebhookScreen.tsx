@@ -26,6 +26,7 @@ import { WEBHOOKS_PATH } from './IntegrationsScreen';
 import { SecretSheet } from './TokensScreen';
 import { EditSheet, errorText, EV_KEY, WebhookSummary } from './WebhooksScreen';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 const ERRORS = [
   'timeout',
@@ -227,7 +228,7 @@ export function WebhookScreen({ id }: { id: string }) {
         </ListRow>
       </List>
       <List
-        title={`${t('integr.webhooks.log')} · ${t('integr.webhooks.log_last')}`}
+        title={`${t('integr.webhooks.log')}${SEP}${t('integr.webhooks.log_last')}`}
         footer={log.length === 0 ? t('integr.webhooks.log_empty') : undefined}
       >
         {log.map((d) => {

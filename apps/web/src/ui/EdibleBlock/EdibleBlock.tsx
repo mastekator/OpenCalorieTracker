@@ -23,6 +23,7 @@ import '../AmountPicker/AmountPicker.css';
 import '../DishSourceBlock/DishSourceBlock.css';
 import '../PortionSheet/PortionSheet.css';
 import './EdibleBlock.css';
+import { SEP } from '../../i18n/translate';
 
 const QUICK = [90, 75, 50, 25];
 
@@ -236,7 +237,8 @@ export function EdibleBlock({ edible, name, units, onChange, title }: Props) {
             <span>{t('edit.edible.result')}</span>
             <b>{netText}</b>
             <span>
-              {t('edit.edible.pct', { n: num(pct) })} ·{' '}
+              {t('edit.edible.pct', { n: num(pct) })}
+              {SEP}
               <span
                 className={
                   edible.chosen || edible.source === 'ref'

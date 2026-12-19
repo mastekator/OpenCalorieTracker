@@ -19,6 +19,7 @@ import { ProgressBar } from '../ProgressBar/ProgressBar';
 import { ReportCaseList } from '../ReportCaseList/ReportCaseList';
 import { TestPhotoList } from '../TestPhotoList/TestPhotoList';
 import './ModelTestCard.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** The run to show: the one going on, else the latest; null before the first. */
@@ -80,7 +81,7 @@ export function ModelTestCard({
   const targetText = (
     <>
       {targetProvider}
-      {targetProvider && target && ' · '}
+      {targetProvider && target && SEP}
       <span className="model-test__mono">{target}</span>
       {targetNote && `\u00a0· ${targetNote}`}
     </>
@@ -188,7 +189,8 @@ export function ModelTestCard({
         <p className="model-test__target">
           {targetLabel}
           {report ? <br /> : ': '}
-          {providerName(run.provider)} ·{' '}
+          {providerName(run.provider)}
+          {SEP}
           <span className="model-test__mono">{run.model}</span>
         </p>
         {list(true)}
@@ -250,8 +252,8 @@ export function ModelTestCard({
           </b>
           <span>{t('ai.test.passed_word')}</span>
         </p>
-        <p className="model-test__metrics">{metrics.join(' · ')}</p>
-        <p className="model-test__meta">{meta.join(' · ')}</p>
+        <p className="model-test__metrics">{metrics.join(SEP)}</p>
+        <p className="model-test__meta">{meta.join(SEP)}</p>
       </div>
       {/* Only a complete run makes a MODELS.md row or a report (ADR-0019 §1). */}
       {status === 'done' && run.modelsMdRow && (

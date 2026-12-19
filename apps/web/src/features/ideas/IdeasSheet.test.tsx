@@ -39,7 +39,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
   it('what is left on top, own dishes with «Left after» and an overshoot as «+N»; «Log» passes the dish', async () => {
     const onLog = show();
     expect((await screen.findByText(/^Left 540/)).textContent).toBe(
-      'Left 540\u00a0kcal · P\u00a045 · F\u00a012 · C\u00a060\u00a0g',
+      'Left 540\u00a0kcal\u00a0· P\u00a045\u00a0· F\u00a012\u00a0· C\u00a060\u00a0g',
     );
     expect(screen.getByText('Your recipe')).toBeTruthy();
     expect(screen.getByText('+15').className).toBe('ideas__over');
@@ -110,7 +110,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     expect(screen.getAllByRole('article')).toHaveLength(3);
     expect(screen.getAllByText('Most protein')).toHaveLength(1);
     expect(screen.getByText(/^408/).closest('p')!.textContent).toBe(
-      '408\u00a0kcal · P\u00a044 · F\u00a05 · C\u00a047\u00a0g',
+      '408\u00a0kcal\u00a0· P\u00a044\u00a0· F\u00a05\u00a0· C\u00a047\u00a0g',
     );
     expect(screen.getByText('+4').className).toBe('ideas__over');
     expect(screen.getByText(/^Chicken breast 140/)).toBeTruthy();
@@ -145,7 +145,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
 
     show({ fridge: 0 });
     const off = await screen.findByRole('checkbox', {
-      name: 'From fridge · 0',
+      name: 'From fridge\u00a0· 0',
     });
     expect((off as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -159,7 +159,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       screen.queryByRole('checkbox', { name: 'Fit today’s budget' }),
     ).toBeNull();
     fireEvent.click(
-      await screen.findByRole('checkbox', { name: 'From fridge · 9' }),
+      await screen.findByRole('checkbox', { name: 'From fridge\u00a0· 9' }),
     );
     expect(onForm.mock.calls[0]![0]).toMatchObject({
       fridge: true,
@@ -195,11 +195,11 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
 
     show({ fridge: 9, form: KITCHEN, remaining: undefined });
     expect((await chip('Fit today’s budget')).disabled).toBe(true);
-    expect((await chip('From fridge · 9')).disabled).toBe(true);
+    expect((await chip('From fridge\u00a0· 9')).disabled).toBe(true);
     expect(screen.queryByText(/^Left \d/)).toBeNull();
   });
 
-  it('from the Kitchen: «Your recipes: everything at home · N» instead of own dishes, opens «Can cook»', async () => {
+  it('from the Kitchen: «Your recipes: everything at home\u00a0· N» instead of own dishes, opens «Can cook»', async () => {
     const onOpen = vi.fn();
     show({
       fridge: 9,
@@ -222,7 +222,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       onLogIdea,
     });
     expect((await screen.findByText(/^2 servings · 754/)).textContent).toBe(
-      '2 servings · 754\u00a0kcal in total',
+      '2 servings\u00a0· 754\u00a0kcal in total',
     );
     expect(screen.getAllByRole('img', { name: 'At home' })).toHaveLength(2);
     expect(screen.getByText('not at home')).toBeTruthy();

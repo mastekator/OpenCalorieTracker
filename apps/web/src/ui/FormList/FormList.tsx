@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import '../List/List.css';
 import './FormList.css';
+import { SEP } from '../../i18n/translate';
 
 /*
  * Form as a grouped list (OCT-22 §1): rows of the existing List with the value
@@ -178,7 +179,7 @@ export function InlineDate({
 }: DateProps) {
   const { t, locale } = useT();
   const text = value
-    ? formatDate(value, locale) + (suffix ? ` · ${suffix}` : '')
+    ? formatDate(value, locale) + (suffix ? `${SEP}${suffix}` : '')
     : null;
   return (
     <span

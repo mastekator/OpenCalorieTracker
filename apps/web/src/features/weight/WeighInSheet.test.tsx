@@ -241,7 +241,7 @@ describe('WeighInSheet: edit a weighing (OCT-189 3.3–3.5)', () => {
   it('deletes at once and «Undo» puts it back (AC-9.6)', async () => {
     const { onPut, onDelete } = await setup({ edit: '2026-11-12' });
     expect(
-      screen.getByRole('heading', { name: /^Weigh-in · Nov\s12$/ }),
+      screen.getByRole('heading', { name: /^Weigh-in\u00a0· Nov\s12$/ }),
     ).toBeTruthy();
     await act(async () => fireEvent.click(button('Delete weigh-in')));
     expect(onDelete).toHaveBeenCalledWith('2026-11-12');

@@ -8,6 +8,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { formatDate, useAdminList } from './useAdminList';
 import './admin.css';
+import { SEP } from '../../i18n/translate';
 
 export const BLOCKS_API = '/api/admin/blocks';
 export const blocksSchema = z.array(adminBlockSchema);
@@ -38,7 +39,7 @@ export function BlocksScreen() {
                   <br />
                   {t('blocks.attempts', { count: b.failCount })}
                   {b.lastEmail &&
-                    ` · ${t('blocks.last_for', { email: b.lastEmail })}`}
+                    `${SEP}${t('blocks.last_for', { email: b.lastEmail })}`}
                   <span className="admin-row__action">
                     <Button
                       small

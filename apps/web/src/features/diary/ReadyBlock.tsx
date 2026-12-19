@@ -24,6 +24,7 @@ import { useWeightFormat } from '../weight/format';
 import { ReadyLeftSheet } from './ReadyLeftSheet';
 import '../../ui/RecipeRow/RecipeRow.css';
 import './ReadyBlock.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** Visible leftovers, oldest cooked first; the block is not drawn without them. */
@@ -282,7 +283,9 @@ function Row({
             <span className="recipe-row__main">
               <span className="recipe-row__name">{name}</span>
               <span className="recipe-row__kcal">
-                {left} · {date}
+                {left}
+                {SEP}
+                {date}
               </span>
               <StaleNote text={stale} />
             </span>

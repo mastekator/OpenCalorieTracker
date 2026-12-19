@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { RecipeThumb } from '../RecipeThumb/RecipeThumb';
 import './RecipeRow.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   recipe: Recipe;
@@ -24,7 +25,7 @@ export function RecipeRow({ recipe, href, note }: Props) {
       t('recipes.perPortion', { k: num(fromPer100(p100, serving).kcal) }),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
   return (
     <li className="list__item">
       <Link href={href} className="list-row list-row--interactive">

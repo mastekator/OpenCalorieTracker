@@ -578,7 +578,7 @@ describe('RecipeEditor', () => {
       fireEvent.click(screen.getByRole('radio', { name: 'Package' }));
       fireEvent.click(screen.getByRole('button', { name: '½' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-      await waitFor(() => expect(share()).toMatch(/^½\spack · 200\sg$/));
+      await waitFor(() => expect(share()).toMatch(/^½\spack\u00a0· 200\sg$/));
       expect(screen.getByText('barcode')).toBeTruthy();
       expect((grams('Cookies') as HTMLInputElement).value).toBe('200');
       expect(await sent(onSave)).toMatchObject({

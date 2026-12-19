@@ -109,15 +109,15 @@ describe('MicrosSheet', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Potassium/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Potassium' });
     expect(sheet.textContent).toContain(
-      '1,810\u00a0mg of 3,500\u00a0mg · ≥\u00a052%',
+      '1,810\u00a0mg of 3,500\u00a0mg\u00a0· ≥\u00a052%',
     );
     const dishes = within(sheet)
-      .getAllByRole('button', { name: /mg · / })
+      .getAllByRole('button', { name: /mg\u00a0· / })
       .map((b) => b.querySelector('.micros-sr')?.textContent);
     expect(dishes).toEqual([
-      '820\u00a0mg · 45%',
-      '610\u00a0mg · 34%',
-      '380\u00a0mg · 21%',
+      '820\u00a0mg\u00a0· 45%',
+      '610\u00a0mg\u00a0· 34%',
+      '380\u00a0mg\u00a0· 21%',
     ]);
     expect(sheet.textContent).toContain('1 more dish has no data.');
     fireEvent.click(within(sheet).getByRole('button', { name: /^Buckwheat/ }));
@@ -133,7 +133,7 @@ describe('MicrosSheet', () => {
     // Shown in two lines: «≥ 1,240 mg» over «41%»; read as one phrase.
     expect(stew.textContent).toContain('≥\u00a01,240\u00a0mg41%');
     expect(stew.querySelector('.micros-sr')?.textContent).toBe(
-      'at least 1,240\u00a0mg · 41%',
+      'at least 1,240\u00a0mg\u00a0· 41%',
     );
     expect(
       within(sheet).getByRole('button', { name: /^Buckwheat/ }).textContent,
@@ -219,7 +219,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     const d = rowOf(/^Vitamin D/);
     expect(d.textContent).toContain('125 / 15\u00a0µg');
     expect(d.textContent).toContain(
-      'from food — · from supplements 125\u00a0µg',
+      'from food —\u00a0· from supplements 125\u00a0µg',
     );
     expect(d.textContent).toContain('Above the EFSA upper level (100\u00a0µg)');
     expect(rowOf(/^Vitamin C/).textContent).toContain('from supplements 500');
@@ -251,7 +251,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     const row = await screen.findByRole('button', {
       name: /^Multivitamin Daily/,
     });
-    expect(row.textContent).toMatch(/Supplement · 1\scapsule, /);
+    expect(row.textContent).toMatch(/Supplement\u00a0· 1\scapsule, /);
     expect(screen.getByRole('dialog').textContent).toContain(
       'from supplements 500\u00a0mg',
     );
@@ -277,7 +277,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     expect(rowOf(/^Vitamin C/).textContent).toContain('580 / 95\u00a0mg');
     fireEvent.click(rowOf(/^Vitamin C/));
     const row = await screen.findByRole('button', { name: /^Orange juice/ });
-    expect(row.textContent).toMatch(/Drinks · 250\smL/i);
+    expect(row.textContent).toMatch(/Drinks\u00a0· 250\smL/i);
     screen.getByRole('button', { name: /^Multivitamin Daily/ });
     expect(
       screen.getAllByRole('button', { name: /^Orange juice/ }),

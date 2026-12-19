@@ -171,7 +171,7 @@ const fail = () =>
   Response.json({ error: { code: 'ai_failed' } }, { status: 502 });
 
 describe('Photograph the ingredients (ADR-0040 §6)', () => {
-  it('«Add · N» appends the found rows with barcode, pack and edible, keeping the recipe’s own (AC-C1)', async () => {
+  it('«Add\u00a0· N» appends the found rows with barcode, pack and edible, keeping the recipe’s own (AC-C1)', async () => {
     stub([found(FLOUR, CHEESE, CARROTS)]);
     const onSave = await view();
     await shoot();
@@ -185,7 +185,9 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     fireEvent.click(screen.getByText('Carrots'));
     fireEvent.click(await screen.findByRole('radio', { name: 'Whole' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add · 3' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add\u00a0· 3' }),
+    );
 
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
@@ -227,7 +229,9 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Remove from list' }),
     );
-    expect(await screen.findByRole('button', { name: 'Add · 1' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Add\u00a0· 1' }),
+    ).toBeTruthy();
     expect(screen.queryByText('Wheat flour')).toBeNull();
   });
 
@@ -414,7 +418,9 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await shoot();
     expect(await screen.findByText('No connection')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: 'Add · 2' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Add\u00a0· 2' }),
+    ).toBeTruthy();
   });
 
   it('an AI error: «Try again» uploads the photo again, the recipe is untouched (E2)', async () => {
@@ -429,7 +435,9 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Tomatoes')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: 'Add · 2' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Add\u00a0· 2' }),
+    ).toBeTruthy();
     expect(calls.filter((u) => u.endsWith('/api/photos'))).toHaveLength(2);
   });
 
@@ -459,7 +467,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     expect(await screen.findByText(CURD.name!)).toBeTruthy();
     expect(screen.getByText('Photo 2')).toBeTruthy();
     expect(screen.getAllByText('Wheat flour')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add\u00a0· 4' }));
     expect(await screen.findByText('Added 4 ingredients')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -494,10 +502,10 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await more();
     expect(await screen.findByText('Couldn’t recognize photo 2')).toBeTruthy();
     expect(screen.getByText('Wheat flour')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add · 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add\u00a0· 2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(CURD.name!)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add · 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add\u00a0· 3' })).toBeTruthy();
   });
 
   it('50 at most: «won’t fit» rows, «Add the first N», then no «+ Ingredient» (AC-C2)', async () => {
@@ -551,7 +559,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     fireEvent.change(field, { target: { value: '500' } });
     expect(screen.queryByText('from scale')).toBeNull();
     expect(screen.queryByText('estimate')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add\u00a0· 2' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );
@@ -568,7 +576,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await shoot();
     const field = await screen.findByRole('textbox', { name: /Wheat flour/ });
     fireEvent.change(field, { target: { value: '256' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add\u00a0· 2' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );
@@ -600,7 +608,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
       target: { value: '200' },
     });
     expect(screen.queryByText(/pcs/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add\u00a0· 3' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );
@@ -628,7 +636,7 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     await waitFor(() => expect(screen.queryByText('from scale')).toBeNull());
     expect(screen.queryByText(/pcs/)).toBeNull();
     expect(screen.queryByText('estimate')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add · 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add\u00a0· 2' }));
     await waitFor(() =>
       expect(screen.queryByText('Ingredients from photo')).toBeNull(),
     );

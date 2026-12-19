@@ -42,7 +42,7 @@ it('behind an own key with the switch on, the server row says it is the backup (
       server: { ...openai, source: 'own_key' },
       fallback: google,
     }),
-  ).toMatch(/^Server AI when yours is down · since/);
+  ).toMatch(/^Server AI when yours is down\u00a0· since/);
 });
 
 it('behind an own key with the switch off, the row stays «Through the server»', async () => {
@@ -51,7 +51,7 @@ it('behind an own key with the switch off, the row stays «Through the server»'
       server: { ...openai, source: 'own_key' },
       fallback: null,
     }),
-  ).toMatch(/^Through the server · since/);
+  ).toMatch(/^Through the server\u00a0· since/);
 });
 
 it('the server’s own fallback model stays «Fallback, through the server»', async () => {
@@ -60,5 +60,5 @@ it('the server’s own fallback model stays «Fallback, through the server»', a
       server: { ...openai, source: 'server' },
       fallback: google,
     }),
-  ).toMatch(/^Fallback, through the server · since/);
+  ).toMatch(/^Fallback, through the server\u00a0· since/);
 });

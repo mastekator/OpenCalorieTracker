@@ -69,6 +69,7 @@ import { List, ListRow } from '../../ui/List/List';
 import '../../ui/List/List.css';
 import './WeightCard.css';
 import './WeightScreen.css';
+import { SEP } from '../../i18n/translate';
 
 /** The weight card's tab, «Weight» or «Body fat», kept on this device (OCT-1098). */
 export const CHART_MODE_KEY = 'oct.weightChart';
@@ -283,7 +284,9 @@ export function WeightView({
               <p className="weight-card__big">
                 <b>{f.n1(f.shown(latest.weightKg))}</b>
                 <span>
-                  {f.unit} · {f.when(latest.date, today)}
+                  {f.unit}
+                  {SEP}
+                  {f.when(latest.date, today)}
                 </span>
               </p>
               <p className="weight-card__muted">

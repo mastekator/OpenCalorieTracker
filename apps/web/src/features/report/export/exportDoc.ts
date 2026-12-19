@@ -21,6 +21,7 @@ import {
   type ReviewFormat,
 } from '../templateReview';
 import { weightWhy, type WeightWhyItem } from '../weightWhy';
+import { SEP } from '../../../i18n/translate';
 
 export interface Stat {
   value: string;
@@ -293,7 +294,7 @@ function tables(data: ReportData, f: ExportFormat): Block[] {
     t('report.dishes.title'),
     data.dishes.frequent.map((d) => [
       d.name,
-      `${t('report.dishes.times', { count: d.times })} · ${kcal(d.totalKcal)}`,
+      `${t('report.dishes.times', { count: d.times })}${SEP}${kcal(d.totalKcal)}`,
     ]),
   );
   if (average) {

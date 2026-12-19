@@ -10,6 +10,7 @@ import '../List/List.css';
 import { Sheet } from '../Sheet/Sheet';
 import { Skeleton } from '../Skeleton/Skeleton';
 import './ModelSheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -240,7 +241,7 @@ function Body({
         <>
           <p className="model-sheet__note" role="status">
             {q
-              ? `${t('ai.models.found', { count: found.length })} · ${t('ai.models.count', { count: models.length })}`
+              ? `${t('ai.models.found', { count: found.length })}${SEP}${t('ai.models.count', { count: models.length })}`
               : t('ai.models.count', { count: models.length })}
           </p>
           {GROUPS.map(({ vision, title }) => {

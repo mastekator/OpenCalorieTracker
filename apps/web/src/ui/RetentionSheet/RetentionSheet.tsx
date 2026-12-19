@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import '../List/List.css';
 import { Sheet } from '../Sheet/Sheet';
 import './RetentionSheet.css';
+import { SEP } from '../../i18n/translate';
 
 export const RETENTION_OPTIONS: PhotoRetentionDays[] = [0, 7, 30, 90, null];
 
@@ -51,7 +52,7 @@ export function RetentionSheet({ open, value, onSelect, onClose }: Props) {
                 {label(days)}
                 {days === 30 && (
                   <span className="retention-sheet__default">
-                    {' · '}
+                    {SEP}
                     {t('settings.photos.default')}
                   </span>
                 )}

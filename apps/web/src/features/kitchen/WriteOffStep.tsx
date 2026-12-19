@@ -14,6 +14,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { useQtyText } from './FridgeList';
 import '../../ui/WeightStepper/WeightStepper.css';
 import './WriteOffStep.css';
+import { SEP } from '../../i18n/translate';
 
 /** The user's choice for an ingredient: another fridge item, or null for «Don't use up». */
 export type Picks = ReadonlyMap<number, FridgeItem | null>;
@@ -164,12 +165,12 @@ export function WriteOffStep({
                         name: r.item.name,
                         q: qtyText(r.item),
                       })}
-                      {r.by === 'db' && ` · ${t('fridge.writeoff.by_db')}`}
+                      {r.by === 'db' && `${SEP}${t('fridge.writeoff.by_db')}`}
                     </span>
                   ) : (
                     <span className="writeoff__match">
                       {t('fridge.writeoff.not_found')}
-                      {' · '}
+                      {SEP}
                       <span className="writeoff__choose">
                         {t('fridge.writeoff.choose')}
                       </span>
@@ -183,7 +184,7 @@ export function WriteOffStep({
                     ) : (
                       <span className="writeoff__match">
                         {t('fridge.writeoff.no_piece')}
-                        {' · '}
+                        {SEP}
                         <span className="writeoff__choose">
                           {t('fridge.writeoff.choose')}
                         </span>
@@ -229,7 +230,7 @@ export function WriteOffStep({
                 )
               }
             >
-              {`${ing.name} · ${num(round1(ing.grams * times))}\u00a0${u}`}
+              {`${ing.name}${SEP}${num(round1(ing.grams * times))}\u00a0${u}`}
             </ListRow>
           );
         })}

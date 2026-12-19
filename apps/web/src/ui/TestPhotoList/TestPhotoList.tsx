@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react';
 import type { AiTestMiss, AiTestPhoto } from '@oct/shared';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
-import type { Key } from '../../i18n/translate';
+import { SEP, type Key } from '../../i18n/translate';
 import { Badge } from '../Badge/Badge';
 import '../Button/Button.css';
 import './TestPhotoList.css';
@@ -97,7 +97,7 @@ export function TestPhotoList({ photos, running = false }: Props) {
               : t(`ai.test.why.${m.code}`);
   const reasons = (p: AiTestPhoto) =>
     p.misses?.length
-      ? p.misses.map(reason).join(' · ')
+      ? p.misses.map(reason).join(SEP)
       : t(`ai.test.why.${whyOf(p.result)}`);
 
   return (
@@ -128,7 +128,7 @@ export function TestPhotoList({ photos, running = false }: Props) {
                 ) : (
                   <>
                     <span className="test-photos__dish">{e.name}</span>
-                    {` · ${t(e.per100 ? 'ai.test.kcal_100g' : 'ai.test.kcal', { min: num(e.min), max: num(e.max) })} · ${level(e.exact)}`}
+                    {`${SEP}${t(e.per100 ? 'ai.test.kcal_100g' : 'ai.test.kcal', { min: num(e.min), max: num(e.max) })}${SEP}${level(e.exact)}`}
                   </>
                 )}
               </span>
@@ -146,7 +146,7 @@ export function TestPhotoList({ photos, running = false }: Props) {
                     ) : (
                       <>
                         <span className="test-photos__dish">{got}</span>
-                        {` · ${t('ai.test.got_kcal', { kcal: num(p.kcal) })} · ${level(levels.every((l) => l === 'exact'))}`}
+                        {`${SEP}${t('ai.test.got_kcal', { kcal: num(p.kcal) })}${SEP}${level(levels.every((l) => l === 'exact'))}`}
                       </>
                     )}
                   </span>

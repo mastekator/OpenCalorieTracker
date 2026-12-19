@@ -163,7 +163,7 @@ it('words the grams and barcode misses of a raw-products case', async () => {
             got: 'Flour 500 g',
             kcal: 1820,
             ms: 2100,
-            result: 'flour: 500 g out of range · flour: barcode not read',
+            result: 'flour: 500 g out of range\u00a0· flour: barcode not read',
             misses: [
               { code: 'grams', dish: 'flour', got: 500 },
               { code: 'barcode', dish: 'flour' },
@@ -177,7 +177,7 @@ it('words the grams and barcode misses of a raw-products case', async () => {
     '.test-photos__why',
   );
   expect(why?.textContent).toContain(
-    'flour: 500\u00a0г, вне диапазона · flour: штрихкод не прочитан',
+    'flour: 500\u00a0г, вне диапазона\u00a0· flour: штрихкод не прочитан',
   );
 });
 

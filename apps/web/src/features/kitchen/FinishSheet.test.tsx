@@ -45,7 +45,7 @@ describe('FinishSheet «Keep leftovers»', () => {
     const { keep, onKeep, onLog } = await sheet();
     expect(keep.getAttribute('aria-checked')).toBe('true');
     expect(document.body.textContent).toContain(
-      '≈\u00a06 servings · 2,100\u00a0g\u00a0— on Today and in Kitchen; servings are subtracted',
+      '≈\u00a06 servings\u00a0· 2,100\u00a0g\u00a0— on Today and in Kitchen; servings are subtracted',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Log a serving' }));
     await waitFor(() => expect(onLog).toHaveBeenCalledWith(DISH.id));
@@ -134,7 +134,7 @@ describe('FinishSheet «Keep leftovers»', () => {
     expect(screen.getByRole('heading', { name: 'Cooked' })).toBeTruthy();
     // A notice with an icon, not a grey footnote.
     expect(document.querySelector('.banner')!.textContent).toContain(
-      '≈\u00a01 serving · 420\u00a0g left from the last time (',
+      '≈\u00a01 serving\u00a0· 420\u00a0g left from the last time (',
     );
   });
 
@@ -147,9 +147,11 @@ describe('FinishSheet «Keep leftovers»', () => {
     expect(screen.getByLabelText('Final volume')).toBeTruthy();
     const text = document.body.textContent ?? '';
     expect(text).toContain('kcal per 100\u00a0ml');
-    expect(text).toContain('≈\u00a02 servings · 700\u00a0ml\u00a0— on Today');
     expect(text).toContain(
-      '≈\u00a01 serving · 420\u00a0ml left from the last time (',
+      '≈\u00a02 servings\u00a0· 700\u00a0ml\u00a0— on Today',
+    );
+    expect(text).toContain(
+      '≈\u00a01 serving\u00a0· 420\u00a0ml left from the last time (',
     );
     expect(text).not.toMatch(/\d\u00a0g\b/);
   });
@@ -233,14 +235,14 @@ describe('FinishSheet «Use up ingredients»', () => {
   it('«you had less»: the full amount goes, the row warns; the kept dish is not touched', async () => {
     const { onCook, onKeep, onDiscard, onUndoCook } = await fridgeSheet();
     expect(document.body.textContent).toContain(
-      '3 of 6 at home · check and use up',
+      '3 of 6 at home\u00a0· check and use up',
     );
     const submit = await openWriteOff();
     expect(submit.textContent).toBe('Use up 3 items');
-    expect(row(/^Carrots · 400/).textContent).toContain(
+    expect(row(/^Carrots\u00a0· 400/).textContent).toContain(
       'You had less — will be 0 g',
     );
-    expect(row(/^Onion · 200/).textContent).toContain('1 pc = 100\u00a0g');
+    expect(row(/^Onion\u00a0· 200/).textContent).toContain('1 pc = 100\u00a0g');
     // × 1.5: amounts follow, the plan is sent as is (the server cuts to 0).
     fireEvent.click(screen.getByRole('button', { name: '½ recipe more' }));
     expect(document.body.textContent).toContain('You cooked × 1.5');

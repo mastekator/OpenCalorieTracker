@@ -22,6 +22,7 @@ import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
 import { MacroSplit } from '../MacroSplit/MacroSplit';
 import './AgentChat.css';
+import { SEP } from '../../i18n/translate';
 
 /** Same limit as agentMessageRequestSchema. */
 const MAX_LENGTH = 500;
@@ -385,7 +386,7 @@ export function NormSummary({
         : `${Math.round(draft.heightCm)} ${t('unit.cm')}`;
     rows.push([
       t('chat.summary.body'),
-      `${height} · ${weight(draft.weightKg)}`,
+      `${height}${SEP}${weight(draft.weightKg)}`,
     ]);
   }
   if (draft.activity)

@@ -54,7 +54,7 @@ describe('IngredientPickerSheet «From the fridge» (OCT-830)', () => {
     });
     expect(screen.queryByText('Chicken breast')).toBeNull();
     const row = screen.getByText('Carrots').closest('button')!;
-    expect(row.textContent).toContain('400 g at home · 35 kcal/100 g');
+    expect(row.textContent).toContain('400 g at home\u00a0· 35 kcal/100 g');
     fireEvent.click(row);
     expect(onPickFridge).toHaveBeenCalledWith(FRIDGE[4]);
   });

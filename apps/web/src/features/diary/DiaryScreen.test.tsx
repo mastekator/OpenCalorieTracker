@@ -438,7 +438,7 @@ describe('DiaryScreen supplements (OCT-144 5.4–5.5)', () => {
       await screen.findByRole('button', { name: 'Supplements: 1 of 2' }),
     );
     const sheet = await screen.findByRole('dialog', {
-      name: /^Supplements · /,
+      name: /^Supplements\u00a0· /,
     });
     expect(sheet.textContent).toContain('1 of 2 doses');
     expect(sheet.textContent).toContain('S1');
@@ -553,7 +553,9 @@ describe('DiaryScreen micronutrients (OCT-818)', () => {
       });
       const d = within(sheet).queryByRole('button', { name: /^Vitamin D/ });
       if (supplementsEnabled)
-        expect(d?.textContent).toContain('from food — · from supplements 25');
+        expect(d?.textContent).toContain(
+          'from food —\u00a0· from supplements 25',
+        );
       else expect(d).toBeNull();
       expect(
         sheet.textContent?.includes('Vitamins and supplements not included.'),

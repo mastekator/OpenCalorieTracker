@@ -89,7 +89,7 @@ describe('CheckinView (OCT-895)', () => {
         screen.getByRole('button', { name: new RegExp(label) }),
       ).toBeTruthy();
     expect(page()).toContain('2,000 kcal a day');
-    expect(page()).toContain('7 of 7 days · 400 kcal below target');
+    expect(page()).toContain('7 of 7 days\u00a0· 400 kcal below target');
     expect(page()).toMatch(/−0\.3\skg this week/);
     expect(conclusion()).toContain('Suggested new target');
     expect(conclusion()).toContain('You burn less than the formula assumes');
@@ -113,7 +113,7 @@ describe('CheckinView (OCT-895)', () => {
         .disabled,
     ).toBe(true);
     expect(conclusion()).toContain('Needs a connection');
-    expect(page()).toContain('Offline · from the data on this device');
+    expect(page()).toContain('Offline\u00a0· from the data on this device');
   });
 
   it('after the answer: kept until Monday, or applied', async () => {
@@ -405,7 +405,7 @@ describe('CheckinScreen', () => {
     await waitFor(() =>
       expect(conclusion()).toContain('You’re on maintenance'),
     );
-    expect(page()).toMatch(/Switched to maintenance · target [\d,]+ kcal/);
+    expect(page()).toMatch(/Switched to maintenance\u00a0· target [\d,]+ kcal/);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(puts).toHaveLength(2));

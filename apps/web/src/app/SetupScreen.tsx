@@ -34,6 +34,7 @@ import { loginLayout } from './LoginScreen';
 import { noticeOf, useNotice, type Notice } from './notice';
 import { RegisterForm, type PasskeyNotice } from './RegisterScreen';
 import './SetupScreen.css';
+import { SEP } from '../i18n/translate';
 
 /** The compose service name from our docker-compose.yml. */
 const SERVICE = 'opencalorietracker';
@@ -406,7 +407,7 @@ function Ready() {
             {ai && <StatusLine state={ai.state} />}
             {on && name && (
               <p className="setup__mono" translate="no">
-                {[name, ai.model].filter(Boolean).join(' · ')}
+                {[name, ai.model].filter(Boolean).join(SEP)}
               </p>
             )}
             <p>
