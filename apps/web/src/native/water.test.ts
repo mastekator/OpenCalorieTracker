@@ -165,4 +165,33 @@ describe('planWater', () => {
     expect(plan.write.map((w) => w.id)).toEqual(['oct:d:kept']);
     expect(plan.written).toEqual(['oct:d:kept', 'oct:d:unsent']);
   });
+
+  it('leaves an entry dated the first day but taken before the read began', () => {
+    // Taken an hour before local midnight of FROM, dated FROM in the zone it was logged in.
+    const early = new Date(
+      new Date(`${FROM}T00:00`).getTime() - 3_600_000,
+    ).toISOString();
+    const plan = planWater(
+      [sample('hk:9')],
+      [
+        entry({
+          clientId: 'hk:1',
+          healthId: 'hk:1',
+          date: FROM,
+          takenAt: early,
+        }),
+        entry({ clientId: 'hk:2', healthId: 'hk:2' }),
+        entry({ clientId: 'own', date: FROM, takenAt: early }),
+      ],
+      FROM,
+      true,
+      new Set(['hk:1', 'hk:2']),
+      ['oct:d:own'],
+    );
+    expect(plan.del).toEqual([{ clientId: 'hk:2', healthId: 'hk:2' }]);
+    // Own water out of the read is not written again, nor erased.
+    expect(plan.write).toEqual([]);
+    expect(plan.erase).toEqual([]);
+    expect(plan.written).toEqual([]);
+  });
 });
