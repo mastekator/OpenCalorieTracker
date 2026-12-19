@@ -44,9 +44,11 @@
   gap: var(--space-3) var(--space-4);
 }
 
-/* Only with a photo: an empty thumb column would still leave its gap. */
+/* Only with a photo: an empty thumb column would still leave its gap.
+   With large text on a narrow screen the totals move under the photo. */
 .meal-edit__summary--photo {
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .meal-edit__thumb {
@@ -69,7 +71,8 @@
 }
 
 .meal-edit__summary--photo .meal-edit__total {
-  grid-column: -2;
+  flex: 1 1 0;
+  min-width: min-content;
 }
 
 .meal-edit__kcal {
@@ -256,6 +259,7 @@
   }
 
   .meal-edit__summary--photo {
+    display: grid;
     grid-template-columns: 1fr;
   }
 

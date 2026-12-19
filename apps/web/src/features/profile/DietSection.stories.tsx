@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largerText, pastWindow } from '../../../.storybook/largeText';
 import { NO_DIET, type Diet } from '@oct/shared';
 import { DietSection } from './DietSection';
 import './ProfileForm.css';
@@ -71,4 +73,23 @@ export const OfflineDark: Story = {
 export const Desktop: Story = {
   args: { initial: chosen },
   globals: { viewport: { value: 'desktop' } },
+};
+
+/** The chips at 320 px with text at 175 %: they wrap, none runs past the window (OCT-1182). */
+export const Chosen320LargeText: Story = {
+  args: { initial: chosen },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('.choice-chips__chip').length,
+      ).toBeGreaterThan(0),
+    );
+    await expect(pastWindow(canvasElement, '.choice-chips *')).toEqual([]);
+  },
+};
+export const Chosen320LargeTextRussian: Story = {
+  ...Chosen320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

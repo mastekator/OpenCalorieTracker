@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largerText, pastWindow } from '../../../.storybook/largeText';
 import {
   calculateNorm,
   ftInToCm,
@@ -134,4 +136,23 @@ export const Incomplete: S = {
       ru: 'Заполните рост и активность, чтобы увидеть расчёт',
     },
   },
+};
+
+/** The steps and the total at 320 px with text at 175 %: the kcal moves under «Your goal» (OCT-1182). */
+export const LoseFast320LargeText: S = {
+  ...LoseFast,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.how__total b')?.textContent).toMatch(
+        /kcal|ккал/,
+      ),
+    );
+    await expect(pastWindow(canvasElement, '.how *')).toEqual([]);
+  },
+};
+export const LoseFast320LargeTextRussian: S = {
+  ...LoseFast320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

@@ -1,7 +1,12 @@
 import { useEffect, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Meal } from '@oct/shared';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
+import {
+  brokenWords,
+  largerText,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { Router, useLocation } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { LeaveGuard } from '../../app/LeaveGuard';
@@ -905,3 +910,59 @@ const byServer = {
 } satisfies Partial<Props>;
 export const ByServerForOwn: Story = { args: byServer };
 export const ByServerForOwnDark: Story = { args: byServer, globals: dark };
+
+/** Waits for the dictionary, then nothing on the meal screen runs past the window and no number splits (OCT-1182). */
+const fitsLargeText: Story['play'] = async ({ canvasElement }) => {
+  await waitFor(() =>
+    expect(
+      canvasElement.querySelector('.meal-edit__unit')?.textContent,
+    ).toMatch(/kcal|ккал/),
+  );
+  await expect(pastWindow(canvasElement, '.meal-edit *')).toEqual([]);
+  await expect(
+    brokenWords(canvasElement.querySelector('.meal-edit__kcal')!),
+  ).toEqual([]);
+};
+/** The summary with a photo, the time, «Recalculate from photo» and long names at 320 px with text at 175 % (OCT-1182). */
+export const Summary320LargeText: Story = {
+  args: {
+    ...byAssistant,
+    meal: { ...byAssistant.meal, photo: { id: 'p1', full: true } },
+    onRecalc: fn(),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async (ctx) => {
+    await fitsLargeText(ctx);
+    await expect(
+      brokenWords(ctx.canvasElement.querySelector('.meal-edit__when span')!),
+    ).toEqual([]);
+  },
+};
+export const Summary320LargeTextRussian: Story = {
+  ...Summary320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+/** «Recognize again» and «Refine» at 320 px with text at 175 %: the second moves under the first (OCT-1182). */
+export const Refine320LargeText: Story = {
+  args: refineReady,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async (ctx) => {
+    // The buttons show once there is something to send.
+    await ctx.userEvent.type(
+      await ctx.canvas.findByRole('textbox', {
+        name: /What should I fix\?|Что поправить\?/,
+      }),
+      'more buckwheat',
+    );
+    await fitsLargeText(ctx);
+    await expect(
+      ctx.canvasElement.querySelector('.refine__actions'),
+    ).not.toBeNull();
+  },
+};
+export const Refine320LargeTextRussian: Story = {
+  ...Refine320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};

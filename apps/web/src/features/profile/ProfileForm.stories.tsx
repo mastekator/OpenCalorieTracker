@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
+import { largerText, pastWindow } from '../../../.storybook/largeText';
 import { addDays, type Profile, type ProfileRequest } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { ProfileForm } from './ProfileForm';
@@ -283,4 +284,23 @@ export const AdaptiveGoalChanged: Story = {
 export const AdaptiveGoalChangedDark: Story = {
   ...AdaptiveGoalChanged,
   globals: { theme: 'dark' },
+};
+
+/** The form at 320 px with text at 175 %: the birth date with the age wraps under its label (OCT-1182). */
+export const Filled320LargeText: Story = {
+  parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('.inline-field--date')?.textContent,
+      ).toMatch(/years|лет/),
+    );
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};
+export const Filled320LargeTextRussian: Story = {
+  ...Filled320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

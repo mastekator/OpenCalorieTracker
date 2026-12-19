@@ -11,6 +11,14 @@
   gap: var(--space-4);
 }
 
+/* Birth date with the age: with large text it wraps instead of running past a narrow screen. */
+.profile .inline-field--date {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: end;
+}
+
 /* A fieldset only to disable the form offline (8.15): no frame of its own. */
 .profile__form {
   min-width: 0;

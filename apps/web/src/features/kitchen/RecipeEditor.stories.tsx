@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, waitFor, within } from 'storybook/test';
+import {
+  brokenWords,
+  largerText,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { RecipeEditor } from './RecipeEditor';
 import { CHEESECAKE, MEALS, PILAF, SALAD } from './fixtures';
 import { recipeFromMeal } from './recipeFromMeal';
@@ -234,3 +239,34 @@ export const SwitchBack: Story = {
   },
 };
 export const SwitchBackDark: Story = { ...SwitchBack, globals: dark };
+
+/** The totals with a long name at 320 px with text at 175 %: a tile that does not fit moves to the next row (OCT-1182). */
+export const Totals320LargeText: Story = {
+  args: {
+    recipe: {
+      ...PILAF,
+      name: 'Slow-cooked lamb pilaf, carrots, cumin. Withchickpeasandbarberriesandgarlicheads',
+    },
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('.recipe-editor__unit')?.textContent,
+      ).toMatch(/kcal|ккал/),
+    );
+    await expect(pastWindow(canvasElement, '.recipe-editor *')).toEqual([]);
+    await expect(
+      [
+        ...canvasElement.querySelectorAll(
+          '.recipe-editor__total dd, .recipe-editor__group > span',
+        ),
+      ].flatMap(brokenWords),
+    ).toEqual([]);
+  },
+};
+export const Totals320LargeTextRussian: Story = {
+  ...Totals320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
