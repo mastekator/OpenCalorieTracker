@@ -334,6 +334,13 @@
   margin-inline-start: calc(var(--icon-size) * 1.25 + var(--space-3));
 }
 
+/* Large text on a narrow screen: a one-word state («Выключено») does not fit beside the indent, so it starts at the edge. */
+@container list (max-width: 15rem) {
+  .list-row--icon ~ .list-row__foot > :first-child {
+    margin-inline-start: 0;
+  }
+}
+
 /* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
 .list-row__foot > :first-child {
   flex: 1 1 6em;
