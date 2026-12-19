@@ -28,6 +28,7 @@ import { WeightChart } from '../weight/WeightChart';
 import '../week/WeekCards.css';
 import './ReportNumbers.css';
 import './WeightPeriodCard.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   data: ReportData;
@@ -295,7 +296,7 @@ export function WeightPeriodCard({
       ))}
       {aiText}
       <p className="wcard__note">
-        {[...foot, t('report.weight.foot')].join(' · ')}
+        {[...foot, t('report.weight.foot')].join(SEP)}
       </p>
       <ul className="list__rows report-numbers__rows">
         <ListRow onClick={onOpenWeight}>{t('report.weight.open')}</ListRow>

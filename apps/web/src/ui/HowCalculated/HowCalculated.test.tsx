@@ -58,7 +58,7 @@ async function show(profile: Profile, units: Units = 'metric') {
     kcal(norm.kcal),
     kcal(norm.steps.bmr),
     kcal(norm.steps.tdee),
-    `Protein ${norm.proteinG}\u00a0g · Fat ${norm.fatG}\u00a0g · Carbs ${norm.carbsG}\u00a0g`,
+    `Protein ${norm.proteinG}\u00a0g\u00a0· Fat ${norm.fatG}\u00a0g\u00a0· Carbs ${norm.carbsG}\u00a0g`,
   ])
     expect(raw).toContain(s); // numbers stay glued to their units
   return { norm, text, steps };

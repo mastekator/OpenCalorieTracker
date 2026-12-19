@@ -31,12 +31,12 @@ const text = () => screen.getByRole('region').textContent ?? '';
 describe('BurnCard', () => {
   it('ok: the number, the window, bars and the comparison', async () => {
     await show();
-    expect(text()).toContain('2,000kcal a day · last 21 days');
+    expect(text()).toContain('2,000kcal a day\u00a0· last 21 days');
     expect(text()).toContain('200 kcal above your target');
     // The bars are aria-hidden; screen readers get both numbers in one line.
     expect(text()).toContain('Burned 2,000 kcal, target 1,800 kcal');
     expect(text()).toMatch(
-      /Nov\s1[\s\u2060]*–[\s\u2060]*21 · Not medical advice/,
+      /Nov\s1[\s\u2060]*–[\s\u2060]*21\u00a0· Not medical advice/,
     );
     expect(screen.getByRole('button', { name: /How it works/ })).toBeTruthy();
   });
@@ -96,7 +96,7 @@ describe('BurnCard', () => {
   it('offline: computed locally, says so instead of the window', async () => {
     await show({ online: false });
     expect(text()).toContain('2,000');
-    expect(text()).toContain('Offline · calculated today');
+    expect(text()).toContain('Offline\u00a0· calculated today');
     expect(text()).not.toMatch(/Nov\s1[\s\u2060]*–[\s\u2060]*21/);
     expect(text()).toContain('Not medical advice');
   });

@@ -27,6 +27,7 @@ import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import { shortDate } from './ExportScreen';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 export type McpClient = 'claude' | 'cursor';
 const CLIENTS: Record<McpClient, string> = {
@@ -431,12 +432,8 @@ function ConnectedApps({ https, write }: { https: boolean; write: boolean }) {
                   <>
                     {parts.map((part, i) => (
                       <Fragment key={i}>
-                        {i > 0 && ' '}
-                        {/* The dot travels with the part it introduces. */}
-                        <span className="tokens__part">
-                          {i > 0 && '· '}
-                          {part}
-                        </span>
+                        {i > 0 && SEP}
+                        <span className="tokens__part">{part}</span>
                       </Fragment>
                     ))}
                     {write && g.scope === 'read' && (

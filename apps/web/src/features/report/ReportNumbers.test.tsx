@@ -86,7 +86,7 @@ describe('ReportNumbers', () => {
     expect(rows.map((r) => r.querySelector('summary')!.textContent)).toEqual([
       expect.stringMatching(/^Calories[\d,\u202f]+ a day$/),
       expect.stringMatching(/^Weight−[\d.]+\u00a0kg$/),
-      expect.stringMatching(/^MacrosP \d+ · F \d+ · C \d+$/),
+      expect.stringMatching(/^MacrosP \d+\u00a0· F \d+\u00a0· C \d+$/),
       expect.stringMatching(/^Days above target\d+$/),
       // Every dish of the period, not only the ten listed.
       'Dishes11',

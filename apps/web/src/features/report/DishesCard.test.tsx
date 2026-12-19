@@ -23,16 +23,16 @@ const card = async (meals: readonly ReportMeal[], onOpenDay = vi.fn()) => {
 };
 
 describe('DishesCard (OCT-153 2.9, 2.10)', () => {
-  it('a month: favorite, three frequent, «Show all · 10», most kcal', async () => {
+  it('a month: favorite, three frequent, «Show all\u00a0· 10», most kcal', async () => {
     const el = await card(MONTH_DISH_MEALS);
     expect(
       within(el).getByRole('button', { name: /Favorite\s*Oatmeal with milk/ }),
     ).toBeTruthy();
     expect(el.textContent).toContain(
-      '18 times · 290 kcal per serving · 116\u00a0kcal/100\u00a0g',
+      '18 times\u00a0· 290 kcal per serving\u00a0· 116\u00a0kcal/100\u00a0g',
     );
     expect(screen.queryByText('Greek salad')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show all · 10' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all\u00a0· 10' }));
     expect(screen.getByText('Greek salad')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Most kcal' })).toBeTruthy();
@@ -67,7 +67,7 @@ describe('DishesCard (OCT-153 2.9, 2.10)', () => {
     const el = await card(
       dishMealsOf([['Canteen lunch', 2, 650, null, 'lunch']]),
     );
-    expect(el.textContent).toContain('2 times · 650 kcal per serving');
+    expect(el.textContent).toContain('2 times\u00a0· 650 kcal per serving');
     expect(el.textContent).not.toContain('kcal/100');
   });
 

@@ -69,6 +69,7 @@ import {
 import { MacroFillDialog } from './MacroFillDialog';
 import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
+import { SEP } from '../../i18n/translate';
 
 type Field = keyof Profile;
 type FtIn = { ft: number | null; in: number | null };
@@ -676,11 +677,12 @@ export function ProfileForm({
   const pace = calc?.status === 'ok' ? calc.pace : null;
   // The « · by Mar 1» tail stays on one line.
   const keepTail = (text: string) => {
-    const i = text.lastIndexOf(' · ');
+    const i = text.lastIndexOf(SEP);
     if (i < 0) return text;
     return (
       <>
-        {text.slice(0, i)}{' '}
+        {text.slice(0, i)}
+        {'\u00a0'}
         <span className="profile__nowrap">{text.slice(i + 1)}</span>
       </>
     );

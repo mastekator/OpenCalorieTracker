@@ -40,6 +40,7 @@ import { useTokensCard } from './TokensScreen';
 import { errorText, useWebhooksCard } from './WebhooksScreen';
 import { healthKey } from '../../native/health';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 export const INTEGRATIONS_PATH = '/settings/integrations';
 export const BARCODE_PATH = `${INTEGRATIONS_PATH}/barcode`;
@@ -195,7 +196,7 @@ export function IntegrationsScreen() {
           icon={<Upload />}
           description={
             imports.length > 0
-              ? `${t('integr.import.n_imports', count(imports.length))} · ${t('integr.import.records', count(entries))}`
+              ? `${t('integr.import.n_imports', count(imports.length))}${SEP}${t('integr.import.records', count(entries))}`
               : t('integr.import.desc')
           }
           onClick={() => navigate(IMPORT_PATH)}

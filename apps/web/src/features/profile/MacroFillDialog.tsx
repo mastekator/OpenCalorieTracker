@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { useT } from '../../i18n';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { MACROS, type Macro, type Pct } from './fillMacros';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -42,7 +43,7 @@ export function MacroFillDialog({
           <span className="profile__nums">
             {MACROS.map((m, i) => (
               <Fragment key={m}>
-                {i > 0 && ' · '}
+                {i > 0 && SEP}
                 {pct[m] === filled[m] ? (
                   t('manual.fill.share', {
                     macro: t(`macro.${m}`),

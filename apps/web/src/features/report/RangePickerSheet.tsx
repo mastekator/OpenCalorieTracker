@@ -13,6 +13,7 @@ import { byMonth, capital, columnOf, dateFormat, datesOf, utc } from './format';
 import { WeekdayHeads } from './PeriodCalendar';
 import './PeriodCalendar.css';
 import './RangePickerSheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -130,7 +131,7 @@ function Picker({ from, to, today, onDone }: Omit<Props, 'open' | 'onClose'>) {
         ])}
       </div>
       <p className="range__hint">
-        {length ? `${t('report.days', { count: length })} · ` : ''}
+        {length ? `${t('report.days', { count: length })}${SEP}` : ''}
         {t('report.custom.hint')}
       </p>
       <Button

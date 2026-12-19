@@ -588,7 +588,7 @@ describe('Water goal in the profile (OCT-147 4.1–4.2)', () => {
     fireEvent.click(row);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: /Reset to the reference · 2,000/,
+        name: /Reset to the reference\u00a0· 2,000/,
       }),
     );
     await waitFor(() =>
@@ -698,7 +698,7 @@ describe('ProfileScreen supplements block (OCT-144 5.3)', () => {
     });
     const row = screen.getByText('Kitchen').closest('a')!;
     await vi.waitFor(() =>
-      expect(row.textContent).toContain('2 recipes · 9 items'),
+      expect(row.textContent).toContain('2 recipes\u00a0· 9 items'),
     );
   });
 

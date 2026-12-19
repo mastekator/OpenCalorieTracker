@@ -21,6 +21,7 @@ import { stopDate, useDoseText } from './format';
 import { isLimitError, LimitBanner } from './LimitBanner';
 import { useAddSupplement } from './useAddSupplement';
 import './SupplementsList.css';
+import { SEP } from '../../i18n/translate';
 
 export const SUPPLEMENTS_PATH = '/supplements';
 
@@ -121,7 +122,7 @@ export function SupplementsList() {
             supplement={s}
             description={[doseText(s), times(s), s.note]
               .filter(Boolean)
-              .join(' · ')}
+              .join(SEP)}
             // One supplement has nowhere to go; offline the list is read-only (2.6).
             handle={active.length > 1 ? online && !saving : undefined}
             onMove={(to) => move(i, to)}
@@ -151,7 +152,7 @@ export function SupplementsList() {
                 key={s.id}
                 description={
                   <>
-                    {doseText(s) && `${doseText(s)} · `}
+                    {doseText(s) && `${doseText(s)}${SEP}`}
                     <span className="supp-list__until">
                       {t('supp.stopped_until', {
                         date: stopDate(s.stoppedOn!, locale),

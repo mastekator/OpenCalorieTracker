@@ -7,6 +7,7 @@ import { DoseMark } from '../../ui/DoseMark/DoseMark';
 import { useHoldMenu } from '../../ui/useHoldMenu';
 import { useDoseText } from './format';
 import './SupplementsCard.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** Supplements active today, in list order (ADR-0025 §1). */
@@ -134,7 +135,7 @@ function SupplementRow({
     planned === null && !done && t('supplements.as_needed'),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
   // The plan met or exceeded is the accent; over the plan — no warnings (AC-4.4).
   const count =
     planned === null
@@ -171,7 +172,7 @@ function SupplementRow({
           {(sub || times) && (
             <span className="supp-card__sub">
               {sub}
-              {sub && times && ' · '}
+              {sub && times && SEP}
               {times && <span className="supp-card__at">{times}</span>}
             </span>
           )}

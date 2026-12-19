@@ -336,8 +336,16 @@ export function WeightGoal({
     ) : (
       <p className="weight-card__goal">
         <Target aria-hidden="true" />
-        {t('weight_card.goal', { weight: goalText })}{' '}
-        {status && <span className="weight-card__muted">{status}</span>}
+        {/* One flex item, so «· to go» wraps as text, not as a column of its own. */}
+        <span>
+          {t('weight_card.goal', { weight: goalText })}
+          {status && (
+            <>
+              {'\u00a0'}
+              <span className="weight-card__muted">{status}</span>
+            </>
+          )}
+        </span>
       </p>
     );
   }

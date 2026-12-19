@@ -47,6 +47,7 @@ import { Sheet } from '../Sheet/Sheet';
 import { useToast } from '../Toast/Toast';
 import { WeightStepper } from '../WeightStepper/WeightStepper';
 import './DishSheet.css';
+import { SEP } from '../../i18n/translate';
 
 /**
  * «Replace» in the sheet: the new code and, when it has a product, the dish from it (AC-3, AC-4);
@@ -292,7 +293,7 @@ export function DishSheet({
   if (packing)
     return (
       <PackageMicrosForm
-        product={`${name.trim() || base.name} · ${w.text(grams ?? initial)}`}
+        product={`${name.trim() || base.name}${SEP}${w.text(grams ?? initial)}`}
         unit={unit}
         grams={grams ?? initial}
         micros={micros}

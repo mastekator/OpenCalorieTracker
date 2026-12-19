@@ -24,6 +24,7 @@ import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { NB, nbRange, useWeightFormat } from './format';
 import './BurnCard.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** Local today, `YYYY-MM-DD`. */
@@ -246,7 +247,7 @@ export function BurnCard({
           </p>
         )}
         <p>
-          {online && e.status === 'ok' && `${range(e.from, e.to)} · `}
+          {online && e.status === 'ok' && `${range(e.from, e.to)}${SEP}`}
           {t('adaptive.disclaimer')}
         </p>
       </div>

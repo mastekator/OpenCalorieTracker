@@ -76,14 +76,16 @@ afterEach(cleanup);
 describe('PastDaySupplementsSheet (OCT-144 5.5)', () => {
   it('rows: the dose of the last mark, the plan, the times; the current dose only without marks', async () => {
     show();
-    await screen.findByRole('dialog', { name: 'Supplements · November 12' });
+    await screen.findByRole('dialog', {
+      name: 'Supplements\u00a0· November 12',
+    });
     expect(screen.getByText('2 of 3 doses')).toBeTruthy();
     expect(row('S1').textContent).toContain('2,000\u00a0IU');
     // The last mark (20:30) has its dose; the deleted one is not counted.
     expect(row('S2').textContent).toMatch(
-      /1\u00a0capsule · 2 of 2 · 8:15\sAM, 8:30\sPM/,
+      /1\u00a0capsule\u00a0· 2 of 2\u00a0· 8:15\sAM, 8:30\sPM/,
     );
-    expect(row('S3').textContent).toContain('3\u00a0mg · as needed');
+    expect(row('S3').textContent).toContain('3\u00a0mg\u00a0· as needed');
   });
 
   it('«−» removes the latest mark, «+» adds one; «−» is off without marks', async () => {

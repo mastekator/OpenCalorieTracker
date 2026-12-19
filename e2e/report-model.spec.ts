@@ -59,7 +59,7 @@ test('a long report model id and its check keep the AI settings within the windo
     }),
   );
   await page.goto('/settings/admin/ai');
-  const check = page.getByText(/^Report check: 5 of 7 · /);
+  const check = page.getByText(/^Report check: 5 of 7\s· /);
 
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 });

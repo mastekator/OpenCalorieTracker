@@ -45,6 +45,7 @@ import { CHART_MODE_KEY, IMPORT_FILE_STATE } from '../weight/WeightScreen';
 import { INTEGRATIONS_PATH } from './IntegrationsScreen';
 import { WeighingMappingStep, WeighingPreviewStep } from './WeighingSteps';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 /** ADR-0026 §5: the server refuses more with 413; checked here before the upload. */
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -492,7 +493,7 @@ export function SourceStep({
           {history.map((i) => (
             <ListRow
               key={i.id}
-              description={`${when(i.committedAt, true)} · ${t('integr.import.records', { count: i.records, n: num(i.records) })}`}
+              description={`${when(i.committedAt, true)}${SEP}${t('integr.import.records', { count: i.records, n: num(i.records) })}`}
               chevron={false}
               action={
                 <span className="import__delete">
@@ -542,7 +543,8 @@ export function FileLine({ draft }: { draft: Draft }) {
     <p className="import__file">
       <FileText aria-hidden="true" />
       <span className="import__file-name">
-        {t(`integr.import.${draft.source}`)} · {draft.file}
+        {t(`integr.import.${draft.source}`)}${SEP}
+        {draft.file}
       </span>
     </p>
   );
@@ -728,7 +730,7 @@ export function PreviewStep({
   const bad = allBad ? unrecognized.rows : unrecognized.rows.slice(0, 3);
   const count = (n: number) => ({ count: n, n: num(n) });
   const row = (r: ImportRecord) =>
-    `${formatDate(r.localDate, locale)} · ${t(`meal.type.${r.mealType}`)}`;
+    `${formatDate(r.localDate, locale)}${SEP}${t(`meal.type.${r.mealType}`)}`;
 
   return (
     <div className="settings">
@@ -794,7 +796,7 @@ export function PreviewStep({
                 chevron={false}
               >
                 {r.grams
-                  ? `${r.name} · ${num(r.grams)} ${t('macro.g')}`
+                  ? `${r.name}${SEP}${num(r.grams)} ${t('macro.g')}`
                   : r.name}
               </ListRow>
             ))}

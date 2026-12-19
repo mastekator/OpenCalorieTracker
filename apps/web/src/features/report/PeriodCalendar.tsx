@@ -12,6 +12,7 @@ import {
   type CellState,
 } from './format';
 import './PeriodCalendar.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** `ReportData.days`: every day of the period up to its `to`. */
@@ -161,7 +162,7 @@ export function PeriodCalendar({ days, end, norm, onOpenDay }: Props) {
                       <b>
                         {capital(short.format(utc(date)))}
                         {day.meals > 0 &&
-                          ` · ${t('report.day.kcal', { n: kcal.format(day.kcal) })}`}
+                          `${SEP}${t('report.day.kcal', { n: kcal.format(day.kcal) })}`}
                       </b>
                       {diff(day, state) && <span>{diff(day, state)}</span>}
                       <span className="pcal__tip-open">

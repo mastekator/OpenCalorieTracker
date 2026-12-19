@@ -91,3 +91,6 @@ const loaders = import.meta.glob<Dict>(['./locales/*.ts', '!./locales/en.ts'], {
 
 export const loadDict = (locale: Locale): Promise<Dict> =>
   locale === 'en' ? Promise.resolve(en) : loaders[`./locales/${locale}.ts`]!();
+
+/** « · » between parts: the space before the dot never breaks, so a wrapped line never starts with «·». */
+export const SEP = ' · ';

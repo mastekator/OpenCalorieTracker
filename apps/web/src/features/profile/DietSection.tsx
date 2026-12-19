@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import { ChoiceChips } from '../../ui/ChoiceChips/ChoiceChips';
 import { FormRow } from '../../ui/FormList/FormList';
 import { List } from '../../ui/List/List';
+import { SEP } from '../../i18n/translate';
 
 // The counter shows from here (OCT-150 P.4).
 const COUNT_FROM = 80;
@@ -59,9 +60,11 @@ export function DietSection({ value, onChange, aiEnabled }: Props) {
       <FormRow
         label={
           <span id={`${id}-extra`}>
-            {t('profile.diet.extra')}{' '}
+            {t('profile.diet.extra')}
+            {'\u00a0'}
             <span className="profile__diet-muted">
-              · {t('profile.diet.extra_note')}
+              {SEP}
+              {t('profile.diet.extra_note')}
             </span>
           </span>
         }

@@ -5,6 +5,7 @@ import { DoseMark } from '../../ui/DoseMark/DoseMark';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from './format';
 import './PastDaySupplementsSheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -105,7 +106,7 @@ function Row({
     doses.map((d) => time.format(new Date(d.takenAt))).join(', '),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
   const canRemove = online && last !== undefined;
   return (
     <li className="supp-day__row">

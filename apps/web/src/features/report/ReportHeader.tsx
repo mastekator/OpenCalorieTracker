@@ -3,6 +3,7 @@ import { UserRound } from 'lucide-react';
 import { NB } from '../weight/format';
 import { useReviewFormat, type ReviewFormat } from './templateReview';
 import './ReportHeader.css';
+import { SEP } from '../../i18n/translate';
 
 /** «31 days · 28 with entries · 3 without entries» */
 export function metaLine(data: ReportData, { t }: ReviewFormat) {
@@ -15,7 +16,7 @@ export function metaLine(data: ReportData, { t }: ReviewFormat) {
     gaps > 0 && t('report.meta_gaps', { n: gaps }),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
 }
 
 /** «Male, 34, 180 cm, 82.4 kg»; null when the report has none of it. */

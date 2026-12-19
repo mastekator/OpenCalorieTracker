@@ -532,7 +532,7 @@ describe('MealEditScreen: what is left under a dish from cooked (OCT-682)', () =
   it('shows the leftovers and the grams a delete gives back', async () => {
     await open(meal(7), 1750);
     expect(note()?.textContent).toBe(
-      '≈\u00a05 servings · 1,750\u00a0g left in cooked. Change the grams and the leftovers follow; delete the dish and 350\u00a0g go back.',
+      '≈\u00a05 servings\u00a0· 1,750\u00a0g left in cooked. Change the grams and the leftovers follow; delete the dish and 350\u00a0g go back.',
     );
   });
 
@@ -785,7 +785,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
     ).toBeTruthy();
   });
 
-  it('a move stays on the original day with «Moved to … · Open» (6.7)', async () => {
+  it('a move stays on the original day with «Moved to …\u00a0· Open» (6.7)', async () => {
     const at = setup(onYesterday());
     const field = await screen.findByLabelText('Date and time');
     const twoAgo = addDays(yesterday, -1);

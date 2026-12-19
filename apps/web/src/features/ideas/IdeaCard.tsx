@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import { Button } from '../../ui/Button/Button';
 import './IdeaCard.css';
+import { SEP } from '../../i18n/translate';
 
 export const MACROS = [
   ['p', 'proteinG'],
@@ -40,7 +41,7 @@ export function LeftAfter({
       {!kcalOnly &&
         MACROS.map(([k, key]) => (
           <span key={k}>
-            {' · '}
+            {SEP}
             {t(`ideas.${k}`, { n: '' })}
             {leftOf(left[key] ?? 0, key !== 'proteinG')}
           </span>
@@ -81,7 +82,7 @@ export function IdeaCard({
       <p className="idea__k">
         <b>{t('ideas.kcal', { n: r(idea.totals.kcal) })}</b>
         {!kcalOnly &&
-          ` · ${MACROS.map(([k, key]) => t(`ideas.${k}`, { n: r(idea.totals[key]) })).join(' · ')}\u00a0${t('ideas.g')}`}
+          `${SEP}${MACROS.map(([k, key]) => t(`ideas.${k}`, { n: r(idea.totals[key]) })).join(SEP)}\u00a0${t('ideas.g')}`}
       </p>
       {idea.servings > 1 && (
         <p className="idea__left">

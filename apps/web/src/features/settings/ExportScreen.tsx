@@ -16,6 +16,7 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Switch } from '../../ui/Switch/Switch';
 import { useToast } from '../../ui/Toast/Toast';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 /** «12 Nov»: the hub card's last export, in the device's time zone. */
 export const shortDate = (iso: string, locale: string) =>
@@ -203,7 +204,7 @@ export function ExportScreen() {
               t('integr.export.days', count(summary.days)),
               t('integr.export.dishes', count(summary.dishes)),
               fileSize(summary.bytes, locale),
-            ].join(' · ')}
+            ].join(SEP)}
       </p>
       <p className="import__note">{t('integr.export.not_included')}</p>
       {unsent > 0 && (

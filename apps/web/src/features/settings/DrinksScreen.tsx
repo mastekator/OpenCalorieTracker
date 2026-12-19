@@ -22,6 +22,7 @@ import { useUndoDelete } from '../diary/undoDelete';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { useDeleteDrink } from '../water/useDeleteDrink';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 export const DRINKS_PATH = '/settings/drinks';
 
@@ -74,7 +75,7 @@ export function DrinksScreen() {
               description={
                 d.countsWater
                   ? per100(d.kcal)
-                  : `${per100(d.kcal)} · ${t('water.not_water')}`
+                  : `${per100(d.kcal)}${SEP}${t('water.not_water')}`
               }
               onClick={() => setOpen(d)}
             >

@@ -52,7 +52,7 @@ describe('CheckinCard (OCT-895 §1)', () => {
     );
     const card = screen.getByRole('region', { name: 'Weekly check-in' });
     expect(card.textContent).toMatch(
-      /Weekly check-in · Nov\s16[\s\u2060]*–[\s\u2060]*22/,
+      /Weekly check-in\u00a0· Nov\s16[\s\u2060]*–[\s\u2060]*22/,
     );
     expect(card.textContent).toContain(line);
     fireEvent.click(

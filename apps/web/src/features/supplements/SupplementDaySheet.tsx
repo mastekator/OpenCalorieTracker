@@ -8,6 +8,7 @@ import { Button } from '../../ui/Button/Button';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from './format';
 import './SupplementDaySheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -48,7 +49,7 @@ export function SupplementDaySheet({
       : t('supplements.times_day', { count: planned }),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
 
   // §7: after a delete, focus goes to the row now in its place, else to «Log another dose».
   const list = useRef<HTMLUListElement>(null);

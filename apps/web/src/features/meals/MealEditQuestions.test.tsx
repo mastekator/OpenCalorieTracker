@@ -123,7 +123,7 @@ describe('AI questions under a dish (OCT-262)', () => {
         expect(other(g)).toBeTruthy();
       });
       expect(document.querySelector('.meal-edit__estimate')!.textContent).toBe(
-        `AI estimate · ${count} below`,
+        `AI estimate\u00a0· ${count} below`,
       );
     },
   );

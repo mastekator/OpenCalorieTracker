@@ -425,7 +425,7 @@ describe('AiScreen: own API key (OCT-178 §2–4)', () => {
     await screen.findByRole('button', { name: 'Delete key' });
     expect(
       screen.getByRole('radio', { name: /Through the server/ }).textContent,
-    ).toContain('Google Gemini · set up by the admin');
+    ).toContain('Google Gemini\u00a0· set up by the admin');
   });
 
   it('arrows move the choice; leaving a saved key asks, cancel keeps it', async () => {

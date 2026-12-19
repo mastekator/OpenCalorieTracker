@@ -39,6 +39,7 @@ import { WaterGoalSheet } from '../water/WaterGoalSheet';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { AgentChat } from './AgentChat';
 import { ProfileForm } from './ProfileForm';
+import { SEP } from '../../i18n/translate';
 
 /** /profile: the profile from the local copy (ADR-0014 §5), read-only offline (8.15). */
 export function ProfileScreen() {
@@ -182,7 +183,7 @@ export function ProfileScreen() {
                     homeCount && t('kitchen.row.items', { count: homeCount }),
                   ]
                     .filter(Boolean)
-                    .join(' · ')
+                    .join(SEP)
                 }
               >
                 {t('kitchen.title')}

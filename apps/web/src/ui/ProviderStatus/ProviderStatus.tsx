@@ -11,6 +11,7 @@ import { Badge } from '../Badge/Badge';
 import { Banner } from '../Banner/Banner';
 import { List } from '../List/List';
 import './ProviderStatus.css';
+import { SEP } from '../../i18n/translate';
 
 type Tone = 'ok' | 'err' | 'warn' | 'off';
 type Failure = Exclude<AiProviderState, 'ok' | 'not_configured' | 'unknown'>;
@@ -326,7 +327,9 @@ function FallbackCard({ status }: { status: AdminAiStatus }) {
         <AiStateBadge state={fallback.state} />
       </div>
       <p className="provider__card-title">
-        {name} · <span className="provider__mono">{fallback.model}</span>
+        {name}
+        {SEP}
+        <span className="provider__mono">{fallback.model}</span>
       </p>
       {fallback.state === 'auth_error' && line(t('ai.fallback.broken'))}
       {stats && stats.switches24h > 0

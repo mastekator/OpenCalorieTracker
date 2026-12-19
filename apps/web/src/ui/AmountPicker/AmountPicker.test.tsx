@@ -80,8 +80,8 @@ describe('AmountPicker in the dish sheet', () => {
     const names = screen
       .getAllByRole('radio')
       .map((r) => r.textContent)
-      .join(' · ');
-    expect(names).toBe('Package · Servings · Pieces · Grams');
+      .join('\u00a0· ');
+    expect(names).toBe('Package\u00a0· Servings\u00a0· Pieces\u00a0· Grams');
     expect(value()).toBe('1pack · 200 g');
   });
 
@@ -363,12 +363,12 @@ describe('DishRow share', () => {
 
   it('shows the share and its grams', async () => {
     await row({ mode: 'pack', value: 1 });
-    expect(label()).toBe('1 pack · 200 g');
+    expect(label()).toBe('1 pack\u00a0· 200 g');
   });
 
-  it('«2 of 12 · 33 g», ± by a piece', async () => {
+  it('«2 of 12\u00a0· 33 g», ± by a piece', async () => {
     const onChange = await row({ mode: 'piece', value: 2 });
-    expect(label()).toBe('2 of 12 · 33 g');
+    expect(label()).toBe('2 of 12\u00a0· 33 g');
     fireEvent.click(screen.getByRole('button', { name: 'More by 1 piece' }));
     expect(onChange).toHaveBeenCalledWith({ mode: 'piece', value: 3 });
   });

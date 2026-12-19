@@ -6,6 +6,7 @@ import {
   type ExportFormat,
   type Stat,
 } from './exportDoc';
+import { SEP } from '../../../i18n/translate';
 
 const COLORS = [
   'bg',
@@ -668,7 +669,7 @@ export function drawBlock(
           const under = y;
           y = start;
           // A line break takes the place of a dot, so none hangs at a line's end.
-          for (const part of full > vw ? value.split(' · ') : [value])
+          for (const part of full > vw ? value.split(SEP) : [value])
             text(part, x + w - vw, vw, { weight: 600, align: 'right' });
           y = Math.max(y, under) + 8;
         });

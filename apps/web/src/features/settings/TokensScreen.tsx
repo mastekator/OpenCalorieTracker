@@ -25,6 +25,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { shortDate } from './ExportScreen';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 export const API_DOCS_URL =
   'https://github.com/mastekator/OpenCalorieTracker/blob/main/docs/api.md';
@@ -146,7 +147,7 @@ export function TokensScreen() {
     ];
     return parts.map((part, i) => (
       <Fragment key={i}>
-        {i > 0 && ' · '}
+        {i > 0 && SEP}
         <span className="tokens__part">{part}</span>
       </Fragment>
     ));

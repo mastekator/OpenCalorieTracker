@@ -270,7 +270,9 @@ describe('RecipeView', () => {
     expect(head.querySelector('.list-row__description')?.textContent).toBe(
       'yesterday',
     );
-    expect(head.textContent).toContain('Left ≈\u00a06 servings · 2,100\u00a0g');
+    expect(head.textContent).toContain(
+      'Left ≈\u00a06 servings\u00a0· 2,100\u00a0g',
+    );
   });
 
   it('«Left ≈» counts servings per cooking: their sizes may differ', async () => {
@@ -282,7 +284,7 @@ describe('RecipeView', () => {
     });
     await result;
     expect(document.querySelector('.recipe__head')!.textContent).toContain(
-      'Left ≈\u00a06 servings · 1,400\u00a0g',
+      'Left ≈\u00a06 servings\u00a0· 1,400\u00a0g',
     );
   });
 
@@ -322,7 +324,7 @@ describe('RecipeView', () => {
     });
     await result;
     expect(document.querySelector('.recipe__head')!.textContent).toContain(
-      'Left ≈\u00a02 servings · 700\u00a0ml',
+      'Left ≈\u00a02 servings\u00a0· 700\u00a0ml',
     );
   });
 
