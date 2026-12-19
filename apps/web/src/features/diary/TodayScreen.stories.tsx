@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   brokenWords,
-  fitsWindow,
+  pastWindow,
   largerText,
 } from '../../../.storybook/largeText';
 import { dayProgress, type Macros, type Meal } from '@oct/shared';
@@ -290,7 +290,7 @@ export const Normal320LargeText: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('.list__head')).not.toBeNull(),
     );
-    await expect(fitsWindow(canvasElement, '.list__head *')).toBe(true);
+    await expect(pastWindow(canvasElement, '.list__head *')).toEqual([]);
     // Not squeezed beside the button, where the title broke letter by letter.
     await expect(
       brokenWords(canvasElement.querySelector('.list__head .list__title')!),

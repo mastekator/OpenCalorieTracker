@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fitsWindow, largerText } from '../../../.storybook/largeText';
+import { pastWindow, largerText } from '../../../.storybook/largeText';
 import { waitFor, expect, fn } from 'storybook/test';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
@@ -114,7 +114,7 @@ export const Screen320LargeText: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('.challenges__head')).not.toBeNull(),
     );
-    await expect(fitsWindow(canvasElement, '.challenges__head *')).toBe(true);
+    await expect(pastWindow(canvasElement, '.challenges__head *')).toEqual([]);
   },
 };
 export const Screen320LargeTextRussian: Story = {

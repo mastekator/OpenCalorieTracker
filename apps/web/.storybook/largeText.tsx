@@ -33,14 +33,16 @@ export const trackerLines = (root: HTMLElement, selector: string) => {
     .size;
 };
 
-/** No horizontal page scroll, and every `selector` match ends inside the window (OCT-1181). */
-export const fitsWindow = (root: HTMLElement, selector: string) => {
-  const out = [...root.querySelectorAll(selector)].filter(
-    (el) => el.getBoundingClientRect().right > innerWidth + 0.5,
-  );
-  return (
-    out.length === 0 && document.documentElement.scrollWidth === innerWidth
-  );
+/** What runs past the window: the page's sideways scroll and `selector` matches ending outside it (OCT-1181). */
+export const pastWindow = (root: HTMLElement, selector: string) => {
+  const out = [...root.querySelectorAll(selector)]
+    .filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5)
+    .map(
+      (el) =>
+        `${el.getAttribute('class') ?? el.tagName} ${Math.round(el.getBoundingClientRect().right - innerWidth)}px`,
+    );
+  const scroll = document.documentElement.scrollWidth - innerWidth;
+  return scroll ? [`page scrolls ${scroll}px`, ...out] : out;
 };
 
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
