@@ -3094,9 +3094,9 @@ export const en = {
       err_fl_oz: 'Volume 0.1–169 fl oz',
     },
     edible: {
-      line: '{gross} {kind} \u2192 edible {net} \u00b7 {pct}% \u00b7 {source}',
+      line: '{gross} {kind} \u2192 edible {net}\u00a0\u00b7 {pct}%\u00a0\u00b7 {source}',
       source: { ref: 'USDA', ai: 'AI estimate', user: 'yours' },
-      manual: 'Weight set by hand \u00b7 was {gross} {kind}',
+      manual: 'Weight set by hand\u00a0\u00b7 was {gross} {kind}',
       gross_kind: {
         skin: 'with skin',
         shell: 'in shell',
@@ -5126,8 +5126,8 @@ export const en = {
       shot_error: 'Couldn’t recognize photo {n}',
       shot_none: 'No ingredients found in photo {n}',
       pieces: {
-        one: '{count}\u00a0pc {rest}',
-        other: '{count}\u00a0pcs {rest}',
+        one: '{count}\u00a0pc\u00a0{rest}',
+        other: '{count}\u00a0pcs\u00a0{rest}',
       },
       wont_fit: 'won’t fit',
       limit_fit:

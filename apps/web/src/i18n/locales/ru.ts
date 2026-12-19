@@ -3265,9 +3265,9 @@ const ru: DeepPartial<typeof en> = {
       err_fl_oz: 'Объём от 0,1 до 169 fl oz',
     },
     edible: {
-      line: '{gross} {kind} \u2192 съедобно {net} \u00b7 {pct}\u00a0% \u00b7 {source}',
+      line: '{gross} {kind} \u2192 съедобно {net}\u00a0\u00b7 {pct}\u00a0%\u00a0\u00b7 {source}',
       source: { ref: 'USDA', ai: 'оценка ИИ', user: 'ваш' },
-      manual: 'Вес вручную \u00b7 было {gross} {kind}',
+      manual: 'Вес вручную\u00a0\u00b7 было {gross} {kind}',
       gross_kind: {
         skin: 'с кожурой',
         shell: 'в скорлупе',
@@ -5538,10 +5538,10 @@ const ru: DeepPartial<typeof en> = {
       shot_error: 'Не получилось распознать снимок {n}',
       shot_none: 'На снимке {n} продуктов не нашли',
       pieces: {
-        one: '{count}\u00a0шт. {rest}',
-        few: '{count}\u00a0шт. {rest}',
-        many: '{count}\u00a0шт. {rest}',
-        other: '{count}\u00a0шт. {rest}',
+        one: '{count}\u00a0шт.\u00a0{rest}',
+        few: '{count}\u00a0шт.\u00a0{rest}',
+        many: '{count}\u00a0шт.\u00a0{rest}',
+        other: '{count}\u00a0шт.\u00a0{rest}',
       },
       wont_fit: 'не поместится',
       limit_fit:
