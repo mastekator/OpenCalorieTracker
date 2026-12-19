@@ -290,7 +290,7 @@ export const Normal320LargeText: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('.list__head')).not.toBeNull(),
     );
-    await expect(pastWindow(canvasElement, '.list__head *')).toEqual([]);
+    await expect(pastWindow(canvasElement, '.screen *')).toEqual([]);
     // Not squeezed beside the button, where the title broke letter by letter.
     await expect(
       brokenWords(canvasElement.querySelector('.list__head .list__title')!),
