@@ -190,6 +190,17 @@ it('Android: reading revoked during the read, the empty read deletes nothing', a
   expect(outbox.deleteDrinkEntry).not.toHaveBeenCalled();
 });
 
+it('Android: a failed read fails the pass, deletes nothing and keeps seen', async () => {
+  setHealthWater(736, true);
+  localStorage.setItem('oct.healthWaterSeen.736', '["hc:1"]');
+  android();
+  plugin.readSamples.mockRejectedValueOnce(new Error('background read'));
+  entries = () => [own, fromHealth];
+  await expect(syncHealthWater(db, p, 736, now)).rejects.toThrow();
+  expect(outbox.deleteDrinkEntry).not.toHaveBeenCalled();
+  expect(localStorage.getItem('oct.healthWaterSeen.736')).toBe('["hc:1"]');
+});
+
 it('iOS: an empty read deletes nothing', async () => {
   setHealthWater(736, true);
   entries = () => [own, fromHealth];
