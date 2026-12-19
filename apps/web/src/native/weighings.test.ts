@@ -20,7 +20,8 @@ const plan = (
   bodyFat: ReturnType<typeof sample>[],
   local: HealthWeighing[] = [],
   seen?: Set<string>,
-) => planWeighings({ weight, bodyFat }, local, WINDOW, seen);
+  known?: { weight: boolean; bodyFat: boolean },
+) => planWeighings({ weight, bodyFat }, local, WINDOW, seen, known);
 
 it('the day’s last weight and last body fat, rounded to 0.1', () => {
   const p = plan(
@@ -162,6 +163,52 @@ it('nothing read at all (iOS hides a refusal): nothing deleted', () => {
     [{ date: '2026-12-11', weightKg: 71, healthId: 'hk:b' }],
   );
   expect(p.del).toEqual([]);
+});
+
+it('Android, reading weight allowed: an empty read deletes the last weighing from Health', () => {
+  const p = plan(
+    [],
+    [],
+    [{ date: '2026-12-11', weightKg: 71, healthId: 'hc:b' }],
+    new Set(['hc:b']),
+    { weight: true, bodyFat: false },
+  );
+  expect(p.del).toEqual([{ date: '2026-12-11', healthId: 'hc:b' }]);
+  expect(p.seen).toEqual([]);
+});
+
+it('an empty body fat read keeps the stored body fat unless reading it is known to be allowed', () => {
+  const local = [
+    { date: '2026-12-12', weightKg: 72, bodyFatPct: 22, healthId: 'hk:1' },
+    // A new sample that day: the weight follows it, the body fat stays.
+    { date: '2026-12-13', weightKg: 73, bodyFatPct: 23, healthId: 'hk:old' },
+    // Typed in OCT: its body fat still goes to Health.
+    {
+      date: '2026-12-14',
+      weightKg: 74,
+      bodyFatPct: 24,
+      healthId: null,
+      rev: 2,
+    },
+  ];
+  const weight = [sample('hk:1', 12, 7, 72), sample('hk:2', 13, 7, 73.5)];
+  const seen = new Set(['hk:1', 'hk:old']);
+  const kept = plan(weight, [], local, seen);
+  expect(kept.put).toEqual([
+    { date: '2026-12-13', weightKg: 73.5, bodyFatPct: 23, healthId: 'hk:2' },
+  ]);
+  expect(kept.write.bodyFat.map((s) => [s.id, s.value])).toEqual([
+    ['oct:w:2026-12-14:fat', 24],
+  ]);
+  expect(kept.erase.bodyFat).not.toContain('oct:w:2026-12-14:fat');
+  const cleared = plan(weight, [], local, seen, {
+    weight: true,
+    bodyFat: true,
+  });
+  expect(cleared.put).toEqual([
+    { date: '2026-12-12', weightKg: 72, bodyFatPct: null, healthId: 'hk:1' },
+    { date: '2026-12-13', weightKg: 73.5, bodyFatPct: null, healthId: 'hk:2' },
+  ]);
 });
 
 it('writes the weighings typed in OCT, erases the rest of the window', () => {
