@@ -36,6 +36,12 @@ describe('TabBar', () => {
     expect(current[0]!.getAttribute('aria-current')).toBe('page');
   });
 
+  it('keeps the full tab name as the accessible name and the tooltip', async () => {
+    renderAt('/');
+    const diary = await screen.findByRole('link', { name: 'Diary' });
+    expect(diary.getAttribute('title')).toBe('Diary');
+  });
+
   it('marks Today only on its own screen', async () => {
     renderAt('/');
     expect(
