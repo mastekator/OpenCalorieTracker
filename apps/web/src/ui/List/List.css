@@ -329,10 +329,9 @@
   color: var(--color-text-secondary);
 }
 
-.list-row--icon ~ .list-row__foot {
-  padding-inline-start: calc(
-    var(--space-4) + var(--icon-size) * 1.25 + var(--space-3)
-  );
+/* The indent sits on the state, so an action on its own line gets the whole width. */
+.list-row--icon ~ .list-row__foot > :first-child {
+  margin-inline-start: calc(var(--icon-size) * 1.25 + var(--space-3));
 }
 
 /* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
