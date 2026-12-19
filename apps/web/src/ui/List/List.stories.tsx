@@ -245,50 +245,55 @@ export const TitleActionDark: Story = {
   globals: { theme: 'dark' },
 };
 /** The card's footer: the state on the left, a danger «Turn off» at the end; a long state wraps (OCT-187 1.2). */
-export const ActionFooter: Story = {
-  render: function Render() {
-    const { t } = useT();
-    return (
-      <List>
-        {[
-          { state: 'on', detail: '', disabled: false },
-          {
-            state: 'error',
-            detail: t('integr.webhooks.failing', {
-              name: 'ntfy.example.org/very-long-topic-name',
-            }),
-            disabled: false,
-          },
-          { state: 'on', detail: '', disabled: true },
-        ].map(({ state, detail, disabled }, k) => (
-          <ListRow
-            key={k}
-            icon={<KeyRound />}
-            description={t('integr.tokens.desc')}
-            onClick={noop}
-            action={
-              <div className="list-row__foot">
-                <IntegrationStatus state={state as IntegrationState}>
-                  {detail && `·\u00a0${detail}`}
-                </IntegrationStatus>
-                <button
-                  type="button"
-                  className="list-row__action list-row__action--danger"
-                  disabled={disabled}
-                  onClick={noop}
-                >
-                  {t('integr.turn_off')}
-                </button>
-              </div>
-            }
-          >
-            {t('integr.tokens.title')}
-          </ListRow>
-        ))}
-      </List>
-    );
-  },
-};
+function FooterRows({ long = false }: { long?: boolean }) {
+  const { t } = useT();
+  return (
+    <List>
+      {[
+        { state: 'on', detail: '', disabled: false },
+        {
+          state: 'error',
+          detail: t('integr.webhooks.failing', {
+            name: 'ntfy.example.org/very-long-topic-name',
+          }),
+          disabled: false,
+        },
+        { state: 'on', detail: '', disabled: true },
+        ...(long
+          ? [
+              { state: 'error', detail: NAME_80, disabled: false },
+              { state: 'off', detail: WORD_40, disabled: false },
+            ]
+          : []),
+      ].map(({ state, detail, disabled }, k) => (
+        <ListRow
+          key={k}
+          icon={<KeyRound />}
+          description={t('integr.tokens.desc')}
+          onClick={noop}
+          action={
+            <div className="list-row__foot">
+              <IntegrationStatus state={state as IntegrationState}>
+                {detail && `·\u00a0${detail}`}
+              </IntegrationStatus>
+              <button
+                type="button"
+                className="list-row__action list-row__action--danger"
+                disabled={disabled}
+                onClick={noop}
+              >
+                {t('integr.turn_off')}
+              </button>
+            </div>
+          }
+        >
+          {t('integr.tokens.title')}
+        </ListRow>
+      ))}
+    </List>
+  );
+}
+export const ActionFooter: Story = { render: () => <FooterRows /> };
 export const ActionFooterDark: Story = {
   ...ActionFooter,
   globals: { theme: 'dark' },
@@ -324,12 +329,13 @@ function LongRows() {
   );
 }
 
-/** OCT-1185: 320 px with 175 % text — labels, values and badges stay inside the row. */
+/** OCT-1185, OCT-1186: 320 px with 175 % text — labels, values, badges and footer actions stay inside the row. */
 export const Narrow320LargeText: Story = {
   render: () => (
     <div style={{ display: 'grid', gap: 'var(--section-gap)' }}>
       <Settings />
       <LongRows />
+      <FooterRows long />
     </div>
   ),
   globals: { viewport: { value: 'phone320' } },
@@ -346,9 +352,26 @@ export const Narrow320LargeText: Story = {
       for (const item of canvasElement.querySelectorAll('.list__item')) {
         const end = item.getBoundingClientRect().right;
         for (const el of item.querySelectorAll('*'))
-          expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
-            end + 0.5,
-          );
+          expect(
+            el.getBoundingClientRect().right,
+            `${el.className} «${el.textContent?.slice(0, 40)}»`,
+          ).toBeLessThanOrEqual(end + 0.5);
+      }
+      // A footer action never covers the state: with no room it takes its own line.
+      for (const action of canvasElement.querySelectorAll(
+        '.list-row__foot > .list-row__action',
+      )) {
+        const a = action.getBoundingClientRect();
+        const state = action.parentElement!.firstElementChild!;
+        if (state === action) continue;
+        for (const el of [state, ...state.querySelectorAll('*')]) {
+          const s = el.getBoundingClientRect();
+          const apart =
+            s.right <= a.left + 0.5 ||
+            s.bottom <= a.top + 0.5 ||
+            s.top >= a.bottom - 0.5;
+          expect(apart).toBe(true);
+        }
       }
       // A short one-word value («English», «3») keeps one line, not a letter per line.
       for (const value of canvasElement.querySelectorAll('.list-row__value')) {
