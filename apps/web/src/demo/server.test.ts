@@ -345,7 +345,22 @@ describe('demoApi: the queue routes (OCT-626)', () => {
     expect(
       await put(`/api/weighings/${day(4)}`, { weightKg: 74 }),
     ).toMatchObject({ weighing: { healthId: 'hk:d', healthEdited: true } });
+    // Deleted in Health: a late repeat stays out, another sample is taken (OCT-1172).
+    await put(`/api/weighings/${day(5)}`, { weightKg: 76, healthId: 'hk:e' });
+    await demoApi(`/api/weighings/${day(5)}?healthId=hk:e`, any, {
+      method: 'DELETE',
+    });
+    expect(
+      await put(`/api/weighings/${day(5)}`, { weightKg: 76, healthId: 'hk:e' }),
+    ).toMatchObject({ weighing: null });
+    expect(
+      await put(`/api/weighings/${day(5)}`, { weightKg: 77, healthId: 'hk:f' }),
+    ).toMatchObject({ weighing: { weightKg: 77, healthId: 'hk:f' } });
     await demoApi('/api/weighings?source=health', any, { method: 'DELETE' });
+    // Turned off: the sync forgets the samples, so turning it on brings them back.
+    expect(
+      await put(`/api/weighings/${day(5)}`, { weightKg: 77, healthId: 'hk:f' }),
+    ).toMatchObject({ weighing: { weightKg: 77 } });
     const { weighings } = await sync(0);
     const kg = Object.fromEntries(weighings!.map((w) => [w.date, w.weightKg]));
     expect([kg[day(1)], kg[day(2)], kg[day(3)], kg[day(4)]]).toEqual([

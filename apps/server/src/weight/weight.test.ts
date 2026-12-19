@@ -380,12 +380,25 @@ describe('weighings from Health (ADR-0066 §1)', () => {
       70.5, 71, 72,
     ]);
     await t.call('DELETE', `/weighings/${D2}?healthId=hk:b`);
-    expect(row(t, D2)).toMatchObject({ kg: null, id: null });
+    expect(row(t, D2)).toMatchObject({ kg: null, id: 'hk:b' });
+    // A late repeat of that sample from another device stays out (OCT-1172).
     await health(t, D2, 71, 'hk:b');
-    expect(row(t, D2).kg).toBe(71);
+    expect(row(t, D2).kg).toBe(null);
+    await health(t, D2, 71.2, 'hk:y');
+    expect(row(t, D2)).toMatchObject({ kg: 71.2, id: 'hk:y' });
     expect(
       (await t.call('DELETE', `/weighings/${D2}?healthId=nope`)).status,
     ).toBe(400);
+  });
+
+  it('typed over a weighing deleted in Health is the user’s own; the late sample stays out (OCT-1172)', async () => {
+    const t = await setup();
+    await health(t, TODAY, 70, 'hk:a');
+    await t.call('DELETE', `/weighings/${TODAY}?healthId=hk:a`);
+    await t.weigh(TODAY, 72);
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+    await health(t, TODAY, 70, 'hk:a');
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
   });
 
   it('deletes all unedited weighings from Health and follows the profile (AC 5)', async () => {

@@ -56,14 +56,17 @@ export function putWeighing(
 /**
  * Marks the day's weighing deleted (NULL keeps it for sync); no weighing is a no-op. Inside a
  * transaction. The user's deletion keeps `health_id`, so the same Health sample never returns;
- * with `healthId` (deleted in Health) only an unedited weighing from that sample goes, and its
- * day is free for a new one (ADR-0066 §1). Returns whether anything was deleted.
+ * with `healthId` (deleted in Health) only an unedited weighing from that sample goes; it keeps
+ * the id too, so a late repeat of that sample from another device stays out, while its day is
+ * free for another sample (ADR-0066 §1, OCT-1172). `forget` drops the id, so the sample may
+ * come back. Returns whether anything was deleted.
  */
 export function deleteWeighing(
   db: Database,
   userId: number,
   date: string,
   healthId?: string,
+  forget = false,
 ) {
   const exists = db
     .prepare(
@@ -75,7 +78,7 @@ export function deleteWeighing(
   if (!exists) return false;
   db.prepare(
     `UPDATE weighings SET weight_kg = NULL, body_fat_pct = NULL, import_id = NULL${
-      healthId === undefined ? '' : ', health_id = NULL'
+      forget ? ', health_id = NULL' : ''
     }, rev = ?, updated_at = ? WHERE user_id = ? AND date = ?`,
   ).run(bumpRev(db, userId), Date.now(), userId, date);
   return true;
@@ -146,7 +149,7 @@ export function deleteHealthWeighings(db: Database, userId: number) {
       'SELECT date, health_id AS id FROM weighings WHERE user_id = ? AND health_id IS NOT NULL AND health_edited = 0 AND weight_kg IS NOT NULL',
     )
     .all(userId) as { date: string; id: string }[];
-  for (const r of rows) deleteWeighing(db, userId, r.date, r.id);
+  for (const r of rows) deleteWeighing(db, userId, r.date, r.id, true);
 }
 
 /**
