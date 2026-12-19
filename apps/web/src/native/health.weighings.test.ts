@@ -137,6 +137,50 @@ it('writing refused: the import still counts', async () => {
   plugin.deleteSamples.mockReset();
 });
 
+it('an empty first transfer: the first pass that brings a weighing replaces it, an empty one does not', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{"n":0,"m":0}');
+  await syncHealthWeighings(db, p, 736, now);
+  expect(localStorage.getItem('oct.healthWeighingsImport.736')).toBe(
+    '{"n":0,"m":0}',
+  );
+  plugin.readSamples.mockImplementation(async ({ type }) => ({
+    samples:
+      type === 'weight'
+        ? [
+            {
+              id: 'hk:1',
+              time: new Date(2026, 11, 13, 8).toISOString(),
+              value: 71,
+            },
+          ]
+        : [],
+  }));
+  await syncHealthWeighings(db, p, 736, now);
+  expect(localStorage.getItem('oct.healthWeighingsImport.736')).toBe(
+    '{"n":1,"m":0}',
+  );
+  // Set once: later passes leave a non-empty result alone.
+  plugin.readSamples.mockImplementation(async ({ type }) => ({
+    samples:
+      type === 'weight'
+        ? [
+            {
+              id: 'hk:2',
+              time: new Date(2026, 11, 14, 8).toISOString(),
+              value: 70,
+            },
+          ]
+        : [],
+  }));
+  await syncHealthWeighings(db, p, 736, now);
+  expect(localStorage.getItem('oct.healthWeighingsImport.736')).toBe(
+    '{"n":1,"m":0}',
+  );
+  plugin.readSamples.mockReset();
+  plugin.readSamples.mockResolvedValue({ samples: [] });
+});
+
 it('a failing «Weigh-ins» does not stop meals, and failing meals do not stop weigh-ins', async () => {
   vi.stubEnv('MODE', 'native');
   localStorage.setItem('oct.healthMeals.736', '1');
