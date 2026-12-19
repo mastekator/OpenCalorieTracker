@@ -166,9 +166,22 @@ function EntryRow({
             <span className="water-day__name">{name}</span>
           )}
           <span className="water-day__sub">
+            {/* kcal joins the caption (OCT-1163): a column of its own squeezed the name at 320 px. */}
             <span>
-              {time} · {volume(entry.ml)}
-              {!entry.countsWater && ` · ${t('water.not_water')}`}
+              {[
+                time,
+                volume(entry.ml),
+                entry.kcal > 0 &&
+                  t('meal.kcal', { n: num(Math.round(entry.kcal)) }),
+                !entry.countsWater && t('water.not_water'),
+              ]
+                .filter(Boolean)
+                .map((part, i) => (
+                  <span key={i}>
+                    {i > 0 && ' · '}
+                    <span className="water-day__nowrap">{part}</span>
+                  </span>
+                ))}
             </span>
             {source && <HealthMark source={source} />}
             {pending && (
@@ -185,11 +198,6 @@ function EntryRow({
             )}
           </span>
         </span>
-        {entry.kcal > 0 && (
-          <span className="water-day__kcal">
-            {t('meal.kcal', { n: num(Math.round(entry.kcal)) })}
-          </span>
-        )}
         <button
           type="button"
           className="water-day__delete"
@@ -204,7 +212,7 @@ function EntryRow({
         >
           <Trash2 aria-hidden="true" />
         </button>
-        {/* Own line under name and caption (OCT-627 2a), so the kcal column does not squeeze it. */}
+        {/* Own line under name and caption (OCT-627 2a), so it does not squeeze the name. */}
         {onSave && (
           <span className="water-day__save">
             <SaveDrinkButton name={name} onClick={onSave} />
