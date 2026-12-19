@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, waitFor } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { SHAKE } from '../kitchen/fixtures';
 import { useRow } from './fixtures';
 import { WaterCard } from './WaterCard';
@@ -217,4 +218,36 @@ export const MenuRecipeDark: Story = {
   ...recipes,
   ...menuOf(8),
   globals: dark,
+};
+
+/** 320 px, large text: long names wrap and end in an ellipsis, the chevron stays by the unit (OCT-1169). */
+const longNames = {
+  decorators: [largeText],
+  args: {
+    ml: 1750,
+    drinks: [
+      {
+        key: 'custom:2',
+        name: 'Coffee with oat milk, cinnamon, vanilla syrup and a small pinch of sea salt, hot',
+        illustration: 'coffee' as const,
+        countsWater: true,
+        per100: { kcal: 48, proteinG: 1.5, fatG: 2, carbsG: 6 },
+      },
+      {
+        key: 'custom:3',
+        name: 'Superlongcoconutalmondoatcashewmilkshake',
+        illustration: 'coffee' as const,
+        countsWater: true,
+        per100: { kcal: 48, proteinG: 1.5, fatG: 2, carbsG: 6 },
+      },
+    ],
+  },
+};
+export const NarrowLargeTextLongNames: Story = {
+  ...longNames,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const NarrowLargeTextLongNamesRuDark: Story = {
+  ...longNames,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
 };

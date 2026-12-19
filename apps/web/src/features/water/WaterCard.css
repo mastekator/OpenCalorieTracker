@@ -48,6 +48,10 @@
 }
 
 .water-card__big {
+  /* The number and «unit ›» wrap as two pieces on narrow screens with large text (OCT-1169). */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   font-size: var(--text-large-title-size);
   line-height: var(--text-large-title-lh);
   font-weight: 700;
@@ -60,6 +64,8 @@
   font-size: var(--text-subhead-size);
   font-weight: 400;
   letter-spacing: normal;
+  /* The chevron sticks to the unit, never on a line of its own (OCT-1169). */
+  white-space: nowrap;
 }
 
 .water-card__chevron {
@@ -275,6 +281,8 @@
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-lh);
   text-align: center;
+  /* A long word wraps, so the clamp ends in an ellipsis, not a cut letter (OCT-1169). */
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

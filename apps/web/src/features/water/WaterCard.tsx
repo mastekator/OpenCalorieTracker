@@ -290,11 +290,13 @@ export function WaterCard({
             </span>
             <span className="water-card__big">
               {big}
-              <span className="water-card__unit">{unit}</span>
-              <ChevronRight
-                className="water-card__chevron"
-                aria-hidden="true"
-              />
+              <span className="water-card__unit">
+                {unit}
+                <ChevronRight
+                  className="water-card__chevron"
+                  aria-hidden="true"
+                />
+              </span>
             </span>
             <span className="water-card__of">
               {t('water.of', { goal: volume(goalMl), pct })}
