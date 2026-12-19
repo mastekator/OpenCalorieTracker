@@ -251,3 +251,13 @@ export const NarrowLargeTextLongNamesRuDark: Story = {
   ...longNames,
   globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
 };
+export const NarrowLargeText10000: Story = {
+  ...longNames,
+  args: { ...longNames.args, ml: 10000 },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const NarrowLargeText10000RuDark: Story = {
+  ...longNames,
+  args: { ...longNames.args, ml: 10000 },
+  globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
+};

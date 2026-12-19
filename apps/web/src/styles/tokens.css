@@ -69,6 +69,7 @@
   --past-dot-size: 10px;        /* OCT-184: «Done N of 3» dot of a past month */
   --progress-height: 8px;       /* kcal & macro bars on Today / Diary / Week */
   --water-figure-size: 120px;   /* OCT-147: water glass height on the Water card */
+  --water-big-fit: 28cqi;       /* OCT-1169: «10,000» fits the Water card sum column */
   --drink-tile-size: 56px;      /* OCT-147: round drink tile in the drinks row (hit area = tile + label) */
   --drink-photo-size: 88px;     /* OCT-627: own drink photo in the drink sheet, a larger row tile */
   --drink-menu-width: 260px;    /* OCT-147 1.2: the drink amount menu */
