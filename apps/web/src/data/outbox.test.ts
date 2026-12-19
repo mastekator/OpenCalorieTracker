@@ -1684,6 +1684,21 @@ describe('editing a drink entry (ADR-0051 §4)', () => {
     ]);
   });
 
+  it('water from Health edited before its create went is sent as edited', async () => {
+    const water = { ...tea, drinkKey: 'water' } as const;
+    const id = await createDrinkEntry(db, water, 'hk:1');
+    await settle();
+    await unsend();
+    serve({});
+    expect(await editDrinkEntry(db, id, { ml: 400 })).toBe('done');
+    expect(await ops()).toMatchObject([
+      { body: { ml: 400, healthId: 'hk:1', healthEdited: true } },
+    ]);
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      healthEdited: true,
+    });
+  });
+
   it('a new drink takes its snapshot into the queued body', async () => {
     await db.put('drinks', cocoa as never);
     const id = await createDrinkEntry(db, tea);

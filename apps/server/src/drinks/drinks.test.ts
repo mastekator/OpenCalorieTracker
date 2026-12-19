@@ -808,6 +808,25 @@ describe('drink entries from Health (ADR-0066 §1)', () => {
     expect((await t.call('DELETE', `/drink-entries/${HK}`)).status).toBe(204);
   });
 
+  it('creates an entry edited before its send as edited, kept by a Health delete', async () => {
+    const t = await setup();
+    const res = await t.log({
+      drinkKey: 'water',
+      clientId: HK,
+      healthId: HK,
+      healthEdited: true,
+    });
+    expect(await res.json()).toMatchObject({ healthEdited: true });
+    await t.call('DELETE', `/drink-entries/${HK}?healthId=${HK}`);
+    expect(
+      t.db.prepare('SELECT deleted FROM drink_entries').pluck().get(),
+    ).toBe(0);
+    // healthEdited only comes with a healthId.
+    expect(
+      (await t.log({ drinkKey: 'water', healthEdited: true })).status,
+    ).toBe(400);
+  });
+
   it('leaves entries logged in OCT as they were', async () => {
     const t = await setup();
     const entry = (await (
