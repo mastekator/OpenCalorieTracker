@@ -38,6 +38,7 @@
 }
 
 .list__rows {
+  container: list / inline-size;
   padding: 0;
   list-style: none;
   background: var(--color-surface);
@@ -262,6 +263,27 @@
   text-align: end;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+/* Large text on a narrow screen (from 125 % at 320 px): a value that does not fit beside the label
+   moves under it with its chevron, pushed to the end, instead of a letter per line (OCT-1185). */
+@container list (max-width: 15rem) {
+  .list-row {
+    flex-wrap: wrap;
+  }
+
+  .list-row__value {
+    margin-inline-start: auto;
+  }
+
+  /* The value reserves the chevron's room, so the chevron never wraps alone. */
+  .list-row__value:has(+ .list-row__chevron) {
+    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+  }
+
+  .list-row__value + .list-row__chevron {
+    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
 }
 
 .list-row[aria-disabled] .list-row__value {
