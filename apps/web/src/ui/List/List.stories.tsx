@@ -352,9 +352,10 @@ export const Narrow320LargeText: Story = {
       for (const item of canvasElement.querySelectorAll('.list__item')) {
         const end = item.getBoundingClientRect().right;
         for (const el of item.querySelectorAll('*'))
-          expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
-            end + 0.5,
-          );
+          expect(
+            el.getBoundingClientRect().right,
+            `${el.className} «${el.textContent?.slice(0, 40)}»`,
+          ).toBeLessThanOrEqual(end + 0.5);
       }
       // A footer action never covers the state: with no room it takes its own line.
       for (const action of canvasElement.querySelectorAll(
