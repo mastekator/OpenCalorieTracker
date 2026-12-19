@@ -337,7 +337,7 @@
 
 /* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
 .list-row__foot > :first-child {
-  flex: 1 1 8em;
+  flex: 1 1 6em;
   min-width: 0;
 }
 
