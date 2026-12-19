@@ -35,10 +35,11 @@ export function TabBar({ items, onAdd, onLongPress }: Props) {
       <Link
         href={href}
         className="tabbar__tab"
+        title={label}
         aria-current={isCurrent(href, also) ? 'page' : undefined}
       >
         <Icon aria-hidden="true" />
-        {label}
+        <span className="tabbar__label">{label}</span>
       </Link>
     </li>
   );
