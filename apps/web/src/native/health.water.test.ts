@@ -16,9 +16,46 @@ const plugin = vi.hoisted(() => ({
   })),
   writeSamples: vi.fn<HealthPlugin['writeSamples']>(async () => {}),
   deleteSamples: vi.fn<HealthPlugin['deleteSamples']>(async () => {}),
+  checkAuthorization: vi.fn<HealthPlugin['checkAuthorization']>(async () => ({
+    meals: true,
+    weighings: true,
+    weighingsRead: true,
+    waterRead: true,
+    water: true,
+    height: true,
+  })),
 }));
 vi.mock('../data/outbox', () => outbox);
 vi.mock('@oct/health', () => ({ Health: plugin }));
+
+const android = () =>
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValueOnce('Android 14');
+const revoke = () =>
+  plugin.checkAuthorization.mockResolvedValueOnce({
+    meals: true,
+    weighings: true,
+    weighingsRead: true,
+    waterRead: false,
+    water: true,
+    height: true,
+  });
+const fromHealth: DrinkEntry = {
+  clientId: 'hc:1',
+  healthId: 'hc:1',
+  date: '2026-12-14',
+  takenAt: new Date(2026, 11, 14, 8).toISOString(),
+  drinkKey: 'water',
+  illustration: 'drinks-water',
+  ml: 300,
+  kcal: 0,
+  proteinG: 0,
+  fatG: 0,
+  carbsG: 0,
+  countsWater: true,
+  rev: 4,
+  deleted: false,
+};
+let entries: () => DrinkEntry[] = () => [own];
 
 const own: DrinkEntry = {
   clientId: 'own',
@@ -45,7 +82,7 @@ const db = {
         : key === 'settings'
           ? { waterEnabled }
           : undefined,
-  getAll: async () => [own],
+  getAll: async () => entries(),
 } as unknown as Db;
 const p = plugin as unknown as HealthPlugin;
 const now = new Date(2026, 11, 14, 12);
@@ -58,6 +95,7 @@ const foreign = {
 afterEach(() => {
   localStorage.clear();
   waterEnabled = true;
+  entries = () => [own];
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -116,4 +154,43 @@ it('a pass reads no water while the switch is off; off forgets what was seen', a
   expect(localStorage.getItem('oct.healthWaterSeen.736')).toBeNull();
   await syncHealthNow(db, 736);
   expect(plugin.readSamples).not.toHaveBeenCalled();
+});
+
+it('Android: an empty read while reading is allowed deletes the last water from Health', async () => {
+  setHealthWater(736, true);
+  android();
+  entries = () => [own, fromHealth];
+  await syncHealthWater(db, p, 736, now);
+  expect(outbox.deleteDrinkEntry).toHaveBeenCalledWith(db, 'hc:1', 'hc:1');
+});
+
+it('Android: reading revoked, nothing that came in is deleted or read', async () => {
+  setHealthWater(736, true);
+  android();
+  revoke();
+  entries = () => [own, fromHealth];
+  await syncHealthWater(db, p, 736, now);
+  expect(plugin.readSamples).not.toHaveBeenCalled();
+  expect(outbox.deleteDrinkEntry).not.toHaveBeenCalled();
+  expect(outbox.createDrinkEntry).not.toHaveBeenCalled();
+});
+
+it('Android: reading revoked during the read, the empty read deletes nothing', async () => {
+  setHealthWater(736, true);
+  android();
+  plugin.readSamples.mockImplementationOnce(async () => {
+    revoke();
+    return { samples: [] };
+  });
+  entries = () => [own, fromHealth];
+  await syncHealthWater(db, p, 736, now);
+  expect(outbox.deleteDrinkEntry).not.toHaveBeenCalled();
+});
+
+it('iOS: an empty read deletes nothing', async () => {
+  setHealthWater(736, true);
+  entries = () => [own, fromHealth];
+  await syncHealthWater(db, p, 736, now);
+  expect(plugin.readSamples).toHaveBeenCalled();
+  expect(outbox.deleteDrinkEntry).not.toHaveBeenCalled();
 });

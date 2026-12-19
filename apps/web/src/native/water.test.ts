@@ -41,6 +41,7 @@ describe('planWater', () => {
         entry({ clientId: 'd', drinkKey: null }),
       ],
       FROM,
+      false,
     );
     expect(plan.write).toEqual([
       {
@@ -59,6 +60,7 @@ describe('planWater', () => {
       [sample('hk:1', 299.6), sample('hk:2', 5000), sample('hk:3')],
       [entry({ clientId: 'hk:3', healthId: 'hk:3', rev: 9 })],
       FROM,
+      false,
     );
     expect(plan.create).toEqual([
       {
@@ -74,7 +76,13 @@ describe('planWater', () => {
   });
 
   it('does not bring back what the user deleted', () => {
-    const plan = planWater([sample('hk:1')], [], FROM, new Set(['hk:1']));
+    const plan = planWater(
+      [sample('hk:1')],
+      [],
+      FROM,
+      false,
+      new Set(['hk:1']),
+    );
     expect(plan.create).toEqual([]);
     expect(plan.seen).toEqual(['hk:1']);
   });
@@ -88,6 +96,7 @@ describe('planWater', () => {
         entry({ clientId: 'hk:9', healthId: 'hk:9' }),
       ],
       FROM,
+      false,
     );
     expect(plan.del).toEqual([{ clientId: 'hk:1', healthId: 'hk:1' }]);
   });
@@ -97,8 +106,26 @@ describe('planWater', () => {
       [],
       [entry({ clientId: 'hk:1', healthId: 'hk:1' })],
       FROM,
+      false,
+      new Set(['hk:1', 'hk:9']),
     );
     expect(plan.del).toEqual([]);
+    expect(plan.seen).toEqual(['hk:1', 'hk:9']);
+  });
+
+  it('an empty read known to be allowed deletes the last unedited entry', () => {
+    const plan = planWater(
+      [],
+      [
+        entry({ clientId: 'hk:1', healthId: 'hk:1' }),
+        entry({ clientId: 'hk:2', healthId: 'hk:2', healthEdited: true }),
+      ],
+      FROM,
+      true,
+      new Set(['hk:1']),
+    );
+    expect(plan.del).toEqual([{ clientId: 'hk:1', healthId: 'hk:1' }]);
+    expect(plan.seen).toEqual([]);
   });
 
   it('erases own copies of deleted or changed entries, not old or unsent ones', () => {
@@ -111,6 +138,7 @@ describe('planWater', () => {
         entry({ clientId: 'unsent', rev: undefined }),
       ],
       FROM,
+      false,
       new Set(),
       ['oct:d:kept', 'oct:d:gone', 'oct:d:coffee', 'oct:d:old', 'oct:d:unsent'],
     );

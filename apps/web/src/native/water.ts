@@ -20,12 +20,14 @@ const ownId = (clientId: string) => `oct:d:${clientId}`;
 /**
  * Water both ways (ADR-0066 §4): only entries with `drinkKey = 'water'` go to Health; other
  * apps' samples of the window come in. Our own samples are never read back (`oct:`), so nothing
- * doubles. `from` is the window's first local date; `written` — own ids written by earlier passes.
+ * doubles. `from` is the window's first local date; `emptyKnown`: an empty read means none is there
+ * (iOS may hide a refused read as an empty one); `written` — own ids written by earlier passes.
  */
 export function planWater(
   samples: HealthSample[],
   local: DrinkEntry[],
   from: string,
+  emptyKnown: boolean,
   seen: ReadonlySet<string> = new Set(),
   written: readonly string[] = [],
 ): WaterPlan {
@@ -50,6 +52,8 @@ export function planWater(
         date: new Date(s.time).toLocaleDateString('sv'),
       });
   }
+  // A maybe-refused empty read keeps what was seen: water deleted in OCT does not come back later.
+  if (!samples.length && !emptyKnown) plan.seen = [...seen];
   const inHealth = new Set(samples.map((s) => s.id));
   const own = new Set<string>();
   const pending = new Set<string>();
@@ -59,9 +63,8 @@ export function planWater(
       if (!e.healthId && e.drinkKey === 'water') own.add(ownId(e.clientId));
       continue;
     }
-    // An empty read on iOS may be a refused one: then nothing is deleted.
     if (e.healthId && !e.healthEdited && !inHealth.has(e.healthId)) {
-      if (samples.length)
+      if (samples.length || emptyKnown)
         plan.del.push({ clientId: e.clientId, healthId: e.healthId });
       continue;
     }
