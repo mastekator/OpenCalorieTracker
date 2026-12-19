@@ -97,8 +97,27 @@ describe('planWater', () => {
       ],
       FROM,
       false,
+      new Set(['hk:1', 'hk:2', 'hk:9']),
     );
     expect(plan.del).toEqual([{ clientId: 'hk:1', healthId: 'hk:1' }]);
+  });
+
+  it('never deletes water from another device’s Health (OCT-1158)', () => {
+    const plan = planWater(
+      [sample('hc:9')],
+      [
+        // Another platform's id, and the same prefix but never seen by this device.
+        entry({ clientId: 'hk:1', healthId: 'hk:1', healthEdited: false }),
+        entry({ clientId: 'hc:2', healthId: 'hc:2', healthEdited: false }),
+        entry({ clientId: 'hc:9', healthId: 'hc:9' }),
+      ],
+      FROM,
+      true,
+      new Set(['hc:9']),
+    );
+    expect(plan.del).toEqual([]);
+    expect(plan.write).toEqual([]);
+    expect(plan.erase).toEqual([]);
   });
 
   it('deletes nothing on an empty read (maybe refused)', () => {

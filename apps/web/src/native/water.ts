@@ -63,7 +63,13 @@ export function planWater(
       if (!e.healthId && e.drinkKey === 'water') own.add(ownId(e.clientId));
       continue;
     }
-    if (e.healthId && !e.healthEdited && !inHealth.has(e.healthId)) {
+    // Only a sample this device saw in its own Health: another device's entry is never deleted.
+    if (
+      e.healthId &&
+      !e.healthEdited &&
+      seen.has(e.healthId) &&
+      !inHealth.has(e.healthId)
+    ) {
       if (samples.length || emptyKnown)
         plan.del.push({ clientId: e.clientId, healthId: e.healthId });
       continue;
