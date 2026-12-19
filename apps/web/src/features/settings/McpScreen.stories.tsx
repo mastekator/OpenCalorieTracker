@@ -129,7 +129,9 @@ export const TokenCreated: Story = {
     await userEvent.click(
       await canvas.findByText(tr(globals, 'integr.mcp.create')),
     );
-    await canvas.findByText(tr(globals, 'integr.mcp.created_sub'));
+    await canvas.findByText(
+      tr(globals, 'integr.mcp.created_sub').replace(/\s/g, ' '),
+    );
   },
 };
 export const TokenCreatedDark: Story = { ...TokenCreated, ...dark };

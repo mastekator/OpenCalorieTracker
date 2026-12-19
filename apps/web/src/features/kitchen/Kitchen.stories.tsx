@@ -224,7 +224,7 @@ const CAN_COOK: Story = {
   play: async ({ canvasElement }) => {
     fireEvent.click(
       await within(canvasElement).findByRole('radio', {
-        name: /^(Can cook|Можно приготовить) · /,
+        name: /^(Can cook|Можно приготовить)\s· /,
       }),
     );
   },

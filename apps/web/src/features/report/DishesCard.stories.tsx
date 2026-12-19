@@ -51,9 +51,11 @@ export const AllFrequent: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(
-      await c.findByRole('button', { name: /Show all · 10/ }),
+      await c.findByRole('button', { name: /Show all\s· 10/ }),
     );
-    await expect(c.queryByRole('button', { name: /Show all · 10/ })).toBeNull();
+    await expect(
+      c.queryByRole('button', { name: /Show all\s· 10/ }),
+    ).toBeNull();
   },
 };
 
