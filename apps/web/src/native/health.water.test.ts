@@ -159,6 +159,7 @@ it('a pass reads no water while the switch is off; off forgets what was seen', a
 it('Android: an empty read while reading is allowed deletes the last water from Health', async () => {
   setHealthWater(736, true);
   android();
+  localStorage.setItem('oct.healthWaterSeen.736', '["hc:1"]');
   entries = () => [own, fromHealth];
   await syncHealthWater(db, p, 736, now);
   expect(outbox.deleteDrinkEntry).toHaveBeenCalledWith(db, 'hc:1', 'hc:1');
