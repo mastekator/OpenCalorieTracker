@@ -52,6 +52,10 @@ const preview: Preview = {
           name: 'Narrow window 800',
           styles: { width: '800px', height: '800px' },
         },
+        desktop1024: {
+          name: 'Desktop 1024',
+          styles: { width: '1024px', height: '768px' },
+        },
         desktop: {
           name: 'Desktop 1280',
           styles: { width: '1280px', height: '800px' },

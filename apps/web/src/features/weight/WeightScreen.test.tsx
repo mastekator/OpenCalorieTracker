@@ -445,7 +445,9 @@ describe('WeightView: source of a weighing from Health (OCT-1141)', () => {
       })),
     );
     try {
-      const { props } = await show({ weighings: diary });
+      const { props } = await show({
+        weighings: [w('2025-12-26', 81), ...diary],
+      });
       const rows = screen
         .getAllByRole('row')
         .map((r) =>
@@ -457,11 +459,59 @@ describe('WeightView: source of a weighing from Health (OCT-1141)', () => {
         'Sun, Nov 15 | 80.4 kg | — | —',
         'Sat, Nov 14 | 80.6 kg | — | —',
         'Fri, Nov 13 | 80.8 kg | — | Health Connect',
+        'Dec 26, 2025 | 81.0 kg | — | —',
       ]);
       fireEvent.click(screen.getByRole('button', { name: /^Sun,.Nov.15/ }));
       expect(props.onEdit).toHaveBeenCalledWith('2026-11-15');
+      // OCT-1173: no month titles in the table, so a row of another year shows the year.
+      expect(label(/^Dec.26,.2025/)).toBe('Dec 26, 2025, 81.0 kg');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('in Russian a row of another year shows the year too', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      render(
+        <I18nProvider>
+          <WeightView
+            today={TODAY}
+            units="metric"
+            weighings={[w('2025-12-26', 81), ...diary]}
+            profile={PROFILE}
+            online
+            onAdd={vi.fn()}
+            onEdit={vi.fn()}
+            onSetGoal={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+      await screen.findByRole('columnheader', { name: 'Когда' });
+      const days = screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => plain(r.children[0]!.textContent));
+      expect(days[0]).toMatch(/^Пн, 16 нояб\.?$/);
+      expect(days.at(-1)).toBe('26 дек. 2025 г.');
+      expect(
+        plain(
+          screen
+            .getByRole('button', { name: /^26.дек/ })
+            .getAttribute('aria-label'),
+        ),
+      ).toMatch(/^26 дек\. 2025 г\., 81,0 кг/);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
     }
   });
 });

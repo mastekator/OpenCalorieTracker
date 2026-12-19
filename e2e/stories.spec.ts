@@ -156,3 +156,22 @@ for (const locale of ['en', 'ru'])
         screen: `story ${story.id} ${locale} large`,
       });
     });
+
+// OCT-1173: the desktop weight table with a row of last year and the Source column fits its card at 1024 px.
+for (const locale of ['en', 'ru'])
+  test(`weight table fits 1024 px ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(
+      `iframe.html?id=screens-weight-weightscreen--from-health-desktop-1024&viewMode=story&globals=locale:${locale}`,
+    );
+    const table = page.locator('.weight-screen__table-wrap');
+    await expect(
+      table.getByText(/Apple Health|Здоровье/).first(),
+    ).toBeVisible();
+    await expect(table.getByText(/\b20\d\d\b/).first()).toBeVisible();
+    const { scroll, client } = await table.evaluate((e) => ({
+      scroll: e.scrollWidth,
+      client: e.clientWidth,
+    }));
+    expect(scroll, 'table width').toBeLessThanOrEqual(client);
+  });

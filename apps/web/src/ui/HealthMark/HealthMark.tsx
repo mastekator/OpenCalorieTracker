@@ -22,7 +22,7 @@ export function HealthMark({ source }: { source: HealthSource }) {
   return (
     <span className="health-mark">
       <Heart aria-hidden="true" />
-      {t(`weight.source.${source}`)}
+      <span>{t(`weight.source.${source}`)}</span>
     </span>
   );
 }
