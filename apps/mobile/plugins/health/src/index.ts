@@ -33,13 +33,15 @@ export type HealthMeal = {
 
 /**
  * Each field: writing is allowed; `weighingsRead`: reading weight is allowed (always true on iOS);
- * `waterRead`: reading water is known to be allowed (Android only: always false on iOS).
+ * `waterRead`, `bodyFatRead`: reading water, body fat is known to be allowed (Android only: always
+ * false on iOS, which never tells reads).
  */
 export type Authorization = {
   meals: boolean;
   weighings: boolean;
   weighingsRead: boolean;
   waterRead: boolean;
+  bodyFatRead: boolean;
   water: boolean;
   height: boolean;
 };

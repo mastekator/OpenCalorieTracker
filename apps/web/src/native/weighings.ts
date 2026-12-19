@@ -61,6 +61,8 @@ export function planWeighings(
   local: HealthWeighing[],
   window: WeighingWindow,
   seen: ReadonlySet<string> = new Set(),
+  /** Reading is known to be allowed (Android, checked before and after the read): empty means none. */
+  known = { weight: false, bodyFat: false },
 ): WeighingPlan {
   const weights = lastByDay(
     samples.weight,
@@ -70,6 +72,9 @@ export function planWeighings(
     samples.bodyFat,
     (v) => bodyFatPctSchema.safeParse(v).success,
   );
+  // An empty read may be a refused one: then what is known stays.
+  const weightRead = weights.size > 0 || known.weight;
+  const fatRead = fats.size > 0 || known.bodyFat;
   const rows = new Map(local.map((w) => [w.date, w]));
   const plan: WeighingPlan = {
     put: [],
@@ -85,13 +90,14 @@ export function planWeighings(
       row?.healthId && !row.healthEdited && seen.has(row.healthId);
     const weight = weights.get(date);
     if (!weight) {
-      // An empty read on iOS may be a refused one: then nothing is deleted.
-      if (fromHealth && weights.size)
+      if (fromHealth && weightRead)
         plan.del.push({ date, healthId: row.healthId! });
       continue;
     }
     plan.seen.push(weight.id);
-    const bodyFatPct = fats.get(date)?.value ?? null;
+    const bodyFatPct = fatRead
+      ? (fats.get(date)?.value ?? null)
+      : (row?.bodyFatPct ?? null);
     if (
       row
         ? fromHealth &&
@@ -107,8 +113,8 @@ export function planWeighings(
         healthId: weight.id,
       });
   }
-  // An empty read may be a refused one: what was seen is kept, so own weighings stay own.
-  if (!weights.size) plan.seen = [...seen];
+  // What was seen is kept then, so own weighings stay own.
+  if (!weightRead) plan.seen = [...seen];
   for (const date of dates(window.writeFrom, window.today)) {
     const row = rows.get(date);
     const id = `oct:w:${date}`;
