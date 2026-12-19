@@ -317,6 +317,7 @@
 
 .list-row__foot {
   display: flex;
+  flex-wrap: wrap;
   flex-basis: 100%;
   align-items: center;
   justify-content: space-between;
@@ -334,13 +335,14 @@
   );
 }
 
-/* The state takes the free room and wraps; the action never shrinks. */
+/* The state takes the free room and wraps; the action never shrinks: with no room it moves to its own line, at the end (OCT-1186). */
 .list-row__foot > :first-child {
-  flex: 1;
+  flex: 1 1 8em;
   min-width: 0;
 }
 
 .list-row__foot > .list-row__action {
+  margin-inline-start: auto;
   min-height: var(--tap-min);
   padding-inline: 0;
   font: inherit;
