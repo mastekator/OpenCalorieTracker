@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{o as t,s as n}from"./deviceAi-DotnPHce.js";import{et as r,p as i}from"./DataContext-B-LCtjZK.js";function a(){let e=r(),{user:t}=n();return e?.units??t?.units??`metric`}function o(){return(o=e((()=>{t(),i()})))()}export{a as n,o as t};

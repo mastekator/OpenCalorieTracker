@@ -1,0 +1,49 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{t}from"./react-DlPsW1c0.js";import{Hi as n,k as r,n as i,zi as a}from"./dist-2fH6Nw1t.js";import{i as o,r as s}from"./i18n-cbM58qSU.js";import{t as c}from"./jsx-runtime-MKhVqBIO.js";import{n as l,t as u}from"./cloud-off-BVnjbdaY.js";import{n as d,t as f}from"./search-x-DKS_Uttw.js";import{i as p,o as m,s as h,t as g}from"./client-By-X32Aa.js";import{n as _,t as v}from"./Button-EfFqPAOm.js";import{n as y,t as b}from"./ScreenState-CXGQ5ldN.js";import{A as x,Dt as S,Mt as C,Ot as w,et as T,p as E,z as D}from"./DataContext-B-LCtjZK.js";import{r as O,t as k}from"./BarcodeField-J4liTAs8.js";async function A(e,t){try{return await p(`/api/barcodes/${e}`,a,{signal:t})}catch(e){if(!(e instanceof g)||h(e))throw e;return{product:null,from:null,off:e.status===0?`offline`:`down`}}}function j(e){let t=x(),n=T(),r=D(e)?.barcode.blocked??!1;return{barcode:!n||r?void 0:n.offEnabled?`on`:n.offHintAt?void 0:`ask`,onBarcodeConsent:e=>{let n=new Date().toISOString();C(t,e?{offEnabled:!0,offHintAt:n}:{offHintAt:n}).then(()=>e?S(t):void 0).catch(()=>{})}}}function M(e){let t=e.brand?.trim(),n=e.name?.trim(),i=t&&n&&!n.toLowerCase().includes(t.toLowerCase())?`${t} ${n}`:n||t,a=e.servingText?r(e.servingText):null;return{mode:`barcode`,name:i?i.slice(0,80):null,doseAmount:a?.amount??null,doseUnit:a?.unit??null}}function N({onDone:e,onPhoto:t,lookup:r=A}){let{t:i}=o(),[a,s]=(0,P.useState)(``),[c,l]=(0,P.useState)(),[d,p]=(0,P.useState)(!1),m=(0,P.useRef)(``);m.current=n(a)??``,(0,P.useEffect)(()=>()=>void(m.current=``),[]);let h=t=>{t.product?e({...M(t.product),barcode:m.current}):l(t)},g=async()=>{let e=n(a);if(!e)return;p(!0);let t=await r(e).catch(()=>c);p(!1),m.current===e&&h(t)},_=c?.off===`down`||c?.off===`offline`,y=c?.off===`offline`?i(`supp.need_net`):_?i(`supp.bc_down_retry`):c?.off===`disabled`||c?.off===`blocked`?i(`manual_dish.barcode.off_${c.off}`):n(a);return(0,F.jsxs)(`div`,{className:`supp-barcode`,children:[(0,F.jsx)(k,{quiet:!0,value:a,onChange:e=>{s(e),l(void 0)},lookup:r,onResult:h}),c&&(0,F.jsx)(b,{icon:_?(0,F.jsx)(u,{}):(0,F.jsx)(f,{}),tone:_?`warning`:`neutral`,role:`status`,title:i(_?`supp.bc_down`:`supp.bc_not_found`),action:(0,F.jsxs)(F.Fragment,{children:[t&&(0,F.jsx)(v,{onClick:t,children:i(`supp.way_snap`)}),(0,F.jsx)(v,{variant:t?`tonal`:`primary`,onClick:()=>m.current?e({mode:`code`,barcode:m.current}):e(),children:i(`supp.way_manual`)}),_&&(0,F.jsx)(v,{variant:`plain`,loading:d,onClick:()=>void g(),children:i(`common.retry`)})]}),children:y})]})}var P,F;function I(){return(I=e((()=>{P=t(),l(),d(),i(),m(),E(),w(),s(),O(),_(),y(),F=c(),N.__docgenInfo={description:`OCT-144 3.4–3.6 and D.2: barcode digits → the form; a miss offers the other ways.`,methods:[],displayName:`SupplementBarcode`,props:{onDone:{required:!0,tsType:{name:`signature`,type:`function`,raw:`(draft?: SupplementDraft) => void`,signature:{arguments:[{type:{name:`intersection`,raw:`Partial<
+  Pick<
+    SupplementLabel,
+    'name' | 'doseAmount' | 'doseUnit' | 'composition' | 'dropped' | 'truncated'
+  >
+> & {
+  /** The code read from the photo or typed; saved with the supplement (OCT-1041). */
+  barcode?: string;
+  /** Whose the composition is: label, base or both (ADR-0060 §7). */
+  compositionSource?: CompositionSource | null;
+} & (
+    | { mode: 'label'; noBarcode?: boolean }
+    | { mode: 'checked' | 'guess' | 'barcode' | 'both' }
+    /** Only the code: it is not in the base, the rest is typed by hand. */
+    | { mode: 'code' }
+    | { mode: 'error'; error: ClientErrorCode }
+  )`,elements:[{name:`Partial`,elements:[{name:`Pick`,elements:[{name:`SupplementLabel`},{name:`union`,raw:`'name' | 'doseAmount' | 'doseUnit' | 'composition' | 'dropped' | 'truncated'`,elements:[{name:`literal`,value:`'name'`},{name:`literal`,value:`'doseAmount'`},{name:`literal`,value:`'doseUnit'`},{name:`literal`,value:`'composition'`},{name:`literal`,value:`'dropped'`},{name:`literal`,value:`'truncated'`}]}],raw:`Pick<
+  SupplementLabel,
+  'name' | 'doseAmount' | 'doseUnit' | 'composition' | 'dropped' | 'truncated'
+>`}],raw:`Partial<
+  Pick<
+    SupplementLabel,
+    'name' | 'doseAmount' | 'doseUnit' | 'composition' | 'dropped' | 'truncated'
+  >
+>`},{name:`signature`,type:`object`,raw:`{
+  /** The code read from the photo or typed; saved with the supplement (OCT-1041). */
+  barcode?: string;
+  /** Whose the composition is: label, base or both (ADR-0060 §7). */
+  compositionSource?: CompositionSource | null;
+}`,signature:{properties:[{key:`barcode`,value:{name:`string`,required:!1},description:`The code read from the photo or typed; saved with the supplement (OCT-1041).`},{key:`compositionSource`,value:{name:`union`,raw:`CompositionSource | null`,elements:[{name:`CompositionSource`},{name:`null`}],required:!1},description:`Whose the composition is: label, base or both (ADR-0060 §7).`}]}},{name:`unknown`}]},name:`draft`}],return:{name:`void`}}},description:`Found: the filled form (3.3); no draft: a blank one.`},onPhoto:{required:!1,tsType:{name:`signature`,type:`function`,raw:`() => void`,signature:{arguments:[],return:{name:`void`}}},description:`«Take a photo» after a miss.`},lookup:{required:!1,tsType:{name:`signature`,type:`function`,raw:`(code: string, signal?: AbortSignal) => Promise<BarcodeResult>`,signature:{arguments:[{type:{name:`string`},name:`code`},{type:{name:`AbortSignal`},name:`signal`}],return:{name:`Promise`,elements:[{name:`signature`,type:`object`,raw:`{
+  product: Product | null;
+  from: 'mine' | 'off' | 'local' | null;
+  off: OffStatus | 'offline';
+}`,signature:{properties:[{key:`product`,value:{name:`union`,raw:`Product | null`,elements:[{name:`Product`},{name:`null`}],required:!0}},{key:`from`,value:{name:`union`,raw:`'mine' | 'off' | 'local' | null`,elements:[{name:`literal`,value:`'mine'`},{name:`literal`,value:`'off'`},{name:`literal`,value:`'local'`},{name:`null`}],required:!0}},{key:`off`,value:{name:`union`,raw:`OffStatus | 'offline'`,elements:[{name:`OffStatus`},{name:`literal`,value:`'offline'`}],required:!0}}]}}],raw:`Promise<BarcodeResult>`}}},description:``,defaultValue:{value:`async function lookupSupplement(
+  code: string,
+  signal?: AbortSignal,
+): Promise<BarcodeResult> {
+  try {
+    return await api(\`/api/barcodes/\${code}\`, barcodeLookupSchema, { signal });
+  } catch (err) {
+    // The demo's sheet says it; BarcodeField shows no answer of its own.
+    if (!(err instanceof ApiError) || isDemoOff(err)) throw err;
+    return {
+      product: null,
+      from: null,
+      off: err.status === 0 ? 'offline' : 'down',
+    };
+  }
+}`,computed:!1}}}}})))()}export{I as n,j as r,N as t};

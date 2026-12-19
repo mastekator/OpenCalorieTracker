@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{Ea as t,Ta as n}from"./dist-2fH6Nw1t.js";import{i as r,o as i}from"./client-By-X32Aa.js";import{Ut as a,Vt as o}from"./DataContext-B-LCtjZK.js";var s,c;function l(){return(l=e((()=>{t(),o(),i(),s=n(),c=(e,t)=>r(`/api/profile`,s,{method:`PUT`,body:t}).then(t=>a(e,t))})))()}export{c as n,l as t};

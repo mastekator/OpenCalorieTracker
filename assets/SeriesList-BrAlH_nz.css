@@ -1,0 +1,1 @@
+.series{gap:var(--space-2);font-size:var(--text-subhead-size);line-height:var(--text-subhead-lh);font-variant-numeric:tabular-nums;flex-direction:column;margin:0;padding:0;list-style:none;display:flex}.series li{align-items:flex-start;gap:var(--space-2);display:flex}.series .pcal__mark{margin-top:1px}
