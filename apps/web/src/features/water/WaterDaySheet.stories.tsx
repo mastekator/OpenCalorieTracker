@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DataContext } from '../../data/DataContext';
 import type { Db, Op } from '../../data/db';
+import { expect } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { entry } from './fixtures';
 import { WaterDaySheet } from './WaterDaySheet';
 
@@ -162,6 +164,18 @@ const noSideScroll: Story['play'] = async ({ canvas }) => {
   ])
     if (el.scrollWidth > el.clientWidth)
       throw new Error(`scrolls sideways: ${el.scrollWidth}px`);
+  // OCT-1163: names wrap instead of clipping; time and the mark stay on one line.
+  for (const row of document.querySelectorAll('.water-day__entry')) {
+    const name = row.querySelector<HTMLElement>('.water-day__name')!;
+    await expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    for (const el of [
+      row.querySelector('.water-day__nowrap')!,
+      ...row.querySelectorAll('.water-day__sub > :not(:first-child)'),
+    ]) {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      await expect(el.getBoundingClientRect().height).toBeLessThan(lh * 1.5);
+    }
+  }
 };
 const LONG = [
   {
@@ -171,6 +185,7 @@ const LONG = [
     clientId: 'x1',
     takenAt: at('16:40'),
     ml: 1000,
+    kcal: 450,
   },
   {
     ...water,
@@ -179,6 +194,7 @@ const LONG = [
     clientId: 'x2',
     takenAt: at('14:05'),
     ml: 2000,
+    kcal: 1300,
   },
   { ...water, clientId: 'x3', takenAt: at('09:10'), ml: 500 },
 ].map((e) => ({
@@ -189,6 +205,7 @@ const LONG = [
 export const FromHealth320: Story = {
   args: { entries: LONG, ml: 3500 },
   globals: { locale: 'ru', viewport: { value: 'phone320' } },
+  decorators: [largeText],
   play: noSideScroll,
 };
 export const FromHealth320Dark: Story = {
