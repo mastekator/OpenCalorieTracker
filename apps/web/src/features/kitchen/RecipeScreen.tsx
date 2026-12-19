@@ -70,6 +70,7 @@ import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
 import './RecipeScreen.css';
+import { SEP } from '../../i18n/translate';
 
 /** localStorage flag: «No» on «Is this a drink?» for this recipe (OCT-627 6a). */
 export const drinkAskKey = (id: number) => `oct.drinkAsk.${id}`;
@@ -346,7 +347,7 @@ export function RecipeView({
       }),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(SEP);
   return (
     <div className="screen screen--wide">
       <NavBar

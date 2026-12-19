@@ -69,6 +69,7 @@ import {
   type Answer,
   type DockField,
 } from './answer';
+import { SEP } from '../../i18n/translate';
 
 const DOCK_FIELDS = new Set<InterviewField>([
   'birthDate',
@@ -749,7 +750,7 @@ export function AgentChat({
             label={dockLabel!}
             caption={
               dock === 'birthDate' && answer.date && answer.date <= today
-                ? `${dockLabel} · ${t('field.age', { count: ageYears(answer.date, today) })}`
+                ? `${dockLabel}${SEP}${t('field.age', { count: ageYears(answer.date, today) })}`
                 : undefined
             }
             calendar={isDate && !answer.date}

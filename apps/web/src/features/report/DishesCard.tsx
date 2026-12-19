@@ -15,6 +15,7 @@ import type { ReportMode } from './period';
 import '../week/WeekCards.css';
 import './ReportNumbers.css';
 import './DishesCard.css';
+import { SEP } from '../../i18n/translate';
 
 const FREQUENT_SHOWN = 3;
 
@@ -41,7 +42,7 @@ export function DishesCard({ dishes, mode, meals, onOpenDay }: Props) {
       d.density !== null && t('report.dishes.density', { n: num(d.density) }),
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(SEP);
   const row = (d: ReportDish, bold = false) => (
     <ListRow
       key={d.name}
@@ -170,9 +171,11 @@ export function DishDaysSheet({
               >
                 <span className="report-numbers__date">
                   {capital(dayLabel.format(utc(meal.localDate)))}
-                </span>{' '}
+                </span>
+                {'\u00a0'}
                 <span className="dishes-sheet__meal">
-                  · {t(`meal.type.${meal.mealType}`)}
+                  ${SEP}
+                  {t(`meal.type.${meal.mealType}`)}
                 </span>
               </ListRow>
             ))}

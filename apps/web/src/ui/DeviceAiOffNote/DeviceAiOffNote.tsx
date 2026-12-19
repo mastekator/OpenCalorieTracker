@@ -2,6 +2,7 @@ import { Power } from 'lucide-react';
 import { Link } from 'wouter';
 import { useT } from '../../i18n';
 import './DeviceAiOffNote.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** «Settings → AI». */
@@ -17,7 +18,8 @@ export function DeviceAiOffNote({ href, onNavigate }: Props) {
     <p className="device-ai-off">
       <Power aria-hidden="true" />
       <span>
-        {t('capture.ai_off')} ·{' '}
+        {t('capture.ai_off')}
+        {SEP}
         <Link href={href} className="device-ai-off__link" onClick={onNavigate}>
           {t('capture.ai_off_link')}
         </Link>

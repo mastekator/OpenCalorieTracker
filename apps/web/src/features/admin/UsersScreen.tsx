@@ -17,6 +17,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { LinkReadySheet } from './LinkReadySheet';
 import { codeOf, formatDate, useAdminList } from './useAdminList';
 import './admin.css';
+import { SEP } from '../../i18n/translate';
 
 const API = '/api/admin/users';
 const listSchema = z.array(adminUserSchema);
@@ -133,7 +134,9 @@ export function UserSheet({ user, onClose, onDelete }: SheetProps) {
         <div className="admin-sheet">
           {error && <Banner tone="danger">{t(`errors.${error}`)}</Banner>}
           <p className="admin-sheet__note">
-            {user.email} · {meta(t, locale, user)}
+            {user.email}
+            {SEP}
+            {meta(t, locale, user)}
           </p>
           <Button
             variant="tonal"

@@ -693,13 +693,13 @@ describe('AiProviderScreen: settings form', () => {
   });
 
   it.each([
-    ['a complete run of the saved model', [{}], 'Report check: 5 of 7 · '],
+    ['a complete run of the saved model', [{}], 'Report check: 5 of 7\u00a0· '],
     ['the newest run stopped', [{ id: 3, status: 'stopped' }, {}], null],
     ['only a run of another model', [{ model: 'gemini-3.8-pro' }], null],
     [
       'a newer photo run',
       [{ id: 3, kind: 'photos' }, {}],
-      'Report check: 5 of 7 · ',
+      'Report check: 5 of 7\u00a0· ',
     ],
   ] as const)(
     '«Model for reports» result: %s (ADR-0059 §5)',

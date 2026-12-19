@@ -31,6 +31,7 @@ import type { DrinkTileInfo } from './WaterCard';
 import './WaterCard.css';
 import '../weight/WeighInSheet.css';
 import './DrinkEntrySheet.css';
+import { SEP } from '../../i18n/translate';
 
 /** Glass, can, bottle (OCT-797): ml, or fl oz in US units. */
 const CHIPS = { metric: [250, 330, 500], us: [8, 12, 16] } as const;
@@ -205,7 +206,7 @@ function Form({
   if (packing)
     return (
       <PackageMicrosForm
-        product={`${name(entry)} · ${volume(preview.ml)}`}
+        product={`${name(entry)}${SEP}${volume(preview.ml)}`}
         unit="ml"
         grams={preview.ml}
         micros={preview.micros}
@@ -259,7 +260,9 @@ function Form({
                 <s>{num(Math.round(entry.kcal))}</s>{' '}
               </>
             )}
-            <b>{kcal(preview)}</b> · {macros(preview)}
+            <b>{kcal(preview)}</b>
+            {SEP}
+            {macros(preview)}
           </p>
         </div>
       </div>

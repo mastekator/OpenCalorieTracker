@@ -1047,7 +1047,7 @@ describe('MealEditScreen: same as last time (4.3, OCT-61)', () => {
     ]);
     expect(screen.getAllByText(/^Looks like your entry from/)).toHaveLength(1);
     expect(hint()!.textContent).toBe(
-      'Looks like your entry from Nov 12: 200\u00a0g · 380\u00a0kcal',
+      'Looks like your entry from Nov 12: 200\u00a0g\u00a0· 380\u00a0kcal',
     );
     // The previous entry's illustration (OCT-33).
     expect(
@@ -1138,7 +1138,7 @@ describe('MealEditScreen: same as last time (4.3, OCT-61)', () => {
       unit: 'ml',
     });
     expect(hint()!.textContent).toBe(
-      'Looks like your entry from Nov 12: 300\u00a0ml · 380\u00a0kcal',
+      'Looks like your entry from Nov 12: 300\u00a0ml\u00a0· 380\u00a0kcal',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Same as last time' }));
     expect(
@@ -1239,7 +1239,9 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
     });
     vi.stubGlobal('fetch', fetch);
     await open({});
-    expect(hint()!.textContent).toBe('Your recipe: Buckwheat · 166 kcal/100 g');
+    expect(hint()!.textContent).toBe(
+      'Your recipe: Buckwheat\u00a0· 166 kcal/100 g',
+    );
     expect(screen.queryByText(/^Looks like your entry from/)).toBeNull();
     expect(lookups(fetch)).toEqual([
       { dishes: [{ name: 'Rice', kcalPer100: 130 }] },
@@ -1374,7 +1376,7 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
         .getByRole('button', { name: 'Edit Yogurt' })
         .closest('.dish-row')!;
       expect(row.querySelector('.dish-row__share')!.textContent).toBe(
-        '1\u00a0pack · 300\u00a0g',
+        '1\u00a0pack\u00a0· 300\u00a0g',
       );
       await save();
       expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({
@@ -1490,7 +1492,7 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
         .getByRole('button', { name: 'Edit Yogurt' })
         .closest('.dish-row')!;
       expect(row.querySelector('.dish-row__share')!.textContent).toBe(
-        '1\u00a0serving · 150\u00a0g',
+        '1\u00a0serving\u00a0· 150\u00a0g',
       );
       fireEvent.click(
         within(row as HTMLElement).getByRole('button', {
@@ -1498,7 +1500,7 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
         }),
       );
       expect(row.querySelector('.dish-row__share')!.textContent).toBe(
-        '1½\u00a0servings · 225\u00a0g',
+        '1½\u00a0servings\u00a0· 225\u00a0g',
       );
       fireEvent.click(screen.getByRole('button', { name: 'Edit Yogurt' }));
       const sheet = screen.getByRole('dialog');

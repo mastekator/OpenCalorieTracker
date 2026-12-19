@@ -14,6 +14,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { Segment } from '../../ui/Segment/Segment';
 import { useWeightFormat } from '../weight/format';
 import './settings.css';
+import { SEP } from '../../i18n/translate';
 
 const KG_PER_LB = 0.45359237;
 const FIELDS = ['date', 'weight', 'fat'] as const;
@@ -282,7 +283,8 @@ export function WeighingPreviewStep({
               chevron={false}
               value={
                 <span className="import__nowrap">
-                  {f.weight(r.weightKg)} ·{' '}
+                  {f.weight(r.weightKg)}
+                  {SEP}
                   {r.bodyFatPct === null
                     ? t('integr.import.w.no_fat_short')
                     : f.fat(r.bodyFatPct)}

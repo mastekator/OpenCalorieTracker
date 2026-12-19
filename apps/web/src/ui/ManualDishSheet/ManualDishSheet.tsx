@@ -57,6 +57,7 @@ import { Sheet } from '../Sheet/Sheet';
 import { unitOf, useWeight, weightIn } from '../weightUnits';
 import { FoodSearch, type SearchFoods, type SearchOff } from './FoodSearch';
 import './ManualDishSheet.css';
+import { SEP } from '../../i18n/translate';
 
 /**
  * `barcode`: normalized; the server remembers the dish as the user's product (AC-4.5),
@@ -546,7 +547,8 @@ export function ManualDishSheet({
     refs.current.weight?.focus();
   };
 
-  const required = (label: string) => `${label} · ${t('manual_dish.required')}`;
+  const required = (label: string) =>
+    `${label}${SEP}${t('manual_dish.required')}`;
   const field = (k: Fields) => ({
     ref: (el: HTMLInputElement | null) => {
       refs.current[k] = el;

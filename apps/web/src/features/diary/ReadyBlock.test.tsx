@@ -116,16 +116,16 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     await show(2100);
     expect(await screen.findByText('Cooked at home')).toBeTruthy();
     expect(screen.getByText(/≈\s6 servings · 2,100\sg · /)).toBeTruthy();
-    fireEvent.click(await row(/≈\s6 servings · 2,100\sg/));
+    fireEvent.click(await row(/≈\s6 servings\u00a0· 2,100\sg/));
     fireEvent.click(await screen.findByRole('button', { name: /^Log to / }));
-    await row(/≈\s5 servings · 1,750\sg/);
+    await row(/≈\s5 servings\u00a0· 1,750\sg/);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    await row(/≈\s6 servings · 2,100\sg/);
+    await row(/≈\s6 servings\u00a0· 2,100\sg/);
   });
 
   it('more than is left: left is 0 and the row goes away', async () => {
     await show(50);
-    fireEvent.click(await row(/<\s½ serving · 50\sg/));
+    fireEvent.click(await row(/<\s½ serving\u00a0· 50\sg/));
     fireEvent.click(await screen.findByRole('button', { name: /^Log to / }));
     await waitFor(() =>
       expect(screen.queryByText('Cooked at home')).toBeNull(),
@@ -144,7 +144,7 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
       expect(screen.queryByText('Cooked at home')).toBeNull(),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    await row(/≈\s6 servings · 2,100\sg/);
+    await row(/≈\s6 servings\u00a0· 2,100\sg/);
     expect(patches).toEqual([{ discarded: true }, { discarded: false }]);
   });
 
@@ -157,7 +157,7 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     const field = await screen.findByRole('textbox', { name: 'Left' });
     fireEvent.change(field, { target: { value: '700' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await row(/≈\s2 servings · 700\sg/);
+    await row(/≈\s2 servings\u00a0· 700\sg/);
     expect(await db!.getAll('meals')).toEqual([]);
 
     fireEvent.click(
@@ -192,7 +192,7 @@ describe('«Cooked at home» on Today (ADR-0047 §5)', () => {
     fireEvent.click(screen.getByText('Change leftovers'));
     expect(screen.queryByText('How much is left')).toBeNull();
     expect(patches).toEqual([]);
-    await row(/≈\s6 servings · 2,100\sg/);
+    await row(/≈\s6 servings\u00a0· 2,100\sg/);
   });
 
   it('older than 3 days: «Standing for n days — check it»; with a recipe, «Open recipe»', async () => {

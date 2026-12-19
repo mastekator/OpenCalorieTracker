@@ -38,7 +38,9 @@ describe('WeightPeriodCard (OCT-153 2.8, 2W)', () => {
     expect(screen.getByText('By trend')).toBeTruthy();
     expect(screen.getByText('plan −0.4')).toBeTruthy();
     expect(el.textContent).toContain('“On plan” means');
-    expect(el.textContent).toMatch(/10 weigh-ins · target 73\skg, lose weight/);
+    expect(el.textContent).toMatch(
+      /10 weigh-ins\u00a0· target 73\skg, lose weight/,
+    );
   });
 
   it('slower: the diary check names the missed kcal, a jump reads as water and salt', async () => {

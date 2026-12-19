@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import '../List/List.css';
 import { Sheet } from '../Sheet/Sheet';
 import './ActivitySheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -37,9 +38,10 @@ export function ActivitySheet({ open, value, onSelect, onClose }: Props) {
               <span className="list-row__label">
                 <b>{t(`activity.${level}.name`)}</b>
                 <span className="list-row__description">
-                  {t(`activity.${level}.desc`)}{' '}
+                  {t(`activity.${level}.desc`)}
+                  {'\u00a0'}
                   <span className="activity-sheet__factor">
-                    · ×{factor.format(ACTIVITY_FACTORS[level])}
+                    {SEP}×{factor.format(ACTIVITY_FACTORS[level])}
                   </span>
                 </span>
               </span>

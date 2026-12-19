@@ -12,6 +12,7 @@ import { useReviewFormat } from './templateReview';
 import { weightWhy } from './weightWhy';
 import '../week/WeekCards.css';
 import './WeightWhyCard.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   data: ReportDataV2;
@@ -213,7 +214,7 @@ export function WeightWhyCard({
                 {it.text}
                 {it.own && (
                   <small className="weight-why__own">
-                    {' · '}
+                    {SEP}
                     {t('report.why.own')}
                   </small>
                 )}

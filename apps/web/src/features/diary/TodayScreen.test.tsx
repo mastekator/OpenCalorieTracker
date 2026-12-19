@@ -569,7 +569,7 @@ describe('TodayScreen micronutrients (OCT-818)', () => {
     const line = await screen.findByRole('button', {
       name: /^Fiber and micronutrients/,
     });
-    expect(line.textContent).toContain('Fiber 10 of 25\u00a0g · 40%');
+    expect(line.textContent).toContain('Fiber 10 of 25\u00a0g\u00a0· 40%');
     fireEvent.click(line);
     const sheet = await screen.findByRole('dialog', {
       name: 'Micronutrients today',

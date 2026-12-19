@@ -308,7 +308,7 @@ describe('Model test: fallback target', () => {
     // Only the id is monospaced (OCT-959).
     expect(
       screen.getByText('gpt-4.1-mini').parentElement!.textContent,
-    ).toContain('OpenAI · gpt-4.1-mini');
+    ).toContain('OpenAI\u00a0· gpt-4.1-mini');
     fireEvent.click(screen.getByRole('button', { name: 'Test model' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Run test' }));
     await waitFor(() =>

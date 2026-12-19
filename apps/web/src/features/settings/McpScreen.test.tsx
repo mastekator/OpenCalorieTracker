@@ -414,7 +414,7 @@ describe('Connected apps (OCT-1019 §3)', () => {
       screen.getByText(/Connected before writing was on/).closest('li')
         ?.textContent,
     ).toContain('Old app');
-    expect(screen.getByText('· not used yet')).toBeTruthy();
+    expect(screen.getByText('not used yet')).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Disconnect “Claude”' }),

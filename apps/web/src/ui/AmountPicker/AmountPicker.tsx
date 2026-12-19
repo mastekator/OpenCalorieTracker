@@ -33,6 +33,7 @@ import {
 import '../WeightStepper/WeightStepper.css';
 import '../PortionSheet/PortionSheet.css';
 import './AmountPicker.css';
+import { SEP } from '../../i18n/translate';
 
 const GLYPHS: [number, string][] = [
   [0.25, '¼'],
@@ -69,13 +70,13 @@ export function useAmountText(units: Units, per: Product['per']) {
         a.value < 1
           ? t(`edit.amount.${a.mode}_part`)
           : t(`edit.amount.${a.mode}_n`, { count: a.value });
-      return { n: share(a.value), sub: `${word} · ${g}` };
+      return { n: share(a.value), sub: `${word}${SEP}${g}` };
     }
     const of =
       a.value <= p.pieces!
         ? t('edit.amount.of', { total: decimal.format(p.pieces!) })
         : t('edit.amount.pcs');
-    return { n: decimal.format(a.value), sub: `${of} · ${g}` };
+    return { n: decimal.format(a.value), sub: `${of}${SEP}${g}` };
   };
   /** The dish row's stepper: «1 pack · 120 g»; grams alone in the weight mode. */
   const row = (p: Product, a: Amount) => {
@@ -94,7 +95,7 @@ export function useAmountText(units: Units, per: Product['per']) {
             n: share(a.value),
             count: Math.max(1, a.value),
           });
-    return `${what} · ${g}`;
+    return `${what}${SEP}${g}`;
   };
   const modeName = (m: AmountMode) =>
     m !== 'weight'
@@ -215,14 +216,14 @@ export function AmountPicker({
     mode === 'weight'
       ? null
       : kind && mode === 'serving'
-        ? // «2» over «pcs · ≈ 360 g»; a share counts as one, as in `row`.
+        ? // «2» over «pcs${SEP}≈ 360 g»; a share counts as one, as in `row`.
           {
             n: text.share(value),
             sub: `${
               value < 1
                 ? t(`manual_dish.portion.${kind.kind}.part`)
                 : t(`manual_dish.portion.${kind.kind}.n`, { count: value })
-            } · ≈\u00a0${text.weight(amountGrams(p, amount))}`,
+            }${SEP}≈\u00a0${text.weight(amountGrams(p, amount))}`,
           }
         : text.big(p, amount);
   const last = food
@@ -398,7 +399,7 @@ export function AmountPicker({
                     }),
                 ]
                   .filter(Boolean)
-                  .join(' · ')
+                  .join(SEP)
               : t('edit.dish.pack.unknown')}
           </p>
           <Button

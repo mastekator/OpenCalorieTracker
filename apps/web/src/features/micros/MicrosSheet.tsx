@@ -28,6 +28,7 @@ import { microsDay, type MicrosProfile } from './day';
 import { Spoken } from './MicrosLine';
 import { coverageOf, microNum, microPct } from './share';
 import './MicrosSheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -94,9 +95,9 @@ export function MicrosSheet({
       supps: amount(k, tot.supps),
     });
     // Each part stays whole; the line breaks only at « · » (OCT-946 R).
-    return text.split(' · ').map((part, i) => (
+    return text.split(SEP).map((part, i) => (
       <Fragment key={i}>
-        {i > 0 && ' · '}
+        {i > 0 && SEP}
         <span className="micros__part">{part}</span>
       </Fragment>
     ));
@@ -193,7 +194,12 @@ export function MicrosSheet({
           <b>{amount(key, total)}</b>{' '}
           <small>
             {t('micros.of', { ref: amount(key, ref) })}
-            {share && <> · {pctAtLeast(share.ratio, share.atLeast)}</>}
+            {share && (
+              <>
+                {SEP}
+                {pctAtLeast(share.ratio, share.atLeast)}
+              </>
+            )}
           </small>
         </p>
         {sub && <p className="micros__note micros__split">{sub}</p>}

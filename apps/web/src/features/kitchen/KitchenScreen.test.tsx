@@ -374,8 +374,8 @@ describe('KitchenView «Can cook» (OCT-830)', () => {
 
   it('«Can cook»: everything at home first, then «almost» with what is missing', async () => {
     await show([at(8, 'Tomatoes'), at(20, 'Cucumbers'), at(21, 'Olive oil')]);
-    expect(screen.getByRole('radio', { name: 'All · 3' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Can cook · 2' }));
+    expect(screen.getByRole('radio', { name: 'All\u00a0· 3' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Can cook\u00a0· 2' }));
     expect(screen.queryByText('Homemade pilaf')).toBeNull();
     expect(screen.getByText('Everything’s at home')).toBeTruthy();
     expect(screen.getByText('Tomato salad')).toBeTruthy();

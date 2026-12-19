@@ -15,6 +15,7 @@ import { VersionCard, type VersionRow } from '../VersionCard/VersionCard';
 import { useWeight } from '../weightUnits';
 import './ConflictSheet.css';
 import { usePhotoSrc } from '../../data/thumbs';
+import { SEP } from '../../i18n/translate';
 
 export type Side = 'this' | 'other';
 
@@ -94,7 +95,7 @@ export function ConflictSheet({
       ),
   });
   const amount = (d: Dish) =>
-    `${d.grams === null ? '' : `${w.as(d.unit ?? 'g').text(d.grams)} · `}${t('meal.kcal', { n: num(d.kcal) })}`;
+    `${d.grams === null ? '' : `${w.as(d.unit ?? 'g').text(d.grams)}${SEP}`}${t('meal.kcal', { n: num(d.kcal) })}`;
   const dish = (key: string, x: Dish | null, other: Dish | null): VersionRow =>
     x
       ? {

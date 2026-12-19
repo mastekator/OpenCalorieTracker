@@ -12,6 +12,7 @@ import '../weight/OfferCard.css';
 import { CHECKIN_PATH } from './CheckinScreen';
 import { useWeekCheckin } from './useWeekCheckin';
 import './CheckinCard.css';
+import { SEP } from '../../i18n/translate';
 
 type State = WeekCheckin['card']['state'];
 
@@ -65,7 +66,9 @@ export function CheckinCard({ from, to, state, onOpen, onDismiss }: Props) {
     >
       <div className="ci__h">
         <p className="offer__cap">
-          {t('checkin.title')} · {dates}
+          {t('checkin.title')}
+          {SEP}
+          {dates}
         </p>
         <button
           type="button"

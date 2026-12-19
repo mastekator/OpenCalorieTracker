@@ -12,6 +12,7 @@ import { Button } from '../Button/Button';
 import { ReportCaseList } from '../ReportCaseList/ReportCaseList';
 import { TestPhotoList } from '../TestPhotoList/TestPhotoList';
 import './ModelCompare.css';
+import { SEP } from '../../i18n/translate';
 
 /** Another test set's score is not comparable (ADR-0033 §4). */
 const oldSet = (r: AiTestRunSummary) => r.testSet !== r.currentSet;
@@ -133,13 +134,15 @@ export function ModelCompare({
                       )}
                     </span>
                     <span className="compare__sub">
-                      {providerName(r.provider)} · {day}
+                      {providerName(r.provider)}
+                      {SEP}
+                      {day}
                     </span>
                   </div>
                   <span className="compare__passed compare__num">
                     {r.passed}/{r.total}
                   </span>
-                  {/* Nothing measured: a phone shows one «—», not «— · —». */}
+                  {/* Nothing measured: a phone shows one «—», not «—{SEP}—». */}
                   <span
                     className={`compare__metrics${r.msPerPhoto === null && price === '—' ? ' compare__metrics--empty' : ''}`}
                   >

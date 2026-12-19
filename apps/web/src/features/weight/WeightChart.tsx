@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import { useWeightFormat } from './format';
 import { nearest, weightAxis, xTicks } from './weightScale';
 import './WeightChart.css';
+import { SEP } from '../../i18n/translate';
 
 /** Above this many dots they merge into a band: only the trend is drawn (ADR-0016 §6). */
 export const MAX_DOTS = 400;
@@ -320,7 +321,9 @@ export function WeightChart({
               }}
               onClick={() => onEdit(points[sel]!.date)}
             >
-              {f.day(points[sel]!.date)} · <b>{valueText(points[sel]!)}</b>
+              {f.day(points[sel]!.date)}
+              {SEP}
+              <b>{valueText(points[sel]!)}</b>
               <span className="wchart__tip-go">
                 {t('weight_screen.edit')}
                 <ChevronRight aria-hidden="true" />
@@ -330,7 +333,7 @@ export function WeightChart({
         </div>
         <span className="wchart__live" aria-live="polite">
           {sel >= 0 &&
-            `${f.day(points[sel]!.date)} · ${valueText(points[sel]!)}`}
+            `${f.day(points[sel]!.date)}${SEP}${valueText(points[sel]!)}`}
         </span>
         <ol className="wchart__axis" aria-hidden="true">
           {axis.ticks.map((v) => (

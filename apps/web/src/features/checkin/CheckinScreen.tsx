@@ -52,6 +52,7 @@ import '../weight/OfferCard.css';
 import { CheckinExplain } from './CheckinExplain';
 import { useWeekCheckin } from './useWeekCheckin';
 import './CheckinScreen.css';
+import { SEP } from '../../i18n/translate';
 
 /** The weekly check-in (ADR-0057 §4): opened from «Weight», so it lives under it. */
 export const CHECKIN_PATH = '/weight/checkin';
@@ -202,7 +203,7 @@ export function CheckinView({
             normKcal !== null && vsNorm(avg - normKcal),
           ]
             .filter(Boolean)
-            .join(' · '),
+            .join(SEP),
         )
       : row('week', t('checkin.week'), t('checkin.week_none'), '', {
           plain: true,
@@ -242,7 +243,7 @@ export function CheckinView({
                       }),
                   ]
                     .filter(Boolean)
-                    .join(' · '),
+                    .join(SEP),
           {
             badge: pace.verdict
               ? capital(t(`report.weight.verdict.${pace.verdict}`))
@@ -266,7 +267,7 @@ export function CheckinView({
             normKcal !== null && vsNorm(e.kcal - normKcal),
           ]
             .filter(Boolean)
-            .join(' · '),
+            .join(SEP),
         )
       : e.status === 'implausible'
         ? row(

@@ -31,6 +31,7 @@ import { WeightStepper } from '../WeightStepper/WeightStepper';
 import '../WeightStepper/WeightStepper.css';
 import '../MacroStat/MacroStat.css';
 import './PortionSheet.css';
+import { SEP } from '../../i18n/translate';
 
 const CHIPS = [
   [0.5, '½'],
@@ -329,7 +330,8 @@ export function PortionSheet({
             <div className="tabular-nums">
               <p>
                 <b>{t('meal.kcal', { n: num(item.kcal) })}</b>
-                {mode === 'servings' && ` · ${w.fmt(item.grams)}\u00a0${w.u}`}
+                {mode === 'servings' &&
+                  `${SEP}${w.fmt(item.grams)}\u00a0${w.u}`}
               </p>
               <p className="portion__macros">
                 {(

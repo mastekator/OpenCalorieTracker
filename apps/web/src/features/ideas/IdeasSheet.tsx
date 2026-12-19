@@ -28,6 +28,7 @@ import { IdeaCard, LeftAfter, MACROS } from './IdeaCard';
 import type { OwnDish } from './ownIdeas';
 import type { AiIdeas } from './useAiIdeas';
 import './IdeasSheet.css';
+import { SEP } from '../../i18n/translate';
 
 export type IdeaChip = MealIdeasRequest['chips'][number];
 /**
@@ -346,14 +347,14 @@ export function IdeasSheet({
                       {'recipe' in o
                         ? t('ideas.serving')
                         : t('ideas.grams', { n: r(o.grams) })}
-                      {' · '}
+                      {SEP}
                       <b>{t('ideas.kcal', { n: r(o.totals.kcal) })}</b>
                     </span>
                     {!kcalOnly && (
                       <span className="ideas__line">
                         {MACROS.map(([k, key]) =>
                           t(`ideas.${k}`, { n: r(o.totals[key]) }),
-                        ).join(' · ')}
+                        ).join(SEP)}
                         {'\u00a0'}
                         {t('ideas.g')}
                       </span>

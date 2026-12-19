@@ -11,6 +11,7 @@ import { SaveDrinkButton } from './SaveDrinkButton';
 import { useVolume } from './format';
 import { HealthMark, healthSource } from '../../ui/HealthMark/HealthMark';
 import './WaterDaySheet.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   open: boolean;
@@ -178,7 +179,7 @@ function EntryRow({
                 .filter(Boolean)
                 .map((part, i) => (
                   <span key={i}>
-                    {i > 0 && ' · '}
+                    {i > 0 && SEP}
                     <span className="water-day__nowrap">{part}</span>
                   </span>
                 ))}

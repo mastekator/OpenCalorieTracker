@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, monthOf } from '@oct/shared';
 import { useT } from '../../i18n';
 import './DayCalendar.css';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   /** Selected day, `YYYY-MM-DD`. */
@@ -91,7 +92,8 @@ export function DayCalendar({ value, today, min, marked, onChange }: Props) {
         })}
       </div>
       <p className="day-cal__legend" aria-hidden="true">
-        <span className="day-cal__legend-dot" /> {t('weighing.legend_has')} ·{' '}
+        <span className="day-cal__legend-dot" /> {t('weighing.legend_has')}
+        {SEP}
         {t('weighing.legend_future')}
       </p>
     </div>

@@ -10,6 +10,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useWeight } from '../../ui/weightUnits';
 import { useLeftText } from '../kitchen/FinishSheet';
 import { useWeightFormat } from '../weight/format';
+import { SEP } from '../../i18n/translate';
 
 type Props = {
   ready: ReadyLeft;
@@ -74,7 +75,7 @@ export function ReadyLeftSheet({
         <List footer={footer}>
           <FormRow
             label={t('ready.edit.left')}
-            description={`${name} · ${when(new Date(cookedAt).toLocaleDateString('sv'), today)}`}
+            description={`${name}${SEP}${when(new Date(cookedAt).toLocaleDateString('sv'), today)}`}
           >
             <InlineNumber
               label={t('ready.edit.left')}

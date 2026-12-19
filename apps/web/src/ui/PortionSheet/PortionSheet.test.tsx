@@ -95,7 +95,7 @@ describe('PortionSheet', () => {
   it('starts at one serving and scales kcal with the chips and the stepper', async () => {
     const { onAdd, result } = open();
     await result;
-    expect(total()).toMatch(/^581.kcal · 350.g$/);
+    expect(total()).toMatch(/^581.kcal\u00a0· 350.g$/);
     expect(macros()).toMatch(/^P 18.gF 28.gC 62.g$/);
     expect(
       document.querySelectorAll('.portion__macros .macro__dot'),
@@ -103,7 +103,7 @@ describe('PortionSheet', () => {
     // The recipe photo in the sheet.
     expect(document.querySelector('.portion__total img')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '1½ servings' }));
-    expect(total()).toMatch(/^872.kcal · 525.g$/);
+    expect(total()).toMatch(/^872.kcal\u00a0· 525.g$/);
     fireEvent.pointerDown(
       screen.getByRole('button', { name: 'Half a serving more' }),
     );
@@ -166,7 +166,7 @@ describe('PortionSheet', () => {
   it('a recipe without ingredients: one serving of its weight, else 100 g (AC-1.4)', async () => {
     const { onAdd, result } = open({ recipe: CHEESECAKE });
     await result;
-    expect(total()).toMatch(/^240.kcal · 150.g$/);
+    expect(total()).toMatch(/^240.kcal\u00a0· 150.g$/);
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledWith(
       expect.objectContaining({ grams: 150, kcal: 240, recipeId: 3 }),
@@ -246,7 +246,9 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
       (await screen.findByText(/from cooked · /)).textContent,
     ).toBeTruthy();
     expect(
-      left('Left ≈ 6 servings · 2,100 g → will be ≈ 5 servings · 1,750 g'),
+      left(
+        'Left ≈ 6 servings\u00a0· 2,100 g → will be ≈ 5 servings\u00a0· 1,750 g',
+      ),
     ).toBe(true);
     // No servings/grams switch: the amount is grams.
     expect(screen.queryByRole('radiogroup', { name: 'Amount' })).toBeNull();
@@ -293,15 +295,15 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
     expect(add(onAdd).grams).toBe(300);
   });
 
-  it('chips: ½ · 1 · 2 servings and «All», which leaves nothing', async () => {
+  it('chips: ½\u00a0· 1\u00a0· 2 servings and «All», which leaves nothing', async () => {
     const { onAdd } = open({ ready: { dish, leftG: 420 } });
     await screen.findByText(/from cooked · /);
     for (const name of ['½ serving', '1 serving', '2 servings'])
       expect(screen.getByRole('button', { name })).toBeTruthy();
-    const all = screen.getByRole('button', { name: 'All · 420 g' });
+    const all = screen.getByRole('button', { name: 'All\u00a0· 420 g' });
     fireEvent.click(all);
     expect(all.getAttribute('aria-pressed')).toBe('true');
-    expect(left('Left ≈ 1 serving · 420 g → nothing left')).toBe(true);
+    expect(left('Left ≈ 1 serving\u00a0· 420 g → nothing left')).toBe(true);
     expect(add(onAdd).grams).toBe(420);
   });
 
@@ -322,7 +324,7 @@ describe('PortionSheet from cooked leftovers (OCT-629 3)', () => {
     const { onAdd } = open({ ready: { dish, leftG: 300 } });
     await screen.findByText(/from cooked · /);
     expect(screen.getByRole('status').textContent).toContain(
-      'More than is left (≈ 1 serving · 300 g). We’ll log 350 g',
+      'More than is left (≈ 1 serving\u00a0· 300 g). We’ll log 350 g',
     );
     expect(document.querySelector('.portion__left')).toBeNull();
     // the warning lands in the same live region the «left» line used

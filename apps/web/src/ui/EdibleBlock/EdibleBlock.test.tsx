@@ -54,7 +54,7 @@ describe('EdibleBlock share error (OCT-420 2.4)', () => {
     fireEvent.change(input, { target: { value: '50' } });
     expect(screen.queryByRole('alert')).toBeNull();
     const back = extras();
-    expect(back.net?.textContent).toMatch(/^edible · 386\sg$/);
+    expect(back.net?.textContent).toMatch(/^edible\u00a0· 386\sg$/);
     expect(back.chips).not.toBeNull();
     expect(back.hint).not.toBeNull();
   });

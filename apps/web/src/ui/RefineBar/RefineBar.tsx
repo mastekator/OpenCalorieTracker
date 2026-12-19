@@ -3,6 +3,7 @@ import { ArrowUp, Check, RefreshCw, Sparkle, Undo2 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import './RefineBar.css';
+import { SEP } from '../../i18n/translate';
 
 /** As refineRequestSchema's `text` (AC-2.1). */
 const REFINE_TEXT_MAX = 300;
@@ -117,7 +118,7 @@ export function RefineBar({
                   }),
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(SEP)}
             </span>
           </p>
           <span className="refine__undo">

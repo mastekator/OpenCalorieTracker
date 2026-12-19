@@ -165,7 +165,7 @@ describe('a table row', () => {
     const got = lines('Oatmeal with berries', '112 times and 62,368 kcal');
     expect(got).toContain('112 times and 62,368');
     expect(got).toContain('kcal');
-    const dot = lines('Oatmeal with berries', '112 times · 62,368 kcal');
+    const dot = lines('Oatmeal with berries', '112 times\u00a0· 62,368 kcal');
     expect(dot.slice(-2)).toEqual(['112 times', '62,368 kcal']);
   });
 });

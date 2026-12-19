@@ -194,7 +194,7 @@ describe("The day's doses sheet (OCT-144 1.4, 1.6)", () => {
     fireEvent.click(row, { detail: 1 });
     expect((await local()).doses).toEqual([]);
     expect(sheet.querySelector('.supp-doses__sub')!.textContent).toBe(
-      '1\u00a0capsule · 2 times a day',
+      '1\u00a0capsule\u00a0· 2 times a day',
     );
     expect(sheet.querySelector('.supp-doses__sum')!.textContent).toBe(
       '0 of 2 today',
@@ -303,7 +303,9 @@ describe('SupplementsCard', () => {
     card([]);
     await screen.findByText('Melatonin');
     const subs = [...document.querySelectorAll('.supp-card__sub')];
-    expect(subs.map((s) => s.textContent)).toContain('3\u00a0mg · as needed');
+    expect(subs.map((s) => s.textContent)).toContain(
+      '3\u00a0mg\u00a0· as needed',
+    );
     expect(screen.getByText('0 of 4')).toBeTruthy();
   });
 });

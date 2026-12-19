@@ -11,6 +11,7 @@ import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { List, ListRow } from '../../ui/List/List';
 import './CompositionList.css';
+import { SEP } from '../../i18n/translate';
 
 type Unit = CompositionRow['unit'];
 
@@ -85,7 +86,7 @@ export function CompositionList({
         title={
           rows.length
             ? t('supplements.composition.title')
-            : `${t('supplements.composition.title')} · ${t('supplements.composition.optional')}`
+            : `${t('supplements.composition.title')}${SEP}${t('supplements.composition.optional')}`
         }
         action={
           dose && rows.length ? (
