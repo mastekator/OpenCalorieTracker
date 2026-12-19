@@ -80,7 +80,9 @@ export function planWeighings(
   };
   for (const date of dates(window.readFrom, window.today)) {
     const row = rows.get(date);
-    const fromHealth = row?.healthId && !row.healthEdited;
+    // From this device's Health only: another device's weighing is neither deleted nor replaced.
+    const fromHealth =
+      row?.healthId && !row.healthEdited && seen.has(row.healthId);
     const weight = weights.get(date);
     if (!weight) {
       // An empty read on iOS may be a refused one: then nothing is deleted.
@@ -105,6 +107,8 @@ export function planWeighings(
         healthId: weight.id,
       });
   }
+  // An empty read may be a refused one: what was seen is kept, so own weighings stay own.
+  if (!weights.size) plan.seen = [...seen];
   for (const date of dates(window.writeFrom, window.today)) {
     const row = rows.get(date);
     const id = `oct:w:${date}`;

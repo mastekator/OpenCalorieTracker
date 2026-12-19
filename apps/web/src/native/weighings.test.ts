@@ -86,6 +86,7 @@ it('a typed or edited weighing wins; one from Health follows a new sample or val
       },
       { date: '2026-12-14', weightKg: 74, healthId: 'hk:e', bodyFatPct: null },
     ],
+    new Set(['hk:a', 'hk:b', 'hk:c1', 'hk:d', 'hk:e']),
   );
   expect(p.put.map((w) => [w.date, w.healthId, w.weightKg])).toEqual([
     ['2026-12-12', 'hk:c2', 72],
@@ -117,8 +118,41 @@ it('deleted in Health: the unedited weighing from it goes, a typed or edited one
       // Before the read window: not ours to judge.
       { date: '2026-12-01', weightKg: 70, healthId: 'hk:old' },
     ],
+    new Set(['hk:b', 'hk:c', 'hk:old', 'hk:z']),
   );
   expect(p.del).toEqual([{ date: '2026-12-11', healthId: 'hk:b' }]);
+});
+
+it('another device’s weighing is neither deleted nor replaced (OCT-1158)', () => {
+  const p = plan(
+    [sample('hc:9', 12, 7, 72), sample('hc:8', 14, 7, 74)],
+    [],
+    [
+      // Another platform's id on a day this device has its own sample.
+      { date: '2026-12-12', weightKg: 80, healthId: 'hk:1' },
+      // Same prefix, never seen here, on a day without a sample.
+      { date: '2026-12-13', weightKg: 73, healthId: 'hc:2' },
+    ],
+    new Set(['hc:9', 'hc:8']),
+  );
+  expect(p.put).toEqual([]);
+  expect(p.del).toEqual([]);
+});
+
+it('its own weighing follows a new sample id on the same day', () => {
+  const p = plan(
+    [sample('hc:new', 12, 7, 72)],
+    [],
+    [{ date: '2026-12-12', weightKg: 72, healthId: 'hc:old' }],
+    new Set(['hc:old']),
+  );
+  expect(p.put.map((w) => [w.date, w.healthId])).toEqual([
+    ['2026-12-12', 'hc:new'],
+  ]);
+});
+
+it('an empty read keeps what was seen', () => {
+  expect(plan([], [], [], new Set(['hk:b'])).seen).toEqual(['hk:b']);
 });
 
 it('nothing read at all (iOS hides a refusal): nothing deleted', () => {
