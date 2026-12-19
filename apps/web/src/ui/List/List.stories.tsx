@@ -10,6 +10,8 @@ import {
   Plus,
   Users,
 } from 'lucide-react';
+import { expect, waitFor } from 'storybook/test';
+import { largerText } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -290,4 +292,79 @@ export const ActionFooter: Story = {
 export const ActionFooterDark: Story = {
   ...ActionFooter,
   globals: { theme: 'dark' },
+};
+
+/** Edge copy: 80 characters, and a 40-character word without spaces. */
+const NAME_80 =
+  'Chicken breast fillet baked with herbs, lemon, garlic sauce and roasted potatoes';
+const WORD_40 = 'Fortydaysofbreakfastwithoutasinglemissed';
+
+function LongRows() {
+  return (
+    <List title={NAME_80}>
+      <ListRow
+        icon={<KeyRound />}
+        value={<Badge tone="ok">{WORD_40}</Badge>}
+        onClick={noop}
+      >
+        {NAME_80}
+      </ListRow>
+      <ListRow
+        icon={<Globe />}
+        value={NAME_80}
+        description={WORD_40}
+        onClick={noop}
+      >
+        {WORD_40}
+      </ListRow>
+      <ListRow icon={<Mail />} value={<Badge tone="warn">{NAME_80}</Badge>}>
+        {WORD_40}
+      </ListRow>
+    </List>
+  );
+}
+
+/** OCT-1185: 320 px with 175 % text — labels, values and badges stay inside the row. */
+export const Narrow320LargeText: Story = {
+  render: () => (
+    <div style={{ display: 'grid', gap: 'var(--section-gap)' }}>
+      <Settings />
+      <LongRows />
+    </div>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      // The rows render after the dictionary loads: check them, not an empty canvas.
+      expect(canvasElement.querySelectorAll('.list-row__value')).toHaveLength(
+        7,
+      );
+      const root = document.documentElement;
+      expect(root.scrollWidth).toBe(root.clientWidth);
+      // The card clips its rows, so compare every descendant with its row's edge.
+      for (const item of canvasElement.querySelectorAll('.list__item')) {
+        const end = item.getBoundingClientRect().right;
+        for (const el of item.querySelectorAll('*'))
+          expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+            end + 0.5,
+          );
+      }
+      // A short one-word value («English», «3») keeps one line, not a letter per line.
+      for (const value of canvasElement.querySelectorAll('.list-row__value')) {
+        const text = value.textContent ?? '';
+        if (/\s/.test(text) || text.length > 12) continue;
+        const lh = parseFloat(getComputedStyle(value).lineHeight);
+        expect(value.getBoundingClientRect().height).toBeLessThan(lh * 1.5);
+      }
+    });
+  },
+};
+export const Narrow320LargeTextDark: Story = {
+  ...Narrow320LargeText,
+  globals: { ...Narrow320LargeText.globals, theme: 'dark' },
+};
+export const Narrow320LargeTextRussian: Story = {
+  ...Narrow320LargeText,
+  globals: { ...Narrow320LargeText.globals, locale: 'ru' },
 };
