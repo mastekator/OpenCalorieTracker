@@ -1,3 +1,9 @@
+/* OCT-1188: the note stays beside the state while it has 6em; with less it moves under the state, never a letter per line. */
+.integration-status {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
 .integration-status__lock {
   flex: none;
   width: var(--icon-xs);
@@ -11,4 +17,5 @@
   font-weight: 400;
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
+  flex: 1 1 6em;
 }
