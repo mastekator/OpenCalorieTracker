@@ -198,11 +198,13 @@
   column-gap: var(--space-2);
 }
 /* OCT-1129 N: the desktop table with the Source column. */
+.weight-screen__table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+}
 .weight-screen__table {
   width: 100%;
   border-collapse: collapse;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
   background: var(--color-surface);
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
@@ -221,6 +223,22 @@
 }
 .weight-screen__table :is(th, td):last-child {
   padding-inline-end: var(--space-4);
+}
+/* OCT-1173: Source takes what is left and cuts the platform name with an ellipsis; the row label keeps it. */
+.weight-screen__table :is(th, td):last-child {
+  width: 100%;
+  max-width: 0;
+  /* The heart stays: min-width wins over max-width. */
+  min-width: calc(var(--icon-size-xs) + var(--space-2) + var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.weight-screen__table .health-mark {
+  display: flex;
+}
+.weight-screen__table .health-mark span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .weight-screen__table tbody tr:last-child td {
   border-bottom: 0;

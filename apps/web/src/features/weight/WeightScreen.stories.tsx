@@ -272,3 +272,13 @@ export const FromHealthDesktopRussian: Story = {
   ...FromHealth,
   globals: { ...desktop, locale: 'ru' },
 };
+/** OCT-1173: at 1024 px a row of last year and the Source column stay inside the card (e2e/stories.spec.ts). */
+const desktop1024 = { viewport: { value: 'desktop1024' } };
+export const FromHealthDesktop1024: Story = {
+  ...FromHealth,
+  globals: desktop1024,
+};
+export const FromHealthDesktop1024Russian: Story = {
+  ...FromHealth,
+  globals: { ...desktop1024, locale: 'ru' },
+};
