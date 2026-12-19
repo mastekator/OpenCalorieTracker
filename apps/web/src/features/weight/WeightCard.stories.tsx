@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { addDays, type Profile } from '@oct/shared';
-import { useLayoutEffect, type ReactNode } from 'react';
 import { expect, waitFor } from 'storybook/test';
+import { largeText } from '../../../.storybook/largeText';
 import { EMPTY_PROFILE } from '../../data/DataContext';
 import { WeightCard, type CardWeighing } from './WeightCard';
 
@@ -130,22 +130,11 @@ export const RefusedDark: Story = { ...Refused, globals: dark };
 /** OCT-457: badge and Retry wrap with a gap between the lines. */
 export const RefusedRussian: Story = { ...Refused, globals: { locale: 'ru' } };
 
-function LargeText({ children }: { children: ReactNode }) {
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.style.fontSize = '150%';
-    return () => {
-      root.style.fontSize = '';
-    };
-  }, []);
-  return children;
-}
-
 /** OCT-1177: 320 px with 150 % text, pounds and an unsent weighing: the chart gives way, the page does not scroll sideways. */
 export const Narrow: Story = {
   args: { units: 'us', weighings: last('pending') },
   globals: { viewport: { value: 'phone320' } },
-  decorators: [(Story) => <LargeText>{Story()}</LargeText>],
+  decorators: [largeText],
   play: async ({ canvasElement }) => {
     await waitFor(() => {
       const card = canvasElement.querySelector('.weight-card')!;

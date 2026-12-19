@@ -187,3 +187,8 @@
   line-height: var(--text-headline-lh);
   font-weight: var(--text-headline-weight);
 }
+
+/* The status badge keeps its line, so the text column keeps its width (OCT-1179). */
+.weight-card__now .badge {
+  white-space: nowrap;
+}
