@@ -21,6 +21,7 @@ const plugin = vi.hoisted(() => ({
     weighings: true,
     weighingsRead: true,
     waterRead: true,
+    bodyFatRead: true,
     water: true,
     height: true,
   })),
@@ -36,6 +37,7 @@ const revoke = () =>
     weighings: true,
     weighingsRead: true,
     waterRead: false,
+    bodyFatRead: false,
     water: true,
     height: true,
   });

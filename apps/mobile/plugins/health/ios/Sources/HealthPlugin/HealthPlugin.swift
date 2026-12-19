@@ -138,6 +138,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             "weighingsRead": true,
             // Unknown here, so an empty water read deletes nothing (OCT-1155).
             "waterRead": false,
+            // Unknown here too, so an empty body fat read keeps the stored body fat (OCT-1159).
+            "bodyFatRead": false,
             "water": allowed([samples["water"]!.type]),
             "height": allowed([samples["height"]!.type]),
         ])

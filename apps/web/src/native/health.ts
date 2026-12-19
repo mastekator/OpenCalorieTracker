@@ -488,12 +488,14 @@ export async function syncHealthWeighings(
 ) {
   // As for meals: before the whole history is here, typed weighings would look missing.
   if (!(await db.get('kv', 'fullSyncAt'))) return;
+  const access = () =>
+    plugin.checkAuthorization().then(
+      (r) => r,
+      () => undefined,
+    );
+  const before = await access();
   // Revoked in the system settings (or the check failed): skipped, the screen turns the switch off.
-  const allowed = await plugin.checkAuthorization().then(
-    (r) => r.weighings || r.weighingsRead,
-    () => false,
-  );
-  if (!allowed) return;
+  if (!before?.weighings && !before?.weighingsRead) return;
   const first = localStorage.getItem(importKey(userId)) === null;
   const from = daysBack(now, first ? 365 : HEALTH_DAYS);
   const range = { from: from.toISOString(), to: now.toISOString() };
@@ -501,6 +503,13 @@ export async function syncHealthWeighings(
     plugin.readSamples({ type: 'weight', ...range }),
     plugin.readSamples({ type: 'bodyFat', ...range }),
   ]);
+  // Android reads a refused type as empty: rechecked, so one revoked meanwhile deletes and clears
+  // nothing. iOS never tells reads: there an empty read changes nothing.
+  const after = healthAndroid() ? await access() : undefined;
+  const known = {
+    weight: !!(before.weighingsRead && after?.weighingsRead),
+    bodyFat: !!(before.bodyFatRead && after?.bodyFatRead),
+  };
   const seen = JSON.parse(localStorage.getItem(seenKey(userId)) ?? '[]');
   const plan = planWeighings(
     { weight, bodyFat },
@@ -511,6 +520,7 @@ export async function syncHealthWeighings(
       today: now.toLocaleDateString('sv'),
     },
     new Set(seen as string[]),
+    known,
   );
   // Turned off meanwhile: nothing more comes in.
   if (!readHealthWeighings(userId)) return;

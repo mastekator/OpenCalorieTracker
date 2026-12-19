@@ -24,6 +24,7 @@ const plugin = vi.hoisted(() => ({
     weighings: true,
     weighingsRead: true,
     waterRead: true,
+    bodyFatRead: true,
     water: true,
     height: true,
   })),
@@ -175,6 +176,7 @@ it('access revoked, or the check failed: weigh-ins skipped, meals still go, the 
         weighings: false,
         weighingsRead: false,
         waterRead: true,
+        bodyFatRead: true,
         water: false,
         height: false,
       }),
@@ -188,4 +190,105 @@ it('access revoked, or the check failed: weigh-ins skipped, meals still go, the 
     expect(plugin.writeSamples).not.toHaveBeenCalled();
     expect(readHealthWeighings(736)).toBe(true);
   }
+});
+
+const fromHealth = {
+  date: '2026-12-12',
+  weightKg: 72,
+  bodyFatPct: 22,
+  healthId: 'hc:1',
+};
+const withRow = {
+  ...db,
+  getAll: async () => [fromHealth],
+} as unknown as Db;
+const android = () =>
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValueOnce('Android 14');
+const access = (read: boolean) => ({
+  meals: true,
+  weighings: true,
+  weighingsRead: read,
+  waterRead: read,
+  bodyFatRead: read,
+  water: true,
+  height: true,
+});
+const weighed = () =>
+  plugin.readSamples.mockImplementation(async ({ type }) => ({
+    samples:
+      type === 'weight'
+        ? [
+            {
+              id: 'hc:1',
+              time: new Date(2026, 11, 12, 8).toISOString(),
+              value: 72,
+            },
+          ]
+        : [],
+  }));
+
+it('Android: an empty read while reading is allowed deletes the last weighing from Health', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{}');
+  localStorage.setItem('oct.healthWeighingsSeen.736', '["hc:1"]');
+  android();
+  await syncHealthWeighings(withRow, p, 736, now);
+  expect(outbox.deleteWeighing).toHaveBeenCalledWith(
+    withRow,
+    '2026-12-12',
+    'hc:1',
+  );
+});
+
+it('Android: reading body fat allowed, an empty body fat read clears it', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{}');
+  localStorage.setItem('oct.healthWeighingsSeen.736', '["hc:1"]');
+  android();
+  weighed();
+  await syncHealthWeighings(withRow, p, 736, now);
+  expect(outbox.putWeighing).toHaveBeenCalledWith(
+    withRow,
+    '2026-12-12',
+    72,
+    null,
+    'hc:1',
+  );
+  plugin.readSamples.mockReset();
+  plugin.readSamples.mockResolvedValue({ samples: [] });
+});
+
+it('Android: reading revoked during the read, the empty read deletes and clears nothing', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{}');
+  localStorage.setItem('oct.healthWeighingsSeen.736', '["hc:1"]');
+  android();
+  plugin.checkAuthorization
+    .mockResolvedValueOnce(access(true))
+    .mockResolvedValueOnce(access(false));
+  await syncHealthWeighings(withRow, p, 736, now);
+  expect(outbox.deleteWeighing).not.toHaveBeenCalled();
+  plugin.checkAuthorization
+    .mockResolvedValueOnce(access(true))
+    .mockResolvedValueOnce(access(false));
+  android();
+  weighed();
+  await syncHealthWeighings(withRow, p, 736, now);
+  expect(outbox.putWeighing).not.toHaveBeenCalled();
+  expect(outbox.deleteWeighing).not.toHaveBeenCalled();
+  plugin.readSamples.mockReset();
+  plugin.readSamples.mockResolvedValue({ samples: [] });
+});
+
+it('iOS: an empty read deletes nothing and keeps the body fat', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{}');
+  localStorage.setItem('oct.healthWeighingsSeen.736', '["hc:1"]');
+  await syncHealthWeighings(withRow, p, 736, now);
+  weighed();
+  await syncHealthWeighings(withRow, p, 736, now);
+  expect(outbox.deleteWeighing).not.toHaveBeenCalled();
+  expect(outbox.putWeighing).not.toHaveBeenCalled();
+  plugin.readSamples.mockReset();
+  plugin.readSamples.mockResolvedValue({ samples: [] });
 });
