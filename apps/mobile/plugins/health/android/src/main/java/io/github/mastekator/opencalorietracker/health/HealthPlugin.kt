@@ -275,15 +275,16 @@ class HealthPlugin : Plugin() {
         val to = instant(call, "to") ?: return call.reject("from and to are required")
         run(call) {
             val samples = JSArray()
-            try {
-                for (r in readAll(type, TimeRangeFilter.between(from, to), null)) {
-                    // The app's own samples are skipped: no loop (ADR-0066 §2).
-                    if (r.metadata.clientRecordId?.startsWith(OWN) == true) continue
-                    val (time, value) = timeAndValue(r)
-                    samples.put(JSObject().put("id", "hc:${r.metadata.id}").put("time", time.toString()).put("value", value))
-                }
-            } catch (e: SecurityException) {
-                // Not allowed: an empty list, as on iOS.
+            // Not allowed: an empty list, as on iOS. Any other failure (a background read
+            // included) rejects, so the pass deletes nothing on a read it never made.
+            if (HealthPermission.getReadPermission(type) !in client.permissionController.getGrantedPermissions()) {
+                return@run call.resolve(JSObject().put("samples", samples))
+            }
+            for (r in readAll(type, TimeRangeFilter.between(from, to), null)) {
+                // The app's own samples are skipped: no loop (ADR-0066 §2).
+                if (r.metadata.clientRecordId?.startsWith(OWN) == true) continue
+                val (time, value) = timeAndValue(r)
+                samples.put(JSObject().put("id", "hc:${r.metadata.id}").put("time", time.toString()).put("value", value))
             }
             call.resolve(JSObject().put("samples", samples))
         }

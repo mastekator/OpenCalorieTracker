@@ -151,3 +151,13 @@ it('turning «Profile» off forgets the last read', () => {
   setHealthProfile(736, false);
   expect(read()).toBeNull();
 });
+
+it('sync: a failed height read fails the pass before anything is saved or remembered', async () => {
+  setHealthProfile(736, true);
+  plugin.readSamples.mockRejectedValueOnce(new Error('background read'));
+  await expect(
+    syncHealthProfile(dbWith(stored), p, 736, now),
+  ).rejects.toThrow();
+  expect(saveProfile).not.toHaveBeenCalled();
+  expect(read()).toBeNull();
+});

@@ -324,6 +324,17 @@ it('Android: reading revoked during the read, the empty read deletes and clears 
   plugin.readSamples.mockResolvedValue({ samples: [] });
 });
 
+it('a failed read fails the pass, deletes nothing and keeps seen', async () => {
+  localStorage.setItem('oct.healthWeighings.736', '1');
+  localStorage.setItem('oct.healthWeighingsImport.736', '{}');
+  localStorage.setItem('oct.healthWeighingsSeen.736', '["hc:1"]');
+  plugin.readSamples.mockRejectedValueOnce(new Error('background read'));
+  await expect(syncHealthWeighings(withRow, p, 736, now)).rejects.toThrow();
+  expect(outbox.deleteWeighing).not.toHaveBeenCalled();
+  expect(outbox.putWeighing).not.toHaveBeenCalled();
+  expect(localStorage.getItem('oct.healthWeighingsSeen.736')).toBe('["hc:1"]');
+});
+
 it('iOS: an empty read deletes nothing and keeps the body fat', async () => {
   localStorage.setItem('oct.healthWeighings.736', '1');
   localStorage.setItem('oct.healthWeighingsImport.736', '{}');
