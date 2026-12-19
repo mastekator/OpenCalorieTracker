@@ -1699,6 +1699,39 @@ describe('editing a drink entry (ADR-0051 §4)', () => {
     });
   });
 
+  it('a Health delete keeps water edited after the pass planned it', async () => {
+    const water = { ...tea, drinkKey: 'water' } as const;
+    const id = await createDrinkEntry(db, water, 'hk:1');
+    await settle();
+    await unsend();
+    serve({});
+    await editDrinkEntry(db, id, { ml: 400 });
+    await deleteDrinkEntry(db, id, 'hk:1');
+    expect(await db.get('drinkEntries', id)).toMatchObject({
+      ml: 400,
+      healthEdited: true,
+    });
+    expect(await ops()).toMatchObject([
+      { kind: 'createDrinkEntry', body: { ml: 400, healthEdited: true } },
+    ]);
+    // Gone already (the user deleted it): the user's delete stays as it is.
+    await deleteDrinkEntry(db, id);
+    const queue = await ops();
+    await deleteDrinkEntry(db, id, 'hk:1');
+    expect(await ops()).toEqual(queue);
+  });
+
+  it('a Health delete still takes unedited water', async () => {
+    const water = { ...tea, drinkKey: 'water' } as const;
+    const id = await createDrinkEntry(db, water, 'hk:1');
+    await settle();
+    await deleteDrinkEntry(db, id, 'hk:1');
+    expect(await db.get('drinkEntries', id)).toBeUndefined();
+    expect(await ops()).toMatchObject([
+      { kind: 'deleteDrinkEntry', clientId: 'drink:hk:1', healthId: 'hk:1' },
+    ]);
+  });
+
   it('a new drink takes its snapshot into the queued body', async () => {
     await db.put('drinks', cocoa as never);
     const id = await createDrinkEntry(db, tea);
