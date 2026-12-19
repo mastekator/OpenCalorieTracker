@@ -13,6 +13,7 @@ const plugin = {
     samples: [],
   })),
   writeSamples: vi.fn(async () => {}),
+  deleteSamples: vi.fn(async () => {}),
 };
 const p = plugin as unknown as HealthPlugin;
 const app = { heightCm: 172, birthDate: '1991-04-12', sex: 'female' as const };
@@ -99,9 +100,13 @@ it('sync: a new height goes to the profile with the latest weighing, then back a
     manual: null,
     diet: stored.diet,
   });
-  // Health has it already: no copy of its own height.
+  // Health has it already: no copy of its own height, our old one is removed.
   expect(plugin.writeSamples).not.toHaveBeenCalled();
-  expect(read()).toEqual({ heightCm: 180 });
+  expect(plugin.deleteSamples).toHaveBeenCalledWith({
+    type: 'height',
+    ids: ['oct:height'],
+  });
+  expect(read()).toEqual({ heightCm: 180, rev: 4 });
 });
 
 it('sync: unchanged Health sends nothing; the profile height is written once per rev', async () => {
@@ -122,6 +127,41 @@ it('sync: unchanged Health sends nothing; the profile height is written once per
     ],
   });
   expect(read()).toEqual({ heightCm: 170, rev: 3 });
+});
+
+it('sync: height set back to the Health value deletes oct:height once per rev', async () => {
+  setHealthProfile(736, true);
+  // 180 was written as oct:height at rev 3; Health's own sample is 172.
+  localStorage.setItem(
+    'oct.healthProfileRead.736',
+    JSON.stringify({ heightCm: 172, rev: 2 }),
+  );
+  plugin.readSamples.mockResolvedValue(height(172));
+  const back = { ...stored, rev: 4 };
+  await syncHealthProfile(dbWith(back), p, 736, now);
+  await syncHealthProfile(dbWith(back), p, 736, now);
+  expect(plugin.writeSamples).not.toHaveBeenCalled();
+  expect(plugin.deleteSamples).toHaveBeenCalledTimes(1);
+  expect(plugin.deleteSamples).toHaveBeenCalledWith({
+    type: 'height',
+    ids: ['oct:height'],
+  });
+  expect(read()).toEqual({ heightCm: 172, rev: 4 });
+});
+
+it('sync: a failed delete is not remembered and is tried again', async () => {
+  setHealthProfile(736, true);
+  localStorage.setItem(
+    'oct.healthProfileRead.736',
+    JSON.stringify({ heightCm: 172, rev: 2 }),
+  );
+  plugin.readSamples.mockResolvedValue(height(172));
+  plugin.deleteSamples.mockRejectedValueOnce(new Error('refused'));
+  await syncHealthProfile(dbWith(stored), p, 736, now);
+  expect(read()).toEqual({ heightCm: 172, rev: 2 });
+  await syncHealthProfile(dbWith(stored), p, 736, now);
+  expect(plugin.deleteSamples).toHaveBeenCalledTimes(2);
+  expect(read()).toEqual({ heightCm: 172, rev: 3 });
 });
 
 it("sync: a profile never saved gets Health's values, the rest empty", async () => {
