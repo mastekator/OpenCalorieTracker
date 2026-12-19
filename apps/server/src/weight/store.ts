@@ -6,7 +6,8 @@ import { bumpRev } from '../sync/rev.js';
 /**
  * Saves the day's weighing, replacing one already there; call inside a transaction. No
  * `bodyFatPct` keeps the stored one, `null` clears it (ADR-0065 §2). A write of the user is no
- * longer the import's, and one over a weighing from Health marks it edited (ADR-0066 §1).
+ * longer the import's, one over a weighing from Health marks it edited, and one over a deleted
+ * weighing from Health drops its `health_id` (ADR-0066 §1).
  * With `healthId` it is written from Health: a live weighing entered by hand or a deletion of
  * that same sample stays. Returns whether anything was written.
  */
@@ -30,9 +31,11 @@ export function putWeighing(
   }
   const fat =
     bodyFatPct === undefined ? '' : ', body_fat_pct = excluded.body_fat_pct';
+  // Typed over the user's deletion it is a new weighing of their own; the old sample is then
+  // kept out only by the device's `seen`, which has already read it (OCT-1161).
   const origin =
     healthId === undefined
-      ? 'health_edited = weighings.health_id IS NOT NULL'
+      ? 'health_id = CASE WHEN weighings.weight_kg IS NULL THEN NULL ELSE weighings.health_id END, health_edited = weighings.weight_kg IS NOT NULL AND weighings.health_id IS NOT NULL'
       : 'health_id = excluded.health_id, health_edited = 0';
   db.prepare(
     `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, health_id, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)

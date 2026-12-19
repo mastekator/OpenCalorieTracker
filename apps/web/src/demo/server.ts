@@ -927,12 +927,14 @@ async function route(
           req.bodyFatPct === undefined
             ? (old?.bodyFatPct ?? null)
             : req.bodyFatPct;
+        // Typed over a deleted weighing from Health is the user's own (OCT-1161).
+        const live = old?.weightKg != null;
         weighings[date] = {
           date,
           weightKg,
           bodyFatPct,
-          healthId: healthId ?? old?.healthId ?? null,
-          healthEdited: healthId === undefined && !!old?.healthId,
+          healthId: healthId ?? (live ? old.healthId : null) ?? null,
+          healthEdited: healthId === undefined && live && !!old.healthId,
           rev: await bump(db),
         };
         await put(db, 'weighings', weighings);
