@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { largerText } from '../../.storybook/largeText';
+import { largerText, trackerLines } from '../../.storybook/largeText';
 import type {
   ConfigResponse,
   InviteCheckResponse,
@@ -166,6 +166,12 @@ const fitsWindow: Story['play'] = async ({ canvasElement }) => {
       innerWidth + 0.5,
     );
   await expect(document.documentElement.scrollWidth).toBe(innerWidth);
+  if (
+    canvasElement
+      .querySelector('.register__title')!
+      .textContent!.includes('Tracker')
+  )
+    await expect(trackerLines(canvasElement, '.register__title')).toBe(1);
 };
 const narrow = { viewport: { value: 'phone320' } };
 /** 2.1 at 320 px with text at 175 %: the title and lead wrap (OCT-1180). */

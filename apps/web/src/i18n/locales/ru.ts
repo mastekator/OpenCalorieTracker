@@ -128,7 +128,7 @@ const ru: DeepPartial<typeof en> = {
     wizard: {
       steps: 'Шаг {n} из 3',
       language: '{code}\u00a0— переключить на {lang}',
-      welcome: 'Добро пожаловать в OpenCalorieTracker',
+      welcome: 'Добро пожаловать в OpenCalorie\u200bTracker',
       lead: 'Введите код установки\u00a0— он напечатан в журнале контейнера',
       code: 'Код установки',
       continue: 'Продолжить',
@@ -1195,7 +1195,7 @@ const ru: DeepPartial<typeof en> = {
     close_confirm: 'Закрыть? Ссылку больше не покажем.',
   },
   invite: {
-    title: 'Вас пригласили в OpenCalorieTracker',
+    title: 'Вас пригласили в OpenCalorie\u200bTracker',
     lead: 'Фото еды → калории и БЖУ. Данные хранятся на сервере этой установки.',
     email_locked_hint: 'Указан администратором в приглашении',
   },

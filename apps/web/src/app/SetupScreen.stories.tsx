@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
-import { largerText } from '../../.storybook/largeText';
+import { largerText, trackerLines } from '../../.storybook/largeText';
 import type { AdminAiStatus, ConfigResponse } from '@oct/shared';
 import { AuthLayout } from './AuthLayout';
 import { SetupScreen } from './SetupScreen';
@@ -298,6 +298,7 @@ export const Default320LargeText: Story = {
       .querySelector('.setup__steps')!
       .getBoundingClientRect();
     await expect(button.bottom).toBeLessThanOrEqual(steps.top);
+    await expect(trackerLines(canvasElement, '.setup__title')).toBe(1);
     await expect(document.documentElement.scrollWidth).toBe(innerWidth);
   },
 };

@@ -221,7 +221,7 @@ describe('/setup (OCT-267)', () => {
     const location = renderAt('/setup');
     expect(
       await screen.findByRole('heading', {
-        name: 'Welcome to OpenCalorieTracker',
+        name: 'Welcome to OpenCalorie\u200bTracker',
       }),
     ).toBeTruthy();
     expect(location.history?.at(-1)).toBe('/setup');

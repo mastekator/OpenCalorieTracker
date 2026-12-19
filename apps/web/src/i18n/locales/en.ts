@@ -126,7 +126,7 @@ export const en = {
     wizard: {
       steps: 'Step {n} of 3',
       language: '{code} — switch to {lang}',
-      welcome: 'Welcome to OpenCalorieTracker',
+      welcome: 'Welcome to OpenCalorie\u200bTracker',
       lead: 'Enter the setup code — it’s printed in the container log',
       code: 'Setup code',
       continue: 'Continue',
@@ -1115,7 +1115,7 @@ export const en = {
     close_confirm: 'Close? The link won’t be shown again.',
   },
   invite: {
-    title: 'You’re invited to OpenCalorieTracker',
+    title: 'You’re invited to OpenCalorie\u200bTracker',
     lead: 'Snap your food → calories and macros. Data stays on this installation’s server.',
     email_locked_hint: 'Set by the admin in the invite',
   },
