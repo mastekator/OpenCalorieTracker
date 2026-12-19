@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largerText, trackerLines } from '../../.storybook/largeText';
 import type {
   ConfigResponse,
   InviteCheckResponse,
@@ -152,4 +154,42 @@ export const OpenRegistrationDark: Story = {
 export const OpenRegistrationDesktop: Story = {
   ...OpenRegistration,
   globals: desktop,
+};
+
+/** Every element of the screen ends inside the window (OCT-1180). */
+const fitsWindow: Story['play'] = async ({ canvasElement }) => {
+  await waitFor(() =>
+    expect(canvasElement.querySelector('form')).not.toBeNull(),
+  );
+  for (const el of canvasElement.querySelectorAll('.login *'))
+    await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+      innerWidth + 0.5,
+    );
+  await expect(document.documentElement.scrollWidth).toBe(innerWidth);
+  if (
+    canvasElement
+      .querySelector('.register__title')!
+      .textContent!.includes('Tracker')
+  )
+    await expect(trackerLines(canvasElement, '.register__title')).toBe(1);
+};
+const narrow = { viewport: { value: 'phone320' } };
+/** 2.1 at 320 px with text at 175 %: the title and lead wrap (OCT-1180). */
+export const Invite320LargeText: Story = {
+  globals: narrow,
+  decorators: [largerText],
+  play: fitsWindow,
+};
+export const Invite320LargeTextRussian: Story = {
+  ...Invite320LargeText,
+  globals: { ...narrow, locale: 'ru' },
+};
+/** 2.6 at 320 px with text at 175 %. */
+export const Recovery320LargeText: Story = {
+  ...Invite320LargeText,
+  args: Recovery.args,
+};
+export const Recovery320LargeTextRussian: Story = {
+  ...Recovery320LargeText,
+  globals: { ...narrow, locale: 'ru' },
 };

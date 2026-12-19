@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
+import { largerText, trackerLines } from '../../.storybook/largeText';
 import type { AdminAiStatus, ConfigResponse } from '@oct/shared';
 import { AuthLayout } from './AuthLayout';
 import { SetupScreen } from './SetupScreen';
@@ -275,4 +276,33 @@ export const ReadyDesktop: Story = {
 export const ReadyDesktopDark: Story = {
   args: { step: 3, ai: AI_OFF },
   globals: { ...desktop, theme: 'dark' },
+};
+
+const narrow = { viewport: { value: 'phone320' } };
+/** 1.1 at 320 px with text at 175 %: the language button wraps under the name, no overflow (OCT-1180). */
+export const Default320LargeText: Story = {
+  globals: narrow,
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('form')).not.toBeNull(),
+    );
+    for (const el of canvasElement.querySelectorAll('.setup *'))
+      await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+        innerWidth + 0.5,
+      );
+    const button = canvasElement
+      .querySelector('.setup__brand .button')!
+      .getBoundingClientRect();
+    const steps = canvasElement
+      .querySelector('.setup__steps')!
+      .getBoundingClientRect();
+    await expect(button.bottom).toBeLessThanOrEqual(steps.top);
+    await expect(trackerLines(canvasElement, '.setup__title')).toBe(1);
+    await expect(document.documentElement.scrollWidth).toBe(innerWidth);
+  },
+};
+export const Default320LargeTextRussian: Story = {
+  ...Default320LargeText,
+  globals: { ...narrow, locale: 'ru' },
 };

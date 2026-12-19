@@ -21,3 +21,14 @@ export const textAt = (size: string) => (Story: () => ReactNode) => (
 export const largeText = textAt('150%');
 /** 175 % (OCT-1179). */
 export const largerText = textAt('175%');
+
+/** Lines the word "Tracker" in `selector` spans: 1 when the product name breaks only at its U+200B (OCT-1180). */
+export const trackerLines = (root: HTMLElement, selector: string) => {
+  const text = root.querySelector(selector)!.firstChild!;
+  const at = text.textContent!.indexOf('Tracker');
+  const range = document.createRange();
+  range.setStart(text, at);
+  range.setEnd(text, at + 'Tracker'.length);
+  return new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+    .size;
+};

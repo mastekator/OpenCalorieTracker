@@ -4,6 +4,8 @@
   font-size: var(--text-title-size);
   line-height: var(--text-title-lh);
   font-weight: var(--text-title-weight);
+  /* «OpenCalorieTracker» at 175 % is wider than a 320 px window (OCT-1180). */
+  overflow-wrap: anywhere;
 }
 
 .register__lead {
