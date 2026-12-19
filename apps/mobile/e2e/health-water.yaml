@@ -168,6 +168,11 @@ androidWebViewHierarchy: devtools
 # Closes the keyboard, which covers «Save»: the sheet title.
 - tapOn: 'Drink'
 - waitForAnimationToEnd
+# On the Android emulator «Save» is below the first screen of the sheet.
+- scrollUntilVisible:
+    element: 'Save'
+    direction: DOWN
+    timeout: 15000
 - tapOn: 'Save'
 # Saved: the list shows the 400 ml row («Entry updated» toast is gone too fast for iOS Maestro).
 - extendedWaitUntil:
