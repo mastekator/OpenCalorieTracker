@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { largeText } from '../../../.storybook/largeText';
 import { atPath, useTabs } from '../navStory';
 import { TabBar } from './TabBar';
 
@@ -32,5 +33,14 @@ export const FocusVisible: Story = {
 };
 /** iPhone SE: the narrowest supported width. */
 export const Narrow: Story = { globals: { viewport: { value: 'iphoneSE' } } };
+/** 320 px with large text (root 24 px): labels end in an ellipsis, one line (OCT-1168). */
+export const NarrowLargeText: Story = {
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' } },
+};
+export const NarrowLargeTextRuDark: Story = {
+  decorators: [largeText],
+  globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
+};
 /** Wide window: the tabs stay in a phone-wide column (layout.css shows Sidebar here instead). */
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };

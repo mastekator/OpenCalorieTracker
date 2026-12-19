@@ -36,14 +36,26 @@
   gap: var(--space-1);
   width: 100%;
   min-width: var(--tap-min);
+  /* Keeps clipped labels off the screen edge and apart from each other. */
+  padding-inline: var(--space-1);
   color: var(--color-text-secondary);
   font-size: var(--text-tab-size);
   font-weight: var(--text-tab-weight);
   line-height: 1;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
   transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* One line: a label that does not fit ends in an ellipsis, never breaks mid-word (OCT-1168). */
+.tabbar__label {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  /* Room for descenders, which overflow: hidden would clip at line-height 1. */
+  line-height: var(--text-caption-lh);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .tabbar__tab .lucide {
