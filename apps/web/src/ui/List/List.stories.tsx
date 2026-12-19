@@ -251,6 +251,7 @@ function FooterRows({ long = false }: { long?: boolean }) {
     <List>
       {[
         { state: 'on', detail: '', disabled: false },
+        { state: 'on', detail: t('integr.mcp.read_only'), disabled: false },
         {
           state: 'error',
           detail: t('integr.webhooks.failing', {
@@ -329,6 +330,45 @@ function LongRows() {
   );
 }
 
+/** OCT-1188: a state note that wraps keeps 6em beside the state or takes its own line, never a letter per line. */
+function expectNotesByWords(root: HTMLElement) {
+  const notes = root.querySelectorAll('.integration-status__note');
+  expect(notes.length).toBeGreaterThan(0);
+  for (const note of notes) {
+    const n = note.getBoundingClientRect();
+    const line = note.parentElement!.getBoundingClientRect();
+    const { lineHeight, fontSize } = getComputedStyle(note);
+    if (n.height > parseFloat(lineHeight) * 1.5)
+      expect(n.width, note.textContent ?? '').toBeGreaterThanOrEqual(
+        Math.min(line.width, 6 * parseFloat(fontSize)) - 0.5,
+      );
+  }
+}
+
+/** OCT-1188: 320 px with the default text size — state notes move under the state and wrap by words. */
+export const Narrow320: Story = {
+  render: () => <FooterRows long />,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelectorAll('.integration-status__note'),
+      ).toHaveLength(4);
+      const root = document.documentElement;
+      expect(root.scrollWidth).toBe(root.clientWidth);
+      expectNotesByWords(canvasElement);
+    });
+  },
+};
+export const Narrow320Dark: Story = {
+  ...Narrow320,
+  globals: { ...Narrow320.globals, theme: 'dark' },
+};
+export const Narrow320Russian: Story = {
+  ...Narrow320,
+  globals: { ...Narrow320.globals, locale: 'ru' },
+};
+
 /** OCT-1185, OCT-1186: 320 px with 175 % text — labels, values, badges and footer actions stay inside the row. */
 export const Narrow320LargeText: Story = {
   render: () => (
@@ -380,6 +420,7 @@ export const Narrow320LargeText: Story = {
         const lh = parseFloat(getComputedStyle(value).lineHeight);
         expect(value.getBoundingClientRect().height).toBeLessThan(lh * 1.5);
       }
+      expectNotesByWords(canvasElement);
     });
   },
 };
