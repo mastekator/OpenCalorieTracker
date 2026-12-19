@@ -90,6 +90,8 @@ const entryBase = {
   clientId: z.union([z.uuid(), healthIdSchema]),
   /** The Health sample the entry came from; equals `clientId`. */
   healthId: healthIdSchema.optional(),
+  /** A Health entry edited while its create was still queued (ADR-0066 §1). */
+  healthEdited: z.literal(true).optional(),
   date: z.iso.date(),
   takenAt: z.iso.datetime({ offset: true }),
   ml: z.number().int().min(DRINK_ML.min).max(DRINK_ML.max),
@@ -115,10 +117,11 @@ export const drinkEntryInputSchema = z
   ])
   .superRefine((e, ctx) => {
     checkMicrosGrams({ ...e, grams: e.ml }, ctx);
-    // A Health clientId comes with its healthId, a uuid without one.
+    // A Health clientId comes with its healthId, a uuid without one; healthEdited only with it.
     if (
       (e.healthId ?? e.clientId) !== e.clientId ||
-      (!e.healthId && !z.uuid().safeParse(e.clientId).success)
+      (!e.healthId &&
+        (e.healthEdited || !z.uuid().safeParse(e.clientId).success))
     )
       ctx.addIssue({
         code: 'custom',

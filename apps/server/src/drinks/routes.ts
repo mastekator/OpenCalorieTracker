@@ -229,8 +229,8 @@ export function drinkStore(db: Database) {
       const rev = bumpRev(db, userId);
       db.prepare(
         `INSERT INTO drink_entries (user_id, client_id, date, taken_at, drink_key, name,
-         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, health_id, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         illustration, ml, counts_water, kcal, protein_g, fat_g, carbs_g, micros, barcode, health_id, health_edited, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         userId,
         input.clientId,
@@ -248,6 +248,7 @@ export function drinkStore(db: Database) {
         input.micros ? JSON.stringify(input.micros) : null,
         input.barcode ?? null,
         input.healthId ?? null,
+        +!!input.healthEdited,
         rev,
       );
       if (mcpKey !== undefined)

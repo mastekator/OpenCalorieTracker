@@ -814,7 +814,9 @@ export async function editDrinkEntry(
       // An own drink or recipe goes with its snapshot, as on create.
       return { snapshot: { ...snapshot, name: snap.name } };
     }
-    const next = editEntry(entry, patch, snap);
+    const edited = editEntry(entry, patch, snap);
+    // Edited before its create went: the server must know it, or a Health delete takes it.
+    const next = edited.healthId ? { ...edited, healthEdited: true } : edited;
     const { date, takenAt, ml, countsWater, drinkKey } = next;
     const { micros, barcode } = next;
     const base = {
@@ -826,7 +828,10 @@ export async function editDrinkEntry(
       ...(micros && { micros }),
       ...(barcode && { barcode }),
       // Water from Health: its clientId is the sample's id and needs it alongside.
-      ...(next.healthId && { healthId: next.healthId }),
+      ...(next.healthId && {
+        healthId: next.healthId,
+        healthEdited: true as const,
+      }),
     };
     const totals = {
       name: next.name!,
