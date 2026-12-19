@@ -391,6 +391,16 @@ describe('weighings from Health (ADR-0066 §1)', () => {
     ).toBe(400);
   });
 
+  it('typed over a weighing deleted in Health is the user’s own; the late sample stays out (OCT-1172)', async () => {
+    const t = await setup();
+    await health(t, TODAY, 70, 'hk:a');
+    await t.call('DELETE', `/weighings/${TODAY}?healthId=hk:a`);
+    await t.weigh(TODAY, 72);
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+    await health(t, TODAY, 70, 'hk:a');
+    expect(row(t, TODAY)).toMatchObject({ kg: 72, id: null, edited: 0 });
+  });
+
   it('deletes all unedited weighings from Health and follows the profile (AC 5)', async () => {
     const t = await setup();
     await t.weigh(D1, 80);
