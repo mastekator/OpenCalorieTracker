@@ -69,8 +69,8 @@
 
 .weight-card__now {
   display: grid;
+  /* Keeps its min-content width so the chart gives way, not the text (OCT-1177). */
   flex: 1;
-  min-width: 0;
   gap: var(--space-1);
   justify-items: start;
 }

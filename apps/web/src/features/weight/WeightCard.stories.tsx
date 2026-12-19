@@ -152,6 +152,15 @@ export const Narrow: Story = {
       expect(card.scrollWidth).toBe(card.clientWidth);
       const root = document.documentElement;
       expect(root.scrollWidth).toBe(innerWidth);
+      // No text of the weight column runs under the chart.
+      const spark = card
+        .querySelector('.weight-card__spark')!
+        .getBoundingClientRect();
+      for (const el of card.querySelectorAll('.weight-card__now *')) {
+        expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+          spark.left,
+        );
+      }
     });
   },
 };
