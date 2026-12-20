@@ -1,5 +1,5 @@
 {
-  "set": 7,
+  "set": 8,
   "photos": [
     {
       "file": "banana.jpg",
@@ -179,6 +179,25 @@
       "ref": 150,
       "what": true,
       "dishes": [{ "words": ["coffee", "latte", "cappuccino", "flat white"] }]
+    },
+    {
+      "file": "nasi-campur.jpg",
+      "level": "notExact",
+      "ref": 780,
+      "what": true,
+      "dishes": [
+        {
+          "words": [
+            "nasi campur",
+            "nasi",
+            "rice",
+            "chicken",
+            "ayam",
+            "fish",
+            "ikan"
+          ]
+        }
+      ]
     },
     { "file": "chair.jpg", "empty": true }
   ],

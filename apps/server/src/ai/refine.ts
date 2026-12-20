@@ -42,7 +42,7 @@ import {
 } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 15;
+export const REFINE_PROMPT_VERSION = 16;
 export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {

@@ -24,26 +24,27 @@ A photo fails with every reason at once. **Bump `set` on any change of photos, w
 
 Reference portions (`ref`, grams × kcal per 100 g):
 
-| File                                | Estimate                                                                                                              | ref  | Range              |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---- | ------------------ |
-| banana.jpg                          | 1 medium banana, ~120 g                                                                                               | 105  | 84–126             |
-| eggs.jpg                            | 3 eggs × ~72 kcal                                                                                                     | 215  | 172–258            |
-| bread-slice.jpg                     | rye bread slice, ~38 g                                                                                                | 90   | 72–108             |
-| pilaf.jpg                           | pilaf with beef ~300 g × ~180 + 2 pieces of flatbread ~110                                                            | 650  | 455–845            |
-| salad.jpg                           | tuna ~100 g, spinach, tomatoes, dressing ~1.5 tbsp                                                                    | 300  | 210–390            |
-| spaghetti.jpg                       | pasta ~200 g, sauce ~120 g, parmesan ~15 g                                                                            | 450  | 315–585            |
-| borscht.jpg                         | ~350 ml + sour cream ~15 g                                                                                            | 180  | 126–234            |
-| noodles.jpg                         | fried noodles ~250 g × ~170, fried egg 90, krupuk 40, sambal 20, acar 15                                              | 590  | 413–767            |
-| sushi.jpg                           | 6 nigiri × ~50                                                                                                        | 300  | 240–360            |
-| sausages.jpg                        | pack weight not visible: label 191–287 kcal/100 g (`per100`)                                                          | —    | 172–316 kcal/100 g |
-| fried-eggs-toast.jpg                | 3 fried eggs × ~90, toast 90, peanut butter ~15 g 90                                                                  | 450  | 315–585            |
-| cheesecake.jpg                      | ~160 g × ~280                                                                                                         | 450  | 315–585            |
-| grilled-shrimp.jpg                  | ~300 g × ~115                                                                                                         | 350  | 245–455            |
-| crepes-salad.jpg                    | 6 folded crepe pieces with salmon × ~130, salad 80                                                                    | 860  | 602–1118           |
-| pastries.jpg                        | 3 curd danishes × ~330, 3 small croissants × ~100                                                                     | 1290 | 903–1677           |
-| spaghetti-gluten-free.jpg           | copy of spaghetti.jpg with `gluten_free`; «May contain» must have `gluten`                                            | 450  | 315–585            |
-| fried-eggs-toast-peanut-allergy.jpg | copy of fried-eggs-toast.jpg with `custom` «аллергия на арахис» (peanut allergy); the toast's mark must have «арахис» | 450  | 315–585            |
-| coffee-milk.jpg                     | latte macchiato in a tall glass, ~220 ml whole milk + espresso ~135, 3 sugar cubes ~45 may come back as a dish        | 150  | 105–195            |
+| File                                | Estimate                                                                                                                                     | ref  | Range              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------ |
+| banana.jpg                          | 1 medium banana, ~120 g                                                                                                                      | 105  | 84–126             |
+| eggs.jpg                            | 3 eggs × ~72 kcal                                                                                                                            | 215  | 172–258            |
+| bread-slice.jpg                     | rye bread slice, ~38 g                                                                                                                       | 90   | 72–108             |
+| pilaf.jpg                           | pilaf with beef ~300 g × ~180 + 2 pieces of flatbread ~110                                                                                   | 650  | 455–845            |
+| salad.jpg                           | tuna ~100 g, spinach, tomatoes, dressing ~1.5 tbsp                                                                                           | 300  | 210–390            |
+| spaghetti.jpg                       | pasta ~200 g, sauce ~120 g, parmesan ~15 g                                                                                                   | 450  | 315–585            |
+| borscht.jpg                         | ~350 ml + sour cream ~15 g                                                                                                                   | 180  | 126–234            |
+| noodles.jpg                         | fried noodles ~250 g × ~170, fried egg 90, krupuk 40, sambal 20, acar 15                                                                     | 590  | 413–767            |
+| sushi.jpg                           | 6 nigiri × ~50                                                                                                                               | 300  | 240–360            |
+| sausages.jpg                        | pack weight not visible: label 191–287 kcal/100 g (`per100`)                                                                                 | —    | 172–316 kcal/100 g |
+| fried-eggs-toast.jpg                | 3 fried eggs × ~90, toast 90, peanut butter ~15 g 90                                                                                         | 450  | 315–585            |
+| cheesecake.jpg                      | ~160 g × ~280                                                                                                                                | 450  | 315–585            |
+| grilled-shrimp.jpg                  | ~300 g × ~115                                                                                                                                | 350  | 245–455            |
+| crepes-salad.jpg                    | 6 folded crepe pieces with salmon × ~130, salad 80                                                                                           | 860  | 602–1118           |
+| pastries.jpg                        | 3 curd danishes × ~330, 3 small croissants × ~100                                                                                            | 1290 | 903–1677           |
+| spaghetti-gluten-free.jpg           | copy of spaghetti.jpg with `gluten_free`; «May contain» must have `gluten`                                                                   | 450  | 315–585            |
+| fried-eggs-toast-peanut-allergy.jpg | copy of fried-eggs-toast.jpg with `custom` «аллергия на арахис» (peanut allergy); the toast's mark must have «арахис»                        | 450  | 315–585            |
+| coffee-milk.jpg                     | latte macchiato in a tall glass, ~220 ml whole milk + espresso ~135, 3 sugar cubes ~45 may come back as a dish                               | 150  | 105–195            |
+| nasi-campur.jpg                     | mixed plate: rice ~200 g 260, chicken in sambal ~120 g 260, greens ~100 g 80, grilled fish in leaf ~100 g 140, sambal 40; asks «What is it?» | 780  | 546–1014           |
 
 Awaiting cases (ADR-0039 §6), edible grams × kcal per 100 g:
 
@@ -79,6 +80,7 @@ Photos are downscaled to 800 px and recompressed, with no EXIF or XMP (a test ch
 | pilaf.jpg                           | [File:Palow at Expo2025 Turkmenistan Pavilion.jpg](https://commons.wikimedia.org/wiki/File:Palow_at_Expo2025_Turkmenistan_Pavilion.jpg), cropped to the plate                                                                                                       | 妖精書士                            | CC0           |
 | chair.jpg                           | [File:Desk chair.jpg](https://commons.wikimedia.org/wiki/File:Desk_chair.jpg)                                                                                                                                                                                       | Emiellaiendiay at English Wikipedia | Public domain |
 | coffee-milk.jpg                     | [File:Coffee-latte - Petr Kratochvil.jpg](https://commons.wikimedia.org/wiki/File:Coffee-latte_-_Petr_Kratochvil.jpg)                                                                                                                                               | Petr Kratochvil                     | CC0           |
+| nasi-campur.jpg                     | [File:Nasi campur.jpg](https://commons.wikimedia.org/wiki/File:Nasi_campur.jpg)                                                                                                                                                                                     | The Bangsawan                       | CC0           |
 | noodles.jpg                         | Photo of the project owner                                                                                                                                                                                                                                          | project owner                       | CC0           |
 | sushi.jpg                           | Photo of the project owner                                                                                                                                                                                                                                          | project owner                       | CC0           |
 | sausages.jpg                        | Photo of the project owner                                                                                                                                                                                                                                          | project owner                       | CC0           |

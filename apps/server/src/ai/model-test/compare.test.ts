@@ -10,6 +10,7 @@ import {
   expectedFileSchema,
   expectedText,
   quantityOf,
+  questionSummary,
   readExpected,
   TEST_PHOTOS_DIR,
   type Expected,
@@ -430,9 +431,9 @@ describe('expected.json', () => {
     expect(expectedFileSchema.safeParse([eggs]).success).toBe(false);
   });
 
-  it('is set 6 and every photo is next to the server package', async () => {
+  it('is set 8 and every photo is next to the server package', async () => {
     const { set, photos } = await readExpected();
-    expect(set).toBe(7);
+    expect(set).toBe(8);
     for (const e of photos)
       await expect(
         access(new URL(e.file, TEST_PHOTOS_DIR)),
@@ -661,5 +662,40 @@ describe('baseSummary', () => {
       wrongBase: 0,
       brokenByBase: 0,
     });
+  });
+});
+
+describe('questionSummary (ADR-0062 §5)', () => {
+  const meal = (file: string, over = {}): Expected => ({
+    file,
+    level: 'notExact',
+    ref: 500,
+    dishes: [{ words: ['x'] }],
+    ...over,
+  });
+  const expected = [
+    meal('latte.jpg', { what: true }),
+    meal('plate.jpg', { what: true }),
+    meal('receipt.jpg', { question: true }),
+    meal('egg.jpg', { what: false }),
+    meal('err.jpg', { what: true }),
+  ];
+  const photo = (file: string, misses?: { code: string }[]) =>
+    ({
+      file,
+      expected: '',
+      result: misses?.length ? 'x' : 'ok',
+      misses,
+    }) as never;
+
+  it('counts the photos that expect a question and got it, failed or not', () => {
+    const photos = [
+      photo('latte.jpg', [{ code: 'kcal' }]),
+      photo('plate.jpg', [{ code: 'no_what' }]),
+      photo('receipt.jpg', []),
+      photo('egg.jpg', [{ code: 'what' }]),
+      photo('err.jpg'),
+    ];
+    expect(questionSummary(photos, expected)).toEqual({ asked: 2, of: 4 });
   });
 });

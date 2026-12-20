@@ -423,6 +423,30 @@ export function baseSummary(photos: AiTestPhoto[], expected: Expected[]) {
   };
 }
 
+/**
+ * Photos that expect a question (`question` or `what`) and got it: `no_question` / `no_what` misses
+ * show up here as a drop even when a photo fails for other reasons too (ADR-0062 §5).
+ */
+export function questionSummary(photos: AiTestPhoto[], expected: Expected[]) {
+  const wanting = photos.filter((p) => {
+    const e = expected.find((x) => x.file === p.file);
+    return (
+      e &&
+      !('empty' in e) &&
+      (('question' in e && e.question) || ('what' in e && e.what))
+    );
+  });
+  return {
+    asked: wanting.filter(
+      (p) =>
+        // A provider error asked nothing.
+        p.misses !== undefined &&
+        !p.misses.some((m) => m.code === 'no_question' || m.code === 'no_what'),
+    ).length,
+    of: wanting.length,
+  };
+}
+
 /** One raw-products photo's columns of a model test. */
 export function checkIngredients(
   expected: ExpectedIngredients,
