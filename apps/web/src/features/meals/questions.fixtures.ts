@@ -150,6 +150,25 @@ export const QUESTION_CASES = {
       ],
     })),
   },
+  /** OCT-1199: «What is it?» about a mixed plate; the options are whole dishes with their own portions. */
+  plate: {
+    dishes: [
+      { ...d('Chicken with rice', 450, 620, 35, 20, 75), confidence: 0.6 },
+    ],
+    questions: [
+      {
+        dish: 0,
+        text: 'What is it?',
+        guess: 0,
+        what: true,
+        options: [
+          o('Chicken with rice', 'Chicken with rice', 450, 620, 35, 20, 75),
+          o('Nasi campur', 'Nasi campur', 450, 780, 32, 30, 90),
+          o('Nasi goreng', 'Nasi goreng', 350, 600, 18, 22, 80),
+        ],
+      },
+    ],
+  },
   /** K7: «Is it your recipe?» (OCT-352 3.1): the user's cheesecake, the guess the usual one. */
   k7: {
     dishes: [{ ...d('Cheesecake', 150, 480, 9, 34, 35), confidence: 0.6 }],

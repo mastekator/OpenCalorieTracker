@@ -50,7 +50,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 21;
+export const RECOGNIZE_PROMPT_VERSION = 22;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =

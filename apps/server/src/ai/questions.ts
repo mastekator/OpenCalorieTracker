@@ -14,8 +14,10 @@ export const QUESTIONS_PROMPT = `Questions: when you are unsure about something 
 - "guess" is the index of the option that matches the dish as you listed it;
 - "what" is true only for a "What is it?" question below, otherwise false;
 - never ask about dishes the user set; if nothing is unclear, return an empty list.
-"What is it?": when a dish is easily confused with a similar one that is made differently or has other ingredients (coffee with milk: latte, cappuccino, flat white), ask which dish it is with "what" true, even when you are sure and the kcal are close:
-- each option is a different dish with its own usual portion (other questions keep the same portion);
+"What is it?": when a dish is easily confused with a similar one that is made differently or has other ingredients, ask which dish it is with "what" true, even when you are sure and the kcal are close:
+- coffee with milk: latte, cappuccino, flat white;
+- a mixed plate (rice with several sides, pilaf, bibimbap, a set lunch) or a national dish that looks like a simple one: nasi campur, chicken with rice, nasi goreng;
+- each option is a different whole dish with its own usual portion (other questions keep the same portion);
 - never ask it about an unambiguous item (an egg, a banana) or black coffee without milk;
 - never ask it about a dish the user named in their words.`;
 
@@ -93,7 +95,7 @@ const kcalGap = (q: AiQuestion) =>
  * Drops questions the client cannot show (AC-10.10) instead of failing the answer: a dish out of the
  * list or set by the user, fewer than 2 options, a guess out of the options, no option that matters.
  * «What is it?» skips the threshold but needs 2 options with different names and a dish the user did
- * not name (ADR-0062 §2, §4). Keeps one question per dish and at most 3, the largest kcal gaps first.
+ * not name (ADR-0062 §2, §4). Keeps one question per dish and at most 3: «What is it?» first, then the largest kcal gaps.
  * Cuts lengths; option numbers go through `sanitizeDish`.
  * A recipe option is matched to `recipes` by `nameKey` and gets its `recipeId` and name; an unknown
  * one is dropped. The guess must stay and must not be a recipe; a recipe option always matters (ADR-0035 §5).
@@ -235,10 +237,12 @@ export function sanitizeQuestions(
       options,
     });
   }
-  // Sorted before the cut, so a dish's first question is its largest gap (ADR-0062 §2).
+  // Sorted before the cut: «What is it?» first, its kcal gap is often small; then the largest gaps (ADR-0062 §2).
   const asked = new Set<number>();
   const out: AiQuestion[] = [];
-  for (const q of result.sort((a, b) => kcalGap(b) - kcalGap(a))) {
+  for (const q of result.sort(
+    (a, b) => Number(!!b.what) - Number(!!a.what) || kcalGap(b) - kcalGap(a),
+  )) {
     if (asked.has(q.dish)) drop('dup_dish');
     else if (out.length >= MAX_QUESTIONS) drop('over_max');
     else {

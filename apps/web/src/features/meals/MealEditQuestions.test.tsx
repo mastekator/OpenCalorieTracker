@@ -22,11 +22,14 @@ import { CHEESECAKE, QUESTION_CASES } from './questions.fixtures';
 type Call = { body: RefineRequest; settle: (r: Response) => void };
 let calls: Call[];
 let online: boolean;
+/** /api/dishes/previous answers by dish name. */
+let previous: Record<string, unknown>;
 
 beforeEach(() => {
   localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
   calls = [];
   online = true;
+  previous = {};
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
   vi.stubGlobal(
     'fetch',
@@ -36,10 +39,10 @@ beforeEach(() => {
           calls.push({ body: JSON.parse(String(init?.body)), settle: resolve }),
         );
       const body = JSON.parse(String(init?.body ?? '{}')) as {
-        dishes?: unknown[];
+        dishes?: { name: string }[];
       };
       return Promise.resolve(
-        Response.json((body.dishes ?? []).map(() => null)),
+        Response.json((body.dishes ?? []).map((d) => previous[d.name] ?? null)),
       );
     }),
   );
@@ -176,6 +179,34 @@ describe('AI questions under a dish (OCT-262)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(names()).toEqual(['Latte']);
     expect(checked(g)).toEqual(['Latte']);
+  });
+
+  it('«What is it?» on a mixed plate: whole dishes to pick, next to «Looks like your entry» (OCT-1199)', async () => {
+    previous = {
+      'Chicken with rice': {
+        mealId: 7,
+        eatenAt: '2026-11-12T12:30:00.000Z',
+        grams: 350,
+        unit: 'g',
+        kcal: 480,
+        proteinG: 35,
+        fatG: 20,
+        carbsG: 75,
+        illustration: 'grains',
+      },
+    };
+    await setup(QUESTION_CASES.plate);
+    expect(await screen.findByText(/^Looks like your entry from/)).toBeTruthy();
+    const g = group('Not sure: What is it?');
+    expect(
+      within(g)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Chicken with rice', 'Nasi campur', 'Nasi goreng']);
+    fireEvent.click(chip(g, 'Nasi campur'));
+    expect(names()).toEqual(['Nasi campur']);
+    expect(checked(g)).toEqual(['Nasi campur']);
+    expect(total()).toContain('780');
   });
 
   it('the answer can be switched before saving; it is saved as a corrected AI dish', async () => {

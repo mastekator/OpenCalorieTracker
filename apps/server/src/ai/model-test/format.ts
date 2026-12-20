@@ -47,7 +47,10 @@ export function modelsMdRow(run: ModelTestRun) {
 }
 
 /** Markdown report of a run for an issue or a PR: English, no key or address (AC-2.11). */
-export function reportMarkdown(run: ModelTestRun) {
+export function reportMarkdown(
+  run: ModelTestRun,
+  questions?: { asked: number; of: number },
+) {
   const tokens =
     run.inputTokens == null && run.outputTokens == null
       ? '—'
@@ -56,6 +59,7 @@ export function reportMarkdown(run: ModelTestRun) {
     `## Model test: ${cell(run.provider)} ${cell(run.model)}`,
     '',
     `- Passed: ${passed(run)}/${run.photos.length}`,
+    ...(questions ? [`- Questions: ${questions.asked}/${questions.of}`] : []),
     `- Date: ${date(run)} (UTC)`,
     `- Speed: ${secondsPerPhoto(run)}`,
     `- Tokens: ${tokens}`,

@@ -55,4 +55,11 @@ describe('reportMarkdown', () => {
     expect(md.endsWith(modelsMdRow(run))).toBe(true);
     expect(md).not.toContain('Cost');
   });
+
+  it('adds the questions line only when given (ADR-0062 §5)', () => {
+    expect(reportMarkdown(run)).not.toContain('Questions');
+    expect(reportMarkdown(run, { asked: 1, of: 2 })).toContain(
+      '- Passed: 8/9\n- Questions: 1/2\n',
+    );
+  });
 });

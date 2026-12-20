@@ -155,15 +155,15 @@ describe('model test', () => {
       inputTokens: N,
       outputTokens: N,
       costUsd: null,
-      testSet: 7,
-      currentSet: 7,
+      testSet: 8,
+      currentSet: 8,
     });
     expect(run.photos).toHaveLength(N);
     expect(run.photos.every((p) => p.ms !== undefined)).toBe(true);
     expect(run.passed).toBe(run.photos.filter((p) => p.result === 'ok').length);
     expect(run.modelsMdRow).toBe(modelsMdRow(run));
     expect(run.modelsMdRow).toMatch(
-      new RegExp(`^\\| openai \\| gpt-x \\| \\d/${N} \\|.*, set 7 \\|$`),
+      new RegExp(`^\\| openai \\| gpt-x \\| \\d/${N} \\|.*, set 8 \\|$`),
     );
     expect(run.report?.endsWith(run.modelsMdRow!)).toBe(true);
 
@@ -173,8 +173,8 @@ describe('model test', () => {
         id: run.id,
         status: 'done',
         total: N,
-        testSet: 7,
-        currentSet: 7,
+        testSet: 8,
+        currentSet: 8,
       }),
     ]);
     expect(list[0]).not.toHaveProperty('photos');
@@ -400,7 +400,7 @@ describe('model test', () => {
     const cut = await t.get(20);
     expect(cut.status).toBe('interrupted');
     // A run from before the column is set 1 (ADR-0033 §4).
-    expect(cut).toMatchObject({ kind: 'photos', testSet: 1, currentSet: 7 });
+    expect(cut).toMatchObject({ kind: 'photos', testSet: 1, currentSet: 8 });
     expect(cut.photos[0]!.result).toBe('not_run');
     expect(cut.modelsMdRow).toBeUndefined();
 

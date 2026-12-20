@@ -55,13 +55,13 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
     expect(q).not.toHaveProperty('what');
   });
 
-  it('keeps one question per dish: the one with the larger kcal gap', () => {
+  it('keeps one question per dish: «what» even with the smaller kcal gap', () => {
     const small = question(0, 10, { what: true });
     const big = question(0, 100, { text: 'With syrup?' });
-    expect(sanitizeQuestions([small, big], coffees)).toEqual([big]);
+    expect(sanitizeQuestions([big, small], coffees)).toEqual([small]);
   });
 
-  it('of four questions keeps the three with the largest kcal gaps', () => {
+  it('of four questions keeps «what», then the two largest kcal gaps', () => {
     const dishes = [...coffees, dish('Latte', 150)];
     const qs = [
       question(0, 60),
@@ -72,9 +72,34 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
     expect(
       sanitizeQuestions(qs, dishes).map((q) => [q.dish, q.options[1]!.kcal]),
     ).toEqual([
+      [1, 170],
       [2, 350],
       [3, 240],
-      [0, 210],
+    ]);
+  });
+
+  it('«what» on a mixed plate does not push out questions about other dishes', () => {
+    const plate = [dish('Chicken with rice', 600), ...coffees.slice(1)];
+    const what = question(0, 30, { what: true });
+    const qs = [question(0, 300), what, question(1, 100), question(2, 80)];
+    expect(sanitizeQuestions(qs, plate).map((q) => q.dish)).toEqual([0, 1, 2]);
+    expect(sanitizeQuestions(qs, plate)[0]).toEqual(what);
+  });
+
+  it('with more than three «what» keeps the first three of them', () => {
+    const dishes = [...coffees, dish('Latte', 150)];
+    const qs = [
+      question(0, 300),
+      ...[1, 2, 3].map((at) => question(at, 10 * at, { what: true })),
+    ];
+    const out = sanitizeQuestions(
+      [question(0, 5, { what: true }), ...qs],
+      dishes,
+    );
+    expect(out.map((q) => [q.dish, !!q.what])).toEqual([
+      [3, true],
+      [2, true],
+      [1, true],
     ]);
   });
 
@@ -89,6 +114,16 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
   it('the prompt asks «what» even when sure, but not about a named dish', () => {
     expect(QUESTIONS_PROMPT).toMatch(/"what" true, even when you are sure/);
     expect(QUESTIONS_PROMPT).toMatch(/dish the user named/);
+  });
+
+  it('the prompt asks «what» about mixed plates and national dishes, not eggs or bananas', () => {
+    expect(QUESTIONS_PROMPT).toMatch(/a mixed plate \(rice with several sides/);
+    expect(QUESTIONS_PROMPT).toMatch(
+      /nasi campur, chicken with rice, nasi goreng/,
+    );
+    expect(QUESTIONS_PROMPT).toMatch(
+      /never ask it about an unambiguous item \(an egg, a banana\)/,
+    );
   });
 });
 
