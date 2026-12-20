@@ -1,6 +1,7 @@
-import { ExternalLink, Info } from 'lucide-react';
+import { ExternalLink, Gift, Info } from 'lucide-react';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../../ui/List/List';
+import { WHATS_NEW_PATH } from '../whatsnew/WhatsNewScreen';
 import './settings.css';
 
 export const ABOUT_PATH = '/settings/about';
@@ -46,6 +47,9 @@ export function AboutScreen() {
     <div className="settings">
       <List title={t('settings.group.app')}>
         <ListRow value={__APP_VERSION__}>{t('about.version')}</ListRow>
+        <ListRow icon={<Gift />} href={WHATS_NEW_PATH}>
+          {t('about.whats_new')}
+        </ListRow>
         <AboutItem
           title={t('about.license')}
           body={t('about.license_body')}

@@ -26,6 +26,13 @@ Thanks for helping! The flow is simple:
 
 7. **Review.** A PR is merged after review; PRs that change the UI also get a design review.
 
+## Releasing
+
+1. Raise `version` in `apps/server/package.json`.
+2. Move the «Unreleased» notes in `CHANGELOG.md` under the new version with its date, with upgrade notes for admins.
+3. Add the version to `apps/web/src/features/whatsnew/entries.ts`, newest first, in English and Russian: what users can now do, in their words, 1–7 items, without migrations, environment variables, API or library names. `pnpm test` fails without it.
+4. After the merge, tag the release commit `v<version>`.
+
 ## Rules
 
 - **No secrets in code, logs or commits.** API keys and other settings come only from environment variables.

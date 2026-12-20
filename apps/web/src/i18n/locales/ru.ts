@@ -4072,6 +4072,8 @@ const ru: DeepPartial<typeof en> = {
   about: {
     title: 'О приложении',
     version: 'Версия',
+    whats_new: 'Что нового',
+    whats_new_end: 'Это все версии.',
     license: 'Лицензия',
     license_body:
       'GNU Affero General Public License v3.0: свободное ПО с открытым кодом.',

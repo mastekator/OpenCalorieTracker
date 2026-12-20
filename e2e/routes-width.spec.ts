@@ -187,6 +187,7 @@ const ROUTES: Row[] = [
   ['/settings', { open: '/settings', ready: '.settings--columns' }],
   ['AI_SETTINGS_PATH', settings('ai', '.settings--columns', MODEL)],
   ['ABOUT_PATH', settings('about', '.about')],
+  ['WHATS_NEW_PATH', settings('about/whats-new', '.whats-new__ver')],
   ['DRINKS_PATH', settings('drinks', '.drinks-screen', WORD)],
   ['REPORT_SETTINGS_PATH', settings('report')],
   ['/settings/passkeys', settings('passkeys', '.settings', WORD)],

@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { useT } from '../../i18n';
+import type { WhatsNewEntry } from './entries';
+import './whatsnew.css';
+
+export const WHATS_NEW_PATH = '/settings/about/whats-new';
+
+/** OCT-1194 / ADR-0067 §2: every version, newest first, in the interface language or else English. `entries` only for stories. */
+export function WhatsNewScreen({ entries }: { entries?: WhatsNewEntry[] }) {
+  const { t, locale } = useT();
+  const [list, setList] = useState(entries);
+  useEffect(() => {
+    // Its own chunk: the texts load only on this screen and are precached like other chunks.
+    if (!entries) void import('./entries').then((m) => setList(m.ENTRIES));
+  }, [entries]);
+  if (!list) return null;
+  const date = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return (
+    <div className="whats-new">
+      {list.map((e) => {
+        const lang = e[locale] ? locale : 'en';
+        const text = e[lang]!;
+        const id = `v-${e.version.replace(/\./g, '-')}`;
+        return (
+          <section
+            key={e.version}
+            className="whats-new__ver"
+            aria-labelledby={id}
+            lang={lang}
+          >
+            <div className="whats-new__head">
+              <h2 id={id} lang={locale}>
+                {/* The space outside the span: a name of «Version 0.8.1», not «Version0.8.1». */}
+                <span className="sr-only">{t('about.version')}</span>{' '}
+                {e.version}
+              </h2>
+              <span className="whats-new__date" lang={locale}>
+                {date.format(new Date(e.date))}
+              </span>
+            </div>
+            <p className="whats-new__summary">{text.summary}</p>
+            <ul>
+              {text.items.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <p className="whats-new__end">{t('about.whats_new_end')}</p>
+    </div>
+  );
+}

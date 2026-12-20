@@ -51,6 +51,10 @@ import {
 } from '../features/settings/RemindersScreen';
 import { TokensScreen } from '../features/settings/TokensScreen';
 import { ABOUT_PATH, AboutScreen } from '../features/settings/AboutScreen';
+import {
+  WHATS_NEW_PATH,
+  WhatsNewScreen,
+} from '../features/whatsnew/WhatsNewScreen';
 import { DRINKS_PATH, DrinksScreen } from '../features/settings/DrinksScreen';
 import {
   REPORT_SETTINGS_PATH,
@@ -451,6 +455,15 @@ export function AppScreens() {
       <Route path={AI_SETTINGS_PATH}>
         <Screen wide title={t('settings.ai')} back={toSettings}>
           <AiScreen user={user} />
+        </Screen>
+      </Route>
+      <Route path={WHATS_NEW_PATH}>
+        <Screen
+          large
+          title={t('about.whats_new')}
+          back={{ href: ABOUT_PATH, label: t('about.title') }}
+        >
+          <WhatsNewScreen />
         </Screen>
       </Route>
       <Route path={ABOUT_PATH}>
