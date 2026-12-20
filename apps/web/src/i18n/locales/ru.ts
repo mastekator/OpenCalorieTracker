@@ -5878,7 +5878,6 @@ const ru: DeepPartial<typeof en> = {
     sum: 'из {total} получено',
     rule: 'Награды\u00a0— только за записи, не за калории. Полученная награда остаётся навсегда.',
     group: '{got} из {total}',
-    group_secret: 'Секретные: {got} из {total}',
     got_on: 'Получена {date}',
     value: '{value} из {target}',
     not_yet: 'Ещё нет',

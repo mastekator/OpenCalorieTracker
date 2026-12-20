@@ -127,7 +127,11 @@ describe('All awards (OCT-184 5)', () => {
     expect(within(tile).getByText('New')).toBeTruthy();
     expect(screen.getByText('of 29 earned')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Photo' })).toBe(null);
-    expect(screen.getByText('Secret: 0 of 6')).toBeTruthy();
+    // OCT-1189: the count does not repeat the «Secret» heading.
+    const secret = screen.getByRole('region', { name: 'Secret' });
+    expect(secret.querySelector('.challenges__count')?.textContent).toBe(
+      '0 of 6',
+    );
 
     const secrets = screen.getAllByRole('button', {
       name: 'Secret award, not earned yet',

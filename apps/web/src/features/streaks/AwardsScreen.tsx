@@ -230,15 +230,7 @@ export function AwardsScreen({
             <div className="challenges__head">
               <h2 className="challenges__title">{title}</h2>
               <span className="challenges__count">
-                {t(
-                  category === 'secret'
-                    ? 'awards.group_secret'
-                    : 'awards.group',
-                  {
-                    got: n,
-                    total: list.length,
-                  },
-                )}
+                {t('awards.group', { got: n, total: list.length })}
               </span>
             </div>
             <ul className="aw-grid">

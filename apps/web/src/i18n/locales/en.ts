@@ -5442,7 +5442,6 @@ export const en = {
     sum: 'of {total} earned',
     rule: 'Awards are only for logging, not for calories. An award you got stays forever.',
     group: '{got} of {total}',
-    group_secret: 'Secret: {got} of {total}',
     got_on: 'Got {date}',
     value: '{value} of {target}',
     not_yet: 'Not yet',
