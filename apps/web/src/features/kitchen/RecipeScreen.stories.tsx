@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import {
+  brokenWords,
+  largerText,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { RecipeView } from './RecipeScreen';
 import { CHEESECAKE, PILAF, PILAF_READY, SALAD, SHAKE } from './fixtures';
 
@@ -184,4 +189,37 @@ export const EstimateMicrosLongNames: Story = {
         throw new Error(`horizontal scroll: ${root.scrollWidth}px`);
     });
   },
+};
+
+/** «Cooking» and «Cooked» with a long name at 320 px with text at 175 %: a label that does not fit takes its own row (OCT-1182). */
+export const Cook320LargeText: Story = {
+  args: {
+    recipe: {
+      ...PILAF,
+      name: 'Slow-cooked lamb pilaf, carrots, cumin. Withchickpeasandbarberriesandgarlicheads',
+    },
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.recipe__cook')?.textContent).toMatch(
+        /Cooked|Приготовил/,
+      ),
+    );
+    await expect(pastWindow(canvasElement, '.recipe *')).toEqual([]);
+    // A label wider than its button would be cut.
+    for (const b of canvasElement.querySelectorAll('.recipe__cook > *'))
+      await expect(b.scrollWidth).toBeLessThanOrEqual(b.clientWidth);
+    // «3 487 kcal» over the ingredients moves under the count, not split letter by letter.
+    await expect(
+      [...canvasElement.querySelectorAll('.recipe__group > span')].flatMap(
+        brokenWords,
+      ),
+    ).toEqual([]);
+  },
+};
+export const Cook320LargeTextRussian: Story = {
+  ...Cook320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };

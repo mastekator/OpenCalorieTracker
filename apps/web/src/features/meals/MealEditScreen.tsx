@@ -1712,7 +1712,9 @@ export function MealEditScreen({
                     minute: '2-digit',
                   })
                     .format(new Date(when))
-                    .replace(/ /g, '\u00a0')}
+                    // Whole parts stay together; with large text the line breaks only after a comma.
+                    .replace(/ /g, '\u00a0')
+                    .replace(/,\u00a0/g, ', ')}
                 </span>
                 <input
                   type="datetime-local"

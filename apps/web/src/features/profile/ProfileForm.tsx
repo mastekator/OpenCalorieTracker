@@ -976,9 +976,10 @@ export function ProfileForm({
                 onChange={(v) => set('birthDate', v)}
                 suffix={
                   profile.birthDate && profile.birthDate <= today
-                    ? t('field.age', {
+                    ? // The age keeps its number and unit together when the field wraps.
+                      t('field.age', {
                         count: ageYears(profile.birthDate, today),
-                      })
+                      }).replace(' ', '\u00a0')
                     : undefined
                 }
                 max={today}
