@@ -55,6 +55,21 @@ export const drinksTag = (drinks: OwnDrink[]) => namesTag('drinks', drinks);
 
 const MAX_QUESTIONS = 3;
 
+/** What `sanitizeQuestions` got from the model and why it dropped questions: codes and counts only (OCT-1198). */
+export interface QuestionStats {
+  raw: number;
+  drop: Record<string, number>;
+}
+export const newQuestionStats = (): QuestionStats => ({ raw: 0, drop: {} });
+
+/** The log part: `questions_raw=4 questions=1 drop=below_threshold:2,dup_dish:1` (`drop=-` when none). */
+export const questionsLog = (stats: QuestionStats, kept: number) =>
+  `questions_raw=${stats.raw} questions=${kept} drop=${
+    Object.entries(stats.drop)
+      .map(([code, n]) => `${code}:${n}`)
+      .join(',') || '-'
+  }`;
+
 /** By `nameKey`; the first item with a key wins. */
 function keyed<T extends { name: string }>(items: T[]) {
   const map = new Map<string, T>();
@@ -93,7 +108,16 @@ export function sanitizeQuestions(
   recipes: RecipeName[] = [],
   drinks: OwnDrink[] = [],
   locale = 'en',
+  stats?: QuestionStats,
 ): AiQuestion[] {
+  // Reset per call: a fallback model's answer is sanitized again.
+  if (stats) {
+    stats.raw = questions?.length ?? 0;
+    stats.drop = {};
+  }
+  const drop = (code: string) => {
+    if (stats) stats.drop[code] = (stats.drop[code] ?? 0) + 1;
+  };
   // The lists are last-used first, so the first item with a key wins.
   const byKey = keyed(recipes);
   const drinkByKey = keyed(drinks);
@@ -101,8 +125,18 @@ export function sanitizeQuestions(
   const result: AiQuestion[] = [];
   for (const q of questions ?? []) {
     const dish = dishes[q.dish];
-    if (!Number.isInteger(q.dish) || !dish || isFixed(dish)) continue;
-    if (q.what && dish.named) continue;
+    if (!Number.isInteger(q.dish) || !dish) {
+      drop('dish_range');
+      continue;
+    }
+    if (isFixed(dish)) {
+      drop('dish_fixed');
+      continue;
+    }
+    if (q.what && dish.named) {
+      drop('what_named');
+      continue;
+    }
     const text = cut(q.text, 60);
     const ownKeys = new Set<string>();
     const kept = q.options.flatMap((o, i) => {
@@ -166,24 +200,33 @@ export function sanitizeQuestions(
         ? { ...k.option, label: cut(k.option.label, 25 - mine.length) + mine }
         : k.option,
     );
-    if (
-      !text ||
-      options.length < 2 ||
-      options.some((o) => !o.label || !o.name) ||
-      guess < 0 ||
-      options[guess]!.recipeId !== undefined ||
-      guessed!.own ||
-      (q.what
-        ? // An own drink differs from a same-named guess: its label says so.
-          new Set(top.map((k) => `${k.own}:${nameKey(k.option.name)}`)).size < 2
-        : !top.some(
-            (k) =>
-              k.own ||
-              k.option.recipeId !== undefined ||
-              questionMatters(dish, k.option),
-          ))
-    )
+    const why = !text
+      ? 'empty_text'
+      : options.length < 2
+        ? 'options_lt2'
+        : options.some((o) => !o.label || !o.name)
+          ? 'empty_option'
+          : guess < 0
+            ? 'no_guess'
+            : options[guess]!.recipeId !== undefined
+              ? 'guess_recipe'
+              : guessed!.own
+                ? 'guess_own'
+                : q.what
+                  ? // An own drink differs from a same-named guess: its label says so.
+                    new Set(
+                      top.map((k) => `${k.own}:${nameKey(k.option.name)}`),
+                    ).size < 2 && 'what_same_names'
+                  : !top.some(
+                      (k) =>
+                        k.own ||
+                        k.option.recipeId !== undefined ||
+                        questionMatters(dish, k.option),
+                    ) && 'below_threshold';
+    if (why) {
+      drop(why);
       continue;
+    }
     result.push({
       dish: q.dish,
       text,
@@ -194,8 +237,14 @@ export function sanitizeQuestions(
   }
   // Sorted before the cut, so a dish's first question is its largest gap (ADR-0062 §2).
   const asked = new Set<number>();
-  return result
-    .sort((a, b) => kcalGap(b) - kcalGap(a))
-    .filter((q) => !asked.has(q.dish) && !!asked.add(q.dish))
-    .slice(0, MAX_QUESTIONS);
+  const out: AiQuestion[] = [];
+  for (const q of result.sort((a, b) => kcalGap(b) - kcalGap(a))) {
+    if (asked.has(q.dish)) drop('dup_dish');
+    else if (out.length >= MAX_QUESTIONS) drop('over_max');
+    else {
+      asked.add(q.dish);
+      out.push(q);
+    }
+  }
+  return out;
 }

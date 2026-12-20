@@ -5,6 +5,7 @@ import {
   AI_CLIENT_TIMEOUT_MS,
   aiStatusSchema,
   mergePackages,
+  remapQuestions,
   packageRecognitionSchema,
   photoBarcodesSchema,
   type AiQuestion,
@@ -194,11 +195,15 @@ export function RecognitionScreen({
         );
         const found = await barcodes;
         if (ctrl.signal.aborted) return;
-        const dishes = mergePackages(recognized.dishes, found ?? []);
+        const from: number[] = [];
+        const dishes = mergePackages(recognized.dishes, found ?? [], from);
         if (dishes.length > 0)
           toEdit({
             dishes,
-            questions: recognized.questions,
+            // A dish dropped as a repeated code shifts the next ones (OCT-1198).
+            questions:
+              recognized.questions &&
+              remapQuestions(recognized.questions, from),
             codes: found ?? [],
             answeredBy: recognized.answeredBy,
           });

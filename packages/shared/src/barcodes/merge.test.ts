@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BarcodeLookup, Product } from './barcodes.js';
-import { fromProduct, mergePackages, type PackageHintDish } from './merge.js';
+import {
+  fromProduct,
+  mergePackages,
+  remapQuestions,
+  type PackageHintDish,
+} from './merge.js';
+import type { AiQuestion } from '../recognition.js';
 
 const A = '4006381333931';
 const B = '96385074';
@@ -380,5 +386,32 @@ describe('mergePackages', () => {
       [hit(B, null)],
     );
     expect(label).toMatchObject({ source: 'label', micros });
+  });
+});
+
+describe('remapQuestions (OCT-1198)', () => {
+  const ask = (dish: number) => ({ dish, guess: 0 }) as AiQuestion;
+  it('keeps questions on their dishes when a repeated code drops a dish before them', () => {
+    const from: number[] = [];
+    const dishes = mergePackages(
+      [
+        ai({ name: 'Bar', barcode: A }),
+        ai({ name: 'Bar again', barcode: A }),
+        ai({ name: 'Tea' }),
+      ],
+      [hit(A, product()), hit(B, product({ code: B }))],
+      from,
+    );
+    // The found B product comes last and has no AI dish.
+    expect(dishes.map((d) => d.name)).toEqual([
+      'Greek yogurt 2%',
+      'Tea',
+      'Greek yogurt 2%',
+    ]);
+    expect(from).toEqual([0, 2]);
+    expect(remapQuestions([ask(2), ask(0), ask(1)], from)).toEqual([
+      ask(1),
+      ask(0),
+    ]);
   });
 });

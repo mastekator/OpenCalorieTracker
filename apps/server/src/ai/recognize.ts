@@ -40,7 +40,10 @@ import {
   drinksTag,
   RECIPES_PROMPT,
   recipesTag,
+  newQuestionStats,
+  questionsLog,
   sanitizeQuestions,
+  type QuestionStats,
   type OwnDrink,
   type RecipeName,
 } from './questions.js';
@@ -149,6 +152,8 @@ export function recognizeMeal(
   recipes: RecipeName[] = [],
   diet: Diet = NO_DIET,
   drinks: OwnDrink[] = [],
+  /** Filled with the model's question count and drop reasons; also logged (OCT-1198). */
+  stats: QuestionStats = newQuestionStats(),
 ): Promise<ModelRecognition> {
   const withDiet = hasDiet(diet);
   const text = [
@@ -177,6 +182,7 @@ export function recognizeMeal(
         : packageModelSchema) as typeof packageModelDietSchema,
       recipes: recipes.length,
       diet: withDiet,
+      questions: stats,
       signal,
       onUsage,
     },
@@ -204,6 +210,7 @@ export function recognizeMeal(
           recipes,
           drinks,
           locale,
+          stats,
         ),
       };
     },
@@ -271,6 +278,8 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
     recipes?: number;
     /** Only whether there are restrictions, never them (ADR-0029 §3). */
     diet?: boolean;
+    /** Questions before and after `sanitizeQuestions`, with drop codes (OCT-1198). */
+    questions?: QuestionStats;
     signal?: AbortSignal;
     onUsage?: (usage: TokenUsage) => void;
   },
@@ -294,7 +303,8 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
           opts.logExtra ??
           ((r) => {
             const m = r as ModelRecognition | undefined;
-            return `dishes=${m?.dishes.length ?? 0} questions=${m?.questions.length ?? 0} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
+            const kept = m?.questions.length ?? 0;
+            return `dishes=${m?.dishes.length ?? 0} ${opts.questions ? questionsLog(opts.questions, kept) : `questions=${kept}`} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
           }),
       },
       async (abortSignal, model) => {
