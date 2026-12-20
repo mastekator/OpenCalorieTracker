@@ -85,6 +85,34 @@ export async function expectFitsWidth(
             by,
           });
     }
+    // Past the edge by under the tolerance, with no size, or a ::before/::after: name the deepest boxes that reach past it.
+    if (extra > 0 && found.length === 1) {
+      // scrollWidth counts the ::before/::after too, but only of a box that does not clip them.
+      const reach = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        const content =
+          getComputedStyle(el).overflowX === 'visible' ? el.scrollWidth : 0;
+        return Math.max(box.right, box.left + content) + scrollX - width;
+      };
+      const past = [...document.body.querySelectorAll('*')].filter(
+        (el) =>
+          reach(el) > 0 &&
+          !(el instanceof SVGElement && el.ownerSVGElement) &&
+          !inScroller(el) &&
+          !inEllipsis(el) &&
+          !(skip && el.closest(skip)),
+      );
+      for (const el of past)
+        if (!past.some((other) => other !== el && el.contains(other))) {
+          const pseudo = ['::before', '::after'].filter(
+            (p) => getComputedStyle(el, p).content !== 'none',
+          );
+          found.push({
+            text: `${[el.tagName.toLowerCase(), ...el.classList].join('.')}${pseudo.join('')}: reaches ${reach(el).toFixed(2)}px past the right edge`,
+            by: reach(el),
+          });
+        }
+    }
     // A label wider than its button spills over its neighbours without widening the page.
     // Only text counts: badges on a tile's corner stick out on purpose.
     for (const button of document.body.querySelectorAll('button')) {
