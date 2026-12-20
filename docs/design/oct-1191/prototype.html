@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1191 · What's new: versions screen and post-update card</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-1191. Screen parts use existing tokens only; no new tokens. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.desk + figcaption { width: 720px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-md); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-bg); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; }
+.phone.tall { height: auto; min-height: 812px; }
+.phone.w320 { width: 320px; }
+.phone.xl { --text-body-size: 21px; --text-subhead-size: 19px; --text-footnote-size: 17px; --text-headline-size: 21px; --text-title-size: 26px; --text-large-title-size: 36px; --text-caption-size: 15px; --text-tab-size: 12px; }
+.scroll { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--screen-gutter) calc(var(--tabbar-height) + var(--space-6)); }
+.desk { width: 1180px; height: 820px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.desk__main { padding: var(--space-8) var(--desktop-gutter); display: flex; flex-direction: column; gap: var(--space-4); max-width: 640px; overflow: hidden; }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  background: var(--tabbar-bg); border-top: 1px solid var(--color-separator); font-size: var(--text-tab-size); color: var(--color-text-secondary); text-align: center; }
+.tabbar .on { color: var(--color-accent); font-weight: 600; }
+svg.i { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; }
+
+/* ---- existing parts (stand-ins) ---- */
+.bg-h { margin: 0; font: 700 var(--text-large-title-size)/1.15 var(--font-sans); letter-spacing: var(--tracking-tight); overflow-wrap: break-word; hyphens: auto; }
+.date { margin: 0 0 calc(-1 * var(--space-3)); font-size: var(--text-footnote-size); color: var(--color-text-secondary); }
+.card { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.muted { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.kcal { margin: 0; display: flex; align-items: baseline; gap: var(--space-1); color: var(--color-text-secondary); }
+.kcal b { font-size: var(--text-large-title-size); color: var(--color-text); }
+.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.tiles3 span { display: grid; place-items: center; gap: var(--space-1); min-height: 76px; border-radius: var(--radius-lg); background: var(--color-surface); font-size: var(--text-footnote-size); color: var(--color-text-secondary); text-align: center; padding: var(--space-2); }
+.tiles3 svg { color: var(--color-accent); }
+.nav { display: grid; grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-3)) 0; }
+.nav__t { text-align: center; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-accent); padding: 0; cursor: pointer; }
+.list { display: grid; gap: var(--space-2); }
+.list__title, .list__footer { margin: 0; padding-inline: var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__rows { margin: 0; padding: 0; list-style: none; background: var(--color-surface); border-radius: var(--radius-md); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-4); box-sizing: border-box; cursor: default; }
+.row + .row::before { content: ''; position: absolute; top: 0; left: var(--space-4); right: 0; border-top: 1px solid var(--color-separator); }
+.row svg { color: var(--color-text-secondary); }
+.row__main { flex: 1; min-width: 0; display: grid; overflow-wrap: break-word; hyphens: auto; }
+.row__sub { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.row__v { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+.row--link { cursor: pointer; }
+.chev { color: var(--color-text-disabled) !important; }
+.about { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.about b { color: var(--color-text); font-size: var(--text-body-size); font-weight: 400; }
+.about a { color: var(--color-accent); text-decoration: none; }
+.btn { font: 600 var(--text-subhead-size) var(--font-sans); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--tap-min);
+  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-accent); cursor: pointer; }
+
+/* ---- offer card (existing .offer + .ci from CheckinCard, unchanged) ---- */
+.offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-soft); cursor: pointer; }
+.offer p { margin: 0; }
+.offer__cap { min-width: 0; font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; text-transform: uppercase; color: var(--color-accent); overflow-wrap: break-word; }
+.ci__h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
+.ci__x { display: grid; flex: none; place-items: center; width: var(--tap-min); height: var(--tap-min); padding: 0; border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; }
+.ci__t { display: flex; align-items: flex-start; gap: var(--space-2); font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); overflow-wrap: break-word; hyphens: auto; min-width: 0; }
+.ci__t > span { min-width: 0; }
+.ci__t svg { margin-top: 1px; color: var(--color-accent); }
+.offer > .btn { justify-self: start; margin-top: var(--space-1); }
+
+/* ---- What's new screen (new: only layout of existing type tokens) ---- */
+.wn { display: flex; flex-direction: column; min-width: 0; gap: var(--space-3); }
+.ver { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); }
+.ver__h { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: var(--space-1); }
+.ver__h h2 { margin: 0; font: 700 var(--text-title-size)/var(--text-title-lh) var(--font-sans); font-variant-numeric: tabular-nums; }
+.ver__d { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); white-space: nowrap; }
+.tag { align-self: center; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--color-accent-soft); color: var(--color-accent);
+  font-size: var(--text-caption-size); line-height: var(--text-caption-lh); font-weight: 600; white-space: nowrap; }
+.ver__s { margin: 0; font: 600 var(--text-headline-size)/var(--text-headline-lh) var(--font-sans); overflow-wrap: break-word; hyphens: auto; }
+.ver ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.ver li { position: relative; padding-left: var(--space-4); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); overflow-wrap: break-word; hyphens: auto; }
+.ver li::before { content: ''; position: absolute; left: var(--space-1); top: calc(var(--text-subhead-size) * var(--text-subhead-lh) / 2 - 2px); width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--color-accent); }
+.ver--fix .ver__s { font: var(--text-subhead-size)/var(--text-subhead-lh) var(--font-sans); color: var(--color-text-secondary); }
+.wn__end { margin: var(--space-2) 0 0; text-align: center; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ';
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  chev: sv('<path d="m9 18 6-6-6-6"/>'), back: sv('<path d="m15 18-6-6 6-6"/>'), close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), spark: sv('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 3v4M17 5h4"/>'),
+  gift: sv('<path d="M12 8v13M3 12h18v9H3zM3 8h18v4H3zM12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/>'),
+  scale: sv('<path d="M4 4h16v16H4z"/><path d="M8 9a5 5 0 0 1 8 0l-3 3"/>'), code: sv('<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'), doc: sv('<path d="M6 3h9l3 3v15H6z"/><path d="M9 12h6M9 16h6"/>'),
+  img: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'), pen: sv('<path d="M4 20h4L20 8l-4-4L4 16z"/>'), zap: sv('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+};
+const MONTHS = { ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const dt = s => { const [y, m, d] = s.split('-').map(Number); return lang === 'en' ? `${MONTHS.en[m - 1]} ${d}, ${y}` : `${d}${NB}${MONTHS.ru[m - 1]} ${y}`; };
+
+/* Sample entries written from CHANGELOG in user language. Real texts — lead, per ADR (OCT-1193). fix=true → patch entry, one line. */
+const V = () => [
+  ['0.9', '2026-12-28', L('Процент жира, вес из «Здоровья» и этот список изменений', 'Body fat, weigh-ins from Apple Health and this list of changes'), [
+    L('Процент жира в взвешивании и на графике веса', 'Body fat in a weigh-in and on the weight chart'),
+    L('Взвешивания и вода из «Здоровья» и Health Connect — в обе стороны', 'Weigh-ins and water sync both ways with Apple Health and Health Connect'),
+    L('Шаги за день рядом с потраченными калориями', 'Today’s steps next to calories burned'),
+    L('«Что нового» в настройках: что появилось в каждой версии', 'What’s new in Settings: what each version brought')]],
+  ['0.8.1', '2026-12-18', L('Объяснение недели в итогах — простыми словами', 'A plain-words explanation in the weekly check-in'), [
+    L('ИИ объясняет, почему вес за неделю менялся именно так', 'The AI explains why your weight moved the way it did this week'),
+    L('В настройках ИИ видно, какие данные уходят для объяснения', 'AI settings show which data is sent for the explanation')]],
+  ['0.8', '2026-12-17', L('Приложение для iPhone и Android', 'An app for iPhone and Android'), [
+    L('Вход на свой сервер через браузер, камера и галерея телефона', 'Sign in to your server through the browser; phone camera and photo library'),
+    L('Ярлык «Камера» на главном экране', 'A Camera shortcut on the home screen'),
+    L('Напоминания о приёмах пищи', 'Meal reminders'),
+    L('Приёмы пищи записываются в «Здоровье» и Health Connect', 'Meals are written to Apple Health and Health Connect'),
+    L('Карточка «Подключить телефон» с QR-кодом', 'A Connect a phone card with a QR code')]],
+  ['0.7.1', '2026-12-10', L('Исправления: длинные названия больше не растягивают экраны, доли упаковки для таблиц с фото', 'Fixes: long names no longer widen screens; package shares for labels read from a photo'), null],
+  ['0.7', '2026-12-08', L('Холодильник и идеи, что съесть', 'Fridge and ideas what to eat'), [
+    L('Вкладка «Холодильник» в «Кухне»: что есть дома и сколько', 'A Fridge tab in Kitchen: what you have at home and how much'),
+    L('Сфотографируйте покупки — список добавится к тому, что уже есть', 'Photograph your groceries — the list adds up with what you have'),
+    L('Рецепты, которые можно приготовить из того, что есть', 'Recipes you can cook from what you have'),
+    L('«Что съесть?» на «Сегодня»: идеи под оставшиеся ккал и БЖУ', 'What to eat? on Today: ideas that fit the kcal and macros left')]],
+  ['0.6.1', '2026-12-02', L('Исправления: демо на сайте помещается в рамку', 'Fixes: the demo on the site fits its frame'), null],
+  ['0.6', '2026-12-02', L('Встроенная база продуктов и быстрые ккал', 'A built-in food database and quick kcal'), [
+    L('Поиск по своим блюдам, встроенной базе и Open Food Facts', 'Search your dishes, the built-in database and Open Food Facts'),
+    L('Бытовые порции и последний вес, который вы вводили', 'Household portions and the last amount you used'),
+    L('«Найти в базе» заменяет блюдо продуктом из базы', 'Find in database replaces a dish with a database food'),
+    L('«Просто ккал» — третья плитка на «Сегодня»', 'Just kcal — a third tile on Today')]],
+  ['0.5.1', '2026-11-29', L('Исправления: экран ошибки вместо белой страницы', 'Fixes: an error screen instead of a white page'), null],
+  ['0.5', '2026-11-29', L('Свой ключ ИИ, вода и добавки', 'Your own AI key, water and supplements'), [
+    L('Выбор ИИ для себя: ИИ сервера или свой ключ', 'Choose your AI: the server’s or your own key'),
+    L('Согласие на передачу данных ИИ — с отменой в настройках', 'Consent before data goes to the AI, revocable in Settings'),
+    L('Карточка воды на «Сегодня»: напиток в одно касание', 'A water card on Today: a drink in one tap'),
+    L('Добавки и витамины с отметкой за день', 'Supplements and vitamins with a daily check-off')]],
+  ['0.4.1', '2026-11-27', L('Исправления: распознавание фото снова работает с Google Gemini', 'Fixes: photo recognition works with Google Gemini again'), null],
+  ['0.4', '2026-11-26', L('Интеграции, экспорт и импорт дневника', 'Integrations, diary export and import'), [
+    L('Экспорт дневника в JSON, CSV или ZIP с фото', 'Export the diary as JSON, CSV or a ZIP with photos'),
+    L('Импорт из других приложений или любого CSV, с отменой', 'Import from other apps or any CSV, with undo'),
+    L('Доступ к своему дневнику для ИИ-ассистентов и автоматизаций', 'Access to your diary for AI assistants and automations')]],
+  ['0.3.2', '2026-11-22', L('Исправления: распознавание и чтение этикеток с Google Gemini', 'Fixes: recognition and label reading with Google Gemini'), null],
+  ['0.3.1', '2026-11-21', L('Напитки в мл и сколько съели от упаковки', 'Drinks in ml and how much of a package you ate'), [
+    L('Экран распознавания открывается сразу после снимка', 'Recognition opens right after you take a photo'),
+    L('Упаковки, порции, штуки или граммы', 'Packages, servings, pieces or grams'),
+    L('Фото блюд открываются на весь экран', 'Meal photos open full screen')]],
+  ['0.3', '2026-11-21', L('Кухня: рецепты и штрихкоды', 'Kitchen: recipes and barcodes'), [
+    L('Рецепты с ингредиентами, выходом и шагами', 'Recipes with ingredients, yield and steps'),
+    L('Порция рецепта в дневник в одно касание', 'Log a portion of a recipe in one tap'),
+    L('Рецепт из текста и облегчённая версия рецепта от ИИ', 'A recipe from text and a lighter version from the AI'),
+    L('Штрихкод с фото — поиск в Open Food Facts', 'Barcode from a photo — looked up in Open Food Facts')]],
+  ['0.2.1', '2026-11-19', L('Исправления: сравнение моделей и помощник цели', 'Fixes: model comparison and the goal assistant'), null],
+  ['0.2', '2026-11-19', L('Уточнение блюд словами и настройка ИИ без файлов', 'Refine dishes in words; set up AI without files'), [
+    L('«Распознать заново» или скажите ИИ, что исправить', 'Recognize again, or tell the AI what to fix'),
+    L('ИИ задаёт короткие вопросы, когда не уверен', 'The AI asks short questions when unsure'),
+    L('Администратор выбирает ИИ и модель прямо в настройках', 'The admin picks the AI and model right in Settings')]],
+  ['0.1.1', '2026-11-17', L('Исправления: понятные ошибки ИИ и входа', 'Fixes: clearer AI and sign-in errors'), null],
+  ['0.1', '2026-11-17', L('Первая версия: калории по фото', 'First version: calories from a photo'), [
+    L('Фото еды — ИИ находит блюда, граммы, ккал и БЖУ', 'A photo of food — the AI finds dishes, grams, kcal and macros'),
+    L('Правка блюд и порций перед сохранением', 'Edit dishes and portions before saving'),
+    L('«Сегодня», дневник по дням, графики недели и месяца', 'Today, a diary by day, week and month charts'),
+    L('Норма из данных тела или своя', 'A daily goal from your body data, or your own'),
+    L('Журнал веса с трендом', 'A weight log with trend')]],
+];
+/* edge entry: 80-char summary, 40-char word, 7 items of 2–3 lines */
+const LONG80 = () => L('Обновлены дневник, рецепты, холодильник, отчёты за период и все экраны настроек', 'A big update to the diary, recipes, the fridge, reports and the settings screens');
+const WORD40 = () => L('Сверхдлинноеназваниефункциибезпробелов40', 'Superlongfeaturenamewithoutanyspaces4000').slice(0, 40);
+const EDGE = () => ['12.10.3', '2027-09-30', LONG80(), [
+  `${WORD40()} ${L('теперь работает в дневнике', 'now works in the diary')}`,
+  ...Array.from({ length: 6 }, (_, i) => [
+    L('Отчёт за период показывает средние по каждому приёму пищи, а не только за день целиком, и сравнивает их с прошлым периодом', 'The period report shows averages for each meal, not just whole days, and compares them with the previous period'),
+    L('Рецепты можно масштабировать на любое число порций, граммы ингредиентов пересчитываются сами', 'Recipes scale to any number of servings, and ingredient grams recalculate on their own'),
+    L('Холодильник напоминает о продуктах, у которых скоро закончится срок годности', 'The fridge reminds you about items that are about to expire'),
+  ][i % 3])]];
+
+const tabbar = (on = 0) => `<nav class="tabbar" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), '', L('Вес', 'Weight'), L('Профиль', 'Profile')].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const side = on => `<nav class="side" aria-hidden="true">${[L('Сегодня', 'Today'), L('Неделя', 'Week'), L('Вес', 'Weight'), L('Кухня', 'Kitchen'), L('Отчёты', 'Reports'), L('Профиль', 'Profile')].map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+const phone = (inner, cap, o = {}) => `<figure><div class="phone${o.tall ? ' tall' : ''}${o.w320 ? ' w320' : ''}${o.xl ? ' xl' : ''}"${o.id ? ` id="${o.id}"` : ''}>${inner}</div><figcaption>${cap}</figcaption></figure>`;
+const desk = (on, inner, cap) => `<figure><div class="desk">${side(on)}<main class="desk__main">${inner}</main></div><figcaption>${cap}</figcaption></figure>`;
+const nav = (to = 'about') => `<div class="nav"><button class="iconbtn" aria-label="${L('Назад', 'Back')}" data-go="${to}">${I.back}</button><span class="nav__t" aria-hidden="true"></span><span></span></div>`;
+
+/* ---- About ---- */
+const aboutBody = (o = {}) => `${o.desk ? '' : nav('today')}<h1 class="bg-h">${L('О приложении', 'About')}</h1>
+<section class="list"><p class="list__title">${L('Приложение', 'App')}</p><ul class="list__rows">
+<li class="row"><span class="row__main">${L('Версия', 'Version')}</span><span class="row__v">${o.ver || '0.9'}</span></li>
+<li class="row row--link${o.mark ? ' mark' : ''}" data-go="wn" role="link" tabindex="0">${I.gift}<span class="row__main">${L('Что нового', 'What’s new')}</span><span class="chev">${I.chev}</span></li>
+<li class="about"><b>${L('Лицензия', 'License')}</b><span>${L('GNU Affero General Public License v3.0: свободная программа с открытым кодом.', 'GNU Affero General Public License v3.0: free and open source.')}</span><a>${L('Лицензия', 'License')} ↗</a></li>
+<li class="row">${I.code}<span class="row__main">${L('Исходный код', 'Source code')}</span><span class="chev">${I.chev}</span></li></ul></section>
+<section class="list"><p class="list__title">${L('Данные о продуктах', 'Product data')}</p><ul class="list__rows"><li class="row">${I.doc}<span class="row__main">${L('Встроенная база продуктов', 'Built-in product database')}<span class="row__sub">USDA FoodData Central</span></span></li><li class="row">${I.doc}<span class="row__main">Open Food Facts<span class="row__sub">ODbL</span></span></li></ul></section>`;
+const aboutPhone = (o = {}) => `<div class="scroll">${aboutBody(o)}</div>${tabbar(4)}`;
+
+/* ---- What's new screen ---- */
+const verBlock = ([v, d, s, items], o = {}) => `<section class="ver${items ? '' : ' ver--fix'}" aria-labelledby="v-${o.id || ''}${v.replace(/\./g, '-')}">
+<div class="ver__h"><h2 id="v-${o.id || ''}${v.replace(/\./g, '-')}"><span class="vh">${L('Версия', 'Version')} </span>${v}</h2><span class="ver__d">${dt(d)}</span>${o.isNew ? `<span class="tag">${L('Новое', 'New')}</span>` : ''}</div>
+<p class="ver__s">${s}</p>${items ? `<ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}</section>`;
+const wnBody = (o = {}) => {
+  let list = o.edge ? [EDGE(), ...V()] : V();
+  if (o.limit) list = list.slice(0, o.limit);
+  const fresh = o.fresh || 0;
+  return `${o.desk ? `<button class="btn" style="justify-self:start;align-self:start;padding-left:0;background:none" data-go="about">${I.back}${L('О приложении', 'About')}</button>` : nav()}<h1 class="bg-h">${L('Что нового', 'What’s new')}</h1>
+<div class="wn">${list.map((e, i) => verBlock(e, { isNew: i < fresh, id: o.id })).join('')}</div>${o.limit ? '' : `<p class="muted wn__end">${L('Это все версии.', 'That’s every version.')}</p>`}`;
+};
+const wnPhone = (o = {}) => `<div class="scroll">${wnBody(o)}</div>${o.tab === false ? '' : tabbar(4)}`;
+
+/* ---- Today card ---- */
+const card = (o = {}) => `<section class="offer${o.mark ? ' mark' : ''}" aria-label="${L('Что нового', 'What’s new')}" data-go="wn-new">
+<div class="ci__h"><p class="offer__cap">${L('Обновлено до', 'Updated to')} ${o.v || '0.9'}</p><button type="button" class="ci__x" aria-label="${L('Скрыть «Что нового»', 'Dismiss What’s new')}" data-go="hide">${I.close}</button></div>
+<p class="ci__t">${I.spark}<span>${o.s || V()[0][2]}</span></p>
+<button class="btn" data-go="wn-new">${L('Что нового', 'What’s new')}</button></section>`;
+const checkin = () => `<section class="offer" aria-label="${L('Итоги недели', 'Weekly check-in')}"><div class="ci__h"><p class="offer__cap">${L('Итоги недели · 14–20 дек.', 'Weekly check-in · Dec 14–20')}</p><button type="button" class="ci__x" aria-label="${L('Скрыть', 'Dismiss')}">${I.close}</button></div>
+<p class="ci__t">${I.scale}<span>${L('Вес снижается по плану', 'Weight is going down as planned')}</span></p><button class="btn">${L('Открыть', 'Open')}</button></section>`;
+const todayBody = (o = {}) => `<p class="date">${L('Воскресенье, 28 декабря', 'Sunday, December 28')}</p><h1 class="bg-h">${L('Сегодня', 'Today')}</h1>
+<section class="card"><p class="muted">${L('Осталось', 'Left')}</p><p class="kcal"><b>${o.big ? '12' + NB + '480' : '1' + NB + '240'}</b>${L('ккал', 'kcal')}</p></section>
+${o.checkin ? checkin() : ''}${o.card === false ? '' : card(o)}
+<div class="tiles3"><span>${I.img}${L('Фото', 'Photo')}</span><span>${I.pen}${L('Вручную', 'Manual')}</span><span>${I.zap}${L('Просто ккал', 'Just kcal')}</span></div>
+<section class="card"><p class="muted">${L('Завтрак · 08:40', 'Breakfast · 8:40 AM')}</p><p style="margin:0">${L('Овсянка с ягодами', 'Oatmeal with berries')}</p></section>`;
+const todayPhone = (o = {}) => `<div class="scroll">${todayBody(o)}</div>${tabbar(0)}`;
+
+/* ---- live demo state ---- */
+let demo = 'today', seen = false;
+const demoInner = () => demo === 'today' ? todayPhone({ mark: true, card: !seen }) : demo === 'about' ? aboutPhone({ mark: true }) : wnPhone({ fresh: demo === 'wn-new' ? 1 : 0, id: 'd', limit: 3 });
+function wireDemo() {
+  const p = document.getElementById('demo'); if (!p) return;
+  p.innerHTML = demoInner();
+  p.onclick = e => {
+    const g = e.target.closest('[data-go]')?.dataset.go; if (!g) return;
+    e.stopPropagation();
+    if (g === 'hide' || g === 'wn-new') seen = true;
+    demo = g === 'hide' ? 'today' : g === 'wn-new' && demo !== 'today' ? 'wn' : g;
+    wireDemo();
+  };
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  const copy = [
+    ['about.whats_new', 'Что нового', 'What’s new'],
+    ['whats_new.title', 'Что нового', 'What’s new'],
+    ['whats_new.version (VoiceOver)', 'Версия {v}', 'Version {v}'],
+    ['whats_new.new', 'Новое', 'New'],
+    ['whats_new.end', 'Это все версии.', 'That’s every version.'],
+    ['whats_new.card_cap', 'Обновлено до {v}', 'Updated to {v}'],
+    ['whats_new.card_open', 'Что нового', 'What’s new'],
+    ['whats_new.card_dismiss', 'Скрыть «Что нового»', 'Dismiss What’s new'],
+    ['whats_new.fixes (prefix in entries)', 'Исправления: …', 'Fixes: …'],
+  ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-1191 · ${L('«Что нового»: экран версий и карточка после обновления', 'What’s new: versions screen and post-update card')}</h1>
+<p class="doc-lead">${L('Всё из существующих частей: строка <code>ListRow</code> в «О приложении», экран с <code>NavBar large</code>, карточка — оформление <code>.offer .ci</code> карточки «Итоги недели». Новых токенов нет. Тексты версий — примеры по CHANGELOG; настоящие пишет лид (формат — ADR OCT-1193). Пунктирная рамка — что нового на экране, в интерфейсе её нет.',
+  'Built from existing parts: a <code>ListRow</code> in About, a screen with <code>NavBar large</code>, the card uses the <code>.offer .ci</code> look of the Weekly check-in card. No new tokens. Version texts are samples from the CHANGELOG; the lead writes the real ones (format in ADR OCT-1193). The dashed outline marks what is new on a screen; it is not part of the UI.')}</p>
+
+<section id="flow"><h2 class="doc-h2">1 · ${L('Путь: карточка → экран → О приложении', 'Flow: card → screen → About')}</h2>
+<p class="doc-lead">${L('Живой макет слева: нажмите карточку, крестик, «Назад», строку «Что нового».', 'Live mock on the left: tap the card, the ✕, Back, the What’s new row.')}</p>
+<div class="frames">
+${phone('', `<b>${L('Живой макет', 'Live mock')}</b>`, { id: 'demo' })}
+${phone(todayPhone({ mark: true }), `<b>${L('Сегодня после обновления', 'Today after an update')}</b> — ${L('карточка под «Осталось», над плитками съёмки: еду записать не мешает. Нажатие в любом месте карточки или «Что нового» — экран; ✕ — скрыть. Оба действия = «видел версию».', 'card below Left, above the capture tiles: logging food is not in the way. A tap anywhere on the card or What’s new opens the screen; ✕ hides it. Both mark the version as seen.')}`)}
+${phone(aboutPhone({ mark: true }), `<b>${L('Настройки → О приложении', 'Settings → About')}</b> — ${L('строка «Что нового» сразу под «Версия», с шевроном. Всегда есть, в демо тоже.', 'the What’s new row right under Version, with a chevron. Always there, demo included.')}`)}
+${phone(wnPhone({ fresh: 1 }), `<b>${L('Экран «Что нового»', 'What’s new screen')}</b> — ${L('версии сверху вниз от новой. «Новое» — версии новее той, что видели на этом устройстве в прошлый раз; при первом открытии из «О приложении» без метки.', 'versions from newest down. New marks versions newer than the one last seen on this device; none when opened from About on a fresh install.')}`)}
+</div></section>
+
+<section id="today"><h2 class="doc-h2">2 · ${L('Карточка: соседи и крайние случаи', 'Card: neighbours and edge cases')}</h2>
+<div class="frames">
+${phone(todayPhone({ checkin: true }), `<b>${L('Вместе с «Итогами недели»', 'Together with the Weekly check-in')}</b> — ${L('«Что нового» идёт после итогов: итоги — про ваши данные, они важнее. Порядок в summary: NormInvite → PendingConflicts → «Осталось» → «Итоги недели» → «Что нового» → вода, добавки.', 'What’s new goes after the check-in: the check-in is about your data, it matters more. Summary order: NormInvite → PendingConflicts → Left → Weekly check-in → What’s new → water, supplements.')}`)}
+${phone(todayPhone({ v: '0.10', s: L('Пример: обновление сразу через две версии', 'Example: an update that skipped two versions') }), `<b>${L('Обновились 0.8 → 0.10', 'Updated 0.8 → 0.10')}</b> — ${L('одна карточка, номер и строка сути последней версии. На экране «Новое» стоит у всех пропущенных (0.10, 0.9, 0.8.1).', 'one card with the latest version number and summary. On the screen every skipped version (0.10, 0.9, 0.8.1) gets New.')}`)}
+${phone(todayPhone({ s: LONG80(), v: '12.10.3', big: true }), `<b>320 px</b> — ${L('строка сути 80 символов, версия 12.10.3: переносится, ✕ на месте.', '80-char summary, version 12.10.3: wraps, ✕ stays put.')}`, { w320: true })}
+${phone(todayPhone({ s: `${WORD40()} ${L('и ещё', 'and more')}` }), `<b>320 px, ${L('крупный шрифт', 'large text')}</b> — ${L('слово 40 символов без пробелов переносится внутри, экран не уезжает.', 'a 40-char word without spaces breaks inside; no sideways scroll.')}`, { w320: true, xl: true })}
+</div></section>
+
+<section id="screen"><h2 class="doc-h2">3 · ${L('Экран: длинный список и крайние данные', 'Screen: long list and edge data')}</h2>
+<div class="frames">
+${phone(wnPhone({ fresh: 3 }), `<b>${L('Все 19 версий', 'All 19 versions')}</b> — ${L('один длинный список, без сворачивания: VoiceOver прыгает по заголовкам версий (ротор «Заголовки»). Патчи — короткая запись в одну строку «Исправления: …», без пунктов. В конце «Это все версии.»', 'one long list, nothing collapsed: VoiceOver jumps between version headings (Headings rotor). Patches are a one-line “Fixes: …” entry, no items. At the end: “That’s every version.”')}`, { tall: true })}
+${phone(wnPhone({ edge: true, fresh: 1, limit: 3 }), `<b>320 px</b> — ${L('суть 80 символов, слово 40 символов, 7 пунктов по 2–3 строки.', '80-char summary, 40-char word, 7 items of 2–3 lines.')}`, { w320: true, tall: true })}
+${phone(wnPhone({ edge: true, fresh: 1, limit: 2 }), `<b>320 px, ${L('крупный шрифт', 'large text')}</b> — ${L('номер, дата и «Новое» переносятся целиком на следующую строку.', 'number, date and New wrap whole to the next line.')}`, { w320: true, tall: true, xl: true })}
+</div></section>
+
+<section id="desktop"><h2 class="doc-h2">4 · ${L('Десктоп', 'Desktop')}</h2>
+<div class="frames">
+${desk(0, todayBody({ mark: true }), `<b>${L('Сегодня', 'Today')}</b> — ${L('та же карточка в колонке summary, на том же месте.', 'the same card in the summary column, same place.')}`)}
+${desk(5, wnBody({ desk: true, fresh: 1 }), `<b>${L('Что нового', 'What’s new')}</b> — ${L('вложенный экран настроек в одну колонку (как «О приложении»), ширина колонки — как у остальных настроек; страница прокручивается целиком.', 'a nested settings screen in one column (like About), same column width as other settings; the page scrolls as a whole.')}`)}
+</div></section>
+
+<section id="spec"><h2 class="doc-h2">5 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+${L(`<li><b>Строка в «О приложении»</b> — <code>ListRow</code> с иконкой (lucide <code>Gift</code>) и шевроном, вторая в группе «Приложение», сразу под «Версия». Ведёт на <code>/settings/about/whats-new</code>. В демо — тоже.</li>
+<li><b>Экран</b> — <code>NavBar large</code>, назад — в «О приложении». Версии от новой к старой, все развёрнуты. Блок версии — <code>section</code> на <code>--color-surface</code>, <code>--radius-lg</code>, отступ <code>--space-4</code>, между блоками <code>--space-3</code>. Строка заголовка: <code>h2</code> с номером (title, 700, tabular-nums; для VoiceOver — «Версия 0.9»), дата (footnote, secondary, <code>nowrap</code>, формат «28 декабря 2026» / «Dec 28, 2026»), метка «Новое» (caption 600, accent на accent-soft, pill). Строка переносится (<code>flex-wrap</code>), части не рвутся.</li>
+<li><b>Суть</b> — headline 600; <b>пункты</b> — <code>ul</code>, subhead, маркер-точка 5 px accent. Запись без пунктов (патч) — одна строка subhead secondary «Исправления: …». Пустой список пунктов не рисуем.</li>
+<li><b>Длинный текст</b> — <code>overflow-wrap: break-word; hyphens: auto</code> с <code>lang</code> языка записи (не <code>anywhere</code>: обычные слова не режутся посередине). У grid/flex-контейнеров списка и блока — <code>minmax(0, 1fr)</code> / <code>min-width: 0</code>, иначе в EN слово из 40 букв без переносов распирает экран. Горизонтальной прокрутки нет при 320 px и крупном шрифте.</li>
+<li><b>«Новое»</b> — у версий новее отметки «видел версию» на устройстве <i>до</i> открытия (то есть отметки на момент появления карточки). Без отметки (первая установка) — меток нет. Метка держится до ухода с экрана; при следующем открытии — нет.</li>
+<li><b>Язык</b> — записи на языке интерфейса; нет записи на нём — EN, у блока <code>lang="en"</code>. Отдельного сообщения нет.</li>
+<li><b>Состояний загрузки, ошибки и офлайна нет</b>: записи в сборке. Пустого списка не бывает (CI требует запись текущей версии).</li>
+<li><b>Карточка</b> — разметка и классы <code>CheckinCard</code> (<code>.offer .ci</code>): шапка-capture «Обновлено до {v}» + ✕, строка-заголовок с иконкой <code>Sparkles</code> = суть последней версии, кнопка small «Что нового». Нажатие на карточку или кнопку — экран; ✕ — скрыть. Оба записывают «видел {v}». <code>section aria-label="Что нового"</code>. Не модальная, без анимации появления, без тоста при скрытии.</li>
+<li><b>Место</b> — в summary «Сегодня» сразу после <code>{offer}</code> (итоги недели), до воды и добавок; на десктопе там же.</li>
+<li><b>Когда</b> — только если на устройстве есть отметка «видел версию» и она меньше текущей; нет отметки (первая установка, первый вход) — записать текущую молча, карточку не показывать. В демо — не показывать.</li>
+<li><b>Фокус</b>: после «Назад» с экрана — на строку «Что нового»; после ✕ — на заголовок «Сегодня». Зоны нажатия ✕ и строки — от 44 pt.</li>`,
+`<li><b>About row</b> — <code>ListRow</code> with an icon (lucide <code>Gift</code>) and a chevron, second in the App group, right under Version. Goes to <code>/settings/about/whats-new</code>. In the demo too.</li>
+<li><b>Screen</b> — <code>NavBar large</code>, back goes to About. Versions newest first, all expanded. A version block is a <code>section</code> on <code>--color-surface</code>, <code>--radius-lg</code>, padding <code>--space-4</code>, <code>--space-3</code> between blocks. Header line: <code>h2</code> with the number (title, 700, tabular-nums; VoiceOver hears “Version 0.9”), the date (footnote, secondary, <code>nowrap</code>, “28 декабря 2026” / “Dec 28, 2026”), a New tag (caption 600, accent on accent-soft, pill). The line wraps (<code>flex-wrap</code>); parts never split.</li>
+<li><b>Summary</b> — headline 600; <b>items</b> — <code>ul</code>, subhead, 5 px accent dot. An entry without items (patch) is one subhead secondary line “Fixes: …”. No empty item list is drawn.</li>
+<li><b>Long text</b> — <code>overflow-wrap: break-word; hyphens: auto</code> with the entry’s <code>lang</code> (not <code>anywhere</code>: normal words don’t split mid-word). Grid/flex containers of the list and block use <code>minmax(0, 1fr)</code> / <code>min-width: 0</code>, or a 40-letter EN word with no hyphenation widens the screen. No sideways scroll at 320 px and large text.</li>
+<li><b>New</b> — on versions newer than the device’s “seen version” mark <i>before</i> opening (the mark at the time the card appeared). No mark (fresh install) — no tags. Tags stay until you leave the screen; gone next time.</li>
+<li><b>Language</b> — entries in the UI language; missing one falls back to EN with <code>lang="en"</code> on the block. No message about it.</li>
+<li><b>No loading, error or offline states</b>: entries ship in the build. The list is never empty (CI requires the current version’s entry).</li>
+<li><b>Card</b> — markup and classes of <code>CheckinCard</code> (<code>.offer .ci</code>): caption header “Updated to {v}” + ✕, a headline with the <code>Sparkles</code> icon = the latest version’s summary, a small What’s new button. Tapping the card or button opens the screen; ✕ hides it. Both store “seen {v}”. <code>section aria-label="What’s new"</code>. Not modal, no entrance animation, no toast on dismiss.</li>
+<li><b>Placement</b> — in Today’s summary right after <code>{offer}</code> (check-in), before water and supplements; same on desktop.</li>
+<li><b>When</b> — only if the device has a “seen version” mark lower than the current version; no mark (fresh install, first sign-in) — store the current one silently, no card. Never in the demo.</li>
+<li><b>Focus</b>: Back from the screen lands on the What’s new row; after ✕ — on the Today heading. Tap targets of ✕ and the row are 44 pt or more.</li>`)}
+</ul></section>
+
+<section><h2 class="doc-h2">6 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${copy}</tbody></table></section>`;
+
+  wireDemo();
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
