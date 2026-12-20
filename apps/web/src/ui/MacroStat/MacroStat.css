@@ -6,12 +6,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A long macro name in a narrow column with large text hyphenates instead of running past the screen (OCT-1181). */
+/* A long macro name in a narrow column with large text hyphenates instead of running past the screen (OCT-1181).
+   `anywhere`, not `break-word`: only it lets the flex item shrink below the word where no hyphenation dictionary exists (OCT-1190). */
 .macro__name {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   hyphens: auto;
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);

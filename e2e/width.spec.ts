@@ -31,6 +31,11 @@ test('the width check names what sticks out, clipped or not', async ({
       `<style>.s { overflow-y: auto }</style><div class="s"><p style="${WIDE}"></p></div>`,
       'p: 580px past the right edge',
     ],
+    // Under the tolerance the page still scrolls: the deepest box past the edge is named.
+    [
+      `<style>.e::after { content: ''; position: absolute; left: 320px; width: 1px; height: 1px }</style><div class="e" style="position: relative"></div>`,
+      'div.e::after: reaches 1.00px past the right edge',
+    ],
   ] as const) {
     await page.setContent(`<style>body { margin: 0 }</style>${html}`);
     const error = await expectFitsWidth(page, check).then(

@@ -541,6 +541,7 @@ async function screenFits(
   path: string,
   screen: Opened,
   locale: 'en' | 'ru',
+  textSize?: number,
 ) {
   const url = typeof screen.open === 'string' ? screen.open : screen.open();
   await page.setViewportSize({ width: 320, height: 800 });
@@ -575,12 +576,16 @@ async function screenFits(
   expect(/[а-яё]/i.test(text), `${where} is in its language`).toBe(
     locale === 'ru',
   );
+  if (textSize)
+    await page.addStyleTag({ content: `html { font-size: ${textSize}% }` });
   await page.evaluate(() => document.fonts.ready);
 
-  for (const width of [320, 390, 1280]) {
+  // Large text matters on the narrowest phone only.
+  for (const width of textSize ? [320] : [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
+    const at = textSize ? `${path} at ${textSize} %` : path;
     // Again only if it fails: a chart redraws a moment after the window has changed.
-    await expect(() => expectFitsWidth(page, { screen: path, locale })).toPass({
+    await expect(() => expectFitsWidth(page, { screen: at, locale })).toPass({
       timeout: 1500,
     });
   }
@@ -627,43 +632,46 @@ test.describe('every screen fits the window', () => {
     await anon.dispose();
   });
 
-  for (const locale of ['en', 'ru'] as const)
-    for (const signedOut of [false, true])
-      test(`${signedOut ? 'signed out' : 'signed in'} (${locale})`, async ({
-        page,
-      }) => {
-        test.setTimeout(180_000);
-        page.setDefaultTimeout(10_000);
-        await page.addInitScript(
-          (l) => localStorage.setItem('oct.locale', l),
-          locale,
-        );
-        await mockOutside(page);
-        if (!signedOut) {
-          const login = await page.request.post('/api/auth/login', {
-            data: WIDTH_ADMIN,
-          });
-          expect(login.ok()).toBe(true);
-          const res = await page.request.patch('/api/account/settings', {
-            data: { locale },
-          });
-          expect(res.ok()).toBe(true);
-          // The first sync: an address of one recipe or meal is not found before it.
-          await page.goto('/');
-          await expect(page.locator('.meal-row').first()).toBeVisible();
-        }
-        // All of them at once: the first broken screen does not hide the rest.
-        const problems: string[] = [];
-        for (const [path, screen] of [...ROUTES, ...VIEWS]) {
-          if ('skip' in screen || !!screen.signedOut !== signedOut) continue;
-          try {
-            await test.step(path, () => screenFits(page, path, screen, locale));
-          } catch (error) {
-            problems.push((error as Error).message);
+  for (const textSize of [undefined, 175])
+    for (const locale of ['en', 'ru'] as const)
+      for (const signedOut of [false, true])
+        test(`${signedOut ? 'signed out' : 'signed in'} (${locale})${textSize ? ` at ${textSize} % text` : ''}`, async ({
+          page,
+        }) => {
+          test.setTimeout(180_000);
+          page.setDefaultTimeout(10_000);
+          await page.addInitScript(
+            (l) => localStorage.setItem('oct.locale', l),
+            locale,
+          );
+          await mockOutside(page);
+          if (!signedOut) {
+            const login = await page.request.post('/api/auth/login', {
+              data: WIDTH_ADMIN,
+            });
+            expect(login.ok()).toBe(true);
+            const res = await page.request.patch('/api/account/settings', {
+              data: { locale },
+            });
+            expect(res.ok()).toBe(true);
+            // The first sync: an address of one recipe or meal is not found before it.
+            await page.goto('/');
+            await expect(page.locator('.meal-row').first()).toBeVisible();
           }
-        }
-        if (problems.length) throw new Error(problems.join('\n\n'));
-      });
+          // All of them at once: the first broken screen does not hide the rest.
+          const problems: string[] = [];
+          for (const [path, screen] of [...ROUTES, ...VIEWS]) {
+            if ('skip' in screen || !!screen.signedOut !== signedOut) continue;
+            try {
+              await test.step(path, () =>
+                screenFits(page, path, screen, locale, textSize),
+              );
+            } catch (error) {
+              problems.push((error as Error).message);
+            }
+          }
+          if (problems.length) throw new Error(problems.join('\n\n'));
+        });
 
   // OCT-1034: large text on a narrow phone, «/ norm» of each macro wraps instead of overlapping.
   for (const locale of ['en', 'ru'] as const)
