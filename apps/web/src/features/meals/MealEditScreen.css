@@ -396,6 +396,8 @@
 /* A.1: «Recognize again» on the AI estimate line, one tap; alone it keeps to the left. */
 .meal-edit__again {
   flex: none;
+  /* With large text on a narrow screen the label wraps instead of passing the edge. */
+  max-width: 100%;
 }
 
 .meal-edit__again .lucide {
