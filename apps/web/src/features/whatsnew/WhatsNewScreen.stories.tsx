@@ -54,7 +54,9 @@ export const Edge320LargeText: Story = {
   decorators: [largerText],
   play: async ({ canvasElement }) => {
     await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.whats-new__ver').length).toBe(3),
+      expect(canvasElement.querySelectorAll('.whats-new__ver').length).toBe(
+        ENTRIES.length + 1,
+      ),
     );
     await expect(pastWindow(canvasElement, '.whats-new *')).toEqual([]);
   },
