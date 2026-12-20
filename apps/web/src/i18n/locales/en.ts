@@ -3806,6 +3806,8 @@ export const en = {
   about: {
     title: 'About',
     version: 'Version',
+    whats_new: 'What’s new',
+    whats_new_end: 'That’s every version.',
     license: 'License',
     license_body:
       'GNU Affero General Public License v3.0: free and open source.',

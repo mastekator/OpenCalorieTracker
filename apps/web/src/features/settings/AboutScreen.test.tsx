@@ -35,7 +35,13 @@ describe('AboutScreen (OCT-605)', () => {
     expect(link('GitHub' + tab).href).toBe(
       'https://github.com/mastekator/OpenCalorieTracker',
     );
-    for (const a of screen.getAllByRole('link') as HTMLAnchorElement[]) {
+    // OCT-1194: What's new is an in-app row.
+    expect(link('What’s new').getAttribute('href')).toBe(
+      '/settings/about/whats-new',
+    );
+    for (const a of screen.getAllByRole('link', {
+      name: /new tab/,
+    }) as HTMLAnchorElement[]) {
       expect(a.target).toBe('_blank');
       expect(a.rel).toBe('noopener noreferrer');
     }
