@@ -3827,6 +3827,10 @@ export const en = {
       'Branded products and barcodes. Available under the Open Database License (ODbL).',
     private: 'Searching the built-in database never leaves your server.',
   },
+  whats_new: {
+    card_cap: 'Updated to\u00a0{v}',
+    card_dismiss: 'Dismiss what’s new',
+  },
   drink_list: {
     title: 'Drinks',
     in_row: '{n} in the row',

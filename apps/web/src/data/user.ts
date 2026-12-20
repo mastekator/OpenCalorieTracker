@@ -6,7 +6,7 @@ import { NATIVE } from '../native/flag';
 import { serverUrl } from '../native/server';
 import { THUMBS_CACHE } from './thumbs';
 
-const LAST_USER_KEY = 'oct.lastUser';
+export const LAST_USER_KEY = 'oct.lastUser';
 
 /** `server`: the app's server address (ADR-0048); the PWA has one server, its own origin, and no field. */
 export type LastUser = { id: number; email: string; server?: string };
