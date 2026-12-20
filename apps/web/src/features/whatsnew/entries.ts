@@ -20,7 +20,7 @@ export const ENTRIES: WhatsNewEntry[] = [
       summary: 'The weekly check-in explains your weight in plain words',
       items: [
         'Under the weekly check-in, AI explains in plain words why your weight moved the way it did this week.',
-        'The explanation comes once a week, or on «Explain in words» if you turn the automatic one off in the AI settings.',
+        'The explanation comes once a week, or on the Explain in words button if you turn the automatic one off in the AI settings.',
         'The AI settings show what is sent for the explanation: no photos, name or email.',
         'The explanation and the period report ask for your consent to the server AI instead of showing an error.',
       ],
@@ -43,7 +43,7 @@ export const ENTRIES: WhatsNewEntry[] = [
         'An app for iOS and Android, a weekly check-in and a new period report',
       items: [
         'A mobile app for iOS and Android: sign in to your server, take photos with the phone camera and get meal reminders.',
-        'Apple Health and Health Connect: meals are written to health, and calories burned show on Today.',
+        'Apple Health and Health Connect: meals are saved there, and calories burned show on Today.',
         'A weekly check-in: how your weight went this week and whether your target still fits.',
         'A reworked period report that you can share as an image, text or PDF.',
         'Body fat from smart scales: enter it with your weight or bring it in from the scale app.',
@@ -56,7 +56,7 @@ export const ENTRIES: WhatsNewEntry[] = [
         'Приложение для iOS и Android, итоги недели и новый отчёт за период',
       items: [
         'Приложение для iOS и Android: вход на ваш сервер, фото камерой телефона и напоминания о еде.',
-        'Apple Health и Health Connect: еда записывается в «Здоровье», а сожжённые калории видны на «Сегодня».',
+        'Apple Health и Health Connect: еда сохраняется туда, а сожжённые калории видны на «Сегодня».',
         'Итоги недели: как менялся вес за неделю и подходит ли ещё ваша цель.',
         'Новый отчёт за период: им можно поделиться картинкой, текстом или PDF.',
         'Процент жира с умных весов: введите вместе с весом или перенесите из приложения весов.',
