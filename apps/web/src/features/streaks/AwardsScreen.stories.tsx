@@ -40,16 +40,22 @@ type Story = StoryObj<typeof meta>;
 const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 
-/** 5.1: secret last; a not-yet secret shows nothing of its own. */
+/** 5.1: secret last; a not-yet secret shows nothing of its own; the secret count is «2 of 6», no repeated heading (OCT-1189). */
 export const Screen: Story = {
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findAllByRole('button', { name: /^Secret award/ }),
+      await canvas.findAllByRole('button', {
+        name: /^(Secret award|Секретная награда)/,
+      }),
     ).toHaveLength(4);
+    const secret = canvas.getByRole('region', { name: /^(Secret|Секретные)$/ });
+    await expect(
+      secret.querySelector('.challenges__count')?.textContent,
+    ).toMatch(/^2 (of|из) 6$/);
   },
 };
 export const ScreenDark: Story = { globals: dark };
-export const ScreenRussian: Story = { globals: { locale: 'ru' } };
+export const ScreenRussian: Story = { ...Screen, globals: { locale: 'ru' } };
 /** AC-3.10: no photo AI and no photo award earned — no «Photo» group, «of 29». */
 export const NoPhoto: Story = { args: { items: NO_PHOTO } };
 export const Loading: Story = { args: { items: undefined } };
