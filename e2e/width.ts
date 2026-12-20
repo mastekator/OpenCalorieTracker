@@ -87,12 +87,20 @@ export async function expectFitsWidth(
     }
     // Past the edge by under the tolerance, with no size, or a ::before/::after: name the deepest boxes that reach past it.
     if (extra > 0 && found.length === 1) {
+      // scrollWidth counts the ::before/::after too, but only of a box that does not clip them.
       const reach = (el: Element) => {
         const box = el.getBoundingClientRect();
-        return Math.max(box.right, box.left + el.scrollWidth) + scrollX - width;
+        const content =
+          getComputedStyle(el).overflowX === 'visible' ? el.scrollWidth : 0;
+        return Math.max(box.right, box.left + content) + scrollX - width;
       };
       const past = [...document.body.querySelectorAll('*')].filter(
-        (el) => reach(el) > 0 && !(skip && el.closest(skip)),
+        (el) =>
+          reach(el) > 0 &&
+          !(el instanceof SVGElement && el.ownerSVGElement) &&
+          !inScroller(el) &&
+          !inEllipsis(el) &&
+          !(skip && el.closest(skip)),
       );
       for (const el of past)
         if (!past.some((other) => other !== el && el.contains(other))) {
