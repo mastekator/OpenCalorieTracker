@@ -1,6 +1,11 @@
 import type { AiQuestion, RecognizedDish } from '@oct/shared';
 import { describe, expect, it } from 'vitest';
-import { QUESTIONS_PROMPT, sanitizeQuestions } from './questions.js';
+import {
+  newQuestionStats,
+  QUESTIONS_PROMPT,
+  questionsLog,
+  sanitizeQuestions,
+} from './questions.js';
 
 const values = (name: string, grams: number, kcal: number) => ({
   name,
@@ -192,5 +197,64 @@ describe('sanitizeQuestions: own drinks (ADR-0062 §3)', () => {
       { ...option('Magic', 'Magic'), label: 'M'.repeat(30) },
     ]);
     expect(run(long)[0]!.options[0]!.label).toBe('M'.repeat(18) + ' (mine)');
+  });
+});
+
+describe('sanitizeQuestions: drop codes (OCT-1198)', () => {
+  const dropOf = (
+    qs: AiQuestion[],
+    dishes = coffees,
+    isFixed?: (d: RecognizedDish) => boolean,
+  ) => {
+    const stats = newQuestionStats();
+    sanitizeQuestions(qs, dishes, isFixed, [], [], 'en', stats);
+    return stats;
+  };
+  const one = (q: AiQuestion, dishes?: RecognizedDish[]) =>
+    Object.keys(dropOf([q], dishes).drop);
+
+  it('names each reason', () => {
+    const big = question(0, 100);
+    expect(one(question(9, 100))).toEqual(['dish_range']);
+    expect(Object.keys(dropOf([big], coffees, () => true).drop)).toEqual([
+      'dish_fixed',
+    ]);
+    expect(
+      one(question(0, 100, { what: true }), [
+        dish('Latte', 150, { named: true }),
+      ]),
+    ).toEqual(['what_named']);
+    expect(one({ ...big, text: '  ' })).toEqual(['empty_text']);
+    expect(one({ ...big, options: big.options.slice(0, 1) })).toEqual([
+      'options_lt2',
+    ]);
+    expect(
+      one({
+        ...big,
+        options: [{ ...big.options[0]!, label: ' ' }, big.options[1]!],
+      }),
+    ).toEqual(['empty_option']);
+    expect(one({ ...big, guess: 5 })).toEqual(['no_guess']);
+    expect(
+      one({
+        ...big,
+        what: true,
+        options: [big.options[0]!, { ...big.options[1]!, name: 'latte' }],
+      }),
+    ).toEqual(['what_same_names']);
+    expect(one(question(0, 10))).toEqual(['below_threshold']);
+  });
+
+  it('counts repeats on a dish and the cut over 3, and logs before/after', () => {
+    const qs = [0, 0, 1, 2].map((at) => question(at, 100));
+    const dishes = [...coffees, dish('Latte', 150)];
+    const stats = dropOf([...qs, question(3, 100)], dishes);
+    expect(stats).toEqual({ raw: 5, drop: { dup_dish: 1, over_max: 1 } });
+    expect(questionsLog(stats, 3)).toBe(
+      'questions_raw=5 questions=3 drop=dup_dish:1,over_max:1',
+    );
+    expect(questionsLog(newQuestionStats(), 0)).toBe(
+      'questions_raw=0 questions=0 drop=-',
+    );
   });
 });

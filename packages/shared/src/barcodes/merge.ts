@@ -1,4 +1,4 @@
-import type { RecognizedDish } from '../recognition.js';
+import type { AiQuestion, RecognizedDish } from '../recognition.js';
 import { scaleMicros, type Micros } from '../micros/micros.js';
 import { round1, type DishUnit } from '../units.js';
 import { amountGrams, defaultAmount } from './amount.js';
@@ -84,10 +84,12 @@ export function fromProduct(
 /**
  * Glues the AI's dishes and the products found by the photo's barcodes (ADR-0034 §2).
  * One code gives one dish (E-11): later AI dishes with the same code are dropped.
+ * `from` gets, for each glued AI dish, its index in `dishes`, to move questions with it (OCT-1198).
  */
 export function mergePackages(
   dishes: PackageHintDish[],
   lookups: PhotoBarcodesResponse['codes'],
+  from: number[] = [],
 ): MergedDish[] {
   const found = new Map<string, BarcodeLookup>();
   for (const { code, result } of lookups)
@@ -95,7 +97,11 @@ export function mergePackages(
   const used = new Set<string>();
   const out: MergedDish[] = [];
 
-  for (const dish of dishes) {
+  const push = (i: number, d: MergedDish) => {
+    out.push(d);
+    from.push(i);
+  };
+  for (const [i, dish] of dishes.entries()) {
     const { barcode = null, label, confidence } = dish;
     const { name, grams, kcal, proteinG, fatG, carbsG } = dish;
     const unit: DishUnit = dish.unit === 'ml' ? 'ml' : 'g';
@@ -127,7 +133,7 @@ export function mergePackages(
     if (printed && isHit(printed.result) && !isHit(lookup)) {
       used.add(printed.code);
       const { product, from } = printed.result;
-      out.push({
+      push(i, {
         ...fromProduct(product, product.kcal100, values.name),
         source: 'barcode',
         barcode: printed.code,
@@ -150,7 +156,7 @@ export function mergePackages(
     const product = lookup?.product ?? null;
     const from = lookup?.from ?? null;
     if (product?.kcal100 != null && from) {
-      out.push({
+      push(i, {
         ...fromProduct(product, product.kcal100, values.name),
         source: 'barcode',
         barcode,
@@ -159,7 +165,7 @@ export function mergePackages(
       });
     } else if (label) {
       const name = product?.name?.slice(0, NAME_MAX) ?? values.name;
-      out.push({
+      push(i, {
         ...values,
         name,
         unit: product?.per ?? unit,
@@ -174,7 +180,7 @@ export function mergePackages(
       });
     } else if (product) {
       const name = product.name?.slice(0, NAME_MAX) ?? values.name;
-      out.push({
+      push(i, {
         ...values,
         name,
         unit: product.per,
@@ -185,7 +191,7 @@ export function mergePackages(
         ...(alt && { alt }),
       });
     } else {
-      out.push({
+      push(i, {
         ...values,
         source: 'ai',
         barcode,
@@ -210,3 +216,10 @@ export function mergePackages(
   }
   return out;
 }
+
+/** Questions about the AI's dishes, pointed at the glued ones; a dropped dish's question goes (OCT-1198). */
+export const remapQuestions = (questions: AiQuestion[], from: number[]) =>
+  questions.flatMap((q) => {
+    const dish = from.indexOf(q.dish);
+    return dish < 0 ? [] : [{ ...q, dish }];
+  });

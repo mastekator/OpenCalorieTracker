@@ -30,8 +30,18 @@ const run: ModelTestRun = {
   photos,
 };
 const tokens = { inputTokens: 0, outputTokens: 0 };
+const asked: { file: string; model: number; kept: number; drop: string }[] = [];
 const stopped = await testPhotos(model, run.photos, {
   apiKey: settings.apiKey,
+  onQuestions: (file, stats, kept) =>
+    asked.push({
+      file,
+      model: stats.raw,
+      kept,
+      drop: Object.entries(stats.drop)
+        .map(([code, n]) => `${code}:${n}`)
+        .join(', '),
+    }),
   onUsage: (u) => {
     tokens.inputTokens += u.inputTokens;
     tokens.outputTokens += u.outputTokens;
@@ -58,6 +68,8 @@ const b = baseSummary(run.photos, (await readExpected()).photos);
 console.log(
   `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
 );
+// AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
+console.table(asked);
 // Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.
 const labels = [];
 for (const c of await readPackageLabelCases()) {

@@ -16,6 +16,7 @@ import { withBase } from '../base.js';
 import { applyEdible } from '../edible.js';
 import { applyIngredientEdible, recognizeIngredients } from '../ingredients.js';
 import { recognizeMeal, RECOGNIZE_PROMPT_VERSION } from '../recognize.js';
+import { newQuestionStats, type QuestionStats } from '../questions.js';
 import { REPORT_PROMPT_VERSION } from '../report.js';
 import type { AiSettings } from '../settings.js';
 import { aiResultOf, redactSecrets } from '../status.js';
@@ -101,6 +102,8 @@ export async function testPhotos(
     signal?: AbortSignal;
     onUsage?: (u: { inputTokens: number; outputTokens: number }) => void;
     onPhoto?: () => void;
+    /** A recognized photo's questions before and after `sanitizeQuestions` (OCT-1198). */
+    onQuestions?: (file: string, stats: QuestionStats, kept: number) => void;
   } = {},
 ): Promise<AiTestStopReason | undefined> {
   const expected = (await readExpected()).photos;
@@ -120,6 +123,7 @@ export async function testPhotos(
           })),
         };
       } else {
+        const stats = newQuestionStats();
         const answer = await recognizeMeal(
           { model },
           jpeg,
@@ -129,7 +133,10 @@ export async function testPhotos(
           [],
           [],
           'diet' in exp ? exp.diet : undefined,
+          [],
+          stats,
         );
+        opts.onQuestions?.(exp.file, stats, answer.questions.length);
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(answer, () => new Map(), 'en');
         const checked = checkPhoto(exp, got);

@@ -639,6 +639,10 @@ describe('GET /api/export', () => {
     t.db
       .prepare('UPDATE meals SET photo_expires_at = 1 WHERE photo_id = ?')
       .run(expiring);
+    // Retention counts from the fixture's fixed date, so the full photo would run out as time goes by.
+    t.db
+      .prepare('UPDATE meals SET photo_expires_at = NULL WHERE photo_id = ?')
+      .run(full);
     await sweepPhotos(t.db, t.dataDir, Date.now());
 
     const summary = await (await t.get('/export/summary?photos=1')).json();

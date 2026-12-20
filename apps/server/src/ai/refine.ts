@@ -26,6 +26,8 @@ import {
   recipesTag,
   DRINKS_PROMPT,
   drinksTag,
+  newQuestionStats,
+  questionsLog,
   sanitizeQuestions,
   type OwnDrink,
   type RecipeName,
@@ -147,6 +149,7 @@ export async function refineMeal(
   } = input;
   const withDiet = hasDiet(diet);
   const byId = new Map(input.dishes.map((d) => [d.id, d]));
+  const stats = newQuestionStats();
   return callModel(
     ai,
     {
@@ -156,7 +159,7 @@ export async function refineMeal(
       signal,
       mapError: jpeg ? noVisionError : undefined,
       logExtra: (r) =>
-        `mode=${mode} photo=${jpeg ? 1 : 0} dishes=${r?.dishes.length ?? 0} questions=${r?.questions.length ?? 0} recipes=${recipes.length} diet=${withDiet ? 1 : 0}`,
+        `mode=${mode} photo=${jpeg ? 1 : 0} dishes=${r?.dishes.length ?? 0} ${questionsLog(stats, r?.questions.length ?? 0)} recipes=${recipes.length} diet=${withDiet ? 1 : 0}`,
     },
     async (abortSignal, model) => {
       const { output } = await generateText({
@@ -208,6 +211,7 @@ export async function refineMeal(
           recipes,
           drinks,
           locale,
+          stats,
         ),
       };
     },

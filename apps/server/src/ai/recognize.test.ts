@@ -96,9 +96,32 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=21 ms=\d+ dishes=1 questions=0 recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=21 ms=\d+ dishes=1 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
+  });
+
+  it('logs the questions from the model, the kept ones and drop codes (OCT-1198)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const option = { ...egg, confidence: undefined };
+    const ask = (dish: number, kcal: number) => ({
+      dish,
+      text: 'Size?',
+      guess: 0,
+      options: [
+        { label: 'One', ...option },
+        { label: 'Two', ...option, kcal },
+      ],
+    });
+    const model = mockModel({
+      dishes: [egg],
+      questions: [ask(0, 200), ask(0, 80), ask(5, 200)],
+    });
+    const got = await recognizeMeal({ model }, jpeg, 'en');
+    expect(got.questions).toHaveLength(1);
+    expect(logs()[0]).toContain(
+      ' questions_raw=3 questions=1 drop=below_threshold:1,dish_range:1 ',
+    );
   });
 
   it('accepts an empty list (no food)', async () => {
