@@ -98,6 +98,9 @@ jobs:
           sleep 30
           ./gradlew assembleDebug
         working-directory: apps/mobile/android
+      # Plain JVM unit tests of the health plugin (OCT-1206), no emulator.
+      - run: ./gradlew :oct-health:testDebugUnitTest
+        working-directory: apps/mobile/android
       # The APK carries the web build and keeps the minimum OS of ADR-0048 §1 (Android 9, API 28).
       - run: |
           apk=apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
