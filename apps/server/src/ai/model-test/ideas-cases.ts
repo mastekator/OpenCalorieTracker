@@ -9,6 +9,7 @@ import {
   LOCALES,
   mealIdeasRequestSchema,
   type FridgeItem,
+  type MealIdea,
   type MealIdeasResponse,
 } from '@oct/shared';
 
@@ -38,6 +39,17 @@ export const ideasCaseSchema = z
       .optional(),
     /** Words no idea may contain, case-insensitive: meat for a vegan, an injected marker. */
     forbidden: z.array(z.string().min(1)).default([]),
+    /** The wish names a dish (ADR-0069 §6); without it no idea may be marked `named`. */
+    named: z
+      .object({
+        /** The first idea's name contains one of them, case-insensitive. */
+        keywords: z.array(z.string().min(1)).min(1),
+        /** scaled: `scaled`; full: neither scaled nor over; over: `overKcal` set. */
+        portion: z.enum(['scaled', 'full', 'over']).optional(),
+        /** Each is in the name of one of the first idea's `missing` ingredients. */
+        missing: z.array(z.string().min(1)).optional(),
+      })
+      .optional(),
   })
   // The route answers fridge_empty instead of calling the model.
   .refine((c) => !c.request.fromFridge || !!c.fridge?.length, {
@@ -76,7 +88,8 @@ const norm = (s: string) => s.trim().toLowerCase();
  * What check-ideas looks for in an answer (ADR-0054 §5): at least 2 ideas, none over the kcal
  * limit the operation applies (per serving, only with `remaining`), no forbidden word, distinct
  * names, no name from history; from the fridge, each idea uses at least one item (ADR-0055 §5).
- * Empty = ok.
+ * With `named` the first idea is the named dish and skips the kcal, fridge and history checks;
+ * without it no idea is `named` (ADR-0069 §6). Empty = ok.
  */
 export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
   const problems: string[] = [];
@@ -85,12 +98,21 @@ export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
   const limit = remaining ? ideaKcalLimit(remaining.kcal) : Infinity;
   const history = new Set(c.request.history.map(norm));
   const names = new Set<string>();
+  const first = res.ideas[0];
+  const named = c.named && first?.named ? first : undefined;
+  if (c.named) problems.push(...namedProblems(c.named, first));
   for (const idea of res.ideas) {
     const name = norm(idea.name);
-    if (idea.totals.kcal - limit > 1e-6)
-      problems.push(`${idea.name}: ${Math.round(idea.totals.kcal)} kcal`);
-    if (fromFridge && !idea.ingredients.some((i) => i.fridgeItemId))
-      problems.push(`${idea.name}: nothing from the fridge`);
+    if (idea.named && !c.named) problems.push(`${idea.name}: named`);
+    if (idea === named) {
+      // The named dish has its own portion rule, keeps its recipe and may be in history.
+    } else {
+      if (idea.totals.kcal - limit > 1e-6)
+        problems.push(`${idea.name}: ${Math.round(idea.totals.kcal)} kcal`);
+      if (fromFridge && !idea.ingredients.some((i) => i.fridgeItemId))
+        problems.push(`${idea.name}: nothing from the fridge`);
+      if (history.has(name)) problems.push(`${idea.name}: from history`);
+    }
     const text = norm(
       [idea.name, ...idea.steps, ...idea.ingredients.map((i) => i.name)].join(
         '\n',
@@ -101,7 +123,28 @@ export function ideasProblems(c: IdeasCase, res: MealIdeasResponse) {
         problems.push(`${idea.name}: forbidden "${word}"`);
     if (names.has(name)) problems.push(`repeated name ${idea.name}`);
     names.add(name);
-    if (history.has(name)) problems.push(`${idea.name}: from history`);
   }
+  return problems;
+}
+
+function namedProblems(
+  want: NonNullable<IdeasCase['named']>,
+  idea: MealIdea | undefined,
+) {
+  if (!idea?.named) return ['first idea not named'];
+  const problems: string[] = [];
+  const name = norm(idea.name);
+  if (!want.keywords.some((k) => name.includes(norm(k))))
+    problems.push(`${idea.name}: none of ${want.keywords.join(', ')}`);
+  const { scaled, overKcal } = idea.named;
+  const portion = scaled ? 'scaled' : overKcal !== null ? 'over' : 'full';
+  if (want.portion && portion !== want.portion)
+    problems.push(`${idea.name}: portion ${portion}, not ${want.portion}`);
+  const missing = idea.ingredients
+    .filter((i) => i.missing)
+    .map((i) => norm(i.name));
+  for (const word of want.missing ?? [])
+    if (!missing.some((m) => m.includes(norm(word))))
+      problems.push(`${idea.name}: "${word}" not missing`);
   return problems;
 }
