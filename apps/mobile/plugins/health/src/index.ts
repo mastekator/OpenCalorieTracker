@@ -29,6 +29,8 @@ export type HealthMeal = {
   proteinG: number;
   fatG: number;
   carbsG: number;
+  /** Keys are shared `MICRO_KEYS` (fiberG, sodiumMg…); native code skips unknown ones, a missing key is not written. */
+  micros?: Partial<Record<string, number>>;
 };
 
 /**

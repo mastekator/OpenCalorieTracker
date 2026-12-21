@@ -210,6 +210,11 @@ class HealthPlugin : Plugin() {
         if (id == null || eaten == null) return call.reject("id and date are required")
         val version = (call.getInt("version") ?: 0).toLong()
         val grams = { key: String -> Mass.grams(maxOf(0.0, call.getDouble(key) ?: 0.0)) }
+        // ADR-0068 §2: micros (shared MICRO_KEYS) go into the same record; a missing key stays null.
+        val micros = call.getObject("micros")
+        val micro = { key: String, mass: (Double) -> Mass ->
+            if (micros?.has(key) == true) mass(maxOf(0.0, micros.getDouble(key))) else null
+        }
         run(call) {
             val (start, end) = span(eaten)
             val offset = ZoneId.systemDefault().rules.getOffset(start)
@@ -225,6 +230,14 @@ class HealthPlugin : Plugin() {
                         protein = grams("proteinG"),
                         totalFat = grams("fatG"),
                         totalCarbohydrate = grams("carbsG"),
+                        dietaryFiber = micro("fiberG", Mass.Companion::grams),
+                        sodium = micro("sodiumMg", Mass.Companion::milligrams),
+                        potassium = micro("potassiumMg", Mass.Companion::milligrams),
+                        calcium = micro("calciumMg", Mass.Companion::milligrams),
+                        iron = micro("ironMg", Mass.Companion::milligrams),
+                        magnesium = micro("magnesiumMg", Mass.Companion::milligrams),
+                        vitaminC = micro("vitCMg", Mass.Companion::milligrams),
+                        vitaminD = micro("vitDMcg", Mass.Companion::micrograms),
                     ),
                 ),
             )
