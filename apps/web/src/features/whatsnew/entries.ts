@@ -66,6 +66,148 @@ export const ENTRIES: WhatsNewEntry[] = [
     },
   },
   {
+    version: '0.7.1',
+    date: '2026-12-10',
+    en: {
+      summary: 'Fixes',
+      items: [
+        'Long dish, supplement and food names no longer push Today, Diary, Week and Profile wider than the screen.',
+        'A package whose nutrition table was read from a photo offers shares of the package again.',
+        'Period reports count averages per meal type over all days with meals.',
+      ],
+    },
+    ru: {
+      summary: 'Исправления',
+      items: [
+        'Длинные названия блюд, добавок и продуктов больше не растягивают «Сегодня», дневник, неделю и профиль шире экрана.',
+        'Для упаковки, у которой таблицу пищевой ценности прочитали с фото, снова предлагаются доли упаковки.',
+        'Отчёты за период считают средние по типам приёмов пищи по всем дням с едой.',
+      ],
+    },
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-08',
+    en: {
+      summary:
+        'A fridge, meal ideas, micronutrients, supplements and period reports',
+      items: [
+        'Fridge in Kitchen: photograph your groceries, see which recipes you can cook now and use up ingredients when you finish cooking.',
+        'What to eat?: ideas that fit the calories and macros left for the day, from your dishes, the fridge or the AI.',
+        'Fiber and micronutrients: a day line and a sheet with how well the day covers them and where they came from.',
+        'Supplements: your list with a schedule, one-tap doses on Today, added by hand, from a label photo or by barcode.',
+        'A report for any period with streaks, calories, meal times, weight and an AI summary, shared as an image or text.',
+        'Dietary restrictions in the profile: recognition takes them into account and marks dishes that may contain what you avoid.',
+        'Leftovers from cooking are kept in Kitchen and logged a serving at a time; your own drinks with a photo, and entries you can edit.',
+      ],
+    },
+    ru: {
+      summary:
+        'Холодильник, идеи блюд, микроэлементы, добавки и отчёты за период',
+      items: [
+        'Холодильник на «Кухне»: сфотографируйте продукты, посмотрите, какие рецепты можно приготовить сейчас, и спишите ингредиенты после готовки.',
+        '«Что съесть?»: идеи под оставшиеся на день калории и БЖУ — из ваших блюд, из холодильника или от ИИ.',
+        'Клетчатка и микроэлементы: строка дня и лист с тем, насколько день их покрывает и откуда они взялись.',
+        'Добавки: ваш список с расписанием, приём в одно касание на «Сегодня»; добавить вручную, по фото этикетки или по штрихкоду.',
+        'Отчёт за любой период: серии, калории, время приёмов пищи, вес и сводка от ИИ; им можно поделиться картинкой или текстом.',
+        'Ограничения в питании в профиле: распознавание учитывает их и отмечает блюда, в которых может быть то, чего вы избегаете.',
+        'Остатки после готовки хранятся на «Кухне» и записываются порциями; свои напитки с фото, а записи напитков можно править.',
+      ],
+    },
+  },
+  {
+    version: '0.6.1',
+    date: '2026-12-02',
+    en: {
+      summary: 'Fixes',
+      items: [
+        'Security updates under the hood; nothing changes in how you use the app.',
+      ],
+    },
+    ru: {
+      summary: 'Исправления',
+      items: [
+        'Обновления безопасности внутри приложения; для вас ничего не меняется.',
+      ],
+    },
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-02',
+    en: {
+      summary:
+        'A food database, quick calorie entry, copying meals and a target that follows your weight',
+      items: [
+        'Search a built-in food database, your earlier dishes and Open Food Facts by name when you add food by hand, even with typos.',
+        'Household portions and the last amount you used are offered for database foods.',
+        'Replace a dish with a database food at the same weight, with undo.',
+        'Just kcal: log calories, with optional protein, fat and carbs, in two taps, also offline.',
+        'Copy a meal or a whole day to another day, with one undo.',
+        'Your actual expenditure is worked out from your weight trend and what you log, and Today offers to adjust the daily target.',
+        'More drinks are recognized from a photo, and a recipe portion gets the recipe photo.',
+      ],
+    },
+    ru: {
+      summary:
+        'База продуктов, быстрый ввод калорий, копирование приёмов пищи и цель, которая следует за весом',
+      items: [
+        'При ручном вводе ищите во встроенной базе продуктов, в своих прошлых блюдах и в Open Food Facts по названию, даже с опечатками.',
+        'Для продуктов из базы предлагаются бытовые порции и последнее количество, которое вы вводили.',
+        'Блюдо можно заменить продуктом из базы того же веса, с отменой.',
+        '«Только ккал»: запишите калории, при желании с белками, жирами и углеводами, в два касания и без сети.',
+        'Копируйте приём пищи или целый день на другой день, с одной отменой.',
+        'Фактический расход считается по тренду веса и записанной еде, а «Сегодня» предлагает поправить дневную норму.',
+        'С фото узнаётся больше напитков, а порция рецепта получает его фото.',
+      ],
+    },
+  },
+  {
+    version: '0.5.1',
+    date: '2026-11-29',
+    en: {
+      summary: 'Fixes',
+      items: [
+        'Settings → Integrations no longer opens as a white screen on devices that had an older version.',
+        'If a screen fails, you see an error with Try again and Go to Today instead of a white page; your data stays safe.',
+      ],
+    },
+    ru: {
+      summary: 'Исправления',
+      items: [
+        'Настройки → «Интеграции» больше не открываются белым экраном на устройствах, где стояла старая версия.',
+        'Если экран сломался, вместо белой страницы видна ошибка с кнопками «Попробовать снова» и перехода на «Сегодня»; данные не теряются.',
+      ],
+    },
+  },
+  {
+    version: '0.5.0',
+    date: '2026-11-29',
+    en: {
+      summary: 'Your own AI, water and drinks, streaks and awards',
+      items: [
+        'Choose your AI in Settings: the server one or your own key.',
+        'The app asks for consent before sending anything to the AI for the first time, and you can take it back.',
+        'A water card on Today and a drinks row: one tap logs a drink, and drinks from a photo are saved as drinks.',
+        'A water goal and your own drinks in the profile.',
+        'A streak of logged days with freezes, month challenges and an activity map for the year.',
+        'Awards with medals; water and streaks can each be turned off.',
+        'The app opens from what is saved on the device without waiting for a slow network.',
+      ],
+    },
+    ru: {
+      summary: 'Свой ИИ, вода и напитки, серии и награды',
+      items: [
+        'Выберите ИИ в настройках: серверный или свой ключ.',
+        'Перед первой отправкой данных ИИ приложение спрашивает согласие, его можно отозвать.',
+        'Карточка воды на «Сегодня» и ряд напитков: напиток записывается одним касанием, а напитки с фото сохраняются как напитки.',
+        'Цель по воде и свои напитки в профиле.',
+        'Серия дней с записями с заморозками, челленджи месяца и карта активности за год.',
+        'Награды с медалями; воду и серии можно выключить по отдельности.',
+        'Приложение открывается из сохранённого на устройстве и не ждёт медленную сеть.',
+      ],
+    },
+  },
+  {
     version: '0.4.1',
     date: '2026-11-27',
     en: {
