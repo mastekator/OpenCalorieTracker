@@ -14,6 +14,34 @@ export type WhatsNewEntry = {
 /** Newest first. A release adds its entry in EN and RU, see CONTRIBUTING.md «Releasing». */
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-21',
+    en: {
+      summary:
+        'Apple Health and Health Connect both ways, steps on Today and this screen',
+      items: [
+        'In the mobile app, weigh-ins and water go both ways with Apple Health or Health Connect.',
+        'Steps from Health on Today, and weight and height from Health go into your profile by themselves.',
+        'Weigh-ins from Health are marked, and a weighing you type in yourself always wins.',
+        "This What's new screen: what changed in every version, and a card on Today after an update.",
+        'The AI asks what it is about mixed plates and national dishes.',
+        'Screens fit narrow phones with large text without cutting words.',
+      ],
+    },
+    ru: {
+      summary:
+        'Apple Health и Health Connect в обе стороны, шаги на «Сегодня» и этот экран',
+      items: [
+        'В мобильном приложении взвешивания и вода синхронизируются с Apple Health или Health Connect в обе стороны.',
+        'Шаги из Здоровья на «Сегодня», а вес и рост из Здоровья сами попадают в профиль.',
+        'Взвешивания из Здоровья помечены, а введённое вами взвешивание всегда главнее.',
+        'Этот экран «Что нового»: что изменилось в каждой версии, и карточка на «Сегодня» после обновления.',
+        'ИИ спрашивает, что это, про смешанные тарелки и национальные блюда.',
+        'Экраны помещаются на узких телефонах с крупным шрифтом и не режут слова.',
+      ],
+    },
+  },
+  {
     version: '0.8.1',
     date: '2026-12-18',
     en: {

@@ -4,6 +4,41 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-21
+
+Apple Health and Health Connect both ways for weigh-ins and water, steps on Today, a «What's new» screen, and screens that fit 320 px with large text.
+
+### Apple Health and Health Connect (mobile app)
+
+- Weigh-ins go both ways with Apple Health or Health Connect, with a «Weigh-ins» switch; a weighing typed in the app wins over the one from Health
+- Weigh-ins from Health are marked, with a «Source» column on desktop; rows of another year in the weight table show the year
+- Water goes both ways with Health; only this device's own entries are replaced or deleted
+- Steps from Health on Today
+- Weight and height from Health go into the profile by themselves
+- A sync line with «Refresh», a pass every 15 minutes and pull to refresh; iOS wakes the app on a new weighing in Health
+- Server: weighings and drink entries keep the id of their Health sample
+
+### What's new
+
+- A «What's new» screen with the changes of every version, linked from «About»
+- An «Updated to X» card on Today once after an update, and a «New» tag on versions released since the last look
+
+### AI
+
+- The AI asks «What is it?» about mixed plates and national dishes, and keeps this question first
+- Questions stay on their dishes after a barcode merge
+
+### Fixed
+
+- Sign-up, setup, Today, diary day, weight card, awards, meal summary, recipe editor, «Cooked» and the profile fit a 320 px screen with large text
+- Badges, list rows, state notes and the « · » separator wrap without breaking words; tab bar labels stay on one line
+- Water card: long drink names wrap and the chevron stays with the unit
+- A new screen opens at its top; back keeps the scroll position
+
+### Upgrade from 0.8.1
+
+Change the image tag to `0.9.0`. One database migration runs on start. No new environment variables. Health sync needs the 0.9 build of the mobile app.
+
 ## 0.8.1 — 2026-12-18
 
 An AI explanation in words under the weekly check-in.
