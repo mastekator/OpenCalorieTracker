@@ -29,11 +29,10 @@ async function renderCard() {
 }
 
 describe('TodayWhatsNew (OCT-1195)', () => {
-  it('a tap opens «What’s new» and marks the version seen', async () => {
+  it('a tap opens «What’s new», which marks the version seen (OCT-1203)', async () => {
     const loc = await renderCard();
     fireEvent.click(await screen.findByRole('region', { name: NAME }));
     expect(loc.history.at(-1)).toBe(WHATS_NEW_PATH);
-    expect(shouldShowWhatsNew(__APP_VERSION__, false)).toBe(false);
   });
 
   it('✕ hides it and marks the version seen', async () => {

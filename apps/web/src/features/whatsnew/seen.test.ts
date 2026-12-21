@@ -5,7 +5,7 @@ import {
   isNewSince,
   markWhatsNewSeen,
   shouldShowWhatsNew,
-  whatsNewSeenAtStart,
+  whatsNewSeen,
 } from './seen';
 
 const lastUser = () =>
@@ -52,25 +52,18 @@ describe('«What’s new» card mark (OCT-1195, ADR-0067 §3)', () => {
 });
 
 describe('«New» tags on the What’s new screen (OCT-1200)', () => {
-  it('keeps the mark read at launch after the card moves it', () => {
-    markWhatsNewSeen('0.8.0');
-    initWhatsNewSeen('0.9.0');
-    markWhatsNewSeen('0.9.0');
-    expect(whatsNewSeenAtStart('0.9.0', false)).toBe('0.8.0');
-  });
-
   it('a fresh install and the demo count as the current version', () => {
     initWhatsNewSeen('0.9.0');
-    expect(whatsNewSeenAtStart('0.9.0', false)).toBe('0.9.0');
+    expect(whatsNewSeen('0.9.0', false)).toBe('0.9.0');
     markWhatsNewSeen('0.8.0');
     initWhatsNewSeen('0.9.0');
-    expect(whatsNewSeenAtStart('0.9.0', true)).toBe('0.9.0');
+    expect(whatsNewSeen('0.9.0', true)).toBe('0.9.0');
   });
 
   it('updated from before «What’s new»: mark 0', () => {
     lastUser();
     initWhatsNewSeen('0.9.0');
-    expect(whatsNewSeenAtStart('0.9.0', false)).toBe('0');
+    expect(whatsNewSeen('0.9.0', false)).toBe('0');
   });
 
   it('tags versions after the mark; mark 0 tags only the current one', () => {

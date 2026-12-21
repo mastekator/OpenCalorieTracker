@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import type { WhatsNewEntry } from './entries';
-import { isNewSince, markWhatsNewSeen, whatsNewSeenAtStart } from './seen';
+import { isNewSince, markWhatsNewSeen, whatsNewSeen } from './seen';
 import './whatsnew.css';
 
 export const WHATS_NEW_PATH = '/settings/about/whats-new';
@@ -10,14 +10,15 @@ export const WHATS_NEW_PATH = '/settings/about/whats-new';
 /** OCT-1194 / ADR-0067 §2: every version, newest first, in the interface language or else English. `entries` and `seen` only for stories and tests. */
 export function WhatsNewScreen({
   entries,
-  seen = whatsNewSeenAtStart(),
+  seen: seenProp,
 }: {
   entries?: WhatsNewEntry[];
   seen?: string;
 }) {
   const { t, locale } = useT();
   const [list, setList] = useState(entries);
-  // Reading the screen counts as seeing the update: no card on Today (OCT-1203). «New» tags keep `seen` from launch.
+  // OCT-1203: «New» from the mark before this visit; the visit itself marks the update seen (no card on Today, no tags next time).
+  const [seen] = useState(() => seenProp ?? whatsNewSeen());
   useEffect(() => markWhatsNewSeen(), []);
   useEffect(() => {
     // Its own chunk: the texts load only on this screen and are precached like other chunks.
