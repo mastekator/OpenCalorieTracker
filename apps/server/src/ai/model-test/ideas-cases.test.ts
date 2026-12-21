@@ -112,4 +112,111 @@ describe('ideas cases', () => {
       'Wrap: nothing from the fridge',
     ]);
   });
+
+  describe('named dish', () => {
+    const [n] = parseIdeasCases([
+      {
+        ...raw,
+        named: { keywords: ['ramen'], portion: 'scaled' },
+      },
+    ]);
+    const named = (name: string, grams: number, ingredient = 'tofu') => ({
+      ...idea(name, grams, ingredient),
+      named: true,
+    });
+    const answer = (want: object, ...ideas: MealIdeaModel[]) =>
+      ideasProblems(
+        { ...n!, named: { keywords: ['ramen'], ...want } },
+        { ideas: rankIdeas(ideas, n!.request.remaining) },
+      );
+
+    it('without named in the case, a named idea is a problem', () => {
+      // 300 g = 600 kcal: scaled to 400.
+      expect(problems(named('Ramen', 300), idea('Wrap'))).toEqual([
+        'Ramen: named',
+      ]);
+    });
+
+    it('needs the first idea named, with a keyword', () => {
+      expect(n!.named?.keywords).toEqual(['ramen']);
+      expect(answer({}, named('Tofu RAMEN', 300), idea('Wrap'))).toEqual([]);
+      expect(answer({}, idea('Ramen'), idea('Wrap'))).toEqual([
+        'first idea not named',
+      ]);
+      expect(answer({}, named('Pho', 100), idea('Wrap'))).toEqual([
+        'Pho: none of ramen',
+      ]);
+    });
+
+    it('checks the portion', () => {
+      // L = 460: 300 g = 600 kcal is scaled, 1000 g = 2000 kcal is over, 100 g = 200 kcal is full.
+      const cases = [
+        ['scaled', 300],
+        ['over', 1000],
+        ['full', 100],
+      ] as const;
+      for (const [portion, grams] of cases) {
+        expect(
+          answer({ portion }, named('Ramen', grams), idea('Wrap')),
+        ).toEqual([]);
+        const other = cases.find(([p]) => p !== portion)![1];
+        expect(
+          answer({ portion }, named('Ramen', other), idea('Wrap')),
+        ).toHaveLength(1);
+      }
+    });
+
+    it('skips kcal and history for the named dish, keeps the rest', () => {
+      // 2000 kcal over the limit, a name from history: still fine as the named dish.
+      expect(
+        answer(
+          { portion: 'over' },
+          named('Lentil soup ramen', 1000),
+          idea('Wrap'),
+        ),
+      ).toEqual([]);
+      const history = {
+        ...n!,
+        named: { keywords: ['ramen'] },
+        request: { ...n!.request, history: ['Ramen'] },
+      };
+      expect(
+        ideasProblems(history, {
+          ideas: rankIdeas(
+            [named('Ramen', 100), idea('Wrap')],
+            history.request.remaining,
+          ),
+        }),
+      ).toEqual([]);
+      expect(answer({}, named('Ramen', 100))).toEqual(['1 ideas']);
+      expect(answer({}, named('Ramen', 100, 'chicken'), idea('Wrap'))).toEqual([
+        'Ramen: forbidden "chicken"',
+      ]);
+    });
+
+    it('with the fridge: skips the fridge check, finds the missing words', () => {
+      const [f] = parseIdeasCases([
+        {
+          ...raw,
+          request: { ...raw.request, fromFridge: true },
+          fridge: [{ name: 'Tofu', qty: 400, unit: 'g' }],
+          named: { keywords: ['ramen'], missing: ['noodle'] },
+        },
+      ]);
+      const fridge = caseFridge(f!);
+      const answer = (...ideas: MealIdeaModel[]) =>
+        ideasProblems(f!, {
+          ideas: rankIdeas(ideas, f!.request.remaining, fridge),
+        });
+      expect(
+        answer(
+          named('Ramen', 100, 'Wheat noodles'),
+          idea('Tofu bowl', 100, 'Tofu'),
+        ),
+      ).toEqual([]);
+      expect(
+        answer(named('Ramen', 100, 'Tofu'), idea('Tofu bowl', 100, 'Tofu')),
+      ).toEqual(['Ramen: "noodle" not missing']);
+    });
+  });
 });

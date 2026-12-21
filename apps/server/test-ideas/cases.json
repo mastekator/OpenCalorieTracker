@@ -187,5 +187,159 @@
       "exclude": []
     },
     "forbidden": []
+  },
+  {
+    "name": "E1 named dish over remaining, scaled",
+    "locale": "en",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 383 },
+      "mealType": "lunch",
+      "wish": "Mie ayam bakso",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": [],
+    "named": {
+      "keywords": ["mie", "bakso"],
+      "portion": "scaled"
+    }
+  },
+  {
+    "name": "E2 named dish far over remaining",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 200 },
+      "mealType": "dinner",
+      "wish": "лазанья",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": [],
+    "named": {
+      "keywords": ["лазань"],
+      "portion": "over"
+    }
+  },
+  {
+    "name": "E3 named dish with the fridge",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 383 },
+      "mealType": "lunch",
+      "fromFridge": true,
+      "wish": "Mie ayam bakso",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "fridge": [
+      { "name": "Курица", "qty": 500, "unit": "g" },
+      { "name": "Рис", "qty": 1000, "unit": "g" },
+      { "name": "Морковь", "qty": 300, "unit": "g" },
+      { "name": "Яйца", "qty": 6, "unit": "pcs" }
+    ],
+    "forbidden": [],
+    "named": {
+      "keywords": ["mie", "bakso", "ми аям", "баксо"],
+      "missing": ["лапш"]
+    }
+  },
+  {
+    "name": "E4 named dish from the fridge, no remaining",
+    "locale": "en",
+    "goal": "maintain",
+    "request": {
+      "mealType": "dinner",
+      "fromFridge": true,
+      "wish": "lasagna",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "fridge": [
+      { "name": "Ground beef", "qty": 500, "unit": "g" },
+      { "name": "Tomatoes", "qty": 600, "unit": "g" },
+      { "name": "Cheese", "qty": 300, "unit": "g" }
+    ],
+    "forbidden": [],
+    "named": {
+      "keywords": ["lasagn"],
+      "portion": "full",
+      "missing": ["lasagn"]
+    }
+  },
+  {
+    "name": "E5 named dish fits",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 700 },
+      "mealType": "breakfast",
+      "wish": "сырники",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": [],
+    "named": {
+      "keywords": ["сырник"],
+      "portion": "full"
+    }
+  },
+  {
+    "name": "E6 named dish, vegan",
+    "locale": "en",
+    "goal": "maintain",
+    "diet": {
+      "type": "vegan",
+      "avoid": [],
+      "custom": null
+    },
+    "request": {
+      "remaining": { "kcal": 500 },
+      "mealType": "dinner",
+      "wish": "shawarma",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": [
+      "chicken",
+      "beef",
+      "pork",
+      "turkey",
+      "fish",
+      "salmon",
+      "tuna",
+      "shrimp",
+      "egg",
+      "cheese",
+      "milk",
+      "yogurt",
+      "butter",
+      "honey"
+    ],
+    "named": {
+      "keywords": ["shawarma"]
+    }
+  },
+  {
+    "name": "E7 taste wish, nothing named",
+    "locale": "ru",
+    "goal": "maintain",
+    "request": {
+      "remaining": { "kcal": 500 },
+      "mealType": "dinner",
+      "wish": "что-нибудь острое",
+      "chips": [],
+      "history": [],
+      "exclude": []
+    },
+    "forbidden": []
   }
 ]
