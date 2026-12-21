@@ -31,15 +31,15 @@ describe('WhatsNewScreen (OCT-1194)', () => {
 
   it('shows Russian texts in Russian, English where an entry has no Russian', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'ru');
-    const ru = ENTRIES[0]!;
+    const ru = ENTRIES.find((e) => e.version === '0.8.1')!;
     await renderLoaded(
       <I18nProvider>
         <WhatsNewScreen
-          entries={[{ version: '0.9.0', date: '2026-12-30', en: ru.en }, ru]}
+          entries={[{ version: '0.8.2', date: '2026-12-30', en: ru.en }, ru]}
         />
       </I18nProvider>,
     );
-    await screen.findByRole('heading', { name: 'Версия 0.9.0' });
+    await screen.findByRole('heading', { name: 'Версия 0.8.2' });
     expect(screen.getByText(ru.ru!.summary).closest('section')!.lang).toBe(
       'ru',
     );
