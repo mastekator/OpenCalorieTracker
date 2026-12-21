@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
+import { Badge } from '../../ui/Badge/Badge';
 import type { WhatsNewEntry } from './entries';
+import { isNewSince, whatsNewSeenAtStart } from './seen';
 import './whatsnew.css';
 
 export const WHATS_NEW_PATH = '/settings/about/whats-new';
 
-/** OCT-1194 / ADR-0067 §2: every version, newest first, in the interface language or else English. `entries` only for stories. */
-export function WhatsNewScreen({ entries }: { entries?: WhatsNewEntry[] }) {
+/** OCT-1194 / ADR-0067 §2: every version, newest first, in the interface language or else English. `entries` and `seen` only for stories and tests. */
+export function WhatsNewScreen({
+  entries,
+  seen = whatsNewSeenAtStart(),
+}: {
+  entries?: WhatsNewEntry[];
+  seen?: string;
+}) {
   const { t, locale } = useT();
   const [list, setList] = useState(entries);
   useEffect(() => {
@@ -42,6 +50,11 @@ export function WhatsNewScreen({ entries }: { entries?: WhatsNewEntry[] }) {
               <span className="whats-new__date" lang={locale}>
                 {date.format(new Date(e.date))}
               </span>
+              {isNewSince(e.version, seen) && (
+                <span lang={locale}>
+                  <Badge tone="new">{t('whats_new.new')}</Badge>
+                </span>
+              )}
             </div>
             <p className="whats-new__summary">{text.summary}</p>
             <ul>

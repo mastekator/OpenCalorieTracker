@@ -3828,6 +3828,7 @@ export const en = {
     private: 'Searching the built-in database never leaves your server.',
   },
   whats_new: {
+    new: 'New',
     card_cap: 'Updated to\u00a0{v}',
     card_dismiss: 'Dismiss what’s new',
   },
