@@ -2,7 +2,9 @@ import { useCallback, useSyncExternalStore } from 'react';
 import {
   type AccountSettings,
   birthDateError,
+  dayMicros,
   HEIGHT_CM,
+  type MicroKey,
   type Profile,
   type ProfileResponse,
 } from '@oct/shared';
@@ -20,6 +22,7 @@ import {
 } from '../data/outbox';
 import { planWeighings } from './weighings';
 import { planWater } from './water';
+import { dishesOf } from '../features/micros/day';
 import type { Key } from '../i18n/translate';
 import type { en } from '../i18n/locales/en';
 
@@ -28,6 +31,9 @@ import type { en } from '../i18n/locales/en';
  * one entry per meal keyed by its clientId. No local id map: Health lists our own entries back.
  */
 export const HEALTH_DAYS = 30;
+
+/** Added to `editRev` as the written version: entries of an older format are written again once (ADR-0068 §3). */
+export const HEALTH_MEAL_FORMAT = 1_000_000;
 
 /** The health plugin, in the app build only; wrapped like authSession (a plugin proxy answers `then`). */
 export async function healthPlugin() {
@@ -62,6 +68,7 @@ export const healthKey = (
 // «AI on this device»: never sent to the server. `WeighingsHint`: the hint to turn on «Weigh-ins» was seen.
 type Flag =
   | 'Meals'
+  | 'MealsAsked'
   | 'Profile'
   | 'Energy'
   | 'Weighings'
@@ -440,12 +447,16 @@ export async function syncHealthMeals(
       failed++;
     });
   for (const meal of local) {
-    const version = meal.editRev ?? 0;
+    const version = (meal.editRev ?? 0) + HEALTH_MEAL_FORMAT;
     if (
       new Date(meal.eatenAt) < from ||
       versions.get(meal.clientId) === version
     )
       continue;
+    // Dishes only, no drinks or supplements; a key no dish knows is left out (ADR-0068 §1).
+    const micros: Partial<Record<MicroKey, number>> = dayMicros(
+      dishesOf([meal]),
+    ).totals;
     await attempt(
       plugin.writeMeal({
         id: meal.clientId,
@@ -455,6 +466,7 @@ export async function syncHealthMeals(
         proteinG: meal.proteinG,
         fatG: meal.fatG,
         carbsG: meal.carbsG,
+        ...(Object.keys(micros).length && { micros }),
       }),
     );
   }
@@ -649,6 +661,22 @@ const anyHealthOn = (userId?: number) =>
   readHealthSteps(userId);
 
 /**
+ * iOS asks for each written type: once per user, the meal types added later (ADR-0068 §4) are asked
+ * for before writing. Only in the foreground; a failed request is not asked again and does not stop writing.
+ */
+async function askMealTypes(plugin: HealthPlugin, userId: number) {
+  if (
+    healthAndroid() ||
+    readFlag('MealsAsked', userId) ||
+    document.visibilityState !== 'visible'
+  )
+    return;
+  await plugin.requestAuthorization({ types: ['meals'] }).catch(() => {});
+  // Not setFlag: its listeners would start one more pass.
+  localStorage.setItem(key('MealsAsked', userId), '1');
+}
+
+/**
  * One pass over every type that is on, one at a time: a call during a pass gets that pass. Each
  * type goes on its own when another fails. True only when all went through: then the time is kept.
  * Burned calories go only with `energy` (start, return, every 15 minutes, «Refresh»), not on each edit.
@@ -676,7 +704,10 @@ export function syncHealthNow(db: Db, userId: number, energy = true) {
         },
         () => void (ok = false),
       );
-    if (readHealthMeals(userId)) await attempt(syncHealthMeals(db, plugin));
+    if (readHealthMeals(userId)) {
+      await askMealTypes(plugin, userId);
+      await attempt(syncHealthMeals(db, plugin));
+    }
     if (readHealthWeighings(userId))
       await attempt(syncHealthWeighings(db, plugin, userId));
     if (readHealthWater(userId))
