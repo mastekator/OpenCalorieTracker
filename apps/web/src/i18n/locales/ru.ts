@@ -3125,6 +3125,12 @@ const ru: DeepPartial<typeof en> = {
     missing: 'нет дома',
     log_serving: 'Записать порцию',
     can_cook: 'Ваши рецепты: всё есть дома\u00a0· {n}',
+    wish_badge: 'По пожеланию',
+    portion_smaller:
+      'Порция под остаток\u00a0· обычная\u00a0— {kcal}\u00a0ккал',
+    portion_over:
+      'Обычная порция\u00a0· превысит остаток на\u00a0{kcal}\u00a0ккал',
+    missing_label: 'Не хватает:',
   },
   burned: {
     sheet: {

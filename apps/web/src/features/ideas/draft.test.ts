@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MealIdea } from '@oct/shared';
 import { ideaRecipe, ideaRows } from './draft';
+import { NAMED_IDEA } from './fixtures';
 
 const per100 = { kcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 };
 const idea: MealIdea = {
@@ -82,5 +83,13 @@ describe('idea drafts (ADR-0054 §4)', () => {
       ['Salt', 1, 'ai', undefined],
     ]);
     expect(r.ingredients[0]!.kcal).toBeCloseTo(453.75);
+  });
+
+  it('the named dish scaled to fit: «Log» and «To recipes» take the card grams (ADR-0069 §3)', () => {
+    const grams = NAMED_IDEA.ingredients.map((i) => i.grams);
+    expect(ideaRows(NAMED_IDEA).map((r) => r.grams)).toEqual(grams);
+    expect(ideaRecipe(NAMED_IDEA).ingredients.map((i) => i.grams)).toEqual(
+      grams,
+    );
   });
 });

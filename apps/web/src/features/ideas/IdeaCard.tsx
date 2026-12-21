@@ -71,10 +71,17 @@ export function IdeaCard({
 }) {
   const { t, num } = useT();
   const r = (n: number) => num(Math.round(n));
+  const missing = idea.ingredients.filter((i) => i.missing).map((i) => i.name);
+  const named = idea.named;
   return (
     <article className={`idea${dim ? ' idea--dim' : ''}`}>
       <h3 className="idea__name">{idea.name}</h3>
-      {idea.topProtein && !kcalOnly && (
+      {named && (
+        <span className="idea__badge">
+          <Badge tone="neutral">{t('ideas.wish_badge')}</Badge>
+        </span>
+      )}
+      {idea.topProtein && !named && !kcalOnly && (
         <span className="idea__badge">
           <Badge tone="ok">{t('ideas.most_protein')}</Badge>
         </span>
@@ -84,6 +91,17 @@ export function IdeaCard({
         {!kcalOnly &&
           `${SEP}${MACROS.map(([k, key]) => t(`ideas.${k}`, { n: r(idea.totals[key]) })).join(SEP)}\u00a0${t('ideas.g')}`}
       </p>
+      {named?.scaled ? (
+        <p className="idea__note">
+          {t('ideas.portion_smaller', { kcal: r(named.usualKcal) })}
+        </p>
+      ) : (
+        named?.overKcal != null && (
+          <p className="idea__note">
+            {t('ideas.portion_over', { kcal: r(named.overKcal) })}
+          </p>
+        )
+      )}
       {idea.servings > 1 && (
         <p className="idea__left">
           {t('ideas.servings', {
@@ -95,6 +113,11 @@ export function IdeaCard({
       {idea.left && (
         <p className="idea__left">
           <LeftAfter left={idea.left} kcalOnly={kcalOnly} />
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="idea__miss">
+          <b>{t('ideas.missing_label')}</b> {missing.join(', ')}
         </p>
       )}
       <ul className="idea__ings">

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { LONG_NAME, LONG_WORD } from '../supplements/fixtures';
-import { FRIDGE_IDEA, IDEAS } from './fixtures';
+import { FRIDGE_IDEA, IDEAS, NAMED_IDEA } from './fixtures';
 import { IdeaCard } from './IdeaCard';
 
 const meta = {
@@ -58,4 +58,53 @@ export const LongName: Story = {
 export const LongNameDark: Story = {
   ...LongName,
   globals: { ...LongName.globals, ...dark },
+};
+
+/** The named dish scaled down to fit: «As you asked», «Smaller serving to fit · usual is 550 kcal». */
+export const WishSmaller: Story = { args: { idea: NAMED_IDEA } };
+export const WishSmallerDark: Story = { ...WishSmaller, globals: dark };
+
+/** The usual serving, over what is left: a neutral line, «+N» stays in «Left after». */
+const over: typeof NAMED_IDEA = {
+  ...NAMED_IDEA,
+  totals: { kcal: 620, proteinG: 38, fatG: 18, carbsG: 70 },
+  left: { kcal: -420, proteinG: 7, fatG: -6, carbsG: -10 },
+  named: { usualKcal: 620, scaled: false, overKcal: 420 },
+};
+export const WishOver: Story = { args: { idea: over } };
+export const WishOverDark: Story = { ...WishOver, globals: dark };
+
+/** From the fridge: «Missing: …» from the ingredients not at home. */
+const fridge: typeof NAMED_IDEA = {
+  ...NAMED_IDEA,
+  ingredients: NAMED_IDEA.ingredients.map((i, n) =>
+    n === 2
+      ? { ...i, fridgeItemId: 3 }
+      : { ...i, missing: n !== 3 || undefined },
+  ),
+};
+export const WishFridgeMissing: Story = { args: { idea: fridge } };
+export const WishFridgeMissingDark: Story = {
+  ...WishFridgeMissing,
+  globals: dark,
+};
+
+/** 80 characters, a 40-letter word in the name and in «Missing», 5-digit kcal, on 320 px. */
+const word = LONG_WORD.slice(0, 40);
+const wishLong: typeof NAMED_IDEA = {
+  ...fridge,
+  name: `${LONG_NAME.slice(0, 40)} ${word.slice(0, 39)}`,
+  named: { usualKcal: 12345.4, scaled: true, overKcal: null },
+  ingredients: [
+    { ...fridge.ingredients[0]!, name: word, grams: 1250 },
+    ...fridge.ingredients.slice(1),
+  ],
+};
+export const WishLong: Story = {
+  args: { idea: wishLong },
+  globals: { viewport: { value: 'phone320' } },
+};
+export const WishLongDark: Story = {
+  ...WishLong,
+  globals: { ...WishLong.globals, ...dark },
 };

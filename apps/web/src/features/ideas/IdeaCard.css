@@ -38,7 +38,15 @@
   color: var(--color-text);
 }
 
+.idea__note,
+.idea__miss {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .idea__left,
+.idea__note,
+.idea__miss,
 .idea__how {
   font-size: var(--text-footnote-size);
   line-height: var(--text-footnote-lh);
@@ -74,6 +82,7 @@
 
 .idea__ing {
   display: inline-flex;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-1);
 }
