@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OCT-1212 · What to eat: the named dish on the idea card</title>
+<link rel="stylesheet" href="../oct-13/tokens.css">
+<link rel="stylesheet" href="../oct-786/tokens.css">
+<script src="../preview-bar.js"></script>
+<style>
+/* Prototype for OCT-1212. Changes the shipped IdeaCard only; existing tokens, no new ones. */
+/* ---- page chrome (not part of the UI) ---- */
+body { margin: 0; padding: var(--space-10) var(--space-8); background: var(--color-bg); color: var(--color-text);
+  font: var(--text-body-size)/var(--text-body-lh) var(--font-sans); }
+.doc-h1 { margin: 0 0 var(--space-2); font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.doc-h2 { margin: var(--space-12) 0 var(--space-2); font-size: var(--text-headline-size); }
+.doc-lead { max-width: 90ch; margin: 0 0 var(--space-4); color: var(--color-text-secondary); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list { max-width: 100ch; padding-left: var(--space-6); font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.doc-list li + li { margin-top: var(--space-2); }
+.frames { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: flex-start; }
+figure { margin: 0; }
+figcaption { width: 375px; margin-top: var(--space-3); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.w320 + figcaption { width: 320px; }
+.desk + figcaption { width: 720px; }
+.lang-bar { display: inline-flex; margin-left: var(--space-4); }
+table.copy { border-collapse: collapse; max-width: 1200px; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+table.copy th, table.copy td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: left; vertical-align: top; }
+table.copy td:first-child { white-space: nowrap; font-family: var(--font-mono); color: var(--color-text-secondary); }
+.mark { outline: 2px dashed var(--color-accent); outline-offset: 3px; border-radius: var(--radius-sm); }
+
+/* ---- frames ---- */
+.phone { position: relative; width: 375px; min-height: 812px; box-sizing: border-box; overflow: hidden; border-radius: 40px;
+  background: var(--color-scrim); outline: 1px solid var(--color-separator); display: flex; flex-direction: column; padding-top: var(--space-12); }
+.phone.w320 { width: 320px; }
+.phone.xl { --text-body-size: 21px; --text-subhead-size: 19px; --text-footnote-size: 17px; --text-headline-size: 21px; --text-title-size: 26px; --text-caption-size: 15px; }
+.desk { width: 1180px; height: 860px; position: relative; border-radius: var(--radius-lg); overflow: hidden; outline: 1px solid var(--color-separator);
+  background: var(--color-bg); display: grid; grid-template-columns: var(--sidebar-width) 1fr; }
+.side { border-right: 1px solid var(--color-separator); padding: var(--space-6) var(--space-4); display: grid; align-content: start; gap: var(--space-1); font-size: var(--text-subhead-size); }
+.side span { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.side .on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); z-index: 1; }
+.dialog { position: absolute; z-index: 2; top: var(--space-6); bottom: var(--space-6); left: 50%; transform: translateX(-50%); width: var(--dialog-max-width);
+  display: flex; flex-direction: column; background: var(--color-bg); border-radius: var(--radius-xl); box-shadow: var(--shadow-sheet); overflow: hidden; }
+
+/* ---- the ideas sheet (stand-in of the shipped IdeasSheet) ---- */
+.sheet { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--color-bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+.sheet__handle { width: var(--sheet-handle-width); height: var(--sheet-handle-height); margin: var(--space-2) auto 0; border-radius: var(--radius-full); background: var(--color-separator); }
+.sheet__head { display: grid; grid-template-columns: var(--tap-min) minmax(0, 1fr) var(--tap-min); align-items: center; padding: var(--space-1) var(--space-2); }
+.sheet__head h2 { margin: 0; text-align: center; font-size: var(--text-headline-size); }
+.iconbtn { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; border: 0; border-radius: var(--radius-full); background: none; color: var(--color-text-secondary); }
+.sheet__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-2) var(--screen-gutter) var(--space-8); overflow: hidden; }
+.dialog .sheet__body { overflow: auto; }
+.ideas__left { margin: 0; font-size: var(--text-subhead-size); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { min-height: 36px; display: inline-flex; align-items: center; padding: 0 var(--space-3); border-radius: var(--radius-full); background: var(--color-surface-2);
+  font-size: var(--text-subhead-size); color: var(--color-text); }
+.chip.on { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.field { display: grid; gap: var(--space-1); }
+.field span { font-size: var(--text-footnote-size); color: var(--color-text-secondary); padding-inline: var(--space-1); }
+.field div { min-height: var(--control-height); line-height: var(--control-height); padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--color-surface);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hint, .list__title { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.list__title { padding-inline: var(--space-4); margin-bottom: calc(-1 * var(--space-2)); }
+.more { justify-self: center; border: 0; background: none; color: var(--color-accent); font: inherit; font-weight: 600; min-height: var(--tap-min); }
+
+/* ---- IdeaCard: shipped styles (IdeaCard.css) ---- */
+.idea { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); font-variant-numeric: tabular-nums; min-width: 0; }
+.idea__name { margin: 0; overflow-wrap: anywhere; font-size: var(--text-headline-size); line-height: var(--text-headline-lh); }
+.idea__badge { justify-self: start; }
+.idea__k, .idea__left, .idea__how { margin: 0; color: var(--color-text-secondary); }
+.idea__k { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.idea__k b { color: var(--color-text); }
+.idea__left, .idea__how { font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); }
+.ideas__over { color: var(--color-warning); }
+.idea__ings { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
+.idea__ing { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; box-sizing: border-box; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);
+  background: var(--color-surface-2); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); overflow-wrap: anywhere; }
+.idea__ing svg { width: var(--icon-size-sm); height: var(--icon-size-sm); flex: none; color: var(--color-text-secondary); }
+.idea__act { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.btn { min-height: 36px; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); white-space: nowrap;
+  font: inherit; font-size: var(--text-subhead-size); font-weight: 600; }
+.btn--tonal { background: var(--color-accent-soft); color: var(--color-accent); }
+.btn--plain { background: none; color: var(--color-accent); }
+.btn svg { width: var(--icon-size-sm); height: var(--icon-size-sm); }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-caption-size); line-height: var(--text-caption-lh);
+  font-weight: 600; max-width: 100%; flex-shrink: 0; overflow-wrap: anywhere; }
+.badge--neutral { background: var(--color-surface-2); color: var(--color-text-secondary); }
+.badge--ok { background: var(--color-accent-soft); color: var(--color-accent); }
+.badge--warn { background: var(--color-warning-soft); color: var(--color-warning); }
+
+/* ---- IdeaCard: NEW in OCT-1212 ---- */
+.idea__note, .idea__miss { margin: 0; font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text); overflow-wrap: anywhere; }
+.idea__miss b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+const NB = ' ', SEP = `${NB}· `;
+const KEY = 'oct-preview-lang';
+let lang = new URLSearchParams(location.search).get('lang');
+try { lang = lang || localStorage.getItem(KEY); } catch (e) {}
+lang = lang === 'en' ? 'en' : 'ru';
+const L = (ru, en) => lang === 'en' ? en : ru;
+const sv = d => `<svg class="i" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  close: sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+  book: sv('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>'),
+  fridge: () => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + L('Есть дома', 'At home') + '"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 5v2M9 13v3"/></svg>',
+};
+const num = n => Math.round(n).toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, NB);
+const kc = n => `${num(n)}${NB}${L('ккал', 'kcal')}`;
+const g = L('г', 'g');
+const left = l => {
+  const v = (n, warn = true) => n < 0 ? `<span class="${warn ? 'ideas__over' : ''}">+${num(-n)}</span>` : num(n);
+  return `${L('Останется', 'Left after')} ${v(l[0])}${NB}${L('ккал', 'kcal')}${SEP}${L('Б', 'P')}${NB}${v(l[1], false)}${SEP}${L('Ж', 'F')}${NB}${v(l[2])}${SEP}${L('У', 'C')}${NB}${v(l[3])}${NB}${g}`;
+};
+
+/* IdeaCard. New props: wish (named dish), portion: {kind:'smaller'|'full', usual, over}, missing list (derived from ingredients). */
+function card(d, o = {}) {
+  const mark = s => o.mark ? `<span class="mark">${s}</span>` : s;
+  const missing = d.ings.filter(i => i[2] === 'miss').map(i => i[0]);
+  const note = !d.portion ? '' : d.portion.kind === 'smaller'
+    ? L(`Порция под остаток${SEP}обычная${NB}— ${kc(d.portion.usual)}`, `Smaller serving to fit${SEP}usual is ${kc(d.portion.usual)}`)
+    : L(`Обычная порция${SEP}превысит остаток на${NB}${kc(d.portion.over)}`, `Usual serving${SEP}${kc(d.portion.over)} over what’s left`);
+  return `<article class="idea">
+<h3 class="idea__name">${d.name}</h3>
+${d.wish ? `<span class="idea__badge${o.mark ? ' mark' : ''}"><span class="badge badge--neutral">${L('По пожеланию', 'As you asked')}</span></span>` : ''}${d.top ? `<span class="idea__badge"><span class="badge badge--ok">${L('Больше всего белка', 'Most protein')}</span></span>` : ''}
+<p class="idea__k"><b>${kc(d.k)}</b>${SEP}${L('Б', 'P')}${NB}${d.m[0]}${SEP}${L('Ж', 'F')}${NB}${d.m[1]}${SEP}${L('У', 'C')}${NB}${d.m[2]}${NB}${g}</p>
+${note ? mark(`<p class="idea__note">${note}</p>`) : ''}
+${d.left ? `<p class="idea__left">${left(d.left)}</p>` : ''}
+${missing.length ? mark(`<p class="idea__miss"><b>${L('Не хватает:', 'Missing:')}</b> ${missing.join(', ')}</p>`) : ''}
+<ul class="idea__ings">${d.ings.map(([n, gr, s]) => `<li class="idea__ing">${s === 'home' ? I.fridge() : ''}${n} ${num(gr)}${NB}${g}${s === 'miss' ? ` <span class="badge badge--warn">${L('нет дома', 'not at home')}</span>` : ''}</li>`).join('')}</ul>
+<p class="idea__how">${d.how}</p>
+<div class="idea__act"><button class="btn btn--tonal" aria-label="${L('Записать', 'Log')}: ${d.name}">${L('Записать', 'Log')}</button><button class="btn btn--plain">${I.book}${L('В рецепты', 'To recipes')}</button></div>
+</article>`;
+}
+
+/* ---- data ---- */
+const MIE_ING = s => [
+  [L('пшеничная лапша', 'wheat noodles'), 90, s ? 'miss' : ''], [L('куриное бедро', 'chicken thigh'), 70, s ? 'home' : ''], [L('фрикадельки баксо', 'bakso meatballs'), 50, s ? 'miss' : ''],
+  [L('бок-чой', 'bok choy'), 60, s ? 'miss' : ''], [L('куриный бульон', 'chicken broth'), 250, ''], [L('соевый соус', 'soy sauce'), 10, ''], [L('чесночное масло', 'garlic oil'), 5, '']];
+const MIE = s => ({ wish: true, name: 'Mie ayam bakso', k: 381, m: [24, 11, 46], left: [2, 9, 4, 18], portion: { kind: 'smaller', usual: 550 }, ings: MIE_ING(s),
+  how: L('Отварите лапшу, обжарьте курицу с соевым соусом, прогрейте фрикадельки в бульоне. Соберите в миске, сверху — бок-чой и чесночное масло.', 'Boil the noodles, fry the chicken with soy sauce, warm the meatballs in the broth. Build the bowl, top with bok choy and garlic oil.') });
+const LASAGNA = (s, rest = true) => ({ wish: true, name: L('Лазанья болоньезе', 'Lasagna bolognese'), k: 620, m: [34, 28, 56], left: rest ? [-420, -12, -16, -30] : null,
+  portion: rest ? { kind: 'full', over: 420 } : null,
+  ings: [[L('листы лазаньи', 'lasagna sheets'), 80, s ? 'miss' : ''], [L('говяжий фарш', 'ground beef'), 110, s ? 'home' : ''], [L('томаты в соку', 'canned tomatoes'), 150, s ? 'home' : ''],
+    [L('рикотта', 'ricotta'), 60, s ? 'miss' : ''], [L('моцарелла', 'mozzarella'), 40, s ? 'home' : ''], [L('лук', 'onion'), 40, '']],
+  how: L('Обжарьте фарш с луком, протушите с томатами 15 минут. Слоями: соус, листы, рикотта. Сверху моцарелла, 35 минут при 190°.', 'Brown the beef with onion, simmer with tomatoes for 15 min. Layer sauce, sheets, ricotta. Top with mozzarella, bake 35 min at 190°.') });
+const SOUP = { name: L('Суп с рисовой лапшой и курицей', 'Chicken and rice noodle soup'), k: 320, m: [26, 6, 38], left: [63, 7, 9, 26], top: true,
+  ings: [[L('рисовая лапша', 'rice noodles'), 50, ''], [L('куриная грудка', 'chicken breast'), 100, ''], [L('морковь', 'carrot'), 60, ''], [L('бульон', 'broth'), 300, '']],
+  how: L('Сварите лапшу в бульоне с морковью, добавьте нарезанную курицу.', 'Cook the noodles in broth with carrot, add sliced chicken.') };
+const SKEWERS = { name: L('Шашлычки из индейки с овощами', 'Turkey and vegetable skewers'), k: 290, m: [32, 9, 14], left: [93, 1, 6, 50],
+  ings: [[L('филе индейки', 'turkey fillet'), 130, ''], [L('перец', 'bell pepper'), 80, ''], [L('кабачок', 'zucchini'), 80, '']],
+  how: L('Нанижите и запекайте 15 минут.', 'Thread onto skewers and bake 15 min.') };
+
+const NAME80 = L('Домашняя лапша с курицей, фрикадельками, бок-чой и чесночным маслом по-домашнему', 'Homemade wheat noodles with chicken, bakso meatballs, bok choy and hot chili oil').slice(0, 80);
+const WORD40 = L('Пфаннкухенхаусфрюштюксшпециалитетентеллер', 'Pfannkuchenhausfruehstuecksspezialitaeten').slice(0, 40);
+const HUGE = { wish: true, name: NAME80, k: 12480, m: [612, 701, 980], left: [-12097, -540, -660, -910], portion: { kind: 'full', over: 12097 },
+  ings: [[WORD40, 1250, 'miss'], [L('пшеничная лапша', 'wheat noodles'), 2400, 'miss'], [L('куриное бедро', 'chicken thigh'), 1800, 'home'], [L('фрикадельки баксо', 'bakso meatballs'), 1500, 'miss'],
+    [L('бок-чой', 'bok choy'), 900, 'miss'], [L('шиитаке', 'shiitake'), 600, 'miss'], [L('зелёный лук', 'spring onion'), 200, 'miss'], [L('жареный лук-шалот', 'fried shallots'), 300, 'miss'],
+    [L('сладкий соевый соус', 'sweet soy sauce'), 250, 'miss'], [L('самбал', 'sambal'), 150, 'miss'], [L('яйца', 'eggs'), 400, 'home'], [L('соль', 'salt'), 10, '']],
+  how: L('Праздничный котёл на всю семью: отварите лапшу, обжарьте курицу, прогрейте фрикадельки и соберите по мискам.', 'A family-size pot: boil the noodles, fry the chicken, warm the meatballs and build the bowls.') };
+const WORDDISH = { wish: true, name: WORD40, k: 9850, m: [410, 520, 760], left: null, portion: null,
+  ings: [[WORD40, 4800, 'miss'], [L('мука', 'flour'), 3200, 'home'], [L('молоко', 'milk'), 2500, 'home']],
+  how: L('Без остатка: чип «Под остаток дня» выключен — ни уменьшения, ни пометки «превысит».', 'No budget: the Fit chip is off — no smaller serving and no “over” line.') };
+
+/* ---- sheet stand-in ---- */
+function sheetBody(o) {
+  return `<p class="ideas__left">${o.rest ? L(`Осталось ${kc(o.rest)}${SEP}Б${NB}26${SEP}Ж${NB}20${SEP}У${NB}64${NB}г`, `${kc(o.rest)} left${SEP}P${NB}26${SEP}F${NB}20${SEP}C${NB}64${NB}g`) : L('Без учёта остатка', 'Not limited by what’s left')}</p>
+<div class="chips"><span class="chip on">${L('Обед', 'Lunch')}</span>${o.fridge ? `<span class="chip on">${L('Из холодильника', 'From fridge')}${SEP}4</span>` : ''}<span class="chip">${L('Без готовки', 'No cooking')}</span><span class="chip">${L('Быстро', 'Quick')}</span></div>
+<label class="field"><span>${L('Пожелание', 'Wish')}</span><div>${o.wish}</div></label>
+<p class="list__title">${o.fridge ? (o.rest ? L('Идеи ИИ · на один приём, из ваших продуктов', 'AI ideas · one meal, from your items') : L('Идеи ИИ · из ваших продуктов', 'AI ideas · from your items')) : L('Идеи ИИ', 'AI ideas')}</p>
+${o.cards}<button class="more">${L('Ещё варианты', 'More ideas')}</button>`;
+}
+const sheet = (body, title = L('Что съесть?', 'What to eat?')) => `<div class="sheet"><div class="sheet__handle"></div><div class="sheet__head"><span></span><h2>${title}</h2><button class="iconbtn" aria-label="${L('Закрыть', 'Close')}">${I.close}</button></div><div class="sheet__body">${body}</div></div>`;
+const phone = (inner, cap, cls = '') => `<figure><div class="phone ${cls}">${inner}</div><figcaption>${cap}</figcaption></figure>`;
+
+const COPY = () => [
+  ['ideas.wish_badge', 'По пожеланию', 'As you asked'],
+  ['ideas.portion_smaller', 'Порция под остаток · обычная — {kcal} ккал', 'Smaller serving to fit · usual is {kcal} kcal'],
+  ['ideas.portion_over', 'Обычная порция · превысит остаток на {kcal} ккал', 'Usual serving · {kcal} kcal over what’s left'],
+  ['ideas.missing_line', 'Не хватает: {names}', 'Missing: {names}'],
+];
+
+function render() {
+  document.documentElement.lang = lang;
+  const S = (id, title, frames) => `<section id="${id}"><h2 class="doc-h2">${title}</h2><div class="frames">${frames}</div></section>`;
+  document.getElementById('doc').innerHTML = `
+<h1 class="doc-h1">OCT-1212 · ${L('«Что съесть?»: названное блюдо на карточке идеи', 'What to eat: the named dish on the idea card')}</h1>
+<p class="doc-lead">${L('Меняем существующую карточку IdeaCard, нового компонента нет. Добавлены три строки — пунктир показывает, что новое: пометка «По пожеланию», строка порции (под остаток или «превысит») и «Не хватает: …» при «Из холодильника». Остальное на карточке как сейчас. По документу «Продукт OCT-1208».', 'We change the shipped IdeaCard; no new component. Three lines are new (dashed outline): the “As you asked” tag, the serving line (smaller to fit or “over”) and “Missing: …” with From fridge. Everything else on the card is unchanged. Per the OCT-1208 product doc.')}</p>
+
+${S('phone', `1 · ${L('Телефон, 375 px', 'Phone, 375 px')}`,
+  phone(sheet(sheetBody({ rest: 383, wish: 'Mie ayam bakso', cards: card(MIE(false), { mark: true }) + card(SOUP) + card(SKEWERS) })),
+    `<b>A · ${L('Порция под остаток', 'Smaller serving')}</b> — ${L('обычная порция 550 ккал, лимит 440 (≥ 50 %): код уменьшает граммы всех ингредиентов одной долей до ≈ остатка. Блюдо — первым, пометка «По пожеланию» вместо «Больше всего белка». Строка порции — сразу под ккал, обычным цветом текста. Ниже — похожие и лёгкие варианты как сейчас.', 'usual serving 550 kcal, limit 440 (≥ 50%): code scales every ingredient by one factor to ≈ what’s left. The dish goes first with “As you asked” instead of “Most protein”. The serving line sits right under kcal in the normal text colour. Similar and lighter ideas follow as today.')}`)
+  + phone(sheet(sheetBody({ rest: 200, wish: L('лазанья', 'lasagna'), cards: card(LASAGNA(false), { mark: true }) + card(SKEWERS) })),
+    `<b>B · ${L('Полная порция, превысит остаток', 'Usual serving, over')}</b> — ${L('остаток 200, лимит 230 < 50 % от 620: полная порция и строка «превысит остаток на 420 ккал» (620 − 200). Тон нейтральный: цвет текста, без иконки предупреждения и без советов. «Останется +420» — как сейчас, warning-цветом и знаком «+».', '200 left, limit 230 < 50% of 620: the usual serving with “420 kcal over what’s left” (620 − 200). Neutral tone: text colour, no warning icon, no advice. “Left after +420” stays as today — warning colour plus the “+” sign.')}`)
+  + phone(sheet(sheetBody({ rest: 383, fridge: true, wish: 'Mie ayam bakso', cards: card(MIE(true), { mark: true }) + card(SOUP) })),
+    `<b>C · ${L('С «Из холодильника»', 'With From fridge')}</b> — ${L('блюдо не подменяется. Строка «Не хватает: …» — над ингредиентами, названия через запятую в порядке ингредиентов; слово «Не хватает:» полужирным. В чипах — как сейчас: иконка холодильника у того, что есть, и «нет дома». Соль, масло, соусы и бульон (staple) не помечаются и в строку не попадают.', 'the dish is not swapped. “Missing: …” sits above the ingredients, names comma-separated in ingredient order, “Missing:” semibold. Chips as today: a fridge icon for what you have, “not at home” for the rest. Staples (salt, oil, sauces, broth) get no mark and are not listed.')}`)
+  + phone(sheet(sheetBody({ fridge: true, wish: L('лазанья', 'lasagna'), cards: card(LASAGNA(true, false), { mark: true }) })),
+    `<b>D · ${L('Холодильник без остатка', 'Fridge, no budget')}</b> — ${L('«Под остаток дня» выключен: полная обычная порция, строки порции и «Останется» нет. «Не хватает» — так же, как с остатком; если дома есть всё, строки нет.', 'Fit today’s budget is off: the usual serving, no serving line and no “Left after”. “Missing” works as with a budget; if everything is at home, there is no such line.')}`))}
+
+${S('edge', `2 · ${L('Крайние данные: 320 px и крупный шрифт', 'Edge data: 320 px and large text')}`,
+  phone(sheet(sheetBody({ rest: 383, fridge: true, wish: NAME80, cards: card(HUGE, { mark: true }) })),
+    `<b>E · ${L('320 px, 80 символов, 5 цифр', '320 px, 80 chars, 5 digits')}</b> — ${L('название переносится по словам, строка порции и «Не хватает» переносятся, слово из 40 букв ломается внутри чипа (overflow-wrap: anywhere — как в названии). Пожелание в поле — в одну строку с многоточием. Горизонтальной прокрутки нет.', 'the name wraps by words; the serving and Missing lines wrap; a 40-letter word breaks inside its chip (overflow-wrap: anywhere — as the name already does). The wish field stays one line with an ellipsis. No horizontal scroll.')}`, 'w320')
+  + phone(sheet(sheetBody({ fridge: true, wish: WORD40, cards: card(WORDDISH, { mark: true }) })),
+    `<b>F · ${L('Слово 40 символов, граммы 4 цифры', '40-char word, 4-digit grams')}</b> — ${L('название из одного слова ломается в любом месте; бейдж «По пожеланию» — отдельной строкой и не растягивается.', 'a one-word name breaks anywhere; the As you asked tag sits on its own line and does not stretch.')}`, 'w320')
+  + phone(sheet(sheetBody({ rest: 383, fridge: true, wish: 'Mie ayam bakso', cards: card(MIE(true), { mark: true }) })),
+    `<b>G · ${L('Крупный шрифт', 'Large text')}</b> — ${L('все новые строки на текстовых токенах, растут вместе с системным шрифтом; ничего не обрезается.', 'all new lines use text tokens and grow with Dynamic Type; nothing is clipped.')}`, 'xl'))}
+
+${S('desktop', `3 · ${L('Десктоп', 'Desktop')}`,
+  `<figure><div class="desk"><nav class="side"><b style="padding:var(--space-2) var(--space-3)">OpenCalorieTracker</b><span class="on">${L('Сегодня', 'Today')}</span><span>${L('Дневник', 'Diary')}</span><span>${L('Кухня', 'Kitchen')}</span><span>${L('Вес', 'Weight')}</span><span>${L('Профиль', 'Profile')}</span></nav><div></div>
+<div class="scrim"></div><div class="dialog">${sheet(sheetBody({ rest: 383, fridge: true, wish: 'Mie ayam bakso', cards: card(MIE(true), { mark: true }) + card(SOUP) }))}</div></div>
+<figcaption><b>H · ${L('Десктоп', 'Desktop')}</b> — ${L('тот же лист — диалог шириной --dialog-max-width, как сейчас. Карточка та же, правил раскладки для десктопа нет.', 'the same sheet as a --dialog-max-width dialog, as today. Same card, no desktop-only layout rules.')}</figcaption></figure>`)}
+
+<section id="spec"><h2 class="doc-h2">4 · ${L('Правила для разработки', 'Rules for development')}</h2><ul class="doc-list">
+<li><b>${L('Компонент', 'Component')}</b>: ${L('только IdeaCard. Новые элементы — Badge tone="neutral" в слоте idea__badge, &lt;p class="idea__note"&gt; и &lt;p class="idea__miss"&gt; (footnote, --color-text). Новых токенов нет.', 'IdeaCard only. New parts: Badge tone="neutral" in the idea__badge slot, &lt;p class="idea__note"&gt; and &lt;p class="idea__miss"&gt; (footnote, --color-text). No new tokens.')}</li>
+<li><b>${L('Порядок на карточке', 'Order on the card')}</b>: ${L('название → «По пожеланию» → ккал/БЖУ → строка порции → «N порции» (если есть) → «Останется» → «Не хватает» → ингредиенты → шаги → кнопки.', 'name → As you asked → kcal/macros → serving line → “N servings” (if any) → Left after → Missing → ingredients → steps → buttons.')}</li>
+<li><b>${L('Когда что показывать', 'When to show what')}</b>: ${L('«По пожеланию» — только у названного блюда (одна карточка, всегда первая); «Больше всего белка» оно не получает. Строка порции: уменьшено → «Порция под остаток · обычная — N ккал» (N — ккал обычной порции на 1 порцию); полная и N > остатка → «Обычная порция · превысит остаток на X ккал» (X = N − остаток); влезает или нет остатка → строки нет. «Не хватает» — только при «Из холодильника» и хотя бы одном ингредиенте с missing; имена в порядке ингредиентов, без граммов. Это правило — для любой карточки с «нет дома», не только для названного блюда [моё решение: одно правило проще, а строка помогает и в обычных идеях].', 'As you asked — only on the named dish (one card, always first); it never gets Most protein. Serving line: scaled down → “Smaller serving to fit · usual is N kcal” (N = kcal of one usual serving); usual and N > left → “Usual serving · X kcal over what’s left” (X = N − left); fits or no budget → no line. Missing — only with From fridge and at least one missing ingredient; names in ingredient order, no grams. The rule applies to any card with “not at home”, not only the named dish [my call: one rule is simpler and the line helps ordinary ideas too].')}</li>
+<li><b>${L('Тон', 'Tone')}</b>: ${L('строка «превысит» — цветом текста, без иконки и без warning-фона: решение за пользователем. Предупреждающий цвет остаётся только у «+N» в «Останется», как сейчас.', 'the “over” line uses the text colour, no icon and no warning fill: the user decides. Only the “+N” in Left after keeps the warning colour, as today.')}</li>
+<li><b>${L('Доступность', 'Accessibility')}</b>: ${L('все новые строки — обычный текст, VoiceOver читает их по порядку после ккал; смысл не передаётся цветом. Кнопки — без изменений (aria-label с названием блюда). Контраст --color-text и Badge neutral на --color-surface — AA в обеих темах.', 'all new lines are plain text, read by VoiceOver in order after kcal; meaning is never colour-only. Buttons unchanged (aria-label with the dish name). --color-text and the neutral Badge on --color-surface pass AA in both themes.')}</li>
+<li><b>${L('Крайние данные', 'Edge data')}</b>: ${L('новые строки — overflow-wrap: anywhere, как у названия; цифры — tabular-nums и неразрывный пробел перед «ккал». В фикстуры IdeaCard.stories добавить: WishSmaller, WishOver, WishFridgeMissing, WishLong (80 символов, слово 40, 5 цифр ккал, 4 цифры граммов, 10 «нет дома») — проверка на 320 px и крупном шрифте.', 'new lines use overflow-wrap: anywhere like the name; numbers are tabular-nums with a no-break space before “kcal”. Add IdeaCard.stories fixtures: WishSmaller, WishOver, WishFridgeMissing, WishLong (80 chars, a 40-char word, 5-digit kcal, 4-digit grams, 10 “not at home”) — check at 320 px and with large text.')}</li>
+<li><b>${L('Состояния листа', 'Sheet states')}</b>: ${L('загрузка, ошибка, офлайн, «Ещё варианты» — без изменений. После «Ещё варианты» названное блюдо остаётся первым, новые копии не приходят.', 'loading, error, offline and More ideas are unchanged. After More ideas the named dish stays first, no new copies.')}</li>
+</ul>
+<h2 class="doc-h2">5 · ${L('Тексты', 'Copy')}</h2>
+<table class="copy"><thead><tr><th>${L('Ключ', 'Key')}</th><th>RU</th><th>EN</th></tr></thead><tbody>${COPY().map(([k, ru, en]) => `<tr><td>${k}</td><td>${ru}</td><td>${en}</td></tr>`).join('')}</tbody></table></section>`;
+
+  const bar = document.querySelector('.pv-bar');
+  if (bar && !bar.querySelector('.lang-bar')) {
+    const seg = document.createElement('div');
+    seg.className = 'pv-seg lang-bar';
+    seg.innerHTML = '<button data-l="ru">RU</button><button data-l="en">EN</button>';
+    seg.addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; try { localStorage.setItem(KEY, l); } catch (er) {} render(); });
+    bar.appendChild(seg);
+  }
+  document.querySelectorAll('.lang-bar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+</script>
+</body>
+</html>
