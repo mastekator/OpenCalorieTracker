@@ -38,6 +38,7 @@ const idea = (
     },
   ],
   servings: null,
+  named: null,
 });
 const problems = (...ideas: MealIdeaModel[]) =>
   ideasProblems(c!, { ideas: rankIdeas(ideas, c!.request.remaining) });

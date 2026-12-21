@@ -66,6 +66,8 @@ export const mealIdeasModelSchema = z.object({
       ),
       /** How many servings the grams make; only with `fromFridge`. */
       servings: orNull(z.number()),
+      /** The dish the wish names; only the first such idea counts (ADR-0069 §1). */
+      named: orNull(z.boolean()),
     }),
   ),
 });
@@ -95,13 +97,17 @@ export type MealIdeaIngredient = Omit<
  */
 export type MealIdea = Omit<
   Ranked<
-    Omit<MealIdeaModel, 'ingredients' | 'servings'> & {
+    Omit<MealIdeaModel, 'ingredients' | 'servings' | 'named'> & {
       servings: number;
       ingredients: MealIdeaIngredient[];
     }
   >,
   'left'
-> & { left?: IdeaRemaining };
+> & {
+  left?: IdeaRemaining;
+  /** Only on the dish the wish names, always first (ADR-0069 §2). kcal per serving. */
+  named?: { usualKcal: number; scaled: boolean; overKcal: number | null };
+};
 export interface MealIdeasResponse {
   ideas: MealIdea[];
 }
@@ -166,6 +172,19 @@ function penalty(
   );
 }
 
+/** The nutrients the request has, negatives as 0. */
+const restOf = (remaining: IdeaRemaining | undefined) => {
+  const keys = remaining ? KEYS.filter((k) => remaining[k] !== undefined) : [];
+  const rest = Object.fromEntries(
+    keys.map((k) => [k, Math.max(0, remaining?.[k] ?? 0)]),
+  ) as IdeaRemaining;
+  const leftOf = (totals: Nutrients) =>
+    Object.fromEntries(
+      keys.map((k) => [k, (rest[k] ?? 0) - totals[k]]),
+    ) as IdeaRemaining;
+  return { rest, leftOf };
+};
+
 /** Without `remaining`: no cap, no `left`, the input order. `goal` unknown = maintain. */
 function rank<T>(
   items: readonly T[],
@@ -173,10 +192,7 @@ function rank<T>(
   totalsOf: (item: T) => Nutrients | null,
   goal?: Goal | null,
 ): Ranked<T>[] {
-  const keys = remaining ? KEYS.filter((k) => remaining[k] !== undefined) : [];
-  const rest = Object.fromEntries(
-    keys.map((k) => [k, Math.max(0, remaining?.[k] ?? 0)]),
-  ) as IdeaRemaining;
+  const { rest, leftOf } = restOf(remaining);
   const limit = remaining ? ideaKcalLimit(rest.kcal) : Infinity;
 
   const kept = items
@@ -184,9 +200,7 @@ function rank<T>(
       const totals = totalsOf(item);
       // Epsilon: 400 × 1.15 is 459.99999999999994 in floats.
       if (!totals || totals.kcal - limit > 1e-6) return null;
-      const left = Object.fromEntries(
-        keys.map((k) => [k, (rest[k] ?? 0) - totals[k]]),
-      ) as IdeaRemaining;
+      const left = leftOf(totals);
       return {
         ...item,
         totals,
@@ -235,16 +249,19 @@ function resolveIngredient(
 /**
  * Model ideas recalculated per serving, filtered and sorted by penalty against what is left
  * (ADR-0054 §2a), then fewer `missing` first (ADR-0055 §5). `fridge`: the list sent in <fridge>,
- * in the same order; without it there is one serving and no fridge marks.
+ * in the same order; without it there is one serving and no fridge marks. The first `named` idea
+ * not in `exclude` skips all that and goes first, its portion fitted to what is left (ADR-0069 §2).
  */
 export function rankIdeas(
   ideas: readonly MealIdeaModel[],
   remaining: IdeaRemaining | undefined,
   fridge?: readonly FridgeItem[],
   goal?: Goal | null,
+  exclude: readonly string[] = [],
 ): MealIdea[] {
-  const resolved = ideas.map(({ servings, ingredients, ...idea }) => ({
-    ...idea,
+  const resolved = ideas.map(({ name, steps, servings, ingredients }) => ({
+    name,
+    steps,
     servings: fridge
       ? Math.min(MAX_SERVINGS, Math.max(1, Math.round(servings ?? 1) || 1))
       : 1,
@@ -252,17 +269,55 @@ export function rankIdeas(
       fridge ? resolveIngredient(ing, index, fridge) : ing,
     ),
   }));
+  const perServing = (i: (typeof resolved)[number]) => {
+    const t = ideaTotals(i);
+    return t && fromPer100(t, 100 / i.servings);
+  };
   const missing = (i: MealIdea) =>
     i.ingredients.filter((x) => x.missing).length;
-  return rank(
-    resolved,
+
+  const key = (name: string) => name.trim().toLowerCase();
+  const at = ideas.findIndex((i) => i.named === true);
+  const isNamed =
+    at >= 0 && !exclude.some((x) => key(x) === key(ideas[at]!.name));
+  const named = isNamed ? resolved[at]! : undefined;
+  const others = rank(
+    named ? resolved.filter((_, i) => i !== at) : resolved,
     remaining,
-    (i) => {
-      const t = ideaTotals(i);
-      return t && fromPer100(t, 100 / i.servings); // per serving
-    },
+    perServing,
     goal,
   ).sort((a, b) => missing(a) - missing(b));
+
+  const usual = named && perServing(named);
+  if (!named || !usual) return others; // no totals: dropped (AC-D.2)
+  const N = usual.kcal;
+  const R = remaining && Math.max(0, remaining.kcal);
+  const L = R === undefined ? Infinity : R * KCAL_TOLERANCE; // no 900 cap (AC-B.7)
+  const scaled = R !== undefined && N - L > 1e-6 && L >= 0.5 * N;
+  let dish = named;
+  if (scaled) {
+    const f = R / N;
+    dish = {
+      ...named,
+      ingredients: named.ingredients.map((x) => ({
+        ...x,
+        grams: x.grams > 0 ? Math.max(1, Math.round(x.grams * f)) : x.grams,
+      })),
+    };
+  }
+  const totals = scaled ? perServing(dish)! : usual;
+  const overKcal =
+    R !== undefined && !scaled && N - L > 1e-6 ? Math.round(N - R) : null;
+  return [
+    {
+      ...dish,
+      totals,
+      ...(remaining && { left: restOf(remaining).leftOf(totals) }),
+      topProtein: false,
+      named: { usualKcal: N, scaled, overKcal },
+    },
+    ...others,
+  ];
 }
 
 /** "From your dishes" (AC-C.10): the same filter and order over saved totals. */
