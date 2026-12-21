@@ -8,6 +8,7 @@ import {
 } from './health';
 
 const plugin = vi.hoisted(() => ({
+  requestAuthorization: vi.fn(async () => ({})),
   listMeals: vi.fn(async () => ({ meals: [] })),
 }));
 vi.mock('@oct/health', () => ({ Health: plugin }));

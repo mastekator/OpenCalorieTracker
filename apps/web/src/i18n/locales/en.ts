@@ -390,12 +390,14 @@ export const en = {
       app_desc: 'Write meals',
       write: 'Write to Apple Health',
       meals: 'Meals',
-      meals_desc: 'Energy, protein, fat, carbs, time',
-      note: 'Meals of the last 30 days, ones added on the web too. Editing or deleting a meal changes it in Apple Health as well.',
+      meals_desc:
+        'Energy, protein, fat, carbs, fiber, vitamins, minerals, time',
+      note: 'Meals of the last 30 days, ones added on the web too. Fiber, vitamins and minerals go when known. Editing or deleting a meal changes it in Apple Health as well.',
       unavailable: 'Apple Health isn’t available on this device.',
       intro_title: 'Connect Apple Health',
       intro_meals: 'Write meals',
-      intro_meals_desc: 'Energy, protein, fat, carbs and time of each meal.',
+      intro_meals_desc:
+        'Energy, protein, fat, carbs, fiber, vitamins, minerals and time of each meal.',
       intro_system:
         'Next, the system asks about each data type — allow all four so meals are written.',
       continue: 'Continue',
@@ -491,7 +493,7 @@ export const en = {
       screen_title: 'Health Connect',
       pull: 'Refreshing, Health Connect too',
       write: 'Write to Health Connect',
-      note: 'Meals of the last 30 days, ones added on the web too. Editing or deleting a meal changes it in Health Connect as well.',
+      note: 'Meals of the last 30 days, ones added on the web too. Fiber, vitamins and minerals go when known. Editing or deleting a meal changes it in Health Connect as well.',
       unavailable: 'Health Connect isn’t available on this device.',
       install:
         'To write meals, install or update Health Connect from Google Play.',

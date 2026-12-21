@@ -13,6 +13,7 @@ const outbox = vi.hoisted(() => ({
   deleteWeighing: vi.fn(async () => {}),
 }));
 const plugin = vi.hoisted(() => ({
+  requestAuthorization: vi.fn(async () => ({})),
   readSamples: vi.fn<HealthPlugin['readSamples']>(async () => ({
     samples: [],
   })),
