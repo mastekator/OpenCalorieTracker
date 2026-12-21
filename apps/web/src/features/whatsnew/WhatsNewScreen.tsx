@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import type { WhatsNewEntry } from './entries';
-import { isNewSince, whatsNewSeenAtStart } from './seen';
+import { isNewSince, markWhatsNewSeen, whatsNewSeenAtStart } from './seen';
 import './whatsnew.css';
 
 export const WHATS_NEW_PATH = '/settings/about/whats-new';
@@ -17,6 +17,8 @@ export function WhatsNewScreen({
 }) {
   const { t, locale } = useT();
   const [list, setList] = useState(entries);
+  // Reading the screen counts as seeing the update: no card on Today (OCT-1203). «New» tags keep `seen` from launch.
+  useEffect(() => markWhatsNewSeen(), []);
   useEffect(() => {
     // Its own chunk: the texts load only on this screen and are precached like other chunks.
     if (!entries) void import('./entries').then((m) => setList(m.ENTRIES));

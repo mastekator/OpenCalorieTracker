@@ -3,6 +3,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ENTRIES } from './entries';
+import { initWhatsNewSeen, shouldShowWhatsNew } from './seen';
 import { WhatsNewScreen } from './WhatsNewScreen';
 
 afterEach(() => {
@@ -66,5 +67,21 @@ describe('WhatsNewScreen (OCT-1194)', () => {
     };
     expect(await tags('0.8.0')).toEqual(['v-0-9-0', 'v-0-8-1']);
     expect(await tags('0.9.0')).toEqual([]);
+  });
+
+  it('opening the screen marks the update seen, keeping the «New» tags (OCT-1203)', async () => {
+    localStorage.setItem('oct.whatsNewSeen', '0'); // updated from before «What's new»
+    initWhatsNewSeen();
+    expect(shouldShowWhatsNew(__APP_VERSION__, false)).toBe(true);
+    await show();
+    await screen.findByRole('heading', { name: `Version ${__APP_VERSION__}` });
+    expect(shouldShowWhatsNew(__APP_VERSION__, false)).toBe(false);
+    expect(
+      screen
+        .queryAllByText('New')
+        .map((b) => b.closest('section')!.getAttribute('aria-labelledby')),
+    ).toEqual([`v-${__APP_VERSION__.replace(/\./g, '-')}`]);
+    localStorage.clear();
+    initWhatsNewSeen(); // back to a fresh install for other files' tests
   });
 });
