@@ -116,6 +116,34 @@ it('retries once on unusable ideas, then answers ai_invalid_response', async () 
   expect(model.doGenerateCalls).toHaveLength(2);
 });
 
+it('puts the named dish first over the cap; the same name in exclude makes it ordinary (ADR-0069)', async () => {
+  const t = await setup(
+    mockModel(
+      { ideas: [chicken, { ...cake, named: true }] },
+      { ideas: [chicken, { ...cake, named: true }] },
+    ),
+  );
+  const first = (await (await t.ask()).json()) as MealIdeasResponse;
+  // 1200 kcal against 500 left: under half fits, the full portion goes over.
+  expect(first.ideas.map((i) => [i.name, i.named])).toEqual([
+    ['Cake', { usualKcal: 1200, scaled: false, overKcal: 700 }],
+    ['Chicken salad', undefined],
+  ]);
+  const more = (await (
+    await t.ask({ ...body, exclude: ['cake'] })
+  ).json()) as MealIdeasResponse;
+  expect(more.ideas.map((i) => i.name)).toEqual(['Chicken salad']);
+});
+
+it('a named dish without totals does not count as usable', async () => {
+  const bad = { ideas: [{ ...chicken, ingredients: [], named: true }] };
+  const model = mockModel(bad, bad);
+  const t = await setup(model);
+  const res = await t.ask();
+  expect(res.status).toBe(502);
+  expect(model.doGenerateCalls).toHaveLength(2);
+});
+
 it('is 400 with less than 100 kcal left, without calling the model', async () => {
   const model = mockModel({ ideas: [chicken] });
   const t = await setup(model);

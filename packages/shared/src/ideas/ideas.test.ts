@@ -26,6 +26,7 @@ const idea = (
     },
   ],
   servings: null,
+  named: null,
 });
 const names = (xs: { name: string }[]) => xs.map((x) => x.name);
 
@@ -139,6 +140,7 @@ describe('rankIdeas penalty (ADR-0054 §2a)', () => {
       },
     ],
     servings: null,
+    named: null,
   });
   const pudding = dish('pudding', 271, 4, 6, 50);
   const porridge = dish('porridge', 284, 3, 4, 70);
@@ -326,6 +328,7 @@ describe('rankIdeas from the fridge', () => {
             ing('Salt', 0, 1),
           ],
           servings: 1,
+          named: null,
         },
       ],
       undefined,
@@ -347,6 +350,7 @@ describe('rankIdeas from the fridge', () => {
             ing('Black pepper', 1, 1),
           ],
           servings: 1,
+          named: null,
         },
       ],
       undefined,
@@ -380,6 +384,7 @@ describe('rankIdeas from the fridge', () => {
           steps: ['Cook'],
           ingredients: [ing('Tuna', 100, null), ing('Corn', 100, null)],
           servings: 1,
+          named: null,
         },
         big,
         {
@@ -387,6 +392,7 @@ describe('rankIdeas from the fridge', () => {
           steps: ['Cook'],
           ingredients: [ing('Rice', 100, null), ing('Tuna', 100, null)],
           servings: 1,
+          named: null,
         },
       ],
       undefined,
@@ -410,5 +416,132 @@ describe('rankIdeas from the fridge', () => {
     );
     expect(names(res)).toEqual(['Shared', 'Far', 'Close']);
     expect(res[0]!.left).toEqual({ kcal: 0 });
+  });
+});
+
+describe('rankIdeas: the named dish (ADR-0069 §2)', () => {
+  const named = (name: string, grams: number, kcal = 100, proteinG = 0) => ({
+    ...idea(name, grams, kcal, proteinG),
+    named: true,
+  });
+
+  it('fits in remaining × 1.15: as is; over that but ≥ half: scaled to the rest', () => {
+    const [fits] = rankIdeas([named('Mie', 440)], { kcal: 383 });
+    expect(fits!.named).toEqual({
+      usualKcal: 440,
+      scaled: false,
+      overKcal: null,
+    });
+    const [dish] = rankIdeas([named('Mie', 550)], { kcal: 383 });
+    expect(dish!.named).toEqual({
+      usualKcal: 550,
+      scaled: true,
+      overKcal: null,
+    });
+    expect(dish!.ingredients[0]!.grams).toBe(383);
+    expect(Math.abs(dish!.totals.kcal - 383)).toBeLessThanOrEqual(2);
+    expect(dish!.left).toEqual({ kcal: 0 });
+  });
+
+  it('scales every serving the same, keeps 0 g, non-zero at least 1 g', () => {
+    const [dish] = rankIdeas(
+      [
+        {
+          ...named('Stew', 1000),
+          ingredients: [
+            { ...idea('a', 1000).ingredients[0]!, fridge: null },
+            { ...idea('salt', 0).ingredients[0]!, fridge: null },
+            { ...idea('pepper', 1, 1).ingredients[0]!, fridge: null },
+          ],
+          servings: 2,
+        },
+      ],
+      { kcal: 300 },
+      [],
+    );
+    expect(dish!.servings).toBe(2);
+    expect(dish!.named?.scaled).toBe(true);
+    expect(dish!.ingredients.map((x) => x.grams)).toEqual([600, 0, 1]);
+    expect(Math.round(dish!.totals.kcal)).toBe(300);
+  });
+
+  it('under half fits: the full portion and how much it goes over', () => {
+    const [dish] = rankIdeas([named('Mie', 550)], { kcal: 200 });
+    expect(dish!.named).toEqual({
+      usualKcal: 550,
+      scaled: false,
+      overKcal: 350,
+    });
+    expect(dish!.left).toEqual({ kcal: -350 });
+  });
+
+  it('nothing left: the full portion over by all of it', () => {
+    const [dish] = rankIdeas([named('Mie', 550)], { kcal: 0 });
+    expect(dish!.named?.overKcal).toBe(550);
+    expect(dish!.ingredients[0]!.grams).toBe(550);
+  });
+
+  it('no 900 cap and no drop for the named dish', () => {
+    const r = rankIdeas([named('Big', 950), idea('b', 950)], { kcal: 1200 });
+    expect(names(r)).toEqual(['Big']);
+    expect(r[0]!.named).toEqual({
+      usualKcal: 950,
+      scaled: false,
+      overKcal: null,
+    });
+  });
+
+  it('without remaining: the full portion, no left', () => {
+    const [dish] = rankIdeas([named('Mie', 550)], undefined, []);
+    expect(dish!.named).toEqual({
+      usualKcal: 550,
+      scaled: false,
+      overKcal: null,
+    });
+    expect(dish!.left).toBeUndefined();
+  });
+
+  it('goes first with the most missing and no «Most protein»; others keep their order', () => {
+    const r = rankIdeas(
+      [
+        idea('low', 300, 100, 2),
+        {
+          ...named('Mie', 300, 100, 30),
+          ingredients: [
+            { ...idea('Noodles', 300, 100, 30).ingredients[0]!, fridge: null },
+          ],
+        },
+        idea('high', 300, 100, 30),
+      ],
+      { kcal: 500, proteinG: 40 },
+      [],
+    );
+    expect(names(r)).toEqual(['Mie', 'high', 'low']);
+    expect(r[0]!.ingredients[0]!.missing).toBe(true);
+    expect(r[0]!.topProtein).toBe(false);
+    expect(r[1]!.topProtein).toBe(true);
+    expect('named' in r[1]!).toBe(false);
+  });
+
+  it('only the first named counts; a named dish in exclude is an ordinary idea', () => {
+    const r = rankIdeas([named('A', 300), named('B', 2000)], { kcal: 400 });
+    expect(names(r)).toEqual(['A']);
+    expect(
+      rankIdeas(
+        [named('Mie', 550), idea('b', 300)],
+        { kcal: 400 },
+        undefined,
+        null,
+        ['  mie '],
+      ).map((x) => [x.name, x.named]),
+    ).toEqual([['b', undefined]]);
+  });
+
+  it('dropped without totals: the list as for a general wish', () => {
+    expect(
+      names(
+        rankIdeas([named('Bad', 100, 1000), idea('ok', 300)], { kcal: 500 }),
+      ),
+    ).toEqual(['ok']);
   });
 });
