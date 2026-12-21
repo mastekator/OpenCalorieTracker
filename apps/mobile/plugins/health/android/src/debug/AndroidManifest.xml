@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Debug builds only: seedTestSamples writes steps for native e2e (ADR-0066 §7). -->
+    <!-- Debug builds only: seedTestSamples writes steps and active energy for native e2e (ADR-0066 §7). -->
     <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+    <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
 </manifest>

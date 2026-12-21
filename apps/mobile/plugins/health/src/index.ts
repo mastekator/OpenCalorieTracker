@@ -99,8 +99,9 @@ export interface HealthPlugin {
   }): Promise<{ days: { date: string; steps: number }[] }>;
   /** Debug builds only: samples of «another source» (`e2e:` ids) for native e2e (ADR-0066 §7). */
   seedTestSamples(options: {
-    type: SampleType | 'steps';
-    items: { time: string; value: number }[];
+    type: SampleType | 'steps' | 'activeEnergy';
+    /** `activeEnergy` with `end` (Android only): interval records, overlapping ones too. */
+    items: { time: string; end?: string; value: number }[];
   }): Promise<void>;
   /** Debug builds only: deletes every `e2e:` sample. */
   clearTestSamples(): Promise<void>;
