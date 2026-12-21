@@ -228,7 +228,7 @@ export const ENTRIES: WhatsNewEntry[] = [
       items: [
         'Save your diary to a file, with or without photos.',
         'Bring your diary over from MyFitnessPal, Cronometer or a spreadsheet: check it before importing and undo an import if needed.',
-        'Personal tokens and webhooks let other apps read your diary and hear about new meals.',
+        'Other apps can read your diary and hear about new meals once you connect them.',
         'AI assistants can read your diary if you switch it on.',
         'The AI reads the whole weight and takes off the inedible part, such as peel; you can change the share in the dish.',
         'Add recipe ingredients from a photo, by barcode or by hand.',
@@ -241,7 +241,7 @@ export const ENTRIES: WhatsNewEntry[] = [
       items: [
         'Сохраните дневник в файл, с фото или без.',
         'Перенесите дневник из MyFitnessPal, Cronometer или таблицы: проверьте перед загрузкой и отмените загрузку, если нужно.',
-        'Личные токены и вебхуки позволяют другим приложениям читать дневник и узнавать о новых приёмах пищи.',
+        'Другие приложения могут читать ваш дневник и узнавать о новых приёмах пищи, если вы их подключите.',
         'ИИ-ассистенты могут читать ваш дневник, если вы это включите.',
         'ИИ видит вес целиком и вычитает несъедобную часть, например кожуру; долю можно поменять в блюде.',
         'Ингредиенты рецепта можно добавить по фото, по штрихкоду или вручную.',
