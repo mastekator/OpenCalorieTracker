@@ -4094,6 +4094,7 @@ const ru: DeepPartial<typeof en> = {
     private: 'Поиск по встроенной базе не выходит за пределы вашего сервера.',
   },
   whats_new: {
+    new: 'Новое',
     card_cap: 'Обновлено до\u00a0{v}',
     card_dismiss: 'Скрыть «Что нового»',
   },

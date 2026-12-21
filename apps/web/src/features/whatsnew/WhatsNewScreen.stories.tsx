@@ -47,9 +47,25 @@ export const DefaultDark: Story = { globals: { theme: 'dark' } };
 export const Russian: Story = { globals: { locale: 'ru' } };
 export const RussianDark: Story = { globals: { locale: 'ru', theme: 'dark' } };
 
-/** 320 px with text at 175 %: nothing runs past the window. */
+/** OCT-1200: «New» on the versions released after the mark read at launch. */
+export const NewTags: Story = {
+  args: { seen: '0.7.1' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.badge--new').length).toBe(2),
+    );
+  },
+};
+export const NewTagsDark: Story = { ...NewTags, globals: { theme: 'dark' } };
+export const NewTagsRussian: Story = { ...NewTags, globals: { locale: 'ru' } };
+export const NewTagsRussianDark: Story = {
+  ...NewTags,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+
+/** 320 px with text at 175 % and «New» beside the longest dates: nothing runs past the window. */
 export const Edge320LargeText: Story = {
-  args: { entries: [EDGE, ...ENTRIES] },
+  args: { entries: [EDGE, ...ENTRIES], seen: '0.8.0' },
   globals: { viewport: { value: 'phone320' } },
   decorators: [largerText],
   play: async ({ canvasElement }) => {

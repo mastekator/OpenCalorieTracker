@@ -45,4 +45,26 @@ describe('WhatsNewScreen (OCT-1194)', () => {
     expect(screen.getByText(ru.en.summary).closest('section')!.lang).toBe('en');
     expect(screen.getByText('18 декабря 2026 г.')).toBeTruthy();
   });
+
+  it('tags versions released after the mark as «New» (OCT-1200)', async () => {
+    const e = ENTRIES[0]!;
+    const entries = ['0.9.0', '0.8.1', '0.8.0'].map((version) => ({
+      ...e,
+      version,
+    }));
+    const tags = async (seen: string) => {
+      cleanup();
+      await renderLoaded(
+        <I18nProvider>
+          <WhatsNewScreen entries={entries} seen={seen} />
+        </I18nProvider>,
+      );
+      await screen.findByRole('heading', { name: 'Version 0.9.0' });
+      return screen
+        .queryAllByText('New')
+        .map((b) => b.closest('section')!.getAttribute('aria-labelledby'));
+    };
+    expect(await tags('0.8.0')).toEqual(['v-0-9-0', 'v-0-8-1']);
+    expect(await tags('0.9.0')).toEqual([]);
+  });
 });
