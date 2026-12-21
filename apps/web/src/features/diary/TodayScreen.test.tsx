@@ -32,6 +32,7 @@ import { renderLoaded } from '../../test-utils';
 import { maintenancePlan } from '../profile/goalReached';
 import { FRIDGE, RECIPES } from '../kitchen/fixtures';
 import { KitchenView } from '../kitchen/KitchenScreen';
+import { IDEAS } from '../ideas/fixtures';
 import { TodayScreen } from './TodayScreen';
 import { UndoDeleteProvider } from './undoDelete';
 import { useToday } from './useToday';
@@ -513,6 +514,40 @@ describe('TodayScreen: «What to eat?» (ADR-0054 §3)', () => {
     );
     expect(screen.getByText('At home · 9')).toBeTruthy();
     history.replaceState(null, '', '/');
+  });
+
+  it('«Update ideas» asks again with the edited wish (OCT-1207)', async () => {
+    const fetch = serve(profile(2000));
+    const answer = fetch.getMockImplementation()!;
+    let reply: (r: Response) => void = () => {};
+    fetch.mockImplementation(async (path: string) =>
+      path === '/api/ai/meal-ideas'
+        ? new Promise<Response>((r) => (reply = r))
+        : answer(path),
+    );
+    await seedAi(READY);
+    history.replaceState(null, '', '/?ideas');
+    renderToday(true);
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    reply(Response.json({ ideas: IDEAS }));
+    expect(await screen.findByText(IDEAS[0]!.name)).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Wish' }), {
+      target: { value: 'Mie ayam bakso' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update ideas' }));
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    expect(JSON.parse(asked()[1]![1].body as string)).toMatchObject({
+      wish: 'Mie ayam bakso',
+    });
+    expect(await screen.findByText('Coming up with 3 ideas…')).toBeTruthy();
+    reply(Response.json({ ideas: IDEAS }));
+    history.replaceState(null, '', '/');
+
+    function asked() {
+      return fetch.mock.calls.filter(
+        (c) => c[0] === '/api/ai/meal-ideas',
+      ) as unknown as [string, RequestInit][];
+    }
   });
 
   it('AI not set up: no button', async () => {

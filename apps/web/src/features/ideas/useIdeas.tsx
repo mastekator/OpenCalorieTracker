@@ -188,7 +188,7 @@ export function useIdeas(
           });
         }}
         onMore={more}
-        onUpdate={update}
+        onUpdate={() => update()}
         onLog={(o) => toDraft([rowOf(o)])}
         onLogIdea={(idea) => toDraft(ideaRows(idea), idea.name)}
         onRecipe={(idea) => {
