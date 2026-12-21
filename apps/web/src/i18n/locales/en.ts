@@ -399,7 +399,7 @@ export const en = {
       intro_meals_desc:
         'Energy, protein, fat, carbs, fiber, vitamins, minerals and time of each meal.',
       intro_system:
-        'Next, the system asks about each data type — allow all four so meals are written.',
+        'Next, the system asks about each data type — allow them all so meals are written.',
       continue: 'Continue',
       not_now: 'Not now',
       denied_title: 'No access to Apple Health',
