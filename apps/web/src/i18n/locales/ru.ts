@@ -4093,6 +4093,10 @@ const ru: DeepPartial<typeof en> = {
       'Брендовые продукты и штрихкоды. База доступна по лицензии Open Database License (ODbL).',
     private: 'Поиск по встроенной базе не выходит за пределы вашего сервера.',
   },
+  whats_new: {
+    card_cap: 'Обновлено до\u00a0{v}',
+    card_dismiss: 'Скрыть «Что нового»',
+  },
   drink_list: {
     title: 'Напитки',
     in_row: '{n} в ряду',

@@ -95,6 +95,7 @@ import { SupplementsCard } from '../supplements/SupplementsCard';
 import { useAddSupplement } from '../supplements/useAddSupplement';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
 import { TodayCheckin } from '../checkin/CheckinCard';
+import { TodayWhatsNew } from '../whatsnew/WhatsNewCard';
 import { WeighInSheet } from '../weight/WeighInSheet';
 import { useKeptGoal, useMaintenance } from '../weight/NormOffer';
 import { WeightCard } from '../weight/WeightCard';
@@ -485,7 +486,12 @@ export function TodayScreen() {
             />
           )
         }
-        offer={<TodayCheckin today={today} />}
+        offer={
+          <>
+            <TodayCheckin today={today} />
+            <TodayWhatsNew />
+          </>
+        }
         waterOn={settings?.waterEnabled ?? false}
         onEditDrink={editDrink.open}
         aiOff={!deviceAi}

@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import { App } from './app/App';
+import { initWhatsNewSeen } from './features/whatsnew/seen';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { listenInstallPrompt } from './app/install';
 import { startUpdates } from './app/update';
@@ -11,6 +12,8 @@ import { NATIVE } from './native/flag';
 import { loadToken } from './native/server';
 import { followTextSize } from './native/textSize';
 
+// Before anyone signs in: the mark tells an update from a fresh install (ADR-0067 §3).
+initWhatsNewSeen();
 startUpdates();
 listenInstallPrompt();
 // Unsent changes live in IndexedDB: the OS must not clear the app's (ADR-0048 §5).
