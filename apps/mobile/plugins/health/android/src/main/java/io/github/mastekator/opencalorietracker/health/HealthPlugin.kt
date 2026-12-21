@@ -60,7 +60,9 @@ class HealthPlugin : Plugin() {
             HealthPermission.getReadPermission(WeightRecord::class),
             HealthPermission.getReadPermission(HeightRecord::class),
         ),
-        "activeEnergy" to setOf(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)),
+        "activeEnergy" to setOf(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)) +
+            // seedTestSamples writes active energy; the permission is declared in the debug manifest only.
+            (if (BuildConfig.DEBUG) setOf(HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class)) else emptySet()),
         "weighings" to readWrite(WeightRecord::class) + readWrite(BodyFatRecord::class),
         "water" to readWrite(HydrationRecord::class),
         "height" to setOf(HealthPermission.getWritePermission(HeightRecord::class)),
@@ -162,8 +164,27 @@ class HealthPlugin : Plugin() {
         ).records.firstOrNull()
 
     @PluginMethod
-    fun readActiveEnergy(call: PluginCall) =
-        dailySums(call, ActiveCaloriesBurnedRecord::class, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, "kcal") { it.inKilocalories }
+    fun readActiveEnergy(call: PluginCall) {
+        val zone = ZoneId.systemDefault()
+        val from = instant(call, "from") ?: return call.reject("from and to are required")
+        val to = instant(call, "to") ?: return call.reject("from and to are required")
+        run(call) {
+            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) !in client.permissionController.getGrantedPermissions()) {
+                return@run call.resolve(JSObject().put("days", JSArray()))
+            }
+            val first = LocalDateTime.ofInstant(from, zone).toLocalDate()
+            val last = LocalDateTime.ofInstant(to, zone)
+            // Raw records, not the aggregate: it adds up one app's overlapping records (OCT-1206).
+            val burns = readAll(ActiveCaloriesBurnedRecord::class, TimeRangeFilter.between(first.atStartOfDay(), last), null)
+                .map { it as ActiveCaloriesBurnedRecord }
+                .map { Burn(it.startTime, it.endTime, it.energy.inKilocalories, it.metadata.dataOrigin.packageName) }
+            val days = JSArray()
+            for ((date, kcal) in activeKcalByDay(burns, zone, first, last.toLocalDate())) {
+                days.put(JSObject().put("date", date.toString()).put("kcal", kcal))
+            }
+            call.resolve(JSObject().put("days", days))
+        }
+    }
 
     @PluginMethod
     fun readSteps(call: PluginCall) = dailySums(call, StepsRecord::class, StepsRecord.COUNT_TOTAL, "steps") { it }
@@ -341,12 +362,23 @@ class HealthPlugin : Plugin() {
     fun seedTestSamples(call: PluginCall) {
         if (!BuildConfig.DEBUG) return call.unimplemented()
         val name = call.getString("type") ?: ""
-        val type = if (name == "steps") StepsRecord::class else sampleTypes[name] ?: return call.reject("unknown type")
+        val type = debugTypes[name] ?: sampleTypes[name] ?: return call.reject("unknown type")
         val items = call.getArray("items")?.toList<org.json.JSONObject>() ?: emptyList()
         run(call) {
             val records = items.mapNotNull { item ->
                 val time = runCatching { Instant.parse(item.optString("time")) }.getOrNull() ?: return@mapNotNull null
-                record(type, time, item.optDouble("value"), Metadata.manualEntry(clientRecordId = "$TEST${UUID.randomUUID()}", clientRecordVersion = 1))
+                val metadata = Metadata.manualEntry(clientRecordId = "$TEST${UUID.randomUUID()}", clientRecordVersion = 1)
+                val end = runCatching { Instant.parse(item.optString("end")) }.getOrNull()
+                // Active energy takes an explicit end, so overlapping records can be seeded (OCT-1206).
+                if (type == ActiveCaloriesBurnedRecord::class && end != null) {
+                    val offset = ZoneId.systemDefault().rules.getOffset(time)
+                    ActiveCaloriesBurnedRecord(
+                        startTime = time, startZoneOffset = offset, endTime = end, endZoneOffset = offset,
+                        energy = Energy.kilocalories(item.optDouble("value")), metadata = metadata,
+                    )
+                } else {
+                    record(type, time, item.optDouble("value"), metadata)
+                }
             }
             if (records.isNotEmpty()) client.insertRecords(records)
             call.resolve()
@@ -357,7 +389,7 @@ class HealthPlugin : Plugin() {
     fun clearTestSamples(call: PluginCall) {
         if (!BuildConfig.DEBUG) return call.unimplemented()
         run(call) {
-            for (type in sampleTypes.values + StepsRecord::class) {
+            for (type in sampleTypes.values + debugTypes.values) {
                 val ids = try {
                     readAll(type, TimeRangeFilter.after(Instant.EPOCH), setOf(DataOrigin(context.packageName)))
                         .mapNotNull { it.metadata.clientRecordId }.filter { it.startsWith(TEST) }
@@ -457,6 +489,7 @@ class HealthPlugin : Plugin() {
         const val PROVIDER = "com.google.android.apps.healthdata"
         const val OWN = "oct:"
         const val TEST = "e2e:"
+        private val debugTypes = mapOf("steps" to StepsRecord::class, "activeEnergy" to ActiveCaloriesBurnedRecord::class)
         const val NOT_OWN = "only the app's own (oct:) samples can be deleted"
     }
 }
