@@ -22,23 +22,17 @@ const read = () => {
   }
 };
 
-// The mark as it was at launch: the card may move it before the screen opens (OCT-1200).
-let atStart: string | undefined;
-
 /**
  * Before the first render (ADR-0067 §3): a device that has signed in before but has no mark was
  * updated from a version without «What's new» and gets the card; a fresh install starts as seen.
  */
 export function initWhatsNewSeen(version = __APP_VERSION__) {
-  atStart = undefined;
   try {
-    const seen = localStorage.getItem(SEEN_KEY);
-    if (seen !== null) {
-      atStart = seen;
-      return;
-    }
-    atStart = localStorage.getItem(LAST_USER_KEY) !== null ? '0' : version;
-    localStorage.setItem(SEEN_KEY, atStart);
+    if (localStorage.getItem(SEEN_KEY) !== null) return;
+    localStorage.setItem(
+      SEEN_KEY,
+      localStorage.getItem(LAST_USER_KEY) !== null ? '0' : version,
+    );
   } catch {
     // No storage (private mode): no card, nothing to remember.
   }
@@ -58,9 +52,9 @@ export function markWhatsNewSeen(version = __APP_VERSION__) {
   }
 }
 
-/** OCT-1200: the mark read at launch; no mark (no storage) or the demo counts as the current version, so no «New» tags. */
-export const whatsNewSeenAtStart = (version = __APP_VERSION__, demo = DEMO) =>
-  (!demo && atStart) || version;
+/** OCT-1200: the current mark; no mark (no storage) or the demo counts as the current version, so no «New» tags. */
+export const whatsNewSeen = (version = __APP_VERSION__, demo = DEMO) =>
+  (!demo && read()) || version;
 
 /** «New» on a version released after `seen`; '0' (updated from before «What's new») tags only the current one. */
 export const isNewSince = (

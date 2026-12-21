@@ -59,9 +59,12 @@
   content: '';
   position: absolute;
   left: var(--space-1);
-  top: calc(var(--text-subhead-size) * var(--text-subhead-lh) / 2 - 2px);
-  width: 5px;
-  height: 5px;
+  top: calc(
+    var(--text-subhead-size) * var(--text-subhead-lh) / 2 -
+      var(--bullet-dot-size) / 2
+  );
+  width: var(--bullet-dot-size);
+  height: var(--bullet-dot-size);
   border-radius: var(--radius-full);
   background: var(--color-accent);
 }

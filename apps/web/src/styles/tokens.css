@@ -105,6 +105,7 @@
   --switch-knob-inset: 2px;
   --chat-avatar-size: 28px;      /* agent icon circle in the norm chat (OCT-22 §3) */
   --chat-bubble-max-width: 80%;  /* user message bubble */
+  --bullet-dot-size: 5px;        /* OCT-1203: list bullet on «What's new» */
   --chat-dot-size: 6px;          /* «typing» dots */
   --chat-sheet-height: 88dvh;    /* desktop: chat dialog height (D.2) */
   --dish-illo-size: 40px;        /* OCT-33: dish illustration in edit rows (hit area stays 44) */

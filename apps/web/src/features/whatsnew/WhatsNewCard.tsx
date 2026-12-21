@@ -71,10 +71,8 @@ export function TodayWhatsNew() {
     <WhatsNewCard
       version={__APP_VERSION__}
       summary={summary}
-      onOpen={() => {
-        markWhatsNewSeen();
-        navigate(WHATS_NEW_PATH);
-      }}
+      // The screen marks the version seen once it has read the mark for its «New» tags (OCT-1203).
+      onOpen={() => navigate(WHATS_NEW_PATH)}
       onDismiss={() => {
         markWhatsNewSeen();
         setShow(false);

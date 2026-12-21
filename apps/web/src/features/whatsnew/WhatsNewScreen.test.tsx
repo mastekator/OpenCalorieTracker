@@ -3,6 +3,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ENTRIES } from './entries';
+import { markWhatsNewSeen, shouldShowWhatsNew } from './seen';
 import { WhatsNewScreen } from './WhatsNewScreen';
 
 afterEach(() => {
@@ -66,5 +67,22 @@ describe('WhatsNewScreen (OCT-1194)', () => {
     };
     expect(await tags('0.8.0')).toEqual(['v-0-9-0', 'v-0-8-1']);
     expect(await tags('0.9.0')).toEqual([]);
+  });
+
+  it('a visit marks the update seen: no card on Today, no «New» next time (OCT-1203)', async () => {
+    markWhatsNewSeen('0'); // updated from before «What's new»
+    const tags = async () => {
+      cleanup();
+      await show();
+      await screen.findByRole('heading', {
+        name: `Version ${__APP_VERSION__}`,
+      });
+      return screen
+        .queryAllByText('New')
+        .map((b) => b.closest('section')!.getAttribute('aria-labelledby'));
+    };
+    expect(await tags()).toEqual([`v-${__APP_VERSION__.replace(/\./g, '-')}`]);
+    expect(shouldShowWhatsNew(__APP_VERSION__, false)).toBe(false);
+    expect(await tags()).toEqual([]);
   });
 });
