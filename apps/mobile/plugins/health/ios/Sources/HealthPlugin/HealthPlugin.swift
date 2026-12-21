@@ -45,6 +45,17 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         ("fatG", HKQuantityType(.dietaryFatTotal), .gram()),
         ("carbsG", HKQuantityType(.dietaryCarbohydrates), .gram()),
     ]
+    /// ADR-0068 §2: the meal's micros (shared MICRO_KEYS), written only when sent and allowed.
+    private let micros: [(key: String, type: HKQuantityType, unit: HKUnit)] = [
+        ("fiberG", HKQuantityType(.dietaryFiber), .gram()),
+        ("sodiumMg", HKQuantityType(.dietarySodium), .gramUnit(with: .milli)),
+        ("potassiumMg", HKQuantityType(.dietaryPotassium), .gramUnit(with: .milli)),
+        ("calciumMg", HKQuantityType(.dietaryCalcium), .gramUnit(with: .milli)),
+        ("ironMg", HKQuantityType(.dietaryIron), .gramUnit(with: .milli)),
+        ("magnesiumMg", HKQuantityType(.dietaryMagnesium), .gramUnit(with: .milli)),
+        ("vitCMg", HKQuantityType(.dietaryVitaminC), .gramUnit(with: .milli)),
+        ("vitDMcg", HKQuantityType(.dietaryVitaminD), .gramUnit(with: .micro)),
+    ]
     /// ADR-0066 §3: the plugin speaks kg, %, cm and ml; HealthKit keeps body fat as a fraction.
     private let samples: [String: (type: HKQuantityType, unit: HKUnit, scale: Double)] = [
         "weight": (HKQuantityType(.bodyMass), .gramUnit(with: .kilo), 1),
@@ -104,7 +115,7 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         var read = Set<HKObjectType>()
         if types.contains("meals") {
             // Read too: the app finds its own entries again (listMeals).
-            for n in nutrients { share.insert(n.type); read.insert(n.type) }
+            for n in nutrients + micros { share.insert(n.type); read.insert(n.type) }
         }
         if types.contains("profile") { read.formUnion(profileTypes) }
         if types.contains("activeEnergy") { read.insert(HKQuantityType(.activeEnergyBurned)) }
@@ -213,19 +224,39 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
             if let error { return call.reject(error.localizedDescription) }
             // HealthKit refuses a save that is not newer: already there, nothing to do (no retry, no error).
             if found.contains(where: { self.version($0) >= version }) { return call.resolve() }
-            let objects: Set<HKSample> = Set(self.nutrients.map { n in
+            let sent = call.getObject("micros") ?? [:]
+            let values = self.nutrients.map { ($0, max(0, call.getDouble($0.key) ?? 0)) }
+                + self.micros.compactMap { n in (sent[n.key] as? NSNumber).map { (n, max(0, $0.doubleValue)) } }
+            let canShare = { (type: HKObjectType) in self.store.authorizationStatus(for: type) == .sharingAuthorized }
+            // A type the user refused is skipped; the rest is still written.
+            let allowed = values.filter { canShare($0.0.type) }
+            if allowed.isEmpty { return call.resolve() }
+            let objects: Set<HKSample> = Set(allowed.map { n, value in
                 HKQuantitySample(
-                    type: n.type, quantity: HKQuantity(unit: n.unit, doubleValue: max(0, call.getDouble(n.key) ?? 0)),
+                    type: n.type, quantity: HKQuantity(unit: n.unit, doubleValue: value),
                     start: eaten, end: eaten,
                     metadata: [HKMetadataKeySyncIdentifier: "\(id):\(n.key)", HKMetadataKeySyncVersion: version])
             })
-            let meal = HKCorrelation(type: self.food, start: eaten, end: eaten, objects: objects,
-                                     metadata: [HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: version])
+            // Old samples whose key is gone are not replaced by sync id: delete them first.
+            let keep = Set(allowed.map { "\(id):\($0.0.key)" })
+            let stale: [HKObject] = found.flatMap(\.objects).filter {
+                !keep.contains($0.metadata?[HKMetadataKeySyncIdentifier] as? String ?? "") && canShare($0.sampleType)
+            }
+            self.deleteThenSave(stale, HKCorrelation(type: self.food, start: eaten, end: eaten, objects: objects,
+                                                     metadata: [HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: version]), call)
+        }
+    }
+
+    /// A failed delete only leaves an extra sample; losing the new meal would be worse, so save anyway.
+    private func deleteThenSave(_ stale: [HKObject], _ meal: HKCorrelation, _ call: CAPPluginCall) {
+        let save = {
             self.store.save(meal) { _, error in
                 if let error { return call.reject(error.localizedDescription) }
                 call.resolve()
             }
         }
+        if stale.isEmpty { return save() }
+        store.delete(stale) { _, _ in save() }
     }
 
     @objc func deleteMeal(_ call: CAPPluginCall) {
