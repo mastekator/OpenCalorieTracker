@@ -226,3 +226,30 @@ export const Summary320LargeTextRussian: S = {
   globals: { ...phone320, ...ru },
   play: fits,
 };
+
+/** The answers are in view once the check has come, not under the feed's lower edge. */
+const answersInView: S['play'] = async ({ canvas }) => {
+  await canvas.findAllByText(/15\s?%/);
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+      .map((a) => a.finished),
+  );
+  for (const name of [/^(Use|Взять) 76/, /^(Keep as is|Оставить как есть)$/]) {
+    const button = canvas.getByRole('button', { name });
+    const { left, top, bottom, width } = button.getBoundingClientRect();
+    for (const y of [top + 2, bottom - 2])
+      await expect(
+        button.contains(document.elementFromPoint(left + width / 2, y)),
+      ).toBe(true);
+  }
+};
+export const LeanLossSmallPhone: S = {
+  globals: { viewport: { value: 'iphoneSE' } },
+  play: answersInView,
+};
+export const LeanLossSmallPhoneRussianDark: S = {
+  ...LeanLossSmallPhone,
+  globals: { viewport: { value: 'iphoneSE' }, ...ru, ...dark },
+};

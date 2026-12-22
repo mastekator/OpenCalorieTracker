@@ -235,6 +235,11 @@
   margin-left: calc(var(--chat-avatar-size) + var(--space-3));
 }
 
+/* At full height at once: the feed scrolls to its end before a banner would finish growing. */
+.chat-card .banner {
+  animation: none;
+}
+
 .chat-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
