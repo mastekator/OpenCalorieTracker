@@ -63,11 +63,13 @@ type NumberProps = {
   decimals?: number;
   /** Fewest digits shown after the separator: 0 shows «8» instead of «8,0». Defaults to `decimals`. */
   minDecimals?: number;
-  /** Show the unit even while the field is empty (rows read alike, OCT-875). */
+  /** Show the unit even while the field is empty (rows read alike, OCT-875); by default it comes with the first digit. */
   unitAlways?: boolean;
   /** Shown in accent while empty (8.1), e.g. «Add» or «optional». */
   placeholder?: string;
   error?: boolean;
+  /** Id of the element with the error's text; the field points to it only while `error` is on. */
+  errorId?: string;
   /** Offline (8.15): plain secondary value, no box. */
   readOnly?: boolean;
 };
@@ -82,6 +84,7 @@ export function InlineNumber({
   unitAlways = false,
   placeholder,
   error = false,
+  errorId,
   readOnly = false,
 }: NumberProps) {
   const { t, locale } = useT();
@@ -109,7 +112,10 @@ export function InlineNumber({
         enterKeyHint="done"
         autoComplete="off"
         aria-label={label}
-        aria-describedby={unit ? unitId : undefined}
+        aria-describedby={
+          [unit && unitId, error && errorId].filter(Boolean).join(' ') ||
+          undefined
+        }
         aria-invalid={error || undefined}
         placeholder={empty}
         // Empty: as wide as the placeholder, or «Указать» is cut to «Ука».
@@ -125,8 +131,13 @@ export function InlineNumber({
           onChange(parseDecimal(next));
         }}
       />
-      {unit && (unitAlways || shown !== '' || typing !== null) && (
-        <span id={unitId} className="inline-field__unit">
+      {/* Hidden, not removed, while empty: the placeholder needs the room, a screen reader still reads the unit. */}
+      {unit && (
+        <span
+          id={unitId}
+          className="inline-field__unit"
+          hidden={!unitAlways && shown === ''}
+        >
           {unit}
         </span>
       )}
@@ -145,6 +156,8 @@ type DateProps = {
   min?: string;
   max?: string;
   error?: boolean;
+  /** Id of the element with the error's text; the field points to it only while `error` is on. */
+  errorId?: string;
   readOnly?: boolean;
 };
 
@@ -175,6 +188,7 @@ export function InlineDate({
   min,
   max,
   error = false,
+  errorId,
   readOnly = false,
 }: DateProps) {
   const { t, locale } = useT();
@@ -192,6 +206,7 @@ export function InlineDate({
         className="inline-field__date"
         type="date"
         aria-label={label}
+        aria-describedby={error ? errorId : undefined}
         aria-invalid={error || undefined}
         value={value ?? ''}
         min={min}
@@ -231,6 +246,8 @@ type FtInProps = {
   onChange: (value: { ft: number | null; in: number | null }) => void;
   /** Out of the height range (whole value), shown on both parts. */
   error?: boolean;
+  /** Id of the element with the error's text, also for 12 inches and more. */
+  errorId?: string;
   readOnly?: boolean;
 };
 
@@ -240,6 +257,7 @@ export function HeightFtIn({
   value,
   onChange,
   error = false,
+  errorId,
   readOnly = false,
 }: FtInProps) {
   const { t } = useT();
@@ -251,6 +269,7 @@ export function HeightFtIn({
         onChange={(ft) => onChange({ ...value, ft })}
         unit="′"
         error={error}
+        errorId={errorId}
         readOnly={readOnly}
       />
       {/* Hidden until feet are typed, so an empty height reads «Add» once. */}
@@ -261,6 +280,7 @@ export function HeightFtIn({
           onChange={(inches) => onChange({ ...value, in: inches })}
           unit="″"
           error={error || inchesError(value.in)}
+          errorId={errorId}
           readOnly={readOnly}
         />
       )}

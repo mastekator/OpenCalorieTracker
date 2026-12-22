@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useT } from '../../i18n';
 import { List, ListRow } from '../List/List';
@@ -36,6 +36,7 @@ const copy = {
     lb: 'lb',
     hint: 'The formula differs for men and women — choose which one to use. This isn’t a question about who you are.',
     error: 'Height: 100 to 250 cm',
+    inches: 'Height: inches must be 0 to 11',
   },
   ru: {
     calc: 'Для расчёта',
@@ -53,6 +54,7 @@ const copy = {
     lb: 'lb',
     hint: 'Формула расчёта разная для мужчин и женщин — выберите, по какой считать. Это не вопрос о том, кто вы.',
     error: 'Рост: от 100 до 250 см',
+    inches: 'Рост: дюймов от 0 до 11',
   },
 };
 
@@ -63,6 +65,7 @@ function Form({
   readOnly = false,
 }: Props) {
   const { t, locale } = useT();
+  const errorId = useId();
   const c = copy[locale === 'ru' ? 'ru' : 'en'];
   const [sex, setSex] = useState<'male' | 'female' | ''>(empty ? '' : 'male');
   const [birth, setBirth] = useState<string | null>(
@@ -81,7 +84,12 @@ function Form({
   const [deadline, setDeadline] = useState<string | null>(null);
   return (
     <div style={{ display: 'grid', gap: 'var(--section-gap)' }}>
-      <List title={c.calc} footer={error && !us ? c.error : c.hint}>
+      <List
+        title={c.calc}
+        footer={
+          error ? <span id={errorId}>{us ? c.inches : c.error}</span> : c.hint
+        }
+      >
         <FormRow label={c.sex} stacked>
           <Segment
             label={c.sex}
@@ -108,6 +116,7 @@ function Form({
               label={c.height}
               value={ftIn}
               onChange={setFtIn}
+              errorId={errorId}
               readOnly={readOnly}
             />
           ) : (
@@ -117,6 +126,7 @@ function Form({
               onChange={setHeight}
               unit={c.cm}
               error={error}
+              errorId={errorId}
               readOnly={readOnly}
             />
           )}
