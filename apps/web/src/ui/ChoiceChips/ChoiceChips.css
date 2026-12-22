@@ -9,15 +9,19 @@
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-height);
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: none;
-  border-radius: var(--radius-full);
+  /* A pill on one line; a wrapped label keeps clear of the corners (OCT-1292). */
+  border-radius: calc(var(--control-height) / 2);
   background: var(--color-surface-2);
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-subhead-size);
   line-height: var(--text-subhead-lh);
   font-weight: var(--text-caption-weight);
+  text-align: start;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
