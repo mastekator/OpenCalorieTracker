@@ -150,7 +150,13 @@ export function WeightChart({
   return (
     <div ref={root} className={fat ? 'wchart wchart--fat' : 'wchart'}>
       <div className="wchart__body">
-        <div className="wchart__area">
+        <div
+          className="wchart__area"
+          // Not on the plot: the tip lies beside it, so moving onto the tip would close it.
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse' && !press.current) onSelect(null);
+          }}
+        >
           <div
             className="wchart__plot"
             role="img"
@@ -180,9 +186,6 @@ export function WeightChart({
               // The browser took the gesture for a scroll: put the pick back.
               if (press.current) onSelect(press.current.before);
               press.current = null;
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === 'mouse' && !press.current) onSelect(null);
             }}
             onKeyDown={(e) => {
               const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

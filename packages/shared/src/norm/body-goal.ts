@@ -11,7 +11,7 @@ import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
 import { fatTrend, weightTrend } from '../weight/trend.js';
 import { calculateNorm } from './calculate.js';
-import type { Profile, Sex } from './schemas.js';
+import { deadlineError, type Profile, type Sex } from './schemas.js';
 
 // Thresholds of the body fat goal (ADR-0070 §4); the sources are listed in docs/DAILY_GOAL.md.
 // shortcut: they are heuristic, change them on user feedback; nothing stored depends on them.
@@ -192,6 +192,34 @@ export const goalCheck = (
       basis !== null &&
       months !== null &&
       leanKg > maxLeanGainKg(basis) * months + EPS,
+  };
+};
+
+/** When the lean mass gain asked for is too fast. */
+export interface FastGain {
+  /** The deadline, or the date the norm's pace gives. */
+  by: string;
+  /** Lean mass a month it would take, kg. */
+  rateKg: number;
+  /** A deadline that leaves enough time; null without a deadline to move or past the limit. */
+  later: string | null;
+}
+
+/** The dates behind `fastLeanGain`; null when the pace is real. */
+export const fastGain = (
+  profile: Profile,
+  basis: BodyBasis | null,
+  { fastLeanGain, change }: GoalCheck,
+  today: string,
+): FastGain | null => {
+  const by = goalDate(profile, today);
+  const months = monthsToGoal(profile, today);
+  if (!fastLeanGain || !basis || !change || !by || !months) return null;
+  const later = leanGainDate(basis, change.leanKg, today);
+  return {
+    by,
+    rateKg: change.leanKg / months,
+    later: profile.deadline && !deadlineError(later, today) ? later : null,
   };
 };
 

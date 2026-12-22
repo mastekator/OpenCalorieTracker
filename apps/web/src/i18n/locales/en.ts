@@ -1333,6 +1333,8 @@ export const en = {
       target_max: 'To lose weight, the target must be below {max} {unit}.',
       target_min: 'To gain weight, the target must be above {min} {unit}.',
       deadline: 'Pick a date between {min} and {max}.',
+      fat_max: 'To lose weight, the target body fat must be below {max}.',
+      fat_range: 'Target body fat should be {min} to {max}.',
       fallback: 'I didn’t catch that. Could you put it another way?',
     },
     unit_check: 'Is {value} in {unit}? That’s about {converted} {own}.',
@@ -1864,6 +1866,7 @@ export const en = {
     fast: {
       title: 'Lean mass usually grows more slowly',
       body: '{lean} by {date} is about {rate} a month. Up to {max} is typical; the rest is fat.',
+      no_date: 'Up to {max} a month is typical; the rest is fat.',
     },
     low: {
       title: 'Body fat this low can harm your health',
@@ -1879,6 +1882,10 @@ export const en = {
       'Body fat reading from {date}. Weigh in with body fat again to update this.',
     no_data:
       'No body fat readings yet. Smart scales measure it: enter it when you weigh in, or bring it in from Apple Health or Health Connect in the phone app. You can set the goal now.',
+    no_progress:
+      'Without body fat readings there’s no way to track progress to {pct}. Enter the percentage from your scale when you weigh in.',
+    safe_date: 'At a safe pace, {kg} by about {date}.',
+    keep: 'Keep as is',
   },
   pace: {
     fast: {

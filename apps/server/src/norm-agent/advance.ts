@@ -9,6 +9,7 @@ import {
   CM_PER_INCH,
   deadlineError,
   dietSchema,
+  fastGain,
   goalCheck,
   monthsToGoal,
   NO_DIET,
@@ -284,12 +285,15 @@ export function advanceInterview(
     next.goalChecked = goalKey;
     const { goal, sex, targetWeightKg, targetFatPct } = p;
     const safe = calculateNorm({ ...p, deadline: null }, today);
+    const check = goalCheck(p, basis, monthsToGoal(p, today), units);
+    const fast = fastGain(p, basis, check, today);
     checked.push({
       kind: 'goal_check',
       goal: { goal, sex, targetWeightKg, targetFatPct },
       basis,
-      check: goalCheck(p, basis, monthsToGoal(p, today), units),
+      check,
       date: (safe.status === 'ok' && safe.pace?.etaDate) || null,
+      ...(fast && { fast }),
       ...(ask && ask !== 'diet' && { ask }),
     });
   }

@@ -1,10 +1,12 @@
 import {
   memo,
+  useCallback,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type PointerEvent,
   type ReactNode,
 } from 'react';
 import { CircleAlert, CloudOff, Plus, Upload, Weight } from 'lucide-react';
@@ -146,6 +148,13 @@ export function WeightView({
   const [period, setPeriod] = useState<WeightPeriod>('quarter');
   // The weighing picked on the chart or hovered in the list: they light up each other.
   const [selected, setSelected] = useState<string | null>(null);
+  // Leaving a row drops only the pick that row made, not one from the chart.
+  const hovered = useRef<string | null>(null);
+  const onHover = useCallback((date: string | null) => {
+    const left = hovered.current;
+    hovered.current = date;
+    setSelected((now) => date ?? (now === left ? null : now));
+  }, []);
   // Once over the whole history, so the start of a period does not jump (ADR-0016 §6).
   const trend = useMemo(() => weighings && weightTrend(weighings), [weighings]);
   const [mode, setMode] = useState<ChartMode>(() =>
@@ -410,7 +419,7 @@ export function WeightView({
         weighings={weighings}
         units={units}
         selected={selected}
-        onHover={setSelected}
+        onHover={onHover}
         onEdit={onEdit}
       />
       {importRow}
@@ -601,22 +610,40 @@ function useRowLabel({ day, weight, fat, diff, source, status }: RowProps) {
     .join(', ');
 }
 
+/**
+ * A row picks its weighing only when the mouse itself moves. A scroll brings a row under a still
+ * mouse, and browsers send enter for it, WebKit also move: it would take the chart's pick.
+ */
+function useRowHover({
+  date,
+  onHover,
+}: Pick<RowProps & RowEvents, 'date' | 'onHover'>) {
+  const at = useRef({ x: 0, y: 0 });
+  return {
+    onPointerEnter: (e: PointerEvent) => {
+      at.current = { x: e.clientX, y: e.clientY };
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const { x, y } = at.current;
+      if (e.pointerType !== 'mouse' || (e.clientX === x && e.clientY === y))
+        return;
+      at.current = { x: e.clientX, y: e.clientY };
+      onHover(date);
+    },
+    onPointerLeave: (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') onHover(null);
+    },
+  };
+}
+
 const WeightTableRow = memo(function WeightTableRow(
   props: RowProps & RowEvents,
 ) {
-  const { date, day, weight, fat, status, source, selected, onHover, onEdit } =
-    props;
+  const { date, day, weight, fat, status, source, selected, onEdit } = props;
   const label = useRowLabel(props);
+  const hover = useRowHover(props);
   return (
-    <tr
-      data-selected={selected || undefined}
-      onPointerEnter={(e) => {
-        if (e.pointerType === 'mouse') onHover(date);
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') onHover(null);
-      }}
-    >
+    <tr data-selected={selected || undefined} {...hover}>
       <td>
         <span className="weight-screen__when">
           {/* Its hit area covers the whole row (CSS). */}
@@ -648,20 +675,11 @@ const WeightTableRow = memo(function WeightTableRow(
 });
 
 const WeightRow = memo(function WeightRow(props: RowProps & RowEvents) {
-  const {
-    date,
-    day,
-    diff,
-    weight,
-    fat,
-    status,
-    source,
-    selected,
-    onHover,
-    onEdit,
-  } = props;
+  const { date, day, diff, weight, fat, status, source, selected, onEdit } =
+    props;
   const { t } = useT();
   const label = useRowLabel(props);
+  const hover = useRowHover(props);
   return (
     <li className="list__item">
       <button
@@ -671,12 +689,7 @@ const WeightRow = memo(function WeightRow(props: RowProps & RowEvents) {
         // VoiceOver reads date, weight, fat, change, source, status, not the visual order.
         aria-label={label}
         onClick={() => onEdit(date)}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') onHover(date);
-        }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') onHover(null);
-        }}
+        {...hover}
       >
         <span className="list-row__label">
           <span className="weight-screen__day">{day}</span>

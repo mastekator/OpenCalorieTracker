@@ -363,6 +363,14 @@ for (const width of [1024, 1280])
     ).toBeVisible();
     await close();
 
+    // The mouse picks on the plot, then goes to the tip, which stays (OCT-1273).
+    await page.locator('.wchart__plot').hover();
+    await page.locator('.wchart__tip').click();
+    await expect(
+      sheet.getByRole('heading', { name: /^Weigh-in/ }),
+    ).toBeVisible();
+    await close();
+
     await page.locator('.navbar__back').click();
     await expect(page).toHaveURL(/\/$/);
   });
