@@ -63,9 +63,11 @@ describe('MicrosSheet', () => {
     expect(sheet.textContent).toContain(
       'fiber. “≥” means the real value may be higher.',
     );
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber18.4 / 25\u00a0g74%');
+    expect(rowOf(/^Fiber/).textContent).toContain(
+      'Fiber18.4\u00a0/ 25\u00a0g74%',
+    );
     expect(rowOf(/^Potassium/).textContent).toContain(
-      'Potassium≥\u00a01,810at least 1,810 / 3,500\u00a0mg52%',
+      'Potassium≥\u00a01,810at least 1,810\u00a0/ 3,500\u00a0mg52%',
     );
     // VoiceOver reads «≥» as «at least», not «greater than or equal»; the sign is at the sum, not the %.
     expect(
@@ -85,10 +87,12 @@ describe('MicrosSheet', () => {
       'Micronutrients are known for 31% of what you ate',
     );
     expect(rowOf(/^Sodium/).textContent).toContain(
-      'Sodium≥\u00a0380at least 380 / 2,000\u00a0mgtoo little data for a %',
+      'Sodium≥\u00a0380at least 380\u00a0/ 2,000\u00a0mgtoo little data for a %',
     );
     // Fiber has its own full coverage.
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber14.2 / 25\u00a0g57%');
+    expect(rowOf(/^Fiber/).textContent).toContain(
+      'Fiber14.2\u00a0/ 25\u00a0g57%',
+    );
     expect(sheet.textContent).toContain('EFSA references for adults.');
     const link = screen.getByRole('button', { name: 'Set in profile' });
     // The class carries the 44 px hit area (measured on the story in the PR).
@@ -167,9 +171,9 @@ describe('MicrosSheet with photo estimates (ADR-0074 §6)', () => {
   it('«≈» at the sum, «≥» and the salt note for sodium, whole numbers from 10', async () => {
     const sheet = await sheetOf(PHOTO_DAY);
     const potassium = rowOf(/^Potassium/).textContent;
-    expect(potassium).toContain('≈\u00a0777about 777 / 3,500\u00a0mg22%');
+    expect(potassium).toContain('≈\u00a0777about 777\u00a0/ 3,500\u00a0mg22%');
     expect(rowOf(/^Sodium/).textContent).toContain(
-      '≥\u00a0144at least 144 / 2,000\u00a0mgsalt added to photo dishes not included',
+      '≥\u00a0144at least 144\u00a0/ 2,000\u00a0mgsalt added to photo dishes not included',
     );
     expect(sheet.textContent).toContain(
       '“≈” includes photo estimates; “≥” means the real value may be higher.',
@@ -308,7 +312,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     showWith(FULL_DAY, DOSES);
     const sheet = await screen.findByRole('dialog');
     const d = rowOf(/^Vitamin D/);
-    expect(d.textContent).toContain('125 / 15\u00a0µg');
+    expect(d.textContent).toContain('125\u00a0/ 15\u00a0µg');
     expect(d.textContent).toContain(
       'from food —\u00a0· from supplements 125\u00a0µg',
     );
@@ -365,7 +369,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     const { onDrink } = showWith([], DOSES, [juice, gone]);
     await screen.findByRole('dialog');
     // 500 from the supplement plus 80 from the juice; the deleted entry adds nothing.
-    expect(rowOf(/^Vitamin C/).textContent).toContain('580 / 95\u00a0mg');
+    expect(rowOf(/^Vitamin C/).textContent).toContain('580\u00a0/ 95\u00a0mg');
     fireEvent.click(rowOf(/^Vitamin C/));
     const row = await screen.findByRole('button', { name: /^Orange juice/ });
     expect(row.textContent).toMatch(/Drinks\u00a0· 250\smL/i);

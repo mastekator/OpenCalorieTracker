@@ -154,6 +154,34 @@ export const MicrosNoneRussianDark: Story = {
   ...MicrosNone,
   globals: { locale: 'ru', theme: 'dark' },
 };
+/** A drink from a photo (ADR-0074): estimates with «≈» and «≥», the salt note at sodium. */
+const PHOTO = entry({
+  ...BEER,
+  name: 'Whole milk',
+  ml: 250,
+  countsWater: true,
+  kcal: 153,
+  proteinG: 8,
+  fatG: 8,
+  carbsG: 12,
+  micros: {
+    fiberG: 0,
+    sodiumMg: 97.5,
+    potassiumMg: 375,
+    calciumMg: 307.5,
+    ironMg: 0,
+    magnesiumMg: 29.7,
+    vitCMg: 0,
+    vitDMcg: 2.8,
+    photo: {},
+  },
+});
+export const MicrosPhoto: Story = { args: { entry: PHOTO, ...micros } };
+export const MicrosPhotoDark: Story = { ...MicrosPhoto, globals: dark };
+export const MicrosPhotoRussian: Story = {
+  ...MicrosPhoto,
+  globals: { locale: 'ru' },
+};
 /** The «From the package» step of the sheet. */
 export const MicrosPackage: Story = {
   ...MicrosNone,

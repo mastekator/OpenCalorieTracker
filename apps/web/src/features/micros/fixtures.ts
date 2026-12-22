@@ -153,6 +153,29 @@ export const PHOTO_DAY: Meal[] = [
   ]),
 ];
 
+/** Estimated sums of five digits: the longest amounts of the day sheet. */
+export const PHOTO_BIG_DAY: Meal[] = [
+  meal('d', 'dinner', [
+    dish(
+      'Sunflower seeds',
+      9900,
+      1700,
+      {
+        fiberG: 146.2,
+        sodiumMg: 12450,
+        potassiumMg: 12429.6,
+        calciumMg: 11326,
+        ironMg: 189.3,
+        magnesiumMg: 15525,
+        vitCMg: 1023.8,
+        vitDMcg: 0,
+        photo: {},
+      },
+      'ai',
+    ),
+  ]),
+];
+
 const supp = (id: number, name: string): Supplement => ({
   id,
   name,

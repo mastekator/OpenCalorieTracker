@@ -1,7 +1,7 @@
 import type { MicroKey } from '@oct/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import { largerText, largeText, textRect } from '../../../.storybook/largeText';
 import { DishMicros } from './DishMicros';
 
 const meta = {
@@ -123,16 +123,25 @@ const labelLong = {
     label: ['vitCMg', 'calciumMg', 'sodiumMg'] as MicroKey[],
   },
 };
+/** Every name and value stays inside the card, and a value never lies on its name. */
 const noOverlap: Story['play'] = async ({ canvasElement }) => {
   const c = within(canvasElement);
   await c.findByText(/^(Клетчатка|Fiber)$/);
+  // The card, not the list: a list too wide for the card grows past it.
+  const el = canvasElement.querySelector('.dish-micros')!;
+  const box = el.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(el).paddingInlineEnd);
+  const card = { left: box.left + pad, right: box.right - pad };
   for (const dt of canvasElement.querySelectorAll('dt')) {
-    const dd = dt.nextElementSibling as HTMLElement;
-    // Text overflowing its own cell is what overlapped the neighbour.
-    for (const cell of [dt, dd])
-      await expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
-    const a = dt.getBoundingClientRect();
-    await expect(a.right).toBeLessThanOrEqual(dd.getBoundingClientRect().left);
+    const name = textRect(dt);
+    const value = textRect(dt.nextElementSibling!);
+    for (const r of [name, value]) {
+      await expect(r.left).toBeGreaterThanOrEqual(card.left - 0.5);
+      await expect(r.right).toBeLessThanOrEqual(card.right + 0.5);
+    }
+    await expect(
+      name.right <= value.left || name.bottom <= value.top + 0.5,
+    ).toBe(true);
   }
 };
 export const LabelPart320LargeText: Story = {
@@ -160,19 +169,19 @@ const estimateLong = {
 export const Estimate320LargeText: Story = {
   args: estimateLong,
   globals: narrow,
-  decorators: [largeText],
+  decorators: [largerText],
   play: noOverlap,
 };
 export const Estimate320LargeTextEnglish: Story = {
   args: estimateLong,
   globals: { ...narrow, locale: 'en' },
-  decorators: [largeText],
+  decorators: [largerText],
   play: noOverlap,
 };
 export const Estimate320LargeTextDark: Story = {
   args: estimateLong,
   globals: { ...narrow, theme: 'dark' },
-  decorators: [largeText],
+  decorators: [largerText],
   play: noOverlap,
 };
 export const LabelAll: Story = { args: labelAll };

@@ -118,7 +118,8 @@
 }
 
 .micros__amount {
-  flex: 1 0 auto;
+  /* Large text: the sum breaks after «/» rather than run into the chevron (OCT-1268 design review). */
+  flex: 1 1 auto;
   text-align: end;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;

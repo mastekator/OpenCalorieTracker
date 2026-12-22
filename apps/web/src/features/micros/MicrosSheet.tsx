@@ -380,8 +380,9 @@ export function MicrosSheet({
                     <span className="micros__amount">
                       <Signed sign={signOf(k)} strong>
                         {microNum(locale, tot.total, isEst(k))}
-                      </Signed>{' '}
-                      / {amount(k, ref)}
+                      </Signed>
+                      {'\u00a0/ '}
+                      {amount(k, ref)}
                     </span>
                   </span>
                 </ListRow>

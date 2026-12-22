@@ -60,3 +60,21 @@ export const brokenWords = (el: Element) => {
   }
   return broken;
 };
+
+/** The box of `el`'s text, without the visually hidden `hidden` (OCT-1268). */
+export const textRect = (el: Element, hidden = '.micros-sr') => {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const rects: DOMRect[] = [];
+  while (walker.nextNode()) {
+    if (walker.currentNode.parentElement!.closest(hidden)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    rects.push(...range.getClientRects());
+  }
+  return {
+    left: Math.min(...rects.map((r) => r.left)),
+    right: Math.max(...rects.map((r) => r.right)),
+    top: Math.min(...rects.map((r) => r.top)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+  };
+};

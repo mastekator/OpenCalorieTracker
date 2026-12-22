@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import { largerText, textRect } from '../../../.storybook/largeText';
 import {
   FULL_DAY,
   LOW_DAY,
   PARTIAL_DAY,
+  PHOTO_BIG_DAY,
   PHOTO_DAY,
   SUPPS_DAY,
   SUPPS_EDGE,
@@ -79,6 +81,34 @@ export const PhotoDark: Story = { ...Photo, globals: dark };
 export const PhotoDesktop: Story = { ...Photo, globals: desktop };
 const narrowRu = { viewport: { value: 'phone320' }, locale: 'ru' };
 export const Photo320Russian: Story = { ...Photo, globals: narrowRu };
+/** 320 px, 175 % text, five digits: the sum breaks after «/», clear of the chevron. */
+export const Photo320LargeText: Story = {
+  args: { meals: PHOTO_BIG_DAY },
+  globals: narrowRu,
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await body.findByRole('button', { name: /^(Sodium|Натрий)/ });
+    const sums = document.querySelectorAll('.micros__amount');
+    await expect(sums).toHaveLength(8);
+    for (const sum of sums) {
+      const chevron = sum
+        .closest('.list-row')!
+        .querySelector('.list-row__chevron')!;
+      await expect(textRect(sum).right).toBeLessThanOrEqual(
+        chevron.getBoundingClientRect().left,
+      );
+    }
+  },
+};
+export const Photo320LargeTextDark: Story = {
+  ...Photo320LargeText,
+  globals: { ...narrowRu, ...dark },
+};
+export const Photo320LargeTextEnglish: Story = {
+  ...Photo320LargeText,
+  globals: { ...narrowRu, locale: 'en' },
+};
 /** Sodium: why it is a lower bound; an 80-character name with a 40-character word. */
 export const TopSourcesPhoto: Story = {
   ...Photo,
