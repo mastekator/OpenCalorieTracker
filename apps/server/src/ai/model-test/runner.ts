@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Database } from 'better-sqlite3';
 import {
   toIngredient,
+  type AiQuestion,
   type AiTestKind,
   type AiTestPhoto,
   type AiTestStopReason,
@@ -103,7 +104,11 @@ export async function testPhotos(
     onUsage?: (u: { inputTokens: number; outputTokens: number }) => void;
     onPhoto?: () => void;
     /** A recognized photo's questions before and after `sanitizeQuestions` (OCT-1198). */
-    onQuestions?: (file: string, stats: QuestionStats, kept: number) => void;
+    onQuestions?: (
+      file: string,
+      stats: QuestionStats,
+      kept: AiQuestion[],
+    ) => void;
     /** Fiber of each dish on a recognized photo; undefined: the model gave none (OCT-1225). */
     onFiber?: (file: string, fiber: (number | undefined)[]) => void;
   } = {},
@@ -138,7 +143,7 @@ export async function testPhotos(
           [],
           stats,
         );
-        opts.onQuestions?.(exp.file, stats, answer.questions.length);
+        opts.onQuestions?.(exp.file, stats, answer.questions);
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(answer, () => new Map(), 'en');
         opts.onFiber?.(
