@@ -8,6 +8,7 @@ import {
   BODY_BASIS_STALE_DAYS,
   BODY_CHANGE_MIN,
   bodyBasis,
+  fatProgress,
   fatScale,
   goalCheck,
   LEAN_CHANGE_KG,
@@ -333,5 +334,142 @@ describe('scales (ADR-0070 §5)', () => {
       'normal',
       'high',
     ]);
+  });
+});
+
+describe('fatProgress (ADR-0070 §4)', () => {
+  /**
+   * `n` weighings over `days` days up to `end`; the trends go from the first pair to exactly the
+   * second: the first weighing starts them, the rest repeat a value far enough to reach it.
+   */
+  const series = (
+    [kg0, fat0]: [number, number],
+    [kg1, fat1]: [number, number],
+    { days = 21, n = 4, end = today } = {},
+  ): Weighing[] => {
+    const reach = 1 - 0.9 ** days;
+    return Array.from({ length: n }, (_, i) => ({
+      date: addDays(end, Math.round((days * i) / (n - 1)) - days),
+      weightKg: i ? kg0 + (kg1 - kg0) / reach : kg0,
+      bodyFatPct: i ? fat0 + (fat1 - fat0) / reach : fat0,
+    }));
+  };
+  const run = (
+    p: Partial<Profile>,
+    points: Weighing[],
+    from = addDays(today, -91),
+  ) =>
+    fatProgress(
+      { ...base, targetWeightKg: 76, targetFatPct: 15, ...p },
+      points,
+      from,
+      today,
+    );
+  /** Body fat % at `kg` after losing (gaining) `lean` kg of lean mass from 82 kg, 25 %. */
+  const pctAt = (kg: number, lean: number) => (1 - (61.5 + lean) / kg) * 100;
+  const lose = (kg: number, share: number, o = {}) =>
+    run({}, series([82, 25], [82 - kg, pctAt(82 - kg, -kg * share)], o))!
+      .message;
+  const gain = (kg: number, lean: number, o = {}) =>
+    run(
+      { goal: 'gain', targetWeightKg: 95 },
+      series([82, 25], [82 + kg, pctAt(82 + kg, lean)], o),
+    )!.message;
+
+  it('null without the goal, a direction or a reading', () => {
+    const points = series([82, 25], [80, 24]);
+    expect(run({ targetFatPct: null }, points)).toBeNull();
+    expect(run({ goal: null }, points)).toBeNull();
+    expect(run({}, [{ date: today, weightKg: 82 }])).toBeNull();
+  });
+
+  it('counts the change over the period and what is left', () => {
+    const p = run({}, series([82, 25], [80, 23]))!;
+    expect(p.change!.fatMassKg).toBeCloseTo(18.4 - 20.5, 9);
+    expect(p.leftKg).toBeCloseTo(18.4 - 11.4, 9);
+    // Without a target weight: today's lean mass stays.
+    expect(
+      run({ targetWeightKg: null }, series([82, 25], [80, 23]))!.leftKg,
+    ).toBeCloseTo(18.4 - (61.6 * 15) / 85, 9);
+  });
+
+  it('lean loss: only above a third of at least 2 kg', () => {
+    expect(lose(3, 0.35)).toBe('lean_loss');
+    expect(lose(3, 0.32)).toBeNull();
+    expect(lose(2, 0.5)).toBe('lean_loss');
+    expect(lose(1.95, 0.5)).toBeNull();
+  });
+
+  it('fat grows faster: only from 1 kg gained', () => {
+    expect(gain(1, 0.45)).toBe('fat_gain');
+    expect(gain(1, 0.55)).toBeNull();
+    expect(gain(0.95, 0.1)).toBeNull();
+  });
+
+  it('both need 21 days and 4 readings', () => {
+    expect(lose(3, 0.5, { days: 20 })).toBeNull();
+    expect(lose(3, 0.5, { n: 3 })).toBeNull();
+    expect(gain(2, 0.5, { days: 20 })).toBeNull();
+    expect(gain(2, 0.5, { n: 3 })).toBeNull();
+  });
+
+  it('counts readings from the start of the change, even before the period', () => {
+    // 3 of the 4 readings are inside the period, the change starts at the one before it.
+    const points = series([82, 25], [79, pctAt(79, -1.5)], { days: 30 });
+    const p = run({}, points, addDays(today, -25))!;
+    expect(p.change!.from).toBe(addDays(today, -30));
+    expect(p.message).toBe('lean_loss');
+    // From the second reading: 20 days, too short.
+    expect(run({}, points, addDays(today, -20))!.message).toBeNull();
+  });
+
+  it('reached by the trend rounded to 0.1, not by one reading', () => {
+    const at = (fat: number, goal: Profile['goal'] = 'lose') =>
+      run({ goal }, series([80, 17], [77, fat]))!;
+    expect(at(15.04).message).toBe('reached');
+    expect(at(15.04).leftKg).toBeNull();
+    expect(at(15.06).message).toBeNull();
+    expect(at(15.04, 'maintain').message).toBe('reached');
+    expect(at(15.06, 'maintain').message).toBeNull();
+    const low = [...series([80, 17], [80, 17])];
+    low[3] = { ...low[3]!, bodyFatPct: 14 };
+    expect(run({}, low)!.message).not.toBe('reached');
+  });
+
+  it('1–2 readings: never reached; left only when positive', () => {
+    const one = (bodyFatPct: number, p: Partial<Profile> = {}) =>
+      run(p, [{ date: today, weightKg: 82, bodyFatPct }])!;
+    expect(one(14)).toMatchObject({
+      change: null,
+      message: null,
+    });
+    expect(one(10).leftKg).toBeNull();
+    expect(one(20).leftKg).toBeCloseTo(16.4 - 11.4, 9);
+  });
+
+  it('to gain: by lean mass and only with a target weight', () => {
+    const at = (leanKg: number, targetWeightKg: number | null = 80) =>
+      run(
+        { goal: 'gain', targetWeightKg, targetFatPct: 20 },
+        series([78, 20], [82, (1 - leanKg / 82) * 100]),
+      )!;
+    expect(at(64).message).toBe('reached');
+    expect(at(63.98).message).not.toBe('reached');
+    expect(at(63.98).leftKg).toBeCloseTo(0.02, 9);
+    expect(at(70, null).message).not.toBe('reached');
+    expect(at(70, null).leftKg).toBeNull();
+  });
+
+  it('weight below the goal but the percentage above it: nothing to count', () => {
+    const p = run({}, series([71, 17.5], [70, 16]))!;
+    expect(p.leftKg).toBeNull();
+    expect(p.message).toBeNull();
+  });
+
+  it('one message: reached, then the change, then an old reading', () => {
+    const old = { end: addDays(today, -31) };
+    expect(lose(1, 0, old)).toBe('stale');
+    expect(lose(3, 0.5, old)).toBe('lean_loss');
+    expect(run({}, series([80, 17], [77, 14], old))!.message).toBe('reached');
   });
 });

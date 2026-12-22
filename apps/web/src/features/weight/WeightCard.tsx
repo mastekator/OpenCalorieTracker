@@ -225,6 +225,13 @@ export function goalTarget(profile: ProfileResponse, today: string) {
     : null;
 }
 
+/** The body fat goal, %; null under 18 or without a goal (ADR-0070 §7). */
+export function fatGoal(profile: ProfileResponse, today: string) {
+  const p = profile.profile;
+  const minor = p.birthDate !== null && ageYears(p.birthDate, today) < 18;
+  return minor || !p.goal ? null : (p.targetFatPct ?? null);
+}
+
 type GoalProps = Pick<
   Props,
   'today' | 'units' | 'online' | 'onSetGoal' | 'maintenance' | 'keptGoal'

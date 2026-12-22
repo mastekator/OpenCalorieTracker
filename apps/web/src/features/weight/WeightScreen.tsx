@@ -21,7 +21,7 @@ import { useSession } from '../../app/SessionContext';
 import { DEMO } from '../../demo/flag';
 import { NATIVE } from '../../native/flag';
 import { SyncPull } from '../settings/HealthScreen';
-import { IMPORT_PATH } from '../settings/IntegrationsScreen';
+import { HEALTH_PATH, IMPORT_PATH } from '../settings/IntegrationsScreen';
 import {
   useDb,
   useNorm,
@@ -29,6 +29,7 @@ import {
   useSettings,
   useWeighings,
 } from '../../data/DataContext';
+import { saveProfile } from '../../api/profile';
 import { deleteWeighing, putWeighing } from '../../data/outbox';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
@@ -37,10 +38,11 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Skeleton } from '../../ui/Skeleton/Skeleton';
+import { useToast } from '../../ui/Toast/Toast';
 import { useToday } from '../diary/useToday';
 import { CHECKIN_PATH } from '../checkin/CheckinScreen';
 import { BurnCard } from './BurnCard';
-import { FatPanel } from './FatPanel';
+import { FatEmpty, FatPanel } from './FatPanel';
 import {
   NormOffer,
   useBurnDays,
@@ -54,6 +56,7 @@ import { HealthMark, type HealthSource } from '../../ui/HealthMark/HealthMark';
 import { ScalesCard } from './ScalesCard';
 import { WeighInSheet } from './WeighInSheet';
 import {
+  fatGoal,
   goalTarget,
   WeightGoal,
   type CardWeighing,
@@ -101,6 +104,10 @@ type Props = {
   offer?: ReactNode;
   /** «Import weigh-ins from CSV» at the end of the list (OCT-1093 I). */
   onImport?: () => void;
+  /** «Remove goal» on the reached body fat goal. */
+  onRemoveFatGoal?: () => Promise<unknown>;
+  /** Opens the Health screen; only in the app. */
+  onHealth?: () => void;
 };
 
 /** True on a wide screen, kept in step with the window (D.1). */
@@ -131,6 +138,8 @@ export function WeightView({
   normKcal,
   offer,
   onImport,
+  onRemoveFatGoal,
+  onHealth,
 }: Props) {
   const { t } = useT();
   const f = useWeightFormat(units);
@@ -195,9 +204,10 @@ export function WeightView({
       </div>
     );
 
-  // The switch shows once any weighing has body fat; without one the screen is as before.
+  // The switch shows once any weighing has body fat or with a body fat goal; else as before.
   const hasFat = weighings.some((w) => w.bodyFatPct != null);
-  const showFat = hasFat && mode === 'fat';
+  const hasFatTab = hasFat || fatGoal(profile, today) !== null;
+  const showFat = hasFatTab && mode === 'fat';
   const latest = weighings.at(-1)!;
   const start = periodStart(today, period);
   const from = start ?? weighings[0]!.date;
@@ -253,7 +263,7 @@ export function WeightView({
           showFat ? 'weight_screen.fat_title' : 'weight_card.title',
         )}
       >
-        {hasFat && (
+        {hasFatTab && (
           <Segment
             label={t('weight_screen.mode')}
             options={(['weight', 'fat'] as const).map((value) => ({
@@ -268,7 +278,16 @@ export function WeightView({
             }}
           />
         )}
-        {showFat ? (
+        {showFat && !hasFat ? (
+          <FatEmpty
+            today={today}
+            units={units}
+            profile={profile}
+            onSetGoal={onSetGoal}
+            onAdd={onAdd}
+            onHealth={onHealth}
+          />
+        ) : showFat ? (
           <FatPanel
             today={today}
             units={units}
@@ -278,6 +297,10 @@ export function WeightView({
             selected={selected}
             onSelect={setSelected}
             onEdit={onEdit}
+            profile={profile}
+            online={online}
+            onSetGoal={onSetGoal}
+            onRemoveGoal={onRemoveFatGoal}
           />
         ) : (
           <>
@@ -696,6 +719,20 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
   const [sheet, setSheet] = useState<string | null | undefined>();
   const [, navigate] = useLocation();
   const file = useRef<HTMLInputElement>(null);
+  const { t } = useT();
+  const toast = useToast();
+  // No Undo: to lose, the server refuses a goal that is not below the current body fat.
+  const removeFatGoal = async (p: ProfileResponse) => {
+    try {
+      await saveProfile(db, {
+        profile: { ...p.profile, targetFatPct: null },
+        manual: p.manual,
+      });
+      toast({ text: t('weight_screen.fat_goal.removed') });
+    } catch {
+      toast({ text: t('save.error') });
+    }
+  };
 
   return (
     <>
@@ -733,6 +770,8 @@ export function WeightScreen({ onSetGoal }: { onSetGoal: () => void }) {
         normKcal={norm === undefined ? undefined : (norm?.kcal ?? null)}
         maintenance={maintenance}
         keptGoal={keptGoal}
+        onRemoveFatGoal={profile && (() => removeFatGoal(profile))}
+        onHealth={NATIVE ? () => navigate(HEALTH_PATH) : undefined}
         onImport={DEMO ? undefined : () => file.current?.click()}
       />
       {profile && weighings && (

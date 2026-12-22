@@ -3,6 +3,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { addDays, daysBetween } from '@oct/shared';
 import { EMPTY_PROFILE } from '../../data/DataContext';
+import {
+  brokenWords,
+  largeText,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { NavBar } from '../../ui/NavBar/NavBar';
 import { BURN_TODAY, burnDays, burnWeighings } from './burnFixtures';
@@ -281,4 +286,190 @@ export const FromHealthDesktop1024: Story = {
 export const FromHealthDesktop1024Russian: Story = {
   ...FromHealth,
   globals: { ...desktop1024, locale: 'ru' },
+};
+
+/** OCT-1240, OCT-1223 M–V: twice a week for 91 days, from the first weight and body fat to the last. */
+const drift = (
+  [kg0, fat0]: [number, number],
+  [kg1, fat1]: [number, number],
+  ago = 0,
+): CardWeighing[] =>
+  Array.from({ length: 27 }, (_, i) => {
+    const k = i / 26;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    return {
+      date: addDays(TODAY, Math.round(-91 * (1 - k)) - ago),
+      weightKg: r1(kg0 + (kg1 - kg0) * k + Math.sin(i * 2) * 0.2),
+      bodyFatPct: r1(fat0 + (fat1 - fat0) * k + Math.sin(i * 3) * 0.3),
+      status: 'synced',
+    };
+  });
+const fatGoal = (
+  goal: 'lose' | 'gain' | 'maintain',
+  targetWeightKg: number | null,
+  targetFatPct: number,
+) => ({
+  ...PROFILE,
+  profile: { ...PROFILE.profile, goal, targetWeightKg, targetFatPct },
+});
+const LEAN_LOSS = drift([86, 24.6], [81.6, 22.8]);
+const FAT_GAIN = drift([53.5, 21.6], [56.2, 24.3]);
+const ru = { locale: 'ru' };
+const goalArgs = { onRemoveFatGoal: fn(async () => {}) };
+
+/** M: to lose. */
+export const GoalLose: Story = {
+  args: {
+    ...goalArgs,
+    profile: fatGoal('lose', 76, 15),
+    weighings: drift([85.6, 24.6], [81.6, 20.8]),
+  },
+  play: fatTab,
+};
+export const GoalLoseDark: Story = { ...GoalLose, globals: dark };
+export const GoalLoseRussian: Story = { ...GoalLose, globals: ru };
+export const GoalLoseDesktop: Story = { ...GoalLose, globals: desktop };
+/** N: a good part of the loss is lean mass. */
+export const GoalLeanLoss: Story = {
+  ...GoalLose,
+  args: { ...GoalLose.args, weighings: LEAN_LOSS },
+};
+export const GoalLeanLossRussianDark: Story = {
+  ...GoalLeanLoss,
+  globals: { ...ru, ...dark },
+};
+/** O: to gain. */
+export const GoalGain: Story = {
+  args: {
+    ...goalArgs,
+    profile: fatGoal('gain', 59, 24),
+    weighings: drift([53.8, 23.9], [56.2, 24]),
+  },
+  play: fatTab,
+};
+export const GoalGainRussianDark: Story = {
+  ...GoalGain,
+  globals: { ...ru, ...dark },
+};
+/** P: fat grows faster. */
+export const GoalFatGain: Story = {
+  ...GoalGain,
+  args: { ...GoalGain.args, weighings: FAT_GAIN },
+};
+export const GoalFatGainRussianDark: Story = {
+  ...GoalFatGain,
+  globals: { ...ru, ...dark },
+};
+/** Q: to maintain. */
+export const GoalMaintain: Story = {
+  args: {
+    ...goalArgs,
+    profile: fatGoal('maintain', null, 24),
+    weighings: drift([70.2, 29.8], [70, 27.8]),
+  },
+  play: fatTab,
+};
+export const GoalMaintainRussianDark: Story = {
+  ...GoalMaintain,
+  globals: { ...ru, ...dark },
+};
+/** R: reached by the trend. */
+export const GoalReached: Story = {
+  ...GoalLose,
+  args: { ...GoalLose.args, weighings: drift([78.8, 18], [76.2, 14.2]) },
+};
+export const GoalReachedRussianDark: Story = {
+  ...GoalReached,
+  globals: { ...ru, ...dark },
+};
+/** S: fat went up. */
+export const GoalFatUp: Story = {
+  ...GoalLose,
+  args: { ...GoalLose.args, weighings: drift([82, 21], [82.7, 22.2]) },
+};
+export const GoalFatUpRussianDark: Story = {
+  ...GoalFatUp,
+  globals: { ...ru, ...dark },
+};
+/** T: no readings yet, in the app. */
+export const GoalNoReadings: Story = {
+  ...GoalLose,
+  args: { ...GoalLose.args, weighings: DIARY, onHealth: fn() },
+};
+export const GoalNoReadingsRussianDark: Story = {
+  ...GoalNoReadings,
+  globals: { ...ru, ...dark },
+};
+/** U: one reading. */
+export const GoalOneReading: Story = {
+  ...GoalLose,
+  args: {
+    ...GoalLose.args,
+    weighings: DIARY.map((x) =>
+      x.date === TODAY ? { ...x, bodyFatPct: 21.2 } : x,
+    ),
+  },
+};
+export const GoalOneReadingRussianDark: Story = {
+  ...GoalOneReading,
+  globals: { ...ru, ...dark },
+};
+/** V: the last reading is older than 30 days. */
+export const GoalOld: Story = {
+  ...GoalLose,
+  args: { ...GoalLose.args, weighings: drift([85.6, 24.6], [81.6, 20.8], 38) },
+};
+export const GoalOldRussianDark: Story = {
+  ...GoalOld,
+  globals: { ...ru, ...dark },
+};
+
+/** The tab at 320 px: no sideways scroll, nothing in the card runs out of it. */
+const fitsNarrow: Story['play'] = async (context) => {
+  await fatTab(context);
+  const card = context.canvasElement.querySelector<HTMLElement>(
+    '.weight-screen__card',
+  )!;
+  const out = pastWindow(card, '*:not(.wchart *)');
+  const right = card.getBoundingClientRect().right;
+  for (const el of card.querySelectorAll('p, b, dd, dt, button'))
+    if (!el.closest('.wchart') && el.getBoundingClientRect().right > right)
+      out.push(`${el.className || el.tagName}: ${el.textContent}`);
+  for (const el of card.querySelectorAll('dt')) out.push(...brokenWords(el));
+  if (out.length) throw new Error(out.join('; '));
+};
+const narrow = { viewport: { value: 'phone320' } };
+/** E4: 320 px, pounds. */
+export const GoalNarrowPounds: Story = {
+  args: { ...GoalLeanLoss.args, units: 'us' },
+  globals: { ...narrow, ...ru },
+  play: fitsNarrow,
+};
+/** E5: 320 px, 150 % text. */
+export const GoalNarrowLarge: Story = {
+  args: {
+    ...GoalFatGain.args,
+    units: 'us',
+    profile: fatGoal('gain', 130, 24),
+    weighings: drift([113.5, 21.6], [126.2, 24.3]),
+  },
+  globals: { ...narrow, ...ru },
+  decorators: [largeText],
+  play: fitsNarrow,
+};
+export const GoalNarrowLargeEnglish: Story = {
+  ...GoalNarrowLarge,
+  globals: narrow,
+};
+export const GoalNarrowReached: Story = {
+  args: GoalReached.args,
+  globals: { ...narrow, ...ru },
+  decorators: [largeText],
+  play: fitsNarrow,
+};
+export const GoalNarrowNoReadings: Story = {
+  args: GoalNoReadings.args,
+  globals: { ...narrow, ...ru },
+  decorators: [largeText],
+  play: fitsNarrow,
 };

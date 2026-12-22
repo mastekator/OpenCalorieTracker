@@ -25,7 +25,7 @@ type Props = {
   start: string;
   today: string;
   units: Units;
-  /** Goal weight, kg; the axis widens to show it (AC-9.24). */
+  /** Goal weight, kg, or with `fat` the goal percentage; the axis widens to show it (AC-9.24). */
   target: number | null;
   /** The whole picture in one phrase for screen readers. */
   label: string;
@@ -94,7 +94,7 @@ export function WeightChart({
   const trendValues = (fat ? trend : trend?.map(f.shown)) ?? [];
   const valueText = (p: Weighing) =>
     fat ? f.fat(p.bodyFatPct!) : f.weight(p.weightKg);
-  const goal = target === null ? null : f.shown(target);
+  const goal = target === null || fat ? target : f.shown(target);
   const planValues = plan ? [f.shown(plan.fromKg), f.shown(plan.toKg)] : [];
   const axis = weightAxis([
     ...values,
@@ -265,7 +265,9 @@ export function WeightChart({
                 aria-hidden="true"
                 style={{ top: pct(yOf(goal)) }}
               >
-                {t('weight_screen.goal', { weight: f.n01(goal) })}
+                {t('weight_screen.goal', {
+                  weight: fat ? f.fat01(goal) : f.n01(goal),
+                })}
               </span>
             )}
             {sel >= 0 && (
