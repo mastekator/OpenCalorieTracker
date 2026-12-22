@@ -618,8 +618,13 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
           proteinG: 13,
           fatG: 7,
           carbsG: 60,
-          source: 'manual',
-          micros: { fiberG: 10.04, calciumMg: 50 },
+          source: 'ai',
+          micros: {
+            fiberG: 10.04,
+            calciumMg: 50,
+            label: ['calciumMg'],
+            photo: {},
+          },
         },
         {
           name: 'Jam',
@@ -687,7 +692,12 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
         doseIds: ['d1'],
       },
     ]);
-    expect(on.micros.fiberG).toEqual({ total: 10, reference: 25 });
+    expect(on.micros.fiberG).toEqual({
+      total: 10,
+      reference: 25,
+      estimated: true, // ADR-0074 §4
+    });
+    expect(on.micros.calciumMg).not.toHaveProperty('estimated');
     // Food plus the supplement mark (ADR-0060).
     expect(on.micros.calciumMg.total).toBe(550);
     expect(on.micros.vitDMcg.total).toBeNull(); // AC-1.3
@@ -704,7 +714,7 @@ describe('MCP module data (ADR-0062 §2–§3)', () => {
     expect(listed.meals[0].rev).toEqual(expect.any(Number));
     expect(
       listed.meals[0].dishes.map((d: { micros: unknown }) => d.micros),
-    ).toEqual([{ fiberG: 10, calciumMg: 50 }, null]);
+    ).toEqual([{ fiberG: 10, calciumMg: 50, estimated: true }, null]);
     expect((await tool('get_profile')).diet).toMatchObject({
       type: 'vegetarian',
     });

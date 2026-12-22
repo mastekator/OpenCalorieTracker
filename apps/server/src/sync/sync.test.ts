@@ -232,6 +232,26 @@ describe('GET /api/sync', () => {
     expect(p2.rev).toBe(502);
   });
 
+  it('sends micros with the photo mark (ADR-0074 §4)', async () => {
+    const t = await setup();
+    const micros = {
+      vitCMg: 40,
+      photo: { items: [{ name: 'Rice', grams: 80, known: true }] },
+    };
+    const item = {
+      name: 'Rice',
+      grams: 80,
+      kcal: 104,
+      proteinG: 2,
+      fatG: 0,
+      carbsG: 23,
+      source: 'ai' as const,
+      micros,
+    };
+    await t.addMeal({ items: [item] });
+    expect((await t.sync(0)).meals[0]!.items[0]!.micros).toEqual(micros);
+  });
+
   it('a meal re-created after a delete is alive', async () => {
     const t = await setup();
     const body = input();

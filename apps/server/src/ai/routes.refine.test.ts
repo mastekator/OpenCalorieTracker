@@ -481,3 +481,30 @@ it("adds the base hint in the user's language and never sends `food` (ADR-0056 ย
   expect(dishes[0]).not.toHaveProperty('food');
   expect(dishes[1]).not.toHaveProperty('base');
 });
+
+it('adds micronutrients of a plain food for its grams, without another AI call (ADR-0074 ยง3)', async () => {
+  const model = mockModel({
+    dishes: [
+      {
+        ...egg,
+        name: 'Banana',
+        grams: 200,
+        kcal: 178,
+        ref: 'd1',
+        food: 'banana, raw',
+      },
+      { ...egg, ref: null },
+    ],
+  });
+  const t = await setup(model);
+  const { dishes } = (await (await t.refine()).json()) as {
+    dishes: Record<string, unknown>[];
+  };
+  expect(dishes[0]).toMatchObject({
+    grams: 200,
+    kcal: 178,
+    micros: { potassiumMg: expect.any(Number), photo: {} },
+  });
+  expect(dishes[1]).not.toHaveProperty('micros');
+  expect(model.doGenerateCalls).toHaveLength(1);
+});

@@ -327,7 +327,7 @@ describe('GET /api/export', () => {
         await log({
           drinkKey: 'juice',
           ml: 200,
-          micros: { vitCMg: 40 },
+          micros: { vitCMg: 40, photo: {} },
           barcode: '4006381333931',
           clientId: 'hc:juice',
           healthId: 'hc:juice',
@@ -354,7 +354,7 @@ describe('GET /api/export', () => {
     ]);
     // The file keeps the entry's micros and barcode (ADR-0064 §4).
     expect(file.drinkEntries![1]).toMatchObject({
-      micros: { vitCMg: 40 },
+      micros: { vitCMg: 40, photo: {} },
       barcode: '4006381333931',
     });
     expect(file.drinkEntries![0]).not.toHaveProperty('micros');

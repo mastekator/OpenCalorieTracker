@@ -23,6 +23,11 @@ export type Micros = Partial<Record<MicroKey, number>> & {
   known?: Partial<Record<MicroKey, number>>;
   /** Keys read from the package's printed table, not estimated (ADR-0064 §1); totals ignore it. */
   label?: MicroKey[];
+  /**
+   * Estimated from a photo (ADR-0074 §4): every key outside `label` is an estimate. `items` are the
+   * ingredients of a composite dish; `known`: its micronutrients were found.
+   */
+  photo?: { items?: { name: string; grams: number; known: boolean }[] };
 };
 
 /** Above these per 100 g/ml a source value is broken and dropped (ADR-0053 §3, E-2). */
@@ -59,6 +64,20 @@ export const microsSchema = z.strictObject({
     .strictObject(microKeysSchema(() => z.number().min(0).max(1)))
     .optional(),
   label: z.array(z.enum(MICRO_KEYS)).max(MICRO_KEYS.length).optional(),
+  photo: z
+    .strictObject({
+      items: z
+        .array(
+          z.strictObject({
+            name: z.string().min(1).max(80),
+            grams: z.number().nonnegative(),
+            known: z.boolean(),
+          }),
+        )
+        .max(10)
+        .optional(),
+    })
+    .optional(),
 });
 
 /** One row of a package's printed table: the eight keys plus salt, in the printed unit (ADR-0064 §2). */
@@ -129,7 +148,7 @@ export function checkMicrosGrams(
 
 /**
  * Known keys multiplied by `k` (`undefined` drops the key); `known` shares carry over as they are,
- * only for kept keys. Nothing known gives `undefined`, so an empty object never travels.
+ * only for kept keys. `photo` stays and its grams follow the values. Nothing known gives `undefined`, so an empty object never travels.
  */
 export function scaleMicros(
   m: Micros | null | undefined,
@@ -137,17 +156,28 @@ export function scaleMicros(
 ): Micros | undefined {
   if (!m) return undefined;
   const out: Micros = {};
+  // `k` may depend on the key or drop it, so the factor for grams comes from a kept value.
+  let factor: number | undefined;
   for (const key of MICRO_KEYS) {
     const v = m[key];
     const scaled = v === undefined ? undefined : k(v, key);
     if (scaled === undefined) continue;
     out[key] = scaled;
+    if (v) factor ??= scaled / v;
     const share = m.known?.[key];
     if (share !== undefined && share < 1) (out.known ??= {})[key] = share;
   }
   const label = m.label?.filter((k) => out[k] !== undefined);
   if (label?.length) out.label = label;
-  return Object.keys(out).length ? out : undefined;
+  if (!Object.keys(out).length) return undefined;
+  if (m.photo) {
+    const items = m.photo.items?.map((i) => ({
+      ...i,
+      grams: i.grams * (factor ?? 1),
+    }));
+    out.photo = items ? { items } : {};
+  }
+  return out;
 }
 
 /** Below this kcal share with data the day shows sums without a % (OCT-786). */
