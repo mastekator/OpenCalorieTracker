@@ -50,7 +50,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 24;
+export const RECOGNIZE_PROMPT_VERSION = 25;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -98,7 +98,7 @@ export function recognizePrompt(
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
-Whole pieces that can be eaten one by one are separate entries too, even on one plate: three apples are three entries, a platter of different canapés is one entry per kind, named by its filling. Never return one entry for a set, a platter or an assortment. Only small pieces eaten by the handful (berries, nuts, fries) are one entry.
+Different foods on one plate, board or box are separate entries, each with its own name: never return one entry for a set, a platter or an assortment.
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
 ${FIBER_RULE}
 ${UNIT_RULE}
