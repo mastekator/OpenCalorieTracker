@@ -50,7 +50,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 23;
+export const RECOGNIZE_PROMPT_VERSION = 24;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -80,7 +80,7 @@ export interface TokenUsage {
 
 /** ADR-0053 §3: fiber as an estimate like carbs, for every dish (OCT-1225). */
 export const FIBER_RULE =
-  'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates. Every dish needs it, a rough estimate is fine; 0 only for food without fiber: meat, fish, eggs, milk, oil, water.';
+  'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates; a rough estimate is fine, 0 for food without fiber (meat, fish, eggs, milk, oil, water).';
 
 /** ADR-0056 §1: the words matchFood compares with the built-in database, so English and a closed list of states. */
 export const FOOD_RULE =
@@ -98,6 +98,7 @@ export function recognizePrompt(
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
+Whole pieces that can be eaten one by one are separate entries too, even on one plate: three apples are three entries, a platter of different canapés is one entry per kind, named by its filling. Never return one entry for a set, a platter or an assortment. Only small pieces eaten by the handful (berries, nuts, fries) are one entry.
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
 ${FIBER_RULE}
 ${UNIT_RULE}
