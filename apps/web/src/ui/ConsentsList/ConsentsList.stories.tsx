@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
+import { brokenWords, pastWindow, textAt } from '../../../.storybook/largeText';
 import { ConsentsList } from './ConsentsList';
 
 const DAY = 86_400_000;
@@ -113,3 +114,62 @@ export const BodyLongName: Story = {
   },
 };
 export const BodyLongNameDark: Story = { ...BodyLongName, ...dark };
+
+/** OCT-1248: 320 px with 200 % text: «Revoke» goes under the text, names and dates wrap by words. */
+export const LargeText: Story = {
+  args: {
+    consents: [
+      { providerKey: 'google', grantedAt: Date.now() - 20 * DAY, body: true },
+      { providerKey: 'openai', grantedAt: Date.now() - 2 * DAY },
+      { providerKey: 'anthropic', grantedAt: Date.now() - DAY },
+      {
+        // 80 characters.
+        providerKey:
+          'openai-compatible:Food photo and goal chat model on the shared home server in the hall by the door',
+        grantedAt: Date.now() - DAY,
+      },
+      ...BodyLongName.args!.consents!,
+    ],
+    fallback: { ...server, providerKey: 'openai', provider: 'openai' },
+  },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [textAt('200%')],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const buttons = canvasElement.querySelectorAll('.button');
+      expect(buttons).toHaveLength(5);
+      expect(pastWindow(canvasElement, '.list *')).toEqual([]);
+      for (const button of buttons) {
+        const row = button.closest('.list-row')!;
+        const label = row.querySelector('.list-row__label')!;
+        const text = label.getBoundingClientRect();
+        const icon = row
+          .querySelector('.list-row__icon')!
+          .getBoundingClientRect();
+        expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          text.bottom - 0.5,
+        );
+        expect(text.left).toBeGreaterThan(icon.right);
+        expect(
+          // Only an address without spaces may break inside.
+          brokenWords(label).filter((word) => !word.includes('.')),
+        ).toEqual([]);
+        expect(
+          brokenWords(label.querySelector('.list-row__description')!),
+        ).toEqual([]);
+      }
+    });
+  },
+};
+export const LargeTextDark: Story = {
+  ...LargeText,
+  globals: { ...LargeText.globals, theme: 'dark' },
+};
+export const LargeTextRussian: Story = {
+  ...LargeText,
+  globals: { ...LargeText.globals, locale: 'ru' },
+};
+export const LargeTextRussianDark: Story = {
+  ...LargeText,
+  globals: { ...LargeText.globals, locale: 'ru', theme: 'dark' },
+};

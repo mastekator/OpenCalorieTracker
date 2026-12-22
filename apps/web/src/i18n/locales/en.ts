@@ -2365,10 +2365,10 @@ export const en = {
       'Nothing is sent to providers from here. The consents below still apply on your other devices.',
     consents: 'Consents',
     revoke: 'Revoke',
-    via_server: 'Through the server\u00a0· since\u00a0{date}',
-    consent_fallback: 'Fallback, through the server\u00a0· since\u00a0{date}',
+    via_server: 'Through the server\u00a0· since {date}',
+    consent_fallback: 'Fallback, through the server\u00a0· since {date}',
     consent_server_backup:
-      'Server AI when yours is down\u00a0· since\u00a0{date}',
+      'Server AI when yours is down\u00a0· since {date}',
     server_backup: 'If my AI is down, use the server’s AI',
     server_backup_on:
       'If your provider hits a limit or fails, the request goes once to the server’s AI ({provider}), paid by the server. If your key is wrong, we show the error so you can fix it.',
