@@ -69,6 +69,32 @@ const dots = (c: HTMLElement) =>
   c.querySelector('.wchart__dots')?.getAttribute('d')?.match(/M/g)?.length ?? 0;
 
 describe('WeightView', () => {
+  it('shows the scales on both tabs, not on the empty screen or under 18', async () => {
+    const name = 'Weight, BMI and body fat';
+    const weighings = daily(5).map((d) => ({ ...d, bodyFatPct: 20 }));
+    const { props, rerender } = await show({ weighings });
+    screen.getByRole('region', { name });
+    fireEvent.click(screen.getByRole('radio', { name: 'Body fat' }));
+    screen.getByRole('region', { name });
+
+    const again = (over: Partial<Props>) =>
+      rerender(
+        <I18nProvider>
+          <WeightView {...props} {...over} />
+        </I18nProvider>,
+      );
+    again({ weighings: [] });
+    expect(screen.queryByRole('region', { name })).toBeNull();
+    again({
+      profile: {
+        ...PROFILE,
+        profile: { ...PROFILE.profile, birthDate: '2010-01-01' },
+      },
+    });
+    screen.getByRole('button', { name: 'Log weight' });
+    expect(screen.queryByRole('region', { name })).toBeNull();
+  });
+
   it('shows 3 months by default and follows the period', async () => {
     // Weekly for 30 weeks: 14 in the last 3 months, 5 in the last month.
     const { container } = await show();

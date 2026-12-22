@@ -1742,6 +1742,44 @@ export const en = {
     empty_body:
       'Log your weight every few days to see a chart, a trend and every entry here. Your daily target will update itself.',
   },
+  scales: {
+    title: 'Weight, BMI and body fat',
+    weight: 'Weight',
+    bmi: 'BMI',
+    fat: 'Body fat',
+    low: 'low',
+    normal: 'normal',
+    high: 'high',
+    range: 'Normal: from {low} to {high}',
+    unknown: 'no data',
+    by_trend: 'By trend',
+    last_reading: 'Last reading: {date}',
+    bmi_use_fat: 'For reference. You track body fat, so go by that instead.',
+    bmi_note: 'For reference: BMI can’t tell fat from muscle.',
+    no_fat: 'No readings yet. Enter it from a smart scale when you weigh in.',
+    need_height: 'Add your height to see BMI and weight ranges.',
+    add_height: 'Add height',
+    need_sex:
+      'Add your sex to see body fat ranges: they differ for men and women.',
+    add_sex: 'Add sex',
+    need_birth:
+      'Add your date of birth to see the ranges: they are for adults and depend on age.',
+    add_birth: 'Add date of birth',
+    need_profile:
+      'Fill in your profile to see the ranges: they depend on height, age and sex.',
+    add_profile: 'Fill in profile',
+    sources: 'Where the ranges come from',
+    about_bmi:
+      'BMI is weight divided by height squared. It can’t tell fat from muscle, so it’s a reference, not a goal.',
+    about_bounds:
+      'Weight ranges come from BMI at your height; body fat ranges depend on your sex and age.',
+    asian_bmi:
+      'For people of South, East and Southeast Asian descent, health risks rise at a lower BMI: from about 23 instead of {high}.',
+    asian_fat:
+      'The body fat ranges were worked out for white and African American adults. For Asian adults the same study gives higher numbers.',
+    disclaimer:
+      'A guide for adults, not a diagnosis. Not for use during pregnancy.',
+  },
 
   goal: {
     title: 'Goal',
