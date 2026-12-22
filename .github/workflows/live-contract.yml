@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: check-model runs the whole photo test set (paid calls)
+        description: check-model runs the whole photo test set, check-interview six goal chats (paid calls)
         type: choice
-        options: [live-contract, check-model]
+        options: [live-contract, check-model, check-interview]
         default: live-contract
   push:
     branches: ['release/**']

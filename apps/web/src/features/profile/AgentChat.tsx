@@ -513,6 +513,9 @@ export function AgentChat({
             : [keep],
         };
       }
+      case 'goal_check':
+        // shortcut: not shown yet, the card and its buttons come with OCT-1244.
+        return { node: null, replies: capsules(m.ask) };
       case 'minor':
         return {
           node: (
@@ -582,7 +585,8 @@ export function AgentChat({
   const asking = messages[askAt];
   let asked: InterviewField | undefined;
   if (asking?.role === 'assistant') {
-    if (asking.kind === 'text') asked = asking.ask;
+    if (asking.kind === 'text' || asking.kind === 'goal_check')
+      asked = asking.ask;
     else if (asking.kind === 'invalid') asked = asking.field;
     else if (asking.kind === 'opening')
       asked = REQUIRED_FIELDS.find((k) => asking.known[k] === null);

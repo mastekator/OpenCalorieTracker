@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   calculateNorm,
+  goalCheck,
   type AgentResponse,
   type ChatMessage,
   type InterviewState,
@@ -251,6 +252,26 @@ describe('AgentChat (container)', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
     await waitFor(() => expect(sent).toEqual(['Vegetarian']));
+  });
+
+  it('keeps the quick answer to the question asked before a goal check (ADR-0071 §3)', async () => {
+    const basis = null;
+    const goal = { ...full, goal: 'lose' as const, targetFatPct: 15 };
+    serve([
+      { role: 'assistant', kind: 'text', text: 'Which weight?' },
+      {
+        role: 'assistant',
+        kind: 'goal_check',
+        goal,
+        basis,
+        check: goalCheck(goal, basis, null, 'metric'),
+        date: null,
+        ask: 'targetWeightKg',
+      },
+    ]);
+    await setup();
+    expect(await screen.findByText('Which weight?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'I don’t know' })).toBeTruthy();
   });
 
   it('a filled profile without a deadline is confirmed first, the deadline comes next (OCT-302)', async () => {

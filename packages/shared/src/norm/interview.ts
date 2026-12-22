@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { lengthIn, orNull } from '../recognition.js';
+import type { BodyBasis, GoalCheck } from './body-goal.js';
 import { REQUIRED_FIELDS, type NormResult } from './calculate.js';
 import {
   activitySchema,
@@ -37,6 +38,7 @@ export const interviewTurnSchema = z
         goal: opt(goalSchema),
         targetWeight: opt(z.union([weightSchema, z.literal('unknown')])),
         deadline: opt(z.union([z.iso.date(), z.literal('unknown')])),
+        targetFatPct: opt(z.number()),
         // Dietary restrictions (ADR-0029 §4): null parts are "not mentioned"; dietSchema checks the result.
         diet: opt(
           z
@@ -67,6 +69,8 @@ export interface InterviewDraft {
   unknown: ('targetWeightKg' | 'deadline')[];
   /** `${targetWeightKg}|${deadline}` already warned about (once per pair). */
   paceWarned: string | null;
+  /** `${targetWeightKg}|${targetFatPct}` already shown in a goal check (once per pair). */
+  goalChecked?: string;
   /** Restrictions to apply with the profile; absent in drafts that predate them. */
   diet?: Diet;
   /** The diet question was asked or not needed (ADR-0029 §4). */
@@ -104,6 +108,21 @@ export type AssistantMessage =
       deadline: string;
       safeDeadline: string | null;
     }
+  | {
+      /**
+       * What the weight and body fat goals mean (ADR-0071 §3), masses in kg. Only the user sees it:
+       * its numbers must not reach the model.
+       */
+      kind: 'goal_check';
+      goal: Pick<Profile, 'goal' | 'sex' | 'targetWeightKg' | 'targetFatPct'>;
+      /** Null without a body fat reading. */
+      basis: BodyBasis | null;
+      check: GoalCheck;
+      /** The target weight at the default pace; null without a target weight. */
+      date: string | null;
+      /** The question the reply before it asks. */
+      ask?: InterviewField;
+    }
   | { kind: 'minor' }
   | { kind: 'limit' }
   | {
@@ -112,6 +131,8 @@ export type AssistantMessage =
       norm: Extract<NormResult, { status: 'ok' }>;
       diet?: Diet;
       medical?: boolean;
+      /** Current body composition; absent without a reading. */
+      basis?: BodyBasis;
     }
   | { kind: 'edit' };
 

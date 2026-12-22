@@ -1,6 +1,7 @@
 import { generateText, Output } from 'ai';
 import {
   interviewTurnSchema,
+  type BodyBasis,
   type ChatMessage,
   type InterviewDraft,
   type InterviewTurn,
@@ -21,6 +22,8 @@ export interface InterviewInput {
   draft: InterviewDraft;
   today: string;
   units: Units;
+  /** Current body composition, only when the user allowed sending it (ADR-0071 §2). */
+  body: BodyBasis | null;
 }
 
 /**
@@ -30,7 +33,7 @@ export interface InterviewInput {
  */
 export async function normInterview(
   ai: AiCall,
-  { history, draft, today, units }: InterviewInput,
+  { history, draft, today, units, body }: InterviewInput,
   locale: string,
   signal?: AbortSignal,
 ): Promise<InterviewTurn> {
@@ -51,7 +54,7 @@ export async function normInterview(
     async (abortSignal, model) => {
       const { output } = await generateText({
         model,
-        system: interviewSystemPrompt(locale, draft, today, units),
+        system: interviewSystemPrompt(locale, draft, today, units, body),
         messages: toModelMessages(history),
         output: Output.object({ schema: interviewTurnSchema }),
         maxRetries: 0,

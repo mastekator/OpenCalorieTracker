@@ -68,17 +68,17 @@ Parts marked _optional_ are off until you turn them on in Settings.
   <img alt="Data path. Your phone shrinks the photo and strips location, sends it to your server, which keeps the diary. Only the photo, and goal chat answers if you use the chat, go on to an AI provider, if you set one up. No telemetry." src="docs/assets/readme/data-path-light.png">
 </picture>
 
-|                        | Stays on your server                             | Leaves it                                                                                                |
-| ---------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Diary, weight history  | Yes                                              | Never                                                                                                    |
-| Goal assistant chat    | Yes                                              | Your answers (age, height, weight, goal), only if you set your goal by chatting. The form sends nothing. |
-| Food photo             | A small preview; originals as long as you choose | A resized copy, only to the AI provider you set up. With a local model or without AI — nothing.          |
-| Diet restrictions      | Yes                                              | The list goes with a food photo, so the model can mark what may contain it.                              |
-| Supplement label photo | Not kept                                         | A resized copy, only to your AI provider.                                                                |
-| Period report          | Yes                                              | Totals and the period's diary (no photos, name or email), only if you ask for the AI summary.            |
-| MCP assistant          | Yes                                              | What you let it read, only to an assistant you connect yourself.                                         |
-| Location, EXIF         | Stripped on the phone                            | Never                                                                                                    |
-| Usage data             | Not collected                                    | No telemetry, no analytics                                                                               |
+|                        | Stays on your server                             | Leaves it                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Diary, weight history  | Yes                                              | Never                                                                                                                                                                                         |
+| Goal assistant chat    | Yes                                              | Your answers (age, height, weight, goal, target body fat), only if you set your goal by chatting. Measured body fat and lean mass go only if you allow it separately. The form sends nothing. |
+| Food photo             | A small preview; originals as long as you choose | A resized copy, only to the AI provider you set up. With a local model or without AI — nothing.                                                                                               |
+| Diet restrictions      | Yes                                              | The list goes with a food photo, so the model can mark what may contain it.                                                                                                                   |
+| Supplement label photo | Not kept                                         | A resized copy, only to your AI provider.                                                                                                                                                     |
+| Period report          | Yes                                              | Totals and the period's diary (no photos, name or email), only if you ask for the AI summary.                                                                                                 |
+| MCP assistant          | Yes                                              | What you let it read, only to an assistant you connect yourself.                                                                                                                              |
+| Location, EXIF         | Stripped on the phone                            | Never                                                                                                                                                                                         |
+| Usage data             | Not collected                                    | No telemetry, no analytics                                                                                                                                                                    |
 
 On the free tier of Google Gemini, Google may use your requests to improve its products. Pick a paid tier, another provider or a local model if that matters.
 

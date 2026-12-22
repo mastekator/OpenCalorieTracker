@@ -375,6 +375,12 @@ exports[`model response schemas (OCT-437) > interview: no optional fields or len
             },
           ],
         },
+        "targetFatPct": {
+          "type": [
+            "number",
+            "null",
+          ],
+        },
         "targetWeight": {
           "anyOf": [
             {
@@ -452,6 +458,7 @@ exports[`model response schemas (OCT-437) > interview: no optional fields or len
         "goal",
         "targetWeight",
         "deadline",
+        "targetFatPct",
         "diet",
       ],
       "type": "object",

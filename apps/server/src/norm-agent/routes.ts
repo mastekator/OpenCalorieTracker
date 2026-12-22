@@ -18,7 +18,7 @@ import { userAi } from '../ai/consents.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { readProfile } from '../profile/norm.js';
-import { serverToday } from '../profile/routes.js';
+import { readBasis, serverToday } from '../profile/routes.js';
 import { saveProfile } from '../weight/store.js';
 import { advanceInterview } from './advance.js';
 
@@ -120,7 +120,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           ('text' in body && row.user_turns >= MAX_USER_TURNS)
         )
           throw new ApiError(409, 'agent_closed');
-        const { call } = await userAi(c, db, ai);
+        const { call, bodyAllowed } = await userAi(c, db, ai);
 
         const added: ChatMessage[] = [];
         if ('text' in body) {
@@ -141,6 +141,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
         const savedDiet = readProfile(db, user.id).diet;
         const userTurns = row.user_turns + added.length;
         const today = serverToday();
+        const basis = readBasis(db, user.id, today);
         running.add(user.id);
         try {
           // No request signal: the turn is saved even if the client goes away.
@@ -151,6 +152,8 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
               draft: { ...draft, diet: draft.diet ?? savedDiet },
               today,
               units: user.units,
+              // Body composition leaves the server only with its own consent (ADR-0071 §2).
+              body: bodyAllowed ? basis : null,
             },
             user.locale,
           );
@@ -158,6 +161,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
             units: user.units,
             today,
             savedDiet,
+            basis,
           });
           const replies: ChatMessage[] = next.messages.map((m) => ({
             role: 'assistant',
