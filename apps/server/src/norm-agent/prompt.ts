@@ -4,6 +4,7 @@ import {
   BMI_SCALE,
   fatScale,
   MIN_TARGET_FAT_PCT,
+  REQUIRED_FIELDS,
   round1,
   weightFromKg,
   weightScale,
@@ -71,6 +72,17 @@ export function interviewSystemPrompt(
     diet: diet ?? null,
     dietAsked: !!draft.dietAsked,
   };
+  const { goal, targetWeightKg, deadline } = draft.profile;
+  const toAsk: string[] = REQUIRED_FIELDS.filter(
+    (k) => draft.profile[k] === null,
+  );
+  // The same order as nextField; without a goal yet the model learns it from this message.
+  if (goal !== 'maintain' && !draft.unknown.includes('targetWeightKg')) {
+    const only = goal ? '' : ' (only to lose or gain)';
+    if (targetWeightKg === null) toAsk.push(`targetWeight${only}`);
+    if (deadline === null && !draft.unknown.includes('deadline'))
+      toAsk.push(`deadline${only}`);
+  }
   const unit = units === 'us' ? 'lb' : 'kg';
   return `You help the user fill in exactly these profile fields for a calorie norm: sex, birth date or age, height, weight, activity level, goal (lose, maintain, gain), and for lose or gain a target weight and a deadline. A target body fat % is optional, with any goal.
 Extract every field the user's latest message gives, even several at once. Set every other field of "extracted" to null.
@@ -82,7 +94,7 @@ Extract every field the user's latest message gives, even several at once. Set e
 - targetFatPct: the body fat % the user wants to reach ("73 kg and 15%"), one number. Never the body fat they have now, nor a value you named unless the user takes it.
 - If the user corrects an earlier answer, extract the latest value.
 - Dietary restrictions ("diet"), only when the user mentions them: "type" is one of pescatarian, vegetarian, vegan; "avoid" lists any of lactose_free, gluten_free, halal, kosher; anything else (allergies, foods they do not eat) goes to "custom" in the user's words, at most 100 characters. Unmentioned parts are null. "No", "nothing", "skip": diet with "none": true. "medical": true when they name an allergy or an illness. Otherwise "diet" is null.
-Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field that is still empty (the target body fat % is never asked for). A field the latest message answers is filled, and so is one answered with "I don't know", now or in "unknown" below: never ask it again. Heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}. When all those fields are collected and dietAsked is false, only acknowledge the answer: the app asks about dietary restrictions itself.
+Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field in "Still to ask" that the latest message does not answer; "I don't know" is an answer too. When it answers them all, or the list is empty, ask nothing: only acknowledge. The target body fat % is never asked for, nor is a date for it. Heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}. When all those fields are collected and dietAsked is false, only acknowledge the answer: the app asks about dietary restrictions itself.
 Rules:
 - Asking for the target weight: name the goal (lose or gain weight). Asking for the deadline: name the target weight in the user's units, e.g. "By what date do you want to reach 72 kg?".
 - Only when asking for the target weight, and only if targetFatPct is null and the message names none, you may add that a target body fat % can be named too.
@@ -99,6 +111,7 @@ Rules:
 - Pregnancy, breastfeeding or illness mentioned: continue as usual; the summary shows a disclaimer.
 Today: ${today}
 Already collected (heights in cm, weights in kg; null = not yet): ${JSON.stringify(known)}
+Still to ask, before the latest message: ${toAsk.join(', ') || 'nothing'}
 Reference (weights in ${unit}; "below" is not included): ${JSON.stringify(reference(draft.profile, today, units))}${
     body
       ? `\nBody composition now (masses in ${unit}): ${JSON.stringify(composition(body, units))}`

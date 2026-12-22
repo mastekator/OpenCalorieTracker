@@ -60,4 +60,32 @@ describe('interviewSystemPrompt', () => {
         ),
       ).toContain('included): null');
   });
+
+  it.each([
+    [{ goal: null }, [], 'goal, targetWeight (only to lose or gain), deadline'],
+    [{ goal: 'lose', targetWeightKg: 73 }, [], 'deadline\n'],
+    [{ goal: 'lose', targetWeightKg: 73 }, ['deadline'], 'nothing\n'],
+    [{ goal: 'lose' }, ['targetWeightKg'], 'nothing\n'],
+    [{ goal: 'maintain' }, [], 'nothing\n'],
+  ])('lists what is still to ask: %j, unknown %j', (goal, unknown, list) => {
+    const profile = {
+      sex: 'male',
+      birthDate: '1992-01-01',
+      heightCm: 180,
+      weightKg: 85,
+      activity: 'light',
+      targetWeightKg: null,
+      deadline: null,
+      ...goal,
+    };
+    expect(
+      interviewSystemPrompt(
+        'en',
+        { profile, unknown } as never,
+        '2026-11-19',
+        'metric',
+        null,
+      ),
+    ).toContain(`before the latest message: ${list}`);
+  });
 });
