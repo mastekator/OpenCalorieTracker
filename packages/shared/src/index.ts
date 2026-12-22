@@ -77,6 +77,8 @@ export type ErrorCode =
   | 'photo_invalid'
   | 'barcode_lookup_unavailable'
   | 'client_outdated'
+  /** `X-User-Id` names another user than the session: the client holds someone else's copy (ADR-0076). */
+  | 'account_changed'
   | 'photo_expired'
   | 'payload_too_large'
   | 'export_too_large'

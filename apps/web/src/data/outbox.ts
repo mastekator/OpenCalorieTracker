@@ -36,7 +36,15 @@ import {
 import { api, ApiError, type ClientErrorCode } from '../api/client';
 import { emitChange } from './changes';
 import { refreshMyProducts } from './products';
-import type { Choices, Conflict, Db, Op, OctDb, StoredPhoto } from './db';
+import {
+  userIdOf,
+  type Choices,
+  type Conflict,
+  type Db,
+  type Op,
+  type OctDb,
+  type StoredPhoto,
+} from './db';
 import {
   followLatest,
   mergeAward,
@@ -473,7 +481,9 @@ export async function settingsError(
   for (const seq of seqs) if (await db.get('outbox', seq)) return 'network';
   // A refused op leaves the queue as well as a delivered one: ask the server what it has.
   try {
-    const server = await api('/api/account/settings', settingsSchema);
+    const server = await api('/api/account/settings', settingsSchema, {
+      userId: userIdOf(db),
+    });
     return (Object.keys(wanted) as typeof keys).every(
       (key) => server[key] === wanted[key],
     )
@@ -872,6 +882,7 @@ export async function editDrinkEntry(
       {
         method: 'PATCH',
         body: { ...patch, ...queuedEdit },
+        userId: userIdOf(db),
       },
     );
     await db.put('drinkEntries', saved);
@@ -1008,7 +1019,12 @@ async function send(db: Db, s: State): Promise<boolean> {
       s.delay = MIN_DELAY;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
-      if (err.status === 0 || err.status >= 500) {
+      // Another user's session is not a refusal: the op waits until it is this user's again (ADR-0076).
+      if (
+        err.status === 0 ||
+        err.status >= 500 ||
+        err.code === 'account_changed'
+      ) {
         s.timer = setTimeout(() => void flush(db).catch(() => {}), s.delay);
         s.delay = Math.min(s.delay * 2, MAX_DELAY);
         return false;
@@ -1136,7 +1152,11 @@ export async function markSent(db: Db, op: Op): Promise<Op | undefined> {
 async function deliver(db: Db, op: Op) {
   if (op.kind === 'uploadPhoto') return upload(db, op);
   const { path, ...options } = requestOf(op);
-  await settle(db, op, await api(path, z.unknown(), options));
+  await settle(
+    db,
+    op,
+    await api(path, z.unknown(), { ...options, userId: userIdOf(db) }),
+  );
 }
 
 /** The server took the op: out of the queue, its answer into the local copy. */
@@ -1232,8 +1252,13 @@ async function upload(db: Db, op: Op) {
   const blob = await queuedPhoto(db, op.clientId);
   // shortcut: a break after the upload sends the photo again; sweepPhotos removes the orphan.
   const photoId = blob
-    ? (await api('/api/photos', photoSchema, { method: 'POST', body: blob }))
-        .photoId
+    ? (
+        await api('/api/photos', photoSchema, {
+          method: 'POST',
+          body: blob,
+          userId: userIdOf(db),
+        })
+      ).photoId
     : undefined;
   await uploaded(db, op, photoId);
 }
@@ -1407,7 +1432,9 @@ const choicesSchema = z.custom<IllustrationChoice[]>();
 /** A refused op changed only the local copy: put the server's value back, unless a newer change waits. */
 async function restore(db: Db, op: Op) {
   if (op.kind === 'patchSettings' || op.kind === 'putPhotoRetention') {
-    const settings = await api('/api/account/settings', settingsSchema);
+    const settings = await api('/api/account/settings', settingsSchema, {
+      userId: userIdOf(db),
+    });
     const tx = db.transaction(['outbox', 'kv'], 'readwrite');
     if (!(await settingsQueued(tx.objectStore('outbox').index('clientId'))))
       await tx.objectStore('kv').put(settings, 'settings');
@@ -1415,7 +1442,9 @@ async function restore(db: Db, op: Op) {
   } else if (op.kind === 'putIllustrationChoice') {
     const key = nameKey(op.body.name);
     const server = (
-      await api('/api/illustrations/choices', choicesSchema)
+      await api('/api/illustrations/choices', choicesSchema, {
+        userId: userIdOf(db),
+      })
     ).find((c) => c.nameKey === key)?.illustration;
     const tx = db.transaction(['outbox', 'kv'], 'readwrite');
     const kv = tx.objectStore('kv');

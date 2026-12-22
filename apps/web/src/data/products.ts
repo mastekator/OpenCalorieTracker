@@ -5,7 +5,7 @@ import {
   type Product,
 } from '@oct/shared';
 import { api, ApiError } from '../api/client';
-import type { Db } from './db';
+import { userIdOf, type Db } from './db';
 
 /** What the barcode field shows (OCT-313 §3): where it was found, or why Open Food Facts was not asked. */
 export type BarcodeResult = {
@@ -24,7 +24,9 @@ export async function lookupProduct(
 ): Promise<BarcodeResult> {
   let off: BarcodeResult['off'] = 'offline';
   try {
-    const res = await api(`/api/barcodes/${code}`, barcodeLookupSchema);
+    const res = await api(`/api/barcodes/${code}`, barcodeLookupSchema, {
+      userId: userIdOf(db),
+    });
     if (res.product) {
       await keepProduct(db, res.product);
       return res;
@@ -44,7 +46,9 @@ export const keepProduct = (db: Db, product: Product) =>
 
 /** GET /api/products/mine into this device: at start and after a dish with a barcode is saved. */
 export async function refreshMyProducts(db: Db) {
-  const { products } = await api('/api/products/mine', myProductsSchema);
+  const { products } = await api('/api/products/mine', myProductsSchema, {
+    userId: userIdOf(db),
+  });
   const tx = db.transaction('products', 'readwrite');
   await Promise.all([...products.map((p) => tx.store.put(p)), tx.done]);
 }

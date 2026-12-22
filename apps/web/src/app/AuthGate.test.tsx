@@ -11,7 +11,13 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { api, ME_PATH } from '../api/client';
 import { openUserDb } from '../data/db';
-import { clearLocal, getLastUser, pendingOf, setLastUser } from '../data/user';
+import {
+  clearLocal,
+  getLastUser,
+  LAST_USER_KEY,
+  pendingOf,
+  setLastUser,
+} from '../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { forgetToken } from '../native/server';
 import { Routes } from './routes';
@@ -195,6 +201,115 @@ describe('another account on this device (3.8)', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull(),
     );
     expect(await dbNames()).not.toContain(`oct-${bob.id}`);
+  });
+});
+
+describe('the cookie is another user’s (ADR-0076)', () => {
+  const meal = {
+    kind: 'createMeal',
+    clientId: '00000000-0000-4000-8000-00000000000a',
+    body: { items: [] },
+  } as never;
+  let cookie: { id: number };
+  /** Requests the server let through, as `METHOD path`. */
+  let accepted: string[];
+
+  /** The server compares `X-User-Id` with the user of the cookie. */
+  function serveCookie(user: typeof me) {
+    cookie = user;
+    accepted = [];
+    const answers = new Map(
+      [me, { ...me, ...bob }].map((u) => {
+        serve(u);
+        return [u.id, globalThis.fetch];
+      }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init?: RequestInit) => {
+        const owner = new Headers(init?.headers).get('X-User-Id');
+        if (owner !== null && owner !== String(cookie.id))
+          return Response.json(
+            { error: { code: 'account_changed' } },
+            { status: 409 },
+          );
+        accepted.push(`${init?.method ?? 'GET'} ${path}`);
+        return answers.get(cookie.id)!(path, init);
+      }),
+    );
+  }
+
+  /** Bob's copy on this device, open on Week once and closed. */
+  async function bobWasHere() {
+    serveCookie({ ...me, ...bob });
+    renderAt('/week');
+    await screen.findByRole('heading', { name: 'Week' });
+  }
+  async function queueMeal() {
+    const db = await openUserDb(bob.id);
+    await db.add('outbox', meal);
+    db.close();
+  }
+  const dialog = () =>
+    screen.findByRole('alertdialog', { name: 'Sign in with another account?' });
+
+  it('a new start sends nothing of the last user’s and asks; so does a reload over the dialog', async () => {
+    await bobWasHere();
+    cleanup();
+    await queueMeal();
+    for (let i = 0; i < 2; i++) {
+      serveCookie(me);
+      renderAt('/week');
+      await dialog();
+      expect(accepted.filter((r) => !/config|auth\/me/.test(r))).toEqual([]);
+      cleanup();
+    }
+    const db = await openUserDb(bob.id);
+    const ops = await db.getAll('outbox');
+    db.close();
+    expect(ops.find((o) => o.kind === 'createMeal')).toBeTruthy();
+    expect(ops.some((o) => o.error)).toBe(false);
+    expect(getLastUser()).toEqual(bob);
+  });
+
+  it('a sign-in in the next tab: the next request brings up the dialog', async () => {
+    await bobWasHere();
+    await queueMeal();
+    cookie = me;
+    accepted = [];
+    act(() => void window.dispatchEvent(new Event('online')));
+    await dialog();
+    expect(accepted.filter((r) => !r.includes('/auth/me'))).toEqual([]);
+    const db = await openUserDb(bob.id);
+    const ops = await db.getAll('outbox');
+    db.close();
+    // The streaks may have queued this month's challenges as well.
+    expect(ops.find((o) => o.kind === 'createMeal')).toBeTruthy();
+    expect(ops.some((o) => o.error)).toBe(false);
+  });
+
+  it('the next tab has made the switch already: this one follows without asking', async () => {
+    await bobWasHere();
+    await queueMeal();
+    cookie = me;
+    await clearLocal(bob.id);
+    setLastUser(me);
+    act(
+      () =>
+        void window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: LAST_USER_KEY,
+            newValue: localStorage.getItem(LAST_USER_KEY),
+          }),
+        ),
+    );
+    await vi.waitFor(async () =>
+      expect(await dbNames()).toContain(`oct-${me.id}`),
+    );
+    expect(await screen.findByRole('heading', { name: 'Week' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(getLastUser()).toEqual({ id: me.id, email: me.email });
   });
 });
 

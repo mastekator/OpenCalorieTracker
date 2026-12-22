@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import { API_VERSION } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
-import { serverUrl } from '../native/server';
+import { isSignInUnconfirmed, serverUrl } from '../native/server';
 import { ConnectScreen } from './ConnectScreen';
 
 const config = {
@@ -161,6 +161,7 @@ describe('ConnectScreen', () => {
       code: 'c'.repeat(43),
     });
     expect(plugin.setToken).toHaveBeenCalledWith({ token: 'tok' });
+    expect(isSignInUnconfirmed()).toBe(true);
   });
 
   it('stays on sign-in without an error when the browser is closed', async () => {

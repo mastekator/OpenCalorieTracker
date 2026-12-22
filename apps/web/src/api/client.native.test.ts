@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { setServerUrl, setToken } from '../native/server';
-import { api, ApiError } from './client';
+import { api, ApiError, setCopyOwner } from './client';
 import { downloadExport } from './export';
 import { recipePhoto } from '../features/kitchen/portion';
 
@@ -59,4 +59,13 @@ it('the export download and the full recipe photo use the same server', async ()
   vi.mocked(fetch).mockClear();
   await recipePhoto('p1');
   expectNative('/api/photos/p1?size=full');
+});
+
+it('the app never names the copy’s owner: older servers refuse the header in CORS (ADR-0076)', async () => {
+  stub('{}');
+  setCopyOwner(1);
+  await api('/api/x', z.unknown(), { userId: 1 });
+  setCopyOwner(undefined);
+  const [, init] = vi.mocked(fetch).mock.calls[0]!;
+  expect(new Headers(init?.headers).has('X-User-Id')).toBe(false);
 });

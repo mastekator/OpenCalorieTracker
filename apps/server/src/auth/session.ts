@@ -156,10 +156,21 @@ export const session = ({ config, db }: AppDeps) =>
     await next();
   });
 
+/**
+ * ADR-0076: the web app names the user whose local copy it holds. The cookie may already be another
+ * user's (a sign-in in the next tab), so nothing is read or written then. Without the header: as is.
+ */
+function checkCopyOwner(c: Context, user: User) {
+  const owner = c.req.header('X-User-Id');
+  if (owner !== undefined && owner !== String(user.id))
+    throw new ApiError(409, 'account_changed');
+}
+
 export const requireUser = createMiddleware<
   AuthEnv & { Variables: { user: User } }
 >(async (c, next) => {
   if (!c.var.user) throw new ApiError(401, 'unauthenticated');
+  checkCopyOwner(c, c.var.user);
   await next();
 });
 
@@ -167,6 +178,7 @@ export const requireAdmin = createMiddleware<
   AuthEnv & { Variables: { user: User } }
 >(async (c, next) => {
   if (!c.var.user) throw new ApiError(401, 'unauthenticated');
+  checkCopyOwner(c, c.var.user);
   if (c.var.user.role !== 'admin') throw new ApiError(403, 'forbidden');
   await next();
 });

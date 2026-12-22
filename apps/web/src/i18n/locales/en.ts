@@ -5704,6 +5704,7 @@ export const en = {
     photo_invalid: 'This file isn’t a photo we can read',
     barcode_lookup_unavailable: 'The product base didn’t answer. Try again',
     client_outdated: 'The app has been updated. Please save again',
+    account_changed: 'Another account is signed in in this browser',
     photo_expired: 'The full photo is no longer stored. Take a new one',
     payload_too_large: 'The request is too large',
     export_too_large:

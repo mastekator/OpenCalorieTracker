@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -11,7 +12,11 @@ import { meResponseSchema, type MeResponse } from '@oct/shared';
 import {
   api,
   ApiError,
+  getCopyOwner,
+  LOGOUT_PATH,
   ME_PATH,
+  setAccountChangedHandler,
+  setCopyOwner,
   setUnauthenticatedHandler,
 } from '../api/client';
 import { z } from 'zod';
@@ -19,6 +24,7 @@ import {
   clearLocal,
   currentServer,
   getLastUser,
+  LAST_USER_KEY,
   pendingOf,
   readOfflineUser,
   sameUser,
@@ -27,7 +33,12 @@ import {
 import { useT } from '../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog/ConfirmDialog';
 import { NATIVE } from '../native/flag';
-import { forgetToken, serverUrl } from '../native/server';
+import {
+  confirmSignIn,
+  forgetToken,
+  isSignInUnconfirmed,
+  serverUrl,
+} from '../native/server';
 import { BootState } from './BootState';
 import { isPublicPath, loginHref } from './next';
 
@@ -53,7 +64,7 @@ export const SIGNED_OUT_KEY = 'oct.signedOut';
 
 // The app's Bearer goes only once the server has ended the session, else the offline retry has none.
 const endSession = () =>
-  api('/api/auth/logout', z.unknown(), { method: 'POST' }).then(forgetToken);
+  api(LOGOUT_PATH, z.unknown(), { method: 'POST' }).then(forgetToken);
 
 const isNetwork = (err: unknown) =>
   err instanceof ApiError && (err.status === 0 || err.status >= 500);
@@ -105,18 +116,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [path, navigate] = useLocation();
   const search = useSearch();
   // The same user again keeps the object, else DataProvider would reopen the database.
-  const show = useCallback(
-    (me: MeResponse) =>
-      setUser((prev) =>
-        prev && JSON.stringify(prev) === JSON.stringify(me) ? prev : me,
-      ),
-    [],
-  );
+  const show = useCallback((me: MeResponse) => {
+    setCopyOwner(me.id);
+    setUser((prev) =>
+      prev && JSON.stringify(prev) === JSON.stringify(me) ? prev : me,
+    );
+  }, []);
+  const signOutHere = useCallback(() => {
+    setCopyOwner(undefined);
+    setUser(null);
+  }, []);
 
   const refresh = useCallback(async () => {
     // The app without a server address is signed out: sign-in opens the address screen (ADR-0048).
     if (NATIVE && !serverUrl()) {
-      setUser(null);
+      signOutHere();
       setError(null);
       return;
     }
@@ -131,7 +145,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (last && !sameUser(last, me.id)) {
         const count = await pendingOf(last.id).catch(() => 0);
         if (count > 0) {
-          // Nothing of the new user is written locally until the user decides.
+          // Nothing of the new user is written locally until the user decides. The copy's owner stays:
+          // requests of the previous user's screens may still be on their way out.
           setSwitching({ me, last, count });
           setUser(null);
           setError(null);
@@ -142,16 +157,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Also writes the server into a record saved before it was kept.
       if (last?.id !== me.id || last.server !== currentServer())
         rememberUser(me);
+      confirmSignIn();
+      // The previous user is back, or the switch was confirmed in another tab.
+      setSwitching(null);
       show(me);
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setUser(null);
+        signOutHere();
         setError(null);
         return;
       }
       if (isNetwork(err) && localStorage.getItem(SIGNED_OUT_KEY)) {
-        setUser(null);
+        signOutHere();
         setError(null);
         return;
       }
@@ -165,18 +183,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       }
       setError(err instanceof ApiError ? err : new ApiError(0, 'internal'));
+      // Straight after a sign-in in the app: the error screen with a retry, not the sign-in screen.
+      if (isSignInUnconfirmed()) setUser(undefined);
     }
-  }, [show]);
+  }, [show, signOutHere]);
 
+  // A /me is on its way: a batch of refused requests asks once.
+  const checking = useRef(false);
   useEffect(() => {
+    checking.current = true;
     void (async () => {
       if (!localStorage.getItem(SIGNED_OUT_KEY)) {
         const local = await offlineUser();
         if (local) show(local);
       }
       await refresh();
-    })();
+    })().finally(() => (checking.current = false));
   }, [refresh, show]);
+
+  // Another account signed in in the next tab: found out by a refused request (ADR-0076), or told by
+  // that tab once it has made the switch.
+  useEffect(() => {
+    const recheck = () => {
+      if (checking.current) return;
+      checking.current = true;
+      void refresh().finally(() => (checking.current = false));
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LAST_USER_KEY && e.newValue && getCopyOwner() !== undefined)
+        recheck();
+    };
+    setAccountChangedHandler(recheck);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      setAccountChangedHandler(() => {});
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [refresh]);
 
   const retry = useCallback(() => {
     setError(null);
@@ -190,16 +233,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       navigate(loginHref(search ? `${path}?${search}` : path, true), {
         replace: true,
       });
-      setUser(null);
+      signOutHere();
     });
     return () => setUnauthenticatedHandler(() => {});
-  }, [path, search, navigate]);
+  }, [path, search, navigate, signOutHere]);
 
   async function confirmSwitch({ me, last }: Switch) {
     await clearLocal(last.id);
     rememberUser(me);
+    confirmSignIn();
     setSwitching(null);
-    setUser(me);
+    show(me);
   }
 
   const signedIn = useCallback(async () => {
@@ -217,14 +261,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(SIGNED_OUT_KEY, '1');
       }
       if (user) await clearLocal(user.id);
-      setUser(null);
+      signOutHere();
       if (!stay) navigate('/login', { replace: true });
     },
-    [user, navigate],
+    [user, navigate, signOutHere],
   );
 
   async function cancelSwitch() {
     await endSession().catch(() => {});
+    setCopyOwner(undefined);
     setSwitching(null);
   }
 

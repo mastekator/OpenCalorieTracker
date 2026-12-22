@@ -34,6 +34,7 @@ import {
   undoCopy,
 } from './outbox';
 import { pull } from './sync';
+import { setCopyOwner } from '../api/client';
 import { SHAKE } from '../features/kitchen/fixtures';
 import { clearLocal } from './user';
 
@@ -840,6 +841,46 @@ describe('flush', () => {
     await flush(db);
     expect(sent()).toEqual(['POST /api/meals']);
     expect(await pendingCount(db)).toBe(2);
+  });
+
+  it('account_changed keeps the op and the copy, then goes on by itself once the user is back (ADR-0076)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    serve({ 'POST /api/meals': () => status(409, 'account_changed') });
+    await db.add('outbox', { kind: 'createMeal', clientId: A, body: input(A) });
+    await db.add('outbox', { kind: 'createMeal', clientId: B, body: input(B) });
+    await settle();
+    expect(sent()).toEqual(['POST /api/meals']);
+    expect((await ops()).map((o) => [o.clientId, o.error])).toEqual([
+      [A, undefined],
+      [B, undefined],
+    ]);
+
+    serve({ 'POST /api/meals': created });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(async () => expect(await pendingCount(db)).toBe(0));
+  });
+
+  it('a switch of user during the send: the rest still names the queue’s own user (ADR-0076)', async () => {
+    serve({
+      'POST /api/meals': (body) => {
+        setCopyOwner(8);
+        return created(body);
+      },
+    });
+    await db.add('outbox', { kind: 'createMeal', clientId: A, body: input(A) });
+    await db.add('outbox', { kind: 'createMeal', clientId: B, body: input(B) });
+    try {
+      await flush(db);
+    } finally {
+      setCopyOwner(undefined);
+    }
+    expect(sent()).toEqual([
+      'POST /api/meals',
+      'POST /api/meals',
+      'GET /api/sync?since=0',
+    ]);
+    for (const [, init] of vi.mocked(fetch).mock.calls)
+      expect(new Headers(init?.headers).get('X-User-Id')).toBe('7');
   });
 
   it('retries a network error or 5xx after 5 s, then 10 s', async () => {

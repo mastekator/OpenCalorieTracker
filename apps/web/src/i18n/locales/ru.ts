@@ -6147,6 +6147,7 @@ const ru: DeepPartial<typeof en> = {
     photo_invalid: 'Не удалось прочитать файл как фото',
     barcode_lookup_unavailable: 'База товаров не ответила. Попробуйте ещё раз',
     client_outdated: 'Приложение обновилось. Сохраните ещё раз',
+    account_changed: 'В этом браузере вошли под другим аккаунтом',
     photo_expired: 'Полное фото уже удалено. Сделайте новое',
     payload_too_large: 'Запрос слишком большой',
     export_too_large:
