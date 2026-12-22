@@ -8,7 +8,7 @@ import type {
 } from '@oct/shared';
 import { api } from '../api/client';
 import { emitChange } from './changes';
-import type { Choices, Db, OctDb } from './db';
+import { userIdOf, type Choices, type Db, type OctDb } from './db';
 
 // Our own server: trust the shape, no full Meal schema on the client.
 const syncResponse = z.custom<SyncResponse>();
@@ -43,7 +43,9 @@ async function pullPages(db: Db) {
   const full = !(await db.get('kv', 'fullSyncAt'));
   let since = full ? 0 : (((await db.get('kv', 'rev')) as number) ?? 0);
   for (;;) {
-    const page = await api(`/api/sync?since=${since}`, syncResponse);
+    const page = await api(`/api/sync?since=${since}`, syncResponse, {
+      userId: userIdOf(db),
+    });
     await apply(db, page, full && !page.more);
     emitChange();
     if (!page.more) return;

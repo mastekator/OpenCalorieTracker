@@ -59,6 +59,7 @@ import { useUserId } from '../app/SessionContext';
 import { emitChange, onChange } from './changes';
 import {
   openUserDb,
+  userIdOf,
   type Choices,
   type Conflict,
   type Db,
@@ -219,6 +220,7 @@ async function sendTimeZone(db: Db) {
   const saved = await api('/api/account/settings', accountSettingsSchema, {
     method: 'PATCH',
     body: { timeZone },
+    userId: userIdOf(db),
   });
   await db.put('kv', { ...s, timeZone: saved.timeZone }, 'settings');
 }

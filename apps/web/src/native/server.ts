@@ -2,6 +2,8 @@
 const KEY = 'oct-native-server';
 let token: string | undefined;
 
+const UNCONFIRMED_KEY = 'oct.signInUnconfirmed';
+
 export const serverUrl = () => localStorage.getItem(KEY);
 
 /**
@@ -22,6 +24,17 @@ export const sessionToken = () => token;
 export function setToken(value: string | undefined) {
   token = value;
 }
+
+/**
+ * A new token whose user is not known yet: until then the last user's copy must not open, it would
+ * send its queue under this token (ADR-0076 §4). Set before the token is saved.
+ */
+export const markSignInUnconfirmed = () =>
+  localStorage.setItem(UNCONFIRMED_KEY, '1');
+export const isSignInUnconfirmed = () =>
+  localStorage.getItem(UNCONFIRMED_KEY) !== null;
+/** The signed-in user's copy is the current one now, or the token is gone. */
+export const confirmSignIn = () => localStorage.removeItem(UNCONFIRMED_KEY);
 
 /**
  * The auth-session plugin, in the app build only. Wrapped: a Capacitor plugin proxy answers `then`
@@ -49,6 +62,7 @@ export async function forgetToken() {
   if (import.meta.env.MODE === 'native')
     await import('./outboxMirror').then((m) => m.clearMirror()).catch(() => {});
   await (await authSession())?.plugin.clearToken();
+  confirmSignIn();
 }
 
 /** `fetch` of an API path on the saved server: Bearer instead of the cookie. */
