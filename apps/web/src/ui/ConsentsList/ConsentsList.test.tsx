@@ -29,6 +29,7 @@ async function googleRow(props: Omit<AiConsentsResponse, 'consents'>) {
       <ConsentsList
         consents={[{ providerKey: 'google', grantedAt: Date.UTC(2026, 0, 5) }]}
         onRevoke={() => {}}
+        onBody={() => {}}
         {...props}
       />
     </I18nProvider>,

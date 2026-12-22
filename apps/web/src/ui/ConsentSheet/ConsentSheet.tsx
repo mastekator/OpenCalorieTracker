@@ -24,6 +24,11 @@ type Props = {
   fallback?: AiConsentsResponse['fallback'];
   /** ADR-0052 §7: the main model's name; `details` is then the fallback, asked about alone. */
   fallbackOnly?: string;
+  /**
+   * Body composition in the goal chat (ADR-0071 §2). 'with': one more row on the first consent;
+   * 'only': the provider is already allowed, asked about this data alone.
+   */
+  body?: 'with' | 'only';
   /** Disables «Allow» while the consent is being saved. */
   busy?: boolean;
   onAllow: () => void;
@@ -32,7 +37,7 @@ type Props = {
 };
 
 type Row = [
-  'who' | 'fallback_row' | 'when' | 'route' | 'what',
+  'who' | 'fallback_row' | 'when' | 'route' | 'what' | 'body_row',
   string,
   string | null | undefined,
 ];
@@ -53,6 +58,7 @@ export function ConsentSheet({
   what,
   fallback,
   fallbackOnly: main,
+  body,
   busy,
   onAllow,
   onClose,
@@ -73,11 +79,24 @@ export function ConsentSheet({
             ? [['fallback_row', nameOf(fallback), fallback.host] satisfies Row]
             : []),
           ['route', t('ai.consent.route_server'), location.host],
-          [
-            'what',
-            t(`ai.consent.what_${what}`),
-            t(`ai.consent.what_${what}_sub`),
-          ],
+          ...(body !== 'only'
+            ? [
+                [
+                  'what',
+                  t(`ai.consent.what_${what}`),
+                  t(`ai.consent.what_${what}_sub`),
+                ] satisfies Row,
+              ]
+            : []),
+          ...(body
+            ? [
+                [
+                  'body_row',
+                  t('ai.consent.body'),
+                  t('ai.consent.body_sub'),
+                ] satisfies Row,
+              ]
+            : []),
         ];
   return (
     <Sheet
@@ -86,7 +105,9 @@ export function ConsentSheet({
       title={
         main !== undefined
           ? t('ai.consent.fb_title', { provider })
-          : t('ai.consent.title', { provider })
+          : body === 'only'
+            ? t('ai.consent.body_title')
+            : t('ai.consent.title', { provider })
       }
       icon={<Sparkles />}
       footer={
@@ -95,7 +116,7 @@ export function ConsentSheet({
             {t('ai.consent.allow')}
           </Button>
           <Button variant="plain" onClick={onClose}>
-            {t('ai.consent.not_now')}
+            {t(body === 'only' ? 'ai.consent.body_skip' : 'ai.consent.not_now')}
           </Button>
         </>
       }
@@ -104,12 +125,21 @@ export function ConsentSheet({
         <p>
           {main !== undefined
             ? t('ai.consent.fb_lead', { main })
-            : t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}
+            : body === 'only'
+              ? t('ai.consent.body_lead', { provider })
+              : t(what === 'photo' ? 'ai.consent.lead' : 'ai.consent.lead_ai')}
         </p>
         <dl className="consent-sheet__rows">
           {rows.map(([k, value, sub]) => (
             <div key={k} className="consent-sheet__row">
-              <dt>{t(`ai.consent.${k}`)}</dt>
+              <dt>
+                {k === 'body_row' && body === 'with' ? (
+                  // Continues «What’s sent» above, so the label is not repeated on screen.
+                  <span className="sr-only">{t('ai.consent.what')}</span>
+                ) : (
+                  t(`ai.consent.${k}`)
+                )}
+              </dt>
               <dd>
                 {value}
                 {sub && (
@@ -133,7 +163,11 @@ export function ConsentSheet({
             ? t('ai.consent.fb_note', { main })
             : fallback
               ? t('ai.consent.both_note')
-              : t('ai.consent.after')}
+              : t(
+                  body === 'only'
+                    ? 'ai.consent.body_after'
+                    : 'ai.consent.after',
+                )}
         </p>
         {privacyUrl && (
           <a

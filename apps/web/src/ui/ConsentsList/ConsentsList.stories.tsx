@@ -18,6 +18,7 @@ const meta = {
     consents: [{ providerKey: 'google', grantedAt: Date.now() - 20 * DAY }],
     server,
     onRevoke: fn(),
+    onBody: fn(),
   },
 } satisfies Meta<typeof ConsentsList>;
 export default meta;
@@ -81,3 +82,34 @@ export const OwnKeyServerBackup: Story = {
   },
 };
 export const OwnKeyServerBackupDark: Story = { ...OwnKeyServerBackup, ...dark };
+
+/** ADR-0071 §2: the goal chat has asked about body composition; allowed for one, refused for another. */
+export const Body: Story = {
+  args: {
+    consents: [
+      { providerKey: 'google', grantedAt: Date.now() - 20 * DAY, body: true },
+      { providerKey: 'openai', grantedAt: Date.now() - 2 * DAY, body: false },
+      {
+        providerKey: 'anthropic',
+        grantedAt: Date.now() - DAY,
+        body: null,
+      },
+    ],
+  },
+};
+export const BodyDark: Story = { ...Body, ...dark };
+
+/** A provider with a very long host. */
+export const BodyLongName: Story = {
+  args: {
+    consents: [
+      {
+        providerKey:
+          'openai-compatible:recognition-and-goal-chat-models.long-company-name.internal.example.com:8443',
+        grantedAt: Date.now() - DAY,
+        body: true,
+      },
+    ],
+  },
+};
+export const BodyLongNameDark: Story = { ...BodyLongName, ...dark };

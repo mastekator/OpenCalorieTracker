@@ -95,3 +95,52 @@ export const FallbackOnlyDesktop: Story = {
   args: { details: openai, fallbackOnly: 'Google Gemini' },
   globals: { viewport: { value: 'desktop' } },
 };
+
+/** ADR-0071 §2, Z4: the first consent, from the goal chat, names body composition too. */
+export const WithBody: Story = {
+  args: { what: 'agent', details: openai, body: 'with' },
+};
+export const WithBodyDark: Story = {
+  ...WithBody,
+  globals: { theme: 'dark' },
+};
+/** Z5: the provider is already allowed, body composition is asked about alone. */
+export const BodyOnly: Story = {
+  args: { what: 'agent', details: openai, body: 'only' },
+};
+export const BodyOnlyDark: Story = {
+  ...BodyOnly,
+  globals: { theme: 'dark' },
+};
+/** Z5 with a fallback: one answer for both. */
+const google = {
+  ...fallback,
+  providerKey: 'google',
+  provider: 'google',
+} as const;
+export const BodyOnlyWithFallback: Story = {
+  args: { ...BodyOnly.args, fallback: google },
+};
+export const BodyOnlyWithFallbackDark: Story = {
+  ...BodyOnlyWithFallback,
+  globals: { theme: 'dark' },
+};
+/** E9: a very long host. */
+const longHost = {
+  ...compatible,
+  host: 'recognition-and-goal-chat-models.long-company-name.internal.example.com:8443',
+};
+export const WithBodyLongName: Story = {
+  args: { ...WithBody.args, details: longHost },
+};
+export const WithBodyLongNameDark: Story = {
+  ...WithBodyLongName,
+  globals: { theme: 'dark' },
+};
+export const BodyOnlyLongName: Story = {
+  args: { ...BodyOnly.args, details: longHost },
+};
+export const BodyOnlyLongNameDark: Story = {
+  ...BodyOnlyLongName,
+  globals: { theme: 'dark' },
+};

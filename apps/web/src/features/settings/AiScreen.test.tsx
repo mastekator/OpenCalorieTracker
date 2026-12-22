@@ -154,6 +154,110 @@ describe('AiScreen (OCT-178 §1)', () => {
     );
   });
 
+  describe('«Body composition data» (ADR-0071 §2)', () => {
+    const withBody = (body: boolean | null): AiConsentsResponse => ({
+      ...CONSENTS,
+      consents: [{ ...CONSENTS.consents[0]!, body }, CONSENTS.consents[1]!],
+    });
+    /** The server: GET answers `state.now`, POST answers `postStatus` and is recorded. */
+    function serveBody(now: AiConsentsResponse, postStatus = 204) {
+      const state = { now, posts: [] as unknown[] };
+      serve(now);
+      const rest = globalThis.fetch;
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        if (String(input) !== '/api/ai/consents') return rest(input, init);
+        if (init?.method !== 'POST') return Response.json(state.now);
+        state.posts.push(JSON.parse(String(init.body)));
+        return postStatus === 204
+          ? new Response(null, { status: 204 })
+          : Response.json(
+              { error: { code: 'internal', message: 'x' } },
+              { status: postStatus },
+            );
+      });
+      return state;
+    }
+    const NAME = 'Body composition data: Google Gemini';
+    const find = () => screen.findByRole('switch', { name: NAME });
+    const checked = () =>
+      screen.getByRole('switch', { name: NAME }).getAttribute('aria-checked');
+
+    it('shows only for a provider already asked about', async () => {
+      serveBody(withBody(null));
+      wrap();
+      await screen.findByText('Google Gemini');
+      expect(screen.queryByRole('switch', { name: /^Body/ })).toBeNull();
+      cleanup();
+      serveBody(withBody(false));
+      wrap();
+      await find();
+      expect(screen.getAllByRole('switch', { name: /^Body/ })).toHaveLength(1);
+    });
+
+    it('turns off and on, the copy follows', async () => {
+      const state = serveBody(withBody(true));
+      wrap();
+      fireEvent.click(await find());
+      await waitFor(() => expect(checked()).toBe('false'));
+      expect(readConsents(user.id)?.consents[0]?.body).toBe(false);
+      state.now = withBody(false);
+      fireEvent.click(await find());
+      await waitFor(() => expect(checked()).toBe('true'));
+      expect(readConsents(user.id)?.consents[0]?.body).toBe(true);
+      expect(state.posts).toEqual([
+        { providerKey: 'google', body: false },
+        { providerKey: 'google', body: true },
+      ]);
+    });
+
+    it('turning on a consent revoked on another device sends nothing and shows the new list', async () => {
+      const state = serveBody(withBody(false));
+      wrap();
+      const toggle = await find();
+      state.now = { ...CONSENTS, consents: [CONSENTS.consents[1]!] };
+      fireEvent.click(toggle);
+      await waitFor(() =>
+        expect(screen.queryByText('Google Gemini')).toBeNull(),
+      );
+      expect(state.posts).toEqual([]);
+    });
+
+    it('a failed POST keeps the switch and the copy', async () => {
+      serveBody(withBody(true), 500);
+      wrap();
+      fireEvent.click(await find());
+      expect(await screen.findByText(/Something went wrong/)).toBeTruthy();
+      expect(checked()).toBe('true');
+      expect(readConsents(user.id)?.consents[0]?.body).toBe(true);
+    });
+
+    it('offline it answers with a toast', async () => {
+      localStorage.setItem(
+        `oct.aiConsents.${user.id}`,
+        JSON.stringify(withBody(true)),
+      );
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      const state = serveBody(withBody(true));
+      wrap();
+      fireEvent.click(await find());
+      expect(await screen.findByText('Needs a connection')).toBeTruthy();
+      expect(state.posts).toEqual([]);
+    });
+
+    it('revoke moves focus to the next «Revoke», not to a switch', async () => {
+      serveBody({
+        ...CONSENTS,
+        consents: CONSENTS.consents.map((c) => ({ ...c, body: true })),
+      });
+      wrap();
+      await revoke('Google Gemini');
+      await screen.findByText('Consent revoked');
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Revoke llm.example.com:8080' }),
+      );
+    });
+  });
+
   it('a failed DELETE keeps the row and the copy', async () => {
     serve(CONSENTS, 500);
     wrap();
