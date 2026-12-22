@@ -17,7 +17,7 @@ appId: io.github.mastekator.opencalorietracker
     commands:
       - tapOn: 'Close'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 # A link handled twice would open the camera again on the way back to the app.
 - runFlow: home.yaml
@@ -26,8 +26,8 @@ appId: io.github.mastekator.opencalorietracker
     # Keeps the permissions: without it Maestro grants all of them, the location too.
     permissions: {}
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
-- assertVisible: 'Just kcal'
+- assertVisible: 'Eaten today'
 - assertNotVisible: 'Shutter.*|Take Picture|Couldn.t open the photo'
