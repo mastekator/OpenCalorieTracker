@@ -277,6 +277,8 @@
 }
 .weight-screen__table tbody tr {
   position: relative;
+  /* OCT-1252: Safari ignores `relative` on a row, so the last row's hit area covered the screen. */
+  transform: translate(0);
 }
 .weight-screen__table tbody tr:hover,
 .weight-screen__table tbody tr[data-selected] {
