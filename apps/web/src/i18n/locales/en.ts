@@ -2836,7 +2836,7 @@ export const en = {
       body_row: 'Also sent',
       body_title: 'Add body composition data?',
       body_lead:
-        'You already allowed the goal chat with {provider}. It can now use your body fat and lean mass to discuss your goal more precisely.',
+        'You already allow sending data to {provider}. If you agree, the goal chat will also use your body fat and lean mass to discuss your goal more precisely.',
       body_after: 'Revoke in Settings → AI.',
       body_skip: 'Continue without it',
       gemini_body: 'Google may use requests to improve its products.',
