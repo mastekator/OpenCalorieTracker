@@ -3,7 +3,7 @@ import type { MeResponse } from '@oct/shared';
 import { clearConsents } from './aiConsents';
 import { dbName, openUserDb } from './db';
 import { NATIVE } from '../native/flag';
-import { serverUrl } from '../native/server';
+import { isSignInUnconfirmed, serverUrl } from '../native/server';
 import { THUMBS_CACHE } from './thumbs';
 
 export const LAST_USER_KEY = 'oct.lastUser';
@@ -60,6 +60,7 @@ export async function clearLocal(userId: number) {
 
 /** The last user saved on this device, for an offline start (E-8.10); null if none. */
 export async function readOfflineUser(): Promise<MeResponse | null> {
+  if (isSignInUnconfirmed()) return null;
   const last = getLastUser();
   // Another server's copy is not this server's user, even with the same id.
   if (!last || !sameUser(last, last.id)) return null;

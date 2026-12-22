@@ -43,6 +43,19 @@ export function setUnauthenticatedHandler(handler: () => void) {
   onUnauthenticated = handler;
 }
 
+// Set by app/SessionContext.tsx: the cookie is another user's now, e.g. after a sign-in in the next tab.
+let onAccountChanged = () => {};
+export function setAccountChangedHandler(handler: () => void) {
+  onAccountChanged = handler;
+}
+
+// The user of the session on screen, set by app/SessionContext.tsx before that user's screens render.
+let copyOwner: number | undefined;
+export const getCopyOwner = () => copyOwner;
+export function setCopyOwner(userId: number | undefined) {
+  copyOwner = userId;
+}
+
 // Set by app/update.ts: a write went through, so the «save again» bar can go (OCT-25 6.2).
 let onWriteOk = () => {};
 export function setWriteOkHandler(handler: () => void) {
@@ -66,13 +79,37 @@ export function subscribeServerDown(listener: () => void) {
 /** The session probe: its 401 means "not signed in", not "session expired". */
 export const ME_PATH = '/api/auth/me';
 
-/** `fetch` of an API path: this origin with the cookie; in the app build — the saved server (ADR-0048 §1). */
-export const apiFetch = (path: string, init?: RequestInit) =>
-  NATIVE
-    ? nativeFetch(path, init)
-    : fetch(path, { credentials: 'same-origin', ...init });
+export const LOGOUT_PATH = '/api/auth/logout';
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal };
+/**
+ * `fetch` of an API path: this origin with the cookie; in the app build — the saved server (ADR-0048 §1).
+ * The web names whose copy it holds, so the server refuses another user's session (ADR-0076). The app
+ * does not: servers before that decision do not allow the header in CORS.
+ */
+export function apiFetch(path: string, init?: RequestInit, userId = copyOwner) {
+  if (NATIVE) return nativeFetch(path, init);
+  // These two sort the change out, so they work for whoever is signed in.
+  const named =
+    userId !== undefined && path !== ME_PATH && path !== LOGOUT_PATH;
+  return fetch(path, {
+    credentials: 'same-origin',
+    ...init,
+    ...(named && {
+      headers: {
+        ...(init?.headers as Record<string, string> | undefined),
+        'X-User-Id': String(userId),
+      },
+    }),
+  });
+}
+
+type Options = {
+  method?: string;
+  body?: unknown;
+  signal?: AbortSignal;
+  /** Whose local copy the request works with; by default the user on screen. */
+  userId?: number;
+};
 
 /**
  * Calls the API and returns the response parsed by `schema`.
@@ -81,7 +118,7 @@ type Options = { method?: string; body?: unknown; signal?: AbortSignal };
 export async function api<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, signal }: Options = {},
+  { method = 'GET', body, signal, userId }: Options = {},
 ): Promise<T> {
   // Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.
   if (import.meta.env.MODE === 'demo') {
@@ -90,26 +127,30 @@ export async function api<T>(
   }
   let res: Response;
   try {
-    res = await apiFetch(path, {
-      method,
-      signal,
-      headers: {
-        Accept: 'application/json',
-        // The server rejects writes from an outdated client (ADR-0012).
-        'X-Api-Version': String(API_VERSION),
-        // A Blob (photo upload, ADR-0008) goes as raw bytes with its own type.
-        ...(body === undefined
-          ? {}
-          : {
-              'Content-Type':
-                body instanceof Blob ? body.type : 'application/json',
-            }),
+    res = await apiFetch(
+      path,
+      {
+        method,
+        signal,
+        headers: {
+          Accept: 'application/json',
+          // The server rejects writes from an outdated client (ADR-0012).
+          'X-Api-Version': String(API_VERSION),
+          // A Blob (photo upload, ADR-0008) goes as raw bytes with its own type.
+          ...(body === undefined
+            ? {}
+            : {
+                'Content-Type':
+                  body instanceof Blob ? body.type : 'application/json',
+              }),
+        },
+        body:
+          body === undefined || body instanceof Blob
+            ? body
+            : JSON.stringify(body),
       },
-      body:
-        body === undefined || body instanceof Blob
-          ? body
-          : JSON.stringify(body),
-    });
+      userId,
+    );
   } catch (err) {
     if (signal?.aborted) throw err;
     if (navigator.onLine) setServerDown(true);
@@ -133,6 +174,7 @@ export async function api<T>(
 
   if (!res.ok) {
     if (error?.code === 'client_outdated') onOutdated();
+    if (error?.code === 'account_changed') onAccountChanged();
     if (error?.code === 'unauthenticated' && path !== ME_PATH)
       onUnauthenticated();
     throw typeof error?.code === 'string'

@@ -176,6 +176,9 @@ export type Db = IDBPDatabase<OctDb>;
 export const dbName = (userId: number) =>
   `${DEMO ? 'oct-demo-' : 'oct-'}${userId}`;
 
+/** Whose database it is: its requests name this user, whoever is on screen by then (ADR-0076). */
+export const userIdOf = (db: Db) => Number(db.name.split('-').pop());
+
 /** The user's own database (ADR-0011 §2). */
 export function openUserDb(userId: number) {
   return openDB<OctDb>(dbName(userId), DB_VERSION, {

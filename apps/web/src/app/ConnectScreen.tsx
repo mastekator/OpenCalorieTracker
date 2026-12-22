@@ -10,7 +10,12 @@ import {
   normalizeAddress,
   pkce,
 } from '../native/connect';
-import { serverUrl, setServerUrl, setToken } from '../native/server';
+import {
+  markSignInUnconfirmed,
+  serverUrl,
+  setServerUrl,
+  setToken,
+} from '../native/server';
 import { Banner } from '../ui/Banner/Banner';
 import { Button } from '../ui/Button/Button';
 import { Field } from '../ui/Field/Field';
@@ -117,6 +122,7 @@ export function ConnectScreen({
         nativeTokenResponseSchema,
         { method: 'POST', body: { code: res.code, verifier } },
       );
+      markSignInUnconfirmed();
       setToken(token);
       await plugin.setToken({ token });
       await onSignedIn();
