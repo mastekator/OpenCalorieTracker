@@ -505,7 +505,14 @@ describe('the base hint (ADR-0056 §3)', () => {
     const id = await t.upload();
     const want = {
       answeredBy: expect.any(Object),
-      dishes: [{ ...banana, base: { ...base, auto: true } }],
+      dishes: [
+        {
+          ...banana,
+          base: { ...base, auto: true },
+          // ADR-0074 §3: with the micros module off too (the default).
+          micros: expect.objectContaining({ photo: {} }),
+        },
+      ],
       questions: [],
     };
     expect(await (await t.recognize(id)).json()).toEqual(want);
@@ -550,7 +557,10 @@ describe('the base hint (ADR-0056 §3)', () => {
       { ...banana, food: 'banana, raw', barcode: '4607001234567' },
       { ...banana, food: 'banana, raw', printedBarcode: '12' },
     );
-    for (const d of got) expect(d).not.toHaveProperty('base');
+    for (const d of got) {
+      expect(d).not.toHaveProperty('base');
+      expect(d).not.toHaveProperty('micros');
+    }
   });
 
   it('compares after the edible part (ADR-0039)', async () => {
@@ -566,5 +576,11 @@ describe('the base hint (ADR-0056 §3)', () => {
     expect(d).toMatchObject({ edible: expect.any(Object) });
     expect((d!.kcal as number) / (d!.grams as number)).toBeCloseTo(0.89, 2);
     expect(d!.base).toMatchObject({ auto: true });
+    // Micronutrients are for the edible grams (ADR-0074 §3).
+    const banana100 = (d!.base as { micros100: { potassiumMg: number } })
+      .micros100.potassiumMg;
+    expect((d!.micros as { potassiumMg: number }).potassiumMg).toBeCloseTo(
+      (banana100 * (d!.grams as number)) / 100,
+    );
   });
 });

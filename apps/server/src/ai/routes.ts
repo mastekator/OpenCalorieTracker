@@ -59,7 +59,7 @@ import { bumpRev } from '../sync/rev.js';
 import { parseRecipe } from './parse.js';
 import { readEdiblePrefs } from '../edible/prefs.js';
 import { userAi } from './consents.js';
-import { aiMicros, withBase } from './base.js';
+import { aiMicros, photoMicros, withBase } from './base.js';
 import { applyEdible } from './edible.js';
 import { applyIngredientEdible, recognizeIngredients } from './ingredients.js';
 import type { AiCall } from './common.js';
@@ -518,7 +518,7 @@ export function aiRoutes({
       return c.json({
         ...edible,
         dishes: withBase(
-          edible.dishes,
+          photoMicros(edible.dishes, answer.dishes, foodIndex()),
           answer.dishes,
           foodIndex(),
           user.locale,
@@ -648,7 +648,7 @@ export function aiRoutes({
         return c.json({
           ...refined,
           dishes: withBase(
-            refined.dishes,
+            photoMicros(refined.dishes, answer.dishes, foodIndex()),
             answer.dishes,
             foodIndex(),
             user.locale,
