@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { List } from '../List/List';
-import { FormRow, HeightFtIn, InlineNumber, parseDecimal } from './FormList';
+import {
+  FormRow,
+  HeightFtIn,
+  InlineDate,
+  InlineNumber,
+  parseDecimal,
+} from './FormList';
 
 afterEach(cleanup);
 
@@ -89,6 +95,46 @@ describe('InlineNumber', () => {
     expect((input as HTMLInputElement).value).toBe('80.0');
   });
 
+  it('shows the unit with the first digit, but always describes the field with it', async () => {
+    const { rerender } = render(
+      <InlineNumber
+        label="Weight"
+        value={null}
+        onChange={() => {}}
+        unit="kg"
+      />,
+      { wrapper: I18nProvider },
+    );
+    const input = await screen.findByRole('textbox', { name: 'Weight' });
+    const unit = screen.getByText('kg');
+    fireEvent.focus(input);
+    expect(unit.hidden).toBe(true);
+    expect(input.getAttribute('aria-describedby')).toBe(unit.id);
+    fireEvent.change(input, { target: { value: '8' } });
+    expect(unit.hidden).toBe(false);
+    rerender(
+      <InlineNumber
+        label="Weight"
+        value={8}
+        onChange={() => {}}
+        unit="kg"
+        errorId="why"
+      />,
+    );
+    expect(input.getAttribute('aria-describedby')).toBe(unit.id);
+    rerender(
+      <InlineNumber
+        label="Weight"
+        value={8}
+        onChange={() => {}}
+        unit="kg"
+        error
+        errorId="why"
+      />,
+    );
+    expect(input.getAttribute('aria-describedby')).toBe(`${unit.id} why`);
+  });
+
   it('is as wide as the placeholder when empty', async () => {
     render(
       <InlineNumber
@@ -104,13 +150,39 @@ describe('InlineNumber', () => {
   });
 });
 
+describe('InlineDate', () => {
+  it('points to the error only while it has one', async () => {
+    const date = (error: boolean) => (
+      <InlineDate
+        label="Birth"
+        value="1996-03-14"
+        onChange={() => {}}
+        error={error}
+        errorId="why"
+      />
+    );
+    const { rerender } = render(date(false), { wrapper: I18nProvider });
+    const input = await screen.findByLabelText('Birth');
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+    rerender(date(true));
+    expect(input.getAttribute('aria-describedby')).toBe('why');
+  });
+});
+
 describe('HeightFtIn', () => {
   function Harness() {
     const [value, setValue] = useState<{
       ft: number | null;
       in: number | null;
     }>({ ft: 5, in: 11 });
-    return <HeightFtIn label="Height" value={value} onChange={setValue} />;
+    return (
+      <HeightFtIn
+        label="Height"
+        value={value}
+        onChange={setValue}
+        errorId="why"
+      />
+    );
   }
 
   it('marks 12 inches as an error, 11 is fine', async () => {
@@ -122,6 +194,9 @@ describe('HeightFtIn', () => {
     fireEvent.focus(inches);
     fireEvent.change(inches, { target: { value: '12' } });
     expect(inches.getAttribute('aria-invalid')).toBe('true');
+    expect(inches.getAttribute('aria-describedby')).toMatch(/ why$/);
+    const feet = screen.getByRole('textbox', { name: 'Height, feet' });
+    expect(feet.getAttribute('aria-describedby')).not.toContain('why');
     // Whole numbers only.
     fireEvent.change(inches, { target: { value: '1.5' } });
     expect((inches as HTMLInputElement).value).toBe('12');
