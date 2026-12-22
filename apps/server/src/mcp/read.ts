@@ -10,6 +10,7 @@ import {
   daySupplementTotals,
   daysBetween,
   fromPer100,
+  isEstimate,
   MICRO_KEYS,
   microReference,
   mlToFlOz,
@@ -28,7 +29,6 @@ import {
   type AccountSettings,
   type ApiTokenScope,
   type Meal,
-  type MicroKey,
   type Micros,
   type Nutrients,
   type ReadyDish,
@@ -126,10 +126,6 @@ const nutrients = (n: Nutrients) => ({
   carbsG: round1(n.carbsG),
 });
 
-/** The value is estimated from a photo, not read or looked up (ADR-0074 §4). */
-const isEstimated = (m: Micros | null | undefined, k: MicroKey) =>
-  !!m?.photo && m[k] !== undefined && !m.label?.includes(k);
-
 /** Known micros to 0.1; null when nothing is known (AC-1.3). The partial-coverage marks stay out. */
 const microsOut = (m: Micros | null | undefined) =>
   m
@@ -140,7 +136,7 @@ const microsOut = (m: Micros | null | undefined) =>
             round1(m[k]!),
           ]),
         ),
-        ...(MICRO_KEYS.some((k) => isEstimated(m, k)) && { estimated: true }),
+        ...(MICRO_KEYS.some((k) => isEstimate(m, k)) && { estimated: true }),
       }
     : null;
 
@@ -262,7 +258,7 @@ const dayModules = (
           {
             total: totals[k] ? round1(totals[k].total) : null,
             reference: microReference(k, profile.sex, profile.birthDate, date),
-            ...(items.some((i) => isEstimated(i.micros, k)) && {
+            ...(items.some((i) => isEstimate(i.micros, k)) && {
               estimated: true,
             }),
           },

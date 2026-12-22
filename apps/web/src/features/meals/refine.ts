@@ -22,6 +22,7 @@ import {
   type FixedField,
   type IllustrationId,
   type MayContain,
+  type Micros,
   type DishItemInput,
   type MealItemInput,
   type QuickItemInput,
@@ -142,7 +143,11 @@ export const nudgePct = (pct: number, dir: 1 | -1) =>
     ),
   );
 
-export type Question = Omit<AiQuestion, 'dish'> & { chosen?: number };
+export type Question = Omit<AiQuestion, 'dish'> & {
+  chosen?: number;
+  /** The AI's own dish before the first tap: going back to the guess brings its micros back. */
+  asked?: Pick<Dish, 'name' | 'grams' | 'micros'>;
+};
 
 const inRange = (g: number) => g >= DISH_GRAMS.min && g <= DISH_GRAMS.max;
 
@@ -415,10 +420,11 @@ export function drinkOf(
   const ml = clamp(Math.round(item.grams), DRINK_ML.max, DRINK_ML.min);
   const k = ml === Math.round(item.grams) ? 1 : ml / item.grams;
   const part = (n: number, max: number) => clamp(round1(n * k), max);
-  // Only a scanned drink brings its package micros, on the entry's own ml (ADR-0064 §4).
-  const micros = item.barcode
-    ? scaleMicros(item.micros, (v) => v * k)
-    : undefined;
+  // Only a scanned drink (ADR-0064 §4) or a photo estimate (ADR-0074 §5) brings micros, on the entry's own ml.
+  const micros =
+    item.barcode || item.micros?.photo
+      ? scaleMicros(item.micros, (v) => v * k)
+      : undefined;
   return {
     ml,
     ...(micros && { micros }),
@@ -455,9 +461,19 @@ export type Recognized = Omit<Dish, 'barcode' | 'unit'> & {
   fiberG?: number | null;
 };
 
-/** The AI's fiber estimate as the dish's micros (ADR-0053 §3); none: no micros. */
-const fiberOf = (fiberG: number | null | undefined) =>
-  typeof fiberG === 'number' ? { micros: { fiberG } } : {};
+/**
+ * The dish's micros from the answer: the AI's fiber estimate (ADR-0053 §3) only fills in what the
+ * photo estimate lacks; a label's printed ones keep their fiber (OCT-1113). None: no micros.
+ */
+const microsOf = (
+  fiberG: number | null | undefined,
+  micros?: Micros | null,
+): { micros?: Micros } =>
+  typeof fiberG === 'number' && (!micros || micros.photo)
+    ? { micros: { fiberG, photo: {}, ...micros } }
+    : micros
+      ? { micros }
+      : {};
 
 /** Initial rows of a recognition with its questions. */
 export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
@@ -472,13 +488,13 @@ export const toRows = (dishes: Recognized[], questions?: AiQuestion[]) =>
         alcohol,
         mayContain,
         fiberG,
+        micros,
         ...d
       }) => ({
         ...toRow(
           {
-            // A label's printed micros keep their fiber; the AI estimate only fills in none (OCT-1113).
-            ...(!d.micros && fiberOf(fiberG)),
             ...d,
+            ...microsOf(fiberG, micros),
             ...unitOf(unit),
             ...(barcode && { barcode }),
             ...((source ?? 'ai') === 'ai' && aiGramsOf(d.grams)),
@@ -512,10 +528,17 @@ export function answer(
     if (row.id !== id || !o || (o.recipeId && o.recipeId !== recipe?.id))
       return row;
     const q = row.question!;
+    // Another source's exact micros are not the AI's estimate: they go with the dish.
+    const asked =
+      q.asked ?? (row.source === 'ai' ? row.original : { name: '', grams: 0 });
     const common = {
       previous: undefined,
       recipe: undefined,
-      question: { ...q, chosen: option },
+      question: {
+        ...q,
+        chosen: option,
+        asked: { name: asked.name, grams: asked.grams, micros: asked.micros },
+      },
     };
     marks[row.id] = changedMark(row);
     if (o.recipeId && recipe) {
@@ -553,6 +576,12 @@ export function answer(
         ? row.shown
         : round1(grams);
     const same = nameKey(name) === nameKey(row.original.name);
+    // The same food at another weight keeps the estimate, another food has only its own fiber (ADR-0074 §5).
+    const estimate =
+      asked.grams > 0 &&
+      (option === q.guess || nameKey(name) === nameKey(asked.name))
+        ? scaleMicros(asked.micros, (v) => (v * grams) / asked.grams)
+        : undefined;
     return {
       ...row,
       ...common,
@@ -563,7 +592,7 @@ export function answer(
         proteinG,
         fatG,
         carbsG,
-        ...fiberOf(o.fiberG),
+        ...microsOf(o.fiberG, estimate),
         ...unitOf(row.original.unit),
         // Another dish: its picture follows the new name (as a rename in the sheet).
         ...(same &&
@@ -641,6 +670,7 @@ const aiRow = ({
   alcohol,
   mayContain,
   fiberG,
+  micros,
 }: RecognizedDish): Row => ({
   ...toRow({
     name,
@@ -653,7 +683,7 @@ const aiRow = ({
     ...aiGramsOf(grams),
     ...unitOf(unit),
     ...(mayContain && { mayContain }),
-    ...fiberOf(fiberG),
+    ...microsOf(fiberG, micros),
   }),
   ...(edible && { edible }),
   ...(drink && { drink: true }),
@@ -692,7 +722,7 @@ export function applyRefine(
       const fiber =
         original.micros?.fiberG === undefined && shown > 0
           ? scaleMicros(
-              fiberOf(dish.fiberG).micros,
+              microsOf(dish.fiberG).micros,
               (v) => (v * original.grams) / shown,
             )
           : undefined;
@@ -706,7 +736,7 @@ export function applyRefine(
         original: {
           ...original,
           mayContain: dish.mayContain,
-          ...(fiber && { micros: { ...original.micros, ...fiber } }),
+          ...(fiber && { micros: { ...fiber, ...original.micros } }),
         },
       };
     }

@@ -49,8 +49,8 @@
 
 .micros__pct {
   flex: none;
-  /* A fixed column, so «≥ 52 %» and «100 %» leave every bar the same length. */
-  min-inline-size: 7ch;
+  /* A fixed column, so «52 %» and «100 %» leave every bar the same length. */
+  min-inline-size: 5ch;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
@@ -60,7 +60,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.micros__big > b {
+.micros__big b {
   font-size: var(--text-title-size);
   line-height: var(--text-title-lh);
 }
@@ -118,7 +118,8 @@
 }
 
 .micros__amount {
-  flex: 1 0 auto;
+  /* Large text: the sum breaks after «/» rather than run into the chevron (OCT-1268 design review). */
+  flex: 1 1 auto;
   text-align: end;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
@@ -191,6 +192,7 @@
   color: var(--color-text-secondary);
 }
 
+.micros__salt,
 .micros__detail-ul {
   margin-bottom: var(--space-4);
 }

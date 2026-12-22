@@ -265,9 +265,10 @@ describe('fiber (ADR-0053 §3)', () => {
       { ...dish('Lentil soup', 300, 240), fiberG: 9 },
       { ...dish('Bread', 40, 100), fiberG: null },
     ]);
-    expect(dishOf(row!).micros).toEqual({ fiberG: 9 });
+    expect(dishOf(row!).micros).toEqual({ fiberG: 9, photo: {} });
     expect(dishOf({ ...row!, grams: 150, shown: 150 }).micros).toEqual({
       fiberG: 4.5,
+      photo: {},
     });
     expect(dishOf(plain!)).not.toHaveProperty('micros');
     expect(row!.original).not.toHaveProperty('fiberG');
@@ -275,7 +276,7 @@ describe('fiber (ADR-0053 §3)', () => {
       [plain!],
       [{ ...ai('Rye bread', 40, 90, 'd1'), fiberG: 2.4 }],
     );
-    expect(dishOf(refined.rows[0]!).micros).toEqual({ fiberG: 2.4 });
+    expect(dishOf(refined.rows[0]!).micros).toEqual({ fiberG: 2.4, photo: {} });
   });
 
   describe('OCT-1225: is not lost on the way', () => {
@@ -298,12 +299,12 @@ describe('fiber (ADR-0053 §3)', () => {
         option('Broth', 60, 0),
         option('Pea soup', 300),
       ]);
-      expect(microsAfter(rows, 0)).toEqual({ fiberG: 9 });
-      expect(microsAfter(rows, 1)).toEqual({ fiberG: 0 });
+      expect(microsAfter(rows, 0)).toEqual({ fiberG: 9, photo: {} });
+      expect(microsAfter(rows, 1)).toEqual({ fiberG: 0, photo: {} });
       expect(microsAfter(rows, 2)).toBeUndefined();
       // A weight set by hand stays and the fiber follows it.
       expect(microsAfter([{ ...rows[0]!, grams: 150, shown: 150 }], 0)).toEqual(
-        { fiberG: 4.5 },
+        { fiberG: 4.5, photo: {} },
       );
     });
 
@@ -316,7 +317,7 @@ describe('fiber (ADR-0053 §3)', () => {
       });
       expect(
         microsAfter(asked([share(75, 300, 6), share(50, 200, 4)]), 1),
-      ).toEqual({ fiberG: 4 });
+      ).toEqual({ fiberG: 4, photo: {} });
     });
 
     const same = (row: Row, extra: Partial<RecognizedDish>) => {
@@ -334,13 +335,13 @@ describe('fiber (ADR-0053 §3)', () => {
       } as unknown as Row['original']['mayContain'];
       const res = same(porridge(), { fiberG: 5, mayContain: gluten });
       expect(res.marks).toEqual({});
-      expect(dishOf(res.rows[0]!).micros).toEqual({ fiberG: 5 });
+      expect(dishOf(res.rows[0]!).micros).toEqual({ fiberG: 5, photo: {} });
       expect(res.rows[0]!.original.mayContain).toEqual(gluten);
 
       const halved = { ...porridge(), grams: 125, shown: 125 };
       const [row] = same(halved, { fiberG: 2.5 }).rows;
-      expect(dishOf(row!).micros).toEqual({ fiberG: 2.5 });
-      expect(row!.original.micros).toEqual({ fiberG: 5 });
+      expect(dishOf(row!).micros).toEqual({ fiberG: 2.5, photo: {} });
+      expect(row!.original.micros).toEqual({ fiberG: 5, photo: {} });
     });
 
     it('«Refine» leaves known fiber, other micros and dishes of other sources alone', () => {
@@ -356,6 +357,7 @@ describe('fiber (ADR-0053 §3)', () => {
       expect(fiberAfter(withMicros(porridge(), { ironMg: 2 }))).toEqual({
         ironMg: 2,
         fiberG: 5,
+        photo: {},
       });
       expect(fiberAfter(bread())).toBeUndefined();
       expect(dishOf(same(porridge(), {}).rows[0]!).micros).toBeUndefined();
@@ -743,6 +745,97 @@ describe('gross → edible (ADR-0039 §5)', () => {
   });
 });
 
+describe('a plain food’s micros from a photo (ADR-0074 §5, AC-E.1)', () => {
+  const micros = { fiberG: 3, potassiumMg: 400, sodiumMg: 1, photo: {} };
+  const banana = { ...dish('Banana', 120, 107), fiberG: 9, micros };
+  const microsOfRow = (row: Row | undefined) => dishOf(row!).micros;
+  const half = { fiberG: 1.5, potassiumMg: 200, sodiumMg: 0.5, photo: {} };
+
+  it('reach the dish with the mark, the base fiber first; the model’s only fills in a missing one', () => {
+    expect(microsOfRow(toRows([banana])[0])).toEqual(micros);
+    const noFiber = { potassiumMg: 400, sodiumMg: 1, photo: {} };
+    expect(microsOfRow(toRows([{ ...banana, micros: noFiber }])[0])).toEqual({
+      ...micros,
+      fiberG: 9,
+    });
+  });
+
+  it('follow the grams', () => {
+    const [row] = toRows([banana]);
+    expect(microsOfRow({ ...row!, grams: 60, shown: 60 })).toEqual(half);
+  });
+
+  it('«Refine»: a changed and a new dish take the answer’s, an unchanged one keeps its own', () => {
+    const items = [{ name: 'Milk', grams: 50, known: true }];
+    const [first, second] = toRows([
+      banana,
+      {
+        ...dish('Porridge', 200, 180),
+        micros: { ironMg: 2, photo: { items } },
+      },
+    ]);
+    const { rows } = applyRefine(
+      [first!, second!],
+      [
+        { ...ai('Apple', 100, 52, 'd1'), micros: { vitCMg: 5, photo: {} } },
+        { ...ai('Porridge', 200, 180, 'd2'), fiberG: 4 },
+        { ...ai('Egg', 50, 70), micros: { vitDMcg: 1, photo: {} } },
+      ],
+    );
+    expect(rows.map(microsOfRow)).toEqual([
+      { vitCMg: 5, photo: {} },
+      // The missing fiber comes in, the ingredients stay.
+      { fiberG: 4, ironMg: 2, photo: { items } },
+      { vitDMcg: 1, photo: {} },
+    ]);
+  });
+
+  it('«Recognize again» takes the new answer’s', () => {
+    const { rows } = applyAgain(toRows([banana]), [
+      { ...ai('Banana', 60, 54), micros: half },
+    ]);
+    expect(rows.map(microsOfRow)).toEqual([half]);
+  });
+
+  it('an answer: another food drops them, another weight scales, the guess brings them back', () => {
+    const option = (name: string, grams: number, fiberG?: number) => ({
+      label: name,
+      ...dish(name, grams, grams),
+      ...(fiberG !== undefined && { fiberG }),
+    });
+    let rows = toRows(
+      [banana],
+      [
+        {
+          dish: 0,
+          text: 'Which?',
+          guess: 0,
+          options: [
+            option('Banana', 120),
+            option('Plantain', 120, 2),
+            option('Banana', 60),
+          ],
+        },
+      ],
+    );
+    const tap = (i: number) => {
+      rows = answer(rows, rows[0]!.id, i).rows;
+      return microsOfRow(rows[0]);
+    };
+    expect(tap(1)).toEqual({ fiberG: 2, photo: {} });
+    expect(tap(0)).toEqual(micros);
+    expect(tap(1)).toEqual({ fiberG: 2, photo: {} });
+    expect(tap(2)).toEqual(half);
+  });
+
+  it('a label’s and a product’s values come without the estimate (AC-C.1)', () => {
+    const label = { vitCMg: 10, label: ['vitCMg' as const] };
+    expect(
+      microsOfRow(toRows([{ ...banana, source: 'label', micros: label }])[0]),
+    ).toEqual(label);
+  });
+});
+
 describe('drinks from a photo (ADR-0028 §6)', () => {
   const entry = (item: DishItemInput) => ({
     clientId: crypto.randomUUID(),
@@ -784,7 +877,12 @@ describe('drinks from a photo (ADR-0028 §6)', () => {
     expect(d.ml).toBe(2000);
     expect(d.barcode).toBe('4006381333931');
     expect(d.micros).toMatchObject({ vitCMg: 200, potassiumMg: 4000 });
-    // Without a barcode (AI, own drink, recipe) the entry carries none.
+    // ADR-0074 §5: a photo estimate goes too, on the entry's ml.
+    const photo = { potassiumMg: 5000, photo: {} };
+    expect(
+      drinkOf({ ...juice, barcode: undefined, micros: photo }, 'drinks').micros,
+    ).toEqual({ potassiumMg: 4000, photo: {} });
+    // Without either (own drink, recipe) the entry carries none.
     const ai = drinkOf({ ...juice, barcode: undefined }, 'drinks');
     expect(ai).not.toHaveProperty('micros');
     expect(ai).not.toHaveProperty('barcode');

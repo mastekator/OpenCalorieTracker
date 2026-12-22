@@ -1,9 +1,10 @@
 import {
   aboveUpperLevel,
   dayContributors,
-  MICRO_COVERAGE_FULL,
+  isEstimate,
   MICRO_COVERAGE_PARTIAL,
   MICRO_KEYS,
+  microSign,
   moreFromSupplements,
   SUBSTANCES,
   SUPPS_ONLY_UL,
@@ -25,7 +26,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from '../supplements/format';
 import { useVolume } from '../water/format';
 import { microsDay, type MicrosProfile } from './day';
-import { Spoken } from './MicrosLine';
+import { Signed } from './MicrosLine';
 import { coverageOf, microNum, microPct } from './share';
 import './MicrosSheet.css';
 import { SEP } from '../../i18n/translate';
@@ -83,15 +84,18 @@ export function MicrosSheet({
     withSupps,
     empty,
     shareOf,
+    isEst,
+    signOf,
+    noData,
   } = microsDay(meals, profile, date, allDrinks, supplements?.doses);
   const names = new Map(supplements?.list.map((s) => [s.id, s.name]));
-  const amount = (k: SubstanceKey, v: number) =>
-    `${microNum(locale, v)}\u00a0${t(`micros.unit.${SUBSTANCES[k].unit}`)}`;
+  const amount = (k: SubstanceKey, v: number, estimated = false) =>
+    `${microNum(locale, v, estimated)}\u00a0${t(`micros.unit.${SUBSTANCES[k].unit}`)}`;
   const split = (k: MicroKey) => {
     const tot = totals[k];
     if (!tot?.supps) return null;
     const text = t('micros.day.from_food_supps', {
-      food: tot.food === undefined ? '—' : amount(k, tot.food),
+      food: tot.food === undefined ? '—' : amount(k, tot.food, isEst(k)),
       supps: amount(k, tot.supps),
     });
     // Each part stays whole; the line breaks only at « · » (OCT-946 R).
@@ -126,15 +130,6 @@ export function MicrosSheet({
     );
   };
   const pct = (ratio: number) => microPct(locale, ratio);
-  const pctAtLeast = (ratio: number, atLeast: boolean) =>
-    atLeast ? (
-      <Spoken
-        shown={`≥\u00a0${pct(ratio)}`}
-        spoken={t('micros.at_least', { pct: pct(ratio) })}
-      />
-    ) : (
-      pct(ratio)
-    );
   const close = () => {
     setKey(null);
     onClose();
@@ -191,18 +186,23 @@ export function MicrosSheet({
         }}
       >
         <p className="micros__big">
-          <b>{amount(key, total)}</b>{' '}
+          <Signed sign={signOf(key)} strong>
+            {amount(key, total, isEst(key))}
+          </Signed>{' '}
           <small>
             {t('micros.of', { ref: amount(key, ref) })}
-            {share && (
+            {share !== null && (
               <>
                 {SEP}
-                {pctAtLeast(share.ratio, share.atLeast)}
+                {pct(share)}
               </>
             )}
           </small>
         </p>
         {sub && <p className="micros__note micros__split">{sub}</p>}
+        {key === 'sodiumMg' && isEst(key) && (
+          <p className="micros__note micros__salt">{t('micros.salt_photo')}</p>
+        )}
         {ul && <p className="micros__detail-ul">{ul}</p>}
         <List
           title={t('micros.top')}
@@ -210,10 +210,15 @@ export function MicrosSheet({
         >
           {top.map((c, i) => {
             const { value, share: part } = c;
-            const v = amount(key, value);
-            // A recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
-            const partial =
-              c.kind === 'dish' && c.item.micros?.known?.[key] !== undefined;
+            // A supplement is exact; a recipe portion with a gap in its data is a lower bound (ADR-0063 §1).
+            const m = c.kind === 'supplement' ? undefined : c.item.micros;
+            const est = isEstimate(
+              m,
+              key,
+              c.kind === 'dish' ? c.item.source : undefined,
+            );
+            const sign = microSign(key, est, m?.known?.[key] !== undefined);
+            const v = amount(key, value, est);
             let description;
             if (c.kind === 'supplement') description = suppSub(c.supplementId);
             else if (c.kind === 'drink')
@@ -240,12 +245,17 @@ export function MicrosSheet({
                   <>
                     {/* Two lines, so a long dish name keeps its width at 320 px (OCT-998 design review). */}
                     <span className="micros__src" aria-hidden="true">
-                      <span>{partial ? `≥\u00a0${v}` : v}</span>
+                      <span>{sign ? `${sign}\u00a0${v}` : v}</span>
                       <span>{pct(part)}</span>
                     </span>
                     <span className="micros-sr">
                       {t('micros.dish_share', {
-                        value: partial ? t('micros.at_least', { pct: v }) : v,
+                        value: sign
+                          ? t(
+                              sign === '≈' ? 'micros.about' : 'micros.at_least',
+                              { value: v },
+                            )
+                          : v,
                         pct: pct(part),
                       })}
                     </span>
@@ -280,6 +290,14 @@ export function MicrosSheet({
   }
 
   const cover = coverageOf(day);
+  // Only the signs on the screen are explained.
+  const signs = MICRO_KEYS.filter((k) => !noData(k)).map(signOf);
+  const hint = [
+    signs.includes('≈') && t('micros.sign_about'),
+    signs.includes('≥') && t('micros.sign_at_least'),
+  ]
+    .filter(Boolean)
+    .join('; ');
   const noSex = !profile.sex;
   return (
     <Sheet open={open} onClose={close} title={title}>
@@ -306,14 +324,13 @@ export function MicrosSheet({
                     pct: pct(cover.micros),
                     fiber: pct(cover.fiber),
                   })}
-              {cover.micros < MICRO_COVERAGE_FULL &&
-                ` ${t('micros.covers_hint')}`}
+              {hint && ` ${hint}.`}
             </p>
           )}
           <List>
             {MICRO_KEYS.map((k) => {
               const tot = totals[k];
-              if (tot === undefined)
+              if (!tot || noData(k))
                 return (
                   <ListRow
                     key={k}
@@ -334,18 +351,21 @@ export function MicrosSheet({
                   description={
                     <>
                       {sub && <span className="micros__split">{sub}</span>}
-                      {share ? (
+                      {k === 'sodiumMg' && isEst(k) && (
+                        <span className="micros__split">
+                          {t('micros.salt_photo_short')}
+                        </span>
+                      )}
+                      {share !== null ? (
                         <span className="micros__meter">
                           <span className="micros__bar" aria-hidden="true">
                             <i
                               style={{
-                                width: `${Math.min(100, share.ratio * 100)}%`,
+                                width: `${Math.min(100, share * 100)}%`,
                               }}
                             />
                           </span>
-                          <span className="micros__pct">
-                            {pctAtLeast(share.ratio, share.atLeast)}
-                          </span>
+                          <span className="micros__pct">{pct(share)}</span>
                         </span>
                       ) : (
                         t('micros.low_row')
@@ -358,8 +378,11 @@ export function MicrosSheet({
                   <span className="micros__head">
                     <span>{t(`micros.key.${k}`)}</span>
                     <span className="micros__amount">
-                      <b className="micros__v">{microNum(locale, tot.total)}</b>{' '}
-                      / {amount(k, ref)}
+                      <Signed sign={signOf(k)} strong>
+                        {microNum(locale, tot.total, isEst(k))}
+                      </Signed>
+                      {'\u00a0/ '}
+                      {amount(k, ref)}
                     </span>
                   </span>
                 </ListRow>

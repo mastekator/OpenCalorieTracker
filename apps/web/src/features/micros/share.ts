@@ -7,8 +7,8 @@ import {
 } from '@oct/shared';
 
 /**
- * Share of the reference a row shows (OCT-786): null under PARTIAL coverage (sums only),
- * `atLeast` («≥») below FULL. No coverage means a 0 kcal day: nothing is missing.
+ * Share of the reference a row shows (OCT-786): null under PARTIAL coverage (sums only).
+ * No coverage means a 0 kcal day: nothing is missing.
  */
 export function microShare(
   value: number,
@@ -16,8 +16,7 @@ export function microShare(
   coverage: number | undefined,
 ) {
   const c = coverage ?? MICRO_COVERAGE_FULL;
-  if (c < MICRO_COVERAGE_PARTIAL) return null;
-  return { ratio: value / ref, atLeast: c < MICRO_COVERAGE_FULL };
+  return c < MICRO_COVERAGE_PARTIAL ? null : value / ref;
 }
 
 /** The coverage line: the lowest over the nutrients some dish knows, fiber apart (OCT-786 §5). */
@@ -36,10 +35,13 @@ export function coverageOf(day: DayMicros) {
 export const microUnit = (key: MicroKey) =>
   key.endsWith('Mcg') ? 'mcg' : key.endsWith('Mg') ? 'mg' : 'g';
 
-/** Below 100 with one decimal, otherwise whole with grouping (OCT-786). */
-export const microNum = (locale: string, v: number) =>
+/**
+ * Below 100 with one decimal, otherwise whole with grouping (OCT-786). An estimate is whole from 10:
+ * tenths would claim precision it doesn't have (OCT-1228 §1).
+ */
+export const microNum = (locale: string, v: number, estimated = false) =>
   new Intl.NumberFormat(locale, {
-    maximumFractionDigits: v < 100 ? 1 : 0,
+    maximumFractionDigits: v < (estimated ? 10 : 100) ? 1 : 0,
   }).format(v);
 
 export const microPct = (locale: string, ratio: number) =>

@@ -454,9 +454,10 @@ export async function syncHealthMeals(
     )
       continue;
     // Dishes only, no drinks or supplements; a key no dish knows is left out (ADR-0068 §1).
-    const micros: Partial<Record<MicroKey, number>> = dayMicros(
-      dishesOf([meal]),
-    ).totals;
+    const { totals, estimated } = dayMicros(dishesOf([meal]));
+    const micros: Partial<Record<MicroKey, number>> = { ...totals };
+    // Added salt isn't on a photo: Health would show the low number with no mark (ADR-0074 §8).
+    if (estimated.includes('sodiumMg')) delete micros.sodiumMg;
     await attempt(
       plugin.writeMeal({
         id: meal.clientId,

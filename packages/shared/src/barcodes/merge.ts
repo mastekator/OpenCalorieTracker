@@ -1,5 +1,5 @@
 import type { AiQuestion, RecognizedDish } from '../recognition.js';
-import { scaleMicros, type Micros } from '../micros/micros.js';
+import { scaleMicros } from '../micros/micros.js';
 import { round1, type DishUnit } from '../units.js';
 import { amountGrams, defaultAmount } from './amount.js';
 import type {
@@ -20,8 +20,6 @@ export type PackageHintDish = RecognizedDish & {
   packG?: number;
   /** Pieces in the package, when printed (ADR-0050 §1). */
   pieces?: number;
-  /** `?mode=label`: the printed micronutrients for `grams` (ADR-0064 §1). */
-  micros?: Micros;
 };
 
 /** A dish for the edit screen after `mergePackages`. */
@@ -38,8 +36,6 @@ export type MergedDish = Omit<RecognizedDish, 'confidence' | 'ref' | 'unit'> & {
   /** A dish without a found product: the printed package weight and pieces, counted in shares (ADR-0050 §2). */
   packG?: number;
   pieces?: number;
-  /** A found product's or the label's printed micronutrients. */
-  micros?: Micros;
   /** Another code the AI read on the package, offered as «Replace» (ADR-0036 §4). */
   alt?: {
     code: string;
@@ -117,6 +113,12 @@ export function mergePackages(
       ...(dish.drink && { drink: true }),
       ...(dish.drink && dish.alcohol && { alcohol: true }),
     };
+    // Lost here, every photo dish came to the edit screen without them (OCT-1268).
+    const aiOnly = {
+      ...(typeof dish.fiberG === 'number' && { fiberG: dish.fiberG }),
+      ...(dish.mayContain && { mayContain: dish.mayContain }),
+      ...(dish.micros && { micros: dish.micros }),
+    };
     // Lost on a label dish, so a package with its table read had no shares (OCT-914).
     const pack = {
       ...(dish.packG && { packG: dish.packG }),
@@ -182,6 +184,7 @@ export function mergePackages(
       const name = product.name?.slice(0, NAME_MAX) ?? values.name;
       push(i, {
         ...values,
+        ...aiOnly,
         name,
         unit: product.per,
         source: 'ai',
@@ -193,6 +196,7 @@ export function mergePackages(
     } else {
       push(i, {
         ...values,
+        ...aiOnly,
         source: 'ai',
         barcode,
         confidence,

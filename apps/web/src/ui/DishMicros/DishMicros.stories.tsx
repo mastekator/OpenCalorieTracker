@@ -1,7 +1,7 @@
 import type { MicroKey } from '@oct/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import { largerText, largeText, textRect } from '../../../.storybook/largeText';
 import { DishMicros } from './DishMicros';
 
 const meta = {
@@ -45,7 +45,24 @@ export const OpenFoodFactsDark: Story = {
   args: { source: 'barcode' },
   globals: dark,
 };
-/** Recognized from a photo: fiber is an AI estimate, no micronutrients. */
+/** A plain food from a photo (ADR-0074): «≈», «≥» and the salt note at sodium. */
+const estimate = {
+  source: 'ai',
+  micros: {
+    fiberG: 3.1,
+    sodiumMg: 1.2,
+    potassiumMg: 429.6,
+    calciumMg: 6,
+    ironMg: 0.3,
+    magnesiumMg: 32.4,
+    vitCMg: 10.4,
+    photo: {},
+  },
+};
+export const Estimate: Story = { args: estimate };
+export const EstimateDark: Story = { args: estimate, globals: dark };
+export const EstimateRussian: Story = { args: estimate, globals: ru };
+/** Recognized from a photo: the model's fiber only, no estimate of the rest. */
 const ai = { source: 'ai', micros: { fiberG: 4 } };
 export const Photo: Story = { args: ai };
 export const PhotoDark: Story = { args: ai, globals: dark };
@@ -106,16 +123,25 @@ const labelLong = {
     label: ['vitCMg', 'calciumMg', 'sodiumMg'] as MicroKey[],
   },
 };
+/** Every name and value stays inside the card, and a value never lies on its name. */
 const noOverlap: Story['play'] = async ({ canvasElement }) => {
   const c = within(canvasElement);
-  await c.findAllByText(/с этикетки|from the label/);
+  await c.findByText(/^(Клетчатка|Fiber)$/);
+  // The card, not the list: a list too wide for the card grows past it.
+  const el = canvasElement.querySelector('.dish-micros')!;
+  const box = el.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(el).paddingInlineEnd);
+  const card = { left: box.left + pad, right: box.right - pad };
   for (const dt of canvasElement.querySelectorAll('dt')) {
-    const dd = dt.nextElementSibling as HTMLElement;
-    // Text overflowing its own cell is what overlapped the neighbour.
-    for (const cell of [dt, dd])
-      await expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
-    const a = dt.getBoundingClientRect();
-    await expect(a.right).toBeLessThanOrEqual(dd.getBoundingClientRect().left);
+    const name = textRect(dt);
+    const value = textRect(dt.nextElementSibling!);
+    for (const r of [name, value]) {
+      await expect(r.left).toBeGreaterThanOrEqual(card.left - 0.5);
+      await expect(r.right).toBeLessThanOrEqual(card.right + 0.5);
+    }
+    await expect(
+      name.right <= value.left || name.bottom <= value.top + 0.5,
+    ).toBe(true);
   }
 };
 export const LabelPart320LargeText: Story = {
@@ -134,6 +160,28 @@ export const LabelPart320LargeTextDark: Story = {
   args: labelLong,
   globals: { ...narrow, theme: 'dark' },
   decorators: [largeText],
+  play: noOverlap,
+};
+const estimateLong = {
+  ...estimate,
+  micros: { ...estimate.micros, sodiumMg: 12450, potassiumMg: 12429.6 },
+};
+export const Estimate320LargeText: Story = {
+  args: estimateLong,
+  globals: narrow,
+  decorators: [largerText],
+  play: noOverlap,
+};
+export const Estimate320LargeTextEnglish: Story = {
+  args: estimateLong,
+  globals: { ...narrow, locale: 'en' },
+  decorators: [largerText],
+  play: noOverlap,
+};
+export const Estimate320LargeTextDark: Story = {
+  args: estimateLong,
+  globals: { ...narrow, theme: 'dark' },
+  decorators: [largerText],
   play: noOverlap,
 };
 export const LabelAll: Story = { args: labelAll };

@@ -239,6 +239,22 @@ describe('FoodSearch in the manual sheet (OCT-601)', () => {
     );
   });
 
+  it('«Earlier» with a photo estimate: typed calories keep it (ADR-0074 §5)', async () => {
+    const micros = { fiberG: 4, ironMg: 2, photo: {} };
+    const { onAdd, search } = await setup({
+      history: async () => [{ ...BUCKWHEAT, micros }],
+    });
+    search('buck');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Buckwheat with chicken/ }),
+    );
+    fireEvent.change(screen.getByLabelText(/^Calories ·/), {
+      target: { value: '150' },
+    });
+    add();
+    expect(onAdd.mock.calls[0]![0].micros).toEqual(micros);
+  });
+
   it('«Earlier» carries micros scaled to the weight; typed calories drop them (ADR-0053 §2)', async () => {
     const { onAdd, search } = await setup({
       history: async () => [{ ...BUCKWHEAT, micros: { fiberG: 4 } }],

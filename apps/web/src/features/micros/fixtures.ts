@@ -5,7 +5,9 @@ const dish = (
   kcal: number,
   grams: number,
   micros: Micros | null,
-) => ({ name, kcal, grams, unit: 'g', micros }) as Meal['items'][number];
+  source = 'food',
+) =>
+  ({ name, kcal, grams, unit: 'g', micros, source }) as Meal['items'][number];
 
 const meal = (
   clientId: string,
@@ -98,6 +100,79 @@ export const LOW_DAY: Meal[] = [
       vitCMg: 12,
     }),
     dish('Photo dish', 560, 300, { fiberG: 8.1 }),
+  ]),
+];
+
+/** A regular day by photo (ADR-0074): estimates, a scanned yogurt with exact data. */
+export const PHOTO_DAY: Meal[] = [
+  meal('b', 'breakfast', [
+    dish(
+      'Banana',
+      107,
+      120,
+      {
+        fiberG: 3.1,
+        sodiumMg: 1.2,
+        potassiumMg: 429.6,
+        calciumMg: 6,
+        ironMg: 0.3,
+        magnesiumMg: 32.4,
+        vitCMg: 10.4,
+        vitDMcg: 0,
+        photo: {},
+      },
+      'ai',
+    ),
+    dish(
+      'Yogurt 2.5%',
+      100,
+      150,
+      { sodiumMg: 70, potassiumMg: 210, calciumMg: 180, magnesiumMg: 18 },
+      'barcode',
+    ),
+  ]),
+  // The name has 80 characters with a 40-character word.
+  meal('l', 'lunch', [
+    dish(
+      "Grandma's soft boiled chicken egg with Rindfleischgemüseeintopfmitkräuternundknq",
+      155,
+      110,
+      {
+        fiberG: 0,
+        sodiumMg: 73,
+        potassiumMg: 137.5,
+        calciumMg: 55,
+        ironMg: 1.3,
+        magnesiumMg: 11,
+        vitCMg: 0,
+        vitDMcg: 2.4,
+        photo: {},
+      },
+      'history',
+    ),
+  ]),
+];
+
+/** Estimated sums of five digits: the longest amounts of the day sheet. */
+export const PHOTO_BIG_DAY: Meal[] = [
+  meal('d', 'dinner', [
+    dish(
+      'Sunflower seeds',
+      9900,
+      1700,
+      {
+        fiberG: 146.2,
+        sodiumMg: 12450,
+        potassiumMg: 12429.6,
+        calciumMg: 11326,
+        ironMg: 189.3,
+        magnesiumMg: 15525,
+        vitCMg: 1023.8,
+        vitDMcg: 0,
+        photo: {},
+      },
+      'ai',
+    ),
   ]),
 ];
 
