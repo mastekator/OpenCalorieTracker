@@ -7,10 +7,11 @@ import {
 import { sanitizeDish } from './recognize.js';
 
 /** Prompt rules for AI questions, shared by recognition and refining (ADR-0020 §4). */
-export const QUESTIONS_PROMPT = `For every dish set "confusedWith". For most dishes it is an empty string: any plain or single food (an egg, a banana, bread, a pastry, sushi, a sausage, seafood), a dish whose look-alikes differ only in filling, flavour, sauce or brand, black coffee without milk, and a dish the user named in their words.
-Fill it, even when you are sure, only when a dish with another name, made differently or of other ingredients, looks the same on a photo; then it is the name of that other dish:
+export const QUESTIONS_PROMPT = `For every dish set "confusedWith": the name of another dish that looks the same on a photo but is made differently or has other ingredients. It never changes "name", which stays your best answer.
+Always fill it for these, even when you are sure:
 - coffee with milk: latte, cappuccino, flat white;
-- a mixed plate (rice with several sides, pilaf, bibimbap, a set lunch) or a national dish that looks like a simple one: nasi campur, chicken with rice, nasi goreng.
+- a mixed plate (rice with several sides, rice with meat, fish or greens, pilaf, bibimbap, a set lunch) or a national dish that looks like a simple one: nasi campur, chicken with rice, nasi goreng.
+For most other dishes it is an empty string: any plain or single food (an egg, a banana, bread, a pastry, sushi, a sausage, seafood), a dish whose look-alikes differ only in filling, flavour or brand, black coffee without milk, and a dish the user named in their words.
 Then fill "questions", at most 3, at most one per dish; "dish" is the dish's index in "dishes".
 1. "What is it?" is required for every dish with a non-empty "confusedWith", even when you are sure and the kcal are close; never ask it about a dish with an empty one:
 - "what" is true;
