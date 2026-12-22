@@ -278,9 +278,36 @@ describe('suggestNorm', () => {
       expect(s.proteinPct + s.fatPct + s.carbsPct).toBe(100);
       expect(s.fatPct).toBe(30);
       expect(s.proteinPct).toBe(
-        Math.round(((macrosFor(s.kcal, 80).proteinG * 4) / s.kcal) * 100),
+        Math.round(
+          ((macrosFor(s.kcal, { ...profile, weightKg: 80 }).proteinG * 4) /
+            s.kcal) *
+            100,
+        ),
       );
     }
+  });
+});
+
+describe('suggestNorm with a body fat goal (ADR-0070 §6)', () => {
+  it('gives the protein calculateNorm gives for the same kcal', () => {
+    const p: Profile = {
+      ...profile,
+      goal: 'lose',
+      weightKg: 82,
+      targetWeightKg: 76,
+      targetFatPct: 15,
+    };
+    const norm = calculateNorm(p, today);
+    if (norm.status !== 'ok') throw new Error(norm.status);
+    const s = suggestNorm(
+      exp(norm.kcal - norm.steps.deltaKcal),
+      p,
+      null,
+      today,
+    )!;
+    expect(s.kcal).toBe(norm.kcal);
+    expect(norm.proteinG).toBe(149);
+    expect(s.proteinPct).toBe(Math.round((149 * 400) / norm.kcal));
   });
 });
 

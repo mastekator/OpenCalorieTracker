@@ -71,7 +71,8 @@ import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
 import { SEP } from '../../i18n/translate';
 
-type Field = keyof Profile;
+// The body fat goal gets its field in the form with OCT-1239.
+type Field = Exclude<keyof Profile, 'targetFatPct'>;
 type FtIn = { ft: number | null; in: number | null };
 
 const FIELDS: Field[] = [

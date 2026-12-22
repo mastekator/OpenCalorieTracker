@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { HEIGHT_CM } from '../units.js';
-import { weightKgSchema as weightKg } from '../weight/schemas.js';
+import { HEIGHT_CM, round1 } from '../units.js';
+import {
+  bodyFatPctSchema,
+  weightKgSchema as weightKg,
+} from '../weight/schemas.js';
 import { addDays, addYears, ageYears } from '../dates.js';
 
 export const sexSchema = z.enum(['male', 'female']);
@@ -44,6 +47,8 @@ export const profileSchema = z
     goal: goalSchema.nullable(),
     targetWeightKg: weightKg.nullable(),
     deadline: z.iso.date().nullable(),
+    /** Body fat goal, % (ADR-0070 §1): any goal, needs no target weight; absent = not sent by an older client. */
+    targetFatPct: bodyFatPctSchema.nullable().optional(),
   })
   .refine(
     (p) => p.targetWeightKg === null || p.goal === 'lose' || p.goal === 'gain',
@@ -95,6 +100,18 @@ export const targetWeightError = (p: Profile) => {
     return 'target_not_above_weight';
   return null;
 };
+
+/**
+ * To lose, the body fat goal is below the current % as the user sees it (ADR-0070 §1). Without
+ * readings (`basis` null) there is nothing to compare. Checked like `targetWeightError`.
+ */
+export const targetFatError = (p: Profile, basis: { fatPct: number } | null) =>
+  p.goal === 'lose' &&
+  p.targetFatPct != null &&
+  basis !== null &&
+  p.targetFatPct >= round1(basis.fatPct)
+    ? 'target_fat_not_below_current'
+    : null;
 
 export const DIET_TYPES = [
   'none',

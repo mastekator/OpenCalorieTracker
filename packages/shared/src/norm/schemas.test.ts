@@ -108,6 +108,16 @@ describe('manualNormSchema', () => {
   });
 });
 
+describe('targetFatPct', () => {
+  it('is optional, 3–60 with a 0.1 step, for any goal without a target weight', () => {
+    for (const targetFatPct of [undefined, null, 3, 15.1, 60])
+      for (const goal of [null, 'lose', 'maintain', 'gain'])
+        expect(paths({ ...empty, goal, targetFatPct })).toEqual([]);
+    for (const targetFatPct of [2.9, 60.1, 15.15, '15'])
+      expect(paths({ ...empty, targetFatPct })).toEqual(['targetFatPct']);
+  });
+});
+
 describe('dietSchema', () => {
   it('dedupes avoid in list order and empties a blank custom', () => {
     expect(
