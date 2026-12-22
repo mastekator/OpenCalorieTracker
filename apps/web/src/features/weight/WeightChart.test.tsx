@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { WeightChart } from './WeightChart';
 
@@ -68,4 +68,33 @@ it('body fat: the goal is a percentage with pounds too (OCT-1240)', async () => 
   );
   expect(Math.min(...axis)).toBeLessThanOrEqual(20);
   expect(Math.max(...axis)).toBeLessThanOrEqual(30);
+});
+
+it('the mouse moves from the plot onto the tip without closing it (OCT-1273)', async () => {
+  const onSelect = vi.fn();
+  const { container } = render(
+    <I18nProvider>
+      <WeightChart
+        points={points}
+        trend={null}
+        start="2026-10-30"
+        today="2026-11-16"
+        units="metric"
+        target={null}
+        label="Weight chart"
+        selected="2026-11-08"
+        onSelect={onSelect}
+        onEdit={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  const plot = await screen.findByRole('img', { name: 'Weight chart' });
+  const tip = container.querySelector('.wchart__tip')!;
+  fireEvent.pointerOut(plot, { pointerType: 'mouse', relatedTarget: tip });
+  expect(onSelect).not.toHaveBeenCalled();
+  fireEvent.pointerOut(tip, {
+    pointerType: 'mouse',
+    relatedTarget: document.body,
+  });
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(null);
 });

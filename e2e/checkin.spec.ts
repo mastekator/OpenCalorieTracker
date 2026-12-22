@@ -283,3 +283,94 @@ test('A new screen opens at its top; back returns to the scrolled Today (OCT-115
     .poll(() => page.evaluate(() => scrollY))
     .toBeGreaterThan(before / 2);
 });
+
+// Here for seed(). OCT-1252: in Safari 26 the hit area of the last table row covered the screen.
+for (const width of [1024, 1280])
+  test(`Weight on desktop: every control and row takes its own click, ${width} px (OCT-1252)`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seed(page, `rows-${width}-${browserName}`);
+    for (const ago of [1, 2, 3]) {
+      const w = await page.request.put(`/api/weighings/${day(ago)}`, {
+        data: { weightKg: 88, bodyFatPct: 25 },
+      });
+      expect(w.ok()).toBe(true);
+    }
+    await page.goto('/');
+    await page.getByRole('button', { name: 'All weigh-ins' }).click();
+    const rows = page.locator('.weight-screen__table tbody tr');
+    // 30 from seed() and today's from the profile: the row index is the days ago.
+    await expect(rows).toHaveCount(31);
+
+    // The WebKit of Playwright no longer has the bug, so the clicks below pass without the fix:
+    // only this check of the style fails then.
+    for (const i of [0, 15, 30])
+      await expect(rows.nth(i)).not.toHaveCSS('transform', 'none');
+
+    const sheet = page.getByRole('dialog');
+    const close = async () => {
+      await sheet.getByRole('button', { name: 'Close' }).click();
+      await expect(sheet).toHaveCount(0);
+    };
+    const short = (ago: number) =>
+      new Date(`${day(ago)}T00:00:00Z`).toLocaleDateString('en-US', {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+      });
+
+    for (const mode of ['Body fat', 'Weight']) {
+      const tab = page.getByRole('radio', { name: mode, exact: true });
+      await tab.click();
+      await expect(tab).toBeChecked();
+    }
+    const year = page.getByRole('radio', { name: 'Year', exact: true });
+    await year.click();
+    await expect(year).toBeChecked();
+
+    await page.getByRole('button', { name: 'Log weight' }).click();
+    await expect(
+      sheet.getByRole('heading', { name: 'Log weight' }),
+    ).toBeVisible();
+    await close();
+
+    // Not on the date, where the button itself is: the weight and the source columns.
+    for (const [i, cell] of [
+      [0, 1],
+      [15, 3],
+      [30, 1],
+    ] as const) {
+      const td = rows.nth(i).locator('td').nth(cell);
+      // The row's button lies over the cell, which click() refuses: a real click at its middle.
+      await td.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const box = (await td.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(
+        sheet.getByRole('heading', {
+          name: new RegExp(`^Weigh-in.*${short(i)}$`),
+        }),
+      ).toBeVisible();
+      await close();
+    }
+
+    // «Edit» on the chart: the keyboard picks a weighing, as a mouse click on the plot opens it at once.
+    await page.locator('.wchart__plot').press('ArrowLeft');
+    await page.locator('.wchart__tip').click();
+    await expect(
+      sheet.getByRole('heading', { name: /^Weigh-in/ }),
+    ).toBeVisible();
+    await close();
+
+    // The mouse picks on the plot, then goes to the tip, which stays (OCT-1273).
+    await page.locator('.wchart__plot').hover();
+    await page.locator('.wchart__tip').click();
+    await expect(
+      sheet.getByRole('heading', { name: /^Weigh-in/ }),
+    ).toBeVisible();
+    await close();
+
+    await page.locator('.navbar__back').click();
+    await expect(page).toHaveURL(/\/$/);
+  });
