@@ -315,6 +315,39 @@ export const EmptyGoals320LargeTextRussian: Story = {
   }),
 };
 
+/** An empty goal in focus: no unit yet, so «optional» is not cut (OCT-1251). */
+export const EmptyGoalFocused320LargeText: Story = {
+  ...Filled320LargeText,
+  args: EmptyGoals320LargeTextRussian.args,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const input = await canvas.findByRole<HTMLInputElement>('textbox', {
+      name: /^(Target weight|Целевой вес)$/,
+    });
+    await userEvent.click(input);
+    await expect(input).toHaveFocus();
+    await expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};
+export const EmptyGoalFocused320LargeTextRussian: Story = {
+  ...EmptyGoalFocused320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** Two wrong fields in a group: each has its own line under it (OCT-1251). */
+export const TwoErrors320LargeText: Story = {
+  ...Filled320LargeText,
+  args: withProfile({ targetWeightKg: 900, targetFatPct: 70, deadline: null }),
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() => expect(canvas.getAllByRole('alert')).toHaveLength(2));
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};
+export const TwoErrors320LargeTextRussianDark: Story = {
+  ...TwoErrors320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru', theme: 'dark' },
+};
+
 /** OCT-1239: the body fat goal and what it means; «Use 76 kg» fills the field. */
 export const FatGoal: Story = {
   args: {

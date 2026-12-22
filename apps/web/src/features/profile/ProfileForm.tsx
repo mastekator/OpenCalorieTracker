@@ -227,6 +227,7 @@ export function ProfileForm({
   const switchId = useId();
   const sourceId = useId();
   const agentId = useId();
+  const errorsId = useId();
   const weighId = useId();
   const wf = useWeightFormat(units);
   // 8.20 opens as /profile?how: the form stays mounted, so the draft survives the trip.
@@ -380,24 +381,25 @@ export function ProfileForm({
     carbs: manual.carbs ?? 0,
   };
   const pctSum = pct ? pct.protein + pct.fat + pct.carbs : 100;
-  let manualError: string | null = null;
+  const manualErrors: Partial<Record<keyof ManualDraft, string>> = {};
   if (manual) {
-    const bad = MACROS.find((m) => pct![m] > 100);
     if (manual.kcal !== null && !KCAL.safeParse(manual.kcal).success)
-      manualError = t('range.error', {
+      manualErrors.kcal = t('range.error', {
         field: t('manual.kcal'),
         min: num1.format(KCAL.minValue!),
         max: num1.format(KCAL.maxValue!),
         unit: t('today.kcal'),
       });
-    else if (bad)
-      manualError = t('range.error', {
-        field: t(`macro.${bad}`),
-        min: 0,
-        max: 100,
-        unit: '%',
-      });
+    for (const m of MACROS)
+      if (pct![m] > 100)
+        manualErrors[m] = t('range.error', {
+          field: t(`macro.${m}`),
+          min: 0,
+          max: 100,
+          unit: '%',
+        });
   }
+  const manualError = Object.keys(manualErrors).length > 0;
   const filled = pct && fillMacros(pct, lastEdited.current);
   // Only a sum of 100 is ever saved (AC-3.2).
   const manualRequest = (fill: boolean) =>
@@ -414,7 +416,7 @@ export function ProfileForm({
     };
   // An empty kcal is not an error yet (8.1 style), but there is nothing to save.
   const manualEmpty = manual?.kcal === null;
-  const blocked = errorFields.length > 0 || manualError !== null || manualEmpty;
+  const blocked = errorFields.length > 0 || manualError || manualEmpty;
   // «Save and leave» (8.19) can't save a draft with errors: it stays to show them.
   useDirty(dirty, () =>
     blocked
@@ -448,8 +450,6 @@ export function ProfileForm({
     const id = setTimeout(() => startForm(next));
     return () => clearTimeout(id);
   }, [agentDraft?.at]);
-  const groupError = (calc: boolean) =>
-    errorFields.find((f) => CALC_GROUP.has(f) === calc);
 
   // The norm: live from the draft (AC-1.2), the same function the server uses (ADR-0014 §4).
   const calc = errorFields.length ? null : calculateNorm(profile, today);
@@ -749,11 +749,35 @@ export function ProfileForm({
       );
     else paceText = t('goal.rate', params);
   }
-  // Under the manual group: an error, else the sum hint and the low-kcal warning (8.8).
+  const errorId = (f: Field | keyof ManualDraft) => `${errorsId}-${f}`;
+  /**
+   * Every error of a group on its own line, which its field points to. Keyed by field:
+   * a line that stays is not re-created, so role="alert" reads it once, not on every key.
+   */
+  const errorLines = <F extends Field | keyof ManualDraft>(
+    of: Partial<Record<F, string>>,
+    fields = Object.keys(of) as F[],
+  ) =>
+    fields.length > 0 &&
+    fields.map((f) => (
+      <span
+        key={f}
+        id={errorId(f)}
+        role="alert"
+        className="profile__line profile__error"
+      >
+        {of[f]}
+      </span>
+    ));
+  const groupErrors = (calc: boolean) =>
+    errorLines(
+      errors,
+      errorFields.filter((f) => CALC_GROUP.has(f) === calc),
+    );
+  // Under the manual group: the errors, else the sum hint and the low-kcal warning (8.8).
   const floor = KCAL_FLOOR[profile.sex ?? 'male'];
   let manualFooter: ReactNode = t('manual.hint');
-  if (manualError)
-    manualFooter = <span className="profile__error">{manualError}</span>;
+  if (manualError) manualFooter = errorLines(manualErrors);
   else if (manual) {
     // The goal is from expenditure and untouched: say so and what Off does (OCT-788).
     const adaptiveAt = !manualChanged && saved.manual?.adaptiveAt;
@@ -791,8 +815,6 @@ export function ProfileForm({
       </>
     );
   }
-  const footerError = (f: Field | undefined) =>
-    f && <span className="profile__error">{errors[f]}</span>;
 
   function setManualField(field: keyof ManualDraft, value: number | null) {
     if (field !== 'kcal') lastEdited.current = field;
@@ -1001,7 +1023,7 @@ export function ProfileForm({
           <List
             title={t('profile.calc')}
             footer={
-              footerError(groupError(true)) ?? (
+              groupErrors(true) || (
                 <>
                   <span className="profile__line">
                     {t('profile.weight_hint')}
@@ -1037,6 +1059,7 @@ export function ProfileForm({
                 }
                 max={today}
                 error={!!errors.birthDate}
+                errorId={errorId('birthDate')}
                 readOnly={readOnly}
               />
             </FormRow>
@@ -1055,6 +1078,7 @@ export function ProfileForm({
                     );
                   }}
                   error={!!errors.heightCm && !inchesError(ftInShown.in)}
+                  errorId={errorId('heightCm')}
                   readOnly={readOnly}
                 />
               ) : (
@@ -1068,6 +1092,7 @@ export function ProfileForm({
                   onChange={(v) => set('heightCm', v)}
                   unit={t('unit.cm')}
                   error={!!errors.heightCm}
+                  errorId={errorId('heightCm')}
                   readOnly={readOnly}
                 />
               )}
@@ -1123,10 +1148,7 @@ export function ProfileForm({
             </ListRow>
           </List>
 
-          <List
-            title={t('goal.title')}
-            footer={footerError(groupError(false)) ?? paceText}
-          >
+          <List title={t('goal.title')} footer={groupErrors(false) || paceText}>
             <li className="list__item">
               <div className="list-row form-row--stacked profile__goal">
                 <Segment
@@ -1167,6 +1189,7 @@ export function ProfileForm({
                   decimals={1}
                   placeholder={t('field.optional')}
                   error={!!errors.targetWeightKg}
+                  errorId={errorId('targetWeightKg')}
                   readOnly={readOnly}
                 />
               </FormRow>
@@ -1191,6 +1214,7 @@ export function ProfileForm({
                   minDecimals={0}
                   placeholder={t('field.optional')}
                   error={!!errors.targetFatPct}
+                  errorId={errorId('targetFatPct')}
                   readOnly={readOnly}
                 />
               </FormRow>
@@ -1210,6 +1234,7 @@ export function ProfileForm({
                   max={addYears(today, 2)}
                   readOnly={readOnly || profile.targetWeightKg === null}
                   error={!!errors.deadline}
+                  errorId={errorId('deadline')}
                 />
               </FormRow>
             )}
@@ -1298,9 +1323,8 @@ export function ProfileForm({
                     value={manual.kcal}
                     onChange={(v) => setManualField('kcal', v)}
                     unit={t('today.kcal')}
-                    error={
-                      manualError !== null && !MACROS.some((m) => pct![m] > 100)
-                    }
+                    error={!!manualErrors.kcal}
+                    errorId={errorId('kcal')}
                     readOnly={readOnly}
                   />
                 </FormRow>
@@ -1331,7 +1355,8 @@ export function ProfileForm({
                         value={manual[m]}
                         onChange={(v) => setManualField(m, v)}
                         unit="%"
-                        error={pct![m] > 100}
+                        error={!!manualErrors[m]}
+                        errorId={errorId(m)}
                         readOnly={readOnly}
                       />
                     </span>

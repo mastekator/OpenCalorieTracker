@@ -101,6 +101,95 @@ afterEach(() => {
   echo.mockClear();
 });
 
+describe('ProfileForm: a field reads its own error (OCT-1251)', () => {
+  /** The texts the field points to; an id without an element fails. */
+  const described = (label: string) =>
+    (screen.getByLabelText(label).getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)!.textContent);
+  const lose: Profile = { ...base, goal: 'lose', targetWeightKg: 75 };
+  const pick = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('birth date and height: each its own text, the unit stays', async () => {
+    setup(base);
+    await type('Height', '300');
+    expect(described('Height')).toEqual(['cm', 'Height: 100 to 250 cm']);
+    expect(described('Date of birth')).toEqual([]);
+    const height = screen.getByRole('alert');
+
+    // An error above it appears and goes: the height's line is the same element, not read again.
+    pick('Date of birth', '2027-01-01');
+    const [birth, second] = screen.getAllByRole('alert');
+    expect(second).toBe(height);
+    expect(described('Date of birth')).toEqual([birth!.textContent]);
+    expect(described('Height')).toEqual(['cm', 'Height: 100 to 250 cm']);
+    pick('Date of birth', '1996-01-01');
+    expect(screen.getByRole('alert')).toBe(height);
+    expect(described('Date of birth')).toEqual([]);
+
+    await type('Height', '180');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(described('Height')).toEqual(['cm']);
+  });
+
+  it('typing on does not re-create the text', async () => {
+    setup(base);
+    const input = await field('Height');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '30' } });
+    const alert = screen.getByRole('alert');
+    const text = alert.firstChild;
+    fireEvent.change(input, { target: { value: '300' } });
+    fireEvent.change(input, { target: { value: '3000' } });
+    expect(screen.getByRole('alert')).toBe(alert);
+    expect(alert.firstChild).toBe(text);
+    expect(text!.textContent).toBe('Height: 100 to 250 cm');
+  });
+
+  it('target weight, body fat and deadline', async () => {
+    setup(lose);
+    await type('Target weight', '900');
+    await type('Target body fat', '70');
+    pick('By date', '2025-01-01');
+    const [weight, fat, date] = screen
+      .getAllByRole('alert')
+      .map((el) => el.textContent);
+    expect(described('Target weight')).toEqual(['kg', weight]);
+    expect(described('Target body fat')).toEqual(['%', fat]);
+    expect(described('By date')).toEqual([date]);
+    expect(described('Height')).toEqual(['cm']);
+  });
+
+  it('own goal: kcal and every share, any of them blocks saving', async () => {
+    setup(base, {
+      manual: { kcal: 2000, proteinPct: 26, fatPct: 30, carbsPct: 44 },
+    });
+    await type('Protein', '101');
+    await type('Carbs', '102');
+    expect(described('Protein')).toEqual(['%', 'Protein: 0 to 100 %']);
+    expect(described('Carbs')).toEqual(['%', 'Carbs: 0 to 100 %']);
+    expect(described('Fat')).toEqual(['%']);
+    const kcalField = screen
+      .getAllByRole('textbox')
+      .find((el) =>
+        described(el.getAttribute('aria-label')!).includes('kcal'),
+      )!;
+    const kcalLabel = kcalField.getAttribute('aria-label')!;
+    expect(described(kcalLabel)).toEqual(['kcal']);
+    await type(kcalLabel, '1');
+    expect(described(kcalLabel)).toHaveLength(2);
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    await type('Protein', '26');
+    await type('Carbs', '44');
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    await type(kcalLabel, '2100');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((save() as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe('ProfileForm: dietary restrictions (OCT-150)', () => {
   const chip = (name: string) => screen.getByRole('radio', { name });
   const box = (name: string) => screen.getByRole('checkbox', { name });
