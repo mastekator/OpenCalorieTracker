@@ -113,3 +113,23 @@ export const FRIDGE_IDEA: MealIdea = {
   ],
   steps: ['Boil the buckwheat.', 'Bake the chicken with lemon for 25 minutes.'],
 };
+
+/** The dish the wish names (ADR-0069 §2): scaled down to fit, usual serving 550 kcal; noodles not at home. */
+export const NAMED_IDEA: MealIdea = {
+  name: 'Chicken noodle soup with meatballs',
+  servings: 1,
+  topProtein: false,
+  totals: { kcal: 438, proteinG: 30, fatG: 11, carbsG: 52 },
+  left: { kcal: 102, proteinG: 15, fatG: 1, carbsG: 8 },
+  named: { usualKcal: 549.6, scaled: true, overKcal: null },
+  ingredients: [
+    ing('Egg noodles', 80, [384, 14.2, 4.4, 71.3]),
+    ing('Beef meatballs', 90, [202, 14, 15, 5]),
+    ing('Chicken broth', 300, [7, 1, 0.2, 0.4]),
+    ing('Bok choy', 60, [13, 1.5, 0.2, 2.2]),
+  ],
+  steps: [
+    'Boil the noodles.',
+    'Heat the broth with the meatballs, add bok choy.',
+  ],
+};

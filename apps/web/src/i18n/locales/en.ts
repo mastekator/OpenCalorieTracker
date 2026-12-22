@@ -2959,6 +2959,10 @@ export const en = {
     missing: 'not at home',
     log_serving: 'Log a serving',
     can_cook: 'Your recipes: everything at home\u00a0· {n}',
+    wish_badge: 'As you asked',
+    portion_smaller: 'Smaller serving to fit\u00a0· usual is {kcal}\u00a0kcal',
+    portion_over: 'Usual serving\u00a0· {kcal}\u00a0kcal over what’s left',
+    missing_label: 'Missing:',
   },
   burned: {
     sheet: {
