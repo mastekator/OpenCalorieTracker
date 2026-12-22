@@ -15,6 +15,12 @@
   margin-inline-start: auto;
 }
 
+/* Alone on its line and still too wide (large text at 320 px): shrink to the row. */
+.form-row > .inline-field {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .form-row--stacked {
   flex-direction: column;
   align-items: stretch;
@@ -62,6 +68,11 @@
   color: var(--color-accent);
   font-weight: 500;
   opacity: 1;
+}
+
+/* `size` counts average letters and can be wider or narrower than the placeholder; fit it where supported. */
+.inline-field__input:placeholder-shown {
+  field-sizing: content;
 }
 
 .inline-field__unit {

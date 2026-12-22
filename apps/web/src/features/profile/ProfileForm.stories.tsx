@@ -305,6 +305,16 @@ export const Filled320LargeTextRussian: Story = {
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
 
+/** Both goals empty: the long placeholders fit the row (OCT-1239). */
+export const EmptyGoals320LargeTextRussian: Story = {
+  ...Filled320LargeTextRussian,
+  args: withProfile({
+    targetWeightKg: null,
+    targetFatPct: null,
+    deadline: null,
+  }),
+};
+
 /** OCT-1239: the body fat goal and what it means; «Use 76 kg» fills the field. */
 export const FatGoal: Story = {
   args: {
