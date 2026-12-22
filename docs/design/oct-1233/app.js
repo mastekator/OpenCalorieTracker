@@ -238,7 +238,7 @@ function render() {
   const P = (inner, t, s, c = '') => phone(inner, cap(t, s), c);
   const pS = person({ fr: 0, rec: 0 }), pOn = person({ rec: 1, fr: 1 }), pGot = person({ name: AN, got: { dish: 1, rec: 1, fr: 1 } }), rB = recipe(), fA = frScr();
   const longR = [{ t: LONG80(), k: 12480, s: 99999, i: 'vegetables', a: LG }, { t: WORD40(), k: 128, s: 384, i: 'salad', a: AN }, { ...REC.curry(), hid: 1 }];
-  const longF = [{ t: LONG80(), k: 12480, q: gr(9999), b: LG }, { t: WORD40(), k: 60, q: `9${NB}999${NB}${L('мл', 'ml')}`, b: AN }, F.egg('')];
+  const longF = [{ t: LONG80(), k: 12480, q: gr(9999), b: LG }, { t: WORD40(), k: 60, q: `${n(9999)}${NB}${L('мл', 'ml')}`, b: AN }, F.egg('')];
   const longReady = () => readyList({ rows: [ready(LONG80(), 9999, YEST(), { b: LG }), ready(WORD40(), 600, TOD(), { b: AN, i: 'salad' })] });
   const many = [AN, L('Мама', 'Mom'), L('Папа', 'Dad'), L('Лиза', 'Lisa'), L('Дедушка', 'Grandpa'), LG];
   const toc = [['demo', L('Попробовать', 'Try it')], ['a-access', L('A. Рецепты', 'A. Recipes')], ['b-access', L('B. Холодильник', 'B. Fridge')], ['b-cook', L('Готовка и остаток', 'Cooking and leftovers')], ['b-end', L('Доступ закончился', 'Access ends')], ['states', L('Офлайн и ошибки', 'Offline and errors')], ['edge', L('Крайние данные', 'Extreme data')], ['desktop', L('Компьютер', 'Desktop')], ['spec', L('Правила', 'Rules')]];

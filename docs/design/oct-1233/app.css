@@ -46,7 +46,7 @@ h2, section { scroll-margin-top: var(--space-12); }
 /* Whose it is: always an icon plus the name, never colour alone. */
 .by { display: flex !important; align-items: flex-start; gap: var(--space-1); }
 .by svg.i { flex: none; width: 14px; height: calc(var(--text-footnote-lh) * 1em); }
-.by span { min-width: 0; overflow-wrap: anywhere; }
+.by span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .by em { display: inline-block; max-width: calc(100% - 1em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-style: normal; }
 .author { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .author > span:last-child { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
