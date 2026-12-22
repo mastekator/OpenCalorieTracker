@@ -710,7 +710,11 @@ describe('POST /api/imports/:id/commit', () => {
       ...m.items[0]!,
       source: 'food',
       foodId: 'usda:171688',
-      micros: { fiberG: 2, vitCMg: 10 },
+      micros: {
+        fiberG: 2,
+        vitCMg: 10,
+        photo: { items: [{ name: 'Rice', grams: 80, known: true }] },
+      },
     } as never;
     expect((await t.call('POST', '/meals', m)).status).toBe(201);
     const file = await (await t.call('GET', '/export?format=json')).text();
@@ -727,7 +731,12 @@ describe('POST /api/imports/:id/commit', () => {
         )
         .all(userIdOf(t, 'b@example.com')),
     ).toEqual([
-      { foodId: 'usda:171688', micros: '{"fiberG":2,"vitCMg":10}' },
+      {
+        foodId: 'usda:171688',
+        // With the photo mark (ADR-0074 §4).
+        micros:
+          '{"fiberG":2,"vitCMg":10,"photo":{"items":[{"name":"Rice","grams":80,"known":true}]}}',
+      },
       // A dish without micros, as in an older file, stays without them.
       { foodId: null, micros: null },
     ]);

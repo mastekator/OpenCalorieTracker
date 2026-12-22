@@ -213,6 +213,9 @@ A cooked dish kept as leftovers: a snapshot of the recipe at cooking time. Recip
 | `source`                             | string                | Where the values came from: `ai`, `manual`, `history`, `recipe`, `barcode`, `label`, `food`, `quick` (kcal and macros only, no amount), `import`. |
 | `illustration`                       | string, optional      | Illustration chosen by hand.                                                                                                                      |
 | `foodId`                             | string, optional      | Built-in food database product (`usda:<id>`) of a `food` dish.                                                                                    |
+| `micros`                             | object, optional      | Known vitamins and minerals for the whole amount, see below.                                                                                      |
+
+`micros` holds `fiberG`, `sodiumMg`, `potassiumMg`, `calciumMg`, `ironMg`, `magnesiumMg`, `vitCMg` and `vitDMcg`; a missing key means no data. `known` (share of kcal a value covers, by key), `label` (keys read from the package) and `photo` are optional. `photo` means every key outside `label` is estimated from a photo; its optional `items` list the estimated ingredients (`name`, `grams`, `known`). Older files have no `photo`.
 
 Numbers are written as stored, without rounding.
 

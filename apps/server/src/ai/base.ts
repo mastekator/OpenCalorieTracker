@@ -5,9 +5,15 @@ import {
   type BaseHint,
   type Locale,
   type Micros,
+  type PackageDish,
   type RecognizedDish,
 } from '@oct/shared';
-import { matchFood, type IndexedFood } from '../foods/search.js';
+import {
+  baseReliable,
+  matchFood,
+  matchIngredient,
+  type IndexedFood,
+} from '../foods/search.js';
 
 /**
  * Adds the `base` hint (ADR-0056 §3) to the dishes whose model `food` names a built-in food.
@@ -44,20 +50,6 @@ export function withBase<D extends RecognizedDish>(
   });
 }
 
-/** At most this many kcal per 100 g from the model still agrees with a 0 kcal food (salt, water). */
-const ZERO_KCAL_MAX = 5;
-
-/**
- * The model's kcal per 100 g agrees with the built-in food's (ADR-0063 §2): within `BASE_MAX_DIFF`,
- * or near 0 for a 0 kcal food.
- */
-export function baseReliable(kcal100: number, foodKcal100: number) {
-  if (!Number.isFinite(kcal100) || kcal100 < 0) return false;
-  return foodKcal100 > 0
-    ? Math.abs(kcal100 - foodKcal100) / foodKcal100 <= BASE_MAX_DIFF
-    : kcal100 <= ZERO_KCAL_MAX;
-}
-
 /**
  * Micronutrients for `grams` of an ingredient the model read (ADR-0063 §2): the built-in food's
  * when `food` matches one and the kcal agree, the model's fiber for what the food lacks. Fiber above
@@ -86,4 +78,32 @@ export function aiMicros(
   )
     per100.fiberG = f;
   return scaleMicros(per100, (v) => (v * row.grams) / 100);
+}
+
+/**
+ * Micronutrients of the plain foods and drinks of a photo answer (ADR-0074 §3): the built-in food's
+ * for the dish's own grams, marked `photo`; a key the food lacks stays unknown. `dishes` and `model`
+ * are as in `withBase`. A package never gets an estimate; kcal, macros and grams never change.
+ */
+export function photoMicros<
+  D extends RecognizedDish &
+    Partial<Pick<PackageDish, 'barcode' | 'label' | 'printed' | 'micros'>>,
+>(
+  dishes: D[],
+  model: RecognizedDish[],
+  index: IndexedFood[],
+): (D & { micros?: Micros })[] {
+  return dishes.map((dish, i) => {
+    const named = model[i]?.food;
+    if (!named || !(dish.grams > 0)) return dish;
+    if (dish.barcode || dish.label || dish.printed || dish.micros) return dish;
+    const food = matchIngredient(
+      index,
+      named,
+      (dish.kcal / dish.grams) * 100,
+      dish.unit === 'ml' ? 'ml' : 'g',
+    );
+    const micros = scaleMicros(food?.micros, (v) => (v * dish.grams) / 100);
+    return micros ? { ...dish, micros: { ...micros, photo: {} } } : dish;
+  });
 }

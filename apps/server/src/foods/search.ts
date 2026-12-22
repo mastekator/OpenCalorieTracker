@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  BASE_MAX_DIFF,
   foodsFileSchema,
   searchKey,
   translit,
@@ -247,6 +248,23 @@ function stateAndWords(name: string) {
 }
 
 /**
+ * The state of a food whose name is the wanted product, and its words that were not named;
+ * null when a wanted word is missing or the name is another product.
+ */
+function namedEntry(f: Food, wanted: string[]) {
+  const entry = stateAndWords(f.names.en);
+  if (!entry || !wanted.every((w) => entry.rest.includes(w))) return null;
+  const named = (w: string) => wanted.includes(w);
+  // Another product that only shares a word: "beef" is not "Beef liver" (ADR-0056 §2, version 3).
+  const head = headWord(f.names.en);
+  if (head && !named(head) && !FORM_WORDS.has(head)) return null;
+  const first = f.names.en.split(',')[0]!;
+  if (wordsOf(first).some((w) => QUALIFIERS.has(w) && !named(w))) return null;
+  if (withWords(first).some((w) => !named(w))) return null;
+  return { state: entry.state, extra: entry.rest.filter((w) => !named(w)) };
+}
+
+/**
  * The built-in food the model's `food` ("buckwheat, boiled") names, or null (ADR-0056 §2). Strict on
  * purpose, unlike searchFoods: whole words of the English name only (case and plural aside), the same
  * state, the same unit, the name's head word among the words; the fewest other words wins, and equal candidates with different kcal are no match.
@@ -270,23 +288,90 @@ export function matchFood(
   let bestExtra = Infinity;
   for (const { food: f } of index) {
     if (f.per !== unit) continue;
-    const entry = stateAndWords(f.names.en);
+    const entry = namedEntry(f, wanted);
     if (!entry || entry.state !== state) continue;
-    if (!wanted.every((w) => entry.rest.includes(w))) continue;
-    // Another product that only shares a word: "beef" is not "Beef liver" (ADR-0056 §2, version 3).
-    const head = headWord(f.names.en);
-    if (head && !wanted.includes(head) && !FORM_WORDS.has(head)) continue;
-    const first = f.names.en.split(',')[0]!;
-    const named = (w: string) => wanted.includes(w);
-    if (wordsOf(first).some((w) => QUALIFIERS.has(w) && !named(w))) continue;
-    if (withWords(first).some((w) => !named(w))) continue;
-    const extra = entry.rest.filter((w) => !named(w)).length;
+    const extra = entry.extra.length;
     if (extra < bestExtra) [best, bestExtra] = [[f], extra];
     else if (extra === bestExtra) best.push(f);
   }
   const first = best[0];
   if (!first || best.some((f) => f.kcal !== first.kcal)) return null;
   return first;
+}
+
+/** At most this many kcal per 100 g from the model still agrees with a 0 kcal food (salt, water). */
+const ZERO_KCAL_MAX = 5;
+
+/**
+ * The model's kcal per 100 g agrees with the built-in food's (ADR-0063 §2): within `BASE_MAX_DIFF`,
+ * or near 0 for a 0 kcal food.
+ */
+export function baseReliable(kcal100: number, foodKcal100: number) {
+  if (!Number.isFinite(kcal100) || kcal100 < 0) return false;
+  return foodKcal100 > 0
+    ? Math.abs(kcal100 - foodKcal100) / foodKcal100 <= BASE_MAX_DIFF
+    : kcal100 <= ZERO_KCAL_MAX;
+}
+
+/** Other names of the same product in the model's answer (ADR-0074 §2). */
+const SYNONYMS: [RegExp, string][] = [
+  [/\bbeetroot/gi, 'beet'],
+  [/\b(?:chicken|hen)(?:['’]?s)?\s+(?=eggs?\b)/gi, ''],
+  [/\bcow(?:['’]?s)?\s+(?=milk\b)/gi, ''],
+];
+/**
+ * Words anywhere in a name that make a less common product: "milk" is cow's, "rice" is not wild rice,
+ * "cheese" is not cream cheese.
+ */
+const MUST_NAME = new Set(
+  'goat sheep buffalo quail duck goose wild glutinous cream'.split(' '),
+);
+/** A part, not the product: "Potatoes, baked, skin only" has 10 × the iron of a potato. */
+const SKIN_ONLY = /\bskin only\b/i;
+/** Fat words are not extra: "Milk, whole, 3.25% fat" and "Milk, nonfat" are told apart by kcal. */
+const FAT_WORDS = new Set(['whole', 'fat', 'low-fat', 'nonfat', 'skim']);
+
+/**
+ * The built-in food for the micronutrients of a plain food on a photo (ADR-0074 §2), or null. The name
+ * is checked as in matchFood, but the state and unit need not agree: the food's kcal per 100 must.
+ * `matchFood` goes first, so the micros and the `base` hint point at one food when they can; then
+ * the same state, the fewest extra words and the closest kcal win.
+ */
+export function matchIngredient(
+  index: IndexedFood[],
+  food: string,
+  kcal100: number,
+  unit: 'g' | 'ml',
+): Food | null {
+  const name = SYNONYMS.reduce((s, [re, to]) => s.replace(re, to), food);
+  const asked = stateAndWords(name);
+  if (!asked?.rest.length) return null;
+  const wanted = asked.rest;
+  if (wanted.every((w) => CATEGORY_WORDS.has(w))) return null;
+  const fits = (f: Food) =>
+    baseReliable(kcal100, f.kcal) &&
+    !SKIN_ONLY.test(f.names.en) &&
+    !wordsOf(f.names.en)
+      .map(singular)
+      .some((w) => MUST_NAME.has(w) && !wanted.includes(w));
+
+  const strict = matchFood(index, name, unit);
+  if (strict && fits(strict)) return strict;
+
+  let best: { food: Food; key: number[] } | undefined;
+  for (const { food: f } of index) {
+    if (!fits(f)) continue;
+    const entry = namedEntry(f, wanted);
+    if (!entry) continue;
+    const key = [
+      entry.state === asked.state ? 0 : 1,
+      entry.extra.filter((w) => !FAT_WORDS.has(w) && !/^\d+$/.test(w)).length,
+      Math.abs(kcal100 - f.kcal),
+    ];
+    const diff = best && key.map((k, i) => k - best!.key[i]!).find((d) => d);
+    if (!best || (diff ?? 0) < 0) best = { food: f, key };
+  }
+  return best?.food ?? null;
 }
 
 // Read once per process: every createApp in tests shares the parsed file.

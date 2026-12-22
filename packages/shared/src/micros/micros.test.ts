@@ -330,3 +330,46 @@ describe('dayMicros with drink marks (ADR-0064 §4)', () => {
     expect(day.coverage.calciumMg).toBe(dayMicros(meals).coverage.calciumMg);
   });
 });
+
+describe('photo (ADR-0074 §4)', () => {
+  const item = { name: 'Rice', grams: 100, known: true };
+  const m: Micros = {
+    fiberG: 0,
+    sodiumMg: 100,
+    vitCMg: 10,
+    photo: { items: [item, { name: 'Sauce', grams: 30, known: false }] },
+  };
+
+  it('the schema takes it with and without items, within the limits', () => {
+    const ok = (photo: unknown) =>
+      microsSchema.safeParse({ vitCMg: 1, photo }).success;
+    expect(microsSchema.parse(m)).toEqual(m);
+    expect(ok({})).toBe(true);
+    expect(ok({ items: Array(10).fill(item) })).toBe(true);
+    expect(ok({ items: Array(11).fill(item) })).toBe(false);
+    expect(ok({ items: [{ ...item, name: 'a'.repeat(81) }] })).toBe(false);
+    expect(ok({ items: [{ ...item, grams: -1 }] })).toBe(false);
+    expect(ok({ more: 1 })).toBe(false);
+  });
+
+  it('scaleMicros scales the grams of items with the values', () => {
+    expect(scaleMicros(m, (v) => v * 2)!.photo!.items).toEqual([
+      { ...item, grams: 200 },
+      { name: 'Sauce', grams: 60, known: false },
+    ]);
+    expect(scaleMicros(m, (v) => v)).toEqual(m);
+    expect(scaleMicros({ vitCMg: 1, photo: {} }, (v) => v * 2)).toEqual({
+      vitCMg: 2,
+      photo: {},
+    });
+  });
+
+  it('takes the factor from a kept key; no key left gives undefined', () => {
+    const cut = scaleMicros(m, (v, k) => (k === 'vitCMg' ? v / 2 : undefined));
+    expect(cut).toMatchObject({
+      vitCMg: 5,
+      photo: { items: [{ grams: 50 }, { grams: 15 }] },
+    });
+    expect(scaleMicros(m, () => undefined)).toBeUndefined();
+  });
+});

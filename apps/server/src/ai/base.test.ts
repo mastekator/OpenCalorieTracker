@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { foodIndex } from '../foods/search.js';
-import { aiMicros, baseReliable } from './base.js';
+import type { PackageDish } from '@oct/shared';
+import { baseReliable, foodIndex } from '../foods/search.js';
+import { aiMicros, photoMicros } from './base.js';
 
 const index = foodIndex();
 const micros = (row: Partial<Parameters<typeof aiMicros>[0]>) =>
@@ -86,5 +87,58 @@ describe('aiMicros', () => {
     expect(
       micros({ food: 'salt, raw', fiber100: 0, grams: 0 }),
     ).toBeUndefined();
+  });
+});
+
+describe('photoMicros (ADR-0074 §3)', () => {
+  const dish = (over: Partial<PackageDish> = {}): PackageDish => ({
+    name: 'Dish',
+    grams: 200,
+    kcal: 178,
+    proteinG: 2,
+    fatG: 1,
+    carbsG: 45,
+    confidence: 0.9,
+    ...over,
+  });
+  const run = (food: string | null, over?: Partial<PackageDish>) => {
+    const d = dish(over);
+    return { d, got: photoMicros([d], [{ ...d, food }], index)[0]! };
+  };
+
+  it('gives the food values for the grams, marked photo; nothing else changes', () => {
+    const { d, got } = run('banana, raw');
+    const { micros: m, ...rest } = got;
+    const banana = index.find((f) => f.food.names.en === 'Banana')!.food;
+    expect(rest).toEqual(d);
+    expect(m!.photo).toEqual({});
+    expect(m!.potassiumMg).toBeCloseTo(banana.micros!.potassiumMg! * 2);
+    expect(m!.fiberG).toBeCloseTo(banana.micros!.fiberG! * 2);
+  });
+
+  it('counts a drink the same way, whatever its unit', () => {
+    for (const unit of ['ml', 'g'] as const)
+      expect(
+        run('orange juice, raw', { unit, kcal: 94 }).got.micros!.vitCMg,
+      ).toBeGreaterThan(50);
+  });
+
+  it('a key the food lacks is unknown, the model fiber does not fill it', () => {
+    const { got } = run('chicken breast, raw', { kcal: 240, fiberG: 1 });
+    expect(got.micros).not.toHaveProperty('fiberG');
+    expect(got.micros!.sodiumMg).toBeGreaterThan(0);
+  });
+
+  it.each<[string, string | null, Partial<PackageDish>]>([
+    ['kcal more than 40 % off', 'banana, raw', { kcal: 260 }],
+    ['0 kcal', 'banana, raw', { kcal: 0 }],
+    ['0 g', 'banana, raw', { grams: 0 }],
+    ['a composite dish', null, {}],
+    ['a label', 'banana, raw', { label: true }],
+    ['a barcode', 'banana, raw', { barcode: '4006381333931' }],
+    ['printed micros', 'banana, raw', { micros: { vitCMg: 1 } }],
+  ])('adds nothing for %s', (_, food, over) => {
+    const { d, got } = run(food, over);
+    expect(got).toEqual(d);
   });
 });

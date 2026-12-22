@@ -28,6 +28,7 @@ import {
   type AccountSettings,
   type ApiTokenScope,
   type Meal,
+  type MicroKey,
   type Micros,
   type Nutrients,
   type ReadyDish,
@@ -125,15 +126,22 @@ const nutrients = (n: Nutrients) => ({
   carbsG: round1(n.carbsG),
 });
 
+/** The value is estimated from a photo, not read or looked up (ADR-0074 §4). */
+const isEstimated = (m: Micros | null | undefined, k: MicroKey) =>
+  !!m?.photo && m[k] !== undefined && !m.label?.includes(k);
+
 /** Known micros to 0.1; null when nothing is known (AC-1.3). The partial-coverage marks stay out. */
 const microsOut = (m: Micros | null | undefined) =>
   m
-    ? Object.fromEntries(
-        MICRO_KEYS.filter((k) => m[k] !== undefined).map((k) => [
-          k,
-          round1(m[k]!),
-        ]),
-      )
+    ? {
+        ...Object.fromEntries(
+          MICRO_KEYS.filter((k) => m[k] !== undefined).map((k) => [
+            k,
+            round1(m[k]!),
+          ]),
+        ),
+        ...(MICRO_KEYS.some((k) => isEstimated(m, k)) && { estimated: true }),
+      }
     : null;
 
 /** A meal as MCP shows it: the public one plus its revision and the assistant's mark. */
@@ -239,10 +247,11 @@ const dayModules = (
 
   if (settings.microsEnabled) {
     // Drinks count with their micros, as on the client's day sheet (ADR-0064 §4).
-    const food = dayMicros([
+    const items = [
       ...readMeals(db, userId, date, date).flatMap((m) => m.items),
       ...drinks,
-    ]);
+    ];
+    const food = dayMicros(items);
     const totals = dayMicrosTotal(food, daySupplementTotals(doses));
     res.micros = {
       coverage:
@@ -253,6 +262,9 @@ const dayModules = (
           {
             total: totals[k] ? round1(totals[k].total) : null,
             reference: microReference(k, profile.sex, profile.birthDate, date),
+            ...(items.some((i) => isEstimated(i.micros, k)) && {
+              estimated: true,
+            }),
           },
         ]),
       ),
@@ -352,7 +364,7 @@ export const mcpRecipe = (db: Database, userId: number, id: number) => {
 export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
   get_day: {
     description:
-      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks with `id` and `rev`, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed; `doseIds` — the day's marks), `micros` (total and daily reference per key, the unit in the key; null — no data; `coverage` — the share of kcal with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
+      "One day's eaten calories, protein, fat and carbs (drinks included), the daily norm and what remains. Without a date: today in the user's time zone. Grams and kcal. With the modules on, also: `water` (drinks with `id` and `rev`, drunk and goal in `unit`), `supplements` (taken today of `timesPerDay`; null — as needed; `doseIds` — the day's marks), `micros` (total and daily reference per key, the unit in the key; null — no data; `estimated` — from a photo; `coverage` — kcal share with data), `streak` (logged weeks), `activeKcal` (burned, never taken off `remaining`).",
     args: z.object({ date: date.optional() }),
     annotations: READ,
     run: (userId, { date }: { date?: string }, ctx: ToolCtx) => {
@@ -369,7 +381,7 @@ export const readTools = ({ db }: AppDeps): Record<string, Tool> => ({
       readDays(db, userId, from, to),
   },
   list_meals: {
-    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and micros when the micros module is on (null — no data); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut and has \`truncated: true\` — ask again for a shorter period.`,
+    description: `Meals of a period with their dishes, grams, kcal, protein, fat and carbs, and, with its module on, micros (null — no data; \`estimated\` — from a photo); a dish with \`source: "quick"\` has only kcal and macros, no grams or unit. \`rev\` changes with every edit of the meal. \`byAssistant: true\` — logged by the assistant. At most ${MAX_MEAL_DAYS} days from \`from\` and ${MAX_MCP_MEALS} meals; a longer answer is cut (\`truncated: true\`).`,
     args: period,
     annotations: READ,
     run: (userId, { from, to }: { from: string; to: string }, ctx: ToolCtx) => {

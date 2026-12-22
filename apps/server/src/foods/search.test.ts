@@ -9,6 +9,7 @@ import {
   headWord,
   loadFoods,
   matchFood,
+  matchIngredient,
   searchFoods,
   withinOneEdit,
 } from './search.js';
@@ -466,5 +467,46 @@ describe('matchFood (ADR-0056 §2)', () => {
     expect(real('banana, raw')).toBe('Banana');
     expect(real('buckwheat, boiled')).toBe('Buckwheat groats, cooked');
     expect(real('tuna, raw') ?? '').not.toMatch(/canned/i);
+  });
+});
+
+describe('matchIngredient (ADR-0074 §2)', () => {
+  const real = loadFoods();
+  it.each([
+    // Plain milk is cow's, its fat is told by kcal.
+    ['milk, raw', 61, 'ml', 'Milk, whole, 3.25% fat'],
+    ['milk, raw', 35, 'ml', 'Milk, nonfat'],
+    ['milk, raw', 61, 'g', 'Milk, whole, 3.25% fat'],
+    ['goat milk, raw', 70, 'ml', 'Milk, goat'],
+    // Synonyms.
+    ['cow milk, raw', 61, 'ml', 'Milk, whole, 3.25% fat'],
+    ["cow's milk, raw", 52, 'ml', 'Milk, 2% fat'],
+    ['chicken egg, raw', 143, 'g', 'Egg, whole, raw'],
+    ['beetroot, boiled', 44, 'g', 'Beets, boiled'],
+    ['egg, boiled', 155, 'g', 'Egg, whole, hard-boiled'],
+    ['rice, boiled', 130, 'g', 'White long-grain rice, cooked'],
+    ['wild rice, boiled', 101, 'g', 'Wild rice, cooked'],
+    ['orange juice, raw', 47, 'ml', 'Orange juice, fresh'],
+    // Not cream cheese, though its kcal is the closest; the calcium differs 7 times.
+    ['cheese, raw', 350, 'g', 'Cheese, provolone'],
+    ['cream cheese, raw', 350, 'g', 'Cheese, cream'],
+    // Another state when the asked one is not in the database.
+    ['banana, baked', 95, 'g', 'Banana'],
+    ['banana', 89, 'g', 'Banana'],
+  ] as const)('"%s" at %s kcal (%s) finds %s', (q, kcal, unit, name) => {
+    expect(matchIngredient(real, q, kcal, unit)?.names.en).toBe(name);
+  });
+
+  it.each([
+    ['banana, raw', 130],
+    // Only "Potatoes, baked, skin only" has such kcal.
+    ['potato, fried', 190],
+    ['banana, raw', NaN],
+    ['fish, raw', 100],
+    ['dragon tail, raw', 100],
+    ['raw', 100],
+    ['', 100],
+  ])('"%s" at %s kcal is no match', (q, kcal) => {
+    expect(matchIngredient(real, q, kcal, 'g')).toBeNull();
   });
 });
