@@ -201,20 +201,21 @@ describe('WeightView', () => {
     });
     const picked = () => container.querySelector('.wchart__tip');
     const row = screen.getByRole('button', { name: /Nov.12/ });
-    const mouse = { pointerType: 'mouse' };
+    const mouse = { pointerType: 'mouse', clientX: 700, clientY: 200 };
 
     fireEvent.keyDown(screen.getByRole('img', { name: /^Weight chart/ }), {
       key: 'ArrowLeft',
     });
     expect(tip(container)).toContain('Nov 16');
-    // The page scrolled: the row came under the mouse and then left it.
+    // The page scrolled: the row came under the mouse and then left it. WebKit sends move too.
     fireEvent.pointerEnter(row, mouse);
+    fireEvent.pointerMove(row, mouse);
     expect(tip(container)).toContain('Nov 16');
     fireEvent.pointerLeave(row, mouse);
     expect(tip(container)).toContain('Nov 16');
 
     // The mouse itself moves over the row: the row picks and drops its own pick.
-    fireEvent.pointerMove(row, mouse);
+    fireEvent.pointerMove(row, { ...mouse, clientX: 701 });
     expect(tip(container)).toContain('Nov 12');
     fireEvent.pointerLeave(row, mouse);
     expect(picked()).toBeNull();
