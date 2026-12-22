@@ -4,20 +4,25 @@ import {
   ageYears,
   nextField,
   birthDateError,
+  bodyFatPctSchema,
   calculateNorm,
   CM_PER_INCH,
   deadlineError,
   dietSchema,
+  goalCheck,
+  monthsToGoal,
   NO_DIET,
   DIET_CUSTOM_MAX,
   type Diet,
   profileSchema,
   round1,
+  targetFatError,
   targetWeightError,
   unitRanges,
   weightFromKg,
   weightToKg,
   type AssistantMessage,
+  type BodyBasis,
   type InterviewDraft,
   type InterviewField,
   type InterviewState,
@@ -102,7 +107,14 @@ export function advanceInterview(
     units,
     today,
     savedDiet = NO_DIET,
-  }: { units: Units; today: string; savedDiet?: Diet },
+    basis = null,
+  }: {
+    units: Units;
+    today: string;
+    savedDiet?: Diet;
+    /** Current body composition; the consent limits only what the model gets, not this check. */
+    basis?: BodyBasis | null;
+  },
 ): AdvanceResult {
   const e = turn.extracted;
   const p: Profile = { ...draft.profile };
@@ -146,7 +158,8 @@ export function advanceInterview(
     p.weightKg = measure('weightKg', 'weight', e.weight) ?? p.weightKg;
   if (e.activity) p.activity = e.activity;
 
-  if (e.goal && e.goal !== p.goal) {
+  const goalChanged = !!e.goal && e.goal !== p.goal;
+  if (e.goal && goalChanged) {
     // Target and deadline belong to the old goal.
     p.goal = e.goal;
     p.targetWeightKg = null;
@@ -192,7 +205,35 @@ export function advanceInterview(
     }
   }
 
+  // Only on a change, like PUT /profile: a goal already reached must not fail on every message.
+  const oldFat = p.targetFatPct;
+  const fatTooHigh = () =>
+    invalid('targetFatPct', { max: round1(basis!.fatPct) });
+  let fatRefused = false;
+  if (e.targetFatPct != null) {
+    const targetFatPct = round1(e.targetFatPct);
+    if (!bodyFatPctSchema.safeParse(targetFatPct).success) {
+      fatRefused = true;
+      invalid('targetFatPct', {
+        min: bodyFatPctSchema.minValue!,
+        max: bodyFatPctSchema.maxValue!,
+      });
+    } else if (targetFatPct !== oldFat) {
+      if (targetFatError({ ...p, targetFatPct }, basis)) {
+        fatRefused = true;
+        fatTooHigh();
+      } else p.targetFatPct = targetFatPct;
+    }
+  }
+  // The kept goal may not fit the new direction.
+  if (goalChanged && p.targetFatPct === oldFat && targetFatError(p, basis)) {
+    p.targetFatPct = null;
+    if (!fatRefused) fatTooHigh();
+  }
+
   const next: InterviewDraft = { ...draft, profile: p, unknown };
+  // The same numbers mean something else for another goal.
+  if (goalChanged) delete next.goalChecked;
   if (e.diet) {
     const d = e.diet;
     // The draft holds only restrictions changed in this chat; the rest come from the profile as it is now.
@@ -230,14 +271,40 @@ export function advanceInterview(
   if (notes.length) return active(reply(), ...notes);
 
   const ask = nextField(next);
+  const norm = calculateNorm(p, today);
+
+  // Once per pair of goals (ADR-0071 §3), as soon as the required fields are there.
+  const goalKey = `${p.targetWeightKg}|${p.targetFatPct}`;
+  const checked: Extract<AssistantMessage, { kind: 'goal_check' }>[] = [];
+  if (
+    norm.status === 'ok' &&
+    p.targetFatPct != null &&
+    next.goalChecked !== goalKey
+  ) {
+    next.goalChecked = goalKey;
+    const { goal, sex, targetWeightKg, targetFatPct } = p;
+    const safe = calculateNorm({ ...p, deadline: null }, today);
+    checked.push({
+      kind: 'goal_check',
+      goal: { goal, sex, targetWeightKg, targetFatPct },
+      basis,
+      check: goalCheck(p, basis, monthsToGoal(p, today), units),
+      date: (safe.status === 'ok' && safe.pace?.etaDate) || null,
+      ...(ask && ask !== 'diet' && { ask }),
+    });
+  }
+  if (ask && ask !== 'diet') return active(reply(ask), ...checked);
+
+  // Something to decide: stop here once, as with the pace. The diet question is still to come.
+  const found = checked[0]?.check;
+  if (found && (found.mismatch || found.lowFat || found.fastLeanGain))
+    return active(reply(), ...checked);
+
   if (ask === 'diet') {
     // Asked once; an answer without restrictions leaves the diet as it was.
     next.dietAsked = true;
-    return active(reply(), { kind: 'diet_question' });
+    return active(reply(), ...checked, { kind: 'diet_question' });
   }
-  if (ask) return active(reply(ask));
-
-  const norm = calculateNorm(p, today);
   if (norm.status !== 'ok') return active(reply());
 
   const pace = norm.pace;
@@ -248,7 +315,7 @@ export function advanceInterview(
     next.paceWarned !== paceKey
   ) {
     next.paceWarned = paceKey;
-    return active(reply(), {
+    return active(reply(), ...checked, {
       kind: 'pace',
       level: pace.level,
       deadline: p.deadline!,
@@ -261,12 +328,14 @@ export function advanceInterview(
     state: 'summary',
     messages: [
       reply(),
+      ...checked,
       {
         kind: 'summary',
         draft: p,
         norm,
         diet: next.diet ?? savedDiet,
         medical: !!next.dietMedical,
+        ...(basis && { basis }),
       },
     ],
   };

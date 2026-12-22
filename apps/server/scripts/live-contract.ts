@@ -155,6 +155,7 @@ const calls: [string, () => Promise<unknown>][] = [
           draft: { profile, unknown: [], paceWarned: null },
           today: '2026-11-22',
           units: 'metric',
+          body: null,
         },
         'en',
       ),

@@ -247,6 +247,102 @@ describe('POST /api/norm-agent/messages', () => {
   });
 });
 
+describe('body composition and the consent (ADR-0071)', () => {
+  // 83.7 kg at 31.3 %: 26.2 kg fat, 57.5 kg lean. None of these is in the profile or the messages.
+  const NUMBERS = /31\.3|26\.2|57\.5|leanMass/;
+  const turns = [
+    // Above the current body fat: `invalid` holds the current value.
+    { extracted: { targetFatPct: 40 }, reply: 'Hm.' },
+    // Fits: `goal_check` holds the masses.
+    {
+      extracted: {
+        ...ALL.extracted,
+        goal: 'lose',
+        targetWeight: { value: 60, unit: 'kg' },
+        deadline: 'unknown',
+        targetFatPct: 20,
+      },
+      reply: 'Noted.',
+    },
+    { extracted: {}, reply: 'Done.' },
+  ];
+
+  it.each<[string, 0 | 1 | null, boolean]>([
+    ['not asked', null, false],
+    ['refused', 0, false],
+    ['allowed', 1, true],
+  ])('%s', async (_, body, sent) => {
+    const { model, doGenerate } = scriptedModel(...turns);
+    const t = await setup(model);
+    await t.call('PUT', '/profile', {
+      profile: { ...EMPTY, goal: 'lose' },
+      manual: null,
+    });
+    t.db
+      .prepare(
+        `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, rev, updated_at)
+         SELECT id, ?, 83.7, 31.3, 1, 0 FROM users WHERE email = 'admin@example.com'`,
+      )
+      .run(addDays(serverToday(), -1));
+    t.db.prepare('UPDATE ai_consents SET body = ?').run(body);
+    await t.call('GET', '/norm-agent');
+
+    const refused = await t.json(t.say('40%'));
+    expect(refused.messages.at(-1)).toMatchObject({
+      field: 'targetFatPct',
+      max: 31.3,
+    });
+    // The check works for the user either way.
+    const checked = await t.json(t.say('60 kg and 20%'));
+    expect(checked.messages.at(-1)).toMatchObject({
+      kind: 'goal_check',
+      basis: { fatPct: 31.3 },
+    });
+    await t.json(t.say('keep it'));
+
+    const requests = (
+      doGenerate.mock.calls as unknown as [{ prompt: unknown }][]
+    ).map(([o]) => JSON.stringify(o.prompt));
+    expect(requests).toHaveLength(3);
+    for (const r of requests)
+      if (sent) expect(r).toMatch(/"leanMass\\":57\.5/);
+      else expect(r).not.toMatch(NUMBERS);
+    expect(requests[2]).toContain('[showed the goal check]');
+    expect(requests[2]).toContain('[said targetFatPct does not fit');
+  });
+
+  it('is not sent when the fallback model is not allowed', async () => {
+    const { model, doGenerate } = scriptedModel(ASK);
+    const t = await setup(model);
+    t.db
+      .prepare(
+        `INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, rev, updated_at)
+         SELECT id, ?, 83.7, 31.3, 1, 0 FROM users WHERE email = 'admin@example.com'`,
+      )
+      .run(serverToday());
+    t.db.prepare('UPDATE ai_consents SET body = 1').run();
+    t.db
+      .prepare(
+        "INSERT INTO ai_consents (user_id, provider_key, granted_at) SELECT id, 'openai-compatible:other.example.com', 0 FROM users",
+      )
+      .run();
+    vi.spyOn(t.ai, 'fallback').mockReturnValue({
+      model,
+      settings: {
+        provider: 'openai-compatible',
+        baseUrl: 'https://other.example.com/v1',
+        model: 'spare',
+      },
+    } as never);
+    await t.call('GET', '/norm-agent');
+    await t.json(t.say('hi'));
+    expect(JSON.stringify(doGenerate.mock.calls)).not.toMatch(NUMBERS);
+    t.db.prepare('UPDATE ai_consents SET body = 1').run();
+    await t.json(t.say('hi'));
+    expect(JSON.stringify(doGenerate.mock.calls)).toMatch(NUMBERS);
+  });
+});
+
 describe('summary, edit, apply', () => {
   it('applies the draft and clears the manual norm (E-3.1)', async () => {
     const t = await setup(scriptedModel(ALL).model);
@@ -291,7 +387,7 @@ describe('summary, edit, apply', () => {
     expect(next.draft.profile).toEqual(body.profile);
   });
 
-  it('counts the norm with the body fat goal and keeps it, but never sends it (ADR-0070 §6)', async () => {
+  it('counts the norm with the body fat goal, sends it and keeps it (ADR-0070 §6, ADR-0071 §1)', async () => {
     const { model, doGenerate } = scriptedModel(ALL);
     const t = await setup(model);
     const save = (targetFatPct: number) =>
@@ -303,9 +399,7 @@ describe('summary, edit, apply', () => {
     await t.call('GET', '/norm-agent');
     const summary = (await t.json(t.say('everything'))).messages.at(-1)!;
     expect(doGenerate).toHaveBeenCalled();
-    expect(JSON.stringify(doGenerate.mock.calls)).not.toMatch(
-      /targetFat|17\.3/,
-    );
+    expect(JSON.stringify(doGenerate.mock.calls)).toContain('17.3');
     expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
     const { profile } = await t.profile();
     expect(profile.targetFatPct).toBe(17.3);
@@ -318,11 +412,35 @@ describe('summary, edit, apply', () => {
     // A draft from before the field was added.
     await t.call('GET', '/norm-agent');
     await t.say('everything');
+    // The form changed the goal meanwhile: a draft without the key must not touch it.
+    t.db.exec('UPDATE profiles SET target_fat_pct = 16.1');
     t.db.exec(
       "UPDATE agent_drafts SET draft = json_remove(draft, '$.profile.targetFatPct')",
     );
     expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
-    expect((await t.profile()).profile.targetFatPct).toBe(17.3);
+    expect((await t.profile()).profile.targetFatPct).toBe(16.1);
+  });
+
+  it('applies the target weight and the body fat goal from the chat', async () => {
+    const t = await setup(
+      scriptedModel({
+        ...ALL,
+        extracted: {
+          ...ALL.extracted,
+          goal: 'lose',
+          targetWeight: { value: 63, unit: 'kg' },
+          deadline: 'unknown',
+          targetFatPct: 24,
+        },
+      }).model,
+    );
+    await t.call('GET', '/norm-agent');
+    expect((await t.json(t.say('63 kg and 24%'))).state).toBe('summary');
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    expect((await t.profile()).profile).toMatchObject({
+      targetWeightKg: 63,
+      targetFatPct: 24,
+    });
   });
 
   it('changes nothing when apply fails (AC-5.12)', async () => {

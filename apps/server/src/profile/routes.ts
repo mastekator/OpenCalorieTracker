@@ -33,7 +33,7 @@ export const userToday = (db: Database, userId: number) =>
   new Date().toLocaleDateString('sv', { timeZone: userTimeZone(db, userId) });
 
 /** Current body composition from the weighings (ADR-0070 §2); null without a body fat reading. */
-const readBasis = (db: Database, userId: number, today: string) =>
+export const readBasis = (db: Database, userId: number, today: string) =>
   bodyBasis(
     db
       .prepare(
