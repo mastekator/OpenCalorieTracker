@@ -45,6 +45,25 @@ export const pastWindow = (root: HTMLElement, selector: string) => {
   return scroll ? [`page scrolls ${scroll}px`, ...out] : out;
 };
 
+/** What inside each `box` sticks out of its left or right edge, text included: the window's edge is further off (OCT-1292). */
+export const pastBox = (root: HTMLElement, box: string) =>
+  [...root.querySelectorAll(box)].flatMap((outer) => {
+    const edge = outer.getBoundingClientRect();
+    return [outer, ...outer.querySelectorAll('*')].flatMap((el) => {
+      const content = document.createRange();
+      content.selectNodeContents(el);
+      const rects = [el.getBoundingClientRect(), ...content.getClientRects()];
+      const past = Math.max(
+        ...rects
+          .filter((r) => r.width > 0)
+          .map((r) => Math.max(edge.left - r.left, r.right - edge.right)),
+      );
+      return past > 0.5
+        ? [`${el.getAttribute('class') ?? el.tagName} ${Math.round(past)}px`]
+        : [];
+    });
+  });
+
 /** Words of `el`'s text that break across lines, e.g. a title squeezed letter by letter (OCT-1181). */
 export const brokenWords = (el: Element) => {
   const text = el.firstChild!;

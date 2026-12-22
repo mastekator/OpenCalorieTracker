@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { largerText, pastWindow } from '../../../.storybook/largeText';
+import {
+  largerText,
+  pastBox,
+  pastWindow,
+  textRect,
+} from '../../../.storybook/largeText';
 import { addDays, type Profile, type ProfileRequest } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { ProfileForm } from './ProfileForm';
@@ -302,6 +307,97 @@ export const Filled320LargeText: Story = {
 };
 export const Filled320LargeTextRussian: Story = {
   ...Filled320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1292: nothing sticks out of the cards, a diet chip out of its row, a word out of its chip. */
+const expectInCards = async (root: HTMLElement) => {
+  for (const box of [
+    '.norm-card',
+    '.list__rows',
+    '.choice-chips',
+    '.choice-chips__chip',
+  ]) {
+    await expect(root.querySelector(box)).not.toBeNull();
+    await expect(pastBox(root, box)).toEqual([]);
+  }
+  await expect(pastWindow(root, '.profile *')).toEqual([]);
+};
+
+/** OCT-1292: a manual goal — the badge, «Reset to calculated» and the diet chips stay in their cards. */
+export const ManualSet320LargeText: Story = {
+  ...Filled320LargeText,
+  // The canvas padding grows with the text: a narrower row, where «1500 g» used to break.
+  parameters: { layout: 'padded' },
+  args: ManualSet.args,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('button', {
+      name: /Reset to calculated|Сбросить к расчёту/,
+    });
+    await expectInCards(canvasElement);
+  },
+};
+export const ManualSet320LargeTextRussian: Story = {
+  ...ManualSet320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+const expectGramsOnOneLine = async (root: HTMLElement) => {
+  const grams = [...root.querySelectorAll('.profile__grams')];
+  await expect(grams).toHaveLength(3);
+  for (const el of grams) {
+    const { top, bottom } = textRect(el);
+    await expect(bottom - top).toBeLessThan(
+      parseFloat(getComputedStyle(el).fontSize) * 2,
+    );
+  }
+};
+
+/** OCT-1292: the longest real grams stay on one line with their unit. */
+export const ManualAllProtein320LargeText: Story = {
+  ...ManualSet320LargeText,
+  args: {
+    initial: {
+      profile: filled,
+      manual: { kcal: 6000, proteinPct: 100, fatPct: 0, carbsPct: 0 },
+      rev: 1,
+    },
+  },
+  play: async (context) => {
+    await ManualSet320LargeText.play!(context);
+    await expect(
+      context.canvasElement.querySelector('.profile__grams')?.textContent,
+    ).toMatch(/^1500 (g|г)$/);
+    await expectGramsOnOneLine(context.canvasElement);
+  },
+};
+export const ManualAllProtein320LargeTextRussian: Story = {
+  ...ManualAllProtein320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+};
+
+/** OCT-1292: a share typed by mistake does not push the names of the rows out on the left. */
+export const ManualHugeShare320LargeText: Story = {
+  ...ManualSet320LargeText,
+  args: ManualAllProtein320LargeText.args,
+  play: async (context) => {
+    const { canvas, canvasElement, userEvent } = context;
+    for (const name of [
+      /^(Protein|Белки)$/,
+      /^(Fat|Жиры)$/,
+      /^(Carbs|Углеводы)$/,
+    ]) {
+      const input = await canvas.findByRole('textbox', { name });
+      await userEvent.clear(input);
+      await userEvent.type(input, '9999');
+      await expect(input).toHaveValue('9999');
+    }
+    await expectGramsOnOneLine(canvasElement);
+    await expectInCards(canvasElement);
+  },
+};
+export const ManualHugeShare320LargeTextRussian: Story = {
+  ...ManualHugeShare320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
 

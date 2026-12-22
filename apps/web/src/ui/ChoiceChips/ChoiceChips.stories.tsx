@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
 import { DIET_AVOIDS, DIET_TYPES } from '@oct/shared';
+import { largerText, pastBox } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { ChoiceChips } from './ChoiceChips';
 
@@ -69,4 +71,46 @@ export const OptionOff: Story = { args: { optionOff: true } };
 export const OptionOffDark: Story = {
   args: { optionOff: true },
   globals: { theme: 'dark' },
+};
+
+/** OCT-1292: a 40-letter word and an 80-character label, both picked, at 320 px and 175 %. */
+function Long() {
+  return (
+    <ChoiceChips
+      multiple
+      labelledBy="long"
+      options={[
+        { value: 'word', label: 'Abcdefghij'.repeat(4) },
+        { value: 'label', label: 'Without nuts '.repeat(7).slice(0, 80) },
+        { value: 'short', label: 'Fish' },
+      ]}
+      value={['word', 'label'] as string[]}
+      onChange={() => {}}
+    />
+  );
+}
+export const LongLabels320LargeText: Story = {
+  render: () => (
+    <>
+      <p id="long">Long labels</p>
+      <Long />
+    </>
+  ),
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.choice-chips svg')).toHaveLength(
+        2,
+      ),
+    );
+    await expect(pastBox(canvasElement, '.choice-chips')).toEqual([]);
+    await expect(pastBox(canvasElement, '.choice-chips__chip')).toEqual([]);
+    for (const tick of canvasElement.querySelectorAll('.choice-chips svg'))
+      await expect(getComputedStyle(tick).width).toBe('16px');
+  },
+};
+export const LongLabels320LargeTextDark: Story = {
+  ...LongLabels320LargeText,
+  globals: { viewport: { value: 'phone320' }, theme: 'dark' },
 };
