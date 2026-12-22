@@ -487,6 +487,9 @@ describe('matchIngredient (ADR-0074 §2)', () => {
     ['rice, boiled', 130, 'g', 'White long-grain rice, cooked'],
     ['wild rice, boiled', 101, 'g', 'Wild rice, cooked'],
     ['orange juice, raw', 47, 'ml', 'Orange juice, fresh'],
+    // Not cream cheese, though its kcal is the closest; the calcium differs 7 times.
+    ['cheese, raw', 350, 'g', 'Cheese, provolone'],
+    ['cream cheese, raw', 350, 'g', 'Cheese, cream'],
     // Another state when the asked one is not in the database.
     ['banana, baked', 95, 'g', 'Banana'],
     ['banana', 89, 'g', 'Banana'],
@@ -496,6 +499,8 @@ describe('matchIngredient (ADR-0074 §2)', () => {
 
   it.each([
     ['banana, raw', 130],
+    // Only "Potatoes, baked, skin only" has such kcal.
+    ['potato, fried', 190],
     ['banana, raw', NaN],
     ['fish, raw', 100],
     ['dragon tail, raw', 100],

@@ -319,10 +319,15 @@ const SYNONYMS: [RegExp, string][] = [
   [/\b(?:chicken|hen)(?:['’]?s)?\s+(?=eggs?\b)/gi, ''],
   [/\bcow(?:['’]?s)?\s+(?=milk\b)/gi, ''],
 ];
-/** Words anywhere in a name that make a less common product: "milk" is cow's, "rice" is not wild rice. */
+/**
+ * Words anywhere in a name that make a less common product: "milk" is cow's, "rice" is not wild rice,
+ * "cheese" is not cream cheese.
+ */
 const MUST_NAME = new Set(
-  'goat sheep buffalo quail duck goose wild glutinous'.split(' '),
+  'goat sheep buffalo quail duck goose wild glutinous cream'.split(' '),
 );
+/** A part, not the product: "Potatoes, baked, skin only" has 10 × the iron of a potato. */
+const SKIN_ONLY = /\bskin only\b/i;
 /** Fat words are not extra: "Milk, whole, 3.25% fat" and "Milk, nonfat" are told apart by kcal. */
 const FAT_WORDS = new Set(['whole', 'fat', 'low-fat', 'nonfat', 'skim']);
 
@@ -345,6 +350,7 @@ export function matchIngredient(
   if (wanted.every((w) => CATEGORY_WORDS.has(w))) return null;
   const fits = (f: Food) =>
     baseReliable(kcal100, f.kcal) &&
+    !SKIN_ONLY.test(f.names.en) &&
     !wordsOf(f.names.en)
       .map(singular)
       .some((w) => MUST_NAME.has(w) && !wanted.includes(w));
