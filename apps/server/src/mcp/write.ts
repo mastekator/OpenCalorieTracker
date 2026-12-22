@@ -174,6 +174,7 @@ const setGoalArgs = z.object({
   normKcal: z.number().int().optional(),
   goal: goalSchema.optional(),
   targetWeight: z.number().positive().optional(),
+  targetFatPct: z.number().nullable().optional(),
   weight: z.number().positive().optional(),
 });
 type SetGoalArgs = z.infer<typeof setGoalArgs>;
@@ -227,6 +228,7 @@ const GOAL_FIELDS: Record<string, string> = {
   'manual.kcal': 'normKcal',
   'profile.goal': 'goal',
   'profile.targetWeightKg': 'targetWeight',
+  'profile.targetFatPct': 'targetFatPct',
   'profile.weightKg': 'weight',
 };
 
@@ -463,6 +465,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
       normSource: norm?.source ?? null,
       goal: profile.goal,
       targetWeight: fromKg(userId, profile.targetWeightKg),
+      targetFatPct: profile.targetFatPct ?? null,
       weight: fromKg(userId, profile.weightKg),
     };
   };
@@ -807,7 +810,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
     },
     set_goal: {
       description:
-        "Change the daily kcal norm (sets a manual norm, keeps the macro split), the goal (lose, maintain, gain), the target weight or today's weight, in the user's units. Ask the user first. Answers `before` and `after`; to undo, call again with the `before` values. A calculated norm follows the goal and weight; a manual one stays.",
+        "Change the daily kcal norm (sets a manual norm, keeps the macro split), the goal, the target weight, the body fat goal (%, null clears) or today's weight, in the user's units. Ask the user first. Answers `before` and `after`; to undo, send the `before` values. A calculated norm follows the goal and weight; a manual one stays.",
       args: setGoalArgs,
       annotations: CHANGE,
       visible: canWrite,
@@ -815,7 +818,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         if (Object.values(a).every((v) => v === undefined))
           throw invalid(
             'normKcal',
-            'Give at least one of normKcal, goal, targetWeight, weight',
+            'Give at least one of normKcal, goal, targetWeight, targetFatPct, weight',
           );
         const today = userToday(db, userId);
         const before = goalState(userId, today);
@@ -828,6 +831,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
         }
         if (a.targetWeight !== undefined)
           p.targetWeightKg = toKg(userId, 'targetWeight', a.targetWeight);
+        if (a.targetFatPct !== undefined) p.targetFatPct = a.targetFatPct;
         if (a.weight !== undefined)
           p.weightKg = toKg(userId, 'weight', a.weight);
         let m = manual;

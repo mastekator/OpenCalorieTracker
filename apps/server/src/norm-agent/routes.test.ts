@@ -2,6 +2,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  calculateNorm,
   NO_DIET,
   type AgentResponse,
   type Profile,
@@ -18,6 +19,7 @@ const EMPTY: Profile = {
   goal: null,
   targetWeightKg: null,
   deadline: null,
+  targetFatPct: null,
 };
 const ASK = { extracted: {}, reply: 'How tall are you?' };
 // Everything for a maintain goal at once: the turn ends in the summary.
@@ -287,6 +289,40 @@ describe('summary, edit, apply', () => {
     expect(t.count('agent_messages')).toBe(0);
     const next = await t.json(t.call('GET', '/norm-agent'));
     expect(next.draft.profile).toEqual(body.profile);
+  });
+
+  it('counts the norm with the body fat goal and keeps it, but never sends it (ADR-0070 §6)', async () => {
+    const { model, doGenerate } = scriptedModel(ALL);
+    const t = await setup(model);
+    const save = (targetFatPct: number) =>
+      t.call('PUT', '/profile', {
+        profile: { ...EMPTY, targetFatPct },
+        manual: null,
+      });
+    await save(17.3);
+    await t.call('GET', '/norm-agent');
+    const summary = (await t.json(t.say('everything'))).messages.at(-1)!;
+    expect(doGenerate).toHaveBeenCalled();
+    expect(JSON.stringify(doGenerate.mock.calls)).not.toMatch(
+      /targetFat|17\.3/,
+    );
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    const { profile } = await t.profile();
+    expect(profile.targetFatPct).toBe(17.3);
+    const saved = calculateNorm(profile, serverToday());
+    expect(summary).toMatchObject({
+      kind: 'summary',
+      norm: { proteinG: (saved as { proteinG: number }).proteinG },
+    });
+
+    // A draft from before the field was added.
+    await t.call('GET', '/norm-agent');
+    await t.say('everything');
+    t.db.exec(
+      "UPDATE agent_drafts SET draft = json_remove(draft, '$.profile.targetFatPct')",
+    );
+    expect((await t.call('POST', '/norm-agent/apply')).status).toBe(200);
+    expect((await t.profile()).profile.targetFatPct).toBe(17.3);
   });
 
   it('changes nothing when apply fails (AC-5.12)', async () => {

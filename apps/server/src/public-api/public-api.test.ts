@@ -237,6 +237,7 @@ describe('/api/v1 reading (ADR-0027 §2)', () => {
     });
     const profile = await (await t.v1(read, '/profile')).json();
     expect(profile).toMatchObject({
+      profile: { targetFatPct: null },
       units: 'metric',
       locale: expect.any(String),
     });

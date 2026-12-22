@@ -18,6 +18,7 @@ const EMPTY: Profile = {
   goal: null,
   targetWeightKg: null,
   deadline: null,
+  targetFatPct: null,
 };
 const FULL: Profile = {
   sex: 'female',
@@ -246,6 +247,62 @@ describe('GET/PUT /api/profile', () => {
     expect((await bad.json()).error.details).toEqual([
       { path: ['profile', 'targetWeightKg'], code: 'target_not_below_weight' },
     ]);
+  });
+
+  it('keeps the body fat goal without the key, clears it with null (ADR-0070 §1)', async () => {
+    const { put, call, cookie } = await setup();
+    // An older client sends no key.
+    const old = { ...EMPTY, targetFatPct: undefined };
+    const save = async (p: Partial<Profile>) => {
+      const res = await call('PUT', cookie, {
+        profile: { ...old, ...p },
+        manual: null,
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()).profile.targetFatPct;
+    };
+    expect(await save({})).toBeNull();
+    // Any goal, no target weight.
+    expect(await save({ targetFatPct: 15.5 })).toBe(15.5);
+    for (const goal of ['maintain', 'gain', 'lose'] as const)
+      expect(await save({ goal })).toBe(15.5);
+    expect((await (await call('GET', cookie)).json()).profile).toMatchObject({
+      targetFatPct: 15.5,
+    });
+    expect(await save({ targetFatPct: null })).toBeNull();
+    for (const targetFatPct of [2.9, 60.1, 15.55])
+      expect((await put({ targetFatPct })).status).toBe(400);
+  });
+
+  it('to lose, the body fat goal is below the current one, checked only on a change (A3)', async () => {
+    const { put, call, cookie, db } = await setup();
+    const noKey = { ...FULL, targetFatPct: undefined };
+    const refused = async (res: Response) => {
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.details).toEqual([
+        {
+          path: ['profile', 'targetFatPct'],
+          code: 'target_fat_not_below_current',
+        },
+      ]);
+    };
+    // No reading: nothing to compare with.
+    expect((await put({ ...FULL, targetFatPct: 30 })).status).toBe(200);
+    db.prepare('UPDATE weighings SET body_fat_pct = 25').run();
+    await refused(await put({ ...FULL, targetFatPct: 25 }));
+    expect((await put({ ...FULL, targetFatPct: 20 })).status).toBe(200);
+
+    // Reached: the weight and the target weight can still be saved.
+    db.prepare('UPDATE weighings SET body_fat_pct = 19').run();
+    const reached = { ...FULL, weightKg: 65, targetFatPct: 20 };
+    expect((await put(reached)).status).toBe(200);
+    expect((await put({ ...reached, targetWeightKg: 58 })).status).toBe(200);
+
+    // Back to "lose" without the key: the stored goal is checked.
+    expect(
+      (await put({ ...reached, goal: 'gain', targetWeightKg: 70 })).status,
+    ).toBe(200);
+    await refused(await call('PUT', cookie, { profile: noKey, manual: null }));
   });
 
   it('checks a changed birth date', async () => {

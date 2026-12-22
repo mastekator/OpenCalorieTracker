@@ -169,7 +169,7 @@ describe('GET /api/export', () => {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie: t.cookie },
       body: JSON.stringify({
-        profile: (await profile.json()).profile,
+        profile: { ...(await profile.json()).profile, targetFatPct: 15.5 },
         manual: norm,
       }),
     });
@@ -190,6 +190,7 @@ describe('GET /api/export', () => {
     const file = octExportSchema.parse(JSON.parse(body.toString()));
     expect(file.period).toEqual({ from: '2026-11-01', to: '2026-11-30' });
     expect(file.norm).toEqual(norm);
+    expect(file.profile.targetFatPct).toBe(15.5);
     expect(file.meals).toHaveLength(1);
     expect(file.energyDays).toEqual([{ date: '2026-11-20', activeKcal: 412 }]);
     expect(file.weighings).toEqual([

@@ -2,10 +2,13 @@ import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
   birthDateError,
+  bodyBasis,
   deadlineError,
   profileRequestSchema,
+  targetFatError,
   targetWeightError,
   type ProfileRequest,
+  type Weighing,
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
@@ -27,6 +30,17 @@ export const userTimeZone = (db: Database, userId: number) =>
 /** Today in the user's zone, for requests without a device: tokens, MCP, schedules (ADR-0027 §5). */
 export const userToday = (db: Database, userId: number) =>
   new Date().toLocaleDateString('sv', { timeZone: userTimeZone(db, userId) });
+
+/** Current body composition from the weighings (ADR-0070 §2); null without a body fat reading. */
+const readBasis = (db: Database, userId: number, today: string) =>
+  bodyBasis(
+    db
+      .prepare(
+        'SELECT date, weight_kg AS weightKg, body_fat_pct AS bodyFatPct FROM weighings WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date',
+      )
+      .all(userId) as Weighing[],
+    today,
+  );
 
 /**
  * Checks and saves `PUT /api/profile` (ADR-0014 §5): the route and MCP `set_goal` (ADR-0062 §7).
@@ -60,6 +74,14 @@ export function putProfile(
     'targetWeightKg',
     p.goal !== old.goal || p.targetWeightKg !== old.targetWeightKg,
     targetWeightError(p),
+  );
+  // No key keeps the stored goal, so switching to "lose" checks that one.
+  const targetFatPct =
+    p.targetFatPct === undefined ? old.targetFatPct : p.targetFatPct;
+  check(
+    'targetFatPct',
+    p.goal !== old.goal || targetFatPct !== old.targetFatPct,
+    targetFatError({ ...p, targetFatPct }, readBasis(db, userId, today)),
   );
   if (errors.length) throw new ApiError(400, 'validation_failed', errors);
 

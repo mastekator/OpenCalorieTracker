@@ -29,7 +29,8 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
     "activity": "light",
     "goal": "maintain",
     "targetWeightKg": null,
-    "deadline": null
+    "deadline": null,
+    "targetFatPct": null
   },
   "norm": { "kcal": 2000, "proteinPct": 20, "fatPct": 30, "carbsPct": 50 },
   "settings": {
@@ -109,7 +110,7 @@ The ZIP is stored without compression: photos are JPEG or WebP already.
 | `exportedAt`      | ISO 8601 date-time       | When the file was written.                                                                                                                                                                                                                                                                                       |
 | `app`             | string                   | App version that wrote the file.                                                                                                                                                                                                                                                                                 |
 | `period`          | `{ from, to }` or `null` | Dates `YYYY-MM-DD`, inclusive. `null`: the whole diary.                                                                                                                                                                                                                                                          |
-| `profile`         | object                   | Sex, birth date, height (cm), weight (kg), activity, goal, target weight, deadline. Any field may be `null`. No email.                                                                                                                                                                                           |
+| `profile`         | object                   | Sex, birth date, height (cm), weight (kg), activity, goal, target weight, deadline, body fat goal (%). Any field may be `null`; files from older versions have no `targetFatPct`. No email.                                                                                                                      |
 | `norm`            | object or `null`         | The manual daily goal: kcal and protein, fat, carbs as percent of kcal. `null` when the goal is calculated from the profile.                                                                                                                                                                                     |
 | `settings`        | object                   | `locale`, `theme` (`system`, `light`, `dark`), `units` (`metric`, `us`), `offEnabled` (barcode lookup), `waterEnabled` (water module), `hiddenDrinks` (built-in drink keys hidden from the drinks row), `microsEnabled`, `supplementsEnabled` (modules), `favoriteDrinks` (drink keys pinned in the drinks row). |
 | `meals`           | array                    | See below.                                                                                                                                                                                                                                                                                                       |

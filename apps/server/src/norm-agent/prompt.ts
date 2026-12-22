@@ -30,6 +30,8 @@ export function interviewSystemPrompt(
   };
   const known = {
     ...draft.profile,
+    // Left out until the prompt knows what to do with it (OCT-1243); it needs no consent (ADR-0071 §1).
+    targetFatPct: undefined,
     unknown: draft.unknown,
     diet: diet ?? null,
     dietAsked: !!draft.dietAsked,
