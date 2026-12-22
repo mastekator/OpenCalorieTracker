@@ -963,6 +963,9 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "confidence": {
             "type": "number",
           },
+          "confusedWith": {
+            "type": "string",
+          },
           "drink": {
             "type": [
               "boolean",
@@ -1066,6 +1069,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "ediblePct",
           "fiberG",
           "food",
+          "confusedWith",
           "barcode",
           "label",
           "printedBarcode",
@@ -1194,6 +1198,9 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "confidence": {
             "type": "number",
           },
+          "confusedWith": {
+            "type": "string",
+          },
           "drink": {
             "type": [
               "boolean",
@@ -1285,6 +1292,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
           "ediblePct",
           "fiberG",
           "food",
+          "confusedWith",
           "ref",
           "named",
         ],

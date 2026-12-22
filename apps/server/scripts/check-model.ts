@@ -39,7 +39,13 @@ const run: ModelTestRun = {
   photos,
 };
 const tokens = { inputTokens: 0, outputTokens: 0 };
-const asked: { file: string; model: number; kept: number; drop: string }[] = [];
+const asked: {
+  file: string;
+  model: number;
+  kept: number;
+  drop: string;
+  options: string;
+}[] = [];
 const fiber: Parameters<typeof fiberSummary>[0] = [];
 const opts: Parameters<typeof testPhotos>[2] = {
   apiKey: settings.apiKey,
@@ -47,10 +53,17 @@ const opts: Parameters<typeof testPhotos>[2] = {
     asked.push({
       file,
       model: stats.raw,
-      kept,
+      kept: kept.length,
       drop: Object.entries(stats.drop)
         .map(([code, n]) => `${code}:${n}`)
         .join(', '),
+      // The dish index, then every option: shows double counting and extra questions (OCT-1236).
+      options: kept
+        .map(
+          (q) =>
+            `${q.what ? 'what' : 'other'} #${q.dish}: ${q.options.map((o) => `${o.name} ${o.kcal}`).join(' / ')}`,
+        )
+        .join('; '),
     }),
   onFiber: (file, dishes) => fiber.push({ file, fiber: dishes }),
   onUsage: (u) => {

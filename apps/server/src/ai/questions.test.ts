@@ -112,7 +112,12 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
   });
 
   it('the prompt asks «what» even when sure, but not about a named dish', () => {
-    expect(QUESTIONS_PROMPT).toMatch(/"what" true, even when you are sure/);
+    expect(QUESTIONS_PROMPT).toMatch(
+      /required for every dish with a non-empty "confusedWith", even when you are sure/,
+    );
+    // An allowed empty list let the model skip every question (OCT-1236).
+    expect(QUESTIONS_PROMPT).not.toMatch(/empty list/);
+    expect(QUESTIONS_PROMPT).toMatch(/never offer the name of the whole plate/);
     expect(QUESTIONS_PROMPT).toMatch(/dish the user named/);
   });
 
@@ -122,7 +127,7 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
       /nasi campur, chicken with rice, nasi goreng/,
     );
     expect(QUESTIONS_PROMPT).toMatch(
-      /never ask it about an unambiguous item \(an egg, a banana\)/,
+      /an empty string for an unambiguous item \(an egg, a banana\)/,
     );
   });
 });

@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=25 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=26 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -407,7 +407,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=25 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=26 /);
   });
 
   it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
@@ -605,13 +605,38 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(25);
-    expect(REFINE_PROMPT_VERSION).toBe(18);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(26);
+    expect(REFINE_PROMPT_VERSION).toBe(19);
   });
 
   it('OCT-1225: keeps separate foods apart, never one entry for a set', () => {
     expect(recognizePrompt('en')).toContain(
       'never return one entry for a set, a platter or an assortment.',
+    );
+  });
+
+  it('OCT-1236: a plate with its own name is one entry, only when recognizing from scratch', () => {
+    const rule = 'a whole plate that is one known dish with its own name';
+    expect(recognizePrompt('en')).toContain(rule);
+    expect(refinePrompt('again', true, 'en')).toContain(rule);
+    expect(refinePrompt('refine', true, 'en')).not.toContain(rule);
+  });
+
+  it('OCT-1236: «confusedWith» of any type never fails the answer, leaves the server or gets logged', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const model = mockModel({
+      dishes: ['Flat white', '', null, 7, undefined].map((confusedWith) => ({
+        ...egg,
+        confusedWith,
+      })),
+      questions: [],
+    });
+    const got = await recognizeMeal({ model }, jpeg, 'en');
+    expect(got.dishes).toHaveLength(5);
+    expect(JSON.stringify(got)).not.toMatch(/confusedWith|Flat white/);
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(
+      /confusedWith|Flat white/,
     );
   });
 

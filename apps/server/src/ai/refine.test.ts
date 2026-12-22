@@ -94,7 +94,7 @@ describe('refineMeal', () => {
       expect(logs()).toEqual([
         expect.stringMatching(
           new RegExp(
-            `^ai\\.refine provider=mock model=vision-1 prompt=18 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$`,
+            `^ai\\.refine provider=mock model=vision-1 prompt=19 ms=\\d+ mode=${mode} photo=${photo ? 1 : 0} dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$`,
           ),
         ),
       ]);
@@ -131,6 +131,22 @@ describe('refineMeal', () => {
     );
     expect(dishes.map((d) => d.unit)).toEqual(['ml', 'ml', 'g']);
   });
+
+  it.each(['refine', 'again'] as const)(
+    'OCT-1236: %s keeps «confusedWith» out of the answer and the log',
+    async (mode) => {
+      const model = mockModel({
+        dishes: [
+          { ...dish('Latte', 200, 120, 'd1'), confusedWith: 'Flat white' },
+        ],
+      });
+      const got = await refineMeal({ model }, base({ mode }));
+      expect(got.dishes).toHaveLength(1);
+      expect(JSON.stringify([got, logs()])).not.toMatch(
+        /confusedWith|Flat white/,
+      );
+    },
+  );
 
   it('again: sends only the names of dishes the user set, returns no refs', async () => {
     const model = mockModel({ dishes: [dish('Pumpkin', 200, 52, 'd1')] });

@@ -7,19 +7,21 @@ import {
 import { sanitizeDish } from './recognize.js';
 
 /** Prompt rules for AI questions, shared by recognition and refining (ADR-0020 §4). */
-export const QUESTIONS_PROMPT = `Questions: when you are unsure about something that changes a dish's kcal noticeably (by 15 % or 50 kcal or more) and the photo or text cannot tell, ask about it in "questions":
-- at most 3 questions, at most one per dish: "dish" is its index in "dishes";
-- the question is at most 60 characters, each option label at most 25, in the same language as the dish names;
-- 2 to 4 options; each option carries the full dish values for the same portion (name, grams, kcal, protein, fat, carbohydrates, "fiberG");
-- "guess" is the index of the option that matches the dish as you listed it;
-- "what" is true only for a "What is it?" question below, otherwise false;
-- never ask about dishes the user set; if nothing is unclear, return an empty list.
-"What is it?": when a dish is easily confused with a similar one that is made differently or has other ingredients, ask which dish it is with "what" true, even when you are sure and the kcal are close:
+export const QUESTIONS_PROMPT = `For every dish set "confusedWith" to the name of the similar dish it is most easily confused with on a photo, one that is made differently or has other ingredients, even when you are sure:
 - coffee with milk: latte, cappuccino, flat white;
 - a mixed plate (rice with several sides, pilaf, bibimbap, a set lunch) or a national dish that looks like a simple one: nasi campur, chicken with rice, nasi goreng;
-- each option is a different whole dish with its own usual portion (other questions keep the same portion);
-- never ask it about an unambiguous item (an egg, a banana) or black coffee without milk;
-- never ask it about a dish the user named in their words.`;
+- an empty string for an unambiguous item (an egg, a banana), black coffee without milk and a dish the user named in their words.
+Then fill "questions", at most 3, at most one per dish; "dish" is the dish's index in "dishes".
+1. "What is it?" is required for every dish with a non-empty "confusedWith", even when you are sure and the kcal are close; never ask it about a dish with an empty one:
+- "what" is true;
+- each option is a different whole dish with its own usual portion: the dish as you listed it, the one in "confusedWith" and up to 2 more similar ones;
+- an option replaces only its own dish: when a plate is listed as several dishes, never offer the name of the whole plate for one of them.
+2. Any other question, with "what" false, only when you are unsure about something that changes a dish's kcal noticeably (by 15 % or 50 kcal or more) and the photo or text cannot tell; its options keep the same portion.
+For both kinds:
+- the question is at most 60 characters, each option label at most 25, in the same language as the dish names;
+- 2 to 4 options; each option carries the full dish values (name, grams, kcal, protein, fat, carbohydrates, "fiberG");
+- "guess" is the index of the option that matches the dish as you listed it;
+- never ask about dishes the user set.`;
 
 /** Added to QUESTIONS_PROMPT only when the user has recipes (ADR-0035 §4). */
 export const RECIPES_PROMPT = `

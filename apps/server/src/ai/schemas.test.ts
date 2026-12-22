@@ -146,6 +146,30 @@ describe('model response schemas (OCT-437)', () => {
     expect(JSON.stringify(label)).toContain('null');
   });
 
+  it('OCT-1236: «confusedWith» is a required string in recognize and refine, absent on a label', async () => {
+    type Node = {
+      properties: Record<string, Node>;
+      items: Node;
+      required: string[];
+    };
+    const dish = async (schema: z.ZodType) =>
+      ((await geminiRequest(schema)).jsonSchema as Node).properties.dishes!
+        .items;
+    for (const schema of [
+      packageModelSchema,
+      packageModelDietSchema,
+      refineModelSchema,
+      refineModelDietSchema,
+    ]) {
+      const { properties, required } = await dish(schema);
+      expect(properties.confusedWith).toEqual({ type: 'string' });
+      expect(required).toContain('confusedWith');
+    }
+    expect((await dish(labelModelSchema)).properties).not.toHaveProperty(
+      'confusedWith',
+    );
+  });
+
   it('still checks the bounds after parsing', () => {
     const dish = {
       name: 'Tea',
