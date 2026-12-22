@@ -164,6 +164,15 @@ export const looseFood = z.preprocess(
   z.string().nullable(),
 );
 
+/**
+ * The similar dish this one is easily confused with, "" when none (ADR-0062 §1a): makes the model decide on
+ * «What is it?» for every dish. Required; a non-string reads as "". Never leaves the server, never logged.
+ */
+const confusedWith = z.preprocess(
+  (v) => (typeof v === 'string' ? v : ''),
+  z.string(),
+);
+
 const modelDish = {
   name: z.string().refine(lengthIn(1, 80)),
   grams: z.number(),
@@ -201,6 +210,7 @@ const modelDish = {
   /** ADR-0053 §3: the server bounds it. */
   fiberG: requiredFiber,
   food: looseFood,
+  confusedWith,
 };
 
 const modelQuestionSchema = z.object({
@@ -261,10 +271,10 @@ export const packageModelDishSchema = z.object({
   /** Pieces in the package as printed on it. */
   pieces: orNull(z.number()),
 });
-/** `fiberG` is null only in a label answer. */
+/** `fiberG` is null only in a label answer, which has no `confusedWith`. */
 export type PackageModelDish = Omit<
   z.infer<typeof packageModelDishSchema>,
-  'fiberG'
+  'fiberG' | 'confusedWith'
 > & { fiberG: number | null };
 
 /** What the model returns in recognition. */
@@ -281,7 +291,7 @@ export type PackageModelRecognition = z.infer<typeof packageModelSchema>;
 export const labelModelSchema = z.object({
   dishes: z
     .array(
-      packageModelDishSchema.extend({
+      packageModelDishSchema.omit({ confusedWith: true }).extend({
         // Only what the table prints counts here, so no forced estimate.
         fiberG: looseNumber,
         printed: orNull(

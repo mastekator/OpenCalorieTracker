@@ -2,7 +2,7 @@
 // schemas and the answer passes our zod schemas. CI: .github/workflows/live-contract.yml.
 import { readFile } from 'node:fs/promises';
 import { APICallError } from 'ai';
-import type { Recipe } from '@oct/shared';
+import { NO_DIET, type Recipe } from '@oct/shared';
 import { failureNote } from '../src/ai/common.js';
 import { normInterview } from '../src/ai/interview.js';
 import { lighterRecipe } from '../src/ai/lighter.js';
@@ -85,6 +85,24 @@ const calls: [string, () => Promise<unknown>][] = [
   [
     'recognize',
     () => withFiber('recognize', recognizeMeal({ model }, jpeg, 'en')),
+  ],
+  [
+    'recognize diet',
+    async () => {
+      const { dishes } = await recognizeMeal(
+        { model },
+        await readFile(new URL('spaghetti-gluten-free.jpg', TEST_PHOTOS_DIR)),
+        'en',
+        undefined,
+        undefined,
+        [],
+        [],
+        { ...NO_DIET, avoid: ['gluten_free'] },
+      );
+      // Prompt 26 lost this mark before the diet rule was fixed (OCT-1236).
+      if (!dishes.some((d) => d.mayContain?.items.includes('gluten')))
+        throw new Error('recognize diet: pasta came without the gluten mark');
+    },
   ],
   ['label', () => readLabel({ model }, jpeg, 'en', '4601234567893')],
   [
