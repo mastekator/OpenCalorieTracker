@@ -315,6 +315,19 @@ export const EmptyGoals320LargeTextRussian: Story = {
   }),
 };
 
+/** Pixels of the placeholder that don't fit: `scrollWidth` leaves the placeholder out. */
+const placeholderCut = (input: HTMLInputElement) => {
+  const css = getComputedStyle(input);
+  const text = document.createElement('span');
+  text.textContent = input.placeholder;
+  text.style.cssText = `position: absolute; white-space: nowrap; font: ${css.font}; font-weight: ${getComputedStyle(input, '::placeholder').fontWeight}`;
+  input.parentElement!.append(text);
+  const { width } = text.getBoundingClientRect();
+  text.remove();
+  // The input is content-box: its width is the room for the text.
+  return Math.floor(width - parseFloat(css.width));
+};
+
 /** An empty goal in focus: no unit yet, so «optional» is not cut (OCT-1251). */
 export const EmptyGoalFocused320LargeText: Story = {
   ...Filled320LargeText,
@@ -325,7 +338,7 @@ export const EmptyGoalFocused320LargeText: Story = {
     });
     await userEvent.click(input);
     await expect(input).toHaveFocus();
-    await expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+    await expect(placeholderCut(input)).toBeLessThanOrEqual(0);
     await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
   },
 };
