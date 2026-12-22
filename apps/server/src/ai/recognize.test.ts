@@ -616,7 +616,7 @@ describe('sanitizeDish', () => {
   });
 
   it('OCT-1236: a plate with its own name is one entry, only when recognizing from scratch', () => {
-    const rule = 'a whole plate that is one known dish with its own name';
+    const rule = 'a plate that is one known dish with its own name';
     expect(recognizePrompt('en')).toContain(rule);
     expect(refinePrompt('again', true, 'en')).toContain(rule);
     expect(refinePrompt('refine', true, 'en')).not.toContain(rule);

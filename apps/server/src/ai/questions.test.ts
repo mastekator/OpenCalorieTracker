@@ -127,7 +127,7 @@ describe('sanitizeQuestions: «What is it?» (ADR-0062 §2)', () => {
       /nasi campur, chicken with rice, nasi goreng/,
     );
     expect(QUESTIONS_PROMPT).toMatch(
-      /an empty string for an unambiguous item \(an egg, a banana\)/,
+      /an empty string: any plain or single food \(an egg, a banana/,
     );
   });
 });

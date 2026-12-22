@@ -63,7 +63,7 @@ export const DRINK_RULE =
   'Set "drink" to true for anything people drink rather than eat with a spoon, from any cuisine: water, coffee, tea, juice, milk, plant milk, soda, beer, coconut water, kombucha, jamu, kvass, kefir, ayran, lassi, energy drink; when in doubt about a liquid in a glass, cup or bottle with "unit" "ml" and a drink\'s name, set true. Soup, smoothie, yogurt and other liquid food are food, set "drink" to false. Set "alcohol" to true only for a drink with alcohol: beer, cider, wine, spirits, a cocktail with alcohol; non-alcoholic beer or wine, kvass, kefir and anything you are not sure about: false.';
 /** Photo recognition from scratch, here and in refine «again» (ADR-0062 §1a): in an edited list it would merge shown dishes. */
 export const NAMED_PLATE_RULE =
-  'The only exception: a whole plate that is one known dish with its own name (nasi campur, bibimbap, thali) is one entry under that name, with the weight and nutrients of the whole plate. An ordinary meal (rice, a cutlet and salad), sushi, eggs and pastries are still separate entries; when in doubt, separate them.';
+  'The only exception: a plate that is one known dish with its own name (nasi campur, bibimbap, thali) is one entry under that name, with the weight and nutrients of everything on that plate. Everything else stays separate, and so does anything next to that plate: three eggs are three entries, every pastry and every kind of sushi is its own entry, a drink, bread or a snack is its own entry, an ordinary meal is rice, a cutlet and salad. When in doubt, separate.';
 export const RECOGNIZE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 /** A sanitized dish before the server looks up its printed code (ADR-0036 §3). */
