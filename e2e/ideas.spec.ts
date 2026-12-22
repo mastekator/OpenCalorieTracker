@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { ADMIN, saveToday, serverMeals, signIn } from './app';
+import { ADMIN, saveToday, serverMeals } from './app';
 
 // The service worker would answer /api/ai/status itself, past page.route.
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
@@ -13,9 +14,12 @@ test('«Log» on an AI idea: a draft, Save, each ingredient a dish of its own (O
   const names = [`Idea chicken ${browserName}`, `Idea bulgur ${browserName}`];
   const per100 = { kcal: 150, proteinG: 20, fatG: 3, carbsG: 10 };
   // A user of its own: other tests log meals today and could eat up any norm.
-  await signIn(page);
+  // Through the API: an open admin app queues its own writes, and a switch of user before they
+  // are sent brings up «Sign in with another account?» (OCT-1247).
+  const login = await page.request.post('/api/auth/login', { data: ADMIN });
+  expect(login.ok()).toBe(true);
   const invite = await page.request.post('/api/admin/invites', {
-    data: { email: `ideas-${browserName}-${Date.now()}@example.com` },
+    data: { email: `ideas-${browserName}-${randomUUID()}@example.com` },
   });
   expect(invite.ok()).toBe(true);
   const { url } = (await invite.json()) as { url: string };

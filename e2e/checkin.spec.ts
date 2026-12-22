@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, signIn } from './app';
+import { ADMIN } from './app';
 
 // The service worker would answer the API itself, past page.route.
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
@@ -24,9 +24,12 @@ async function seed(
   /** The norm came from an accepted suggestion, not typed by hand (AC-9.26). */
   adaptive = false,
 ) {
-  await signIn(page);
+  // Through the API: an open admin app queues its own writes, and a switch of user before they
+  // are sent brings up «Sign in with another account?» (OCT-1247).
+  const login = await page.request.post('/api/auth/login', { data: ADMIN });
+  expect(login.ok()).toBe(true);
   const invite = await page.request.post('/api/admin/invites', {
-    data: { email: `${name}-${Date.now()}@example.com` },
+    data: { email: `${name}-${randomUUID()}@example.com` },
   });
   expect(invite.ok()).toBe(true);
   const { url } = (await invite.json()) as { url: string };
