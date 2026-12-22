@@ -252,8 +252,8 @@ export const suggestNorm = (
 ): NormSuggestion | null => {
   if (expenditure.status !== 'ok') return null;
   const norm = calculateNorm(profile, today);
-  if (norm.status !== 'ok' || profile.sex === null || profile.weightKg === null)
-    return null;
+  const { sex, weightKg } = profile;
+  if (norm.status !== 'ok' || sex === null || weightKg === null) return null;
   let kcal = expenditure.kcal + norm.steps.deltaKcal;
   let capped = false;
   if (capStep && currentKcal !== null) {
@@ -264,11 +264,11 @@ export const suggestNorm = (
     capped = limited !== kcal;
     kcal = limited;
   }
-  const floor = KCAL_FLOOR[profile.sex];
+  const floor = KCAL_FLOOR[sex];
   const floorHit = kcal < floor;
   kcal = round10(Math.max(kcal, floor));
   const proteinPct = Math.round(
-    ((macrosFor(kcal, profile.weightKg).proteinG * 4) / kcal) * 100,
+    ((macrosFor(kcal, { ...profile, weightKg }).proteinG * 4) / kcal) * 100,
   );
   const fatPct = 30;
   return {

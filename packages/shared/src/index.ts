@@ -145,6 +145,7 @@ export * from './norm/schemas.js';
 export * from './norm/may-contain.js';
 export * from './norm/calculate.js';
 export * from './norm/adaptive.js';
+export * from './norm/body-goal.js';
 export * from './norm/interview.js';
 export * from './checkin/checkin.js';
 export * from './checkin/explain.js';

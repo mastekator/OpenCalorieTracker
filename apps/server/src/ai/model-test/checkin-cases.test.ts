@@ -45,6 +45,18 @@ describe('check-in cases (ADR-0058 §6)', () => {
     );
   });
 
+  it('never send the body fat goal (ADR-0070)', () => {
+    for (const c of cases) {
+      if (!c.profile) continue;
+      const input = checkinCaseInput({
+        ...c,
+        profile: { ...c.profile, targetFatPct: 17.3 },
+      });
+      expect(input, c.name).toEqual(checkinCaseInput(c));
+      expect(JSON.stringify(input)).not.toMatch(/targetFat|17\.3/);
+    }
+  });
+
   it('keep the instruction in a dish name inside the data', () => {
     const { input } = byName('injection-ru');
     const { system, messages } = checkinRequest(input);
