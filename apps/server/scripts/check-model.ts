@@ -5,11 +5,13 @@ import {
 } from '../src/ai/model-test/format.js';
 import {
   baseSummary,
+  fiberSummary,
   questionSummary,
   readExpected,
 } from '../src/ai/model-test/compare.js';
 import { pendingPhotos, testPhotos } from '../src/ai/model-test/runner.js';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { MICRO_KEYS } from '@oct/shared';
 import {
   checkPackageLabel,
@@ -21,6 +23,9 @@ import { appVersion } from '../src/version.js';
 import { fail, modelFromEnv } from './model-from-env.js';
 
 const { model, settings } = await modelFromEnv('check-model');
+
+// Free keys allow about 15 requests a minute: unpaced, a full run ends early with a 429.
+const PAUSE_MS = 6000;
 
 const { set, photos } = await pendingPhotos();
 const run: ModelTestRun = {
@@ -35,7 +40,8 @@ const run: ModelTestRun = {
 };
 const tokens = { inputTokens: 0, outputTokens: 0 };
 const asked: { file: string; model: number; kept: number; drop: string }[] = [];
-const stopped = await testPhotos(model, run.photos, {
+const fiber: Parameters<typeof fiberSummary>[0] = [];
+const opts: Parameters<typeof testPhotos>[2] = {
   apiKey: settings.apiKey,
   onQuestions: (file, stats, kept) =>
     asked.push({
@@ -46,11 +52,24 @@ const stopped = await testPhotos(model, run.photos, {
         .map(([code, n]) => `${code}:${n}`)
         .join(', '),
     }),
+  onFiber: (file, dishes) => fiber.push({ file, fiber: dishes }),
   onUsage: (u) => {
     tokens.inputTokens += u.inputTokens;
     tokens.outputTokens += u.outputTokens;
   },
-});
+};
+let stopped: Awaited<ReturnType<typeof testPhotos>>;
+for (const [i, photo] of run.photos.entries()) {
+  // A provider outage says nothing about the model: up to two more tries for that photo.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const one = [photo];
+    stopped = await testPhotos(model, one, opts);
+    run.photos[i] = one[0]!;
+    await sleep(PAUSE_MS);
+    if (one[0]!.result !== 'error ai_unavailable') break;
+  }
+  if (stopped) break;
+}
 for (const p of run.photos) if (p.result === 'pending') p.result = 'not_run';
 
 // The same reasons as `result` on the admin screen; `misses` are its codes.
@@ -76,6 +95,8 @@ const b = baseSummary(run.photos, expected);
 console.log(
   `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
 );
+// Not in the report or MODELS.md either; the pass count ignores it (OCT-1225).
+console.log(`\n${fiberSummary(fiber)}`);
 // AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
 console.table(asked);
 // Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.
@@ -100,6 +121,7 @@ for (const c of await readPackageLabelCases()) {
     row = { result: `error ${(err as { code?: string }).code ?? err}` };
   }
   labels.push({ case: c.name, ...row, ms: Date.now() - started });
+  await sleep(PAUSE_MS);
 }
 console.table(labels);
 console.log(

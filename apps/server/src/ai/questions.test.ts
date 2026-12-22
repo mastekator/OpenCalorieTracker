@@ -235,6 +235,41 @@ describe('sanitizeQuestions: own drinks (ADR-0062 §3)', () => {
   });
 });
 
+it('OCT-1225: an option keeps its fiber within its weight; an own drink and a recipe have none', () => {
+  const option = (label: string, fiberG: number, extra = {}) => ({
+    label,
+    ...values(label, 240, 150),
+    fiberG,
+    ...extra,
+  });
+  const [q] = sanitizeQuestions(
+    [
+      {
+        dish: 0,
+        text: 'What is it?',
+        guess: 0,
+        what: true,
+        options: [
+          option('Smoothie', 3),
+          option('Shake', 900),
+          option('Mine', 3, { ownDrink: 'Magic' }),
+          option('Recipe', 3, { recipe: 'Green smoothie' }),
+        ],
+      },
+    ],
+    [dish('Smoothie', 150, { drink: true })],
+    undefined,
+    [{ id: 7, name: 'Green smoothie' }],
+    [{ name: 'Magic', kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 }],
+  );
+  expect(q!.options.map((o) => [o.name, o.fiberG])).toEqual([
+    ['Magic', undefined],
+    ['Smoothie', 3],
+    ['Shake', undefined],
+    ['Green smoothie', undefined],
+  ]);
+});
+
 describe('sanitizeQuestions: drop codes (OCT-1198)', () => {
   const dropOf = (
     qs: AiQuestion[],

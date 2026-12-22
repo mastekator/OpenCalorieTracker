@@ -563,6 +563,7 @@ export function answer(
         proteinG,
         fatG,
         carbsG,
+        ...fiberOf(o.fiberG),
         ...unitOf(row.original.unit),
         // Another dish: its picture follows the new name (as a rename in the sheet).
         ...(same &&
@@ -685,11 +686,29 @@ export function applyRefine(
     if (!changes.name && !changes.grams && !changes.nutrients) {
       // The mark comes from the new answer even on an unchanged dish; none there, none here.
       const row = unasked(old);
-      return row.source === 'ai' &&
-        JSON.stringify(row.original.mayContain) !==
-          JSON.stringify(dish.mayContain)
-        ? { ...row, original: { ...row.original, mayContain: dish.mayContain } }
-        : row;
+      if (row.source !== 'ai') return row;
+      const { original, shown } = row;
+      // Fiber only where there is none; the answer is for the shown weight, `original` for its own.
+      const fiber =
+        original.micros?.fiberG === undefined && shown > 0
+          ? scaleMicros(
+              fiberOf(dish.fiberG).micros,
+              (v) => (v * original.grams) / shown,
+            )
+          : undefined;
+      if (
+        !fiber &&
+        JSON.stringify(original.mayContain) === JSON.stringify(dish.mayContain)
+      )
+        return row;
+      return {
+        ...row,
+        original: {
+          ...original,
+          mayContain: dish.mayContain,
+          ...(fiber && { micros: { ...original.micros, ...fiber } }),
+        },
+      };
     }
     // Changed: an AI dish now; what the user set and the AI left alone stays theirs.
     const row = aiRow(dish);

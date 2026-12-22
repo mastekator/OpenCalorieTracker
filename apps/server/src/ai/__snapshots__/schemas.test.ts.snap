@@ -662,6 +662,9 @@ exports[`model response schemas (OCT-437) > label: no optional fields or length 
                 "fatG": {
                   "type": "number",
                 },
+                "fiberG": {
+                  "type": "number",
+                },
                 "grams": {
                   "type": "number",
                 },
@@ -698,6 +701,7 @@ exports[`model response schemas (OCT-437) > label: no optional fields or length 
                 "proteinG",
                 "fatG",
                 "carbsG",
+                "fiberG",
                 "recipe",
                 "ownDrink",
               ],
@@ -981,10 +985,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
             "type": "number",
           },
           "fiberG": {
-            "type": [
-              "number",
-              "null",
-            ],
+            "type": "number",
           },
           "food": {
             "type": [
@@ -1095,6 +1096,9 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
                 "fatG": {
                   "type": "number",
                 },
+                "fiberG": {
+                  "type": "number",
+                },
                 "grams": {
                   "type": "number",
                 },
@@ -1131,6 +1135,7 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
                 "proteinG",
                 "fatG",
                 "carbsG",
+                "fiberG",
                 "recipe",
                 "ownDrink",
               ],
@@ -1211,10 +1216,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
             "type": "number",
           },
           "fiberG": {
-            "type": [
-              "number",
-              "null",
-            ],
+            "type": "number",
           },
           "food": {
             "type": [
@@ -1310,6 +1312,9 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
                 "fatG": {
                   "type": "number",
                 },
+                "fiberG": {
+                  "type": "number",
+                },
                 "grams": {
                   "type": "number",
                 },
@@ -1346,6 +1351,7 @@ exports[`model response schemas (OCT-437) > refine: no optional fields or length
                 "proteinG",
                 "fatG",
                 "carbsG",
+                "fiberG",
                 "recipe",
                 "ownDrink",
               ],

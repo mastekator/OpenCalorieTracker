@@ -118,13 +118,12 @@ export function applyEdible<D extends RecognizedDish>(
         text: words.text,
         guess,
         options: EDIBLE_STEPS.map((p) => {
-          const { name, grams, kcal, proteinG, fatG, carbsG, edible } = at(
-            p,
-            'ai',
-          );
+          const { name, grams, kcal, proteinG, fatG, carbsG, fiberG, edible } =
+            at(p, 'ai');
           return {
             label: words.pct(p),
             ...{ name, grams, kcal, proteinG, fatG, carbsG, edible },
+            ...(typeof fiberG === 'number' && { fiberG }),
           };
         }),
       });

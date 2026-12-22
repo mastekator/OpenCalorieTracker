@@ -104,6 +104,8 @@ export async function testPhotos(
     onPhoto?: () => void;
     /** A recognized photo's questions before and after `sanitizeQuestions` (OCT-1198). */
     onQuestions?: (file: string, stats: QuestionStats, kept: number) => void;
+    /** Fiber of each dish on a recognized photo; undefined: the model gave none (OCT-1225). */
+    onFiber?: (file: string, fiber: (number | undefined)[]) => void;
   } = {},
 ): Promise<AiTestStopReason | undefined> {
   const expected = (await readExpected()).photos;
@@ -139,6 +141,10 @@ export async function testPhotos(
         opts.onQuestions?.(exp.file, stats, answer.questions.length);
         // Scored on edible grams like the app shows them; never the user's own shares (ADR-0039 §6).
         const got = applyEdible(answer, () => new Map(), 'en');
+        opts.onFiber?.(
+          exp.file,
+          got.dishes.map((d) => d.fiberG ?? undefined),
+        );
         const checked = checkPhoto(exp, got);
         const based = {
           ...got,

@@ -10,7 +10,7 @@ import { sanitizeDish } from './recognize.js';
 export const QUESTIONS_PROMPT = `Questions: when you are unsure about something that changes a dish's kcal noticeably (by 15 % or 50 kcal or more) and the photo or text cannot tell, ask about it in "questions":
 - at most 3 questions, at most one per dish: "dish" is its index in "dishes";
 - the question is at most 60 characters, each option label at most 25, in the same language as the dish names;
-- 2 to 4 options; each option carries the full dish values for the same portion (name, grams, kcal, protein, fat, carbohydrates);
+- 2 to 4 options; each option carries the full dish values for the same portion (name, grams, kcal, protein, fat, carbohydrates, "fiberG");
 - "guess" is the index of the option that matches the dish as you listed it;
 - "what" is true only for a "What is it?" question below, otherwise false;
 - never ask about dishes the user set; if nothing is unclear, return an empty list.
@@ -181,6 +181,10 @@ export function sanitizeQuestions(
             proteinG: s.proteinG,
             fatG: s.fatG,
             carbsG: s.carbsG,
+            // The model's estimate is not about the user's own drink or recipe.
+            ...(!own &&
+              !recipe &&
+              typeof s.fiberG === 'number' && { fiberG: s.fiberG }),
             ...(recipe && { recipeId: recipe.id }),
           },
         },

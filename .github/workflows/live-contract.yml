@@ -4,6 +4,12 @@ name: Live contract
 # Costs real API calls, so it runs only on release branches and by hand, not on every PR.
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: check-model runs the whole photo test set (paid calls)
+        type: choice
+        options: [live-contract, check-model]
+        default: live-contract
   push:
     branches: ['release/**']
 
@@ -37,8 +43,14 @@ jobs:
       - if: steps.key.outputs.present
         run: pnpm install --frozen-lockfile
       - if: steps.key.outputs.present
-        run: pnpm --filter @oct/server live-contract
+        # `shell: bash` turns on pipefail, so a failed script still fails the job behind tee.
+        shell: bash
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          pnpm --filter @oct/server "$SCRIPT" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
         env:
+          SCRIPT: ${{ inputs.script || 'live-contract' }}
           AI_PROVIDER: google
           AI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

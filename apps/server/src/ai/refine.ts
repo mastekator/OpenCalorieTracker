@@ -34,6 +34,7 @@ import {
 } from './questions.js';
 import {
   DRINK_RULE,
+  fiberLog,
   FIBER_RULE,
   FOOD_RULE,
   modelUnit,
@@ -42,7 +43,7 @@ import {
 } from './recognize.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const REFINE_PROMPT_VERSION = 16;
+export const REFINE_PROMPT_VERSION = 18;
 export const REFINE_TIMEOUT_MS = AI_ATTEMPT_TIMEOUT_MS;
 
 export interface RefineInput {
@@ -159,7 +160,7 @@ export async function refineMeal(
       signal,
       mapError: jpeg ? noVisionError : undefined,
       logExtra: (r) =>
-        `mode=${mode} photo=${jpeg ? 1 : 0} dishes=${r?.dishes.length ?? 0} ${questionsLog(stats, r?.questions.length ?? 0)} recipes=${recipes.length} diet=${withDiet ? 1 : 0}`,
+        `mode=${mode} photo=${jpeg ? 1 : 0} dishes=${r?.dishes.length ?? 0} ${fiberLog(r?.dishes)} ${questionsLog(stats, r?.questions.length ?? 0)} recipes=${recipes.length} diet=${withDiet ? 1 : 0}`,
     },
     async (abortSignal, model) => {
       const { output } = await generateText({

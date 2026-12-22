@@ -50,7 +50,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 22;
+export const RECOGNIZE_PROMPT_VERSION = 25;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -78,9 +78,9 @@ export interface TokenUsage {
   outputTokens: number;
 }
 
-/** ADR-0053 §3: fiber as an estimate like carbs; null rather than a guess. */
+/** ADR-0053 §3: fiber as an estimate like carbs, for every dish (OCT-1225). */
 export const FIBER_RULE =
-  'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates; null when you cannot tell.';
+  'Set "fiberG" to your estimate of dietary fiber in grams for the same weight, as you estimate carbohydrates; a rough estimate is fine, 0 for food without fiber (meat, fish, eggs, milk, oil, water).';
 
 /** ADR-0056 §1: the words matchFood compares with the built-in database, so English and a closed list of states. */
 export const FOOD_RULE =
@@ -98,6 +98,7 @@ export function recognizePrompt(
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
+Different foods on one plate, board or box are separate entries, each with its own name: never return one entry for a set, a platter or an assortment.
 For each item estimate the weight of the edible part in grams and the kcal, protein, fat and carbohydrates in grams for that weight (the whole portion, not per 100 g).
 ${FIBER_RULE}
 ${UNIT_RULE}
@@ -262,6 +263,10 @@ export function readLabel(
   );
 }
 
+/** The log part: how many dishes came with fiber, 0 included (OCT-1225). */
+export const fiberLog = (dishes: RecognizedDish[] = []) =>
+  `fiber=${dishes.filter((d) => typeof d.fiberG === 'number').length}`;
+
 /** One photo to the model with `schema` (default: the meal recognition schema); the shared call path of every photo mode. */
 export async function askVision<T extends object, O = PackageModelRecognition>(
   ai: AiCall,
@@ -304,7 +309,7 @@ export async function askVision<T extends object, O = PackageModelRecognition>(
           ((r) => {
             const m = r as ModelRecognition | undefined;
             const kept = m?.questions.length ?? 0;
-            return `dishes=${m?.dishes.length ?? 0} ${opts.questions ? questionsLog(opts.questions, kept) : `questions=${kept}`} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
+            return `dishes=${m?.dishes.length ?? 0} ${opts.op === 'recognize' ? `${fiberLog(m?.dishes)} ` : ''}${opts.questions ? questionsLog(opts.questions, kept) : `questions=${kept}`} recipes=${opts.recipes ?? 0} diet=${opts.diet ? 1 : 0}`;
           }),
       },
       async (abortSignal, model) => {

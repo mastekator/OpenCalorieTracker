@@ -462,3 +462,17 @@ export function checkIngredients(
     result: misses.map(missText).join(' · ') || 'ok',
   };
 }
+
+/** The check-model line on fiber (OCT-1225): files with a dish without it, and with a zero, wrong for a plant. */
+export function fiberSummary(
+  rows: { file: string; fiber: (number | undefined)[] }[],
+) {
+  const all = rows.flatMap((r) => r.fiber);
+  const files = (v: number | undefined) =>
+    rows
+      .filter((r) => r.fiber.includes(v))
+      .map((r) => r.file)
+      .join(', ') || '—';
+  const zeros = all.filter((f) => f === 0).length;
+  return `Fiber: ${all.filter((f) => f !== undefined).length} of ${all.length} dishes; missing in: ${files(undefined)}; ${zeros} zeros in: ${files(0)}`;
+}

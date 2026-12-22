@@ -69,31 +69,49 @@ const profile = {
   deadline: null,
 };
 
+// Every dish must come with fiber, 0 included (OCT-1225).
+const withFiber = async (
+  op: string,
+  answer: Promise<{ dishes: { fiberG?: number | null }[] }>,
+) => {
+  const { dishes } = await answer;
+  const known = dishes.filter((d) => typeof d.fiberG === 'number').length;
+  console.log(`live-contract ${op} fiber=${known}/${dishes.length}`);
+  if (!dishes.length || known < dishes.length)
+    throw new Error(`${op}: fiber for ${known} of ${dishes.length} dishes`);
+};
+
 const calls: [string, () => Promise<unknown>][] = [
-  ['recognize', () => recognizeMeal({ model }, jpeg, 'en')],
+  [
+    'recognize',
+    () => withFiber('recognize', recognizeMeal({ model }, jpeg, 'en')),
+  ],
   ['label', () => readLabel({ model }, jpeg, 'en', '4601234567893')],
   [
     'refine',
     () =>
-      refineMeal(
-        { model },
-        {
-          mode: 'refine',
-          jpeg,
-          dishes: [
-            {
-              id: 'd1',
-              name: 'Banana',
-              grams: 120,
-              kcal: 107,
-              ...n,
-              unit: 'g',
-              fixed: [],
-            },
-          ],
-          text: 'it is two bananas',
-          locale: 'en',
-        },
+      withFiber(
+        'refine',
+        refineMeal(
+          { model },
+          {
+            mode: 'refine',
+            jpeg,
+            dishes: [
+              {
+                id: 'd1',
+                name: 'Banana',
+                grams: 120,
+                kcal: 107,
+                ...n,
+                unit: 'g',
+                fixed: [],
+              },
+            ],
+            text: 'it is two bananas',
+            locale: 'en',
+          },
+        ),
       ),
   ],
   [

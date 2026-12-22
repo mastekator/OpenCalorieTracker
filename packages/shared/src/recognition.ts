@@ -95,6 +95,8 @@ export const aiQuestionSchema = z.object({
       proteinG: z.number(),
       fatG: z.number(),
       carbsG: z.number(),
+      /** Fiber in grams for the option's weight (ADR-0053 §3); none for a recipe, an own drink and in older answers. */
+      fiberG: z.number().optional(),
       /** From the model: the name of one of the user's recipes this option is (ADR-0035 §5). */
       recipe: z.string().nullable().optional(),
       /** From the server: the matched recipe; the option's numbers are then unused. */
@@ -147,6 +149,15 @@ export const looseNumber = z.preprocess(
   z.number().nullable(),
 );
 
+/**
+ * Fiber the model must estimate (OCT-1225): a plain required number in the JSON schema, as `null` let it skip fiber.
+ * Anything but a number parses as -1, which `sanitizeDish` drops, so it cannot fail the answer.
+ */
+const requiredFiber = z.preprocess(
+  (v) => (typeof v === 'number' && Number.isFinite(v) ? v : -1),
+  z.number(),
+);
+
 /** ADR-0056 §1 `food`: garbage becomes null, i.e. no match with the food database. */
 export const looseFood = z.preprocess(
   (v) => (typeof v === 'string' && v.trim() ? v.trim() : null),
@@ -187,8 +198,8 @@ const modelDish = {
     z.string().nullable(),
   ),
   ediblePct: looseNumber,
-  /** ADR-0053 §3: garbage becomes null, the server bounds it. */
-  fiberG: looseNumber,
+  /** ADR-0053 §3: the server bounds it. */
+  fiberG: requiredFiber,
   food: looseFood,
 };
 
@@ -207,6 +218,7 @@ const modelQuestionSchema = z.object({
       proteinG: z.number(),
       fatG: z.number(),
       carbsG: z.number(),
+      fiberG: requiredFiber,
       /** The name of one of the user's recipes this option is (ADR-0035 §5). */
       recipe: orNull(z.string()),
       /** The name of one of the user's drinks this option is (ADR-0062 §3). */
@@ -249,7 +261,11 @@ export const packageModelDishSchema = z.object({
   /** Pieces in the package as printed on it. */
   pieces: orNull(z.number()),
 });
-export type PackageModelDish = z.infer<typeof packageModelDishSchema>;
+/** `fiberG` is null only in a label answer. */
+export type PackageModelDish = Omit<
+  z.infer<typeof packageModelDishSchema>,
+  'fiberG'
+> & { fiberG: number | null };
 
 /** What the model returns in recognition. */
 export const packageModelSchema = z.object({
@@ -266,6 +282,8 @@ export const labelModelSchema = z.object({
   dishes: z
     .array(
       packageModelDishSchema.extend({
+        // Only what the table prints counts here, so no forced estimate.
+        fiberG: looseNumber,
         printed: orNull(
           z.array(
             z.object({ key: z.string(), value: z.number(), unit: z.string() }),
