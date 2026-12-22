@@ -8,6 +8,7 @@ import {
   BODY_BASIS_STALE_DAYS,
   BODY_CHANGE_MIN,
   bodyBasis,
+  fastGain,
   fatProgress,
   fatScale,
   goalCheck,
@@ -299,6 +300,43 @@ describe('leanGainDate', () => {
     const later = leanGainDate(basis, at(goal.deadline!).change!.leanKg, today);
     expect(at(later).fastLeanGain).toBe(false);
     expect(at(addDays(later, -1)).fastLeanGain).toBe(true);
+  });
+});
+
+describe('fastGain', () => {
+  const basis = basisOf(56, 24);
+  const of = (p: Partial<Profile>) => {
+    const profile: Profile = {
+      ...base,
+      sex: 'female',
+      weightKg: 56,
+      goal: 'gain',
+      targetWeightKg: 62,
+      targetFatPct: 22,
+      ...p,
+    };
+    const months = monthsToGoal(profile, today);
+    return fastGain(
+      profile,
+      basis,
+      goalCheck(profile, basis, months, 'metric'),
+      today,
+    );
+  };
+
+  it('gives the pace asked for and a deadline that is enough', () => {
+    const fast = of({ deadline: '2026-05-01' })!;
+    // 48.4 − 42.6 kg of lean mass in 2 months.
+    expect(fast.by).toBe('2026-05-01');
+    expect(fast.rateKg).toBeCloseTo(2.9, 1);
+    expect(of({ deadline: fast.later })).toBeNull();
+  });
+
+  it('offers no date without a deadline or past the 2-year limit', () => {
+    expect(
+      of({ deadline: '2026-05-01', targetWeightKg: 90 })!.later,
+    ).toBeNull();
+    expect(of({ targetWeightKg: 90 })?.later ?? null).toBeNull();
   });
 });
 

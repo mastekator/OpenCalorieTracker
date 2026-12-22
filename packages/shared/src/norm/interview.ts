@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { lengthIn, orNull } from '../recognition.js';
-import type { BodyBasis, GoalCheck } from './body-goal.js';
+import type { BodyBasis, FastGain, GoalCheck } from './body-goal.js';
 import { REQUIRED_FIELDS, type NormResult } from './calculate.js';
 import {
   activitySchema,
@@ -120,6 +120,8 @@ export type AssistantMessage =
       check: GoalCheck;
       /** The target weight at the default pace; null without a target weight. */
       date: string | null;
+      /** To gain too fast; absent in messages that predate it. */
+      fast?: FastGain;
       /** The question the reply before it asks. */
       ask?: InterviewField;
     }

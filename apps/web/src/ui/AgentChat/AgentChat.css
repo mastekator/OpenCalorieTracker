@@ -230,6 +230,11 @@
   height: var(--icon-size);
 }
 
+/* A card from a screen, lined up with the message text. */
+.chat-card {
+  margin-left: calc(var(--chat-avatar-size) + var(--space-3));
+}
+
 .chat-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

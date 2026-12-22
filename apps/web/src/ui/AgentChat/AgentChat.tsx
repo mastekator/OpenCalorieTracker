@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import {
   cmToFtIn,
+  round1,
   weightFromKg,
+  type BodyBasis,
   type Diet,
   type NormResult,
   type Profile,
@@ -343,6 +345,8 @@ type SummaryProps = {
   diet?: Diet;
   /** A medical reason was mentioned: the allergy note under the rows (OCT-150 A.3). */
   medical?: boolean;
+  /** Current body composition; absent without a body fat reading. */
+  basis?: BodyBasis;
 };
 
 /** Summary card in the chat (9.4, 9.14): collected fields in the user's units, the goal, Apply / Edit. */
@@ -358,6 +362,7 @@ export function NormSummary({
   failed = false,
   diet,
   medical = false,
+  basis,
 }: SummaryProps) {
   const { t, locale } = useT();
   const titleId = useId();
@@ -403,6 +408,19 @@ export function NormSummary({
           }),
     ]);
   }
+  const fat = (pct: number) =>
+    new Intl.NumberFormat(locale, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    }).format(pct / 100);
+  const targetFat = draft.targetFatPct ?? null;
+  if (targetFat !== null)
+    rows.push([
+      t('goal.target_fat'),
+      basis
+        ? `${fat(targetFat)}${SEP}${t('goal.now', { x: fat(round1(basis.fatPct)) })}`
+        : fat(targetFat),
+    ]);
   const pace = norm.pace;
   if (pace && draft.goal !== 'maintain') {
     const params = {
@@ -440,6 +458,11 @@ export function NormSummary({
           </div>
         ))}
       </dl>
+      {targetFat !== null && !basis && (
+        <p className="chat-summary__note">
+          {t('goal_meaning.no_progress', { pct: fat(targetFat) })}
+        </p>
+      )}
       {medical && <Banner>{t('chat.summary.allergy')}</Banner>}
       <p className="chat-summary__label">
         <Target aria-hidden="true" />

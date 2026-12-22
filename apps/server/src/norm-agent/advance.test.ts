@@ -5,6 +5,7 @@ import {
   calculateNorm,
   nextField,
   NO_DIET,
+  weightFromKg,
   type InterviewDraft,
   type InterviewTurn,
   type Profile,
@@ -376,6 +377,72 @@ describe('advanceInterview', () => {
       );
       expect(kinds(other)).toEqual(['text', 'goal_check', 'diet_question']);
       expect(checkOf(other).check.mismatch).toBeNull();
+    });
+
+    it.each([
+      ['metric', 90, 25, 73, 15],
+      ['metric', 78, 22.3, 73, 15],
+      ['us', 85, 22, 72.6, 15],
+      ['us', 101.3, 31.7, 80, 22.4],
+      ['us', 64, 33, 55, 25],
+    ] as const)(
+      'the offered values settle it: %s, %f kg at %f %%, to %f kg and %f %%',
+      (units, weightKg, bodyFatPct, targetWeightKg, targetFatPct) => {
+        const ctx = {
+          units,
+          today,
+          basis: bodyBasis([{ date: today, weightKg, bodyFatPct }], today),
+        };
+        const first = advanceInterview(
+          { ...draftOf({ ...lose, weightKg }), unknown: ['deadline'] },
+          turn({ targetWeight: kg(targetWeightKg), targetFatPct }),
+          ctx,
+        );
+        const { mismatch, weightAtFat, fatAtWeight } = checkOf(first).check;
+        expect(mismatch).not.toBeNull();
+        expect(weightAtFat?.offer).toBe(true);
+        // As the button says it: a whole number of the user's unit.
+        const value = Math.round(weightFromKg(weightAtFat!.kg, units));
+        const byWeight = advanceInterview(
+          first.draft,
+          turn({
+            targetWeight: { value, unit: units === 'us' ? 'lb' : 'kg' },
+          }),
+          ctx,
+        );
+        expect(checkOf(byWeight).check.mismatch).toBeNull();
+        if (!fatAtWeight?.offer) return;
+        const byFat = advanceInterview(
+          first.draft,
+          turn({ targetFatPct: fatAtWeight.pct }),
+          ctx,
+        );
+        expect(checkOf(byFat).check.mismatch).toBeNull();
+      },
+    );
+
+    it('sends the dates of a lean mass gain that is too fast', () => {
+      const gain = draftOf({
+        ...adult,
+        goal: 'gain',
+        targetWeightKg: 98,
+        deadline: '2027-01-13',
+      });
+      const r = advanceInterview(gain, turn({ targetFatPct: 22 }), body);
+      expect(kinds(r)).toEqual(['text', 'goal_check']);
+      const { fast } = checkOf(r);
+      expect(fast).toMatchObject({
+        by: '2027-01-13',
+        later: expect.stringMatching(/^2027-/),
+      });
+      // «By {later}» is taken as is, and the same pair is not checked again.
+      const later = advanceInterview(
+        r.draft,
+        turn({ deadline: fast!.later }),
+        body,
+      );
+      expect(later.draft.profile.deadline).toBe(fast!.later);
+      expect(kinds(later)).not.toContain('goal_check');
     });
 
     it('refuses a goal at or above the current body fat and keeps the old one', () => {

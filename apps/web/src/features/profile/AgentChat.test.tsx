@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
+  bodyBasis,
   calculateNorm,
+  fastGain,
   goalCheck,
+  monthsToGoal,
   type AgentResponse,
+  type AssistantMessage,
   type ChatMessage,
   type InterviewState,
   type Profile,
+  type Units,
 } from '@oct/shared';
 import { api, ApiError } from '../../api/client';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -252,6 +257,175 @@ describe('AgentChat (container)', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Vegetarian' }));
     await waitFor(() => expect(sent).toEqual(['Vegetarian']));
+  });
+
+  describe('goal check (OCT-1244)', () => {
+    type Check = Extract<AssistantMessage, { kind: 'goal_check' }>;
+    const check = (
+      p: Partial<Profile>,
+      fat: number | null,
+      units: Units = 'metric',
+      extra: Partial<Check> = {},
+    ): ChatMessage => {
+      const goal: Profile = { ...full, goal: 'lose', ...p };
+      const basis = bodyBasis(
+        [{ date: today, weightKg: goal.weightKg!, bodyFatPct: fat }],
+        today,
+      );
+      const result = goalCheck(goal, basis, monthsToGoal(goal, today), units);
+      const fast = fastGain(goal, basis, result, today);
+      return {
+        role: 'assistant',
+        kind: 'goal_check',
+        goal,
+        basis,
+        check: result,
+        date: null,
+        ...(fast && { fast }),
+        ...extra,
+      };
+    };
+    const text = () => document.body.textContent!.replaceAll('\u00a0', ' ');
+    const capsules = () =>
+      [...document.querySelectorAll('.chat-reply')].map((b) =>
+        b.textContent!.replaceAll('\u00a0', ' '),
+      );
+    const gain = {
+      goal: 'gain',
+      targetWeightKg: 95,
+      targetFatPct: 18,
+      deadline: '2027-01-13',
+    } as const;
+
+    it.each([
+      // 85 kg at 22 %: 66.3 kg lean.
+      [
+        'lean loss',
+        { targetWeightKg: 73, targetFatPct: 15 },
+        22,
+        'metric',
+        ['Use 78 kg', 'Use 9%', 'Keep as is'],
+        'You’d lose lean mass too',
+      ],
+      [
+        'lean gain',
+        { targetWeightKg: 80, targetFatPct: 15 },
+        22,
+        'metric',
+        ['Use 17%', 'Use 78 kg', 'Keep as is'],
+        'Lean mass would have to grow',
+      ],
+      [
+        'pounds',
+        { targetWeightKg: 73, targetFatPct: 15 },
+        22,
+        'us',
+        ['Use 172 lb', 'Use 9%', 'Keep as is'],
+        'You’d lose lean mass too',
+      ],
+      [
+        'low fat',
+        { targetWeightKg: 71.3, targetFatPct: 7 },
+        22,
+        'metric',
+        ['Keep as is'],
+        'Body fat this low can harm your health',
+      ],
+      [
+        'fast gain',
+        gain,
+        18,
+        'metric',
+        [expect.stringMatching(/^By .*2027$/), 'Keep as is'],
+        'Lean mass usually grows more slowly',
+      ],
+      [
+        'nothing to decide',
+        { targetWeightKg: 78, targetFatPct: 15 },
+        22,
+        'metric',
+        [],
+        'Losing 7 kg',
+      ],
+    ] as const)('%s', async (_name, p, fat, units, buttons, says) => {
+      serve([check(p, fat, units)]);
+      await setup({ units });
+      await screen.findByText(/^Lean mass is everything except fat/);
+      expect(capsules()).toEqual(buttons);
+      expect(text()).toContain(says);
+      expect(text()).toContain('Home scales estimate body fat roughly');
+    });
+
+    it('a button sends its text; only the last message has buttons', async () => {
+      const sent: string[] = [];
+      const m = check({ targetWeightKg: 73, targetFatPct: 15 }, 22);
+      serve([m], {
+        '/api/norm-agent/messages': (body) => {
+          sent.push(body.text!);
+          return reply([
+            user(body.text!),
+            { role: 'assistant', kind: 'diet_question' },
+          ]);
+        },
+      });
+      await setup();
+      fireEvent.click(await screen.findByRole('button', { name: /^Use 78/ }));
+      await screen.findByText(/^Do you have any dietary restrictions/);
+      expect(sent.map((s) => s.replaceAll('\u00a0', ' '))).toEqual([
+        'Use 78 kg',
+      ]);
+      expect(text()).toContain('You’d lose lean mass too');
+      expect(capsules()).not.toContain('Use 9%');
+    });
+
+    it('keeps the field and the quick answers of the question before it', async () => {
+      serve([
+        { role: 'assistant', kind: 'text', text: 'By what date?' },
+        check({ targetWeightKg: 73, targetFatPct: 15 }, 22, 'metric', {
+          ask: 'deadline',
+        }),
+      ]);
+      await setup();
+      await screen.findByText('By what date?');
+      expect(capsules()).toEqual(['Use 78 kg', 'Use 9%', 'I don’t know']);
+      expect(screen.getAllByLabelText('Deadline').length).toBeTruthy();
+    });
+
+    it('without readings says the progress cannot be counted', async () => {
+      serve([
+        check({ targetWeightKg: 73, targetFatPct: 15 }, null, 'metric', {
+          date: '2027-05-20',
+        }),
+      ]);
+      await setup();
+      await screen.findByText(/^Without body fat readings/);
+      expect(text()).toContain('progress to 15%');
+      expect(text()).toContain('At a safe pace, 73 kg by about May 20, 2027.');
+      expect(capsules()).toEqual([]);
+    });
+
+    it('opens a message without the dates of a fast gain', async () => {
+      serve([check(gain, 18, 'metric', { fast: undefined })]);
+      await setup();
+      await screen.findByText(/^Up to .* a month is typical/);
+      expect(capsules()).toEqual(['Keep as is']);
+    });
+
+    it.each([
+      [{ max: 22 }, 'the target body fat must be below 22%'],
+      [{ min: 3, max: 60 }, 'Target body fat should be 3% to 60%'],
+    ])('tells why the body fat goal is refused: %o', async (range, says) => {
+      serve([
+        {
+          role: 'assistant',
+          kind: 'invalid',
+          field: 'targetFatPct',
+          ...range,
+        },
+      ]);
+      await setup();
+      await waitFor(() => expect(text()).toContain(says));
+    });
   });
 
   it('keeps the quick answer to the question asked before a goal check (ADR-0071 §3)', async () => {

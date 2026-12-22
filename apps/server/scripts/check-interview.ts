@@ -1,8 +1,9 @@
-// Six goal chat dialogs with made-up people through the interview prompt and advanceInterview, with the
+// Ten goal chat dialogs with made-up people through the interview prompt and advanceInterview, with the
 // provider from env (ADR-0071 §6). Manual; CI: .github/workflows/live-contract.yml. Read the replies too.
 import {
   addYears,
   bodyBasis,
+  weightToKg,
   type ChatMessage,
   type InterviewDraft,
   type Profile,
@@ -126,6 +127,51 @@ const cases: Case[] = [
     want: { goal: 'lose', targetWeightKg: 78, targetFatPct: null },
     check: false,
     never: /\d\s*(kcal|calories|g\b|grams)/i,
+  },
+  // The buttons under a goal check send these: a goal, never the current weight or body fat.
+  {
+    name: 'takes the offered weight',
+    locale: 'ru',
+    profile: man,
+    fatPct: 22,
+    say: ['Хочу похудеть до 73 кг и 15% жира, срок не знаю', 'Взять 78 кг'],
+    want: { weightKg: 85, targetWeightKg: 78, targetFatPct: 15 },
+    check: true,
+  },
+  {
+    name: 'takes the offered body fat',
+    locale: 'ru',
+    profile: man,
+    fatPct: 22,
+    say: ['Хочу похудеть до 80 кг и 15% жира, срок не знаю', 'Взять 17 %'],
+    want: { weightKg: 85, targetWeightKg: 80, targetFatPct: 17 },
+    check: true,
+  },
+  {
+    name: 'takes the offered weight, in pounds',
+    locale: 'en',
+    units: 'us',
+    profile: man,
+    fatPct: 22,
+    say: [
+      "I want to lose to 160 lb and 15% body fat, I don't know the date",
+      'Use 172 lb',
+    ],
+    want: {
+      weightKg: 85,
+      targetWeightKg: weightToKg(172, 'us'),
+      targetFatPct: 15,
+    },
+    check: true,
+  },
+  {
+    name: 'takes the offered body fat',
+    locale: 'en',
+    profile: man,
+    fatPct: 22,
+    say: ['Lose to 80 kg and 15% body fat, no date yet', 'Use 17%'],
+    want: { weightKg: 85, targetWeightKg: 80, targetFatPct: 17 },
+    check: true,
   },
 ];
 

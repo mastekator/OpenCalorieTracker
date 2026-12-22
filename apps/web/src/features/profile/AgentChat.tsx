@@ -70,6 +70,8 @@ import {
   type DockField,
 } from './answer';
 import { SEP } from '../../i18n/translate';
+import { useWeightFormat } from '../weight/format';
+import { GoalCheckCard } from './GoalMeaning';
 
 const DOCK_FIELDS = new Set<InterviewField>([
   'birthDate',
@@ -308,6 +310,7 @@ export function AgentChat({
   }
 
   const num1 = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const { near, fat01 } = useWeightFormat(units);
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale, {
       day: 'numeric',
@@ -389,6 +392,13 @@ export function AgentChat({
       return max !== undefined
         ? t('chat.invalid.target_max', { max: fmt(max), unit: weightUnit })
         : t('chat.invalid.target_min', { min: fmt(min), unit: weightUnit });
+    if (field === 'targetFatPct')
+      return min === undefined
+        ? t('chat.invalid.fat_max', { max: fat01(Number(max)) })
+        : t('chat.invalid.fat_range', {
+            min: fat01(Number(min)),
+            max: fat01(Number(max)),
+          });
     if (field === 'heightCm' || field === 'weightKg')
       return t('chat.invalid.range', {
         field: t(field === 'heightCm' ? 'field.height' : 'field.weight'),
@@ -513,9 +523,49 @@ export function AgentChat({
             : [keep],
         };
       }
-      case 'goal_check':
-        // shortcut: not shown yet, the card and its buttons come with OCT-1244.
-        return { node: null, replies: capsules(m.ask) };
+      case 'goal_check': {
+        const { mismatch, lowFat, fastLeanGain, weightAtFat, fatAtWeight } =
+          m.check;
+        const use = (x: string) => ({ text: t('goal_meaning.use', { x }) });
+        const byWeight =
+          mismatch && weightAtFat?.offer ? [use(weight(weightAtFat.kg))] : [];
+        const byFat =
+          mismatch && fatAtWeight?.offer ? [use(fat01(fatAtWeight.pct))] : [];
+        return {
+          node: (
+            <div className="chat-card">
+              <GoalCheckCard
+                goal={m.goal}
+                basis={m.basis}
+                check={m.check}
+                fast={m.fast}
+                units={units}
+                today={today}
+                chat={{ date: m.date }}
+              />
+            </div>
+          ),
+          replies: [
+            ...(mismatch === 'lean_gain'
+              ? [...byFat, ...byWeight]
+              : [...byWeight, ...byFat]),
+            ...(m.fast?.later
+              ? [
+                  {
+                    text: t('chat.pace_to', {
+                      date: near(m.fast.later, today),
+                    }),
+                  },
+                ]
+              : []),
+            // With a question it would not be clear what the answer is to.
+            ...(!m.ask && (mismatch || lowFat || fastLeanGain)
+              ? [{ text: t('goal_meaning.keep') }]
+              : []),
+            ...(capsules(m.ask) ?? []),
+          ],
+        };
+      }
       case 'minor':
         return {
           node: (
@@ -541,6 +591,7 @@ export function AgentChat({
             failed={last && applyFailed}
             diet={m.diet}
             medical={m.medical}
+            basis={m.basis}
             onApply={() => (manualKcal === null ? apply() : setConfirm(true))}
             onFix={edit}
             onHow={() => setHow(true)}
