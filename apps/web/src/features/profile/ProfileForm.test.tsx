@@ -985,3 +985,168 @@ describe('ProfileForm', () => {
     await screen.findByText('set manually');
   });
 });
+
+describe('ProfileForm: body fat goal (OCT-1239)', () => {
+  const NAME = 'Target body fat';
+  const lose: Profile = {
+    ...base,
+    weightKg: 82,
+    goal: 'lose',
+    targetWeightKg: 73,
+    targetFatPct: 15,
+  };
+  /** Three weigh-ins at the same numbers: the trend is exactly them. */
+  const readings = (weightKg = 82, bodyFatPct = 21.2) =>
+    [-14, -7, 0].map((d) => ({
+      date: addDays(today, d),
+      weightKg,
+      bodyFatPct,
+    }));
+  const text = () => document.body.textContent!.replaceAll('\u00a0', ' ');
+  const canSave = () => !(save() as HTMLButtonElement).disabled;
+  const sent = () => echo.mock.calls.at(-1)![0].profile;
+
+  it('«Use 76 kg» fills the weight, moves focus there and the hint goes', async () => {
+    setup(lose, { weighings: readings() });
+    await screen.findByText('You’d lose lean mass too');
+    expect(text()).toContain('now 82 kg');
+    expect(text()).toContain('now 21.2%');
+    fireEvent.click(screen.getByRole('button', { name: /^Use 76.kg$/ }));
+    const weight = await field('Target weight');
+    expect(document.activeElement).toBe(weight);
+    expect(weight.value).toBe('76.0');
+    expect(screen.queryByText('You’d lose lean mass too')).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(echo).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ targetWeightKg: 76, targetFatPct: 15 });
+  });
+
+  it('«Use 11.5%» fills the body fat and the hint goes', async () => {
+    setup(lose, { weighings: readings() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Use 11.5%' }));
+    const fat = await field(NAME);
+    expect(document.activeElement).toBe(fat);
+    expect(fat.value).toBe('11.5');
+    expect(screen.queryByText('You’d lose lean mass too')).toBeNull();
+  });
+
+  it('only a goal not below the current % blocks saving; the block hides with it', async () => {
+    setup(lose, { weighings: readings() });
+    await screen.findByText('You’d lose lean mass too');
+    // Below the safe minimum: a warning only.
+    await type(NAME, '6');
+    screen.getByText('Body fat this low can harm your health');
+    expect(canSave()).toBe(true);
+    await type(NAME, '21.2');
+    expect(text()).toContain(
+      'the target body fat must be below your current level — 21.2%',
+    );
+    expect(canSave()).toBe(false);
+    expect(screen.queryByText(/^Losing/)).toBeNull();
+    await type(NAME, '61');
+    expect(text()).toContain('Target body fat: 3 to 60 %');
+    expect(canSave()).toBe(false);
+  });
+
+  it('a reached body fat goal does not block another edit', async () => {
+    setup(lose, { weighings: readings(82, 14) });
+    await type('Target weight', '74');
+    expect(canSave()).toBe(true);
+  });
+
+  it('clears with null and rounds to 0.1', async () => {
+    setup(lose, { weighings: readings() });
+    await type(NAME, '15.26');
+    expect((await field(NAME)).value).toBe('15.3');
+    await type(NAME, '');
+    fireEvent.click(save());
+    await waitFor(() => expect(echo).toHaveBeenCalled());
+    expect(sent().targetFatPct).toBeNull();
+  });
+
+  it('to maintain: the body fat goal without a target weight', async () => {
+    setup(
+      { ...lose, goal: 'maintain', targetWeightKg: null },
+      { weighings: readings() },
+    );
+    await screen.findByText(/^15% at the same weight$/);
+    expect(screen.queryByRole('textbox', { name: 'Target weight' })).toBeNull();
+  });
+
+  it.each([
+    ['height is missing', { heightCm: null }],
+    ['another field has an error', { heightCm: 260 }],
+  ])('at 16 no field and no block when %s; the goal is kept', async (_, p) => {
+    setup(
+      { ...lose, birthDate: '2010-01-01', targetFatPct: 30, ...p },
+      { weighings: readings() },
+    );
+    await field('Target weight');
+    expect(screen.queryByRole('textbox', { name: NAME })).toBeNull();
+    expect(text()).not.toContain('Lean mass');
+    await type('Height', '170');
+    fireEvent.click(screen.getByRole('radio', { name: 'Gain' }));
+    await type('Target weight', '90');
+    fireEvent.click(save());
+    await waitFor(() => expect(echo).toHaveBeenCalled());
+    expect(sent().targetFatPct).toBe(30);
+  });
+
+  it('while the weighings load: no block, the server’s error is at the field', async () => {
+    const onSave = vi.fn(async () => {
+      throw new ApiError(400, 'validation_failed', [
+        {
+          path: ['profile', 'targetFatPct'],
+          code: 'target_fat_not_below_current',
+        },
+      ]);
+    });
+    setup(lose, { onSave });
+    await type(NAME, '30');
+    expect(text()).not.toContain('No body fat readings yet');
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(text()).toContain(
+        'the target body fat must be below your current level',
+      ),
+    );
+    expect((await field(NAME)).getAttribute('aria-invalid')).toBe('true');
+    // The rule is only for losing.
+    fireEvent.click(screen.getByRole('radio', { name: 'Maintain' }));
+    expect((await field(NAME)).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('«Move the date» ends the fast gain warning', async () => {
+    setup(
+      {
+        ...lose,
+        weightKg: 56,
+        goal: 'gain',
+        targetWeightKg: 62,
+        targetFatPct: 22,
+        deadline: '2026-04-01',
+      },
+      { weighings: readings(56, 24) },
+    );
+    const warning = (
+      await screen.findByText('Lean mass usually grows more slowly')
+    ).closest<HTMLElement>('.banner')!;
+    // 1.5 % of 42.6 kg.
+    expect(warning.textContent!.replaceAll('\u00a0', ' ')).toContain(
+      'Up to 0.6 kg is typical',
+    );
+    fireEvent.click(
+      within(warning).getByRole('button', { name: 'Move the date' }),
+    );
+    expect(
+      screen.queryByText('Lean mass usually grows more slowly'),
+    ).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('By date'));
+  });
+
+  it('offline: the block without buttons', async () => {
+    setup(lose, { weighings: readings(), readOnly: true });
+    await screen.findByText('You’d lose lean mass too');
+    expect(screen.queryByRole('button', { name: /^Use/ })).toBeNull();
+  });
+});

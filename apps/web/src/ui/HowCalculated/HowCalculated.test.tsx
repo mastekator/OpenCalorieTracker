@@ -157,6 +157,28 @@ describe('HowCalculated (product OCT-5 §2.6 references)', () => {
     expect(text).toContain('1 kg of fat holds about 7,700 kcal');
   });
 
+  it('protein: from the body weight, or from the lean mass of a body fat goal (ADR-0070 §6)', async () => {
+    const goal: Profile = {
+      ...man,
+      weightKg: 82,
+      goal: 'lose',
+      targetWeightKg: 76,
+    };
+    const usual = 'Protein is 1.6 g per kg of body weight';
+    const lean = 'Protein is 2.3 g per kg of the lean mass in your goal';
+    let { text } = await show(goal);
+    expect(text).toContain(usual);
+    cleanup();
+    ({ text } = await show({ ...goal, targetFatPct: 15 }));
+    expect(text).toContain(lean);
+    expect(text).not.toContain(usual);
+    expect(text).toContain('Protein 149 g');
+    cleanup();
+    // The goal's lean mass gives less than the usual protein.
+    ({ text } = await show({ ...goal, targetWeightKg: 60, targetFatPct: 25 }));
+    expect(text).toContain(usual);
+  });
+
   it('manual goal: the notice on top, the calculation below', async () => {
     const norm = calculateNorm(man, today);
     if (norm.status !== 'ok') throw new Error();

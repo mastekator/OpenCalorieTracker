@@ -264,6 +264,7 @@ standard MCP hints, so the client asks the user before anything that changes or 
 - `set_goal` takes `normKcal`, `goal`, `targetWeight`, `targetFatPct` and `weight`, any of them. `targetFatPct` is the
   body fat goal in percent (3–60) and `null` removes it; it stays when `goal` changes. To lose, it must be below the
   current body fat: otherwise nothing is saved and the answer is `target_fat_not_below_current`.
+  Under 18 this is not checked.
 - An edit needs the `rev` the assistant last read. If the entry changed since, nothing is saved and the answer is
   `conflict` with the entry as it is now.
 - In `edit_meal`, `dishes` replaces the list: `{index, …changes}` keeps a dish of the meal (grams alone rescale its kcal

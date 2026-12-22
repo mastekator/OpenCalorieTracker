@@ -83,30 +83,39 @@ const PROTEIN_PER_KG = 1.6;
 /** Protein to lose fat, g per kg of the goal's lean mass: the low end of 2.3–3.1 (Helms 2014, doi:10.1123/ijsnem.2013-0054). */
 const PROTEIN_PER_LEAN_KG = 2.3;
 
+type ProteinProfile = Pick<
+  Profile,
+  'goal' | 'targetWeightKg' | 'targetFatPct'
+> & { weightKg: number };
+
 /**
- * Grams for `kcal`: protein per kg within 10–35 % of kcal, fat 30 %, carbs from unrounded fat kcal
- * (AC-2.2). To lose with both a target weight and a body fat goal, protein also covers the goal's
- * lean mass and never drops below the usual one (ADR-0070 §6).
+ * Protein before the kcal bounds, and what it was counted from. To lose with both a target weight
+ * and a body fat goal, it also covers the goal's lean mass and never drops below the usual one
+ * (ADR-0070 §6).
  */
-export const macrosFor = (
-  kcal: number,
-  {
-    weightKg,
-    goal,
-    targetWeightKg,
-    targetFatPct,
-  }: Pick<Profile, 'goal' | 'targetWeightKg' | 'targetFatPct'> & {
-    weightKg: number;
-  },
-) => {
+export const wantedProtein = ({
+  weightKg,
+  goal,
+  targetWeightKg,
+  targetFatPct,
+}: ProteinProfile): { grams: number; from: 'weight' | 'goal_lean' } => {
   const goalLeanKg =
     goal === 'lose' && targetWeightKg !== null && targetFatPct != null
       ? targetWeightKg * (1 - targetFatPct / 100)
       : 0;
-  const wanted = Math.max(
-    PROTEIN_PER_KG * weightKg,
-    PROTEIN_PER_LEAN_KG * goalLeanKg,
-  );
+  const byWeight = PROTEIN_PER_KG * weightKg;
+  const byLean = PROTEIN_PER_LEAN_KG * goalLeanKg;
+  return byLean > byWeight
+    ? { grams: byLean, from: 'goal_lean' }
+    : { grams: byWeight, from: 'weight' };
+};
+
+/**
+ * Grams for `kcal`: `wantedProtein` within 10–35 % of kcal, fat 30 %, carbs from unrounded fat
+ * kcal (AC-2.2).
+ */
+export const macrosFor = (kcal: number, profile: ProteinProfile) => {
+  const wanted = wantedProtein(profile).grams;
   const protein = Math.min(
     Math.max(wanted, (0.1 * kcal) / 4),
     (0.35 * kcal) / 4,

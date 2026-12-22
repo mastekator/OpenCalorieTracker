@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
+  ageYears,
   birthDateError,
   bodyBasis,
   deadlineError,
@@ -80,7 +81,9 @@ export function putProfile(
     p.targetFatPct === undefined ? old.targetFatPct : p.targetFatPct;
   check(
     'targetFatPct',
-    p.goal !== old.goal || targetFatPct !== old.targetFatPct,
+    // Under 18 the form hides the field, so its error could not be fixed there.
+    (p.birthDate === null || ageYears(p.birthDate, today) >= 18) &&
+      (p.goal !== old.goal || targetFatPct !== old.targetFatPct),
     targetFatError({ ...p, targetFatPct }, readBasis(db, userId, today)),
   );
   if (errors.length) throw new ApiError(400, 'validation_failed', errors);

@@ -3,6 +3,7 @@ import {
   KCAL_FLOOR,
   KCAL_PER_KG,
   cmToFtIn,
+  wantedProtein,
   weightFromKg,
   type NormResult,
   type Profile,
@@ -50,6 +51,11 @@ const SOURCES: { title: string; href?: string }[] = [
     title:
       'Helms E. R. et al. Evidence-based recommendations for natural bodybuilding contest preparation: nutrition and supplementation. JISSN. 2014;11:20',
     href: 'https://doi.org/10.1186/1550-2783-11-20',
+  },
+  {
+    title:
+      'Helms E. R. et al. A systematic review of dietary protein during caloric restriction in resistance trained lean athletes: a case for higher intakes. Int J Sport Nutr Exerc Metab. 2014;24(2):127–138',
+    href: 'https://doi.org/10.1123/ijsnem.2013-0054',
   },
   {
     title:
@@ -240,7 +246,11 @@ export function HowCalculated(props: Props) {
       title: t('how.macros.title'),
       text: (
         <>
-          {t('how.macros.body')}{' '}
+          {t(
+            wantedProtein({ ...profile, weightKg: weight }).from === 'goal_lean'
+              ? 'how.macros.body_lean'
+              : 'how.macros.body',
+          )}{' '}
           <strong>
             {t('how.macros.calc', {
               p: norm.proteinG,

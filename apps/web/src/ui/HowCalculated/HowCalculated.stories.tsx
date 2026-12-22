@@ -32,6 +32,14 @@ const woman: Profile = {
   goal: 'lose',
 };
 
+const fatGoal: Profile = {
+  ...man,
+  weightKg: 82,
+  goal: 'lose',
+  targetWeightKg: 76,
+  targetFatPct: 15,
+};
+
 type Args = {
   profile?: Profile;
   units?: Units;
@@ -125,6 +133,12 @@ export const UsLose: S = {
       deadline: '2026-03-12',
     },
   },
+};
+/** Protein from the lean mass of a body fat goal (ADR-0070 §6). */
+export const FatGoal: S = { args: { profile: fatGoal } };
+export const FatGoalRussianDark: S = {
+  ...FatGoal,
+  globals: { locale: 'ru', theme: 'dark' },
 };
 /** A manual goal in force: the notice, then the calculation for comparison. */
 export const Manual: S = { args: { profile: man, manualKcal: 2000 } };
