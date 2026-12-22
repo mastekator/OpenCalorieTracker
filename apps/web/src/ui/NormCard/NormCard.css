@@ -143,9 +143,12 @@
   color: var(--color-accent);
 }
 
+/* No `max-width: 100%` of base.css: WebKit then leaves the icon out of the button's min-content (OCT-1295). */
 .norm-card__path .lucide {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
+  flex: none;
+  max-width: none;
 }
 
 @media (hover: hover) {

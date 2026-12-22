@@ -4,6 +4,7 @@ import {
   largerText,
   pastBox,
   pastWindow,
+  textRect,
   wrapped,
 } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
@@ -98,6 +99,13 @@ export const First320: Story = {
     // The row is the padding's inner edge: the card's own edge is further off.
     for (const box of ['.norm-card__paths', '.norm-card__path'])
       await expect(pastBox(canvasElement, box)).toEqual([]);
+    // The text keeps the button's own padding too: WebKit let the title run over it.
+    for (const path of canvasElement.querySelectorAll('.norm-card__path'))
+      await expect(textRect(path).right).toBeLessThanOrEqual(
+        path.getBoundingClientRect().right -
+          parseFloat(getComputedStyle(path).paddingRight) +
+          0.5,
+      );
     await expect(pastWindow(canvasElement, '.norm-card *')).toEqual([]);
   },
 };
