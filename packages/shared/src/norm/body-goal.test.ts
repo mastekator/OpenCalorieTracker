@@ -11,6 +11,7 @@ import {
   fatProgress,
   fatScale,
   goalCheck,
+  leanGainDate,
   LEAN_CHANGE_KG,
   LEAN_GAIN_PCT_PER_MONTH,
   LEAN_LOSS_SHARE,
@@ -276,6 +277,28 @@ describe('monthsToGoal', () => {
   it('is null without both', () => {
     expect(monthsToGoal({ ...gain, targetWeightKg: null }, today)).toBeNull();
     expect(monthsToGoal({ ...gain, activity: null }, today)).toBeNull();
+  });
+});
+
+describe('leanGainDate', () => {
+  it('is the nearest deadline without the warning', () => {
+    const basis = basisOf(56, 24);
+    const goal: Profile = {
+      ...base,
+      goal: 'gain',
+      weightKg: 56,
+      targetWeightKg: 62,
+      targetFatPct: 22,
+      deadline: '2026-05-01',
+    };
+    const at = (deadline: string) => {
+      const p = { ...goal, deadline };
+      return goalCheck(p, basis, monthsToGoal(p, today), 'metric');
+    };
+    expect(at(goal.deadline!).fastLeanGain).toBe(true);
+    const later = leanGainDate(basis, at(goal.deadline!).change!.leanKg, today);
+    expect(at(later).fastLeanGain).toBe(false);
+    expect(at(addDays(later, -1)).fastLeanGain).toBe(true);
   });
 });
 

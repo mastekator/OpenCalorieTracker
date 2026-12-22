@@ -27,6 +27,11 @@
   border: 0;
 }
 
+/* Belongs to the Goal group above it: closer than the next group. */
+.profile__form > .goal-meaning {
+  margin-top: calc(var(--space-4) - var(--section-gap));
+}
+
 /* The assistant button with its caption and offline reason: one group. */
 .profile__agent {
   display: grid;

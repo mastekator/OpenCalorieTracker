@@ -1,4 +1,4 @@
-import { ageYears, daysBetween } from '../dates.js';
+import { addDays, ageYears, daysBetween } from '../dates.js';
 import {
   kgToLb,
   round1,
@@ -81,16 +81,27 @@ export const bodyBasis = (
   };
 };
 
-/** Months to a future deadline, else to the date the norm's pace gives; null without both. */
-export const monthsToGoal = (profile: Profile, today: string) => {
+/** A future deadline, else the date the norm's pace gives; null without both. */
+export const goalDate = (profile: Profile, today: string) => {
   const { deadline } = profile;
-  let date = deadline !== null && deadline > today ? deadline : null;
-  if (!date) {
-    const norm = calculateNorm(profile, today);
-    date = norm.status === 'ok' ? (norm.pace?.etaDate ?? null) : null;
-  }
-  return date && daysBetween(today, date) / DAYS_PER_MONTH;
+  if (deadline !== null && deadline > today) return deadline;
+  const norm = calculateNorm(profile, today);
+  return norm.status === 'ok' ? (norm.pace?.etaDate ?? null) : null;
 };
+
+/** Months to `goalDate`. */
+export const monthsToGoal = (profile: Profile, today: string) => {
+  const date = goalDate(profile, today);
+  return date === null ? null : daysBetween(today, date) / DAYS_PER_MONTH;
+};
+
+/** Lean mass gain that is still real, kg a month. */
+export const maxLeanGainKg = (basis: BodyBasis) =>
+  (basis.leanKg * LEAN_GAIN_PCT_PER_MONTH) / 100;
+
+/** The nearest deadline that leaves enough time to gain `leanKg` of lean mass. */
+export const leanGainDate = (basis: BodyBasis, leanKg: number, today: string) =>
+  addDays(today, Math.ceil((leanKg / maxLeanGainKg(basis)) * DAYS_PER_MONTH));
 
 export interface GoalCheck {
   /** Weight, fat and lean mass at the goal; null without enough data. */
@@ -180,7 +191,7 @@ export const goalCheck = (
       goal === 'gain' &&
       basis !== null &&
       months !== null &&
-      leanKg > (basis.leanKg * LEAN_GAIN_PCT_PER_MONTH * months) / 100 + EPS,
+      leanKg > maxLeanGainKg(basis) * months + EPS,
   };
 };
 

@@ -275,7 +275,7 @@ describe('McpScreen (OCT-187 §6)', () => {
       name: 'Allow writes',
     });
     expect(await switchOf()).toBeTruthy();
-    expect(screen.getByText('On · read only')).toBeTruthy();
+    expect(await screen.findByText('On · read only')).toBeTruthy();
     const settings = async () => {
       const db = await openUserDb(user.id);
       const s = (await db.get('kv', 'settings')) as AccountSettings;

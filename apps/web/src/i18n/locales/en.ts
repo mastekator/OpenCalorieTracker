@@ -1833,6 +1833,52 @@ export const en = {
     eta: '≈ {x} a week\u00a0· around {date}',
     rate: '≈ {x} a week ({p}% of body weight)',
     overdue: 'This date has passed — set a new one',
+    target_fat: 'Target body fat',
+    now: 'now {x}',
+    no_fat: 'no readings yet',
+  },
+  goal_meaning: {
+    losing: 'Losing {kg}',
+    gaining: 'Gaining {kg}',
+    same_weight: '{pct} at the same weight',
+    fat: 'Fat',
+    lean: 'Lean mass',
+    no_change: 'no change',
+    fat_is: '{pct} means about {kg}',
+    weight_is: '{kg} means about {pct} body fat',
+    if_lean_stays: 'If your lean mass stays the same.',
+    use: 'Use {x}',
+    lean_loss: {
+      title: 'You’d lose lean mass too',
+      both: 'To keep it, change one of the two: {pct} means about {atFat}, and {kg} means about {atWeight}.',
+      weight: 'To keep it, change the weight: {pct} means about {atFat}.',
+      fat: 'To keep it, change the body fat: {kg} means about {atWeight}.',
+      none: 'To keep it, set a higher target weight.',
+    },
+    lean_gain: {
+      title: 'Lean mass would have to grow',
+      both: 'That’s rare while losing weight. With your current lean mass, {kg} means about {atWeight}, and {pct} means about {atFat}.',
+      weight:
+        'That’s rare while losing weight. With your current lean mass, {pct} means about {atFat}.',
+    },
+    fast: {
+      title: 'Lean mass usually grows more slowly',
+      body: '{lean} by {date} is about {rate} a month. Up to {max} is typical; the rest is fat.',
+    },
+    low: {
+      title: 'Body fat this low can harm your health',
+      male: 'For men the lower limit is about {pct}. Talk to a doctor.',
+      female: 'For women the lower limit is about {pct}. Talk to a doctor.',
+    },
+    about_lean:
+      'Lean mass is everything except fat: muscle, water, bones and organs.',
+    trend: 'Based on your trend: {kg}, body fat {pct}.',
+    single:
+      'Based on one reading ({pct}), so it’s rough. It gets better after 3 weigh-ins with body fat.',
+    stale:
+      'Body fat reading from {date}. Weigh in with body fat again to update this.',
+    no_data:
+      'No body fat readings yet. Smart scales measure it: enter it when you weigh in, or bring it in from Apple Health or Health Connect in the phone app. You can set the goal now.',
   },
   pace: {
     fast: {
@@ -1952,6 +1998,8 @@ export const en = {
         'To lose weight, the target must be below your current weight',
       target_not_above_weight:
         'To gain weight, the target must be above your current weight',
+      target_fat_not_below_current:
+        'To lose weight, the target body fat must be below your current level{now}',
     },
   },
   activity: {
@@ -2018,6 +2066,8 @@ export const en = {
     macros: {
       title: 'Protein, fat, carbs',
       body: 'Protein is 1.6 g per kg of body weight to keep your muscle. Fat is 30% of calories, carbs are the rest:',
+      body_lean:
+        'Protein is 2.3 g per kg of the lean mass in your goal, to keep your muscle while you lose fat. Fat is 30% of calories, carbs are the rest:',
       calc: 'Protein {p}\u00a0g\u00a0· Fat {f}\u00a0g\u00a0· Carbs {c}\u00a0g',
     },
     total: 'Total, rounded to 10',
