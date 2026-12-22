@@ -18,7 +18,11 @@ import {
   sanitizePackageDish,
   UNIT_RULE,
 } from './recognize.js';
-import { refinePrompt, REFINE_PROMPT_VERSION } from './refine.js';
+import {
+  NOTE_NAME_RULE,
+  refinePrompt,
+  REFINE_PROMPT_VERSION,
+} from './refine.js';
 import { getAiSettings } from './settings.js';
 import { recognitionStatus, setActiveModel } from './status.js';
 
@@ -607,7 +611,7 @@ describe('sanitizeDish', () => {
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
     expect(RECOGNIZE_PROMPT_VERSION).toBe(27);
-    expect(REFINE_PROMPT_VERSION).toBe(20);
+    expect(REFINE_PROMPT_VERSION).toBe(21);
   });
 
   it('ADR-0074: the ingredients rule is a pure addition, before the injection guard in refine', () => {
@@ -616,10 +620,14 @@ describe('sanitizeDish', () => {
         recognizePrompt('en', true, diet, true) + INGREDIENTS_RULE,
       );
     const on = refinePrompt('refine', true, 'en', false, true, false, true);
-    expect(on.replace(INGREDIENTS_RULE, '')).toBe(
+    expect(on.replace(INGREDIENTS_RULE + NOTE_NAME_RULE, '')).toBe(
       refinePrompt('refine', true, 'en', false, true),
     );
     expect(on).toMatch(/The answer format never changes\.$/);
+    // "Recognize again" takes the note as a hint, not as the name.
+    const again = (withIngredients: boolean) =>
+      refinePrompt('again', true, 'en', false, true, false, withIngredients);
+    expect(again(true).replace(INGREDIENTS_RULE, '')).toBe(again(false));
   });
 
   it('OCT-1225: keeps separate foods apart, never one entry for a set', () => {
