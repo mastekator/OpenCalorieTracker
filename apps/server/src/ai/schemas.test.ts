@@ -6,6 +6,8 @@ import {
   lighterModelSchema,
   packageModelSchema,
   recipeParseModelSchema,
+  packageModelDietSchema,
+  refineModelDietSchema,
   refineModelSchema,
 } from '@oct/shared';
 import { generateText, Output } from 'ai';
@@ -119,6 +121,29 @@ describe('model response schemas (OCT-437)', () => {
       ['ml', null, null],
       [null, null, null],
     ]);
+  });
+
+  it('OCT-1225: fiber is a plain number everywhere but on a label dish', async () => {
+    type Node = { properties: Record<string, Node>; items: Node };
+    const fiber = async (schema: z.ZodType) => {
+      const { dishes, questions } = (
+        (await geminiRequest(schema)).jsonSchema as Node
+      ).properties;
+      return [
+        dishes!.items.properties.fiberG,
+        questions!.items.properties.options!.items.properties.fiberG,
+      ];
+    };
+    const number = { type: 'number' };
+    for (const schema of [
+      packageModelSchema,
+      packageModelDietSchema,
+      refineModelSchema,
+      refineModelDietSchema,
+    ])
+      expect(await fiber(schema)).toEqual([number, number]);
+    const [label] = await fiber(labelModelSchema);
+    expect(JSON.stringify(label)).toContain('null');
   });
 
   it('still checks the bounds after parsing', () => {

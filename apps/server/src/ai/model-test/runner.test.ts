@@ -75,6 +75,25 @@ it('scores a raw-products photo by grams and an old case as before', async () =>
   expect(photos[1]!.base).toBeUndefined();
 });
 
+it('OCT-1225: hands over the fiber of every dish, undefined when the model gave none', async () => {
+  const { photos } = await pendingPhotos();
+  const onFiber = vi.fn();
+  await testPhotos(
+    mockModel(
+      { items: [carrot] },
+      {
+        dishes: [
+          { ...banana, fiberG: 3 },
+          { ...banana, fiberG: null },
+        ],
+      },
+    ),
+    photos,
+    { onFiber },
+  );
+  expect(onFiber.mock.calls).toEqual([['eggs.jpg', [3, undefined]]]);
+});
+
 it('applies the base hint of a named food to the deviation only', async () => {
   const { photos } = await pendingPhotos();
   await testPhotos(

@@ -5,6 +5,7 @@ import {
 } from '../src/ai/model-test/format.js';
 import {
   baseSummary,
+  fiberSummary,
   questionSummary,
   readExpected,
 } from '../src/ai/model-test/compare.js';
@@ -35,6 +36,7 @@ const run: ModelTestRun = {
 };
 const tokens = { inputTokens: 0, outputTokens: 0 };
 const asked: { file: string; model: number; kept: number; drop: string }[] = [];
+const fiber: Parameters<typeof fiberSummary>[0] = [];
 const stopped = await testPhotos(model, run.photos, {
   apiKey: settings.apiKey,
   onQuestions: (file, stats, kept) =>
@@ -46,6 +48,7 @@ const stopped = await testPhotos(model, run.photos, {
         .map(([code, n]) => `${code}:${n}`)
         .join(', '),
     }),
+  onFiber: (file, dishes) => fiber.push({ file, fiber: dishes }),
   onUsage: (u) => {
     tokens.inputTokens += u.inputTokens;
     tokens.outputTokens += u.outputTokens;
@@ -76,6 +79,8 @@ const b = baseSummary(run.photos, expected);
 console.log(
   `\nBase (AC-9.3): ${b.simple} simple photos; median |kcal off ref| ${b.medianDevPct ?? '—'}% without base, ${b.medianDevBasePct ?? '—'}% with; ${b.wrongBase} wrong auto hints; ${b.brokenByBase} photos failed by the base`,
 );
+// Not in the report or MODELS.md either; the pass count ignores it (OCT-1225).
+console.log(`\n${fiberSummary(fiber)}`);
 // AI questions: from the model → after sanitizeQuestions, with drop codes (OCT-1198).
 console.table(asked);
 // Printed micronutrients on package labels (ADR-0064 §1); not in the report or MODELS.md.

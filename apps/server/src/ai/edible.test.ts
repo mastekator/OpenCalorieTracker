@@ -56,6 +56,13 @@ describe('applyEdible (ADR-0039 §3)', () => {
     expect(d!.fiberG).toBe(34.3);
   });
 
+  it('OCT-1225: every answer of «How much is edible?» carries its fiber; none when not estimated', () => {
+    const [q] = apply([dish({ grossG: 1000, fiberG: 27 })]).questions;
+    expect(q!.options.map((o) => o.fiberG)).toEqual([45, 37.5, 25, 12.5, 5]);
+    const [none] = apply([dish({ grossG: 1000, fiberG: null })]).questions;
+    for (const o of none!.options) expect(o).not.toHaveProperty('fiberG');
+  });
+
   it("the user's own share wins over the reference", () => {
     const prefs = vi.fn(() => new Map([['sapodilla', 70]]));
     const { dishes } = applyEdible(

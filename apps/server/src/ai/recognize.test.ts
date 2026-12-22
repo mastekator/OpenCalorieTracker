@@ -96,7 +96,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=22 ms=\d+ dishes=1 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=23 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -122,6 +122,41 @@ describe('recognizeMeal', () => {
     expect(logs()[0]).toContain(
       ' questions_raw=3 questions=1 drop=below_threshold:1,dish_range:1 ',
     );
+  });
+
+  it('OCT-1225: a non-number fiber never fails the answer nor leaves the server; 0 stays; the log counts dishes', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const bad = [null, 'some', undefined, -1];
+    const option = (label: string, kcal: number, fiberG: unknown) => ({
+      label,
+      ...egg,
+      kcal,
+      fiberG,
+    });
+    const model = mockModel({
+      dishes: [0, 2, ...bad].map((fiberG) => ({ ...egg, fiberG })),
+      questions: [
+        {
+          dish: 0,
+          text: 'Size?',
+          guess: 0,
+          options: [option('One', 80, null), option('Two', 300, 0)],
+        },
+      ],
+    });
+    const got = await recognizeMeal({ model }, jpeg, 'en');
+    expect(got.dishes.map((d) => d.fiberG)).toEqual([
+      0,
+      2,
+      ...bad.map(() => undefined),
+    ]);
+    expect(got.questions[0]!.options.map((o) => o.fiberG)).toEqual([
+      undefined,
+      0,
+    ]);
+    expect(JSON.stringify(got)).not.toContain('-1');
+    expect(logs()[0]).toContain(' dishes=6 fiber=2 ');
+    expect(logs()[0]).not.toContain(egg.name);
   });
 
   it('accepts an empty list (no food)', async () => {
@@ -372,7 +407,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=22 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=23 /);
   });
 
   it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
@@ -570,8 +605,8 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(22);
-    expect(REFINE_PROMPT_VERSION).toBe(16);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(23);
+    expect(REFINE_PROMPT_VERSION).toBe(17);
   });
 
   it('asks for the printed package weight and never "exact" for an unread package (ADR-0050)', () => {

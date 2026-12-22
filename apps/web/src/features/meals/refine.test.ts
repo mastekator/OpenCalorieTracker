@@ -278,6 +278,90 @@ describe('fiber (ADR-0053 §3)', () => {
     expect(dishOf(refined.rows[0]!).micros).toEqual({ fiberG: 2.4 });
   });
 
+  describe('OCT-1225: is not lost on the way', () => {
+    const option = (name: string, kcal: number, fiberG?: number) => ({
+      label: name,
+      ...dish(name, 300, kcal),
+      ...(fiberG !== undefined && { fiberG }),
+    });
+    const asked = (options: ReturnType<typeof option>[]) =>
+      toRows(
+        [{ ...dish('Lentil soup', 300, 240), fiberG: 9 }],
+        [{ dish: 0, text: 'Which?', guess: 0, options }],
+      );
+    const microsAfter = (rows: Row[], i: number) =>
+      dishOf(answer(rows, rows[0]!.id, i).rows[0]!).micros;
+
+    it('an option brings its own fiber, a known 0 too; an older answer without it has none', () => {
+      const rows = asked([
+        option('Lentil soup', 240, 9),
+        option('Broth', 60, 0),
+        option('Pea soup', 300),
+      ]);
+      expect(microsAfter(rows, 0)).toEqual({ fiberG: 9 });
+      expect(microsAfter(rows, 1)).toEqual({ fiberG: 0 });
+      expect(microsAfter(rows, 2)).toBeUndefined();
+      // A weight set by hand stays and the fiber follows it.
+      expect(microsAfter([{ ...rows[0]!, grams: 150, shown: 150 }], 0)).toEqual(
+        { fiberG: 4.5 },
+      );
+    });
+
+    it('«How much is edible?» keeps the fiber of the picked share', () => {
+      const share = (pct: number, grams: number, fiberG: number) => ({
+        ...option('Mango', grams),
+        grams,
+        fiberG,
+        edible: { grossG: 400, pct, source: 'ai' as const, key: 'mango' },
+      });
+      expect(
+        microsAfter(asked([share(75, 300, 6), share(50, 200, 4)]), 1),
+      ).toEqual({ fiberG: 4 });
+    });
+
+    const same = (row: Row, extra: Partial<RecognizedDish>) => {
+      const { name, grams, kcal } = dishOf(row);
+      const { proteinG, fatG, carbsG } = dishOf(row);
+      return applyRefine(
+        [row],
+        [{ ...ai(name, grams, kcal, 'd1'), proteinG, fatG, carbsG, ...extra }],
+      );
+    };
+
+    it('«Refine» gives an unchanged AI dish the fiber it lacked, for the shown weight', () => {
+      const gluten = {
+        gluten: 'yes',
+      } as unknown as Row['original']['mayContain'];
+      const res = same(porridge(), { fiberG: 5, mayContain: gluten });
+      expect(res.marks).toEqual({});
+      expect(dishOf(res.rows[0]!).micros).toEqual({ fiberG: 5 });
+      expect(res.rows[0]!.original.mayContain).toEqual(gluten);
+
+      const halved = { ...porridge(), grams: 125, shown: 125 };
+      const [row] = same(halved, { fiberG: 2.5 }).rows;
+      expect(dishOf(row!).micros).toEqual({ fiberG: 2.5 });
+      expect(row!.original.micros).toEqual({ fiberG: 5 });
+    });
+
+    it('«Refine» leaves known fiber, other micros and dishes of other sources alone', () => {
+      const withMicros = (row: Row, micros: Row['original']['micros']) => ({
+        ...row,
+        original: { ...row.original, micros },
+      });
+      const fiberAfter = (row: Row) =>
+        dishOf(same(row, { fiberG: 5 }).rows[0]!).micros;
+      expect(fiberAfter(withMicros(porridge(), { fiberG: 0 }))).toEqual({
+        fiberG: 0,
+      });
+      expect(fiberAfter(withMicros(porridge(), { ironMg: 2 }))).toEqual({
+        ironMg: 2,
+        fiberG: 5,
+      });
+      expect(fiberAfter(bread())).toBeUndefined();
+      expect(dishOf(same(porridge(), {}).rows[0]!).micros).toBeUndefined();
+    });
+  });
+
   it('OCT-1113: printed micros win over the AI fiber estimate', () => {
     const micros = { vitCMg: 1000, fiberG: 3 };
     const [row] = toRows([

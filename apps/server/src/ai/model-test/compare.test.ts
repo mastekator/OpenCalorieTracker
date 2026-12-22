@@ -9,6 +9,7 @@ import {
   compareIngredients,
   expectedFileSchema,
   expectedText,
+  fiberSummary,
   quantityOf,
   questionSummary,
   readExpected,
@@ -698,4 +699,17 @@ describe('questionSummary (ADR-0062 §5)', () => {
     ];
     expect(questionSummary(photos, expected)).toEqual({ asked: 2, of: 4 });
   });
+});
+
+it('fiberSummary: dishes with fiber, files without it and with zeros (OCT-1225)', () => {
+  expect(
+    fiberSummary([
+      { file: 'a.jpg', fiber: [2, undefined] },
+      { file: 'b.jpg', fiber: [0, 0] },
+      { file: 'c.jpg', fiber: [] },
+    ]),
+  ).toBe('Fiber: 3 of 4 dishes; missing in: a.jpg; 2 zeros in: b.jpg');
+  expect(fiberSummary([])).toBe(
+    'Fiber: 0 of 0 dishes; missing in: —; 0 zeros in: —',
+  );
 });
