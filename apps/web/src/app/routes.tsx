@@ -801,11 +801,13 @@ function Register({ kind }: { kind: RegisterKind }) {
 
   async function signOut() {
     if (!user) return;
-    let count = await pendingOf(user.id).catch(() => 0);
-    if (count > 0 && navigator.onLine) {
-      const db = await openUserDb(user.id);
+    let count = 0;
+    const db = await openUserDb(user.id).catch(() => null);
+    if (db) {
       try {
-        await flush(db).catch(() => {});
+        // The whole queue, awards and challenges too; only the user's own entries are warned about.
+        if (navigator.onLine && (await db.count('outbox')) > 0)
+          await flush(db).catch(() => {});
         count = await pendingCount(db);
       } finally {
         // An open connection would block the delete in clearLocal.

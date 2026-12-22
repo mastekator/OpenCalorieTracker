@@ -145,6 +145,23 @@ async function queuedFor(user: { id: number; email: string }, count: number) {
   db.close();
 }
 
+/** An award and a month of challenges, queued by the app itself. */
+async function queueService(userId: number) {
+  const db = await openUserDb(userId);
+  await db.add('outbox', {
+    kind: 'putAwards',
+    clientId: 'awards',
+    body: [{ key: 'days_1', earnedOn: '2026-11-05', seen: true }],
+  });
+  await db.add('outbox', {
+    kind: 'putChallengeMonth',
+    clientId: 'challenges:2026-11',
+    month: '2026-11',
+    body: { keys: ['days_20'], done: {}, closed: false },
+  });
+  db.close();
+}
+
 const dbNames = async () => (await indexedDB.databases()).map((d) => d.name);
 
 describe('another account on this device (3.8)', () => {
@@ -201,6 +218,29 @@ describe('another account on this device (3.8)', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull(),
     );
     expect(await dbNames()).not.toContain(`oct-${bob.id}`);
+  });
+});
+
+describe('awards and challenges in the queue of the previous user (OCT-1250)', () => {
+  it('alone: the switch does not ask', async () => {
+    await queuedFor(bob, 0);
+    await queueService(bob.id);
+    serve(me);
+    renderAt('/week');
+    await screen.findByRole('heading', { name: 'Week' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await vi.waitFor(async () =>
+      expect(await dbNames()).not.toContain(`oct-${bob.id}`),
+    );
+  });
+
+  it('with a meal: the warning counts the meal only', async () => {
+    await queuedFor(bob, 1);
+    await queueService(bob.id);
+    serve(me);
+    renderAt('/login');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain('1 entry from bob@example.com');
   });
 });
 
@@ -727,6 +767,35 @@ describe('sign-out (4.6) and the offline flag', () => {
     );
     await vi.waitFor(() => expect(getLastUser()).toBeNull());
     expect(await dbNames()).not.toContain(`oct-${me.id}`);
+  });
+
+  it('from an invite link: awards and challenges are sent, but not warned about (OCT-1250)', async () => {
+    const calls = serveLogout();
+    await queuedFor(me, 0);
+    await queueService(me.id);
+    renderAt('/invite');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign out and continue' }),
+    );
+    await vi.waitFor(() => expect(getLastUser()).toBeNull());
+    const sent = calls.findIndex((c) => c.startsWith('PUT /api/'));
+    expect(sent).toBeGreaterThan(-1);
+    expect(sent).toBeLessThan(calls.indexOf('POST /api/auth/logout'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('from an invite link with an entry and an award: warns about 1', async () => {
+    serveLogout();
+    await queuedFor(me, 1);
+    await queueService(me.id);
+    renderAt('/invite');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Sign out and continue' }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Sign out?',
+    });
+    expect(dialog.textContent).toContain('1 entry hasn’t been sent');
   });
 
   it('offline: signs out here and ends the session on the next start', async () => {

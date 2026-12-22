@@ -2,6 +2,7 @@ import { deleteDB } from 'idb';
 import type { MeResponse } from '@oct/shared';
 import { clearConsents } from './aiConsents';
 import { dbName, openUserDb } from './db';
+import { pendingCount } from './outbox';
 import { NATIVE } from '../native/flag';
 import { isSignInUnconfirmed, serverUrl } from '../native/server';
 import { THUMBS_CACHE } from './thumbs';
@@ -76,7 +77,7 @@ export async function readOfflineUser(): Promise<MeResponse | null> {
 export async function pendingOf(userId: number): Promise<number> {
   const db = await openUserDb(userId);
   try {
-    return await db.count('outbox');
+    return await pendingCount(db);
   } finally {
     db.close();
   }

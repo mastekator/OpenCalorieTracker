@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -817,6 +818,96 @@ describe('Sign out (4.6, 4.7)', () => {
       screen.getByRole('button', { name: 'Sign out and delete entries' }),
     );
     expect(onLogout).toHaveBeenCalledOnce();
+  });
+
+  const AWARD = { key: 'days_1', earnedOn: '2026-11-05', seen: true };
+  const queueAward = async () => {
+    const db = await openUserDb(user.id);
+    await db.add('outbox', {
+      kind: 'putAwards',
+      clientId: 'awards',
+      body: [AWARD],
+    });
+    db.close();
+  };
+  const online = () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/sync'))
+        return Response.json({
+          rev: 1,
+          more: false,
+          meals: [],
+          deletedMealClientIds: [],
+        });
+      if (url === '/api/awards') return Response.json({ awards: [AWARD] });
+      if (url.startsWith('/api/challenges/'))
+        return Response.json({
+          month: url.split('/').pop(),
+          ...JSON.parse(String(init?.body)),
+        });
+      return Response.json({});
+    });
+    vi.stubGlobal('fetch', fetch);
+    return () => fetch.mock.calls.map(([url]) => url);
+  };
+
+  it('offline with an award queued: the plain confirm (OCT-1250)', async () => {
+    offlineNow();
+    await seed(synced);
+    await queueAward();
+    await wrap(screenOf(), true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Sign out?',
+    });
+    expect(dialog.textContent).toContain('Your diary stays on the server.');
+  });
+
+  it('offline with an entry and an award: names 1 entry (OCT-1250)', async () => {
+    offlineNow();
+    await seed(synced);
+    await queueOne();
+    await queueAward();
+    await wrap(screenOf(), true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Sign out?',
+    });
+    expect(dialog.textContent).toContain('1 entry hasn’t been sent');
+  });
+
+  it('online with an award queued: it goes out before the confirm (OCT-1250)', async () => {
+    offlineNow();
+    await seed(synced);
+    await wrap(screenOf(), true);
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    await queueAward();
+    const urls = online();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    fireEvent.click(button);
+    await screen.findByRole('alertdialog', { name: 'Sign out?' });
+    expect(urls()).toContain('/api/awards');
+  });
+
+  it.each([
+    ['an award alone: nothing said', false],
+    ['an entry and an award: synced 1', true],
+  ])('the network is back with %s (OCT-1250)', async (_, entry) => {
+    offlineNow();
+    await seed(synced);
+    await wrap(screenOf(), true);
+    if (entry) await queueOne();
+    await queueAward();
+    const urls = online();
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    if (entry) await screen.findByText('Synced 1 entry');
+    else {
+      await waitFor(async () => expect(await outbox()).toEqual([]));
+      // Time for a toast to come, were there one.
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(screen.queryByText(/^Synced/)).toBeNull();
+    }
+    expect(urls()).toContain('/api/awards');
   });
 
   const conflictOne = async (unsentToo: boolean) => {
