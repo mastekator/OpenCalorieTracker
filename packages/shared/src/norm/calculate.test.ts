@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ftInToCm, weightToKg } from '../units.js';
-import { calculateNorm, effectiveNorm, type NormResult } from './calculate.js';
+import {
+  calculateNorm,
+  effectiveNorm,
+  macrosFor,
+  type NormResult,
+} from './calculate.js';
 import type { Profile } from './schemas.js';
 
 const today = '2026-01-01';
@@ -272,5 +277,89 @@ describe('effectiveNorm', () => {
       carbsG: 355,
     });
     expect(effectiveNorm({ ...base, sex: null }, null, today)).toBeNull();
+  });
+});
+
+describe('calculateNorm without a body fat goal (OCT-1218 D3)', () => {
+  // Taken before the protein rule of ADR-0070 §6: these numbers must never move.
+  const profiles: Partial<Profile>[] = [
+    {},
+    { goal: 'lose' },
+    { goal: 'lose', targetWeightKg: 76, weightKg: 82 },
+    { goal: 'lose', targetWeightKg: 70, deadline: '2026-06-01' },
+    { goal: 'lose', targetWeightKg: 85 },
+    { goal: 'lose', weightKg: 150, activity: 'minimal', targetWeightKg: 90 },
+    { goal: 'gain' },
+    { goal: 'gain', targetWeightKg: 84, deadline: '2026-07-01' },
+    { goal: 'gain', targetWeightKg: 95, deadline: '2026-02-01' },
+    { sex: 'female', heightCm: 165, weightKg: 60, activity: 'light' },
+    {
+      sex: 'female',
+      heightCm: 150,
+      weightKg: 45,
+      activity: 'minimal',
+      goal: 'lose',
+      targetWeightKg: 43,
+    },
+  ];
+
+  it('stays as it was', () => {
+    expect(profiles.map((p) => macros(ok(p)).join(' '))).toMatchInlineSnapshot(`
+      [
+        "2760 128 92 355",
+        "2320 128 77 278",
+        "2340 131 78 278",
+        "2250 128 75 266",
+        "2320 128 77 278",
+        "2150 188 72 188",
+        "2980 128 99 394",
+        "2930 128 98 385",
+        "3200 128 107 432",
+        "1820 96 61 223",
+        "1200 72 40 138",
+      ]
+    `);
+    // An empty goal is no goal.
+    for (const p of profiles)
+      expect(ok({ ...p, targetFatPct: null })).toEqual(ok(p));
+  });
+});
+
+describe('protein with a body fat goal (ADR-0070 §6)', () => {
+  const goal = {
+    goal: 'lose',
+    weightKg: 82,
+    targetWeightKg: 76,
+    targetFatPct: 15,
+  } as const;
+
+  it('82 kg → 76 kg at 15 %: 149 g instead of 131, the same kcal', () => {
+    const before = ok({ ...goal, targetFatPct: null });
+    const after = ok(goal);
+    expect([before.proteinG, after.proteinG]).toEqual([131, 149]);
+    expect(after).toMatchObject({ kcal: before.kcal, fatG: before.fatG });
+  });
+
+  it('never lowers protein', () => {
+    for (let targetWeightKg = 40; targetWeightKg < 82; targetWeightKg += 3)
+      for (let targetFatPct = 3; targetFatPct <= 60; targetFatPct += 3)
+        expect(
+          ok({ ...goal, targetWeightKg, targetFatPct }).proteinG,
+        ).toBeGreaterThanOrEqual(131);
+  });
+
+  it('needs both goals and only to lose', () => {
+    for (const p of [
+      { targetWeightKg: null },
+      { goal: 'gain', targetWeightKg: 90 },
+      { goal: 'maintain', targetWeightKg: null },
+    ] as const)
+      expect(ok({ ...goal, ...p }).proteinG).toBe(131);
+  });
+
+  it('stays within 10–35 % of kcal', () => {
+    const p = { ...base, ...goal, weightKg: 82 };
+    expect(macrosFor(1500, p).proteinG).toBe(131); // 35 %
+    expect(macrosFor(6400, p).proteinG).toBe(160); // 10 %
   });
 });

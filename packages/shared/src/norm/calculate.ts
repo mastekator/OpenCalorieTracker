@@ -78,10 +78,37 @@ const levelOf = (goal: 'lose' | 'gain', pct: number): PaceLevel => {
 const dateAfter = (today: string, kg: number, kgPerWeek: number) =>
   addDays(today, Math.ceil((kg / kgPerWeek) * 7));
 
-/** Grams for `kcal`: protein per kg within 10–35 % of kcal, fat 30 %, carbs from unrounded fat kcal (AC-2.2). */
-export const macrosFor = (kcal: number, weightKg: number) => {
+/** Protein, g per kg of body weight (Morton 2018). */
+const PROTEIN_PER_KG = 1.6;
+/** Protein to lose fat, g per kg of the goal's lean mass: the low end of 2.3–3.1 (Helms 2014, doi:10.1123/ijsnem.2013-0054). */
+const PROTEIN_PER_LEAN_KG = 2.3;
+
+/**
+ * Grams for `kcal`: protein per kg within 10–35 % of kcal, fat 30 %, carbs from unrounded fat kcal
+ * (AC-2.2). To lose with both a target weight and a body fat goal, protein also covers the goal's
+ * lean mass and never drops below the usual one (ADR-0070 §6).
+ */
+export const macrosFor = (
+  kcal: number,
+  {
+    weightKg,
+    goal,
+    targetWeightKg,
+    targetFatPct,
+  }: Pick<Profile, 'goal' | 'targetWeightKg' | 'targetFatPct'> & {
+    weightKg: number;
+  },
+) => {
+  const goalLeanKg =
+    goal === 'lose' && targetWeightKg !== null && targetFatPct != null
+      ? targetWeightKg * (1 - targetFatPct / 100)
+      : 0;
+  const wanted = Math.max(
+    PROTEIN_PER_KG * weightKg,
+    PROTEIN_PER_LEAN_KG * goalLeanKg,
+  );
   const protein = Math.min(
-    Math.max(1.6 * weightKg, (0.1 * kcal) / 4),
+    Math.max(wanted, (0.1 * kcal) / 4),
     (0.35 * kcal) / 4,
   );
   const fatKcal = kcal * 0.3;
@@ -206,7 +233,7 @@ export const calculateNorm = (profile: Profile, today: string): NormResult => {
   return {
     status: 'ok',
     kcal,
-    ...macrosFor(kcal, weightKg),
+    ...macrosFor(kcal, { ...profile, weightKg }),
     steps: {
       ageYears: age,
       bmr,

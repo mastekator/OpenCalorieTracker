@@ -187,6 +187,17 @@ describe('reviewInput v2 (ADR-0059 §3)', () => {
     expect(off.goal).toBe('lose');
   });
 
+  it('never sends the body fat goal (ADR-0070)', () => {
+    for (const c of cases) {
+      const input = inputOf({
+        ...c,
+        profile: { ...c.profile, targetFatPct: 17.3 },
+      });
+      expect(input).toEqual(inputOf(c));
+      expect(JSON.stringify(input)).not.toMatch(/targetFat|17\.3/);
+    }
+  });
+
   it('sends the body fat and ready body numbers only with "Weight" and "Body composition" (ADR-0065 §5)', () => {
     const fat = byName('body-fat-down-ru');
     const on = inputOf(fat);
