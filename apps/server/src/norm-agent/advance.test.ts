@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  bodyBasis,
   calculateNorm,
   nextField,
   NO_DIET,
@@ -301,6 +302,197 @@ describe('advanceInterview', () => {
       expect(nextField(r.draft)).toBe('birthDate');
     },
   );
+
+  describe('body fat goal (ADR-0071 §3)', () => {
+    // 90 kg at 25 %: 67.5 kg lean, 15 % keeps it at 79.4 kg.
+    const basis = bodyBasis(
+      [{ date: today, weightKg: 90, bodyFatPct: 25 }],
+      today,
+    )!;
+    const body = { ...metric, basis };
+    const lose = { ...adult, goal: 'lose' as const };
+    const kg = (value: number) => ({ value, unit: 'kg' as const });
+    const kinds = (r: { messages: { kind: string }[] }) =>
+      r.messages.map((m) => m.kind);
+    const checkOf = (r: ReturnType<typeof advanceInterview>) => {
+      const m = r.messages.find((x) => x.kind === 'goal_check');
+      if (m?.kind !== 'goal_check') throw new Error('no goal check');
+      return m;
+    };
+
+    it('takes 73 kg and 15 % at once, shows the check once and keeps the diet question', () => {
+      const r = advanceInterview(
+        draftOf(adult, false),
+        turn({ goal: 'lose', targetWeight: kg(73), targetFatPct: 15 }),
+        body,
+      );
+      expect(r.draft.profile).toMatchObject({
+        targetWeightKg: 73,
+        targetFatPct: 15,
+      });
+      expect(kinds(r)).toEqual(['text', 'goal_check']);
+      expect(r.messages[0]).toMatchObject({ ask: 'deadline' });
+      expect(checkOf(r)).toMatchObject({
+        goal: { targetWeightKg: 73, targetFatPct: 15 },
+        basis,
+        check: { mismatch: 'lean_loss', weightAtFat: { kg: 79, offer: true } },
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        ask: 'deadline',
+      });
+
+      const diet = advanceInterview(
+        r.draft,
+        turn({ deadline: 'unknown' }),
+        body,
+      );
+      expect(kinds(diet)).toEqual(['text', 'diet_question']);
+      const end = advanceInterview(diet.draft, turn({}), body);
+      expect(kinds(end)).toEqual(['text', 'summary']);
+      expect(end.messages[1]).toMatchObject({
+        draft: { targetWeightKg: 73, targetFatPct: 15 },
+        basis,
+      });
+    });
+
+    it('stops at a check with something to decide before the diet question', () => {
+      const r = advanceInterview(
+        {
+          ...draftOf({ ...lose, targetWeightKg: 73 }, false),
+          unknown: ['deadline'],
+        },
+        turn({ targetFatPct: 15 }),
+        body,
+      );
+      expect(kinds(r)).toEqual(['text', 'goal_check']);
+      expect(checkOf(r)).not.toHaveProperty('ask');
+      expect(r.draft.dietAsked).toBe(false);
+      const kept = advanceInterview(r.draft, turn({}), body);
+      expect(kinds(kept)).toEqual(['text', 'diet_question']);
+      // Another weight is another pair; this one agrees, so nothing to stop for.
+      const other = advanceInterview(
+        r.draft,
+        turn({ targetWeight: kg(79) }),
+        body,
+      );
+      expect(kinds(other)).toEqual(['text', 'goal_check', 'diet_question']);
+      expect(checkOf(other).check.mismatch).toBeNull();
+    });
+
+    it('refuses a goal at or above the current body fat and keeps the old one', () => {
+      const r = advanceInterview(
+        draftOf({ ...lose, targetFatPct: 18 }),
+        turn({ targetFatPct: 25 }),
+        body,
+      );
+      expect(r.draft.profile.targetFatPct).toBe(18);
+      expect(r.messages[1]).toEqual({
+        kind: 'invalid',
+        field: 'targetFatPct',
+        max: 25,
+      });
+    });
+
+    it('refuses a goal out of range and rounds to 0.1', () => {
+      const r = advanceInterview(draftOf(), turn({ targetFatPct: 2 }), metric);
+      expect(r.messages[1]).toEqual({
+        kind: 'invalid',
+        field: 'targetFatPct',
+        min: 3,
+        max: 60,
+      });
+      expect(
+        advanceInterview(draftOf(), turn({ targetFatPct: 15.04 }), metric).draft
+          .profile.targetFatPct,
+      ).toBe(15);
+    });
+
+    it('a goal already reached is no error while it stays the same', () => {
+      const r = advanceInterview(
+        draftOf({ ...lose, targetFatPct: 26 }),
+        turn({ goal: 'lose', targetFatPct: 26 }),
+        body,
+      );
+      expect(r.draft.profile.targetFatPct).toBe(26);
+      expect(kinds(r)).not.toContain('invalid');
+    });
+
+    it('works without readings: any goal, no numbers to compare', () => {
+      const r = advanceInterview(
+        { ...draftOf(lose), unknown: ['targetWeightKg'] },
+        turn({ targetFatPct: 30 }),
+        metric,
+      );
+      expect(kinds(r)).toEqual(['text', 'goal_check', 'summary']);
+      expect(checkOf(r)).toMatchObject({
+        basis: null,
+        check: { target: null, mismatch: null },
+        date: null,
+      });
+      expect(r.messages[2]).not.toHaveProperty('basis');
+    });
+
+    it('goes with "maintain", without a target weight', () => {
+      const r = advanceInterview(
+        draftOf(adult),
+        turn({ goal: 'maintain', targetFatPct: 18 }),
+        body,
+      );
+      expect(kinds(r)).toEqual(['text', 'goal_check', 'summary']);
+      expect(checkOf(r).check.target).toMatchObject({ kg: 90 });
+      expect(r.draft.profile).toMatchObject({
+        targetWeightKg: null,
+        targetFatPct: 18,
+      });
+    });
+
+    it('checks the same pair again after the direction changed', () => {
+      const first = advanceInterview(
+        { ...draftOf(lose), unknown: ['targetWeightKg'] },
+        turn({ targetFatPct: 18 }),
+        body,
+      );
+      expect(kinds(first)).toContain('goal_check');
+      const again = advanceInterview(
+        first.draft,
+        turn({ goal: 'maintain' }),
+        body,
+      );
+      expect(again.draft.profile.targetFatPct).toBe(18);
+      expect(checkOf(again).goal.goal).toBe('maintain');
+    });
+
+    it('drops a kept goal that does not fit the new direction, unless a new one comes', () => {
+      const gain = draftOf({ ...adult, goal: 'gain', targetFatPct: 27 });
+      const r = advanceInterview(gain, turn({ goal: 'lose' }), body);
+      expect(r.draft.profile.targetFatPct).toBeNull();
+      expect(r.messages.slice(1)).toEqual([
+        { kind: 'invalid', field: 'targetFatPct', max: 25 },
+      ]);
+      const both = advanceInterview(
+        gain,
+        turn({ goal: 'lose', targetFatPct: 15 }),
+        body,
+      );
+      expect(both.draft.profile.targetFatPct).toBe(15);
+      expect(kinds(both)).not.toContain('invalid');
+      const worse = advanceInterview(
+        gain,
+        turn({ goal: 'lose', targetFatPct: 26 }),
+        body,
+      );
+      expect(worse.draft.profile.targetFatPct).toBeNull();
+      expect(kinds(worse)).toEqual(['text', 'invalid']);
+    });
+
+    it('a minor gets no check', () => {
+      const r = advanceInterview(
+        draftOf({ ...lose, birthDate: '2010-01-01' }),
+        turn({ targetFatPct: 15 }),
+        body,
+      );
+      expect(kinds(r)).toEqual(['text', 'minor']);
+    });
+  });
 
   describe('diet question (ADR-0029 §4)', () => {
     const maintain = { ...adult, goal: 'maintain' as const };
