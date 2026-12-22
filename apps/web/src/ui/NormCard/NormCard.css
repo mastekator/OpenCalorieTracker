@@ -1,5 +1,6 @@
 .norm-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
@@ -9,12 +10,15 @@
 
 .norm-card__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
 .norm-card__label {
+  /* The badge moves under it only when not even its longest word fits beside (OCT-1292). */
+  flex: 1 1 min-content;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -32,8 +36,9 @@
 
 .norm-card__kcal {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   margin: 0;
   font-size: var(--text-subhead-size);
   color: var(--color-text-secondary);
