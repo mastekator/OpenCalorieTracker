@@ -195,6 +195,31 @@ describe('WeightView', () => {
     expect(props.onEdit).toHaveBeenLastCalledWith('2026-11-16');
   });
 
+  it('a row under a still mouse does not take or drop the pick of the chart (OCT-1273)', async () => {
+    const { container } = await show({
+      weighings: [w('2026-11-12', 81), w('2026-11-16', 80.2)],
+    });
+    const picked = () => container.querySelector('.wchart__tip');
+    const row = screen.getByRole('button', { name: /Nov.12/ });
+    const mouse = { pointerType: 'mouse' };
+
+    fireEvent.keyDown(screen.getByRole('img', { name: /^Weight chart/ }), {
+      key: 'ArrowLeft',
+    });
+    expect(tip(container)).toContain('Nov 16');
+    // The page scrolled: the row came under the mouse and then left it.
+    fireEvent.pointerEnter(row, mouse);
+    expect(tip(container)).toContain('Nov 16');
+    fireEvent.pointerLeave(row, mouse);
+    expect(tip(container)).toContain('Nov 16');
+
+    // The mouse itself moves over the row: the row picks and drops its own pick.
+    fireEvent.pointerMove(row, mouse);
+    expect(tip(container)).toContain('Nov 12');
+    fireEvent.pointerLeave(row, mouse);
+    expect(picked()).toBeNull();
+  });
+
   it('lists weighings by month, newest first, with the change since the one before', async () => {
     const { props } = await show({
       weighings: [

@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -146,6 +147,13 @@ export function WeightView({
   const [period, setPeriod] = useState<WeightPeriod>('quarter');
   // The weighing picked on the chart or hovered in the list: they light up each other.
   const [selected, setSelected] = useState<string | null>(null);
+  // Leaving a row drops only the pick that row made, not one from the chart.
+  const hovered = useRef<string | null>(null);
+  const onHover = useCallback((date: string | null) => {
+    const left = hovered.current;
+    hovered.current = date;
+    setSelected((now) => date ?? (now === left ? null : now));
+  }, []);
   // Once over the whole history, so the start of a period does not jump (ADR-0016 §6).
   const trend = useMemo(() => weighings && weightTrend(weighings), [weighings]);
   const [mode, setMode] = useState<ChartMode>(() =>
@@ -410,7 +418,7 @@ export function WeightView({
         weighings={weighings}
         units={units}
         selected={selected}
-        onHover={setSelected}
+        onHover={onHover}
         onEdit={onEdit}
       />
       {importRow}
@@ -610,7 +618,8 @@ const WeightTableRow = memo(function WeightTableRow(
   return (
     <tr
       data-selected={selected || undefined}
-      onPointerEnter={(e) => {
+      // Not enter: a scroll brings a row under a still mouse, and it would take the chart's pick.
+      onPointerMove={(e) => {
         if (e.pointerType === 'mouse') onHover(date);
       }}
       onPointerLeave={(e) => {
@@ -671,7 +680,7 @@ const WeightRow = memo(function WeightRow(props: RowProps & RowEvents) {
         // VoiceOver reads date, weight, fat, change, source, status, not the visual order.
         aria-label={label}
         onClick={() => onEdit(date)}
-        onPointerEnter={(e) => {
+        onPointerMove={(e) => {
           if (e.pointerType === 'mouse') onHover(date);
         }}
         onPointerLeave={(e) => {
