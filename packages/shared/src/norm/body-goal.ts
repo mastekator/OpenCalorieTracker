@@ -7,6 +7,7 @@ import {
   weightToKg,
   type Units,
 } from '../units.js';
+import { bodyChange, type BodyChange } from '../weight/body.js';
 import type { Weighing } from '../weight/schemas.js';
 import { fatTrend, weightTrend } from '../weight/trend.js';
 import { calculateNorm } from './calculate.js';
@@ -191,6 +192,85 @@ export const goalCheck = (
       basis !== null &&
       months !== null &&
       leanKg > maxLeanGainKg(basis) * months + EPS,
+  };
+};
+
+export interface FatProgress {
+  basis: BodyBasis;
+  /** Over the picked period by trend; null without a trend or a change in the period. */
+  change: BodyChange | null;
+  /**
+   * Still to go, kg: fat to lose, or lean mass to gain up to the target weight. Null when there
+   * is nothing to count: reached, to maintain, or only the percentage is off.
+   */
+  leftKg: number | null;
+  /** The one message to show, by priority. */
+  message: 'reached' | 'lean_loss' | 'fat_gain' | 'stale' | null;
+}
+
+/**
+ * Progress to the body fat goal (ADR-0070 §3, §4) over the period since `from`. `weighings` are
+ * sorted by date. Null without the goal or a body fat reading.
+ */
+export const fatProgress = (
+  profile: Profile,
+  weighings: readonly Weighing[],
+  from: string,
+  today: string,
+): FatProgress | null => {
+  const { goal, targetWeightKg } = profile;
+  const pct = profile.targetFatPct ?? null;
+  const basis = bodyBasis(weighings, today);
+  if (!goal || pct === null || !basis) return null;
+  const { target } = goalCheck(profile, basis, null, 'metric');
+  // To gain, the percentage is a limit, not the finish: lean mass is, and only with a weight.
+  const leanTarget =
+    goal === 'gain' && targetWeightKg !== null ? target!.leanKg : null;
+
+  const reached =
+    basis.source === 'trend' &&
+    (goal === 'gain'
+      ? leanTarget !== null && basis.leanKg >= leanTarget - EPS
+      : round1(basis.fatPct) <= pct);
+  const left =
+    goal === 'lose'
+      ? basis.fatKg - target!.fatKg
+      : leanTarget === null
+        ? 0
+        : leanTarget - basis.leanKg;
+
+  const change = bodyChange(weighings, from);
+  let message: FatProgress['message'] = basis.stale ? 'stale' : null;
+  if (reached) message = 'reached';
+  else if (
+    change &&
+    daysBetween(change.from, change.to) >= BODY_CHANGE_MIN.days &&
+    // The change may start before `from`, so count between its own ends.
+    weighings.filter(
+      (w) =>
+        w.bodyFatPct != null && w.date >= change.from && w.date <= change.to,
+    ).length >= BODY_CHANGE_MIN.fatReadings
+  ) {
+    const { fatMassKg: fat, leanMassKg: lean } = change;
+    const kg = fat + lean;
+    if (
+      goal === 'lose' &&
+      kg <= -BODY_CHANGE_MIN.lossKg + EPS &&
+      lean / kg > LEAN_LOSS_SHARE + EPS
+    )
+      message = 'lean_loss';
+    if (
+      goal === 'gain' &&
+      kg >= BODY_CHANGE_MIN.gainKg - EPS &&
+      fat > lean + EPS
+    )
+      message = 'fat_gain';
+  }
+  return {
+    basis,
+    change,
+    leftKg: !reached && left > EPS ? left : null,
+    message,
   };
 };
 

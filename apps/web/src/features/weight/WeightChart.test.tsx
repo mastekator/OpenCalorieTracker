@@ -42,3 +42,30 @@ it('body fat: the axis stays in percent with pounds, no goal line', async () => 
   expect(container.querySelector('.wchart__goal')).toBeNull();
   expect(container.querySelector('.wchart__holes')).not.toBeNull();
 });
+
+it('body fat: the goal is a percentage with pounds too (OCT-1240)', async () => {
+  const { container } = render(
+    <I18nProvider>
+      <WeightChart
+        fat
+        points={points}
+        trend={[26, 25.8, 25.5]}
+        start="2026-10-30"
+        today="2026-11-16"
+        units="us"
+        target={20}
+        label="Body fat chart"
+        selected={null}
+        onSelect={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  await screen.findByText('Goal 20%');
+  expect(container.querySelector('.wchart__goal')).not.toBeNull();
+  const axis = [...container.querySelectorAll('.wchart__axis li')].map((li) =>
+    Number(li.textContent),
+  );
+  expect(Math.min(...axis)).toBeLessThanOrEqual(20);
+  expect(Math.max(...axis)).toBeLessThanOrEqual(30);
+});

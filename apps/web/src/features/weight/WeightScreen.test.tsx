@@ -376,6 +376,197 @@ describe('WeightView', () => {
       screen.getByRole('region', { name: 'Weight' });
     });
   });
+
+  describe('body fat goal (OCT-1240)', () => {
+    beforeEach(() => localStorage.setItem(CHART_MODE_KEY, 'fat'));
+    const goal = (over: Partial<ProfileResponse['profile']> = {}) => ({
+      ...PROFILE,
+      profile: { ...PROFILE.profile, targetFatPct: 15, ...over },
+    });
+    /** Weekly for 20 weeks: weight and body fat move evenly to the last pair. */
+    const line = (
+      [kg0, fat0]: [number, number],
+      [kg1, fat1]: [number, number],
+      ago = 0,
+    ) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        ...w(addDays(TODAY, (i - 19) * 7 - ago), kg0 + ((kg1 - kg0) * i) / 19),
+        bodyFatPct: fat0 + ((fat1 - fat0) * i) / 19,
+      }));
+    const now = (c: HTMLElement) =>
+      plain(c.querySelector('.weight-card__now')!.textContent);
+    const banners = (c: HTMLElement) =>
+      [...c.querySelectorAll('.banner__title')].map((b) =>
+        plain(b.textContent),
+      );
+    const LOSING = line([88, 27], [82, 22]);
+
+    it('no goal, under 18 or no direction: the tab is as before', async () => {
+      const profiles = [
+        PROFILE,
+        goal({ birthDate: '2010-01-01' }),
+        goal({ goal: null }),
+      ];
+      for (const profile of profiles) {
+        const { container } = await show({ profile, weighings: LOSING });
+        expect(now(container)).toMatch(/^22\.0%body fat · today/);
+        expect(container.querySelector('.wchart__goal')).toBeNull();
+        expect(
+          container.querySelectorAll('.weight-screen__fat-change div'),
+        ).toHaveLength(3);
+        expect(screen.queryByText(/^Goal/)).toBeNull();
+        cleanup();
+      }
+    });
+
+    it('to lose: fat lost over the picked period, left, the dashed goal', async () => {
+      const { container, props } = await show({
+        profile: goal(),
+        weighings: LOSING,
+        units: 'us',
+      });
+      const head =
+        /^(\d+\.\d) lbof fat lost · \d+\.\d lb to go22\.\d% → goal 15%$/;
+      const quarter = now(container)!.match(head)![1]!;
+      screen.getByText('Goal 15%');
+      screen.getByRole('img', { name: /^Body fat chart: .*, goal 15%\.$/ });
+      screen.getByText(/^Lean mass is everything except fat/);
+      expect(
+        container.querySelectorAll('.weight-screen__fat-change div'),
+      ).toHaveLength(4);
+      fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
+      const month = now(container)!.match(head)![1]!;
+      expect(Number(month)).toBeLessThan(Number(quarter));
+
+      expect(
+        plain(container.querySelector('.weight-card__goal')!.textContent),
+      ).toBe('Goal: 15% body fat · 160.9 lbEdit');
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(props.onSetGoal).toHaveBeenCalledOnce();
+    });
+
+    it('to lose: fat went up', async () => {
+      const { container } = await show({
+        profile: goal(),
+        weighings: line([80, 20], [83, 23]),
+      });
+      expect(now(container)).toMatch(/kgof fat gained · /);
+    });
+
+    it('to gain: lean mass first; fat growing faster is said once', async () => {
+      const { container } = await show({
+        profile: goal({ goal: 'gain', targetWeightKg: 90, targetFatPct: 20 }),
+        weighings: line([75, 18], [80, 22]),
+      });
+      expect(now(container)).toMatch(
+        /^[+−]\d\.\d kglean mass · fat \+\d\.\d kg\+\d+\.\d kg to go · body fat 21\.\d%, goal 20%$/,
+      );
+      expect(banners(container)).toEqual([
+        'Fat is growing faster than lean mass',
+      ]);
+    });
+
+    it('to maintain: the percentage and both masses, no old goal weight', async () => {
+      const { container } = await show({
+        profile: goal({ goal: 'maintain' }),
+        weighings: line([80, 24], [80, 22]),
+      });
+      expect(now(container)).toMatch(
+        /^22\.\d%body fat · goal 15%Fat mass \d+\.\d kg, lean mass \d+\.\d kg$/,
+      );
+      expect(
+        container.querySelector('.weight-card__goal')!.textContent,
+      ).not.toContain('73');
+    });
+
+    it('losing lean mass: a message with the numbers', async () => {
+      const { container } = await show({
+        profile: goal(),
+        weighings: line([92, 25], [82, 24]),
+      });
+      expect(banners(container)).toEqual([
+        'A good part of the weight lost is lean mass',
+      ]);
+      expect(plain(container.querySelector('.banner')!.textContent)).toMatch(
+        /Of −\d\.\d kg over 3 months, −\d\.\d kg was lean mass\./,
+      );
+    });
+
+    it('one old reading: rough, dated, never reached', async () => {
+      const { container } = await show({
+        profile: goal(),
+        weighings: [
+          { ...w(addDays(TODAY, -40), 82), bodyFatPct: 14 },
+          w(TODAY, 81),
+        ],
+      });
+      expect(now(container)).toMatch(/^14%body fat · 40 days ago/);
+      screen.getByText(/Rough, from one reading\.$/);
+      expect(banners(container)).toEqual(['Last body fat reading: Oct 7']);
+    });
+
+    it('fat reached, weight not: removes only the fat goal, not offline', async () => {
+      const onRemoveFatGoal = vi.fn(async () => {});
+      const over = {
+        profile: goal({ targetWeightKg: 70 }),
+        weighings: line([82, 18], [78, 13]),
+        onRemoveFatGoal,
+      };
+      const { container } = await show(over);
+      expect(banners(container)).toEqual(['Body fat goal reached: 15%']);
+      expect(now(container)).toMatch(/of fat lostNow 13\.\d%$/);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove goal' }));
+      expect(onRemoveFatGoal).toHaveBeenCalledOnce();
+      fireEvent.click(screen.getByRole('radio', { name: 'Weight' }));
+      screen.getByText(/to go$/);
+      cleanup();
+      localStorage.setItem(CHART_MODE_KEY, 'fat');
+      await show({ ...over, online: false });
+      expect(
+        screen.getByRole('button', { name: 'Remove goal' }),
+      ).toHaveProperty('disabled', true);
+    });
+
+    it('weight reached, fat not', async () => {
+      const { container } = await show({
+        profile: goal({ targetWeightKg: 79 }),
+        weighings: line([84, 24], [76, 20]),
+      });
+      expect(banners(container)).not.toContain('Body fat goal reached: 15%');
+      expect(now(container)).toContain('goal 15%');
+      fireEvent.click(screen.getByRole('radio', { name: 'Weight' }));
+      expect(
+        container.querySelector('.weight-card__goal')!.textContent,
+      ).toMatch(/reached/i);
+    });
+
+    it('no readings: the goal and where to get them; Health only in the app', async () => {
+      const onHealth = vi.fn();
+      const props = { profile: goal(), weighings: daily(5) };
+      render(
+        <I18nProvider>
+          <WeightView
+            today={TODAY}
+            units="metric"
+            online
+            onAdd={vi.fn()}
+            onEdit={vi.fn()}
+            onSetGoal={vi.fn()}
+            onHealth={onHealth}
+            {...props}
+          />
+        </I18nProvider>,
+      );
+      await screen.findByText('Goal set, no readings yet');
+      screen.getByRole('button', { name: 'Log weight and body fat' });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Connect Apple Health' }),
+      );
+      expect(onHealth).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('status')).toBeNull();
+      cleanup();
+    });
+  });
 });
 
 describe('WeightView: import row (OCT-1093 I)', () => {

@@ -1702,8 +1702,8 @@ export const en = {
     fat_when: 'body fat\u00a0· {when}',
     fat_pp: '{pp}\u00a0pts',
     fat_chart: {
-      one: 'Body fat chart: {count} reading{trend}.',
-      other: 'Body fat chart: {count} readings{trend}.',
+      one: 'Body fat chart: {count} reading{trend}{goal}.',
+      other: 'Body fat chart: {count} readings{trend}{goal}.',
     },
     fat_trend_over: 'Trend over {period}:',
     fat_trend_soon: 'The trend appears after 3 weigh-ins with body fat',
@@ -1713,6 +1713,46 @@ export const en = {
     fat_legend: 'weigh-ins with body fat',
     fat_note:
       'Home scales estimate body fat roughly and depend on hydration. Watch the 2–3 week trend, not a single reading; weigh in at the same time, ideally in the morning.',
+    fat_goal: {
+      lost: 'of fat lost',
+      grew: 'of fat gained',
+      to_go: '{left} to\u00a0go',
+      left: '{left} of fat to\u00a0go',
+      path: '{now} → goal\u00a0{pct}',
+      now: 'Now {now}',
+      of_goal: 'body fat\u00a0· goal\u00a0{pct}',
+      masses: 'Fat mass {fat}, lean mass {lean}',
+      gained_lean: 'lean mass\u00a0· fat\u00a0{fat}',
+      gain_left: '{left} to\u00a0go\u00a0· body fat {now}, goal\u00a0{pct}',
+      gain_now: 'Body fat {now}, goal\u00a0{pct}',
+      rough: 'Goal {pct}. Rough, from one reading.',
+      rough_left:
+        'Goal {pct}: about {left} of fat to\u00a0go. Rough, from one reading.',
+      reached: 'Body fat goal reached: {pct}',
+      reached_lean: 'Lean mass goal reached',
+      by_trend: 'Judged by the trend, not a single weigh-in.',
+      new: 'New goal',
+      remove: 'Remove goal',
+      removed: 'Body fat goal removed',
+      lean_loss_title: 'A good part of the weight lost is lean mass',
+      lean_loss:
+        'Of {weight} over {period}, {lean} was lean mass. Some of it may be water. Protein, strength training and a slower pace usually help.',
+      fat_gain_title: 'Fat is growing faster than lean mass',
+      fat_gain:
+        '{fat} against {lean} over {period}. A smaller surplus and strength training usually help.',
+      stale_title: 'Last body fat reading: {date}',
+      stale:
+        'Progress is as of that date. Weigh in with body fat to update it.',
+      trend_as_of: 'Trend as of {date}:',
+      about_lean:
+        'Lean mass is everything except fat: muscle, water, bones and organs.',
+      row: 'Goal: {pct} body fat',
+      empty_title: 'Goal set, no readings yet',
+      empty_body: 'Smart scales measure body fat. Enter it when you weigh in.',
+      empty_body_app:
+        'Smart scales measure body fat. Enter it when you weigh in, or bring it in from Apple Health or Health Connect.',
+      empty_add: 'Log weight and body fat',
+    },
     row_fat: 'body fat {fat}',
     period: 'Period',
     month: 'Month',
