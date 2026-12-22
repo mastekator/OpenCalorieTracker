@@ -51,6 +51,7 @@ import type { KeptGoal } from '../profile/goalReached';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
 import { healthSource, NB, useWeightFormat } from './format';
 import { HealthMark, type HealthSource } from '../../ui/HealthMark/HealthMark';
+import { ScalesCard } from './ScalesCard';
 import { WeighInSheet } from './WeighInSheet';
 import {
   goalTarget,
@@ -356,6 +357,13 @@ export function WeightView({
         )}
       </section>
       <div className="weight-screen__add">{add}</div>
+      <ScalesCard
+        today={today}
+        units={units}
+        weighings={weighings}
+        profile={profile.profile}
+        onProfile={onSetGoal}
+      />
       {days &&
         normKcal !== undefined &&
         // Not for minors, like the goal (ADR-0045 §4).

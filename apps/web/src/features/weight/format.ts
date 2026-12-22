@@ -38,6 +38,10 @@ export function useWeightFormat(units: Units) {
     maximumFractionDigits: 1,
   });
   const n1 = (v: number) => n1f.format(v);
+  const pct01f = new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  });
   const pctf = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 1,
@@ -62,6 +66,8 @@ export function useWeightFormat(units: Units) {
       new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v),
     /** Body fat: «25.4%», «25,4 %». */
     fat: (pct: number) => pctf.format(pct / 100),
+    /** A body fat bound reads «20%», «20 %». */
+    fat01: (pct: number) => pct01f.format(pct / 100),
     /** «80.2 kg» */
     weight: (kg: number) => `${n1(shown(kg))}${NB}${unit}`,
     /** «Thu, Nov 12» */
