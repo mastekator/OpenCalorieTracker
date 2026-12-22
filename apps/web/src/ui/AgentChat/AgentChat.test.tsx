@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { calculateNorm, type Profile } from '@oct/shared';
+import { bodyBasis, calculateNorm, type Profile } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import {
   AgentMessage,
@@ -134,6 +134,30 @@ describe('AgentChat', () => {
 
     rerender(<NormSummary {...props} />);
     expect(screen.queryByText('Restrictions')).toBeNull();
+  });
+
+  it('shows the body fat goal beside the current one, or that it cannot be tracked (OCT-1244)', async () => {
+    const props = { norm, units: 'metric', onApply() {}, onFix() {} } as const;
+    const draft = { ...profile, targetFatPct: 15 };
+    const basis = bodyBasis(
+      [{ date: '2026-11-13', weightKg: 80, bodyFatPct: 21.2 }],
+      '2026-11-13',
+    )!;
+    const { rerender } = render(
+      <NormSummary {...props} draft={draft} basis={basis} />,
+      { wrapper: I18nProvider },
+    );
+    expect(await screen.findByText('15% · now 21.2%')).toBeTruthy();
+    expect(screen.getByText('Lose to 75 kg')).toBeTruthy();
+    expect(screen.queryByText(/^Without body fat readings/)).toBeNull();
+
+    rerender(<NormSummary {...props} draft={draft} />);
+    expect(screen.getByText('15%')).toBeTruthy();
+    expect(screen.getByText(/^Without body fat readings/)).toBeTruthy();
+
+    // A summary saved before the goal existed has no such field.
+    rerender(<NormSummary {...props} draft={profile} basis={basis} />);
+    expect(screen.queryByText('Target body fat')).toBeNull();
   });
 
   it('shows the summary in pounds and feet for US units', async () => {

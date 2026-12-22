@@ -61,6 +61,9 @@ export function useWeightFormat(units: Units) {
     signed,
     short,
     shortYear,
+    /** The year only when it is not this one. */
+    near: (d: string, today: string) =>
+      d.slice(0, 4) === today.slice(0, 4) ? short(d) : shortYear(d),
     /** A goal reads «73 kg», «160.9 lb». */
     n01: (v: number) =>
       new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v),

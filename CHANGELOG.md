@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Body fat goal: a target percentage next to the target weight in the profile and the goal chat, a check that the two agree with your lean mass, and progress on the Body fat tab
+
 ## 0.9.0 — 2026-12-21
 
 Apple Health and Health Connect both ways for weigh-ins and water, steps on Today, a «What's new» screen, and screens that fit 320 px with large text.
