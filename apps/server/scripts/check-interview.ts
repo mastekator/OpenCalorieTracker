@@ -129,6 +129,8 @@ const cases: Case[] = [
   },
 ];
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const rows = [];
 let errors = 0;
 for (const c of cases) {
@@ -156,8 +158,10 @@ for (const c of cases) {
       const input = { history, draft, today, units, body: basis };
       const ask = () => normInterview({ model }, input, c.locale);
       // One retry after a pause: a busy provider is not a prompt failure.
+      // The free tier takes about 15 requests a minute.
+      await pause(3500);
       const turn = await ask().catch(async () => {
-        await new Promise((r) => setTimeout(r, 5000));
+        await pause(15_000);
         return ask();
       });
       const next = advanceInterview(draft, turn, { units, today, basis });
