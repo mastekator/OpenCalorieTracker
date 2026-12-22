@@ -44,6 +44,13 @@
   color: var(--color-text);
 }
 
+.dish-micros__note {
+  display: block;
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
 .dish-micros__nodata {
   color: var(--color-text-secondary);
   font-style: italic;

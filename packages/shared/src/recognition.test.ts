@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { confidenceLevel } from './recognition.js';
-import { questionMatters } from './refine.js';
+import { z } from 'zod';
+import {
+  confidenceLevel,
+  packageModelDietSchema,
+  packageModelSchema,
+  refineModelDietSchema,
+  refineModelSchema,
+} from './recognition.js';
+import { questionMatters, refineResponseSchema } from './refine.js';
 
 describe('confidenceLevel', () => {
   it.each([
@@ -28,5 +35,37 @@ describe('questionMatters', () => {
     [300, 300, false],
   ])('%d → %d: %s', (dish, option, matters) => {
     expect(questionMatters({ kcal: dish }, { kcal: option })).toBe(matters);
+  });
+});
+
+describe('micros of a photo answer (ADR-0074 §3)', () => {
+  it('the «Refine» answer keeps them', () => {
+    const micros = { potassiumMg: 400, photo: {} };
+    const dish = {
+      name: 'Banana',
+      grams: 120,
+      kcal: 107,
+      proteinG: 1,
+      fatG: 0,
+      carbsG: 27,
+      confidence: 0.9,
+      micros,
+    };
+    expect(
+      refineResponseSchema.parse({ dishes: [dish], left: null }).dishes[0]!
+        .micros,
+    ).toEqual(micros);
+  });
+
+  it('the model is never asked for vitamin numbers', () => {
+    for (const schema of [
+      packageModelSchema,
+      packageModelDietSchema,
+      refineModelSchema,
+      refineModelDietSchema,
+    ])
+      expect(
+        JSON.stringify(z.toJSONSchema(schema, { io: 'input' })),
+      ).not.toMatch(/micros|potassium|vitC/);
   });
 });

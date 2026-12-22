@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { FULL_DAY, LOW_DAY, PSYLLIUM } from './fixtures';
+import { FULL_DAY, LOW_DAY, PHOTO_DAY, PSYLLIUM } from './fixtures';
 import { MicrosLine } from './MicrosLine';
 
 const meta = {
@@ -36,6 +36,9 @@ const dark = { theme: 'dark' };
 /** B: fiber with its % of the reference. */
 export const Fiber: Story = {};
 export const FiberDark: Story = { globals: dark };
+/** The sum includes a photo estimate: «≈» before the grams (ADR-0074 §6). */
+export const Photo: Story = { args: { meals: PHOTO_DAY } };
+export const PhotoDark: Story = { ...Photo, globals: dark };
 /** Fiber known for part of the day's kcal. */
 export const PartialFiber: Story = {
   args: {

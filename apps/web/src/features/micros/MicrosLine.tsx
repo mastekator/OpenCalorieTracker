@@ -1,4 +1,4 @@
-import type { DoseWithComposition, Meal } from '@oct/shared';
+import type { DoseWithComposition, Meal, microSign } from '@oct/shared';
 import { ChevronRight } from 'lucide-react';
 import { useT } from '../../i18n';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
@@ -26,6 +26,36 @@ export function Spoken({ shown, spoken }: { shown: string; spoken: string }) {
   );
 }
 
+/** A value with its sign (`microSign`), read as «about» or «at least»; none: the value as it is. */
+export function Signed({
+  sign,
+  strong,
+  children,
+}: {
+  sign: ReturnType<typeof microSign>;
+  /** The number in bold, the sign plain (OCT-1228 §3). */
+  strong?: boolean;
+  children: string;
+}) {
+  const { t } = useT();
+  const value = strong ? <b className="micros__v">{children}</b> : children;
+  if (!sign) return value;
+  return (
+    <>
+      <span aria-hidden="true">
+        {sign}
+        {'\u00a0'}
+        {value}
+      </span>
+      <span className="micros-sr">
+        {t(sign === '≈' ? 'micros.about' : 'micros.at_least', {
+          value: children,
+        })}
+      </span>
+    </>
+  );
+}
+
 /** The module's entry at the bottom of the day card: fiber and a way into the sheet (OCT-786 B, C). */
 export function MicrosLine({
   meals,
@@ -36,7 +66,7 @@ export function MicrosLine({
   onOpen,
 }: Props) {
   const { t, locale } = useT();
-  const { refOf, totals, empty, shareOf } = microsDay(
+  const { refOf, totals, empty, shareOf, isEst, signOf, noData } = microsDay(
     meals,
     profile,
     date,
@@ -46,29 +76,34 @@ export function MicrosLine({
   const fiber = totals.fiberG?.total;
   let sub;
   if (empty) sub = t('micros.line_empty');
-  else if (fiber === undefined) sub = t('micros.line_no_fiber');
+  else if (fiber === undefined || noData('fiberG'))
+    sub = t('micros.line_no_fiber');
   else {
     const ref = refOf('fiberG');
     const share = shareOf('fiberG');
-    const params = {
-      value: microNum(locale, fiber),
-      ref: microNum(locale, ref),
+    const sign = signOf('fiberG');
+    const num = microNum(locale, fiber, isEst('fiberG'));
+    const text = (value: string) => {
+      const params = { value, ref: microNum(locale, ref) };
+      return share === null
+        ? t('micros.line_fiber', params)
+        : t('micros.line_fiber_pct', {
+            ...params,
+            pct: microPct(locale, share),
+          });
     };
-    if (share) {
-      const pct = microPct(locale, share.ratio);
-      sub = (
-        <Spoken
-          shown={t('micros.line_fiber_pct', {
-            ...params,
-            pct: share.atLeast ? `≥\u00a0${pct}` : pct,
-          })}
-          spoken={t('micros.line_fiber_pct', {
-            ...params,
-            pct: share.atLeast ? t('micros.at_least', { pct }) : pct,
-          })}
-        />
-      );
-    } else sub = t('micros.line_fiber', params);
+    sub = (
+      <Spoken
+        shown={text(sign ? `${sign}\u00a0${num}` : num)}
+        spoken={text(
+          sign
+            ? t(sign === '≈' ? 'micros.about' : 'micros.at_least', {
+                value: num,
+              })
+            : num,
+        )}
+      />
+    );
   }
   return (
     <button type="button" className="micros-line" onClick={onOpen}>

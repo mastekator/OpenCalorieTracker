@@ -49,8 +49,8 @@
 
 .micros__pct {
   flex: none;
-  /* A fixed column, so «≥ 52 %» and «100 %» leave every bar the same length. */
-  min-inline-size: 7ch;
+  /* A fixed column, so «52 %» and «100 %» leave every bar the same length. */
+  min-inline-size: 5ch;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
@@ -60,7 +60,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.micros__big > b {
+.micros__big b {
   font-size: var(--text-title-size);
   line-height: var(--text-title-lh);
 }
@@ -191,6 +191,7 @@
   color: var(--color-text-secondary);
 }
 
+.micros__salt,
 .micros__detail-ul {
   margin-bottom: var(--space-4);
 }

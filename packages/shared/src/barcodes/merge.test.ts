@@ -379,6 +379,32 @@ describe('mergePackages', () => {
     });
   });
 
+  it('OCT-1268: an AI dish keeps its micros, fiber and the allergen mark', () => {
+    const extra = {
+      fiberG: 3,
+      mayContain: { allergens: ['nuts'], excluded: [] },
+      micros: { potassiumMg: 400, photo: {} },
+    } as unknown as Partial<PackageHintDish>;
+    expect(mergePackages([ai(extra)], [])[0]).toMatchObject({
+      source: 'ai',
+      ...extra,
+    });
+    // A product without kcal: still the AI's dish.
+    expect(
+      mergePackages(
+        [ai({ barcode: B, ...extra })],
+        [hit(B, product({ code: B, kcal100: null }))],
+      )[0],
+    ).toMatchObject({ source: 'ai', check: true, ...extra });
+    // A found product is not the AI's dish: nothing of its estimate stays (AC-C.1).
+    const [found] = mergePackages(
+      [ai({ barcode: B, ...extra })],
+      [hit(B, product({ code: B }))],
+    );
+    expect(found).not.toHaveProperty('micros');
+    expect(found).not.toHaveProperty('mayContain');
+  });
+
   it('OCT-1113: a label dish keeps the printed micros', () => {
     const micros = { vitCMg: 1000, fiberG: 3 };
     const [label] = mergePackages(

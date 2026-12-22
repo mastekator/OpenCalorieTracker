@@ -129,6 +129,24 @@ it('writes the meal’s known micros summed over its dishes: unknown left out, z
   expect(written.micros).toEqual({ fiberG: 3.5, vitCMg: 0, ironMg: 1.5 });
 });
 
+it('ADR-0074 §8: sodium estimated from a photo stays out, the rest and a label’s sodium go', async () => {
+  const photo = { fiberG: 3, sodiumMg: 10, photo: {} };
+  await db.put(
+    'meals',
+    meal('a', 12, 0, [dish(100, photo), dish(100, { sodiumMg: 90 })]),
+  );
+  await db.put(
+    'meals',
+    meal('b', 12, 0, [dish(100, { ...photo, label: ['sodiumMg'] })]),
+  );
+  const plugin = fake([]);
+  await run(plugin);
+  expect(plugin.writeMeal.mock.calls.map(([m]) => m.micros)).toEqual([
+    { fiberG: 3 },
+    { fiberG: 3, sodiumMg: 10 },
+  ]);
+});
+
 it('a meal without micros goes as before, with no micros field', async () => {
   await db.put('meals', meal('plain', 12, 0, [dish(500)]));
   const plugin = fake([]);

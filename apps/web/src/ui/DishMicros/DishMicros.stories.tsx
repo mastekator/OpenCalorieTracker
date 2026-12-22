@@ -45,7 +45,24 @@ export const OpenFoodFactsDark: Story = {
   args: { source: 'barcode' },
   globals: dark,
 };
-/** Recognized from a photo: fiber is an AI estimate, no micronutrients. */
+/** A plain food from a photo (ADR-0074): «≈», «≥» and the salt note at sodium. */
+const estimate = {
+  source: 'ai',
+  micros: {
+    fiberG: 3.1,
+    sodiumMg: 1.2,
+    potassiumMg: 429.6,
+    calciumMg: 6,
+    ironMg: 0.3,
+    magnesiumMg: 32.4,
+    vitCMg: 10.4,
+    photo: {},
+  },
+};
+export const Estimate: Story = { args: estimate };
+export const EstimateDark: Story = { args: estimate, globals: dark };
+export const EstimateRussian: Story = { args: estimate, globals: ru };
+/** Recognized from a photo: the model's fiber only, no estimate of the rest. */
 const ai = { source: 'ai', micros: { fiberG: 4 } };
 export const Photo: Story = { args: ai };
 export const PhotoDark: Story = { args: ai, globals: dark };
@@ -108,7 +125,7 @@ const labelLong = {
 };
 const noOverlap: Story['play'] = async ({ canvasElement }) => {
   const c = within(canvasElement);
-  await c.findAllByText(/с этикетки|from the label/);
+  await c.findByText(/^(Клетчатка|Fiber)$/);
   for (const dt of canvasElement.querySelectorAll('dt')) {
     const dd = dt.nextElementSibling as HTMLElement;
     // Text overflowing its own cell is what overlapped the neighbour.
@@ -132,6 +149,28 @@ export const LabelPart320LargeTextEnglish: Story = {
 };
 export const LabelPart320LargeTextDark: Story = {
   args: labelLong,
+  globals: { ...narrow, theme: 'dark' },
+  decorators: [largeText],
+  play: noOverlap,
+};
+const estimateLong = {
+  ...estimate,
+  micros: { ...estimate.micros, sodiumMg: 12450, potassiumMg: 12429.6 },
+};
+export const Estimate320LargeText: Story = {
+  args: estimateLong,
+  globals: narrow,
+  decorators: [largeText],
+  play: noOverlap,
+};
+export const Estimate320LargeTextEnglish: Story = {
+  args: estimateLong,
+  globals: { ...narrow, locale: 'en' },
+  decorators: [largeText],
+  play: noOverlap,
+};
+export const Estimate320LargeTextDark: Story = {
+  args: estimateLong,
   globals: { ...narrow, theme: 'dark' },
   decorators: [largeText],
   play: noOverlap,

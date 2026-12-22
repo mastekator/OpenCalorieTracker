@@ -2210,7 +2210,10 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     expect(
       within(sheet()).getByText('How it was counted: recognized from photo'),
     ).toBeTruthy();
-    expect(within(sheet()).getByText('AI estimate')).toBeTruthy();
+    expect(
+      within(sheet()).getByText(/^There’s no estimate from the photo/),
+    ).toBeTruthy();
+    expect(within(sheet()).getByText('about 3 g')).toBeTruthy();
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await pickBuckwheat();
     expect(
@@ -2230,10 +2233,35 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     expect(item).toMatchObject({ micros: { fiberG: 3 } });
   });
 
+  it('OCT-1268: a plain food’s estimate — «Find in database» replaces it, «Undo» brings it back', async () => {
+    const micros = { fiberG: 3, sodiumMg: 12.4, photo: {} };
+    const { save } = await setup({
+      dishes: [{ ...oatmeal, micros }],
+      microsEnabled: true,
+    });
+    open('Oatmeal');
+    const estimate = () =>
+      within(sheet()).queryByText(
+        /^How it was counted: estimated from the photo/,
+      );
+    expect(estimate()).toBeTruthy();
+    expect(within(sheet()).getByText('added salt not included')).toBeTruthy();
+    expect(within(sheet()).getByText('at least 12 mg')).toBeTruthy();
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await pickBuckwheat();
+    expect(estimate()).toBeNull();
+    expect(within(sheet()).queryByText(/[≈≥]/)).toBeNull();
+    done();
+    open('Buckwheat, boiled');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ source: 'ai', micros });
+  });
+
   it('OCT-819: module off — no micros block in the dish sheet', async () => {
     await setup({ dishes: [{ ...oatmeal, fiberG: 3 }] });
     open('Oatmeal');
-    expect(within(sheet()).queryByText('AI estimate')).toBeNull();
+    expect(within(sheet()).queryByText('Fiber')).toBeNull();
     expect(within(sheet()).queryByText(/How it was counted/)).toBeNull();
   });
 

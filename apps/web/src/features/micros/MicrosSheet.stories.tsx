@@ -4,6 +4,7 @@ import {
   FULL_DAY,
   LOW_DAY,
   PARTIAL_DAY,
+  PHOTO_DAY,
   SUPPS_DAY,
   SUPPS_EDGE,
 } from './fixtures';
@@ -70,6 +71,28 @@ export const TopSourcesPartial: Story = {
 export const TopSourcesPartialDark: Story = {
   ...TopSourcesPartial,
   globals: { ...TopSourcesPartial.globals, ...dark },
+};
+
+/** A regular day by photo (ADR-0074 §6): «≈», «≥» and the salt note at sodium. */
+export const Photo: Story = { args: { meals: PHOTO_DAY } };
+export const PhotoDark: Story = { ...Photo, globals: dark };
+export const PhotoDesktop: Story = { ...Photo, globals: desktop };
+const narrowRu = { viewport: { value: 'phone320' }, locale: 'ru' };
+export const Photo320Russian: Story = { ...Photo, globals: narrowRu };
+/** Sodium: why it is a lower bound; an 80-character name with a 40-character word. */
+export const TopSourcesPhoto: Story = {
+  ...Photo,
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await body.findByRole('button', { name: /^(Sodium|Натрий)/ }),
+    );
+  },
+};
+export const TopSourcesPhotoDark: Story = { ...TopSourcesPhoto, globals: dark };
+export const TopSourcesPhoto320Russian: Story = {
+  ...TopSourcesPhoto,
+  globals: narrowRu,
 };
 
 /** OCT-946 K: food plus supplements, the split, the UL note, «More from supplements». */

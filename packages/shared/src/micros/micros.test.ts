@@ -4,8 +4,10 @@ import {
   MICRO_MAX_100,
   dayMicros,
   fromPrinted,
+  isEstimate,
   microOverGrams,
   microReference,
+  microSign,
   microsSchema,
   scaleMicros,
   topContributors,
@@ -131,7 +133,40 @@ describe('dayMicros', () => {
   });
 
   it('empty day', () => {
-    expect(dayMicros([])).toEqual({ totals: {}, coverage: {} });
+    expect(dayMicros([])).toEqual({
+      totals: {},
+      coverage: {},
+      estimated: [],
+    });
+  });
+});
+
+describe('estimates from a photo (ADR-0074 §4, §6)', () => {
+  it('every key outside `label` is one; an old AI dish has only its fiber', () => {
+    const m: Micros = { fiberG: 1, sodiumMg: 5, label: ['sodiumMg'] };
+    const photo = { ...m, photo: {} };
+    expect(isEstimate(photo, 'fiberG', 'history')).toBe(true);
+    expect(isEstimate(photo, 'sodiumMg')).toBe(false);
+    expect(isEstimate(photo, 'ironMg')).toBe(false);
+    expect(isEstimate(m, 'fiberG', 'food')).toBe(false);
+    expect(isEstimate(m, 'fiberG', 'ai')).toBe(true);
+    expect(isEstimate({ ironMg: 1 }, 'ironMg', 'ai')).toBe(false);
+  });
+
+  it('one sign: estimated sodium «≥», another estimate «≈», incomplete exact «≥»', () => {
+    expect(microSign('sodiumMg', true, false)).toBe('≥');
+    expect(microSign('sodiumMg', false, false)).toBeNull();
+    expect(microSign('ironMg', true, true)).toBe('≈');
+    expect(microSign('ironMg', false, true)).toBe('≥');
+    expect(microSign('ironMg', false, false)).toBeNull();
+  });
+
+  it('a day names the keys that include an estimate', () => {
+    const day = dayMicros([
+      { kcal: 100, micros: { fiberG: 1, ironMg: 1, photo: {} } },
+      { kcal: 100, micros: { fiberG: 1, calciumMg: 1 }, source: 'food' },
+    ]);
+    expect(day.estimated).toEqual(['fiberG', 'ironMg']);
   });
 });
 

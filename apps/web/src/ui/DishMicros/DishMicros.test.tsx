@@ -24,6 +24,58 @@ describe('DishMicros', () => {
     );
   });
 
+  const show = async (
+    props: Partial<Parameters<typeof DishMicros>[0]> & { source: string },
+  ) => {
+    render(
+      <I18nProvider>
+        <DishMicros amount="120 g" {...props} />
+      </I18nProvider>,
+    );
+    await screen.findByText('Fiber');
+  };
+  const cell = (name: string) =>
+    screen.getByText(name).nextElementSibling!.textContent;
+
+  it.each(['ai', 'history', 'manual'])(
+    'ADR-0074: a photo estimate shows by its mark, source %s',
+    async (source) => {
+      await show({
+        source,
+        micros: { fiberG: 3.1, sodiumMg: 1.2, potassiumMg: 429.6, photo: {} },
+      });
+      screen.getByText(/^How it was counted: estimated from the photo/);
+      expect(cell('Fiber')).toBe('≈\u00a03.1\u00a0gabout 3.1\u00a0g');
+      expect(cell('Potassium')).toBe('≈\u00a0430\u00a0mgabout 430\u00a0mg');
+      const salt = screen.getByText('added salt not included').closest('dt')!;
+      expect(salt.textContent).toContain('Sodium');
+      expect(salt.nextElementSibling!.textContent).toBe(
+        '≥\u00a01.2\u00a0mgat least 1.2\u00a0mg',
+      );
+      expect(screen.getAllByText('no data')).toHaveLength(5);
+      expect(screen.queryByText(/no estimate from the photo/)).toBeNull();
+    },
+  );
+
+  it('only the model’s fiber, or nothing: how to get the rest', async () => {
+    await show({ source: 'ai', micros: { fiberG: 4 } });
+    expect(cell('Fiber')).toContain('≈');
+    screen.getByText(/^There’s no estimate from the photo/);
+    cleanup();
+    await show({ source: 'ai' });
+    expect(screen.getAllByText('no data')).toHaveLength(8);
+    screen.getByText(/^There’s no estimate from the photo/);
+  });
+
+  it('every known key from the package beats the photo: no sign, no «estimated»', async () => {
+    await show({
+      source: 'manual',
+      micros: { sodiumMg: 90, label: ['sodiumMg'], photo: {} },
+    });
+    expect(cell('Sodium')).toBe('90\u00a0mg');
+    expect(screen.queryByText(/photo|added salt/)).toBeNull();
+  });
+
   it('every known key from the package: one line, no tags (ADR-0064 §2)', async () => {
     render(
       <I18nProvider>

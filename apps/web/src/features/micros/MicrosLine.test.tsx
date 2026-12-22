@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { Dose, Meal } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { microsDay, type MicrosDrink, type MicrosProfile } from './day';
-import { PSYLLIUM } from './fixtures';
+import { PHOTO_DAY, PSYLLIUM } from './fixtures';
 import { MicrosLine } from './MicrosLine';
 import { MicrosSheet } from './MicrosSheet';
 
@@ -63,6 +63,22 @@ describe('MicrosLine', () => {
   it('shows «≥» once drinks add kcal without micronutrients', async () => {
     line(MILK);
     expect((await screen.findByRole('button')).textContent).toContain('≥');
+  });
+
+  it('«≈» stands before the grams of an estimate, read as «about» (ADR-0074 §6)', async () => {
+    render(
+      <I18nProvider>
+        <MicrosLine
+          meals={PHOTO_DAY}
+          profile={FEMALE}
+          date="2026-12-03"
+          onOpen={() => {}}
+        />
+      </I18nProvider>,
+    );
+    const { textContent } = await screen.findByRole('button');
+    expect(textContent).toContain('Fiber ≈\u00a03.1 of 25');
+    expect(textContent).toContain('Fiber about 3.1 of 25');
   });
 
   const withSheet = (meals: Meal[], doses: Dose[]) =>
