@@ -80,6 +80,15 @@ export const brokenWords = (el: Element) => {
   return broken;
 };
 
+/** Texts of the `selector` matches that take more than one line, e.g. grams torn from their unit (OCT-1295). */
+export const wrapped = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll(selector)]
+    .filter((el) => {
+      const { top, bottom } = textRect(el);
+      return bottom - top >= parseFloat(getComputedStyle(el).fontSize) * 2;
+    })
+    .map((el) => el.textContent);
+
 /** The box of `el`'s text, without the visually hidden `hidden` (OCT-1268). */
 export const textRect = (el: Element, hidden = '.micros-sr') => {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
