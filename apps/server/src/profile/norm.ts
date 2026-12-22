@@ -18,6 +18,7 @@ interface ProfileRow {
   goal: ProfileResponse['profile']['goal'];
   target_weight_kg: number | null;
   deadline: string | null;
+  target_fat_pct: number | null;
   kcal_override: number | null;
   protein_pct: number | null;
   fat_pct: number | null;
@@ -44,6 +45,7 @@ export function readProfile(db: Database, userId: number): ProfileResponse {
       goal: r?.goal ?? null,
       targetWeightKg: r?.target_weight_kg ?? null,
       deadline: r?.deadline ?? null,
+      targetFatPct: r?.target_fat_pct ?? null,
     },
     // The CHECK constraint keeps the four manual columns all set or all null.
     manual:
@@ -75,7 +77,7 @@ export function getDailyNorm(db: Database, userId: number, today: string) {
 
 /**
  * Saves the profile and manual norm (null clears it) with a new rev; call inside a transaction.
- * No `diet` keeps the stored one (a client that predates it).
+ * No `diet` or `targetFatPct` keeps the stored one (a client that predates it).
  */
 export function writeProfile(
   db: Database,
@@ -87,9 +89,9 @@ export function writeProfile(
   db.prepare(
     `INSERT INTO profiles (user_id, sex, birth_date, height_cm, weight_kg, activity, goal,
        target_weight_kg, deadline, kcal_override, protein_pct, fat_pct, carbs_pct, norm_adaptive_at, updated_at, rev,
-       diet_type, diet_avoid, diet_custom)
+       diet_type, diet_avoid, diet_custom, target_fat_pct)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-       coalesce(?, 'none'), coalesce(?, '[]'), ?)
+       coalesce(?, 'none'), coalesce(?, '[]'), ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET
        sex = excluded.sex, birth_date = excluded.birth_date, height_cm = excluded.height_cm,
        weight_kg = excluded.weight_kg, activity = excluded.activity, goal = excluded.goal,
@@ -100,7 +102,8 @@ export function writeProfile(
        updated_at = excluded.updated_at, rev = excluded.rev,
        diet_type = iif(?, excluded.diet_type, diet_type),
        diet_avoid = iif(?, excluded.diet_avoid, diet_avoid),
-       diet_custom = iif(?, excluded.diet_custom, diet_custom)`,
+       diet_custom = iif(?, excluded.diet_custom, diet_custom),
+       target_fat_pct = iif(?, excluded.target_fat_pct, target_fat_pct)`,
   ).run(
     userId,
     p.sex,
@@ -121,8 +124,10 @@ export function writeProfile(
     diet?.type ?? null,
     diet ? JSON.stringify(diet.avoid) : null,
     diet?.custom ?? null,
+    p.targetFatPct ?? null,
     +!!diet,
     +!!diet,
     +!!diet,
+    +(p.targetFatPct !== undefined),
   );
 }

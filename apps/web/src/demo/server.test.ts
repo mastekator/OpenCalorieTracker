@@ -199,6 +199,21 @@ describe('demoApi', () => {
     expect(saved).toMatchObject({ diet });
   });
 
+  it('keeps the body fat goal when a profile PUT has none', async () => {
+    const { profile } = await sync(0);
+    const old = { ...profile!.profile, targetFatPct: undefined };
+    const put = (p: object) =>
+      demoApi('/api/profile', any, {
+        method: 'PUT',
+        body: { profile: p, manual: null },
+      });
+    await put({ ...old, targetFatPct: 15 });
+    expect(await put(old)).toMatchObject({ profile: { targetFatPct: 15 } });
+    expect(await put({ ...old, targetFatPct: null })).toMatchObject({
+      profile: { targetFatPct: null },
+    });
+  });
+
   it('refuses a bad body like the server', async () => {
     await expect(
       demoApi('/api/meals', meal, {

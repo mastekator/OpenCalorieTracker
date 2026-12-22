@@ -1233,6 +1233,7 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
       normSource: 'manual',
       goal: 'lose',
       targetWeight: 65,
+      targetFatPct: null,
       weight: 80,
     });
     const { manual: m } = (await (
@@ -1255,6 +1256,41 @@ describe('MCP write tools (ADR-0062 §2, §7)', () => {
     expect(
       (await t.tool('set_goal', { goal: 'maintain' })).after,
     ).toMatchObject({ goal: 'maintain', targetWeight: null });
+  });
+
+  it('sets, keeps and removes the body fat goal (ADR-0070 §1)', async () => {
+    const t = await writer();
+    t.db
+      .prepare(
+        "INSERT INTO profiles (user_id, weight_kg, goal, updated_at) VALUES (?, 80, 'lose', 0)",
+      )
+      .run(t.userId);
+    t.db
+      .prepare(
+        'INSERT INTO weighings (user_id, date, weight_kg, body_fat_pct, rev, updated_at) VALUES (?, ?, 80, 25, 1, 0)',
+      )
+      .run(t.userId, new Date().toLocaleDateString('sv'));
+
+    const high = await t.res('set_goal', { targetFatPct: 25 });
+    expect(high.isError).toBe(true);
+    expect(high.content[0].text).toMatch(
+      /targetFatPct.*target_fat_not_below_current/,
+    );
+    const low = await t.res('set_goal', { targetFatPct: 2 });
+    expect(low.content[0].text).toContain('→ at targetFatPct');
+
+    const set = await t.tool('set_goal', { targetFatPct: 15 });
+    expect(set.before.targetFatPct).toBeNull();
+    expect(set.after.targetFatPct).toBe(15);
+    expect((await t.tool('get_profile')).profile.targetFatPct).toBe(15);
+    expect(
+      (await t.tool('set_goal', { goal: 'maintain' })).after.targetFatPct,
+    ).toBe(15);
+    // Undo with the `before` value.
+    const undo = await t.tool('set_goal', {
+      targetFatPct: set.before.targetFatPct,
+    });
+    expect(undo.after.targetFatPct).toBeNull();
   });
 
   it('saves a recipe once per key, all ingredients or none (AC-2.7)', async () => {
