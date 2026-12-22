@@ -278,6 +278,17 @@
     margin-inline-start: auto;
   }
 
+  /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248). */
+  .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: 100%;
+    hyphens: manual;
+  }
+
+  /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
+  .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
+    flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
+  }
+
   /* The value reserves the chevron's room, so the chevron never wraps alone. */
   .list-row__value:has(+ .list-row__chevron) {
     margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
