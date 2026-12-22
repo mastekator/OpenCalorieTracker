@@ -4,10 +4,14 @@ import {
   interviewTurnSchema,
   labelModelSchema,
   lighterModelSchema,
+  packageModelDietIngredientsSchema,
+  packageModelIngredientsSchema,
   packageModelSchema,
   recipeParseModelSchema,
   packageModelDietSchema,
+  refineModelDietIngredientsSchema,
   refineModelDietSchema,
+  refineModelIngredientsSchema,
   refineModelSchema,
 } from '@oct/shared';
 import { generateText, Output } from 'ai';
@@ -79,6 +83,10 @@ const schemas = {
   recognize: packageModelSchema,
   label: labelModelSchema,
   refine: refineModelSchema,
+  'recognize with ingredients': packageModelIngredientsSchema,
+  'recognize with diet and ingredients': packageModelDietIngredientsSchema,
+  'refine with ingredients': refineModelIngredientsSchema,
+  'refine with diet and ingredients': refineModelDietIngredientsSchema,
   parse: recipeParseModelSchema,
   lighter: lighterModelSchema,
   interview: interviewTurnSchema,
@@ -168,6 +176,41 @@ describe('model response schemas (OCT-437)', () => {
     expect((await dish(labelModelSchema)).properties).not.toHaveProperty(
       'confusedWith',
     );
+  });
+
+  it('ADR-0074: bad ingredient rows are dropped and never fail the answer', () => {
+    const dish = {
+      name: 'Pilaf',
+      grams: 200,
+      kcal: 300,
+      proteinG: 0,
+      fatG: 0,
+      carbsG: 0,
+      confidence: 1,
+    };
+    const row = { name: 'Rice', food: 'rice, boiled', grams: 100, kcal: 130 };
+    const water = { name: 'Water', food: 'water, raw', grams: 50, kcal: 0 };
+    const read = (ingredients: unknown) =>
+      packageModelIngredientsSchema.parse({
+        dishes: [{ ...dish, ingredients }],
+      }).dishes[0]!.ingredients;
+    expect(
+      read([
+        row,
+        water,
+        { ...row, food: 7 },
+        { ...row, grams: 0 },
+        { ...row, grams: -1 },
+        { ...row, grams: '100' },
+        { ...row, kcal: -1 },
+        { ...row, kcal: null },
+        { ...row, name: ' ' },
+        'rice',
+        null,
+      ]),
+    ).toEqual([row, water, { ...row, food: null }]);
+    expect(read(Array(12).fill(row))).toHaveLength(10);
+    for (const v of [undefined, null, 'rice', {}]) expect(read(v)).toEqual([]);
   });
 
   it('still checks the bounds after parsing', () => {

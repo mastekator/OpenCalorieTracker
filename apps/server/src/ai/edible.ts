@@ -85,8 +85,9 @@ export function applyEdible<D extends RecognizedDish>(
   const asked: AiQuestion[] = [];
 
   const out = dishes.map((dish, i) => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- stripped: the hints never leave the server
-    const { grossG, edibleRef, ediblePct, food, ...plain } = dish;
+    /* eslint-disable @typescript-eslint/no-unused-vars -- stripped: the hints never leave the server */
+    const { grossG, edibleRef, ediblePct, food, ingredients, ...plain } = dish;
+    /* eslint-enable @typescript-eslint/no-unused-vars */
     if (!withGross.includes(dish)) return plain as D;
     const key = edibleKey(dish);
     const at = (pct: number, source: Edible['source']) => {

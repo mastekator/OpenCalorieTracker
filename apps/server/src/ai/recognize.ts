@@ -10,7 +10,9 @@ import {
   fromPrinted,
   labelModelSchema,
   normalizeGtin,
+  packageModelDietIngredientsSchema,
   packageModelDietSchema,
+  packageModelIngredientsSchema,
   packageModelSchema,
   packPrefsSchema,
   printedSchema,
@@ -50,7 +52,7 @@ import {
 import type { z } from 'zod';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const RECOGNIZE_PROMPT_VERSION = 26;
+export const RECOGNIZE_PROMPT_VERSION = 27;
 
 /** Same rule in the photo and label prompts (OCT-372). */
 export const PET_FOOD_RULE =
@@ -93,11 +95,16 @@ export const FOOD_RULE =
 export const INGREDIENT_FOOD_RULE =
   'Set "food" only when the ingredient is one plain food, not a mix, a sauce or a packaged product: its common English name in the singular, a comma and its state, one of raw, boiled, fried, baked, grilled, dried, dry, as it goes into the recipe — "cabbage, raw", "chicken breast, raw", "rice, dry", "salt, raw", "water, raw". For mayonnaise, ketchup, a spice mix, a packaged product or when unsure: null.';
 
+/** ADR-0074 §1: what a composite dish is made of, asked only with the micronutrients module on. */
+export const INGREDIENTS_RULE = `
+Set "ingredients" for every dish whose "food" is null and that is not a package; otherwise an empty list. The ingredients are what is in the ready dish, as eaten, up to 10, the heaviest first, including what is usually there but not seen: frying oil, butter, dressing, sauce, sugar. The grams of all of them add up to the grams of the dish. "name": short, in the language of the dish name. "grams" and "kcal": for that ingredient in this dish. "food": its common English name in the singular, a comma and its state, one of raw, boiled, fried, baked, grilled, dried, dry — "ground beef, grilled", "white bread, raw", "olive oil, raw", "mayonnaise, raw", "pasta, boiled", "water, raw"; name the usual kind: "white rice", "sunflower oil", not "rice", "vegetable oil"; null when it has no common name. Break a sauce, dough or batter without a common name into its own ingredients.`;
+
 export function recognizePrompt(
   locale: string,
   hasRecipes = false,
   withDiet = false,
   hasDrinks = false,
+  withIngredients = false,
 ) {
   return `You estimate nutrition from a meal photo.
 List every separate dish or food item visible. Identical items on different plates are separate entries.
@@ -122,7 +129,7 @@ For a dish that is one of these packages set barcode to its number exactly as li
 For a package also set printedBarcode to the digits printed under its barcode lines exactly as you read them on the photo — do not copy them from the <barcodes> tag; null if the digits are not legible.
 Set label to true only when you read the dish's kcal and nutrients from its package's nutrition table on the photo, otherwise null.
 For a package set packG to the net weight of the whole package printed on it, in grams or ml as in unit, and pieces to the number of pieces when printed ("3 x 160 g" gives packG 480 and pieces 3); null for anything not printed on the package.
-${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}`;
+${QUESTIONS_PROMPT}${hasRecipes ? RECIPES_PROMPT : ''}${hasDrinks ? DRINKS_PROMPT : ''}${withDiet ? DIET_PROMPT : ''}${withIngredients ? INGREDIENTS_RULE : ''}`;
 }
 
 /** `?mode=label` (ADR-0034 §2, ADR-0064 §1): only the nutrition table of one package; `code` names it when known. */
@@ -159,6 +166,8 @@ export function recognizeMeal(
   drinks: OwnDrink[] = [],
   /** Filled with the model's question count and drop reasons; also logged (OCT-1198). */
   stats: QuestionStats = newQuestionStats(),
+  /** The micronutrients module is on: ask what composite dishes are made of (ADR-0074 §1). */
+  withIngredients = false,
 ): Promise<ModelRecognition> {
   const withDiet = hasDiet(diet);
   const text = [
@@ -179,12 +188,18 @@ export function recognizeMeal(
         recipes.length > 0,
         withDiet,
         drinks.length > 0,
+        withIngredients,
       ),
       text: text || undefined,
-      // Without restrictions the schema stays as before (ADR-0049 §1); the output type is the wider one.
-      schema: (withDiet
-        ? packageModelDietSchema
-        : packageModelSchema) as typeof packageModelDietSchema,
+      // Without restrictions and the micronutrients module the schema stays as before (ADR-0049 §1,
+      // ADR-0074 §1); the output type is the widest one.
+      schema: (withIngredients
+        ? withDiet
+          ? packageModelDietIngredientsSchema
+          : packageModelIngredientsSchema
+        : withDiet
+          ? packageModelDietSchema
+          : packageModelSchema) as typeof packageModelDietIngredientsSchema,
       recipes: recipes.length,
       diet: withDiet,
       questions: stats,
@@ -195,14 +210,16 @@ export function recognizeMeal(
       // The hints stay on the dishes until the route applies the user's shares (ADR-0039 §3).
       const dishes = output.dishes.map(({ mayContain: raw, ...d }) => {
         const mayContain = sanitizeMayContain(raw, diet);
+        const dish = sanitizePackageDish(d, barcodes);
+        // A package, read by its label or code, is never matched with the food database (ADR-0056 §2).
+        const pack = !!d.barcode || !!d.printedBarcode || d.label === true;
         return {
-          ...sanitizePackageDish(d, barcodes),
+          ...dish,
           ...edibleHints(d),
-          // A package, read by its label or code, is never matched with the food database (ADR-0056 §2).
-          ...(d.food &&
-            !d.barcode &&
-            !d.printedBarcode &&
-            d.label !== true && { food: d.food }),
+          ...(d.food && !pack && { food: d.food }),
+          ...(d.ingredients?.length &&
+            !pack &&
+            !dish.packG && { ingredients: d.ingredients }),
           ...(mayContain && { mayContain }),
         };
       });

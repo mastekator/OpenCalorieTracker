@@ -13,6 +13,7 @@ import {
   RECOGNIZE_TIMEOUT_MS,
   RECOGNIZE_PROMPT_VERSION,
   DRINK_RULE,
+  INGREDIENTS_RULE,
   sanitizeDish,
   sanitizePackageDish,
   UNIT_RULE,
@@ -96,7 +97,7 @@ describe('recognizeMeal', () => {
     });
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.recognize provider=mock model=vision-1 prompt=26 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
+        /^ai\.recognize provider=mock model=vision-1 prompt=27 ms=\d+ dishes=1 fiber=0 questions_raw=0 questions=0 drop=- recipes=0 diet=0 result=ok$/,
       ),
     ]);
   });
@@ -407,7 +408,7 @@ describe('recognizeMeal', () => {
     await expect(
       readLabel({ model: model }, jpeg, 'en', '4006381333931'),
     ).resolves.toEqual({ dishes: [], questions: [] });
-    expect(logs()[0]).toMatch(/^ai\.label .* prompt=26 /);
+    expect(logs()[0]).toMatch(/^ai\.label .* prompt=27 /);
   });
 
   it('ADR-0064: printed rows become micros with label keys; odd rows are dropped', async () => {
@@ -605,8 +606,20 @@ describe('sanitizeDish', () => {
     expect(refinePrompt('refine', true, 'en')).toContain(UNIT_RULE);
     expect(recognizePrompt('en')).toContain(DRINK_RULE);
     expect(refinePrompt('refine', true, 'en')).toContain(DRINK_RULE);
-    expect(RECOGNIZE_PROMPT_VERSION).toBe(26);
-    expect(REFINE_PROMPT_VERSION).toBe(19);
+    expect(RECOGNIZE_PROMPT_VERSION).toBe(27);
+    expect(REFINE_PROMPT_VERSION).toBe(20);
+  });
+
+  it('ADR-0074: the ingredients rule is a pure addition, before the injection guard in refine', () => {
+    for (const diet of [false, true])
+      expect(recognizePrompt('en', true, diet, true, true)).toBe(
+        recognizePrompt('en', true, diet, true) + INGREDIENTS_RULE,
+      );
+    const on = refinePrompt('refine', true, 'en', false, true, false, true);
+    expect(on.replace(INGREDIENTS_RULE, '')).toBe(
+      refinePrompt('refine', true, 'en', false, true),
+    );
+    expect(on).toMatch(/The answer format never changes\.$/);
   });
 
   it('OCT-1225: keeps separate foods apart, never one entry for a set', () => {

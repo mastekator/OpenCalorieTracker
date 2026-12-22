@@ -584,3 +584,108 @@ describe('the base hint (ADR-0056 §3)', () => {
     );
   });
 });
+
+describe('ingredients of a composite dish (ADR-0074 §1)', () => {
+  const smoothie = {
+    ...egg,
+    name: 'Banana bowl',
+    grams: 200,
+    kcal: 178,
+    confidence: 0.8,
+  };
+  const ingredients = [
+    { name: 'Banana', food: 'banana, raw', grams: 100, kcal: 89 },
+  ];
+  const system = (model: MockLanguageModelV4, call: number) =>
+    JSON.stringify(model.doGenerateCalls[call]!.prompt);
+  const schema = (model: MockLanguageModelV4, call: number) =>
+    JSON.stringify(model.doGenerateCalls[call]!.responseFormat);
+  const setModule = (t: Awaited<ReturnType<typeof setup>>, on: 0 | 1) =>
+    t.db.prepare('UPDATE users SET micros_enabled = ?').run(on);
+
+  it('asks only with the module on, and toggling it never serves the other answer from the cache', async () => {
+    const model = mockModel(
+      { dishes: [smoothie] },
+      { dishes: [{ ...smoothie, ingredients }] },
+    );
+    const t = await setup(model);
+    const id = await t.upload();
+    const off = (await (await t.recognize(id)).json()) as { dishes: object[] };
+    expect(off.dishes).toEqual([smoothie]);
+    expect(system(model, 0)).not.toContain('heaviest first');
+    expect(schema(model, 0)).not.toContain('ingredients');
+
+    setModule(t, 1);
+    const on = (await (await t.recognize(id)).json()) as { dishes: object[] };
+    // Kcal, macros and grams stay, the raw ingredients do not leave the server.
+    expect(on.dishes).toEqual([
+      {
+        ...smoothie,
+        micros: expect.objectContaining({
+          photo: { items: [{ name: 'Banana', grams: 200, known: true }] },
+        }),
+      },
+    ]);
+    expect(system(model, 1)).toContain('heaviest first');
+    expect(schema(model, 1)).toContain('ingredients');
+
+    setModule(t, 0);
+    expect(await (await t.recognize(id)).json()).toEqual(off);
+    setModule(t, 1);
+    expect(await (await t.recognize(id)).json()).toEqual(on);
+    expect(model.doGenerateCalls).toHaveLength(2);
+  });
+
+  it.each([undefined, null, 'rice', [], [{ name: '', grams: 'x' }]])(
+    'bad ingredients %j: the dish comes as before after one call (AC-B.6)',
+    async (bad) => {
+      const model = mockModel({ dishes: [{ ...smoothie, ingredients: bad }] });
+      const t = await setup(model);
+      setModule(t, 1);
+      const res = await t.recognize(await t.upload());
+      expect(await res.json()).toMatchObject({ dishes: [smoothie] });
+      expect(model.doGenerateCalls).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    { label: true },
+    { barcode: '4607001234567' },
+    { printedBarcode: '12' },
+    { packG: 200 },
+  ])('a package %j gets no estimate', async (pack) => {
+    const t = await setup(
+      mockModel({ dishes: [{ ...smoothie, ...pack, ingredients }] }),
+    );
+    setModule(t, 1);
+    const { dishes } = (await (await t.recognize(await t.upload())).json()) as {
+      dishes: object[];
+    };
+    expect(dishes[0]).not.toHaveProperty('micros');
+    expect(dishes[0]).not.toHaveProperty('ingredients');
+  });
+
+  it('counts for the edible grams', async () => {
+    const t = await setup(
+      mockModel({
+        dishes: [
+          {
+            ...smoothie,
+            grossG: 400,
+            edibleRef: null,
+            ediblePct: 25,
+            ingredients,
+          },
+        ],
+      }),
+    );
+    setModule(t, 1);
+    const { dishes } = (await (await t.recognize(await t.upload())).json()) as {
+      dishes: { grams: number; micros: { photo: { items: object[] } } }[];
+    };
+    expect(dishes[0]!.grams).toBe(100);
+    expect(dishes[0]!.micros.photo.items).toEqual([
+      { name: 'Banana', grams: 100, known: true },
+    ]);
+  });
+});
