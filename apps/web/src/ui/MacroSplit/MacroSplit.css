@@ -68,6 +68,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «1,500 g» keeps its unit; the percent may go to the next line (OCT-1295). */
+.macro-split__grams {
+  white-space: nowrap;
+}
+
 .macro-split__value small {
   font-size: var(--text-footnote-size);
   font-weight: 400;

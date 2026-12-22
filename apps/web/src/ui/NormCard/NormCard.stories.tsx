@@ -1,4 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import {
+  largerText,
+  pastBox,
+  pastWindow,
+  textRect,
+  wrapped,
+} from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { NormCard } from './NormCard';
 
@@ -74,3 +82,81 @@ export const FirstDark: Story = { ...First, globals: { theme: 'dark' } };
 export const Russian: Story = { globals: { locale: 'ru' } };
 export const FirstRussian: Story = { ...First, globals: { locale: 'ru' } };
 export const HowHover: Story = { parameters: { pseudo: { hover: true } } };
+
+const phone320 = { viewport: { value: 'phone320' } };
+const phone320Ru = { ...phone320, locale: 'ru' };
+
+/** OCT-1295: at 320 px the two paths stay inside the card's padding, with their whole text. */
+export const First320: Story = {
+  ...First,
+  globals: phone320,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.norm-card__path')).toHaveLength(
+        2,
+      ),
+    );
+    // The row is the padding's inner edge: the card's own edge is further off.
+    for (const box of ['.norm-card__paths', '.norm-card__path'])
+      await expect(pastBox(canvasElement, box)).toEqual([]);
+    // The text keeps the button's own padding too: WebKit let the title run over it.
+    for (const path of canvasElement.querySelectorAll('.norm-card__path'))
+      await expect(textRect(path).right).toBeLessThanOrEqual(
+        path.getBoundingClientRect().right -
+          parseFloat(getComputedStyle(path).paddingRight) +
+          0.5,
+      );
+    await expect(pastWindow(canvasElement, '.norm-card *')).toEqual([]);
+  },
+};
+export const First320Dark: Story = {
+  ...First320,
+  globals: { ...phone320, theme: 'dark' },
+};
+export const First320Russian: Story = { ...First320, globals: phone320Ru };
+export const First320LargeText: Story = {
+  ...First320,
+  decorators: [largerText],
+};
+export const First320LargeTextRussian: Story = {
+  ...First320LargeText,
+  globals: phone320Ru,
+};
+
+/** OCT-1295: the longest real grams keep their unit in the legend; a tight column wraps whole. */
+export const LongGrams320: Story = {
+  args: {
+    state: 'norm',
+    norm: { kcal: 6000, protein: 1500, fat: 0, carbs: 0 },
+    badge: 'manual',
+    onHow: noop,
+  },
+  globals: phone320,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('.macro-split__grams'),
+      ).toHaveLength(3),
+    );
+    await expect(wrapped(canvasElement, '.macro-split__grams')).toEqual([]);
+    for (const box of ['.norm-card', '.macro-split__legend'])
+      await expect(pastBox(canvasElement, box)).toEqual([]);
+    await expect(pastWindow(canvasElement, '.norm-card *')).toEqual([]);
+  },
+};
+export const LongGrams320Dark: Story = {
+  ...LongGrams320,
+  globals: { ...phone320, theme: 'dark' },
+};
+export const LongGrams320Russian: Story = {
+  ...LongGrams320,
+  globals: phone320Ru,
+};
+export const LongGrams320LargeText: Story = {
+  ...LongGrams320,
+  decorators: [largerText],
+};
+export const LongGrams320LargeTextRussian: Story = {
+  ...LongGrams320LargeText,
+  globals: phone320Ru,
+};

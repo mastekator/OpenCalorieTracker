@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
+import {
+  largerText,
+  largeText,
+  pastBox,
+  pastWindow,
+  wrapped,
+} from '../../../.storybook/largeText';
 import { Pencil } from 'lucide-react';
 import {
   calculateNorm,
@@ -42,6 +48,8 @@ type Props = {
   applying?: boolean;
   /** The user's own restrictions text in the diet summary. */
   custom?: string;
+  /** Grams of protein in the summary instead of the calculated ones. */
+  proteinG?: number;
 };
 
 const noop = () => {};
@@ -124,7 +132,13 @@ const SAMPLE = {
 };
 
 /** The chat as the container (OCT-90) will lay it out: a full-height sheet, the feed, the composer in the footer. */
-function Chat({ state, units = 'metric', applying = false, custom }: Props) {
+function Chat({
+  state,
+  units = 'metric',
+  applying = false,
+  custom,
+  proteinG,
+}: Props) {
   const { t, locale } = useT();
   const s = SAMPLE[locale === 'ru' ? 'ru' : 'en'];
   const [value, setValue] = useState('');
@@ -138,7 +152,7 @@ function Chat({ state, units = 'metric', applying = false, custom }: Props) {
   const summary = shown.status === 'ok' && (
     <NormSummary
       draft={gain ? gainDraft : draft}
-      norm={shown}
+      norm={proteinG ? { ...shown, proteinG } : shown}
       units={units}
       disclaimer
       applying={applying}
@@ -428,4 +442,36 @@ export const SummaryLargeText320Dark: Story = {
 export const SummaryLargeText320Russian: Story = {
   ...SummaryLargeText320,
   globals: { ...SummaryLargeText320.globals, locale: 'ru' },
+};
+
+/** OCT-1295: the longest real grams keep their unit in the summary's legend. */
+export const SummaryLongGrams320: Story = {
+  args: { state: 'summary', proteinG: 1500 },
+  globals: { viewport: { value: 'phone320' } },
+  play: async () => {
+    const root = document.body;
+    await waitFor(() =>
+      expect(root.querySelectorAll('.macro-split__grams')).toHaveLength(3),
+    );
+    await expect(wrapped(root, '.macro-split__grams')).toEqual([]);
+    for (const box of ['.chat-summary', '.macro-split__legend'])
+      await expect(pastBox(root, box)).toEqual([]);
+    await expect(pastWindow(root, '.chat-summary *')).toEqual([]);
+  },
+};
+export const SummaryLongGrams320Russian: Story = {
+  ...SummaryLongGrams320,
+  globals: { ...SummaryLongGrams320.globals, locale: 'ru' },
+};
+export const SummaryLongGrams320LargeText: Story = {
+  ...SummaryLongGrams320,
+  decorators: [largerText],
+};
+export const SummaryLongGrams320LargeTextRussian: Story = {
+  ...SummaryLongGrams320LargeText,
+  globals: { ...SummaryLongGrams320.globals, locale: 'ru' },
+};
+export const SummaryLongGrams320LargeTextDark: Story = {
+  ...SummaryLongGrams320LargeText,
+  globals: { ...SummaryLongGrams320.globals, ...dark },
 };

@@ -4,7 +4,7 @@ import {
   largerText,
   pastBox,
   pastWindow,
-  textRect,
+  wrapped,
 } from '../../../.storybook/largeText';
 import { addDays, type Profile, type ProfileRequest } from '@oct/shared';
 import { ApiError } from '../../api/client';
@@ -343,14 +343,8 @@ export const ManualSet320LargeTextRussian: Story = {
 };
 
 const expectGramsOnOneLine = async (root: HTMLElement) => {
-  const grams = [...root.querySelectorAll('.profile__grams')];
-  await expect(grams).toHaveLength(3);
-  for (const el of grams) {
-    const { top, bottom } = textRect(el);
-    await expect(bottom - top).toBeLessThan(
-      parseFloat(getComputedStyle(el).fontSize) * 2,
-    );
-  }
+  await expect(root.querySelectorAll('.profile__grams')).toHaveLength(3);
+  await expect(wrapped(root, '.profile__grams')).toEqual([]);
 };
 
 /** OCT-1292: the longest real grams stay on one line with their unit. */
