@@ -27,6 +27,14 @@ const hasConsent = (db: Database, userId: number, key: string) =>
     .prepare('SELECT 1 FROM ai_consents WHERE user_id = ? AND provider_key = ?')
     .get(userId, key) !== undefined;
 
+/** Body composition may go to this provider (ADR-0071 §2): only an explicit yes counts. */
+const allowsBody = (db: Database, userId: number, key: string) =>
+  db
+    .prepare(
+      'SELECT 1 FROM ai_consents WHERE user_id = ? AND provider_key = ? AND body = 1',
+    )
+    .get(userId, key) !== undefined;
+
 /**
  * The model for this request's user, checked before any of their data goes out (ADR-0031 §3):
  * 409 without a model, 403 ai_consent_required without consent to a non-local provider.
@@ -82,7 +90,11 @@ export async function userAi(
           : 'server_for_own',
     };
   };
-  return { ...resolved, model, call, answeredBy };
+  // The request may reach either model, so both must be allowed (ADR-0071 §2).
+  const bodyAllowed = [resolved, ...(spare ? [spare] : [])].every(
+    (m) => m.local || allowsBody(db, user.id, m.providerKey),
+  );
+  return { ...resolved, model, call, answeredBy, bodyAllowed };
 }
 
 /** The server's AI behind this user's own key (ADR-0052 §2): null with the switch off. */
@@ -139,11 +151,19 @@ export function consentRoutes({ db, ai }: RouteDeps) {
   return new Hono<AuthEnv>()
     .get('/ai/consents', requireUser, (c) => {
       const user = c.var.user;
-      const consents = db
+      const rows = db
         .prepare(
-          'SELECT provider_key AS providerKey, granted_at AS grantedAt FROM ai_consents WHERE user_id = ? ORDER BY granted_at',
+          'SELECT provider_key AS providerKey, granted_at AS grantedAt, body FROM ai_consents WHERE user_id = ? ORDER BY granted_at',
         )
-        .all(user.id) as AiConsentsResponse['consents'];
+        .all(user.id) as {
+        providerKey: string;
+        grantedAt: number;
+        body: number | null;
+      }[];
+      const consents = rows.map((r) => ({
+        ...r,
+        body: r.body === null ? null : r.body === 1,
+      }));
       const resolved = ai.forUser(user);
       // Behind an own key the server's AI is the fallback, asked about only with the switch on.
       const fallback =
@@ -172,10 +192,18 @@ export function consentRoutes({ db, ai }: RouteDeps) {
       requireUser,
       validate('json', aiConsentRequestSchema),
       (c) => {
+        const { providerKey: key, body } = c.req.valid('json');
+        if (body === false)
+          // Update only: a refusal sent after a revoke elsewhere must not bring the consent back.
+          db.prepare(
+            'UPDATE ai_consents SET body = 0 WHERE user_id = ? AND provider_key = ?',
+          ).run(c.var.user.id, key);
         // Any key is kept: a consent may be for the user's own key (OCT-484), not the server's.
-        db.prepare(
-          'INSERT OR IGNORE INTO ai_consents (user_id, provider_key, granted_at) VALUES (?, ?, ?)',
-        ).run(c.var.user.id, c.req.valid('json').providerKey, Date.now());
+        else
+          db.prepare(
+            `INSERT INTO ai_consents (user_id, provider_key, granted_at, body) VALUES (?, ?, ?, ?)
+             ON CONFLICT (user_id, provider_key) DO UPDATE SET body = coalesce(excluded.body, body)`,
+          ).run(c.var.user.id, key, Date.now(), body ? 1 : null);
         return c.body(null, 204);
       },
     )

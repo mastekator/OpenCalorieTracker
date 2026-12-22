@@ -88,11 +88,21 @@ export type AnsweredBy = z.infer<typeof answeredBySchema>;
 
 export const aiConsentRequestSchema = z.object({
   providerKey: z.string().min(1).max(200),
+  /**
+   * Body composition in the goal chat (ADR-0071 §2). Absent: the answer stays as it was.
+   * false only changes an existing consent, it never creates one.
+   */
+  body: z.boolean().optional(),
 });
 
 /** GET /api/ai/consents: the user's consents and the provider the server would use for them. */
 export interface AiConsentsResponse {
-  consents: { providerKey: string; grantedAt: number }[];
+  consents: {
+    providerKey: string;
+    grantedAt: number;
+    /** Body composition in the goal chat; null: not asked yet, absent in an older cached reply. */
+    body?: boolean | null;
+  }[];
   server: {
     providerKey: string;
     provider: AiProviderId;

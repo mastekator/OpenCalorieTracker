@@ -181,6 +181,17 @@ export const OwnKeyNoServer: Story = {
 };
 export const OwnKeyNoServerDark: Story = { ...OwnKeyNoServer, ...dark };
 
+/** ADR-0071 §2: the goal chat has asked about body composition. */
+export const BodyConsent: Story = {
+  beforeEach: serve({
+    consents: {
+      ...CONSENTS,
+      consents: CONSENTS.consents.map((c, i) => ({ ...c, body: i === 0 })),
+    },
+  }),
+};
+export const BodyConsentDark: Story = { ...BodyConsent, ...dark };
+
 /** ADR-0052 §7: the server's fallback model among the consents. */
 export const FallbackConsent: Story = {
   beforeEach: serve({

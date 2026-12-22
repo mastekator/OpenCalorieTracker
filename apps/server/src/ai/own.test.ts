@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModel } from './model.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
+import { userAi } from './consents.js';
 import { fallbackStats, pausePrimary, primaryPause } from './status.js';
 
 vi.mock('./model.js', () => ({ createModel: vi.fn() }));
@@ -621,6 +622,26 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
     expect((await t.recognize(apiError(429))).status).toBe(200);
     expect(spare.doGenerateCalls).toHaveLength(1);
     expect(t.server.doGenerateCalls).toHaveLength(0);
+  });
+
+  it('bodyAllowed behind an own key needs the server’s provider too (ADR-0071 §2)', async () => {
+    const t = await withOwnKey();
+    const user = t.db
+      .prepare("SELECT * FROM users WHERE email = 'b@example.com'")
+      .get();
+    const allowed = async () => {
+      vi.mocked(createModel).mockResolvedValueOnce(mockModel());
+      const c = { var: { user }, set: () => {} } as unknown as Parameters<
+        typeof userAi
+      >[0];
+      return (await userAi(c, t.db, t.ai)).bodyAllowed;
+    };
+    t.db
+      .prepare("UPDATE ai_consents SET body = 1 WHERE provider_key = 'openai'")
+      .run();
+    expect(await allowed()).toBe(false);
+    t.db.prepare('UPDATE ai_consents SET body = 1').run();
+    expect(await allowed()).toBe(true);
   });
 
   it('PATCH sets the switch only, PUT keeps it unless given', async () => {

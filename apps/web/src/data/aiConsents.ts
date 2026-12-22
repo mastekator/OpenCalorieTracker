@@ -17,7 +17,11 @@ const modelSchema = z.object({
 
 const consentsSchema = z.object({
   consents: z.array(
-    z.object({ providerKey: z.string(), grantedAt: z.number() }),
+    z.object({
+      providerKey: z.string(),
+      grantedAt: z.number(),
+      body: z.boolean().nullable().optional(),
+    }),
   ),
   server: modelSchema.nullable(),
   fallback: modelSchema.nullable().optional(),
@@ -73,6 +77,19 @@ export function addConsent(userId: number, providerKey: string) {
   const value = readConsents(userId) ?? { consents: [], server: null };
   if (!value.consents.some((c) => c.providerKey === providerKey))
     value.consents.push({ providerKey, grantedAt: Date.now() });
+  write(userId, value);
+}
+
+/** After the server stored the answer about body composition (ADR-0071 §2). */
+export function setConsentBody(
+  userId: number,
+  providerKey: string,
+  body: boolean,
+) {
+  const value = readConsents(userId);
+  if (!value) return;
+  for (const c of value.consents)
+    if (c.providerKey === providerKey) c.body = body;
   write(userId, value);
 }
 

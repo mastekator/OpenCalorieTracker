@@ -2382,6 +2382,8 @@ export const en = {
       'Data already sent can’t be taken back — the provider keeps it under its own rules.',
     consents_empty:
       'You haven’t allowed any provider yet. We’ll ask before the first AI request.',
+    body: 'Body composition data',
+    body_sub: 'Body fat and lean mass, for the goal chat',
     revoke_q: 'Revoke consent for {provider}?',
     revoke_body:
       'AI will stop sending your data there. We’ll ask again on your next photo. Data already sent stays with the provider.',
@@ -2829,6 +2831,14 @@ export const en = {
       what_report:
         'Period totals: kcal and macros by day, your norm and names of frequent dishes; weight, age, sex, height and goal if included',
       what_report_sub: 'No photos, name or meal times',
+      body: 'Body composition data',
+      body_sub: 'Body fat and lean mass, if logged',
+      body_row: 'Also sent',
+      body_title: 'Add body composition data?',
+      body_lead:
+        'You already allowed the goal chat with {provider}. It can now use your body fat and lean mass to discuss your goal more precisely.',
+      body_after: 'Revoke in Settings → AI.',
+      body_skip: 'Continue without it',
       gemini_body: 'Google may use requests to improve its products.',
       after:
         'From now on, whatever you send to AI goes to this service this way. Revoke in Settings → AI.',
