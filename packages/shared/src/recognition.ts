@@ -72,6 +72,11 @@ export const recognizedDishSchema = z.object({
   base: baseHintSchema.optional(),
   /** From the server, only for a user with restrictions (ADR-0049 §2): what of them the dish may contain. */
   mayContain: mayContainSchema.optional(),
+  /**
+   * From the server, for `grams`: a plain food's estimate with `photo` (ADR-0074 §3), or in
+   * `?mode=label` the printed values, every key in `label` (ADR-0064 §1).
+   */
+  micros: microsSchema.optional(),
 });
 export type RecognizedDish = z.infer<typeof recognizedDishSchema>;
 
@@ -344,8 +349,6 @@ export const packageDishSchema = recognizedDishSchema.extend({
   printed: z
     .object({ code: z.string(), result: barcodeLookupSchema })
     .optional(),
-  /** `?mode=label` only: the printed micronutrients for `grams`, every key in `label` (ADR-0064 §1). */
-  micros: microsSchema.optional(),
 });
 export type PackageDish = z.infer<typeof packageDishSchema>;
 

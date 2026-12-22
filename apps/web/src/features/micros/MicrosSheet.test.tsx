@@ -10,7 +10,13 @@ import type { Dose, DrinkEntry, Meal, Supplement } from '@oct/shared';
 import { entry } from '../water/fixtures';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import type { MicrosProfile } from './day';
-import { FULL_DAY, LOW_DAY, PARTIAL_DAY } from './fixtures';
+import {
+  FULL_DAY,
+  LOW_DAY,
+  PARTIAL_DAY,
+  PHOTO_DAY,
+  SUPPS_DAY,
+} from './fixtures';
 import { MicrosSheet } from './MicrosSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -54,14 +60,18 @@ describe('MicrosSheet', () => {
     expect(sheet.textContent).toContain(
       'Data covers 85% of what you ate, 100% for fiber.',
     );
-    expect(sheet.textContent).toContain('Hence “≥”');
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber18.4 / 25\u00a0g74%');
-    expect(rowOf(/^Potassium/).textContent).toContain(
-      'Potassium1,810 / 3,500\u00a0mg≥\u00a052%',
+    expect(sheet.textContent).toContain(
+      'fiber. “≥” means the real value may be higher.',
     );
-    // VoiceOver reads «≥» as «at least», not «greater than or equal».
+    expect(rowOf(/^Fiber/).textContent).toContain(
+      'Fiber18.4\u00a0/ 25\u00a0g74%',
+    );
+    expect(rowOf(/^Potassium/).textContent).toContain(
+      'Potassium≥\u00a01,810at least 1,810\u00a0/ 3,500\u00a0mg52%',
+    );
+    // VoiceOver reads «≥» as «at least», not «greater than or equal»; the sign is at the sum, not the %.
     expect(
-      screen.getByRole('button', { name: /^Potassium.*at least 52%$/ }),
+      screen.getByRole('button', { name: /^Potassium.*at least 1,810.*52%$/ }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Vitamin D/ })).toBeNull();
     expect(within(sheet).getByText('no data')).toBeTruthy();
@@ -77,10 +87,12 @@ describe('MicrosSheet', () => {
       'Micronutrients are known for 31% of what you ate',
     );
     expect(rowOf(/^Sodium/).textContent).toContain(
-      'Sodium380 / 2,000\u00a0mgtoo little data for a %',
+      'Sodium≥\u00a0380at least 380\u00a0/ 2,000\u00a0mgtoo little data for a %',
     );
     // Fiber has its own full coverage.
-    expect(rowOf(/^Fiber/).textContent).toContain('Fiber14.2 / 25\u00a0g57%');
+    expect(rowOf(/^Fiber/).textContent).toContain(
+      'Fiber14.2\u00a0/ 25\u00a0g57%',
+    );
     expect(sheet.textContent).toContain('EFSA references for adults.');
     const link = screen.getByRole('button', { name: 'Set in profile' });
     // The class carries the 44 px hit area (measured on the story in the PR).
@@ -109,7 +121,7 @@ describe('MicrosSheet', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Potassium/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Potassium' });
     expect(sheet.textContent).toContain(
-      '1,810\u00a0mg of 3,500\u00a0mg\u00a0· ≥\u00a052%',
+      '≥\u00a01,810\u00a0mgat least 1,810\u00a0mg of 3,500\u00a0mg\u00a0· 52%',
     );
     const dishes = within(sheet)
       .getAllByRole('button', { name: /mg\u00a0· / })
@@ -147,6 +159,89 @@ describe('MicrosSheet', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Micronutrients today' }),
     ).toBeTruthy();
+  });
+});
+
+describe('MicrosSheet with photo estimates (ADR-0074 §6)', () => {
+  const sheetOf = async (meals: Meal[]) => {
+    show(meals);
+    return screen.findByRole('dialog');
+  };
+
+  it('«≈» at the sum, «≥» and the salt note for sodium, whole numbers from 10', async () => {
+    const sheet = await sheetOf(PHOTO_DAY);
+    const potassium = rowOf(/^Potassium/).textContent;
+    expect(potassium).toContain('≈\u00a0777about 777\u00a0/ 3,500\u00a0mg22%');
+    expect(rowOf(/^Sodium/).textContent).toContain(
+      '≥\u00a0144at least 144\u00a0/ 2,000\u00a0mgsalt added to photo dishes not included',
+    );
+    expect(sheet.textContent).toContain(
+      '“≈” includes photo estimates; “≥” means the real value may be higher.',
+    );
+    fireEvent.click(rowOf(/^Sodium/));
+    expect((await screen.findByRole('dialog')).textContent).toContain(
+      'For photo dishes, added salt isn’t included',
+    );
+  });
+
+  it('top sources: a sign on the estimated dish, none on the scanned one', async () => {
+    await sheetOf(PHOTO_DAY);
+    fireEvent.click(rowOf(/^Calcium/));
+    const spoken = async (name: RegExp) =>
+      (await screen.findByRole('button', { name })).querySelector('.micros-sr')
+        ?.textContent;
+    expect(await spoken(/^Banana/)).toMatch(/^about 6\u00a0mg/);
+    expect(await spoken(/^Yogurt/)).toMatch(/^180\u00a0mg/);
+  });
+
+  it('only the signs on the screen are explained', async () => {
+    const [m] = PHOTO_DAY;
+    const sheet = await sheetOf([
+      { ...m!, items: [{ ...m!.items[1]!, micros: { calciumMg: 1 } }] },
+    ]);
+    expect(sheet.textContent).not.toMatch(/“[≈≥]”/);
+  });
+
+  it('a 0 with less than half of the day known is «no data»', async () => {
+    const [m] = LOW_DAY;
+    await sheetOf([
+      {
+        ...m!,
+        items: [
+          { ...m!.items[0]!, micros: { vitCMg: 0, ironMg: 2 } },
+          m!.items[1]!,
+        ],
+      },
+    ]);
+    expect(rowOf(/^Iron/).textContent).toContain('≥\u00a02');
+    expect(screen.queryByRole('button', { name: /^Vitamin C/ })).toBeNull();
+  });
+
+  it('food plus supplements: the sum has the estimate’s sign, the supplement none', async () => {
+    render(
+      <I18nProvider>
+        <MicrosSheet
+          open
+          onClose={vi.fn()}
+          day={null}
+          date="2026-12-03"
+          meals={PHOTO_DAY}
+          profile={FEMALE}
+          onProfile={vi.fn()}
+          onMeal={vi.fn()}
+          supplements={SUPPS_DAY}
+        />
+      </I18nProvider>,
+    );
+    await screen.findByRole('dialog');
+    fireEvent.click(rowOf(/^Magnesium/));
+    const sheet = await screen.findByRole('dialog', { name: 'Magnesium' });
+    expect(sheet.textContent).toMatch(/≈\u00a0\d+\u00a0mgabout/);
+    expect(
+      screen
+        .getByRole('button', { name: /^Multivitamin/ })
+        .querySelector('.micros-sr')?.textContent,
+    ).toMatch(/^100\u00a0mg/);
   });
 });
 
@@ -217,7 +312,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     showWith(FULL_DAY, DOSES);
     const sheet = await screen.findByRole('dialog');
     const d = rowOf(/^Vitamin D/);
-    expect(d.textContent).toContain('125 / 15\u00a0µg');
+    expect(d.textContent).toContain('125\u00a0/ 15\u00a0µg');
     expect(d.textContent).toContain(
       'from food —\u00a0· from supplements 125\u00a0µg',
     );
@@ -274,7 +369,7 @@ describe('MicrosSheet with supplements (OCT-969)', () => {
     const { onDrink } = showWith([], DOSES, [juice, gone]);
     await screen.findByRole('dialog');
     // 500 from the supplement plus 80 from the juice; the deleted entry adds nothing.
-    expect(rowOf(/^Vitamin C/).textContent).toContain('580 / 95\u00a0mg');
+    expect(rowOf(/^Vitamin C/).textContent).toContain('580\u00a0/ 95\u00a0mg');
     fireEvent.click(rowOf(/^Vitamin C/));
     const row = await screen.findByRole('button', { name: /^Orange juice/ });
     expect(row.textContent).toMatch(/Drinks\u00a0· 250\smL/i);

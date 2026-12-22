@@ -337,8 +337,13 @@ export function ManualDishSheet({
     if (k === 'kcal' || k === 'proteinG' || k === 'fatG' || k === 'carbsG') {
       setFoodId(null);
       // Own numbers: only keys read from the package stay, the rest was the source's (ADR-0064 §2, E-6).
+      // A photo estimate comes from the food and its weight, not from kcal: it stays (ADR-0074 §5).
       setMicros100((m) =>
-        scaleMicros(m, (v, key) => (m?.label?.includes(key) ? v : undefined)),
+        m?.photo
+          ? m
+          : scaleMicros(m, (v, key) =>
+              m?.label?.includes(key) ? v : undefined,
+            ),
       );
     }
     // A typed fiber is no longer the database's numbers, but the other micros stay.

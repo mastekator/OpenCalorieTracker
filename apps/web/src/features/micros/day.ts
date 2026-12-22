@@ -3,7 +3,9 @@ import {
   dayMicrosTotal,
   daySupplementTotals,
   MICRO_COVERAGE_FULL,
+  MICRO_COVERAGE_PARTIAL,
   microReference,
+  microSign,
   percentShown,
   type DoseWithComposition,
   type Meal,
@@ -60,11 +62,16 @@ export function microsDay<D extends MicrosDrink = MicrosDrink>(
     if (tot.supps === undefined)
       return microShare(tot.total, ref, day.coverage[k]);
     if (!percentShown(day.coverage[k], tot.supps, ref)) return null;
-    return {
-      ratio: tot.total / ref,
-      atLeast: tot.supps < ref && (day.coverage[k] ?? 0) < MICRO_COVERAGE_FULL,
-    };
+    return tot.total / ref;
   };
+  const isEst = (k: MicroKey) => day.estimated.includes(k);
+  /** The sign before the day's sum; no coverage means a 0 kcal day: nothing is missing. */
+  const signOf = (k: MicroKey) =>
+    microSign(k, isEst(k), (day.coverage[k] ?? 1) < MICRO_COVERAGE_FULL);
+  /** Nothing known, or a sum shown as 0 on low coverage: «no data», not «≥ 0» (OCT-1228 §1). */
+  const noData = (k: MicroKey) =>
+    !totals[k] ||
+    (totals[k].total < 0.05 && (day.coverage[k] ?? 1) < MICRO_COVERAGE_PARTIAL);
   return {
     dishes,
     drinks,
@@ -75,5 +82,8 @@ export function microsDay<D extends MicrosDrink = MicrosDrink>(
     withSupps,
     empty: meals.length === 0 && !withSupps,
     shareOf,
+    isEst,
+    signOf,
+    noData,
   };
 }

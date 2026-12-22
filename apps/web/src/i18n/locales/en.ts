@@ -3685,14 +3685,15 @@ export const en = {
         label: 'How it was counted: from the label',
         manual: 'How it was counted: entered by hand',
       },
-      micros: 'Micronutrients',
-      ai_estimate: 'AI estimate',
+      src_photo:
+        'How it was counted: estimated from the photo. AI identified the food; vitamins and minerals come from the food database (USDA).',
+      no_salt: 'added salt not included',
       micros_from_label: 'Vitamins and minerals: from the label',
       tag_label: 'from the label',
       add_from_pack: 'Add from the package',
       edit_from_pack: 'Edit from the package',
-      photo_hint:
-        'Micronutrients aren’t estimated from photos. Find the food in the database and they fill in.',
+      photo_none:
+        'There’s no estimate from the photo. Find the food in the database and vitamins and minerals fill in.',
     },
     pack: {
       title: 'Vitamins and minerals',
@@ -3730,18 +3731,22 @@ export const en = {
     line_no_fiber: 'Fiber — no data',
     line_fiber: 'Fiber {value} of {ref}\u00a0g',
     line_fiber_pct: 'Fiber {value} of {ref}\u00a0g\u00a0· {pct}',
-    at_least: 'at least {pct}',
+    at_least: 'at least {value}',
+    about: 'about {value}',
     no_data: 'no data',
     low_row: 'too little data for a %',
     low_title: 'Too little data — the total is incomplete.',
-    low_text:
-      'Micronutrients are known for {pct} of what you ate. Photo and manual entries give fiber at most.',
+    low_text: 'Micronutrients are known for {pct} of what you ate.',
     covers: 'Data covers {pct} of what you ate.',
     covers_fiber: 'Data covers {pct} of what you ate, {fiber} for fiber.',
-    covers_hint: 'Hence “≥”: the real value may be higher.',
+    sign_about: '“≈” includes photo estimates',
+    sign_at_least: '“≥” means the real value may be higher',
+    salt_photo:
+      'For photo dishes, added salt isn’t included: a photo can’t show it.',
+    salt_photo_short: 'salt added to photo dishes not included',
     empty_title: 'Nothing to count yet',
     empty_text:
-      'Fiber and micronutrients show up once you add food from the food database, by barcode or as a recipe. Photo and manual entries give fiber at most.',
+      'Fiber and micronutrients show up once you add food: estimated from photos, more precise from the food database, a barcode or a recipe.',
     no_sex: 'Sex and age not set — the higher references are used.',
     set_profile: 'Set in profile',
     no_supplements: 'Vitamins and supplements not included.',

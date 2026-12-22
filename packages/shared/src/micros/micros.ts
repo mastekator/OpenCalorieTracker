@@ -180,14 +180,40 @@ export function scaleMicros(
   return out;
 }
 
+/**
+ * The value is estimated from a photo (ADR-0074 §4). An AI dish saved before the `photo` mark
+ * has only the model's fiber, an estimate too.
+ */
+export const isEstimate = (
+  m: Micros | null | undefined,
+  key: MicroKey,
+  source?: string | null,
+) =>
+  m?.[key] !== undefined &&
+  !m.label?.includes(key) &&
+  (!!m.photo || (source === 'ai' && key === 'fiberG'));
+
+/**
+ * The one sign before a value (ADR-0074 §6): a photo can't show added salt, so estimated sodium is
+ * a lower bound; any other estimate is «≈»; exact but incomplete data is a lower bound.
+ */
+export const microSign = (
+  key: MicroKey,
+  estimated: boolean,
+  partial: boolean,
+): '≥' | '≈' | null =>
+  estimated ? (key === 'sodiumMg' ? '≥' : '≈') : partial ? '≥' : null;
+
 /** Below this kcal share with data the day shows sums without a % (OCT-786). */
 export const MICRO_COVERAGE_PARTIAL = 0.5;
-/** From PARTIAL up to this the % shows as "≥"; at FULL it is exact. */
+/** Below this the day's sum is incomplete («≥»). */
 export const MICRO_COVERAGE_FULL = 1;
 
 export interface MicrosDish {
   kcal: number;
   micros?: Micros | null;
+  /** Tells an old AI fiber estimate (`isEstimate`); drinks have none. */
+  source?: string | null;
 }
 
 export interface DayMicros {
@@ -195,6 +221,8 @@ export interface DayMicros {
   totals: Micros;
   /** kcal of dishes knowing the key / kcal of the day, 0..1; absent when the day has 0 kcal. */
   coverage: Micros;
+  /** Keys whose sum includes an estimate from a photo. */
+  estimated: MicroKey[];
   /** Lowest coverage over all keys. */
   minCoverage?: number;
   fiberCoverage?: number;
@@ -209,6 +237,9 @@ export function dayMicros(items: readonly MicrosDish[]): DayMicros {
   const kcal = items.reduce((s, i) => s + Math.max(i.kcal, 0), 0);
   const totals: Micros = {};
   const coverage: Micros = {};
+  const estimated = MICRO_KEYS.filter((k) =>
+    items.some((i) => isEstimate(i.micros, k, i.source)),
+  );
   for (const key of MICRO_KEYS) {
     let known = 0;
     for (const i of items) {
@@ -219,10 +250,11 @@ export function dayMicros(items: readonly MicrosDish[]): DayMicros {
     }
     if (kcal > 0) coverage[key] = known / kcal;
   }
-  if (kcal === 0) return { totals, coverage };
+  if (kcal === 0) return { totals, coverage, estimated };
   return {
     totals,
     coverage,
+    estimated,
     minCoverage: Math.min(...MICRO_KEYS.map((k) => coverage[k]!)),
     fiberCoverage: coverage.fiberG,
   };
