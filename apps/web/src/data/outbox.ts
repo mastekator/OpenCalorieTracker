@@ -1343,13 +1343,16 @@ async function weighed(
   await tx.done;
 }
 
+/** Queued by the app itself: sent like the rest, but never an entry the user made. */
+const isServiceOp = (op: Op) =>
+  op.kind === 'putAwards' || op.kind === 'putChallengeMonth';
+
 const notMeal = (op: Op) =>
   op.kind === 'patchSettings' ||
   op.kind === 'putIllustrationChoice' ||
   op.kind === 'putPhotoRetention' ||
   // shortcut: a refused award or month keeps its local value until the next full pull; no GET to restore from.
-  op.kind === 'putAwards' ||
-  op.kind === 'putChallengeMonth';
+  isServiceOp(op);
 
 /** Window event: a queued drink entry was dropped, its own drink deleted before the send. */
 export const DRINK_GONE = 'oct:drink-gone';
@@ -1586,5 +1589,9 @@ export async function mealError(db: Db, clientId: string) {
   return ops.find((o) => o.error)?.error ?? null;
 }
 
-/** Unsent changes, refused meal ops included: they are lost on sign-out. Refused settings and choices are dropped. */
-export const pendingCount = (db: Db) => db.count('outbox');
+/**
+ * The user's unsent changes, refused meal ops included: they are lost on sign-out. Refused settings and
+ * choices are dropped. Awards and challenges do not count: to know if there is anything to send, count 'outbox'.
+ */
+export const pendingCount = async (db: Db) =>
+  (await db.getAll('outbox')).filter((op) => !isServiceOp(op)).length;

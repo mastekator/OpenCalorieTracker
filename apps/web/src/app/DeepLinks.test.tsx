@@ -20,7 +20,9 @@ vi.mock('../native/links', () => ({
     return () => {};
   },
 }));
-vi.mock('../data/DataContext', () => ({ useDb: () => ({}) }));
+vi.mock('../data/DataContext', () => ({
+  useDb: () => ({ count: async () => 3 }),
+}));
 vi.mock('../data/outbox', () => ({
   pendingCount: vi.fn(async () => 0),
   conflictCount: vi.fn(async () => 0),

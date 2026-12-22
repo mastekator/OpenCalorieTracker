@@ -1292,6 +1292,30 @@ describe('awards and challenge months', () => {
     });
   });
 
+  it('are sent but never counted as the user’s unsent entries (OCT-1250)', async () => {
+    await putAwards(db, [award('days_1', '2026-11-05')]);
+    await putChallengeMonth(db, '2026-11', {
+      keys: ['days_20'],
+      done: {},
+      closed: false,
+    });
+    await settle();
+    expect(await ops()).toHaveLength(2);
+    expect(await pendingCount(db)).toBe(0);
+    await createMeal(db, input(A));
+    await settle();
+    expect(await pendingCount(db)).toBe(1);
+    serve({
+      'PUT /api/awards': () =>
+        Response.json({ awards: [award('days_1', '2026-11-05')] }),
+      'PUT /api/challenges/2026-11': (body) =>
+        Response.json({ month: '2026-11', ...(body as object) }),
+    });
+    await flush(db).catch(() => {});
+    expect(await ops()).toMatchObject([{ kind: 'createMeal' }]);
+    expect(await pendingCount(db)).toBe(1);
+  });
+
   it('drops a refused op', async () => {
     await putAwards(db, [award('days_1', '2026-11-05')]);
     await settle();

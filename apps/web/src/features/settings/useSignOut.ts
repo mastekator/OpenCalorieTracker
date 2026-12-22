@@ -17,13 +17,15 @@ export function useSignOut() {
 
   async function startSignOut() {
     if (signOut !== null) return;
-    const unsent = async () =>
-      (await pendingCount(db)) - (await conflictCount(db));
-    if (navigator.onLine && (await unsent()) > 0) {
+    // The whole queue, awards and challenges too: they still go out before the local copy is deleted.
+    const toSend = async () =>
+      (await db.count('outbox')) - (await conflictCount(db));
+    if (navigator.onLine && (await toSend()) > 0) {
       setSignOut('sending');
       await flush(db).catch(() => {});
     }
-    setSignOut({ queued: await unsent(), conflicts: await conflictCount(db) });
+    const conflicts = await conflictCount(db);
+    setSignOut({ queued: (await pendingCount(db)) - conflicts, conflicts });
   }
 
   const confirm = typeof signOut === 'object' ? signOut : null;
