@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiConsentsResponse } from '@oct/shared';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
+import { userAi } from './consents.js';
 
 const CLOUD = {
   AI_PROVIDER: 'openai-compatible',
@@ -199,7 +200,7 @@ describe('/api/ai/consents', () => {
     await t.call('POST', '/ai/consents', { providerKey: KEY });
     const { consents } = await t.consents();
     expect(consents).toEqual([
-      { providerKey: KEY, grantedAt: expect.any(Number) },
+      { providerKey: KEY, grantedAt: expect.any(Number), body: null },
     ]);
     const other = await t.signIn('b@example.com');
     expect((await t.consents(other)).consents).toEqual([]);
@@ -216,6 +217,35 @@ describe('/api/ai/consents', () => {
     expect((await t.call('GET', '/ai/consents', undefined, '')).status).toBe(
       401,
     );
+  });
+
+  it('body composition: kept without `body`, a refusal never creates a consent (ADR-0071 §2)', async () => {
+    const t = await setup();
+    const post = async (body?: boolean) => {
+      const res = await t.call('POST', '/ai/consents', {
+        providerKey: KEY,
+        body,
+      });
+      expect(res.status).toBe(204);
+      return (await t.consents()).consents;
+    };
+    expect(await post(false)).toEqual([]);
+    const [first] = await post();
+    expect(first!.body).toBeNull();
+    for (const body of [true, false]) {
+      expect(await post(body)).toEqual([{ ...first, body }]);
+      expect(await post()).toEqual([{ ...first, body }]);
+    }
+    await post(true);
+    await t.call('DELETE', `/ai/consents/${encodeURIComponent(KEY)}`);
+    expect((await post())[0]!.body).toBeNull();
+    await t.call('DELETE', `/ai/consents/${encodeURIComponent(KEY)}`);
+    // The first consent from the goal chat allows both at once.
+    expect((await post(true))[0]!.body).toBe(true);
+    expect(
+      (await t.call('POST', '/ai/consents', { providerKey: KEY, body: 1 }))
+        .status,
+    ).toBe(400);
   });
 
   it('validates the key length', async () => {
@@ -280,5 +310,77 @@ describe('the server fallback needs consent to its provider (ADR-0052 §4)', () 
     const t = await withFallback('https://llm.example.com/v1');
     await t.parse();
     expect(t.spare.doGenerateCalls.length).toBeGreaterThan(0);
+  });
+});
+
+describe('bodyAllowed: every model the request may reach must be allowed (ADR-0071 §2)', () => {
+  const LOCAL = 'http://ollama:11434/v1';
+  const OTHER = 'https://other.example.com/v1';
+  const OTHER_KEY = 'openai-compatible:other.example.com';
+  // main, fallback: the base URL; body: the stored answer per provider, absent: no consent.
+  it.each<
+    [string, string, string | null, Record<string, 0 | 1 | null>, boolean]
+  >([
+    ['allowed', CLOUD.AI_BASE_URL, null, { [KEY]: 1 }, true],
+    ['refused', CLOUD.AI_BASE_URL, null, { [KEY]: 0 }, false],
+    ['not asked', CLOUD.AI_BASE_URL, null, { [KEY]: null }, false],
+    ['local', LOCAL, null, {}, true],
+    [
+      'both allowed',
+      CLOUD.AI_BASE_URL,
+      OTHER,
+      { [KEY]: 1, [OTHER_KEY]: 1 },
+      true,
+    ],
+    [
+      'fallback refused',
+      CLOUD.AI_BASE_URL,
+      OTHER,
+      { [KEY]: 1, [OTHER_KEY]: 0 },
+      false,
+    ],
+    [
+      'fallback not asked',
+      CLOUD.AI_BASE_URL,
+      OTHER,
+      { [KEY]: 1, [OTHER_KEY]: null },
+      false,
+    ],
+    [
+      'only the fallback allowed',
+      CLOUD.AI_BASE_URL,
+      OTHER,
+      { [KEY]: 0, [OTHER_KEY]: 1 },
+      false,
+    ],
+    // Without a consent the fallback gets no request at all.
+    ['fallback without consent', CLOUD.AI_BASE_URL, OTHER, { [KEY]: 1 }, true],
+    ['same provider', CLOUD.AI_BASE_URL, CLOUD.AI_BASE_URL, { [KEY]: 1 }, true],
+    ['local fallback', CLOUD.AI_BASE_URL, LOCAL, { [KEY]: 1 }, true],
+    ['local main, fallback refused', LOCAL, OTHER, { [OTHER_KEY]: 0 }, false],
+  ])('%s', async (_, main, fallback, answers, allowed) => {
+    const t = await setup({ ...CLOUD, AI_BASE_URL: main });
+    if (fallback)
+      await t.ai.applyFallback(
+        {
+          provider: 'openai-compatible',
+          model: 'v2',
+          apiKey: 'k',
+          baseUrl: fallback,
+          source: 'admin',
+        },
+        mockModel(),
+      );
+    for (const [key, body] of Object.entries(answers))
+      t.db
+        .prepare(
+          'INSERT INTO ai_consents (user_id, provider_key, granted_at, body) SELECT id, ?, 0, ? FROM users',
+        )
+        .run(key, body);
+    const user = t.db.prepare('SELECT * FROM users LIMIT 1').get();
+    const c = { var: { user }, set: () => {} } as unknown as Parameters<
+      typeof userAi
+    >[0];
+    expect((await userAi(c, t.db, t.ai)).bodyAllowed).toBe(allowed);
   });
 });
