@@ -1,5 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Check, Flag, Plus, Sparkles, Undo2 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { useLocation, useSearch } from 'wouter';
 import {
   DEFAULT_MANUAL_PCT,
@@ -8,6 +16,8 @@ import {
   REQUIRED_FIELDS,
   ageYears,
   birthDateError,
+  bodyBasis,
+  bodyFatPctSchema,
   calculateNorm,
   cmToFtIn,
   deadlineError,
@@ -16,7 +26,9 @@ import {
   goalProgress,
   goalSchema,
   manualNormSchema,
+  round1,
   suggestNorm,
+  targetFatError,
   targetWeightError,
   addDays,
   addYears,
@@ -52,7 +64,7 @@ import {
   PickValue,
   inchesError,
 } from '../../ui/FormList/FormList';
-import { useWeightFormat } from '../weight/format';
+import { NB, useWeightFormat } from '../weight/format';
 import { List, ListRow } from '../../ui/List/List';
 import { NormCard } from '../../ui/NormCard/NormCard';
 import { SaveBar } from '../../ui/SaveBar/SaveBar';
@@ -66,13 +78,13 @@ import {
   type KeptGoal,
   type MaintenancePlan,
 } from './goalReached';
+import { GoalMeaning } from './GoalMeaning';
 import { MacroFillDialog } from './MacroFillDialog';
 import { DietSection, sameDiet } from './DietSection';
 import './ProfileForm.css';
 import { SEP } from '../../i18n/translate';
 
-// The body fat goal gets its field in the form with OCT-1239.
-type Field = Exclude<keyof Profile, 'targetFatPct'>;
+type Field = keyof Profile;
 type FtIn = { ft: number | null; in: number | null };
 
 const FIELDS: Field[] = [
@@ -83,6 +95,7 @@ const FIELDS: Field[] = [
   'activity',
   'goal',
   'targetWeightKg',
+  'targetFatPct',
   'deadline',
 ];
 const CALC_GROUP = new Set<Field>(REQUIRED_FIELDS.filter((f) => f !== 'goal'));
@@ -95,6 +108,7 @@ const LABEL: Record<Field, Key> = {
   activity: 'activity.title',
   goal: 'goal.title',
   targetWeightKg: 'goal.target',
+  targetFatPct: 'goal.target_fat',
   deadline: 'goal.deadline',
 };
 
@@ -117,6 +131,10 @@ const toManual = (kcal: number, pct: Pct): ManualNorm => ({
   fatPct: pct.fat,
   carbsPct: pct.carbs,
 });
+const FAT_PCT = {
+  min: bodyFatPctSchema.minValue!,
+  max: bodyFatPctSchema.maxValue!,
+};
 const KCAL = manualNormSchema.shape.kcal;
 const KCAL_PER_G: Pct = { protein: 4, fat: 9, carbs: 4 };
 
@@ -236,6 +254,8 @@ export function ProfileForm({
     setServerErrors((e) => {
       const rest = { ...e };
       delete rest[field];
+      // The body fat goal is only checked to lose.
+      if (field === 'goal') delete rest.targetFatPct;
       return rest;
     });
   };
@@ -248,7 +268,17 @@ export function ProfileForm({
     deadline:
       hasTarget && draft.targetWeightKg !== null ? draft.deadline : null,
   };
-  const changed = (f: Field) => profile[f] !== saved.profile[f];
+  // An older profile has no `targetFatPct`: the same as null.
+  const changed = (f: Field) =>
+    (profile[f] ?? null) !== (saved.profile[f] ?? null);
+  // By the birth date: the norm's «minor» is unknown while another field is missing or wrong.
+  const underage =
+    profile.birthDate !== null && ageYears(profile.birthDate, today) < 18;
+  // Undefined while the weighings load.
+  const basis = useMemo(
+    () => weighings && bodyBasis(weighings, today),
+    [weighings, today],
+  );
   const manualChanged =
     JSON.stringify(manual) !== JSON.stringify(toDraft(saved.manual));
   // The diet doesn't touch the goal (OCT-150 AC-1.5): its edits alone keep the card «calc».
@@ -289,10 +319,14 @@ export function ProfileForm({
     if (code)
       errors[field] =
         code in en.profile.err
-          ? t(`profile.err.${code as keyof typeof en.profile.err}`)
+          ? t(`profile.err.${code as keyof typeof en.profile.err}`, {
+              now: basis ? `${NB}— ${wf.fat01(round1(basis.fatPct))}` : '',
+            })
           : t('errors.validation_failed');
   };
   for (const field of FIELDS) {
+    // Hidden under 18: an error there could not be seen or fixed.
+    if (field === 'targetFatPct' && underage) continue;
     if (field === 'birthDate' && changed(field) && profile.birthDate)
       codeError(field, birthDateError(profile.birthDate, today));
     if (field === 'heightCm') {
@@ -323,6 +357,15 @@ export function ProfileForm({
         field,
         (changed('goal') || changed(field)) && targetWeightError(profile),
       );
+    if (field === 'targetFatPct') {
+      rangeError(field, profile.targetFatPct ?? null, FAT_PCT, '%');
+      if (!errors[field])
+        codeError(
+          field,
+          (changed('goal') || changed(field)) &&
+            targetFatError(profile, basis ?? null),
+        );
+    }
     if (field === 'deadline' && changed(field) && profile.deadline)
       codeError(field, deadlineError(profile.deadline, today));
     if (serverErrors[field] && !errors[field])
@@ -395,7 +438,7 @@ export function ProfileForm({
     if (!agentDraft) return;
     // Only filled fields: an empty one in the chat must not wipe what the form has.
     const filled = Object.fromEntries(
-      Object.entries(agentDraft.profile ?? {}).filter(([, v]) => v !== null),
+      Object.entries(agentDraft.profile ?? {}).filter(([, v]) => v != null),
     );
     const next = { ...draft, ...filled };
     setDraft(next);
@@ -438,7 +481,7 @@ export function ProfileForm({
     !started &&
     !dirty &&
     saved.manual === null &&
-    FIELDS.every((f) => saved.profile[f] === null);
+    FIELDS.every((f) => saved.profile[f] == null);
 
   const shortDate = (date: string) =>
     new Intl.DateTimeFormat(locale, {
@@ -812,6 +855,15 @@ export function ProfileForm({
       : `input[aria-label^="${label}"]`;
   }
 
+  /** «Use 76 kg», «Move the date»: fills the field and moves focus there, as the button disappears. */
+  function applyValue<K extends Field>(field: K, value: Profile[K]) {
+    // The field takes its text on focus, so the new value has to be rendered first.
+    flushSync(() => set(field, value));
+    formRef.current
+      ?.querySelector<HTMLElement>(`input[aria-label="${t(LABEL[field])}"]`)
+      ?.focus();
+  }
+
   /** PUT the draft, or `request`; `undo` adds «Undo» to the toast (8.10, 8.13). */
   async function save(
     request: ProfileRequest = {
@@ -1089,47 +1141,93 @@ export function ProfileForm({
               </div>
             </li>
             {isLoseGain(goal) && (
-              <>
-                <FormRow label={t('goal.target')}>
-                  <InlineNumber
-                    label={t('goal.target')}
-                    value={
-                      profile.targetWeightKg === null
-                        ? null
-                        : weightFromKg(profile.targetWeightKg, units)
-                    }
-                    onChange={(v) =>
-                      set(
-                        'targetWeightKg',
-                        v === null ? null : weightToKg(v, units),
-                      )
-                    }
-                    unit={weightUnit}
-                    decimals={1}
-                    placeholder={t('field.optional')}
-                    error={!!errors.targetWeightKg}
-                    readOnly={readOnly}
-                  />
-                </FormRow>
-                <FormRow label={t('goal.deadline')}>
-                  <InlineDate
-                    label={t('goal.deadline')}
-                    value={profile.deadline}
-                    onChange={(v) => set('deadline', v)}
-                    placeholder={t(
-                      profile.targetWeightKg === null
-                        ? 'goal.deadline_needs_target'
-                        : 'field.optional',
-                    )}
-                    min={addDays(today, 14)}
-                    max={addYears(today, 2)}
-                    readOnly={readOnly || profile.targetWeightKg === null}
-                    error={!!errors.deadline}
-                  />
-                </FormRow>
-              </>
+              <FormRow
+                label={t('goal.target')}
+                description={
+                  profile.weightKg !== null &&
+                  t('goal.now', {
+                    x: `${wf.n01(wf.shown(profile.weightKg))}${NB}${wf.unit}`,
+                  })
+                }
+              >
+                <InlineNumber
+                  label={t('goal.target')}
+                  value={
+                    profile.targetWeightKg === null
+                      ? null
+                      : weightFromKg(profile.targetWeightKg, units)
+                  }
+                  onChange={(v) =>
+                    set(
+                      'targetWeightKg',
+                      v === null ? null : weightToKg(v, units),
+                    )
+                  }
+                  unit={weightUnit}
+                  decimals={1}
+                  placeholder={t('field.optional')}
+                  error={!!errors.targetWeightKg}
+                  readOnly={readOnly}
+                />
+              </FormRow>
+            )}
+            {goal && !underage && (
+              <FormRow
+                label={t('goal.target_fat')}
+                description={
+                  basis
+                    ? t('goal.now', { x: wf.fat01(round1(basis.fatPct)) })
+                    : basis === null && t('goal.no_fat')
+                }
+              >
+                <InlineNumber
+                  label={t('goal.target_fat')}
+                  value={profile.targetFatPct ?? null}
+                  onChange={(v) =>
+                    set('targetFatPct', v === null ? null : round1(v))
+                  }
+                  unit="%"
+                  decimals={1}
+                  minDecimals={0}
+                  placeholder={t('field.optional')}
+                  error={!!errors.targetFatPct}
+                  readOnly={readOnly}
+                />
+              </FormRow>
+            )}
+            {isLoseGain(goal) && (
+              <FormRow label={t('goal.deadline')}>
+                <InlineDate
+                  label={t('goal.deadline')}
+                  value={profile.deadline}
+                  onChange={(v) => set('deadline', v)}
+                  placeholder={t(
+                    profile.targetWeightKg === null
+                      ? 'goal.deadline_needs_target'
+                      : 'field.optional',
+                  )}
+                  min={addDays(today, 14)}
+                  max={addYears(today, 2)}
+                  readOnly={readOnly || profile.targetWeightKg === null}
+                  error={!!errors.deadline}
+                />
+              </FormRow>
             )}
           </List>
+
+          {goal &&
+            !underage &&
+            basis !== undefined &&
+            !errors.targetFatPct &&
+            !errors.targetWeightKg && (
+              <GoalMeaning
+                profile={profile}
+                basis={basis}
+                units={units}
+                today={today}
+                onUse={readOnly ? undefined : applyValue}
+              />
+            )}
 
           {recalc && expenditure?.status === 'ok' && calc?.status === 'ok' && (
             <div

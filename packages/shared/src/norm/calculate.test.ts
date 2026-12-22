@@ -4,6 +4,7 @@ import {
   calculateNorm,
   effectiveNorm,
   macrosFor,
+  wantedProtein,
   type NormResult,
 } from './calculate.js';
 import type { Profile } from './schemas.js';
@@ -355,6 +356,15 @@ describe('protein with a body fat goal (ADR-0070 §6)', () => {
       { goal: 'maintain', targetWeightKg: null },
     ] as const)
       expect(ok({ ...goal, ...p }).proteinG).toBe(131);
+  });
+
+  it('tells what it was counted from', () => {
+    const from = (p: Partial<Profile>) =>
+      wantedProtein({ ...base, ...goal, ...p, weightKg: 82 }).from;
+    expect(from({})).toBe('goal_lean');
+    expect(from({ targetFatPct: null })).toBe('weight');
+    // 60 kg at 25 %: 103.5 g is below 131.
+    expect(from({ targetWeightKg: 60, targetFatPct: 25 })).toBe('weight');
   });
 
   it('stays within 10–35 % of kcal', () => {

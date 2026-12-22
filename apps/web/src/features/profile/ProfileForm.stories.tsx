@@ -304,3 +304,60 @@ export const Filled320LargeTextRussian: Story = {
   ...Filled320LargeText,
   globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
+
+/** Both goals empty: the long placeholders fit the row (OCT-1239). */
+export const EmptyGoals320LargeTextRussian: Story = {
+  ...Filled320LargeTextRussian,
+  args: withProfile({
+    targetWeightKg: null,
+    targetFatPct: null,
+    deadline: null,
+  }),
+};
+
+/** OCT-1239: the body fat goal and what it means; «Use 76 kg» fills the field. */
+export const FatGoal: Story = {
+  args: {
+    ...withProfile({
+      weightKg: 82,
+      targetWeightKg: 73,
+      targetFatPct: 15,
+      deadline: null,
+    }),
+    weighings: [-14, -7, 0].map((d) => ({
+      date: addDays(today, d),
+      weightKg: 82,
+      bodyFatPct: 21.2,
+    })),
+  },
+};
+export const FatGoalRussianDark: Story = {
+  ...FatGoal,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+/** E: not below the current body fat, the only error that blocks Save. */
+export const FatGoalError: Story = {
+  ...FatGoal,
+  play: async ({ canvas, userEvent }) => {
+    const input = await canvas.findByRole('textbox', {
+      name: /^(Target body fat|Целевой % жира)$/,
+    });
+    await userEvent.clear(input);
+    await userEvent.type(input, '23');
+    await canvas.findByText(/must be below|должен быть меньше/);
+  },
+};
+export const FatGoalErrorRussianDark: Story = {
+  ...FatGoalError,
+  globals: { locale: 'ru', theme: 'dark' },
+};
+export const FatGoal320LargeTextRussian: Story = {
+  ...FatGoal,
+  parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  decorators: [largerText],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText('Уйдёт и безжировая масса');
+    await expect(pastWindow(canvasElement, '.profile *')).toEqual([]);
+  },
+};

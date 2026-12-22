@@ -1,0 +1,49 @@
+/* OCT-1223 A–K: «what the goal means» under the Goal group of the profile form. */
+.goal-meaning {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.goal-meaning p {
+  margin: 0;
+}
+.goal-meaning__title {
+  margin: 0;
+  font: 600 var(--text-headline-size) / var(--text-headline-lh) var(--font-sans);
+}
+.goal-meaning__muted {
+  color: var(--color-text-secondary);
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+}
+.goal-meaning__rows {
+  display: grid;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+/* With large text the number moves under its name. */
+.goal-meaning__rows div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+}
+.goal-meaning__rows div + div {
+  border-top: 1px solid var(--color-separator);
+}
+.goal-meaning__rows dt {
+  color: var(--color-text-secondary);
+}
+.goal-meaning__rows dd {
+  margin: 0 0 0 auto;
+  font-weight: 600;
+}

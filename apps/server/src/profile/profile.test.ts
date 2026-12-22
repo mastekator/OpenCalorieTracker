@@ -305,6 +305,25 @@ describe('GET/PUT /api/profile', () => {
     await refused(await call('PUT', cookie, { profile: noKey, manual: null }));
   });
 
+  it('under 18 the hidden body fat goal is kept and not checked (A6)', async () => {
+    const { put, db } = await setup();
+    const teen = {
+      ...FULL,
+      birthDate: addDays(TODAY, -16 * 366),
+      targetFatPct: 30,
+    };
+    const keep = {
+      goal: 'maintain',
+      targetWeightKg: null,
+      deadline: null,
+    } as const;
+    expect((await put({ ...teen, ...keep })).status).toBe(200);
+    db.prepare('UPDATE weighings SET body_fat_pct = 25').run();
+    const res = await put(teen);
+    expect(res.status).toBe(200);
+    expect((await res.json()).profile.targetFatPct).toBe(30);
+  });
+
   it('checks a changed birth date', async () => {
     const { put } = await setup();
     const res = await put({ birthDate: addDays(TODAY, 1) });
