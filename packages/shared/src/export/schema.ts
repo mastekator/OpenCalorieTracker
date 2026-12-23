@@ -198,7 +198,13 @@ export const octExportSchema = z.object({
   /** Live fridge items. Import does not restore the fridge. */
   fridgeItems: z.array(fridgeItemSchema.omit({ deletedAt: true })).optional(),
   /** Ready dishes, discarded ones too. Import does not restore them. */
-  readyDishes: z.array(readyDishSchema).optional(),
+  readyDishes: z
+    .array(
+      readyDishSchema
+        .omit({ poolG: true })
+        .extend({ initialG: z.number(), adjustG: z.number() }),
+    )
+    .optional(),
 });
 export type OctExport = z.infer<typeof octExportSchema>;
 

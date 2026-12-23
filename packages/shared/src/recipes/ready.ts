@@ -18,8 +18,8 @@ export const readyDishSchema = z.object({
   }),
   /** Null: the recipe had no servings. */
   servingG: z.number().nullable(),
-  initialG: z.number(),
-  adjustG: z.number(),
+  /** Grams in the pot for this user: cooked and corrected, minus what others took (ADR-0075 §5). */
+  poolG: z.number(),
   cookedAt: z.iso.datetime(),
   discardedAt: z.iso.datetime().nullable(),
 });
@@ -39,16 +39,16 @@ export const readyDishPatchSchema = z.union([
 ]);
 export type ReadyDishPatch = z.infer<typeof readyDishPatchSchema>;
 
-/** Grams left: initial + adjustment − grams logged from this dish and given away with it, never below 0. */
+/** Grams left: the pool − the user's own grams logged from this dish and given away with it, never below 0. */
 export function readyLeftG(
-  dish: Pick<ReadyDish, 'id' | 'initialG' | 'adjustG'>,
+  dish: Pick<ReadyDish, 'id' | 'poolG'>,
   items: {
     readyDishId?: number | null;
     grams: number | null;
     givenG?: number | null;
   }[],
 ) {
-  let left = dish.initialG + dish.adjustG;
+  let left = dish.poolG;
   for (const i of items)
     if (i.readyDishId === dish.id) left -= (i.grams ?? 0) + (i.givenG ?? 0);
   // Float tails go: a dish eaten whole must be 0, not 1e-16, or it stays in leftovers.

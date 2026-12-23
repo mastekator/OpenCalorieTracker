@@ -51,7 +51,7 @@ import { putProfile, userTimeZone, userToday } from '../profile/routes.js';
 import { mealWhen, offsetMin } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
 import { recipeStore } from '../recipes/routes.js';
-import { toDish, type ReadyDishRow } from '../recipes/ready.js';
+import { toDish, readyRows } from '../recipes/ready.js';
 import {
   supplementStore,
   toDose,
@@ -312,9 +312,13 @@ export const toItem = (
     return check(recipePortion(r, grams));
   }
   if (ref === 'readyDishId') {
-    const row = db
-      .prepare('SELECT * FROM ready_dishes WHERE id = ? AND user_id = ?')
-      .get(d.readyDishId, userId) as ReadyDishRow | undefined;
+    const row = readyRows(
+      db,
+      userId,
+      'd.id = ? AND d.user_id = ?',
+      d.readyDishId,
+      userId,
+    )[0];
     if (!row)
       throw notFound(`${at}.readyDishId`, 'See get_kitchen for the ids.');
     const dish = toDish(row);

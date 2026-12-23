@@ -723,6 +723,20 @@ describe('GET /api/export', () => {
     addDish.run(me, 'Old stew', 1764700000000);
     addDish.run(them, 'Their soup', null);
 
+    // Another person's portion of my dish counts as taken (ADR-0075 §5).
+    t.db
+      .prepare(
+        `INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
+         VALUES (900, ?, 'theirs', 0, 0, '2024-01-01', 'lunch', 0, 0)`,
+      )
+      .run(them);
+    t.db
+      .prepare(
+        `INSERT INTO meal_items (meal_id, position, name, name_key, grams, given_g, kcal, protein_g, fat_g, carbs_g, source, ready_dish_id)
+         SELECT 900, 0, 'x', 'x', 150, 50, 0, 0, 0, 0, 'recipe', id FROM ready_dishes WHERE name = 'Borscht'`,
+      )
+      .run();
+
     const raw = (await t.download('/export')).body.toString();
     // The explanation row is not exported (ADR-0058 §7), only its switch.
     expect(raw).not.toContain('secret-happened');
@@ -752,11 +766,13 @@ describe('GET /api/export', () => {
         name: 'Borscht',
         recipeId: null,
         initialG: 900,
-        adjustG: -100,
+        adjustG: -300,
         discardedAt: null,
       }),
       expect.objectContaining({
         name: 'Old stew',
+        initialG: 900,
+        adjustG: -100,
         discardedAt: '2025-12-02T18:26:40.000Z',
       }),
     ]);
