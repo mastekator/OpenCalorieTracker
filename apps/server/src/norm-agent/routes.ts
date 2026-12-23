@@ -134,8 +134,8 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           })();
         }
         const history = readMessages(user.id);
-        if (history.at(-1)?.role !== 'user')
-          throw new ApiError(409, 'agent_not_ready');
+        const last = history.at(-1);
+        if (last?.role !== 'user') throw new ApiError(409, 'agent_not_ready');
 
         const draft = JSON.parse(row.draft) as InterviewDraft;
         const savedDiet = readProfile(db, user.id).diet;
@@ -160,6 +160,7 @@ export function normAgentRoutes({ db, ai }: AppDeps) {
           const next = advanceInterview(draft, turn, {
             units: user.units,
             today,
+            userText: last.text,
             savedDiet,
             basis,
           });

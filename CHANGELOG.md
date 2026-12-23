@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file.
 - When the AI provider's limit is used up, recipe from text, «Make it lighter», products from a photo, the label and barcode cameras, the package table and the goal chat say so, and whether it is your own key's limit
 - The week's explanation and the report say when the AI provider's limit is reached, and such an attempt no longer uses up the app's own limit; a report that kept its text after a failed «Create again» shows the reason
 - The goal chat opens again after a temporary AI failure or a used-up AI limit; only a wrong key or a missing model closes it
+- The goal chat no longer asks again for a target weight or a date you answered «I don't know» to
 - «AI provider» opens again in the Docker image: a file of the model test was missing from it since 0.8.1, and the screen no longer depends on these files
 - Body fat goal: a target percentage next to the target weight in the profile and the goal chat, a check that the two agree with your lean mass, and progress on the Body fat tab
 

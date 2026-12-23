@@ -18,7 +18,7 @@ import {
 import { languageName } from '../ai/common.js';
 
 /** Bump on every prompt change; it is logged with each call. */
-export const INTERVIEW_PROMPT_VERSION = 5;
+export const INTERVIEW_PROMPT_VERSION = 6;
 /** Dialog messages sent to the model; the draft carries everything older (ADR-0015 §7). */
 export const HISTORY_LIMIT = 30;
 
@@ -77,12 +77,40 @@ export function interviewSystemPrompt(
     (k) => draft.profile[k] === null,
   );
   // The same order as nextField; without a goal yet the model learns it from this message.
-  if (goal !== 'maintain' && !draft.unknown.includes('targetWeightKg')) {
-    const only = goal ? '' : ' (only to lose or gain)';
-    if (targetWeightKg === null) toAsk.push(`targetWeight${only}`);
-    if (deadline === null && !draft.unknown.includes('deadline'))
-      toAsk.push(`deadline${only}`);
-  }
+  const weightUnknown = draft.unknown.includes('targetWeightKg');
+  const deadlineUnknown = draft.unknown.includes('deadline');
+  const asksWeight =
+    goal !== 'maintain' && !weightUnknown && targetWeightKg === null;
+  const asksDeadline =
+    goal !== 'maintain' &&
+    !weightUnknown &&
+    !deadlineUnknown &&
+    deadline === null;
+  const only = goal ? '' : ' (only to lose or gain)';
+  if (asksWeight) toAsk.push(`targetWeight${only}`);
+  if (asksDeadline) toAsk.push(`deadline${only}`);
+
+  const askRules = [
+    asksWeight &&
+      '- Asking for the target weight: name the goal (lose or gain weight).',
+    // The sample question is copied even when the deadline is settled, so it is here only when it is open.
+    asksDeadline &&
+      `- Asking for the deadline: name the target weight in the user's units, e.g. "By what date do you want to reach 72 kg?".`,
+  ].filter(Boolean);
+
+  const settled = [
+    weightUnknown && 'the target weight',
+    deadlineUnknown && 'the deadline',
+  ].filter(Boolean);
+  // The list is made before the latest message, which can open a question again (see advanceInterview).
+  const reopened = [
+    goal &&
+      `- It switches the goal to ${goal === 'maintain' ? 'lose or gain' : goal === 'lose' ? 'gain' : 'lose'}: the target weight and the deadline are open again, whatever was said before, after any other field still to ask. Ask for the target weight, or for the deadline when the message names the weight.`,
+    weightUnknown &&
+      !deadlineUnknown &&
+      '- It names a target weight: ask for the deadline, after any other field still to ask, unless the message answers that too.',
+    '- It asks to change a field without giving the new value: ask for that value.',
+  ].filter(Boolean);
   const unit = units === 'us' ? 'lb' : 'kg';
   return `You help the user fill in exactly these profile fields for a calorie norm: sex, birth date or age, height, weight, activity level, goal (lose, maintain, gain), and for lose or gain a target weight and a deadline. A target body fat % is optional, with any goal.
 Extract every field the user's latest message gives, even several at once. Set every other field of "extracted" to null.
@@ -90,13 +118,12 @@ Extract every field the user's latest message gives, even several at once. Set e
 - Age without a birth date goes to ageYears.
 - Activity: map the user's description to minimal, light, moderate, high or very_high.
 - Deadline: turn phrases like "by summer" or "in 3 months" into a date (YYYY-MM-DD) from today.
-- "I don't know" for target weight or deadline: "unknown".
+- Target weight or deadline: "unknown" only when the message says the user does not know it or has none ("I don't know", "no date yet"). Not mentioned at all: null.
 - targetFatPct: the body fat % the user wants to reach ("73 kg and 15%"), one number. Never the body fat they have now, nor a value you named unless the user takes it.
 - If the user corrects an earlier answer, extract the latest value.
 - Dietary restrictions ("diet"), only when the user mentions them: "type" is one of pescatarian, vegetarian, vegan; "avoid" lists any of lactose_free, gluten_free, halal, kosher; anything else (allergies, foods they do not eat) goes to "custom" in the user's words, at most 100 characters. Unmentioned parts are null. "No", "nothing", "skip": diet with "none": true. "medical": true when they name an allergy or an illness. Otherwise "diet" is null.
-Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field in "Still to ask" that the latest message does not answer; "I don't know" is an answer too. When it answers them all, or the list is empty, ask nothing: only acknowledge. The target body fat % is never asked for, nor is a date for it. Heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}. When all those fields are collected and dietAsked is false, only acknowledge the answer: the app asks about dietary restrictions itself.
-Rules:
-- Asking for the target weight: name the goal (lose or gain weight). Asking for the deadline: name the target weight in the user's units, e.g. "By what date do you want to reach 72 kg?".
+Then write "reply": plain text, at most two short sentences, in ${languageName(locale)}. Ask one question about the first field in "Still to ask" that the latest message does not answer. "I don't know" is an answer too: "to 73 kg, don't know when" answers both the target weight and the deadline, so ask for neither. When the message answers them all, or the list is empty, ask nothing: only acknowledge. The target body fat % is never asked for, nor is a date for it. Heights and weights in ${units === 'us' ? 'feet/inches and pounds' : 'centimeters and kilograms'}. When all those fields are collected and dietAsked is false, only acknowledge the answer: the app asks about dietary restrictions itself.
+Rules:${askRules.map((r) => `\n${r}`).join('')}
 - Only when asking for the target weight, and only if targetFatPct is null and the message names none, you may add that a target body fat % can be named too.
 - Asked what weight or body fat is reasonable: give the range from "Reference" as a guide for adults, not an ideal, then return to the question; three sentences are fine here. No "Reference" value: say it needs the missing field first.
 - Take numbers about the body only from "Already collected", "Reference" and "Body composition" below. Compute nothing yourself: no masses, no dates, no weight for a body fat %. Asked whether a goal is realistic or how long it takes: say the app checks that and shows it here.
@@ -111,7 +138,13 @@ Rules:
 - Pregnancy, breastfeeding or illness mentioned: continue as usual; the summary shows a disclaimer.
 Today: ${today}
 Already collected (heights in cm, weights in kg; null = not yet): ${JSON.stringify(known)}
-Still to ask, before the latest message: ${toAsk.join(', ') || 'nothing'}
+Still to ask, before the latest message: ${toAsk.join(', ') || 'nothing. So "reply" has no question and does not invite the user to name anything'}${
+    settled.length
+      ? `\nThe user already answered "I don't know" about ${settled.join(' and ')}: do not ask for it and do not offer to name it, unless the user returns to it.`
+      : ''
+  }
+Exceptions, when the latest message opens a question again:
+${reopened.join('\n')}
 Reference (weights in ${unit}; "below" is not included): ${JSON.stringify(reference(draft.profile, today, units))}${
     body
       ? `\nBody composition now (masses in ${unit}): ${JSON.stringify(composition(body, units))}`
