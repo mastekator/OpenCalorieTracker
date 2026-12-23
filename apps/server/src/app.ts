@@ -92,7 +92,8 @@ export type RouteDeps = AppDeps & {
   photoBarcodes: PhotoBarcodes;
   /** The admin's ChatGPT sign-in; one per process, so refreshes are shared (ADR-0031 §4). */
   chatgpt: ChatgptAuth;
-  /** Users with an AI call running now: one call per user at a time, recognize, refine and reports alike (ADR-0020 §5). */
+  /** Users with an AI call running now: one call per user at a time, recognize, refine and reports alike (ADR-0020 §5).
+   * The day estimate and the goal chat hold locks of their own. */
   running: Set<number>;
 };
 
