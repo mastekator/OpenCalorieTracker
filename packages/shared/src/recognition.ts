@@ -355,7 +355,7 @@ export type DishIngredient = z.infer<typeof dishIngredientSchema>;
 const MAX_INGREDIENTS = 10;
 
 /** Bad rows are dropped and anything but an array is an empty list, so it never fails the answer. */
-const ingredientsField = {
+export const ingredientsField = {
   ingredients: z.preprocess(
     (v) =>
       Array.isArray(v)
