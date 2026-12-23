@@ -67,6 +67,91 @@ describe('DishMicros', () => {
     screen.getByText(/^There’s no estimate from the photo/);
   });
 
+  describe('a composite dish: what it was counted from (OCT-1270)', () => {
+    const items = [
+      { name: 'Broth', grams: 110, known: false },
+      { name: 'Carrot', grams: 30, known: true },
+      { name: 'Sauce', grams: 20, known: false },
+      { name: 'Noodles', grams: 160, known: true },
+      { name: 'Pepper', grams: 0.3, known: true },
+    ];
+    const partial = {
+      // The model's fiber has no share: it must not read as 100 %.
+      fiberG: 3,
+      ironMg: 3.6,
+      vitCMg: 50,
+      known: { ironMg: 0.7, vitCMg: 0.55 },
+      photo: { items },
+    };
+    const rows = () =>
+      screen.queryAllByRole('listitem').map((li) => li.textContent);
+
+    it('counted by grams first, then the rest marked; the share; read-only', async () => {
+      const before = structuredClone(items);
+      await show({ source: 'ai', micros: partial, onPack: () => {} });
+      screen.getByText(/AI identified the ingredients/);
+      expect(rows()).toEqual([
+        'Noodles160\u00a0g',
+        'Carrot30\u00a0g',
+        'Pepper<1\u00a0g',
+        'Broth110\u00a0g\u00a0· not counted',
+        'Sauce20\u00a0g\u00a0· not counted',
+      ]);
+      screen.getByText(/^70% of the dish is counted/);
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(items).toEqual(before);
+    });
+
+    it('ounces in US units', async () => {
+      await show({ source: 'ai', micros: partial, units: 'us' });
+      expect(rows().slice(0, 3)).toEqual([
+        'Noodles5.6\u00a0oz',
+        'Carrot1.1\u00a0oz',
+        'Pepper<0.1\u00a0oz',
+      ]);
+    });
+
+    it('no share when all are counted, or when only the model’s fiber is there', async () => {
+      await show({
+        source: 'ai',
+        micros: {
+          ironMg: 3,
+          // A gap of the food itself, not of the ingredients.
+          known: { ironMg: 0.8 },
+          photo: { items: items.filter((i) => i.known) },
+        },
+      });
+      expect(rows()).toHaveLength(3);
+      expect(screen.queryByText(/of the dish is counted/)).toBeNull();
+      cleanup();
+      await show({ source: 'ai', micros: { fiberG: 3, photo: { items } } });
+      expect(screen.queryByText(/of the dish is counted/)).toBeNull();
+    });
+
+    it('almost everything counted is never «100 %»', async () => {
+      await show({
+        source: 'ai',
+        micros: { ironMg: 3, known: { ironMg: 0.998 }, photo: { items } },
+      });
+      screen.getByText(/^99% of the dish is counted/);
+    });
+
+    it('a plain food has no list; a package value hides it, the rest stays an estimate', async () => {
+      await show({ source: 'ai', micros: { ironMg: 3, photo: {} } });
+      screen.getByText(/AI identified the food/);
+      expect(rows()).toEqual([]);
+      cleanup();
+      await show({
+        source: 'manual',
+        micros: { ...partial, vitCMg: 40, label: ['vitCMg'] },
+      });
+      expect(rows()).toEqual([]);
+      expect(screen.queryByText(/of the dish is counted/)).toBeNull();
+      screen.getByText(/AI identified the ingredients/);
+      expect(cell('Iron')).toContain('≈');
+    });
+  });
+
   it('every known key from the package beats the photo: no sign, no «estimated»', async () => {
     await show({
       source: 'manual',

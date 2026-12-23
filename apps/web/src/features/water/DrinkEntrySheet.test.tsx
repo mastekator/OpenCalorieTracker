@@ -190,6 +190,40 @@ describe('DrinkEntrySheet', () => {
       });
     });
 
+    it('OCT-1270: a photo drink’s ingredients follow the ml, a package value hides them', async () => {
+      const { onSave } = open({
+        entry: {
+          ...BEER,
+          micros: {
+            calciumMg: 300,
+            photo: {
+              items: [
+                { name: 'Coffee', grams: 100, known: true },
+                { name: 'Milk', grams: 400, known: true },
+              ],
+            },
+          },
+        },
+        packMicros: true,
+      });
+      const rows = () =>
+        screen.queryAllByRole('listitem').map((li) => li.textContent);
+      fireEvent.change(await amount(), { target: { value: '' } });
+      expect(rows()).toEqual(['Milk400\u00a0g', 'Coffee100\u00a0g']);
+      fireEvent.change(await amount(), { target: { value: '250' } });
+      expect(rows()).toEqual(['Milk200\u00a0g', 'Coffee50\u00a0g']);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add from the package' }),
+      );
+      fireEvent.change(await screen.findByRole('textbox', { name: /^Iron/ }), {
+        target: { value: '1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await amount();
+      expect(rows()).toEqual([]);
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
     it('no micros block with the module off or for an own drink', async () => {
       open({ entry: JUICE });
       await amount();

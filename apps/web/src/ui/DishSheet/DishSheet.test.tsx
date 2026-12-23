@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Micros } from '@oct/shared';
 import type { BarcodeResult } from '../../data/products';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { DishSheet } from './DishSheet';
@@ -27,6 +28,7 @@ const pocari = {
 const sheet = (
   alt: { code: string; product: typeof pocari | null; from?: 'off' },
   onDone: () => void,
+  micros?: Micros,
 ) =>
   render(
     <I18nProvider>
@@ -38,6 +40,7 @@ const sheet = (
           proteinG: 0,
           fatG: 0,
           carbsG: 37.5,
+          micros,
         }}
         grams={500}
         units="metric"
@@ -85,5 +88,18 @@ describe('DishSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledOnce();
     expect(onDone.mock.calls[0]).toHaveLength(6);
+  });
+
+  it('OCT-1270: a product by barcode drops the photo’s ingredients', async () => {
+    sheet({ code: I, product: pocari, from: 'off' }, () => {}, {
+      ironMg: 1,
+      photo: { items: [{ name: 'Tea', grams: 500, known: true }] },
+    });
+    await screen.findByText('Counted from ingredients');
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`(barcode|with) ${I}`) }),
+    );
+    await screen.findByText(/Found in Open Food Facts/);
+    expect(screen.queryByText('Counted from ingredients')).toBeNull();
   });
 });
