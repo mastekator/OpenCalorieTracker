@@ -288,6 +288,7 @@ describe('GET /api/sync', () => {
       deletedMealClientIds: [],
       settings: expect.objectContaining({ theme: 'system', settingsRev: 0 }),
       people: [],
+      offers: [],
     });
   });
 

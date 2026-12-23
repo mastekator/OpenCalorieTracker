@@ -21,7 +21,12 @@ import { mealStore } from '../meals/routes.js';
 import { sharesWith } from '../people/links.js';
 import { copyPhoto } from '../photos/store.js';
 import { bumpPeople, bumpRev } from '../sync/rev.js';
-import { closeSplits, removeSplitPhotos, SPLIT_TTL_MS } from './close.js';
+import {
+  closeOverdue,
+  closeSplits,
+  removeSplitPhotos,
+  SPLIT_TTL_MS,
+} from './close.js';
 import { restoreDishes, type SplitDish } from './restore.js';
 
 interface SplitRow {
@@ -150,18 +155,6 @@ export function splitRoutes(deps: AppDeps) {
     ).run(now, bumpRev(db, userId), split.id);
   };
 
-  /** Overdue but not swept yet: closed first and for good, whatever the request then answers. */
-  const expire = async (id: number, now: number) =>
-    removeSplitPhotos(
-      config.dataDir,
-      db.transaction(() =>
-        closeSplits(db, 'expired', 'id = @id AND expires_at <= @now', {
-          id,
-          now,
-        }),
-      )(),
-    );
-
   const closed = (split: SplitRow) =>
     new ApiError(409, 'split_closed', {
       status: split.status,
@@ -281,7 +274,7 @@ export function splitRoutes(deps: AppDeps) {
         const userId = c.var.user.id;
         const now = Date.now();
         const { id } = findSplit(userId, c.req.param('id'));
-        await expire(id, now);
+        await closeOverdue(db, config.dataDir, id, now);
         const photos = db.transaction(() => {
           const split = findSplit(userId, String(id));
           if (split.status !== 'pending') throw closed(split);
@@ -298,7 +291,7 @@ export function splitRoutes(deps: AppDeps) {
       const userId = c.var.user.id;
       const now = Date.now();
       const { id } = findSplit(userId, c.req.param('id'));
-      await expire(id, now);
+      await closeOverdue(db, config.dataDir, id, now);
       db.transaction(() => {
         const split = findSplit(userId, String(id));
         if (

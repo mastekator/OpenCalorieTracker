@@ -70,6 +70,23 @@ export async function removeSplitPhotos(dataDir: string, photos: SplitPhoto[]) {
     );
 }
 
+/** Overdue but not swept yet: closed first and for good, whatever the request then answers. */
+export const closeOverdue = (
+  db: Database,
+  dataDir: string,
+  id: number,
+  now: number,
+) =>
+  removeSplitPhotos(
+    dataDir,
+    db.transaction(() =>
+      closeSplits(db, 'expired', 'id = @id AND expires_at <= @now', {
+        id,
+        now,
+      }),
+    )(),
+  );
+
 /** Hourly, before the photo sweep, which removes the files of closed offers. */
 export const sweepSplits = (db: Database, now: number) =>
   db.transaction(() => {

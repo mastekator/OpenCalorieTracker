@@ -45,6 +45,7 @@ import { publicApiRoutes } from './public-api/routes.js';
 import { recipeRoutes } from './recipes/routes.js';
 import { readyDishRoutes } from './recipes/ready.js';
 import { setupRoutes } from './setup/routes.js';
+import { offerRoutes } from './splits/offers.js';
 import { splitRoutes } from './splits/routes.js';
 import { syncRoutes } from './sync/routes.js';
 import { tokenAuth } from './tokens/auth.js';
@@ -164,6 +165,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', accountRoutes(deps));
   app.route('/api', peopleRoutes(deps));
   app.route('/api', splitRoutes(deps));
+  app.route('/api', offerRoutes(deps));
   app.route('/api', checkinRoutes(deps));
   app.route('/api', integrationRoutes(deps));
   app.route('/api', tokenRoutes(deps));
