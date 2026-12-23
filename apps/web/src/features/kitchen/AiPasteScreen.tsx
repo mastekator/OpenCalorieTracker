@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { z } from 'zod';
 import { RECIPE_TEXT_MAX, type RecipeParseResponse } from '@oct/shared';
-import { api, isDemoOff } from '../../api/client';
+import { aiLimitKey, api, isDemoOff, type AiLimitKey } from '../../api/client';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -61,12 +61,14 @@ export function AiPasteView({ online, parse, onParsed, onManual }: Props) {
   const id = useId();
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const [limit, setLimit] = useState<AiLimitKey>();
   const busy = state === 'busy';
   const go = async () => {
     setState('busy');
     try {
       onParsed(await parse(text.trim()));
     } catch (err) {
+      setLimit(aiLimitKey(err));
       setState(isDemoOff(err) ? 'idle' : 'error');
     }
   };
@@ -110,7 +112,7 @@ export function AiPasteView({ online, parse, onParsed, onManual }: Props) {
               </>
             }
           >
-            {t('paste.error.body')}
+            {t(limit ?? 'paste.error.body')}
           </Banner>
         )}
         <p className="ai-paste__sent">

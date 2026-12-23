@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, fn } from 'storybook/test';
+import { ApiError } from '../../api/client';
 import { AiPasteView } from './AiPasteScreen';
 
 const meta = {
@@ -46,5 +47,17 @@ export const Error: Story = {
   play: parsed,
 };
 export const ErrorDark: Story = { ...Error, globals: dark };
+/** The AI limit is used up: the server's or the user's own key's. */
+const quota = (aiSource: 'server' | 'own_key'): Story => ({
+  args: {
+    parse: fn(async () =>
+      Promise.reject(new ApiError(429, 'ai_quota_exceeded', { aiSource })),
+    ),
+  },
+  play: parsed,
+});
+export const Quota: Story = quota('server');
+export const QuotaDark: Story = { ...quota('server'), globals: dark };
+export const QuotaOwnKey: Story = quota('own_key');
 /** Offline «Parse» is disabled; the app's offline bar says why. */
 export const Offline: Story = { args: { online: false }, play: typed };

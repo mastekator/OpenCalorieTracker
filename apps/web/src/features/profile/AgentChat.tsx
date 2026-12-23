@@ -777,9 +777,11 @@ export function AgentChat({
         ) : (
           <Banner
             title={t(
-              down?.source === 'server' && down.code === 'ai_unavailable'
-                ? 'chat.server_down'
-                : 'chat.ai_down',
+              down?.code === 'ai_quota_exceeded'
+                ? 'errors.ai_quota_exceeded'
+                : down?.source === 'server' && down.code === 'ai_unavailable'
+                  ? 'chat.server_down'
+                  : 'chat.ai_down',
             )}
           >
             {t('chat.ai_down_body')}

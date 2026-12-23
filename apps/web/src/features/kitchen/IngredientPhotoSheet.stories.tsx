@@ -358,6 +358,32 @@ const secondFailed: Story = {
 export const SecondFailed: Story = secondFailed;
 export const SecondFailedDark: Story = { ...secondFailed, globals: dark };
 
+/** The AI limit is used up: on the first photo, in the fridge, on photo 2 with photo 1's rows kept. */
+const quotaReply = (aiSource: 'server' | 'own_key') => async () =>
+  Response.json(
+    { error: { code: 'ai_quota_exceeded', details: { aiSource } } },
+    { status: 429 },
+  );
+const quota: Story = { beforeEach: answer(quotaReply('server')) };
+export const Quota: Story = quota;
+export const QuotaDark: Story = { ...quota, globals: dark };
+export const QuotaOwnKey: Story = {
+  beforeEach: answer(quotaReply('own_key')),
+};
+export const FridgeQuota: Story = { ...fridgeReview, ...quota };
+const secondQuota = (aiSource: 'server' | 'own_key'): Story => ({
+  beforeEach: answer((n) =>
+    n ? quotaReply(aiSource)() : items(ITEMS.slice(0, 2))(),
+  ),
+  play: takeMore(1),
+});
+export const SecondQuota: Story = secondQuota('server');
+export const SecondQuotaDark: Story = {
+  ...secondQuota('server'),
+  globals: dark,
+};
+export const SecondQuotaOwnKey: Story = secondQuota('own_key');
+
 /** 4.3: the recipe has 47 — the last two rows «won't fit», «Add the first 3». */
 const limit: Story = { ...review, args: { free: 3 } };
 export const Limit: Story = limit;

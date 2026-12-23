@@ -11,7 +11,7 @@ import {
   packageRecognitionSchema,
   type PhotoBarcodesResponse,
 } from '@oct/shared';
-import { api, ApiError } from '../../api/client';
+import { aiLimitKey, api, ApiError } from '../../api/client';
 import { useT } from '../../i18n';
 import { useToast } from '../../ui/Toast/Toast';
 import { ImageDecodeError, prepareImage } from './prepareImage';
@@ -127,7 +127,8 @@ export function usePackages({
         toast({ text: t('capture.err.open.title') });
       else if (err instanceof ApiError && err.status === 0)
         toast({ text: t('capture.upload_failed') });
-      else if (err instanceof ApiError) toast({ text: t('edit.label_failed') });
+      else if (err instanceof ApiError)
+        toast({ text: t(aiLimitKey(err) ?? 'edit.label_failed') });
       else throw err;
     } finally {
       keepDraft(undefined);

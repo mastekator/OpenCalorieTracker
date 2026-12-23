@@ -30,7 +30,13 @@ import {
   type RecognizedIngredient,
   type Units,
 } from '@oct/shared';
-import { api, ApiError, isDemoOff } from '../../api/client';
+import {
+  aiLimitKey,
+  api,
+  ApiError,
+  isDemoOff,
+  type AiLimitKey,
+} from '../../api/client';
 import {
   useAiStatus,
   useIntegrations,
@@ -243,9 +249,9 @@ export function IngredientPhotoSheet({
   const recognize = async ({ key, file: f }: Shot<ReviewRow>) => {
     const run = nextKey++;
     runs.current.set(key, run);
-    const settle = (state: Shot<ReviewRow>['state']) => {
+    const settle = (state: Shot<ReviewRow>['state'], limit?: AiLimitKey) => {
       if (runs.current.get(key) === run)
-        setShots((s) => withShot(s, key, state));
+        setShots((s) => withShot(s, key, state, limit));
     };
     settle('wait');
     const { signal } = ctrl.current;
@@ -287,7 +293,7 @@ export function IngredientPhotoSheet({
         throw err;
       if (isDemoOff(err)) return onClose();
       setOffline(err instanceof ApiError && err.code === 'network');
-      settle('error');
+      settle('error', aiLimitKey(err));
     }
   };
 
@@ -529,9 +535,10 @@ export function IngredientPhotoSheet({
         {t(
           offline
             ? 'editor.products.offline_body'
-            : fridge
-              ? 'fridge.photo.error_body'
-              : 'editor.products.error_body',
+            : (first.limit ??
+                (fridge
+                  ? 'fridge.photo.error_body'
+                  : 'editor.products.error_body')),
         )}
       </ScreenState>
     );
@@ -697,7 +704,14 @@ export function IngredientPhotoSheet({
                       className="list-row photo-ingredients__line"
                       role="alert"
                     >
-                      <span>{t('editor.products.shot_error', { n })}</span>
+                      <span>
+                        {t('editor.products.shot_error', { n })}
+                        {s.limit && (
+                          <span className="photo-ingredients__line-sub">
+                            {t(s.limit)}
+                          </span>
+                        )}
+                      </span>
                       <Button
                         small
                         variant="tonal"

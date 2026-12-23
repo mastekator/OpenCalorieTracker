@@ -31,6 +31,15 @@ export function aiSourceOf(err: unknown) {
   ).data;
 }
 
+/** The provider's limit is used up: the message key for whose it is (ADR-0077 §3). */
+export const aiLimitKey = (err: unknown) =>
+  err instanceof ApiError && err.code === 'ai_quota_exceeded'
+    ? aiSourceOf(err) === 'own_key'
+      ? 'recog.err.key_quota.title'
+      : 'errors.ai_quota_exceeded'
+    : undefined;
+export type AiLimitKey = NonNullable<ReturnType<typeof aiLimitKey>>;
+
 // Set by app/update.ts once the service worker is registered.
 let onOutdated = () => location.reload();
 export function setOutdatedHandler(handler: () => void) {

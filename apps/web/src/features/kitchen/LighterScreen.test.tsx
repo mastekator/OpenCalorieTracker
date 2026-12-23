@@ -167,6 +167,32 @@ describe('LighterView', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['server', 'The AI provider’s limit is reached. Try later'],
+    ['own_key', 'Your key’s limit is used up'],
+  ] as const)(
+    'the AI limit (%s): says so, «Back» leads to the recipe',
+    async (aiSource, text) => {
+      const load = vi
+        .fn<() => Promise<LighterResponse>>()
+        .mockRejectedValueOnce(
+          new ApiError(429, 'ai_quota_exceeded', { aiSource }),
+        )
+        .mockRejectedValueOnce(new Error('timeout'));
+      await view({ load });
+      expect((await screen.findByRole('alert')).textContent).toContain(text);
+      expect(
+        screen.getByRole('link', { name: 'Recipe' }).getAttribute('href'),
+      ).toBe(`/kitchen/${PILAF.id}`);
+      // Another reason on the retry: the limit is not blamed again.
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+      expect((await screen.findByRole('alert')).textContent).not.toContain(
+        text,
+      );
+    },
+  );
+
   it('while asking: a status line', async () => {
     await view({ load: () => new Promise(() => {}) });
     expect(

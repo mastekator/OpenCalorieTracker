@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fireEvent, fn } from 'storybook/test';
 import {
   bodyBasis,
   calculateNorm,
@@ -49,6 +49,8 @@ type Args = {
   ask?: InterviewField;
   /** The summary instead of the goal check. */
   summary?: boolean;
+  /** Whose AI limit a sent message hits. */
+  quota?: 'server' | 'own_key';
 };
 
 const messages = (
@@ -110,8 +112,18 @@ const meta = {
   ),
   beforeEach: ({ args, globals }) => {
     const original = window.fetch;
-    window.fetch = async () =>
-      Response.json(messages(args, globals.locale === 'ru' ? 'ru' : 'en'));
+    window.fetch = async (_input, init) =>
+      args.quota && init?.method === 'POST'
+        ? Response.json(
+            {
+              error: {
+                code: 'ai_quota_exceeded',
+                details: { aiSource: args.quota },
+              },
+            },
+            { status: 429 },
+          )
+        : Response.json(messages(args, globals.locale === 'ru' ? 'ru' : 'en'));
     return () => {
       window.fetch = original;
     };
@@ -253,3 +265,19 @@ export const LeanLossSmallPhoneRussianDark: S = {
   ...LeanLossSmallPhone,
   globals: { viewport: { value: 'iphoneSE' }, ...ru, ...dark },
 };
+
+/** The AI limit is used up: the form instead of the field, the dialog stays. */
+const quota = (source: 'server' | 'own_key'): S => ({
+  args: { ask: 'deadline', quota: source },
+  play: async ({ canvas }) => {
+    const field = await canvas.findByRole('textbox');
+    fireEvent.change(field, { target: { value: '2027-06-01' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await canvas.findByRole('button', {
+      name: /Fill in the form|Заполнить форму/,
+    });
+  },
+});
+export const Quota: S = quota('server');
+export const QuotaDark: S = { ...quota('server'), globals: dark };
+export const QuotaOwnKey: S = quota('own_key');

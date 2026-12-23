@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { Barcode, Camera } from 'lucide-react';
 import { normalizeGtin, type IngredientsRecognition } from '@oct/shared';
-import { ApiError, isDemoOff } from '../../api/client';
+import { aiLimitKey, ApiError, isDemoOff } from '../../api/client';
 import type { BarcodeResult } from '../../data/products';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/translate';
@@ -142,7 +142,7 @@ export function BarcodeField({
         text: t(
           err instanceof ApiError && err.code === 'network'
             ? 'editor.products.offline_body'
-            : 'manual_dish.barcode.photo_fail',
+            : (aiLimitKey(err) ?? 'manual_dish.barcode.photo_fail'),
         ),
       });
     }
