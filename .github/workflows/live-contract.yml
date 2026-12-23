@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: check-model runs the whole photo test set, check-interview ten goal chats (paid calls)
+        description: check-model runs the whole photo test set, check-interview thirteen goal chats (paid calls)
         type: choice
         options: [live-contract, check-model, check-interview]
         default: live-contract

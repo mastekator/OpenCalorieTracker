@@ -172,7 +172,7 @@ export function advanceInterview(
     if (e.targetWeight === 'unknown') {
       p.targetWeightKg = null;
       p.deadline = null;
-      unknown = ['targetWeightKg'];
+      if (!unknown.includes('targetWeightKg')) unknown.push('targetWeightKg');
     } else {
       const kg = measure('targetWeightKg', 'weight', e.targetWeight);
       if (kg !== null) {
@@ -193,11 +193,14 @@ export function advanceInterview(
     p.deadline = null;
   }
 
-  // A deadline needs a target (profileSchema).
-  if (e.deadline && p.targetWeightKg !== null) {
+  if (e.deadline && (p.goal === 'lose' || p.goal === 'gain')) {
     if (e.deadline === 'unknown') {
+      // Kept without a target too: naming the weight later must not ask for the date again.
       p.deadline = null;
       if (!unknown.includes('deadline')) unknown.push('deadline');
+    } else if (p.targetWeightKg === null) {
+      // A date needs a target (profileSchema), so it is dropped and asked for after the weight.
+      unknown = unknown.filter((f) => f !== 'deadline');
     } else if (deadlineError(e.deadline, today)) {
       invalid('deadline', { min: addDays(today, 14), max: addYears(today, 2) });
     } else {

@@ -257,6 +257,44 @@ describe('advanceInterview', () => {
     );
   });
 
+  it('keeps an unknown deadline without a target weight (OCT-1254)', () => {
+    const step = (
+      draft: InterviewDraft,
+      extracted: InterviewTurn['extracted'],
+    ) => advanceInterview(draft, turn(extracted), metric);
+    const target = { value: 80, unit: 'kg' as const };
+    const start = draftOf({ ...adult, goal: 'lose' });
+
+    const both = step(start, { targetWeight: 'unknown', deadline: 'unknown' });
+    expect(both.draft.unknown).toEqual(['targetWeightKg', 'deadline']);
+    expect(both.state).toBe('summary');
+    const named = step(both.draft, { targetWeight: target });
+    expect(named.draft.unknown).toEqual(['deadline']);
+    expect(named.state).toBe('summary');
+
+    // In either order.
+    const date = step(start, { deadline: 'unknown' });
+    expect(date.messages).toEqual([
+      { kind: 'text', text: 'Next?', ask: 'targetWeightKg' },
+    ]);
+    const noWeight = step(date.draft, { targetWeight: 'unknown' });
+    expect(noWeight.draft.unknown).toEqual(['deadline', 'targetWeightKg']);
+
+    // A date named before the weight cannot be kept: it is asked for once there is a weight.
+    const dated = step(both.draft, { deadline: addDays(today, 200) });
+    expect(dated.draft.profile.deadline).toBeNull();
+    expect(step(dated.draft, { targetWeight: target }).messages).toEqual([
+      { kind: 'text', text: 'Next?', ask: 'deadline' },
+    ]);
+
+    // Another goal starts over.
+    const gain = step(both.draft, { goal: 'gain' });
+    expect(gain.draft.unknown).toEqual([]);
+    expect(gain.messages).toEqual([
+      { kind: 'text', text: 'Next?', ask: 'targetWeightKg' },
+    ]);
+  });
+
   it('ignores fields the current goal does not allow and norm numbers in the reply', () => {
     const before = draftOf({ ...adult, goal: 'maintain' });
     const r = advanceInterview(

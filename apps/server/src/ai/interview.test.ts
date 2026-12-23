@@ -99,7 +99,7 @@ describe('normInterview', () => {
     ).resolves.toEqual(good);
     expect(logs()).toEqual([
       expect.stringMatching(
-        /^ai\.interview provider=mock model=text-1 prompt=5 ms=\d+ fields=sex,ageYears,weight result=ok$/,
+        /^ai\.interview provider=mock model=text-1 prompt=6 ms=\d+ fields=sex,ageYears,weight result=ok$/,
       ),
     ]);
     expect(logs()[0]).not.toContain('tall');
