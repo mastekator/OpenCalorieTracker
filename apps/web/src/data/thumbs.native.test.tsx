@@ -50,7 +50,13 @@ const serve = (status = 200) =>
     ),
   );
 
-function Img({ id, size }: { id: string; size?: 'preview' | 'full' }) {
+function Img({
+  id,
+  size,
+}: {
+  id: string;
+  size?: 'preview' | 'full' | 'offer';
+}) {
   const src = usePhotoSrc(id, size);
   return src ? <img src={src} alt="" /> : null;
 }
@@ -105,6 +111,15 @@ it('revokes the object URL on unmount and on another photo', async () => {
 it('keeps the full photo out of the cache', async () => {
   serve();
   await srcOf(<Img id="p1" size="full" />);
+  expect(store.size).toBe(0);
+});
+
+it('keeps the photo of a waiting offer out of the cache (ADR-0073 §6)', async () => {
+  serve();
+  await srcOf(<Img id="p1" size="offer" />);
+  expect(vi.mocked(fetch).mock.calls[0]![0]).toBe(
+    `${SERVER}/api/photos/p1?size=preview&offer=1`,
+  );
   expect(store.size).toBe(0);
 });
 

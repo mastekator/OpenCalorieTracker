@@ -1,0 +1,168 @@
+/* A dish someone offers the user (OCT-1221 §4): the card on Today and its sheets. */
+.split-offers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.split-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+}
+.split-offer--closed {
+  background: var(--color-surface);
+}
+.split-offer p,
+.split-offer__dish p,
+.split-offer__acts + .split-offer__note {
+  margin: 0;
+}
+.split-offer__from {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-weight: 600;
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer--closed .split-offer__from {
+  color: var(--color-text);
+}
+.split-offer__body {
+  display: flex;
+  /* With large text the names go under the photo. */
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.split-offer__text {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.split-offer__names {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__sum {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.split-offer__photo {
+  flex: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-2);
+  cursor: pointer;
+}
+.split-offer__photo--large {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.split-offer__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.split-offer__when,
+.split-offer__more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  border: 0;
+  font: inherit;
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  text-align: start;
+  cursor: pointer;
+}
+.split-offer__when {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.split-offer__more {
+  padding: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.split-offer__when span,
+.split-offer__more span {
+  flex: 1;
+  min-width: 0;
+}
+.split-offer__when svg,
+.split-offer__more svg {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+.split-offer__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.split-offer .split-offer__acts > .button--primary {
+  flex: 1 1 auto;
+}
+.split-offer__acts--stack {
+  display: grid;
+}
+.split-offer__dish {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.split-offer__dish-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  font-weight: 600;
+}
+.split-offer__dish-head span:first-child {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.split-offer__dish-head span + span {
+  font-variant-numeric: tabular-nums;
+}
+.split-offer__where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.split-offer__check {
+  flex: none;
+  width: var(--icon-size);
+  color: var(--color-accent);
+}
