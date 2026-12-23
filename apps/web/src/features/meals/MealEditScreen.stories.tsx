@@ -395,6 +395,7 @@ const existing = {
   meal: savedMeal,
   dishes: [],
   onPatch: fn(async () => {}),
+  onSplit: fn(async () => undefined),
   onDelete: fn(),
   onRecipe: fn(),
   onCopy: fn(),

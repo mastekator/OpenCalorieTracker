@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Search, Undo2 } from 'lucide-react';
+import { ChartPie, Search, Undo2 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import {
   DISH_GRAMS,
@@ -28,6 +28,7 @@ import { AmountPicker, type Pack } from '../AmountPicker/AmountPicker';
 import { hasShares } from '../AmountPicker/amount';
 import { Button } from '../Button/Button';
 import { DishMicros } from '../DishMicros/DishMicros';
+import { List, ListRow } from '../List/List';
 import { DishSourceBlock } from '../DishSourceBlock/DishSourceBlock';
 import {
   EdibleBlock,
@@ -117,6 +118,9 @@ type Props = {
   microsSource?: string;
   /** Set with `microsSource`: «From the package» is offered (ADR-0064 §6); `read`: AI with photos is ready. */
   packMicros?: { read?: (file: File) => Promise<PackResult> };
+  /** A dish of a saved meal: «Split this dish» applies the sheet as «Done» does, then calls this. */
+  onSplit?: () => void;
+  splitDisabled?: boolean;
 };
 
 /** Sheet «Dish» (OCT-16 4.4): rename, weight with live numbers, delete. The screen mounts it while open. */
@@ -141,6 +145,8 @@ export function DishSheet({
   revert,
   microsSource,
   packMicros,
+  onSplit,
+  splitDisabled = false,
 }: Props) {
   const { t, num } = useT();
   const toast = useToast();
@@ -257,19 +263,21 @@ export function DishSheet({
     if (!trimmed) {
       // Render the error first, so focusing the field reads it via aria-describedby (WCAG 3.3.1).
       flushSync(() => setNameErr(true));
-      return nameRef.current?.focus();
+      nameRef.current?.focus();
+      return false;
     }
-    if (grams !== null)
-      onDone(
-        trimmed,
-        grams,
-        swap ? { swap } : replaced,
-        prod && amount,
-        prod && pack,
-        edible,
-        // Only when typed: the callers' six-argument calls stay as they were.
-        ...(Object.keys(pack100).length ? [pack100] : []),
-      );
+    if (grams === null) return false;
+    onDone(
+      trimmed,
+      grams,
+      swap ? { swap } : replaced,
+      prod && amount,
+      prod && pack,
+      edible,
+      // Only when typed: the callers' six-argument calls stay as they were.
+      ...(Object.keys(pack100).length ? [pack100] : []),
+    );
+    return true;
   };
 
   const pick = (s: Swap) => {
@@ -515,6 +523,21 @@ export function DishSheet({
             units={units}
             onPack={packMicros && !swap ? () => setPacking(true) : undefined}
           />
+        )}
+        {onSplit && (
+          <List>
+            <ListRow
+              accent
+              chevron
+              icon={<ChartPie />}
+              disabled={splitDisabled || grams === null}
+              onClick={() => {
+                if (!splitDisabled && grams !== null && done()) onSplit();
+              }}
+            >
+              {t('split.dish')}
+            </ListRow>
+          </List>
         )}
       </div>
     </Sheet>

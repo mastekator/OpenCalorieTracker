@@ -4,6 +4,7 @@ import {
   planCopy,
   readyLeftG,
   recipePortion,
+  splitItems,
   type MeResponse,
   type ReadyDish,
   type SyncResponse,
@@ -170,6 +171,27 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
       split: false,
       recognized: true,
     });
+  });
+
+  it('an unsent meal split and undone is sent as it was created (AC-G.2)', async () => {
+    db = await openUserDb(7);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    // The request in flight keeps the next meal unsent.
+    await createMeal(db, portionMeal(item(100, 2), 'lunch', new Date()));
+    const meal = portionMeal(item(301, 1), 'lunch', new Date());
+    await createMeal(db, meal);
+    const kept = splitItems(meal.items, 3, 1)!.mine;
+    await patchMeal(db, meal.clientId, { items: kept, split: true });
+    const body = async () =>
+      (await db!.getAll('outbox'))
+        .filter((o) => 'clientId' in o && o.clientId === meal.clientId)
+        .map((o) => 'body' in o && o.body);
+    expect(await body()).toEqual([{ ...meal, items: kept, split: true }]);
+    await patchMeal(db, meal.clientId, { items: meal.items, split: false });
+    expect(await body()).toEqual([{ ...meal, split: false }]);
   });
 
   it('left counts unsent servings; edited grams and a deleted meal give it back; oldest first', async () => {

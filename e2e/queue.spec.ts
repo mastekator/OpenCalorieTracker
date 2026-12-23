@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { addMeal, serverMeals, shellCached, signIn } from './app';
 
@@ -54,4 +55,38 @@ test('meals added, edited and deleted offline reach the server once', async ({
     await expect(page.getByText(kept)).toBeVisible();
   }
   expect(await names()).toEqual([`${kept} 400`]);
+});
+
+test('a meal split offline and undone reaches the server as it was, then as the share', async ({
+  page,
+  context,
+}) => {
+  const name = `Split ${randomUUID().slice(0, 8)}`;
+  await signIn(page);
+  await addMeal(page, name);
+  await shellCached(page);
+
+  await context.setOffline(true);
+  await open(page, name);
+  const weight = page.getByRole('textbox', { name: `Weight of ${name}` });
+  const split = async () => {
+    await page.getByRole('button', { name: 'Split', exact: true }).click();
+    await page.getByRole('button', { name: 'Keep my share' }).click();
+    await expect(weight).toHaveValue('125');
+  };
+  await split();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(weight).toHaveValue('250');
+
+  const onServer = async () =>
+    (await serverMeals(page))
+      .flatMap((m) => m.items)
+      .filter((i) => i.name === name)
+      .map((i) => i.grams);
+  await context.setOffline(false);
+  await expect.poll(onServer, { timeout: 15_000 }).toEqual([250]);
+  await context.setOffline(true);
+  await split();
+  await context.setOffline(false);
+  await expect.poll(onServer, { timeout: 15_000 }).toEqual([125]);
 });

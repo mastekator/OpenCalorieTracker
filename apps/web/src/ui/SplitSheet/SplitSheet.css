@@ -1,0 +1,119 @@
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.split p {
+  margin: 0;
+}
+
+.split__subject,
+.split__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The plate moves above the counters when large text leaves them no room beside it. */
+.split__parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.split__plate {
+  flex: 1 1 96px;
+  max-width: 124px;
+}
+
+.split__slice {
+  fill: var(--color-surface-2);
+  stroke: var(--color-border-strong);
+}
+
+.split__slice--mine {
+  fill: var(--color-accent);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+/* Dashed: nothing is sent to anyone (OCT-1221). */
+.split__rim {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.split__counters {
+  flex: 1 1 0;
+  min-width: min-content;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.split__counter {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.split__value {
+  min-width: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-title-size);
+  line-height: var(--tap-min);
+  font-weight: 700;
+  text-align: center;
+}
+
+.split__sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.split__side {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.split__side .split__note {
+  overflow-wrap: normal;
+}
+
+.split__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+}
+
+.split__key {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 3px;
+}
+
+.split__key--mine {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.split__kcal {
+  font-size: var(--text-headline-size);
+  line-height: var(--text-headline-lh);
+  font-weight: var(--text-headline-weight);
+}
