@@ -24,7 +24,7 @@ import { SEP } from '../../i18n/translate';
 type Props = {
   /** The run to show: the one going on, else the latest; null before the first. */
   run: AiTestRun | null;
-  /** Photos in the current test set, or report cases for kind report. */
+  /** Photos in the current test set, or report cases for kind report; 0 leaves only the title and the switch. */
   photoCount: number;
   /** What the card tests: photos, or the report cases on the model for reports (ADR-0059 §5). */
   kind?: AiTestKind;
@@ -123,6 +123,17 @@ export function ModelTestCard({
       {label}
     </Button>
   );
+
+  // The server could not read this set: nothing to run, but the other kind stays in reach.
+  if (!photoCount)
+    return (
+      <section className="model-test">
+        <div className="model-test__head">
+          <h2>{t('ai.test.title')}</h2>
+        </div>
+        {kindPicker}
+      </section>
+    );
 
   const head = (
     <div className="model-test__head">
