@@ -83,6 +83,20 @@ export const Error: Story = {
 };
 export const ErrorDark: Story = { ...Error, globals: dark };
 export const ErrorRussian: Story = { ...Error, globals: ru };
+/** The AI provider's limit is reached: the reason, Try again stays (OCT-1299). */
+export const ErrorQuota: Story = {
+  args: { state: { kind: 'error', quota: true, onRetry: noop } },
+};
+export const ErrorQuotaDark: Story = { ...ErrorQuota, globals: dark };
+export const ErrorQuotaRussian320: Story = {
+  ...ErrorQuota,
+  globals: { ...ru, ...phone320 },
+  decorators: [(Story) => <div style={{ maxWidth: 320 }}>{Story()}</div>],
+};
+export const ErrorQuotaRussian320Dark: Story = {
+  ...ErrorQuotaRussian320,
+  globals: { ...ru, ...phone320, ...dark },
+};
 /** The week's 3 calls are used up: no Try again. */
 export const ErrorLimit: Story = { args: { state: { kind: 'error' } } };
 /** The week's data changed after the text: Update. */

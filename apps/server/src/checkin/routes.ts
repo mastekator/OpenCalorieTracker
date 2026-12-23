@@ -232,13 +232,18 @@ export const checkinRoutes = ({ db, ai, running }: RouteDeps) => {
                 week,
               );
             },
-            (err: unknown) =>
+            (err: unknown) => {
+              const code =
+                err instanceof ApiError ? err.code : 'ai_unavailable';
               write(
                 userId,
-                `UPDATE checkin_explanations SET status = 'failed', rev = ?, updated_at = ?, error = ? ${pending}`,
-                err instanceof ApiError ? err.code : 'ai_unavailable',
+                // The provider's limit gives the call back (ADR-0077).
+                `UPDATE checkin_explanations SET status = 'failed', rev = ?, updated_at = ?, error = ?, calls = MAX(calls - ?, 0) ${pending}`,
+                code,
+                Number(code === 'ai_quota_exceeded'),
                 week,
-              ),
+              );
+            },
           )
           .catch((err: unknown) =>
             console.error(`[checkin] ${(err as Error).message}`),

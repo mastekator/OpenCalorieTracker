@@ -30,8 +30,8 @@ const POLL_MS = 2000;
 export type ExplainState =
   | { kind: 'ask'; withWeight: boolean; onAsk: () => void }
   | { kind: 'wait' }
-  /** No `onRetry`: the week's limit is used up, or offline. */
-  | { kind: 'error'; onRetry?: () => void }
+  /** `quota`: the provider's limit. No `onRetry`: the week's limit is used up. */
+  | { kind: 'error'; quota?: boolean; onRetry?: () => void }
   | {
       kind: 'text';
       text: CheckinText;
@@ -86,7 +86,9 @@ export function ExplainNote({ state }: { state: ExplainState }) {
   else if (state.kind === 'error')
     body = (
       <div className="ain__err">
-        <span>{t('checkin.ai.error')}</span>
+        <span>
+          {t(state.quota ? 'errors.ai_quota_exceeded' : 'checkin.ai.error')}
+        </span>
         {state.onRetry && (
           <Button variant="plain" small onClick={state.onRetry}>
             {t('checkin.ai.retry')}
@@ -283,6 +285,8 @@ export function CheckinExplain({
   else if (error || mine?.status === 'failed')
     state = {
       kind: 'error',
+      // Without «Try again» «try later» would mislead: the week's calls are gone.
+      quota: !limit && (error ?? mine?.error) === 'ai_quota_exceeded',
       onRetry: limit ? undefined : () => void explain(!!mine),
     };
   else if (text) state = text;
