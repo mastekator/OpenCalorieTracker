@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { RecipeParseResponse } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { AiPasteView } from './AiPasteScreen';
@@ -75,6 +76,28 @@ describe('AiPasteView', () => {
     );
     expect(onManual).toHaveBeenCalled();
   });
+
+  it.each([
+    ['server', 'The AI provider’s limit is reached. Try later'],
+    ['own_key', 'Your key’s limit is used up'],
+  ] as const)(
+    'the AI limit (%s): says so, the text and both ways on stay',
+    async (aiSource, text) => {
+      const { onManual } = await view(
+        vi.fn(async () =>
+          Promise.reject(new ApiError(429, 'ai_quota_exceeded', { aiSource })),
+        ),
+      );
+      type('Pilaf');
+      fireEvent.click(parseButton());
+      expect((await screen.findByRole('alert')).textContent).toContain(text);
+      expect(screen.queryByText(/provider didn’t/)).toBeNull();
+      expect(field().value).toBe('Pilaf');
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Fill in manually' }));
+      expect(onManual).toHaveBeenCalled();
+    },
+  );
 
   it('offline «Parse» is disabled', async () => {
     await view(undefined, false);

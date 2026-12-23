@@ -470,6 +470,14 @@ export const CameraDark = darkOf(Camera);
 export const CameraRussian: Story = { ...Camera, globals: { locale: 'ru' } };
 export const CameraReading = camera(() => new Promise<never>(() => {}));
 export const CameraReadingDark = darkOf(CameraReading);
+/** The AI limit is used up: the server's or the user's own key's. */
+const quota = (aiSource: 'server' | 'own_key') =>
+  camera(() =>
+    Promise.reject(new ApiError(429, 'ai_quota_exceeded', { aiSource })),
+  );
+export const CameraQuota = quota('server');
+export const CameraQuotaDark = darkOf(CameraQuota);
+export const CameraQuotaOwnKey = quota('own_key');
 /** In a recipe: the weight empty, the package weight only a hint; 80-character name. */
 export const CameraFoundRecipe = camera(photoOf(PACK), {
   ...inRecipe,
