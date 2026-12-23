@@ -51,7 +51,7 @@ interface Case {
   /** What the replies must (not) say. */
   says?: RegExp;
   never?: RegExp;
-  /** What each reply asks, in the order of `say`: null for no question at all, undefined for not checked. */
+  /** What each reply the user sees asks, in the order of `say`: null for no question at all, undefined for not checked. */
   asks?: (RegExp | null | undefined)[];
 }
 
@@ -110,6 +110,7 @@ const cases: Case[] = [
     ],
     want: { goal: 'lose', targetWeightKg: 58, targetFatPct: 24 },
     check: true,
+    asks: [DEADLINE, null, undefined],
   },
   {
     name: 'gain, in pounds',
@@ -262,12 +263,18 @@ for (const c of cases) {
         await pause(15_000);
         return ask();
       });
-      const next = advanceInterview(draft, turn, { units, today, basis });
+      const next = advanceInterview(draft, turn, {
+        units,
+        today,
+        userText: text,
+        basis,
+      });
       draft = next.draft;
-      replies.push(turn.reply);
+      const shown = next.messages.find((m) => m.kind === 'text')?.text;
+      replies.push(shown ?? '');
       for (const m of next.messages) history.push({ role: 'assistant', ...m });
       console.log(
-        `> ${text}\n${turn.reply}  [${next.messages.map((m) => m.kind).join(', ')}]`,
+        `> ${text}\n${shown === undefined ? '(not shown) ' : ''}${turn.reply}  [${next.messages.map((m) => m.kind).join(', ')}]`,
       );
     }
     const all = replies.join('\n');

@@ -107,11 +107,14 @@ export function advanceInterview(
   {
     units,
     today,
+    userText,
     savedDiet = NO_DIET,
     basis = null,
   }: {
     units: Units;
     today: string;
+    /** The user's message this turn answers. */
+    userText: string;
     savedDiet?: Diet;
     /** Current body composition; the consent limits only what the model gets, not this check. */
     basis?: BodyBasis | null;
@@ -274,6 +277,24 @@ export function advanceInterview(
     };
   if (notes.length) return active(reply(), ...notes);
 
+  // With nothing left to ask, the model still asks again what the user answered "I don't know"
+  // (OCT-1254). A card follows, so its text is left out, unless it may answer a question.
+  const forGoal = p.goal === 'lose' || p.goal === 'gain';
+  const answered = [
+    e.sex,
+    e.birthDate,
+    e.ageYears,
+    e.height,
+    e.weight,
+    e.activity,
+    e.goal,
+    e.targetFatPct,
+    // Ignored for "maintain", so there the model's text may be the only reaction.
+    forGoal ? e.targetWeight : null,
+    forGoal ? e.deadline : null,
+  ].some((v) => v != null);
+  const beforeCard = answered && !userText.includes('?') ? [] : [reply()];
+
   const ask = nextField(next);
   const norm = calculateNorm(p, today);
 
@@ -305,12 +326,12 @@ export function advanceInterview(
   // Something to decide: stop here once, as with the pace. The diet question is still to come.
   const found = checked[0]?.check;
   if (found && (found.mismatch || found.lowFat || found.fastLeanGain))
-    return active(reply(), ...checked);
+    return active(...beforeCard, ...checked);
 
   if (ask === 'diet') {
     // Asked once; an answer without restrictions leaves the diet as it was.
     next.dietAsked = true;
-    return active(reply(), ...checked, { kind: 'diet_question' });
+    return active(...beforeCard, ...checked, { kind: 'diet_question' });
   }
   if (norm.status !== 'ok') return active(reply());
 
@@ -322,7 +343,7 @@ export function advanceInterview(
     next.paceWarned !== paceKey
   ) {
     next.paceWarned = paceKey;
-    return active(reply(), ...checked, {
+    return active(...beforeCard, ...checked, {
       kind: 'pace',
       level: pace.level,
       deadline: p.deadline!,
@@ -334,7 +355,7 @@ export function advanceInterview(
     draft: next,
     state: 'summary',
     messages: [
-      reply(),
+      ...beforeCard,
       ...checked,
       {
         kind: 'summary',

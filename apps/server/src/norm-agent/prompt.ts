@@ -118,7 +118,7 @@ Extract every field the user's latest message gives, even several at once. Set e
 - Age without a birth date goes to ageYears.
 - Activity: map the user's description to minimal, light, moderate, high or very_high.
 - Deadline: turn phrases like "by summer" or "in 3 months" into a date (YYYY-MM-DD) from today.
-- "I don't know" for target weight or deadline: "unknown".
+- Target weight or deadline: "unknown" only when the message says the user does not know it or has none ("I don't know", "no date yet"). Not mentioned at all: null.
 - targetFatPct: the body fat % the user wants to reach ("73 kg and 15%"), one number. Never the body fat they have now, nor a value you named unless the user takes it.
 - If the user corrects an earlier answer, extract the latest value.
 - Dietary restrictions ("diet"), only when the user mentions them: "type" is one of pescatarian, vegetarian, vegan; "avoid" lists any of lactose_free, gluten_free, halal, kosher; anything else (allergies, foods they do not eat) goes to "custom" in the user's words, at most 100 characters. Unmentioned parts are null. "No", "nothing", "skip": diet with "none": true. "medical": true when they name an allergy or an illness. Otherwise "diet" is null.

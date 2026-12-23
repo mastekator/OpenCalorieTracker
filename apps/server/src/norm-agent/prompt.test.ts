@@ -170,6 +170,10 @@ describe('interviewSystemPrompt', () => {
       );
     });
 
+    it('takes "unknown" only from a message that says so', () => {
+      expect(prompt({ goal: null })).toContain('Not mentioned at all: null');
+    });
+
     it('has no goal switch before there is a goal', () => {
       expect(prompt({ goal: null })).not.toContain('It switches the goal');
     });

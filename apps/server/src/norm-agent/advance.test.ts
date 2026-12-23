@@ -13,8 +13,10 @@ import {
 import { advanceInterview } from './advance.js';
 
 const today = '2026-11-13';
-const metric = { units: 'metric' as const, today };
-const us = { units: 'us' as const, today };
+// A question keeps the model's text in every turn; when it is left out has its own tests.
+const userText = 'Is that ok?';
+const metric = { units: 'metric' as const, today, userText };
+const us = { units: 'us' as const, today, userText };
 
 const emptyProfile: Profile = {
   sex: null,
@@ -342,6 +344,107 @@ describe('advanceInterview', () => {
     },
   );
 
+  describe('the text of the model when nothing is left to ask (OCT-1254)', () => {
+    const lose = { ...adult, goal: 'lose' as const };
+    const kg = (value: number) => ({ value, unit: 'kg' as const });
+    const kinds = (
+      draft: InterviewDraft,
+      extracted: InterviewTurn['extracted'],
+      text = 'An answer',
+    ) =>
+      advanceInterview(draft, turn(extracted), {
+        ...metric,
+        userText: text,
+        basis: bodyBasis(
+          [{ date: today, weightKg: 90, bodyFatPct: 25 }],
+          today,
+        ),
+      }).messages.map((m) => m.kind);
+    const noDate = (profile: Partial<Profile>, dietAsked = false) => ({
+      ...draftOf(profile, dietAsked),
+      unknown: ['deadline' as const],
+    });
+
+    it.each<[string, InterviewDraft, InterviewTurn['extracted'], string[]]>([
+      [
+        'the goal and no date in one message',
+        draftOf(adult, false),
+        {
+          goal: 'lose',
+          targetWeight: kg(73),
+          targetFatPct: 15,
+          deadline: 'unknown',
+        },
+        ['goal_check'],
+      ],
+      [
+        'another weight, no date since before',
+        noDate({ ...lose, targetWeightKg: 73, targetFatPct: 15 }),
+        { targetWeight: kg(79) },
+        ['goal_check', 'diet_question'],
+      ],
+      [
+        'an unknown target weight',
+        draftOf(lose, false),
+        { targetWeight: 'unknown' },
+        ['diet_question'],
+      ],
+      [
+        'the activity last, no date since before',
+        noDate({ ...lose, activity: null, targetWeightKg: 80 }, true),
+        { activity: 'light' },
+        ['summary'],
+      ],
+      [
+        'a fast pace',
+        draftOf({ ...lose, targetWeightKg: 80 }),
+        { deadline: addDays(today, 70) },
+        ['pace'],
+      ],
+    ])('is left out: %s', (_, draft, extracted, shown) => {
+      expect(kinds(draft, extracted)).toEqual(shown);
+      expect(kinds(draft, extracted, 'This, but is it ok?')).toEqual([
+        'text',
+        ...shown,
+      ]);
+    });
+
+    it.each<[string, InterviewDraft, InterviewTurn['extracted'], string[]]>([
+      [
+        'the message gives nothing',
+        draftOf({ ...adult, goal: 'maintain' }),
+        {},
+        ['text', 'summary'],
+      ],
+      [
+        'only restrictions',
+        draftOf({ ...adult, goal: 'maintain' }),
+        { diet: { type: 'vegan' } } as InterviewTurn['extracted'],
+        ['text', 'summary'],
+      ],
+      [
+        'a target weight that "maintain" ignores',
+        draftOf({ ...adult, goal: 'maintain' }),
+        { targetWeight: kg(80) },
+        ['text', 'summary'],
+      ],
+      [
+        'the deadline is open',
+        draftOf(lose, false),
+        { targetWeight: kg(80) },
+        ['text'],
+      ],
+      [
+        'a value is rejected',
+        noDate(lose),
+        { targetWeight: kg(95) },
+        ['text', 'invalid'],
+      ],
+    ])('stays: %s', (_, draft, extracted, shown) => {
+      expect(kinds(draft, extracted)).toEqual(shown);
+    });
+  });
+
   describe('body fat goal (ADR-0071 §3)', () => {
     // 90 kg at 25 %: 67.5 kg lean, 15 % keeps it at 79.4 kg.
     const basis = bodyBasis(
@@ -429,6 +532,7 @@ describe('advanceInterview', () => {
         const ctx = {
           units,
           today,
+          userText,
           basis: bodyBasis([{ date: today, weightKg, bodyFatPct }], today),
         };
         const first = advanceInterview(
