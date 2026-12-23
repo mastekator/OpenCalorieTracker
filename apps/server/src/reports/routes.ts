@@ -326,11 +326,12 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
     running.add(userId);
     const ctrl = new AbortController();
     controllers.set(id, ctrl);
+    const day = serverToday();
     const run = async () => {
       // Counted when the provider is asked, so a refused request costs nothing (AC-4.4).
       db.prepare(
         'INSERT INTO report_usage (user_id, date, count) VALUES (?, ?, 1) ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1',
-      ).run(userId, serverToday());
+      ).run(userId, day);
       return periodReview(resolved.call, data, {
         ...options,
         signal: ctrl.signal,
@@ -358,16 +359,19 @@ export function reportRoutes({ db, ai, running }: RouteDeps) {
               id,
             );
         },
-        (err: unknown) =>
-          db
-            .prepare(
+        (err: unknown) => {
+          const code = err instanceof ApiError ? err.code : 'ai_unavailable';
+          db.transaction(() => {
+            db.prepare(
               `UPDATE reports SET ${FAIL_SET}, error = ?, updated_at = ? WHERE id = ? AND status = 'pending'`,
-            )
-            .run(
-              err instanceof ApiError ? err.code : 'ai_unavailable',
-              Date.now(),
-              id,
-            ),
+            ).run(code, Date.now(), id);
+            // The provider's limit gives the call back, to the day it was counted on (ADR-0077).
+            if (code === 'ai_quota_exceeded')
+              db.prepare(
+                'UPDATE report_usage SET count = MAX(count - 1, 0) WHERE user_id = ? AND date = ?',
+              ).run(userId, day);
+          })();
+        },
       )
       .catch((err: unknown) =>
         console.error(`[reports] ${(err as Error).message}`),

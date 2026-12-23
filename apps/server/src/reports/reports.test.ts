@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { generateText } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
@@ -10,6 +11,7 @@ import {
 import { callModel, type AiCall } from '../ai/common.js';
 import { primaryPause } from '../ai/status.js';
 import { createApp } from '../app.js';
+import { ApiError } from '../http/errors.js';
 import { serverToday } from '../profile/routes.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
 import { failPendingReports, reportInput } from './routes.js';
@@ -744,5 +746,143 @@ describe('report model (ADR-0059 §5)', () => {
     expect(report).toMatchObject({ status: 'ready', model: 'spare-1' });
     expect(primaryPause(primary)).toBeNull();
     vi.restoreAllMocks();
+  });
+});
+
+describe("the provider's limit gives the call back (ADR-0077)", () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    // The real call path over the model of the test: retries, fallback and error codes.
+    review.fn.mockImplementation((call: AiCall) =>
+      callModel(
+        call,
+        {
+          op: 'period_review',
+          promptVersion: 1,
+          timeoutMs: 1000,
+          logExtra: () => '',
+        },
+        async (abortSignal, model) => {
+          const { text } = await generateText({
+            model,
+            prompt: 'x',
+            maxRetries: 0,
+            abortSignal,
+          });
+          return JSON.parse(text) as ReviewText;
+        },
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const start = async (model: ReturnType<typeof mockModel>) => {
+    const t = await setup(model);
+    const count = (date = TODAY) =>
+      t.db
+        .prepare('SELECT count FROM report_usage WHERE date = ?')
+        .pluck()
+        .get(date);
+    const settled = async (id: number) => {
+      await vi.waitFor(async () =>
+        expect((await t.read(id)).status).not.toBe('pending'),
+      );
+      return t.read(id);
+    };
+    const create = async () =>
+      ((await (await t.create()).json()) as { id: number }).id;
+    const regenerate = async (id: number) => {
+      const res = await t.call('POST', `/reports/${id}/regenerate`, {
+        today: TODAY,
+      });
+      expect(res.status).toBe(202);
+      return settled(id);
+    };
+    return { ...t, count, settled, create, regenerate };
+  };
+
+  it('429: failed with the code, one model call, not counted; the next try writes the text', async () => {
+    const model = mockModel(apiError(429), TEXT);
+    const t = await start(model);
+    const id = await t.create();
+    expect(await t.settled(id)).toMatchObject({
+      status: 'failed',
+      error: 'ai_quota_exceeded',
+    });
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(t.count()).toBe(0);
+    expect(await t.regenerate(id)).toMatchObject({
+      status: 'ready',
+      error: null,
+      text: TEXT,
+    });
+    expect(t.count()).toBe(1);
+  });
+
+  it('503: counted', async () => {
+    const t = await start(mockModel(apiError(503), apiError(503)));
+    expect(await t.settled(await t.create())).toMatchObject({
+      status: 'failed',
+      error: 'ai_unavailable',
+    });
+    expect(t.count()).toBe(1);
+  });
+
+  it('both models at the limit: the same code, one call each', async () => {
+    const model = mockModel(apiError(429));
+    const spare = mockModel(apiError(429));
+    const t = await start(model);
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'spare-1',
+        apiKey: undefined,
+        baseUrl: undefined,
+        source: 'env',
+      },
+      spare,
+    );
+    expect(await t.settled(await t.create())).toMatchObject({
+      status: 'failed',
+      error: 'ai_quota_exceeded',
+    });
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(spare.doGenerateCalls).toHaveLength(1);
+    expect(t.count()).toBe(0);
+  });
+
+  it('429 on a regeneration keeps the old text next to the code', async () => {
+    const t = await start(mockModel(TEXT, apiError(429)));
+    const id = await t.create();
+    await t.settled(id);
+    expect(await t.regenerate(id)).toMatchObject({
+      status: 'ready',
+      error: 'ai_quota_exceeded',
+      text: TEXT,
+    });
+    expect(t.count()).toBe(1);
+  });
+
+  it('gives the call back to the day it was counted on, even for a deleted report', async () => {
+    const pending = deferred();
+    const t = await start(mockModel());
+    review.fn.mockReturnValueOnce(pending.promise);
+    const id = await t.create();
+    expect(t.count()).toBe(1);
+    t.db.prepare('DELETE FROM reports WHERE id = ?').run(id);
+    const tomorrow = addDays(TODAY, 1);
+    t.db
+      .prepare(
+        'INSERT INTO report_usage SELECT user_id, ?, 4 FROM report_usage',
+      )
+      .run(tomorrow);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 86_400_000 });
+    pending.reject(new ApiError(429, 'ai_quota_exceeded'));
+    await t.flush();
+    expect(t.count()).toBe(0);
+    expect(t.count(tomorrow)).toBe(4);
   });
 });

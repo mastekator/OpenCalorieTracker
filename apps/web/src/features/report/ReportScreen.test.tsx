@@ -24,7 +24,7 @@ import type {
   ReportResponse,
 } from '@oct/shared';
 import { openUserDb, type Db } from '../../data/db';
-import { I18nProvider } from '../../i18n';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { AiConsentProvider } from '../ai/AiConsent';
 import { reportOf } from '../settings/ReportSettingsScreen';
@@ -612,6 +612,50 @@ describe('report states (OCT-954)', () => {
       ).toBe(off),
     );
   });
+
+  it.each([
+    ['en', 'The AI provider’s limit is reached. Try later', 'Try again'],
+    ['ru', 'Лимит ИИ-провайдера исчерпан. Повторите позже', 'Повторить'],
+  ])(
+    'failed at the provider’s limit (%s): the stored reason, gone after a good retry',
+    async (locale, text, retry) => {
+      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+      gets = ['failed'];
+      patch = {
+        data: BY_WEIGHT.slower,
+        text: null,
+        error: 'ai_quota_exceeded',
+      };
+      await renderAt('/reports/7');
+      const reason = await screen.findByText(text);
+      expect(reason.closest('.banner')).toBeTruthy();
+      patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO };
+      gets = ['pending'];
+      fetch.mockImplementationOnce(async () => json({ id: 7 }, 202));
+      fireEvent.click(screen.getByRole('button', { name: retry }));
+      await vi.waitFor(() => expect(screen.queryByText(text)).toBeNull());
+      expect(
+        await screen.findByText(REVIEW_RETRO.takeaway, {}, { timeout: 4000 }),
+      ).toBeTruthy();
+      expect(screen.queryByText(text)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['ai_quota_exceeded', 'The AI provider’s limit is reached. Try later'],
+    ['ai_unavailable', 'The AI provider is unavailable. Try later'],
+  ] as const)(
+    'a failed «Create again» (%s): the old text and the reason',
+    async (error, text) => {
+      gets = ['ready'];
+      patch = { data: BY_WEIGHT.slower, text: REVIEW_RETRO, error };
+      await renderAt('/reports/7');
+      expect(
+        (await screen.findByText(text)).closest('.report-bar'),
+      ).toBeTruthy();
+      expect(screen.getByText(REVIEW_RETRO.takeaway)).toBeTruthy();
+    },
+  );
 
   it('ready, then no AI on «Create again»: the text stays', async () => {
     gets = ['ready'];

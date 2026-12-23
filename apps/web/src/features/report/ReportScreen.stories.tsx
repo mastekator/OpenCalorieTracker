@@ -112,7 +112,7 @@ export const EmptyNarrow: Story = {
 };
 export const EmptyDesktop: Story = { ...Empty, globals: desktop };
 
-function Note({ kind }: { kind: 'no_ai' | 'error' | 'offline' }) {
+function Note({ kind }: { kind: 'no_ai' | 'error' | 'offline' | 'quota' }) {
   const { t } = useT();
   return kind === 'no_ai' ? (
     <Banner>{t('report.no_ai.note')}</Banner>
@@ -127,6 +127,7 @@ function Note({ kind }: { kind: 'no_ai' | 'error' | 'offline' }) {
       }
     >
       {kind === 'offline' && t('report.offline')}
+      {kind === 'quota' && t('errors.ai_quota_exceeded')}
     </Banner>
   );
 }
@@ -408,6 +409,46 @@ export const SavedV2FailedOffline: StoryObj<typeof ReportSavedView> = {
 export const SavedV2FailedOfflineDark: StoryObj<typeof ReportSavedView> = {
   ...SavedV2FailedOffline,
   globals: { ...dark, locale: 'ru' },
+};
+/** The AI provider's limit is reached: the reason in the banner (OCT-1299). */
+export const SavedV2FailedQuota: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2Failed,
+  args: { ...SavedV2Failed.args, banner: <Note kind="quota" /> },
+};
+export const SavedV2FailedQuotaDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2FailedQuota,
+  globals: dark,
+};
+export const SavedV2FailedQuotaRussian: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2FailedQuota,
+  globals: { ...w320, locale: 'ru' },
+};
+function QuotaBar() {
+  const { t } = useT();
+  return (
+    <ReportBar reason={t('errors.ai_quota_exceeded')}>
+      <ShareButton
+        data={BY_WEIGHT.slower}
+        review={REVIEW_RETRO}
+        title="October 2026"
+        units="metric"
+        mode="month"
+      />
+    </ReportBar>
+  );
+}
+/** «Create again» hit the limit: the old text stays, the reason is in the bottom panel. */
+export const SavedV2KeptQuota: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2,
+  args: { ...SavedV2.args, bar: <QuotaBar /> },
+};
+export const SavedV2KeptQuotaDark: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2KeptQuota,
+  globals: dark,
+};
+export const SavedV2KeptQuotaRussian: StoryObj<typeof ReportSavedView> = {
+  ...SavedV2KeptQuota,
+  globals: { ...w320, locale: 'ru' },
 };
 /** A tap on an item opens the section behind it. */
 export const SavedV2Jump: StoryObj<typeof ReportSavedView> = {

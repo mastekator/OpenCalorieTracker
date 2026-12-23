@@ -772,7 +772,7 @@ export function SavedReportScreen({ id }: { id: number }) {
       const unsent = await reportSettingsError(db);
       if (unsent) return setError(unsent);
       await withConsent('report', () => regenerateReport(id, today));
-      setReport({ ...report, status: 'pending', stale: false });
+      setReport({ ...report, status: 'pending', error: null, stale: false });
       setRound((r) => r + 1);
     } catch (err) {
       setError(declinedOr(err));
@@ -823,7 +823,7 @@ export function SavedReportScreen({ id }: { id: number }) {
   const code =
     card.kind === 'unavailable' || (card.kind === 'error' && card.busy)
       ? null
-      : (error ?? loadError);
+      : (error ?? loadError ?? report.error);
   const reason = !online ? t('report.offline') : code && t(`errors.${code}`);
   const old = isOld(report);
   const retry = (
