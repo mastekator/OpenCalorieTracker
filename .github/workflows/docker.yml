@@ -94,10 +94,17 @@ jobs:
               -e 's#^\# ADMIN_PASSWORD=.*#ADMIN_PASSWORD=smoke-Pass-1!#' \
               "$GITHUB_WORKSPACE/.env.example" > .env
           docker compose up -d && healthy
-          curl -fsS -X POST http://localhost:3000/api/auth/login \
+          curl -fsS -c cookies -X POST http://localhost:3000/api/auth/login \
             -H 'Content-Type: application/json' \
             -d '{"email":"admin@example.com","password":"smoke-Pass-1!"}'
           curl -fsS http://localhost:3000/api/config | grep '"setupRequired":false'
+          # «AI provider» counts the model test sets; a file missing from the image makes its count 0.
+          s="$GITHUB_WORKSPACE/apps/server"
+          want="$(jq '.photos | length' "$s/test-photos/expected.json") $(jq -s 'map(length) | add' "$s/test-report/cases.json" "$s/test-report/checkin-cases.json")"
+          curl -fsS -b cookies http://localhost:3000/api/admin/ai > ai.json
+          got=$(jq -r '"\(.testPhotoCount) \(.reportCaseCount)"' ai.json)
+          echo "model test photos and report cases: $got, in the repository: $want"
+          [ "$got" = "$want" ] || { docker compose logs; exit 1; }
           docker compose logs opencalorietracker > log
           if grep "Setup code" log; then echo "setup code with ADMIN_EMAIL set"; exit 1; fi
           docker compose down

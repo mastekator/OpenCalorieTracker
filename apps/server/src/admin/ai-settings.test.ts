@@ -1,11 +1,19 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readCheckinCases } from '../ai/model-test/checkin-cases.js';
+import { readExpected } from '../ai/model-test/compare.js';
+import { readReportCases } from '../ai/model-test/report-cases.js';
 import { createModel } from '../ai/model.js';
+import { recordAiResult } from '../ai/status.js';
 import { API_KEY_PURPOSE } from '../ai/settings.js';
 import { secretsFrom } from '../secrets.js';
 import { aiSetup, apiError, mockModel } from '../test/ai.js';
 
 vi.mock('../ai/model.js', () => ({ createModel: vi.fn() }));
+// The real readers; a test makes one fail as if its file were not in the image.
+vi.mock('../ai/model-test/checkin-cases.js', { spy: true });
+vi.mock('../ai/model-test/compare.js', { spy: true });
+vi.mock('../ai/model-test/report-cases.js', { spy: true });
 
 const KEY = 'sk-test-SECRET-key-42';
 const egg = {
@@ -75,6 +83,73 @@ afterEach(async () => {
   vi.mocked(createModel).mockReset();
   await cleanup?.();
   cleanup = undefined;
+});
+
+describe('GET /api/admin/ai: the screen always opens', () => {
+  it.each([
+    ['checkin-cases.json', readCheckinCases, 'reportCaseCount'],
+    ['cases.json', readReportCases, 'reportCaseCount'],
+    ['expected.json', readExpected, 'testPhotoCount'],
+  ] as const)(
+    'without %s its count is 0, reading and saving work (OCT-1296)',
+    async (file, reader, count) => {
+      const t = await setup();
+      const all = (await t.get()) as Record<string, number>;
+      vi.mocked(reader).mockRejectedValue(new Error(`ENOENT: ${file}`));
+      try {
+        const counts = {
+          testPhotoCount: all.testPhotoCount,
+          reportCaseCount: all.reportCaseCount,
+          [count]: 0,
+        };
+        expect(all[count]).toBeGreaterThan(0);
+        expect(await t.get()).toMatchObject(counts);
+        expect(logged()).toContain(`ENOENT: ${file}`);
+        vi.mocked(createModel).mockResolvedValueOnce(mockModel('OK'));
+        const res = await t.put({ ...draft, rev: null });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ ...counts, state: 'ok' });
+      } finally {
+        vi.mocked(reader).mockReset();
+      }
+    },
+  );
+
+  it.each([
+    ['quota_exceeded', apiError(429)],
+    ['auth_error', apiError(401)],
+    ['unavailable', apiError(503)],
+    ['timeout', new Error('aborted'), 20_000],
+    ['model_not_found', apiError(404)],
+  ])(
+    '%s: 200 with the state, another model and key can be saved',
+    async (state, err, timeoutMs?: number) => {
+      const t = await setup();
+      vi.mocked(createModel).mockResolvedValueOnce(mockModel());
+      await t.put({ ...draft, force: true, rev: null });
+      recordAiResult(t.ai.current()!.model, err, timeoutMs);
+      const res = await t.app.request('/api/admin/ai', {
+        headers: { cookie: t.cookie },
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ state, model: 'gpt-x', rev: 1 });
+
+      nextCheck();
+      vi.mocked(createModel).mockResolvedValueOnce(mockModel('OK'));
+      const saved = await t.put({
+        ...draft,
+        model: 'gpt-y',
+        apiKey: 'sk-other-key-7777',
+        rev: 1,
+      });
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toMatchObject({
+        state: 'ok',
+        model: 'gpt-y',
+        keyLast4: '7777',
+      });
+    },
+  );
 });
 
 describe('PUT /api/admin/ai/settings', () => {

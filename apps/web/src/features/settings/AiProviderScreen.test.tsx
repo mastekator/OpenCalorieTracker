@@ -401,6 +401,50 @@ describe('AiProviderScreen: settings form', () => {
     expect(screen.getByText('Gemini free tier')).toBeTruthy();
   });
 
+  it.each([
+    ['quota_exceeded', 'Quota exceeded'],
+    ['auth_error', 'Key or access error'],
+    ['unavailable', 'Provider unavailable'],
+    ['timeout', 'Slow response'],
+    ['model_not_found', 'Model not found'],
+  ] as const)(
+    '%s: the state and the form are shown, a new model and key are saved',
+    async (state, line) => {
+      const calls = server(({ method }) => [
+        method === 'PUT'
+          ? { ...saved, model: 'gemini-3.8-pro', keyLast4: '7777', rev: 4 }
+          : { ...saved, state },
+      ]);
+      await wrap(<AiProviderScreen />);
+      expect(await screen.findByText(line)).toBeTruthy();
+      await pickModel('gemini-3.8-pro');
+      fireEvent.click(screen.getByRole('button', { name: 'Replace key' }));
+      type('API key', 'other-key-7777');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Set · …7777')).toBeTruthy();
+      expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+        model: 'gemini-3.8-pro',
+        apiKey: 'other-key-7777',
+      });
+    },
+  );
+
+  it('no test sets and a failed test history: the state and the form stay (OCT-1296)', async () => {
+    const calls = server(({ url }) =>
+      url.endsWith('/tests')
+        ? [{ error: { code: 'internal' } }, 500]
+        : [{ ...saved, testPhotoCount: 0, reportCaseCount: 0 }],
+    );
+    await wrap(<AiProviderScreen />);
+    expect(await screen.findByText('Set · …a3F9')).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith('/tests'))).toBe(true),
+    );
+    expect(screen.getByText('Working')).toBeTruthy();
+    expect(modelRow()).toBeTruthy();
+    expect(screen.queryByText('Model test')).toBeNull();
+  });
+
   it('«Save anyway» only after ai_check_failed, gone on an edit', async () => {
     const calls = server(({ method, body }) =>
       method === 'PUT' && !(body as { force?: boolean }).force

@@ -185,6 +185,9 @@ const reports = {
 export const ReportIdle: Story = { args: reports };
 export const ReportIdleDark: Story = { ...ReportIdle, ...dark };
 export const ReportIdleRu: Story = { ...ReportIdle, globals: { locale: 'ru' } };
+/** The server could not read the report cases: only the switch back to photos. */
+export const NoCases: Story = { args: { ...reports, photoCount: 0 } };
+export const NoCasesDark: Story = { ...NoCases, ...dark };
 /** «Same as photos» and not saved. */
 export const ReportSame: Story = {
   args: {
