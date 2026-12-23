@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { openDB } from 'idb';
 import {
   planCopy,
   readyLeftG,
@@ -18,7 +19,7 @@ import {
   unsentReadyG,
   useReadyDishes,
 } from './DataContext';
-import { openUserDb, type Db, type Op } from './db';
+import { dbName, openUserDb, type Db, type Op } from './db';
 import { copyMeals, createMeal, deleteMeal, patchMeal } from './outbox';
 import { pull } from './sync';
 import { clearLocal } from './user';
@@ -29,8 +30,7 @@ const dish = (id: number, cookedAt: string): ReadyDish => ({
   name: PILAF.name,
   per100: { kcal: 166, proteinG: 7, fatG: 7, carbsG: 20 },
   servingG: 350,
-  initialG: 1000,
-  adjustG: 0,
+  poolG: 1000,
   cookedAt,
   discardedAt: null,
 });
@@ -71,6 +71,53 @@ const item = (grams: number, readyDishId: number) => ({
 });
 
 describe('ready dishes on the device (ADR-0047 §5)', () => {
+  it('the upgrade from version 11 keeps what is left, offline too (ADR-0075 §5)', async () => {
+    db = await openUserDb(7);
+    const stores = [...db.objectStoreNames].map((name) => {
+      const { keyPath, autoIncrement, indexNames } = db!
+        .transaction(name)
+        .objectStore(name);
+      return { name, keyPath, autoIncrement, indexes: [...indexNames] };
+    });
+    db.close();
+    await clearLocal(7);
+    const v11 = await openDB(dbName(7), 11, {
+      upgrade(raw) {
+        for (const { name, keyPath, autoIncrement, indexes } of stores) {
+          const store = raw.createObjectStore(name, { keyPath, autoIncrement });
+          for (const i of indexes) store.createIndex(i, i);
+        }
+      },
+    });
+    const { poolG, ...old } = OLD;
+    await v11.put('readyDishes', { ...old, initialG: poolG, adjustG: -200 });
+    // Synced from a new server by the app before the update: left as it is.
+    await v11.put('readyDishes', { ...NEW, poolG: 640 });
+    v11.close();
+
+    db = await openUserDb(7);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    // Unsent, 100 g mine and 150 g given away: 1000 − 200 − 250.
+    await createMeal(
+      db,
+      portionMeal({ ...item(100, 1), givenG: 150 }, 'lunch', new Date()),
+    );
+    expect(await db.getAll('readyDishes')).toEqual([
+      { ...OLD, poolG: 800 },
+      { ...NEW, poolG: 640 },
+    ]);
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <DataProvider user={{ id: 7, email: 'a@example.com' } as MeResponse}>
+            <Left />
+          </DataProvider>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('left: 1=550,2=640');
+  });
+
   it('a pull stores ready dishes', async () => {
     db = await openUserDb(7);
     vi.stubGlobal('fetch', async () =>
@@ -110,7 +157,7 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
       if (url !== '/api/ready-dishes/1') throw new TypeError('offline');
       sent.push(JSON.parse(String(init!.body)));
       const { leftG } = JSON.parse(String(init!.body)) as { leftG: number };
-      return Response.json({ ...OLD, adjustG: leftG - OLD.initialG });
+      return Response.json({ ...OLD, poolG: leftG });
     });
     vi.stubGlobal('fetch', fetch);
     await saveReadyDish(db, { leftG: 400 }, 1);
@@ -182,7 +229,7 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     });
     await db.put('readyDishes', {
       ...dish(4, '2026-11-16T18:00:00.000Z'),
-      adjustG: -1000,
+      poolG: 0,
     });
     // Offline: the meal stays unsent in the outbox.
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));

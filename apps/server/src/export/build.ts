@@ -30,7 +30,7 @@ import {
   type DoseRow,
   type SupplementRow,
 } from '../supplements/routes.js';
-import { toDish, type ReadyDishRow } from '../recipes/ready.js';
+import { toDish, readyRows } from '../recipes/ready.js';
 import { appVersion } from '../version.js';
 import { zipSize, type ZipEntry } from './zip.js';
 
@@ -229,11 +229,16 @@ export async function planExport(
       )
       .all(userId) as FridgeRow[]
   ).map((r) => ({ ...toItem(r), deletedAt: undefined }));
-  const readyDishes = (
-    db
-      .prepare('SELECT * FROM ready_dishes WHERE user_id = ? ORDER BY id')
-      .all(userId) as ReadyDishRow[]
-  ).map(toDish);
+  // The file keeps its own two fields; adjustG also holds what others took (ADR-0075 §5).
+  const readyDishes = readyRows(
+    db,
+    userId,
+    'd.user_id = ? ORDER BY d.id',
+    userId,
+  ).map((r) => {
+    const { poolG, ...dish } = toDish(r);
+    return { ...dish, initialG: r.initial_g, adjustG: poolG - r.initial_g };
+  });
 
   // Counted even without photos=1, so the screen can warn before the switch is on.
   const photos: ZipEntry[] = [];

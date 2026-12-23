@@ -25,7 +25,7 @@ export interface ReadyDishRow {
   micros_100: string | null;
   serving_g: number | null;
   initial_g: number;
-  adjust_g: number;
+  pool_g: number;
   cooked_at: number;
   discarded_at: number | null;
 }
@@ -44,20 +44,64 @@ export const toDish = (r: ReadyDishRow): ReadyDish => {
       ...(micros && { micros }),
     },
     servingG: r.serving_g,
-    initialG: r.initial_g,
-    adjustG: r.adjust_g,
+    poolG: r.pool_g,
     cookedAt: new Date(r.cooked_at).toISOString(),
     discardedAt:
       r.discarded_at === null ? null : new Date(r.discarded_at).toISOString(),
   };
 };
 
-const readReadyDish = (db: Database, id: number) =>
-  toDish(
-    db
-      .prepare('SELECT * FROM ready_dishes WHERE id = ?')
-      .get(id) as ReadyDishRow,
-  );
+/**
+ * Ready dishes as `viewerId` sees them: `pool_g` is without the portions of everyone else, so the
+ * viewer's own meals are all it takes to count what is left (ADR-0075 §5). `where` is on `d`.
+ */
+export const readyRows = (
+  db: Database,
+  viewerId: number,
+  where: string,
+  ...params: unknown[]
+) =>
+  db
+    .prepare(
+      `SELECT d.*, MAX(0, d.initial_g + d.adjust_g - (
+         SELECT COALESCE(SUM(i.grams + COALESCE(i.given_g, 0)), 0)
+         FROM meal_items i JOIN meals m ON m.id = i.meal_id
+         WHERE i.ready_dish_id = d.id AND m.user_id <> ?)) AS pool_g
+       FROM ready_dishes d WHERE ${where}`,
+    )
+    .all(viewerId, ...params) as ReadyDishRow[];
+
+const readReadyDish = (db: Database, userId: number, id: number) =>
+  toDish(readyRows(db, userId, 'd.id = ?', id)[0]!);
+
+/** Ready dishes the meal takes from; read before its items are deleted or replaced. */
+export const mealReadyIds = (db: Database, mealId: number) =>
+  db
+    .prepare(
+      'SELECT DISTINCT ready_dish_id FROM meal_items WHERE meal_id = ? AND ready_dish_id IS NOT NULL',
+    )
+    .pluck()
+    .all(mealId) as number[];
+
+/**
+ * Sends dishes to their owners' devices again after `writerId` changed a portion of them: the
+ * owner's pool depends on it. The writer's own dishes stay, their device counts its own meals.
+ * Call it in the transaction of the change.
+ */
+export const touchReady = (
+  db: Database,
+  writerId: number,
+  dishIds: Iterable<number>,
+) => {
+  const owner = db
+    .prepare('SELECT user_id FROM ready_dishes WHERE id = ? AND user_id <> ?')
+    .pluck();
+  const update = db.prepare('UPDATE ready_dishes SET rev = ? WHERE id = ?');
+  for (const id of new Set(dishIds)) {
+    const ownerId = owner.get(id, writerId) as number | undefined;
+    if (ownerId !== undefined) update.run(bumpRev(db, ownerId), id);
+  }
+};
 
 /** Ready dishes changed in `(since, upTo]`, for `/api/sync` (ADR-0047 §5). */
 export const readReadyDishesByRev = (
@@ -66,12 +110,13 @@ export const readReadyDishesByRev = (
   since: number,
   upTo: number,
 ) =>
-  (
-    db
-      .prepare(
-        'SELECT * FROM ready_dishes WHERE user_id = ? AND rev > ? AND rev <= ? ORDER BY rev',
-      )
-      .all(userId, since, upTo) as ReadyDishRow[]
+  readyRows(
+    db,
+    userId,
+    'd.user_id = ? AND d.rev > ? AND d.rev <= ? ORDER BY d.rev',
+    userId,
+    since,
+    upTo,
   ).map(toDish);
 
 /** Keep a cooked recipe as leftovers and edit or discard them, online only (ADR-0047 §3). */
@@ -120,7 +165,7 @@ export function readyDishRoutes({ db }: AppDeps) {
               bumpRev(db, userId),
             ) as number;
         })();
-        return c.json(readReadyDish(db, id), 201);
+        return c.json(readReadyDish(db, userId, id), 201);
       },
     )
     .patch(
@@ -157,7 +202,7 @@ export function readyDishRoutes({ db }: AppDeps) {
             ).run(body.discarded ? Date.now() : null, rev, id);
           }
         })();
-        return c.json(readReadyDish(db, id));
+        return c.json(readReadyDish(db, userId, id));
       },
     );
 }

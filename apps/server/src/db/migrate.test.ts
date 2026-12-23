@@ -22,7 +22,7 @@ describe('migrate', () => {
   it('brings an empty database to the latest version', () => {
     const db = openDb(':memory:');
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(80);
+    expect(db.pragma('user_version', { simple: true })).toBe(81);
     expect(tables(db)).toEqual([
       'agent_drafts',
       'agent_messages',
@@ -126,7 +126,7 @@ describe('migrate', () => {
       .pluck()
       .all();
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(80);
+    expect(db.pragma('user_version', { simple: true })).toBe(81);
     expect(
       db.prepare('SELECT sql FROM sqlite_master ORDER BY name').pluck().all(),
     ).toEqual(before);
@@ -149,6 +149,62 @@ describe('migrate', () => {
         .pluck()
         .all(),
     ).toEqual(['cooks_recipe_id', 'ready_dishes_recipe_id']);
+  });
+
+  it('rebuilds ready dishes keeping data, links and indexes; ids are not reused (0081)', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    db.exec(
+      `INSERT INTO users (id, email, role, webauthn_user_id, created_at) VALUES (1, 'a@b.c', 'user', x'01', 0);
+       INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
+         VALUES (1, 1, 'c', 0, 0, '2024-01-01', 'lunch', 0, 0);
+       DROP TABLE ready_dishes;`,
+    );
+    // The table as 0041, 0055 and 0058 left it.
+    const file = (name: string) =>
+      readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8');
+    db.exec(file('0041_ready_dishes.sql').split('ALTER TABLE')[0]!);
+    db.exec(file('0055_ready_micros.sql'));
+    db.exec('CREATE INDEX ready_dishes_recipe_id ON ready_dishes (recipe_id)');
+    db.exec(
+      `INSERT INTO ready_dishes (id, user_id, name, kcal_100, protein_100, fat_100, carbs_100, serving_g,
+         initial_g, adjust_g, cooked_at, discarded_at, rev, micros_100)
+         VALUES (3, 1, 'Stew', 120, 8, 6, 9, 300, 1200, -50.5, 10, NULL, 4, '{"fiberG":2}'),
+                (7, 1, 'Soup', 50, 2, 1, 5, NULL, 900, 0, 11, 12, 5, NULL);
+       INSERT INTO meal_items (meal_id, position, name, name_key, grams, given_g, kcal, protein_g, fat_g, carbs_g, source, ready_dish_id)
+         VALUES (1, 0, 'x', 'x', 100, 200, 0, 0, 0, 0, 'recipe', 3);`,
+    );
+    const rows = () => db.prepare('SELECT * FROM ready_dishes').all();
+    const before = rows();
+    db.pragma('user_version = 80');
+    migrate(db);
+    expect(rows()).toEqual(before);
+    expect(
+      db.prepare('SELECT ready_dish_id FROM meal_items').pluck().all(),
+    ).toEqual([3]);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ready_dishes' ORDER BY name",
+        )
+        .pluck()
+        .all(),
+    ).toEqual(['ready_dishes_recipe_id', 'ready_dishes_user_rev']);
+
+    db.exec('DELETE FROM ready_dishes WHERE id = 7');
+    expect(
+      db
+        .prepare(
+          "INSERT INTO ready_dishes (user_id, name, kcal_100, protein_100, fat_100, carbs_100, initial_g, cooked_at, rev) VALUES (1, 'New', 1, 1, 1, 1, 1, 1, 1) RETURNING id",
+        )
+        .pluck()
+        .get(),
+    ).toBe(8);
+    // The link still works: a deleted dish clears it.
+    db.exec('DELETE FROM ready_dishes WHERE id = 3');
+    expect(
+      db.prepare('SELECT ready_dish_id FROM meal_items').pluck().all(),
+    ).toEqual([null]);
   });
 
   it('cascades user deletion', () => {
@@ -423,7 +479,7 @@ describe('migrate', () => {
     const before = db.prepare('SELECT * FROM meal_items ORDER BY id').all();
 
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(80);
+    expect(db.pragma('user_version', { simple: true })).toBe(81);
     // Old dishes are grams (ADR-0038 §1).
     expect(db.prepare('SELECT * FROM meal_items ORDER BY id').all()).toEqual(
       before.map((r) => ({
@@ -687,7 +743,7 @@ describe('migrate', () => {
         "INSERT INTO supplement_doses (user_id, supplement_id, client_id, date, taken_at, rev) VALUES (1, 1, 'c', '2026-01-01', 0, 2)",
     );
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(80);
+    expect(db.pragma('user_version', { simple: true })).toBe(81);
     expect(
       db.prepare('SELECT composition FROM supplements').pluck().get(),
     ).toBeNull();

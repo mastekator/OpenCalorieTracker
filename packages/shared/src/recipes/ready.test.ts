@@ -8,7 +8,7 @@ import {
   readyVisible,
 } from './ready.js';
 
-const dish = { id: 7, initialG: 1000, adjustG: 0 };
+const dish = { id: 7, poolG: 1000 };
 
 describe('readyLeftG', () => {
   it.each([
@@ -26,11 +26,12 @@ describe('readyLeftG', () => {
     ['more than left clamps to 0', [{ readyDishId: 7, grams: 1200 }], 0],
   ])('%s', (_, items, left) => expect(readyLeftG(dish, items)).toBe(left));
 
-  it('adds the adjustment', () => {
+  it('takes what was given away off a corrected pool', () => {
     expect(
-      readyLeftG({ ...dish, adjustG: -200 }, [{ readyDishId: 7, grams: 300 }]),
+      readyLeftG({ ...dish, poolG: 800 }, [
+        { readyDishId: 7, grams: 100, givenG: 200 },
+      ]),
     ).toBe(500);
-    expect(readyLeftG({ ...dish, adjustG: 150 }, [])).toBe(1150);
   });
 });
 

@@ -87,7 +87,7 @@ import { SAMPLES, sampleAnswer, sampleOf } from './samples';
 import { seed } from './seed';
 
 /** Bump when the seed or the demo's stores change: a stored demo of another version is reset silently. */
-export const DEMO_DATA_VERSION = 5;
+export const DEMO_DATA_VERSION = 6;
 /** The demo's only user (`GET /auth/me`); its local copy is `dbName(DEMO_USER_ID)`. */
 const DEMO_USER_ID = 1;
 
@@ -1292,8 +1292,7 @@ async function route(
         },
         // A recipe given per 100 g has no servings but may keep a serving weight (ADR-0035).
         servingG: recipe.servings ? cookedG / recipe.servings : recipe.servingG,
-        initialG: cookedG,
-        adjustG: 0,
+        poolG: cookedG,
         cookedAt: new Date().toISOString(),
         discardedAt: null,
       };
@@ -1320,7 +1319,7 @@ async function route(
                 : sum,
             0,
           );
-        dish.adjustG = patch.leftG - dish.initialG + logged;
+        dish.poolG = patch.leftG + logged;
       } else
         dish.discardedAt = patch.discarded ? new Date().toISOString() : null;
       dishes[id] = { ...dish, rev: await bump(db) };

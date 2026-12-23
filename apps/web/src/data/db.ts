@@ -1,4 +1,10 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import {
+  openDB,
+  type DBSchema,
+  type IDBPDatabase,
+  type IDBPObjectStore,
+  type StoreNames,
+} from 'idb';
 import { DEMO } from '../demo/flag';
 import type {
   FridgeItem,
@@ -36,7 +42,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 11;
+export const DB_VERSION = 12;
 
 /** A day's active energy with when the phone sent it. */
 export type StoredEnergyDay = EnergyDay & { updatedAt: string };
@@ -179,6 +185,26 @@ export const dbName = (userId: number) =>
 /** Whose database it is: its requests name this user, whoever is on screen by then (ADR-0076). */
 export const userIdOf = (db: Db) => Number(db.name.split('-').pop());
 
+/** `initialG` and `adjustG` became `poolG` (ADR-0075 §5): counted here, so it is right offline too. */
+async function toPool(
+  store: IDBPObjectStore<
+    OctDb,
+    StoreNames<OctDb>[],
+    'readyDishes',
+    'versionchange'
+  >,
+) {
+  for (const stored of await store.getAll()) {
+    const { initialG, adjustG, ...dish } = stored as ReadyDish & {
+      initialG?: number;
+      adjustG?: number;
+    };
+    // The app before the update may have synced a dish that already has `poolG`.
+    if (initialG !== undefined)
+      void store.put({ ...dish, poolG: initialG + (adjustG ?? 0) });
+  }
+}
+
 /** The user's own database (ADR-0011 §2). */
 export function openUserDb(userId: number) {
   return openDB<OctDb>(dbName(userId), DB_VERSION, {
@@ -232,6 +258,8 @@ export function openUserDb(userId: number) {
         db.createObjectStore('energyDays', { keyPath: 'date' });
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
+      if (oldVersion >= 7 && oldVersion < 12)
+        void toPool(tx.objectStore('readyDishes'));
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

@@ -201,8 +201,7 @@ export const PILAF_READY: ReadyDish = {
   name: 'Homemade pilaf',
   per100: { kcal: 166, proteinG: 7, fatG: 7, carbsG: 20 },
   servingG: 350,
-  initialG: 2100,
-  adjustG: 0,
+  poolG: 2100,
   cookedAt: '2026-11-18T08:00:00.000Z',
   discardedAt: null,
 };

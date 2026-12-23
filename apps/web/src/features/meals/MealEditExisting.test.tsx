@@ -750,7 +750,7 @@ describe('MealEditExisting (/meal/:clientId)', () => {
         },
       ],
     });
-    const dish = { id: 1, initialG: 1000, adjustG: 0 };
+    const dish = { id: 1, poolG: 1000 };
     setup(meal);
     // Offline: the local copy keeps the edit, as the leftovers count it before any reply.
     const online = vi.mocked(fetch).getMockImplementation()!;

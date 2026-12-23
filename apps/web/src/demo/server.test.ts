@@ -993,8 +993,7 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
       cookedG: 800,
     })) as ReadyDish;
     expect(dish).toMatchObject({
-      initialG: 800,
-      adjustG: 0,
+      poolG: 800,
       discardedAt: null,
     });
     const portion = { ...input.items[0]!, grams: 300, source: 'recipe' };
@@ -1011,7 +1010,7 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     const discarded = (await patch(`/api/ready-dishes/${dish.id}`, {
       discarded: true,
     })) as ReadyDish;
-    expect(discarded.adjustG).toBe(-300);
+    expect(discarded.poolG).toBe(500);
     expect(discarded.discardedAt).not.toBeNull();
     expect((await sync(after.rev)).readyDishes).toEqual([discarded]);
 
@@ -1034,7 +1033,7 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     expect(half).toMatchObject({ split: true, items: [{ givenG: 200 }] });
     expect(
       await patch(`/api/ready-dishes/${dish.id}`, { leftG: 200 }),
-    ).toMatchObject({ adjustG: -300 });
+    ).toMatchObject({ poolG: 500 });
   });
 
   it('meal ideas are not in the demo', async () => {
