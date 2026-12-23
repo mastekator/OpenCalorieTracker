@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
   AI_PROVIDERS,
+  dayMicrosRequestSchema,
   IDEA_KCAL_CAP,
   IDEA_MIN_KCAL,
   mealIdeasRequestSchema,
@@ -14,6 +15,7 @@ import {
   ingredientModelSchema,
   toIngredient,
   type AiStatus,
+  type DayMicrosResponse,
   type IngredientModelRow,
   type IngredientsRecognition,
   type LighterResponse,
@@ -55,6 +57,11 @@ import { mealIdeas } from './ideas.js';
 import { readFridgeForIdeas } from '../fridge/routes.js';
 import { lighterRecipe } from './lighter.js';
 import { estimateRecipeMicros, askedIngredients } from './recipeMicros.js';
+import {
+  estimateDayMicros,
+  readDayDishes,
+  saveDayMicros,
+} from './dayMicros.js';
 import { storedMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
 import { parseRecipe } from './parse.js';
@@ -750,6 +757,38 @@ export function aiRoutes({
       );
       return c.json(await result);
     })
+    .post(
+      '/ai/day-micros',
+      requireUser,
+      validate('json', dayMicrosRequestSchema),
+      async (c) => {
+        const { call } = await userAi(c, db, ai);
+        const user = c.var.user;
+        const { date } = c.req.valid('json');
+        const dishes = readDayDishes(db, user.id, date);
+        if (!dishes.length)
+          return c.json({
+            estimated: 0,
+            total: 0,
+            missed: [],
+          } satisfies DayMicrosResponse);
+        // By the meals' revisions: a retry joins the call, a changed day asks afresh.
+        const revs = new Map(dishes.map((d) => [d.mealId, d.editRev]));
+        const result = once<DayMicrosResponse>(
+          `${user.id}:day-micros:${date}:${[...revs].join()}`,
+          user.id,
+          // Saved inside the call, so it is saved once and also after the client is gone.
+          async () =>
+            saveDayMicros(
+              db,
+              user.id,
+              dishes,
+              await estimateDayMicros(call, dishes),
+            ),
+        );
+        return c.json(await result);
+      },
+    )
     .post(
       '/ai/meal-ideas',
       requireUser,
