@@ -1,0 +1,54 @@
+/* Prototype for OCT-1322. Part 1 is new CSS for the app; part 2 is the prototype's own frame. No new tokens. */
+
+/* ---- 1. NEW in the app ---- */
+/* The comparison reuses .weight-why__compare; its last bar takes the colour burned calories have on charts. */
+/* A long label wraps before the bar gets too short to compare (large text). */
+.weight-why__compare--activity { grid-template-columns: auto minmax(18%, 1fr) auto; }
+.weight-why__compare--activity > div:last-child i { background: var(--color-burned); }
+.weight-why__compare--activity dd { font-variant-numeric: tabular-nums; }
+/* The step under the check-in's «Activity» row: same list item, not a part of the button. */
+.checkin__step { display: grid; padding: 0 var(--space-4) var(--space-4); }
+/* «Check the level in your profile» under a step; its label starts at the step's edge. */
+.step-link.button { justify-self: start; align-self: flex-start; height: auto; min-height: var(--tap-min); margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); text-align: start; }
+/* The activity line under the AI explanation. */
+/* Wrapped under the line, the button's label starts at the text's edge, as in .ain__err. */
+.ain__bar--ask .button { margin-inline-start: calc(-1 * var(--space-4)); }
+.report-activity__sum { margin: 0; font-size: var(--text-body-size); line-height: var(--text-body-lh); font-weight: 600; }
+
+/* ---- 2. Prototype frame ---- */
+body { padding: var(--space-10) var(--space-8); min-height: 0; }
+#doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); max-width: 1680px; margin: 0 auto; }
+#doc > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.pt { font-size: var(--text-large-title-size); line-height: var(--text-large-title-lh); letter-spacing: var(--tracking-tight); }
+.ph { font-size: var(--text-title-size); line-height: var(--text-title-lh); }
+.pp { max-width: 72ch; color: var(--color-text-secondary); }
+.frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-8); }
+.frames figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 390px; max-width: 100%; }
+figcaption { font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); color: var(--color-text-secondary); }
+figcaption b { color: var(--color-text); }
+.phone { font-size: var(--text-body-size); container: screen / inline-size; position: relative; overflow: hidden; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); background: var(--color-bg); }
+.phone .navbar { position: static; }
+.phone .page { padding-block: var(--space-4) var(--space-8); }
+.phone .report-bar { position: static; margin-bottom: calc(-1 * var(--space-8)); }
+.over { position: absolute; inset: 0; display: flex; align-items: flex-end; background: var(--color-scrim); }
+.over > .sheet { display: flex; max-height: 100%; }
+.under { min-height: 844px; }
+.phone.w320 { width: 320px; }
+.phone.xl { --text-title-size: 1.8rem; --text-large-title-size: 2.6rem; --text-headline-size: 1.45rem; --text-body-size: 1.45rem; --text-subhead-size: 1.3rem; --text-footnote-size: 1.15rem; --text-caption-size: 1.05rem; }
+.frames figure:has(.w320) { width: 320px; }
+.frames figure:has(.desk) { width: 1100px; }
+.desk { min-width: 1100px; }
+.desk .page { padding-block: var(--space-6); max-width: 1040px; }
+.scrollx { overflow-x: auto; }
+.desk .over { align-items: center; justify-content: center; }
+.ctl { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.ctl button { min-height: var(--tap-min); padding: 0 var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); cursor: pointer; }
+.ctl button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.spec { max-width: 1100px; overflow-x: auto; }
+.spec table { width: 100%; border-collapse: collapse; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); }
+.spec th, .spec td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-separator); text-align: start; vertical-align: top; }
+.spec td:first-child { font-family: var(--font-mono); font-size: var(--text-footnote-size); }
+.spec ul { display: grid; gap: var(--space-2); max-width: 80ch; padding-inline-start: var(--space-5); }
+.exp { display: grid; gap: var(--space-3); padding: var(--space-4); }
+@media (max-width: 700px) { body { padding: var(--space-10) var(--space-4); } .pv-bar { margin-inline: calc(-1 * var(--space-4)) !important; } }
+.pv-bar { flex-wrap: wrap; }
