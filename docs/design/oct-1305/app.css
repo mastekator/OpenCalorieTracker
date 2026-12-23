@@ -1,0 +1,31 @@
+/* Prototype for OCT-1305, on top of ../oct-1221 and ../oct-1233. Existing tokens only; no new tokens. */
+.demo-c { display: grid; gap: var(--space-2); width: 340px; max-width: 100%; }
+.demo-c .btn { justify-content: flex-start; text-align: left; }
+
+/* ---- existing: ui/MayContainLine, copied as is ---- */
+.row__m .may { display: flex; gap: var(--space-2); align-items: flex-start; margin-top: 2px; }
+.may svg { flex: none; width: var(--icon-size-xs); height: var(--icon-size-xs); margin-top: calc((1lh - var(--icon-size-xs)) / 2); }
+.row__m .may { hyphens: manual; }
+.may span { min-width: 0; overflow-wrap: anywhere; }
+.may b { font-weight: 600; color: var(--color-text); }
+
+/* ---- NEW: one slot above the ingredients; button, progress, error and result all live here ---- */
+.slot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.check { display: grid; grid-template-columns: var(--icon-size-sm) minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); }
+.check > svg { grid-row: 1; margin-top: calc((var(--text-body-lh) * 1em - var(--icon-size-sm)) / 2); color: var(--color-text-secondary); }
+.check > * { grid-column: 2; min-width: 0; } .check > svg { grid-column: 1; }
+.check h2 { margin: 0; font: 600 var(--text-body-size)/var(--text-body-lh) var(--font-sans); overflow-wrap: break-word; }
+.check p { margin: 0; font-size: var(--text-subhead-size); line-height: var(--text-subhead-lh); overflow-wrap: anywhere; }
+.check .names { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.check .note { margin-top: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--color-separator); font-size: var(--text-footnote-size); line-height: var(--text-footnote-lh); color: var(--color-text-secondary); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 4s; } }
+.row[aria-busy="true"] { cursor: default; }
+.ing .row__v { align-self: flex-start; padding-top: 0; }
+.ing .row { align-items: flex-start; padding-block: var(--space-2); }
+.field-chips { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.field-chips > span { font-size: var(--text-subhead-size); }
+.field-chips + .field-chips { border-top: 1px solid var(--color-separator); }
+table.copy td:first-child { min-width: 150px; color: var(--color-text-secondary); }
+.phone.short { min-height: 0; border-radius: var(--radius-lg); } .short .scroll { padding-bottom: var(--space-6); }
