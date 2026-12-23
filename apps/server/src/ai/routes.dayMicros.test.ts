@@ -124,7 +124,8 @@ it('asks only for ai and history dishes with kcal and nothing but fiber (E-3, E-
     }),
     dish('No label', 100, 89, { micros: { fiberG: 2, label: ['fiberG'] } }),
     dish('No iron', 100, 89, { micros: { ironMg: 1 } }),
-    dish('No photo', 100, 89, { micros: { fiberG: 2, photo: {} } }),
+    dish('Yes photo', 100, 89, { micros: { fiberG: 2, photo: {} } }),
+    dish('No photo', 100, 89, { micros: { fiberG: 2, ironMg: 0, photo: {} } }),
   ]);
   await t.add([dish('No other day', 100, 89)], {
     eatenAt: '2026-01-09T12:00:00.000Z',
@@ -132,8 +133,8 @@ it('asks only for ai and history dishes with kcal and nothing but fiber (E-3, E-
   });
   expect(await t.asked()).toEqual({
     estimated: 0,
-    total: 3,
-    missed: ['Yes ai', 'Yes history', 'Yes fiber'],
+    total: 4,
+    missed: ['Yes ai', 'Yes history', 'Yes fiber', 'Yes photo'],
     edited: [],
   });
 });
@@ -204,15 +205,18 @@ it('fills a plain and a composite dish; everything else stays, revisions grow, n
 });
 
 it('keeps the saved fiber of both kinds of dishes, whole or partial', async () => {
-  const model = mockModel({ dishes: [plain(0), mixed(1), mixed(2)] });
+  const model = mockModel({ dishes: [plain(0), mixed(1), mixed(2), plain(3)] });
   const t = await setup(model);
   const { id } = await t.add([
     { ...banana, micros: { fiberG: 1.1 } },
     { ...salad, micros: { fiberG: 1.2 } },
     { ...salad, micros: { fiberG: 1.3, known: { fiberG: 0.6 } } },
+    { ...banana, micros: { fiberG: 1.4, photo: {} } },
   ]);
-  expect((await t.asked()).estimated).toBe(3);
-  const [one, two, three] = (await t.stored(id)).items.map((i) => i.micros!);
+  expect((await t.asked()).estimated).toBe(4);
+  const [one, two, three, four] = (await t.stored(id)).items.map(
+    (i) => i.micros!,
+  );
   expect(one!.fiberG).toBe(1.1);
   expect(one!.known).toBeUndefined();
   expect(two!.fiberG).toBe(1.2);
@@ -220,6 +224,8 @@ it('keeps the saved fiber of both kinds of dishes, whole or partial', async () =
   expect(two!.known!.potassiumMg).toBeCloseTo(0.75);
   expect(three!.fiberG).toBe(1.3);
   expect(three!.known!.fiberG).toBe(0.6);
+  expect(four!.fiberG).toBe(1.4);
+  expect(four!.potassiumMg).toBeGreaterThan(0);
 });
 
 it('a bad composition leaves only its own dish without an estimate', async () => {

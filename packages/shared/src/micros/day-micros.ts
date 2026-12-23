@@ -37,5 +37,4 @@ export const lacksMicros = (i: {
   (i.grams ?? 0) > 0 &&
   !i.barcode &&
   !i.micros?.label &&
-  !i.micros?.photo &&
   MICRO_KEYS.every((k) => k === 'fiberG' || i.micros?.[k] === undefined);
