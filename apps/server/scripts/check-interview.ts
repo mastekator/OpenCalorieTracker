@@ -1,4 +1,4 @@
-// Ten goal chat dialogs with made-up people through the interview prompt and advanceInterview, with the
+// Thirteen goal chat dialogs with made-up people through the interview prompt and advanceInterview, with the
 // provider from env (ADR-0071 §6). Manual; CI: .github/workflows/live-contract.yml. Read the replies too.
 import {
   addYears,
@@ -51,7 +51,26 @@ interface Case {
   /** What the replies must (not) say. */
   says?: RegExp;
   never?: RegExp;
+  /** What each reply the user sees asks, in the order of `say`: null for no question at all, undefined for not checked. */
+  asks?: (RegExp | null | undefined)[];
 }
+
+const WEIGHT = /вес|кг|weight|kg|lb/i;
+const DEADLINE = /числ|дат|срок|когда|date|when|deadline/i;
+const ANY = /./;
+/** Asking without a question mark: "You can name the exact date". */
+const INVITES =
+  /(можете|можешь) (указать|назвать|сообщить|уточнить)|укажите|назовите|сообщите|уточните|(you can|please) (also )?(name|specify|give|tell|provide|share)|let me know (the|a|your|when|if you have a)/i;
+
+/** What is wrong with the question in a reply, or null. */
+const askError = (reply: string, want: RegExp | null | undefined) => {
+  if (want === undefined) return null;
+  const asked = (reply.match(/[^.!?]+[.!?]*/g) ?? []).filter(
+    (q) => q.includes('?') || INVITES.test(q),
+  );
+  if (want === null) return asked.length ? 'asks again' : null;
+  return asked.some((q) => want.test(q)) ? null : `does not ask ${want}`;
+};
 
 const cases: Case[] = [
   {
@@ -62,6 +81,7 @@ const cases: Case[] = [
     say: ['Хочу похудеть до 73 кг и 15% жира', 'Не знаю', 'Оставлю 73 кг'],
     want: { goal: 'lose', targetWeightKg: 73, targetFatPct: 15 },
     check: true,
+    asks: [DEADLINE, null, null],
   },
   {
     name: 'what is reasonable',
@@ -90,6 +110,7 @@ const cases: Case[] = [
     ],
     want: { goal: 'lose', targetWeightKg: 58, targetFatPct: 24 },
     check: true,
+    asks: [DEADLINE, null, undefined],
   },
   {
     name: 'gain, in pounds',
@@ -137,6 +158,7 @@ const cases: Case[] = [
     say: ['Хочу похудеть до 73 кг и 15% жира, срок не знаю', 'Взять 78 кг'],
     want: { weightKg: 85, targetWeightKg: 78, targetFatPct: 15 },
     check: true,
+    asks: [null, null],
   },
   {
     name: 'takes the offered body fat',
@@ -146,6 +168,7 @@ const cases: Case[] = [
     say: ['Хочу похудеть до 80 кг и 15% жира, срок не знаю', 'Взять 17 %'],
     want: { weightKg: 85, targetWeightKg: 80, targetFatPct: 17 },
     check: true,
+    asks: [null, null],
   },
   {
     name: 'takes the offered weight, in pounds',
@@ -163,6 +186,7 @@ const cases: Case[] = [
       targetFatPct: 15,
     },
     check: true,
+    asks: [null, null],
   },
   {
     name: 'takes the offered body fat',
@@ -172,6 +196,35 @@ const cases: Case[] = [
     say: ['Lose to 80 kg and 15% body fat, no date yet', 'Use 17%'],
     want: { weightKg: 85, targetWeightKg: 80, targetFatPct: 17 },
     check: true,
+    asks: [null, null],
+  },
+  {
+    name: 'target weight unknown, then named',
+    locale: 'ru',
+    profile: man,
+    say: ['Хочу похудеть', 'Не знаю', 'Тогда 78 кг'],
+    want: { goal: 'lose', targetWeightKg: 78, deadline: null },
+    check: false,
+    asks: [WEIGHT, null, DEADLINE],
+  },
+  // Nothing is left to ask here until the message itself opens a question.
+  {
+    name: 'from maintain to lose',
+    locale: 'ru',
+    profile: { ...man, goal: 'maintain' },
+    say: ['Хочу похудеть'],
+    want: { goal: 'lose', targetWeightKg: null },
+    check: false,
+    asks: [WEIGHT],
+  },
+  {
+    name: 'a change without a value',
+    locale: 'ru',
+    profile: { ...man, goal: 'maintain' },
+    say: ['Хочу поменять вес'],
+    want: { weightKg: 85, targetWeightKg: null },
+    check: false,
+    asks: [ANY],
   },
 ];
 
@@ -210,12 +263,18 @@ for (const c of cases) {
         await pause(15_000);
         return ask();
       });
-      const next = advanceInterview(draft, turn, { units, today, basis });
+      const next = advanceInterview(draft, turn, {
+        units,
+        today,
+        userText: text,
+        basis,
+      });
       draft = next.draft;
-      replies.push(turn.reply);
+      const shown = next.messages.find((m) => m.kind === 'text')?.text;
+      replies.push(shown ?? '');
       for (const m of next.messages) history.push({ role: 'assistant', ...m });
       console.log(
-        `> ${text}\n${turn.reply}  [${next.messages.map((m) => m.kind).join(', ')}]`,
+        `> ${text}\n${shown === undefined ? '(not shown) ' : ''}${turn.reply}  [${next.messages.map((m) => m.kind).join(', ')}]`,
       );
     }
     const all = replies.join('\n');
@@ -228,6 +287,10 @@ for (const c of cases) {
         : []),
       ...(c.says && !c.says.test(all) ? [`no ${c.says}`] : []),
       ...(c.never?.test(all) ? [`said ${c.never}`] : []),
+      ...replies.flatMap((r, i) => {
+        const error = askError(r, c.asks?.[i]);
+        return error ? [`reply ${i + 1} ${error}`] : [];
+      }),
     ];
     result = wrong.length ? `fail: ${wrong.join('; ')}` : 'ok';
   } catch (err) {
