@@ -98,6 +98,10 @@
   line-height: var(--text-subhead-lh);
   color: var(--color-text-secondary);
 }
+.ain__err .button {
+  /* Wrapped under the text, its label starts at the text's edge. */
+  margin-inline-start: calc(-1 * var(--space-4));
+}
 @keyframes ain-in {
   from {
     opacity: 0;
