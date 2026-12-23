@@ -28,7 +28,7 @@ androidWebViewHierarchy: devtools
     env:
       LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
@@ -36,14 +36,14 @@ androidWebViewHierarchy: devtools
 # From the background on another tab: going back to Today shows that the link worked.
 - tapOn: 'Profile'
 - extendedWaitUntil:
-    notVisible: 'Just kcal'
+    notVisible: 'Eaten today'
     timeout: 15000
 - runFlow:
     file: common/open-link-from-background.yaml
     env:
       LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
@@ -59,7 +59,7 @@ androidWebViewHierarchy: devtools
     timeout: 60000
 - tapOn: 'Cancel'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
@@ -72,7 +72,7 @@ androidWebViewHierarchy: devtools
     timeout: 60000
 - tapOn: 'Cancel'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
@@ -80,14 +80,14 @@ androidWebViewHierarchy: devtools
 # The app is still connected to the first server: its link asks nothing.
 - tapOn: 'Profile'
 - extendedWaitUntil:
-    notVisible: 'Just kcal'
+    notVisible: 'Eaten today'
     timeout: 15000
 - runFlow:
     file: common/open-link-from-background.yaml
     env:
       LINK: 'opencalorietracker://connect?url=http%3A%2F%2Flocalhost%3A3310'
 - extendedWaitUntil:
-    visible: 'Just kcal'
+    visible: 'Eaten today'
     timeout: 60000
 - waitForAnimationToEnd
 - assertNotVisible: 'Connect to another server.*'
@@ -111,10 +111,10 @@ androidWebViewHierarchy: devtools
       - launchApp:
           stopApp: false
       - extendedWaitUntil:
-          visible: 'Just kcal'
+          visible: 'Eaten today'
           timeout: 60000
       - waitForAnimationToEnd
-      - assertVisible: 'Just kcal'
+      - assertVisible: 'Eaten today'
       - assertNotVisible: 'Shutter.*|Take Picture'
 
 # No access to photos, iOS only: the app asks for no permission in Android. Last, as a changed permission restarts the app.

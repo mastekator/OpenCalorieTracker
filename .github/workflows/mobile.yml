@@ -60,7 +60,8 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Room for one repeat of the flows.
+    timeout-minutes: 35
     steps:
       - &checkout
         uses: actions/checkout@v7

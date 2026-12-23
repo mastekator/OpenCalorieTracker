@@ -39,7 +39,9 @@ export function MacroSplit(grams: Props) {
               {t(`macro.${m}`)}
             </dt>
             <dd className="macro-split__value">
-              {g.format(Math.round(grams[m]))}{' '}
+              <span className="macro-split__grams">
+                {g.format(Math.round(grams[m]))}
+              </span>{' '}
               <small>{pct.format(shares[m] / 100)}</small>
             </dd>
           </div>

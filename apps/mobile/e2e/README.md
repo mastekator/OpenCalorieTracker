@@ -75,4 +75,8 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
 - `health-water.yaml` turns the Water module on, logs and deletes water in the app and deletes the log from Health;
   it ends with the test samples deleted and «Water» off. Editing a log is covered by unit tests (`planWater`), not here.
 
+The flows share one server and run in any order, so a flow must not rely on what another one left there. To see Today,
+wait for «Eaten today»: it is at the top whatever modules are on, while the buttons below may be off the screen.
+It is there only without a daily norm, so no flow may set one.
+
 On a failure Maestro keeps screenshots and logs in `~/.maestro/tests`.
