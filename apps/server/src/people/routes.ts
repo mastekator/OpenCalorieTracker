@@ -1,0 +1,238 @@
+import type { Database } from 'better-sqlite3';
+import { Hono, type Context } from 'hono';
+import {
+  PEOPLE_INVITES_MAX,
+  peopleCodeSchema,
+  personPatchSchema,
+  type NewPeopleInvite,
+  type PeopleInvite,
+  type PeopleInviteCheck,
+  type Person,
+} from '@oct/shared';
+import type { AppDeps } from '../app.js';
+import { requireUser, type AuthEnv } from '../auth/session.js';
+import { ApiError } from '../http/errors.js';
+import { validate } from '../http/validate.js';
+import { randomCode, setupCodeHash } from '../setup/code.js';
+import { bumpPeople, readPeople, removeLink } from './links.js';
+
+const HOUR = 60 * 60 * 1000;
+export const PEOPLE_INVITE_TTL = 24 * HOUR;
+/** Wrong codes per user per hour (ADR-0072 §2). */
+export const PEOPLE_CODE_MAX_FAILS = 10;
+
+const ACTIVE = 'used_at IS NULL AND revoked_at IS NULL AND expires_at > ?';
+
+const rowId = (raw: string) => {
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n)) throw new ApiError(404, 'not_found');
+  return n;
+};
+
+const readName = (db: Database, userId: number) =>
+  db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(userId) as
+    string | null;
+
+/** The email never stands in for a missing name (AC-A.4). */
+function requireName(db: Database, userId: number) {
+  if (!readName(db, userId)) throw new ApiError(409, 'name_required');
+}
+
+/**
+ * The invitation behind a code that `userId` may accept. Whether the code works is checked first:
+ * a dead one must not reveal whose it was.
+ */
+function findInvite(db: Database, code: string, userId: number, now: number) {
+  const invite = db
+    .prepare(
+      `SELECT id, user_id AS inviterId FROM people_invites WHERE code_hash = ? AND ${ACTIVE}`,
+    )
+    .get(setupCodeHash(code), now) as
+    { id: number; inviterId: number } | undefined;
+  if (!invite) throw new ApiError(404, 'invite_invalid');
+  if (invite.inviterId === userId) throw new ApiError(409, 'invite_own');
+  if (
+    db
+      .prepare('SELECT 1 FROM people WHERE user_id = ? AND person_id = ?')
+      .get(userId, invite.inviterId)
+  )
+    throw new ApiError(409, 'already_linked');
+  return invite;
+}
+
+/** Links between users (ADR-0072 §3): session only, absent from API v1 and MCP. */
+export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
+  // shortcut: per-process fixed window; fine for one container, a restart resets it.
+  const fails = new Map<number, { start: number; count: number }>();
+
+  /** Runs `use` unless the user guessed too often; only a wrong code counts as a guess. */
+  const guarded = <T>(
+    c: Pick<Context, 'header'>,
+    userId: number,
+    now: number,
+    use: () => T,
+  ): T => {
+    let w = fails.get(userId);
+    if (w && now - w.start >= HOUR) {
+      fails.delete(userId);
+      w = undefined;
+    }
+    if (w && w.count >= PEOPLE_CODE_MAX_FAILS) {
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((w.start + HOUR - now) / 1000),
+      );
+      c.header('Retry-After', String(retryAfterSec));
+      throw new ApiError(429, 'too_many_attempts', { retryAfterSec });
+    }
+    try {
+      return use();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'invite_invalid')
+        fails.set(userId, {
+          start: w?.start ?? now,
+          count: (w?.count ?? 0) + 1,
+        });
+      throw err;
+    }
+  };
+
+  return new Hono<AuthEnv>()
+    .get('/people/invites', requireUser, (c) => {
+      const rows = db
+        .prepare(
+          `SELECT id, expires_at AS expiresAt FROM people_invites WHERE user_id = ? AND ${ACTIVE} ORDER BY id`,
+        )
+        .all(c.var.user.id, Date.now()) as { id: number; expiresAt: number }[];
+      return c.json(
+        rows.map((r): PeopleInvite => ({
+          id: r.id,
+          expiresAt: new Date(r.expiresAt).toISOString(),
+        })),
+      );
+    })
+    .post('/people/invites', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const now = Date.now();
+      const expiresAt = now + PEOPLE_INVITE_TTL;
+      const code = randomCode();
+      const id = db.transaction(() => {
+        requireName(db, userId);
+        const active = db
+          .prepare(
+            `SELECT COUNT(*) FROM people_invites WHERE user_id = ? AND ${ACTIVE}`,
+          )
+          .pluck()
+          .get(userId, now) as number;
+        if (active >= PEOPLE_INVITES_MAX)
+          throw new ApiError(409, 'invite_limit');
+        return db
+          .prepare(
+            'INSERT INTO people_invites (user_id, code_hash, expires_at) VALUES (?, ?, ?)',
+          )
+          .run(userId, setupCodeHash(code), expiresAt)
+          .lastInsertRowid as number;
+      })();
+      return c.json(
+        {
+          id,
+          code,
+          expiresAt: new Date(expiresAt).toISOString(),
+        } satisfies NewPeopleInvite,
+        201,
+      );
+    })
+    .delete('/people/invites/:id', requireUser, (c) => {
+      const now = Date.now();
+      const { changes } = db
+        .prepare(
+          `UPDATE people_invites SET revoked_at = ? WHERE id = ? AND user_id = ? AND ${ACTIVE}`,
+        )
+        .run(now, rowId(c.req.param('id')), c.var.user.id, now);
+      if (!changes) throw new ApiError(404, 'not_found');
+      return c.body(null, 204);
+    })
+    .post(
+      '/people/invites/check',
+      requireUser,
+      validate('json', peopleCodeSchema),
+      (c) => {
+        const now = Date.now();
+        const { code } = c.req.valid('json');
+        const { inviterId } = guarded(c, c.var.user.id, now, () =>
+          findInvite(db, code, c.var.user.id, now),
+        );
+        return c.json({
+          name: readName(db, inviterId)!,
+        } satisfies PeopleInviteCheck);
+      },
+    )
+    .post(
+      '/people/invites/accept',
+      requireUser,
+      validate('json', peopleCodeSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const now = Date.now();
+        const { code } = c.req.valid('json');
+        // Any error rolls back, so a 409 does not burn the code.
+        const accept = db.transaction((): Person => {
+          const { id, inviterId } = findInvite(db, code, userId, now);
+          requireName(db, userId);
+          db.prepare('UPDATE people_invites SET used_at = ? WHERE id = ?').run(
+            now,
+            id,
+          );
+          const link = db.prepare(
+            'INSERT INTO people (user_id, person_id, created_at) VALUES (?, ?, ?)',
+          );
+          link.run(inviterId, userId, now);
+          const { lastInsertRowid } = link.run(userId, inviterId, now);
+          bumpPeople(db, inviterId);
+          bumpPeople(db, userId);
+          return readPeople(db, userId).find((p) => p.id === lastInsertRowid)!;
+        });
+        // Immediate: the code is read and marked used under one write lock.
+        return c.json(
+          guarded(c, userId, now, () => accept.immediate()),
+          201,
+        );
+      },
+    )
+    .patch(
+      '/people/:id',
+      requireUser,
+      validate('json', personPatchSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const id = rowId(c.req.param('id'));
+        const { shareDishes } = c.req.valid('json');
+        const person = db.transaction(() => {
+          const personId = db
+            .prepare(
+              'UPDATE people SET share_dishes = ? WHERE id = ? AND user_id = ? RETURNING person_id',
+            )
+            .pluck()
+            .get(shareDishes ? 1 : 0, id, userId) as number | undefined;
+          if (personId === undefined) throw new ApiError(404, 'not_found');
+          bumpPeople(db, userId);
+          bumpPeople(db, personId);
+          return readPeople(db, userId).find((p) => p.id === id)!;
+        })();
+        return c.json(person);
+      },
+    )
+    .delete('/people/:id', requireUser, (c) => {
+      const userId = c.var.user.id;
+      const id = rowId(c.req.param('id'));
+      db.transaction(() => {
+        const personId = db
+          .prepare('SELECT person_id FROM people WHERE id = ? AND user_id = ?')
+          .pluck()
+          .get(id, userId) as number | undefined;
+        if (personId === undefined) throw new ApiError(404, 'not_found');
+        removeLink(db, userId, personId);
+      })();
+      return c.body(null, 204);
+    });
+}

@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import {
+  accountNameSchema,
   accountSettingsPatchSchema,
   photoRetentionImpactQuerySchema,
   photoRetentionSchema,
@@ -9,6 +10,7 @@ import {
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { validate } from '../http/validate.js';
+import { bumpPeople, linkedIds } from '../people/links.js';
 import { sweepPhotos } from '../photos/sweep.js';
 import { bumpRev } from '../sync/rev.js';
 
@@ -149,6 +151,24 @@ export function accountRoutes({ db, config }: AppDeps) {
             now: Date.now(),
           }) as number;
         return c.json({ willDelete });
+      },
+    )
+    .put(
+      '/account/name',
+      requireUser,
+      validate('json', accountNameSchema),
+      (c) => {
+        const userId = c.var.user.id;
+        const { name } = c.req.valid('json');
+        db.transaction(() => {
+          db.prepare('UPDATE users SET name = ? WHERE id = ?').run(
+            name,
+            userId,
+          );
+          for (const id of [userId, ...linkedIds(db, userId)])
+            bumpPeople(db, id);
+        })();
+        return c.json({ name });
       },
     )
     .put(

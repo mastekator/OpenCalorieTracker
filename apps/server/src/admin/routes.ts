@@ -62,6 +62,7 @@ import { requireAdmin, type AuthEnv, type User } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { draftPath } from '../imports/draft.js';
+import { leavePeople } from '../people/links.js';
 import { deleteUserPhotos } from '../photos/store.js';
 
 interface TestRunRow {
@@ -655,9 +656,10 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
           )
           .pluck()
           .all(userId) as number[];
-        const { changes } = db
-          .prepare('DELETE FROM users WHERE id = ?')
-          .run(userId);
+        const { changes } = db.transaction(() => {
+          leavePeople(db, userId);
+          return db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+        })();
         if (!changes) throw new ApiError(404, 'not_found');
         try {
           await deleteUserPhotos(config.dataDir, userId);

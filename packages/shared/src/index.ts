@@ -27,6 +27,10 @@ export type ErrorCode =
   | 'invite_used'
   | 'invite_invalid'
   | 'invite_expired'
+  | 'invite_own'
+  | 'invite_limit'
+  | 'already_linked'
+  | 'name_required'
   | 'native_code_invalid'
   | 'registration_failed'
   | 'too_many_attempts'
@@ -170,6 +174,7 @@ export * from './barcodes/amount.js';
 export * from './foods/foods.js';
 export * from './illustrations/dictionary.js';
 export * from './energy.js';
+export * from './people.js';
 export * from './sync.js';
 export * from './weight/schemas.js';
 export * from './weight/trend.js';

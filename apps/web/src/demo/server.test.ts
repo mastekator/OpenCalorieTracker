@@ -266,9 +266,10 @@ describe('demoApi', () => {
     const err = await demoApi('/api/tokens', any, {}).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 503, code: 'demo_unavailable' });
-    await expect(
-      demoApi('/api/drinks', any, { method: 'POST', body: {} }),
-    ).rejects.toMatchObject({ code: 'demo_unavailable' });
+    for (const path of ['/api/drinks', '/api/people/invites'])
+      await expect(
+        demoApi(path, any, { method: 'POST', body: {} }),
+      ).rejects.toMatchObject({ code: 'demo_unavailable' });
   });
 });
 

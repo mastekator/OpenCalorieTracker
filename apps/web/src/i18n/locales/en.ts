@@ -5738,6 +5738,12 @@ export const en = {
     invite_used: 'This invitation has already been used',
     invite_invalid: 'This link is invalid or has been revoked',
     invite_expired: 'This link has expired',
+    invite_own: 'This is your own invitation. Send it to someone else',
+    invite_limit:
+      'You already have 10 open invitations. Revoke one or wait until it expires',
+    already_linked: 'You are already connected with this person',
+    name_required:
+      'Enter your name first, so the other person knows who you are',
     native_code_invalid: 'Sign-in didn’t complete. Try again',
     registration_failed: 'Could not create an account with these details',
     too_many_attempts: 'Too many attempts. Try again later',

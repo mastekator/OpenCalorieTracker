@@ -222,12 +222,13 @@ describe('GET /api/sync', () => {
 
     const p1 = await t.sync(0);
     expect(p1.more).toBe(true);
-    expect(p1.meals).toHaveLength(500);
+    // The never-changed list of people (rev 0) takes the first slot.
+    expect(p1.meals).toHaveLength(499);
     expect(p1.settings).toBeUndefined();
-    expect(p1.rev).toBe(500);
+    expect(p1.rev).toBe(499);
     const p2 = await t.sync(p1.rev);
     expect(p2.more).toBe(false);
-    expect(p2.meals).toHaveLength(1);
+    expect(p2.meals).toHaveLength(2);
     expect(p2.settings).toMatchObject({ theme: 'light' });
     expect(p2.rev).toBe(502);
   });
@@ -286,6 +287,7 @@ describe('GET /api/sync', () => {
       meals: [],
       deletedMealClientIds: [],
       settings: expect.objectContaining({ theme: 'system', settingsRev: 0 }),
+      people: [],
     });
   });
 
@@ -464,16 +466,16 @@ describe('GET /api/sync', () => {
       for (let i = 0; i <= SYNC_PAGE_SIZE; i++)
         insert.run(userId, addDays('2020-01-01', i), bumpRev(t.db, userId));
     })();
-    // Never-changed settings (rev 0) take the first slot of the first page.
+    // Never-changed settings and people (rev 0) take the first two slots of the first page.
     const p1 = await t.sync(0);
     expect(p1.more).toBe(true);
     expect(p1.settings).toBeDefined();
-    expect(p1.weighings).toHaveLength(SYNC_PAGE_SIZE - 1);
-    expect(p1.rev).toBe(SYNC_PAGE_SIZE - 1);
+    expect(p1.weighings).toHaveLength(SYNC_PAGE_SIZE - 2);
+    expect(p1.rev).toBe(SYNC_PAGE_SIZE - 2);
     const p2 = await t.sync(p1.rev);
     expect(p2.more).toBe(false);
     expect(p2.weighings).toEqual(
-      [SYNC_PAGE_SIZE - 1, SYNC_PAGE_SIZE].map((i) => ({
+      [SYNC_PAGE_SIZE - 2, SYNC_PAGE_SIZE - 1, SYNC_PAGE_SIZE].map((i) => ({
         date: addDays('2020-01-01', i),
         weightKg: 70,
         bodyFatPct: null,
@@ -495,7 +497,7 @@ describe('GET /api/sync', () => {
       .run(userId, Date.now());
     // Replay 0009 (and the migrations after it) over a profile saved before it existed.
     t.db.exec(
-      'ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg; ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX cooks_recipe_id; DROP INDEX ready_dishes_recipe_id; DROP TABLE server_flags; DROP INDEX recipe_ingredients_fridge_item_id; DROP INDEX cook_writeoffs_fridge_item_id; ALTER TABLE cook_writeoffs DROP COLUMN unit; ALTER TABLE ready_dishes DROP COLUMN micros_100; ALTER TABLE meal_items DROP COLUMN micros; ALTER TABLE recipe_ingredients DROP COLUMN micros; ALTER TABLE food_products DROP COLUMN micros_100; ALTER TABLE users DROP COLUMN micros_enabled; DROP TABLE cook_writeoffs; DROP TABLE cooks; ALTER TABLE recipe_ingredients DROP COLUMN fridge_item_id; DROP TABLE fridge_items; DROP TABLE photo_ai; DROP TABLE ai_fallback; ALTER TABLE meal_items DROP COLUMN may_contain; DROP TABLE report_usage; DROP TABLE reports; ALTER TABLE profiles DROP COLUMN diet_custom; ALTER TABLE profiles DROP COLUMN diet_avoid; ALTER TABLE profiles DROP COLUMN diet_type; DROP TABLE supplement_tombstones; DROP TABLE supplement_doses; DROP TABLE supplements; ALTER TABLE users DROP COLUMN supplements_enabled; ALTER TABLE users DROP COLUMN favorite_drinks; DROP INDEX meal_items_ready_dish_id; ALTER TABLE meal_items DROP COLUMN ready_dish_id; DROP TABLE ready_dishes; DROP TABLE weighings; DROP TABLE ai_settings; DROP TABLE setup_code; DROP TABLE ai_test_runs; DROP TABLE ai_limits; ' +
+      'DROP TABLE people_invites; DROP TABLE people; ALTER TABLE users DROP COLUMN people_rev; ALTER TABLE meals DROP COLUMN split; ALTER TABLE meal_items DROP COLUMN given_g; ALTER TABLE profiles DROP COLUMN target_fat_pct; ALTER TABLE weighings DROP COLUMN health_id; ALTER TABLE weighings DROP COLUMN health_edited; ALTER TABLE drink_entries DROP COLUMN health_id; ALTER TABLE drink_entries DROP COLUMN health_edited; DROP TABLE checkin_explanations; ALTER TABLE users DROP COLUMN checkin_explain_enabled; ALTER TABLE users DROP COLUMN report_body; ALTER TABLE weighings DROP COLUMN import_id; ALTER TABLE weighings DROP COLUMN body_fat_pct; DROP TABLE user_product_micros; ALTER TABLE drink_entries DROP COLUMN barcode; ALTER TABLE drink_entries DROP COLUMN micros; DROP INDEX api_tokens_grant; ALTER TABLE api_tokens DROP COLUMN grant_id; DROP TABLE oauth_codes; DROP TABLE oauth_grants; DROP TABLE oauth_clients; DROP TABLE mcp_writes; ALTER TABLE meals DROP COLUMN by_assistant; ALTER TABLE users DROP COLUMN mcp_write; ALTER TABLE users DROP COLUMN mcp_diet; ALTER TABLE food_products DROP COLUMN composition_serving; ALTER TABLE supplement_doses DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN composition; ALTER TABLE supplements DROP COLUMN barcode; ALTER TABLE users DROP COLUMN burned_chart_style; ALTER TABLE users DROP COLUMN checkin_seen_week; ALTER TABLE users DROP COLUMN goal_kept_at_kg; ALTER TABLE ai_settings DROP COLUMN report_model; ALTER TABLE user_ai_settings DROP COLUMN report_model; ALTER TABLE users DROP COLUMN report_profile; ALTER TABLE users DROP COLUMN report_weight; DROP TABLE native_codes; DROP TABLE energy_days; DROP INDEX cooks_recipe_id; DROP INDEX ready_dishes_recipe_id; DROP TABLE server_flags; DROP INDEX recipe_ingredients_fridge_item_id; DROP INDEX cook_writeoffs_fridge_item_id; ALTER TABLE cook_writeoffs DROP COLUMN unit; ALTER TABLE ready_dishes DROP COLUMN micros_100; ALTER TABLE meal_items DROP COLUMN micros; ALTER TABLE recipe_ingredients DROP COLUMN micros; ALTER TABLE food_products DROP COLUMN micros_100; ALTER TABLE users DROP COLUMN micros_enabled; DROP TABLE cook_writeoffs; DROP TABLE cooks; ALTER TABLE recipe_ingredients DROP COLUMN fridge_item_id; DROP TABLE fridge_items; DROP TABLE photo_ai; DROP TABLE ai_fallback; ALTER TABLE meal_items DROP COLUMN may_contain; DROP TABLE report_usage; DROP TABLE reports; ALTER TABLE profiles DROP COLUMN diet_custom; ALTER TABLE profiles DROP COLUMN diet_avoid; ALTER TABLE profiles DROP COLUMN diet_type; DROP TABLE supplement_tombstones; DROP TABLE supplement_doses; DROP TABLE supplements; ALTER TABLE users DROP COLUMN supplements_enabled; ALTER TABLE users DROP COLUMN favorite_drinks; DROP INDEX meal_items_ready_dish_id; ALTER TABLE meal_items DROP COLUMN ready_dish_id; DROP TABLE ready_dishes; DROP TABLE weighings; DROP TABLE ai_settings; DROP TABLE setup_code; DROP TABLE ai_test_runs; DROP TABLE ai_limits; ' +
         'DROP TABLE recipe_tombstones; DROP TABLE recipe_steps; DROP TABLE recipe_ingredients; DROP TABLE recipes; ' +
         'DROP TABLE edible_prefs; DROP TABLE product_prefs; DROP TABLE user_products; DROP TABLE food_products; DROP TABLE integration_settings; ALTER TABLE users DROP COLUMN off_enabled; ALTER TABLE users DROP COLUMN off_hint_at; ALTER TABLE meals DROP COLUMN edit_rev; ALTER TABLE users DROP COLUMN last_export_at; ALTER TABLE users DROP COLUMN last_export_format; DROP INDEX meals_import; ALTER TABLE meals DROP COLUMN import_id; DROP TABLE imports; DROP TABLE api_tokens; ALTER TABLE users DROP COLUMN time_zone; DROP TABLE webhook_schedule; DROP TABLE webhook_deliveries; DROP TABLE webhook_outbox; DROP TABLE webhooks; ALTER TABLE users DROP COLUMN mcp_enabled; DROP TABLE ai_consents; ALTER TABLE meals DROP COLUMN ai_source; ALTER TABLE users DROP COLUMN ai_notice_seen; DROP TABLE instance_ai; DROP TABLE user_ai_settings; ALTER TABLE meal_items DROP COLUMN ai_grams; ALTER TABLE meals DROP COLUMN logged_at; ALTER TABLE meals DROP COLUMN recognized; DROP TABLE water_goals; DROP TABLE drink_entries; DROP TABLE drinks; ALTER TABLE users DROP COLUMN hidden_drinks; ALTER TABLE users DROP COLUMN water_enabled; DROP TABLE challenge_months; DROP TABLE awards; ALTER TABLE users DROP COLUMN streaks_enabled; DROP TABLE chatgpt_auth; ALTER TABLE users DROP COLUMN norm_snoozed_until; ALTER TABLE users DROP COLUMN norm_suggest_enabled; ALTER TABLE profiles DROP COLUMN norm_adaptive_at',
     );
@@ -562,10 +564,10 @@ describe('GET /api/sync', () => {
       await t.call(t.cookie, 'POST', '/drink-entries', entry());
     const p1 = await t.sync(0);
     expect(p1.more).toBe(true);
-    expect(p1.drinkEntries).toHaveLength(SYNC_PAGE_SIZE - 1);
+    expect(p1.drinkEntries).toHaveLength(SYNC_PAGE_SIZE - 2);
     const p2 = await t.sync(p1.rev);
     expect(p2.more).toBe(false);
-    expect(p2.drinkEntries).toHaveLength(2);
+    expect(p2.drinkEntries).toHaveLength(3);
   });
 
   it('needs a session and a valid since', async () => {
