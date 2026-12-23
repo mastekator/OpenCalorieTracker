@@ -1441,7 +1441,12 @@ describe('recalculation from the photo (OCT-62)', () => {
         screen.getByRole('textbox', { name: 'What should I fix?' }),
         { target: { value: 'porridge' } },
       );
-      fireEvent.click(button(again ? 'Recognize again' : 'Refine'));
+      // With a text typed there are two «Recognize again».
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: again ? 'Recognize again' : 'Refine',
+        })[0]!,
+      );
       await screen.findByText('Porridge');
       fireEvent.click(button('Save'));
       await waitFor(() => expect(sent).toHaveLength(1));

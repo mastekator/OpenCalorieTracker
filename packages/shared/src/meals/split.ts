@@ -1,4 +1,4 @@
-import { scaleMicros, type Micros } from '../micros/micros.js';
+import { scaleMicros } from '../micros/micros.js';
 import { scaleItem, type Nutrients } from '../nutrition.js';
 import { round1 } from '../units.js';
 
