@@ -18,6 +18,7 @@ import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { List, ListRow } from '../List/List';
 import { useOnline } from '../OfflineBar/OfflineBar';
+import { useHeld } from '../useHeld';
 import { useWeight } from '../weightUnits';
 
 /** Typing pause before the database is asked; the AbortController drops what is still in flight. */
@@ -36,9 +37,6 @@ export type SearchOff = (
   q: string,
   signal: AbortSignal,
 ) => Promise<OffSearchResponse>;
-
-/** A click comes a moment after the finger is lifted (iOS); later than this there will be none. */
-export const CLICK_WAIT_MS = 350;
 
 /** Under 2 letters nothing is searched, as on the server (E-10.2). */
 export const searchable = (q: string) =>
@@ -184,8 +182,8 @@ type Props = {
 export function FoodSearch({
   query,
   units,
-  recipes,
-  products,
+  recipes: liveRecipes,
+  products: liveProducts,
   history,
   foods,
   off: offSearch,
@@ -200,18 +198,18 @@ export function FoodSearch({
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units);
-  const online = useOnline();
+  const liveOnline = useOnline();
   const q = query.trim().slice(0, 100);
   const code = onBarcode ? codeOf(q) : null;
   const active = searchable(q);
   const key = searchKey(q);
-  const { base, more } = useBase(q, foods, active && online);
-  const off = useOff(
+  const db = useBase(q, foods, active && liveOnline);
+  const liveOff = useOff(
     q,
     offSearch,
-    online && !code && (key.match(/\p{L}/gu)?.length ?? 0) >= 3,
+    liveOnline && !code && (key.match(/\p{L}/gu)?.length ?? 0) >= 3,
   );
-  const [past, setPast] = useState<{ q: string; dishes: HistoryDish[] }>();
+  const [livePast, setPast] = useState<{ q: string; dishes: HistoryDish[] }>();
   useEffect(() => {
     let live = true;
     if (active && history)
@@ -224,30 +222,15 @@ export function FoodSearch({
     };
   }, [q, active, history]);
 
-  // While a row is pressed the results stay as they are: an answer that moves or replaces the
-  // row before the release would lose the click (OCT-1332).
-  const [held, setHeld] = useState<{ q: string; view: ReactNode } | null>(null);
-  useEffect(() => {
-    if (!held) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const free = () => setHeld(null);
-    const lifted = () => {
-      clearTimeout(timer);
-      timer = setTimeout(free, CLICK_WAIT_MS);
-    };
-    // On window: the release may be outside the sheet. Bubbling: after the row's own onClick.
-    window.addEventListener('click', free);
-    window.addEventListener('pointerup', lifted);
-    window.addEventListener('pointercancel', free);
-    window.addEventListener('contextmenu', free);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('click', free);
-      window.removeEventListener('pointerup', lifted);
-      window.removeEventListener('pointercancel', free);
-      window.removeEventListener('contextmenu', free);
-    };
-  }, [held]);
+  // What is shown; the requests above follow the live values.
+  const { base, off, past, online, recipes, products } = useHeld(q, {
+    base: db.base,
+    off: liveOff,
+    past: livePast,
+    online: liveOnline,
+    recipes: liveRecipes,
+    products: liveProducts,
+  });
 
   if (!active && !code)
     return (
@@ -341,22 +324,26 @@ export function FoodSearch({
     off?.state !== 'wait' &&
     !offFound.length;
 
-  const hold = () => setHeld({ q, view });
-  const view = nothing ? (
-    <div className="food-search__none" role="status" onPointerDown={hold}>
-      <p className="food-search__none-title">{t('manual_dish.search.none')}</p>
-      {onManual && (
-        <>
-          <p>{t('manual_dish.search.none_body')}</p>
-          <Button variant="tonal" onClick={onManual}>
-            <Pencil aria-hidden="true" />
-            {t('manual_dish.search.none_action')}
-          </Button>
-        </>
-      )}
-    </div>
-  ) : (
-    <div className="food-search" onPointerDown={hold}>
+  if (nothing)
+    return (
+      <div className="food-search__none" role="status">
+        <p className="food-search__none-title">
+          {t('manual_dish.search.none')}
+        </p>
+        {onManual && (
+          <>
+            <p>{t('manual_dish.search.none_body')}</p>
+            <Button variant="tonal" onClick={onManual}>
+              <Pencil aria-hidden="true" />
+              {t('manual_dish.search.none_action')}
+            </Button>
+          </>
+        )}
+      </div>
+    );
+
+  return (
+    <div className="food-search">
       {code && (
         <>
           <List>
@@ -396,7 +383,7 @@ export function FoodSearch({
                 <ListRow
                   icon={<ChevronDown aria-hidden="true" />}
                   accent
-                  onClick={() => more()}
+                  onClick={() => db.more()}
                 >
                   {t('manual_dish.search.more')}
                 </ListRow>
@@ -466,6 +453,4 @@ export function FoodSearch({
       )}
     </div>
   );
-
-  return held?.q === q ? held.view : view;
 }

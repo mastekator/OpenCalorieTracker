@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
-- Adding a dish: a tap on a search result or «Fill in yourself» is no longer lost when new results arrive during the tap
+- Adding a dish: a tap on a search result, «Fill in yourself» or, for an ingredient, «Enter manually» is no longer lost when new results arrive during the tap
 - People in Settings: connect with someone on the same server by a one-time link or code, choose whether to share dishes with them, and remove the connection
 - When the AI provider's limit is used up, recipe from text, «Make it lighter», products from a photo, the label and barcode cameras, the package table and the goal chat say so, and whether it is your own key's limit
 - The week's explanation and the report say when the AI provider's limit is reached, and such an attempt no longer uses up the app's own limit; a report that kept its text after a failed «Create again» shows the reason

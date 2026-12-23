@@ -18,7 +18,8 @@ import type { BarcodeResult } from '../../data/products';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ManualDishSheet } from './ManualDishSheet';
-import { CLICK_WAIT_MS, type SearchFoods, type SearchOff } from './FoodSearch';
+import { CLICK_WAIT_MS } from '../useHeld';
+import type { SearchFoods, SearchOff } from './FoodSearch';
 
 beforeEach(() => {
   localStorage.clear();
