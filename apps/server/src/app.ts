@@ -38,6 +38,7 @@ import { fridgeRoutes } from './fridge/routes.js';
 import { mcpRoutes } from './mcp/server.js';
 import { oauthApiRoutes, oauthRoutes } from './oauth/routes.js';
 import { normAgentRoutes } from './norm-agent/routes.js';
+import { peopleRoutes } from './people/routes.js';
 import { photoRoutes } from './photos/routes.js';
 import { profileRoutes } from './profile/routes.js';
 import { publicApiRoutes } from './public-api/routes.js';
@@ -160,6 +161,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', adminRoutes(deps));
   app.route('/api', profileRoutes(deps));
   app.route('/api', accountRoutes(deps));
+  app.route('/api', peopleRoutes(deps));
   app.route('/api', checkinRoutes(deps));
   app.route('/api', integrationRoutes(deps));
   app.route('/api', tokenRoutes(deps));

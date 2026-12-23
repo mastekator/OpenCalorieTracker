@@ -24,6 +24,7 @@ import {
 import { readFridgeItemsByRev } from '../fridge/routes.js';
 import { readMealsByRev } from '../meals/read.js';
 import { readExplanation } from '../checkin/routes.js';
+import { readPeople } from '../people/links.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
 import { readReadyDishesByRev } from '../recipes/ready.js';
@@ -42,6 +43,7 @@ type Change =
       illustration: IllustrationId | null;
     }
   | { rev: number; kind: 'settings' }
+  | { rev: number; kind: 'people' }
   | { rev: number; kind: 'profile' }
   | { rev: number; kind: 'checkinExplanation' }
   | {
@@ -154,7 +156,7 @@ export function syncRoutes({ db }: AppDeps) {
     `SELECT rev, 'checkinExplanation' AS kind FROM checkin_explanations WHERE user_id = ? AND rev > ?`,
   );
   const user = db.prepare(
-    'SELECT settings_rev AS settingsRev, sync_rev AS syncRev FROM users WHERE id = ?',
+    'SELECT settings_rev AS settingsRev, people_rev AS peopleRev, sync_rev AS syncRev FROM users WHERE id = ?',
   );
 
   return new Hono<AuthEnv>().get(
@@ -165,8 +167,9 @@ export function syncRoutes({ db }: AppDeps) {
       const userId = c.var.user.id;
       const { since } = c.req.valid('query');
       const res = db.transaction((): SyncResponse => {
-        const { settingsRev, syncRev } = user.get(userId) as {
+        const { settingsRev, peopleRev, syncRev } = user.get(userId) as {
           settingsRev: number;
+          peopleRev: number;
           syncRev: number;
         };
         const all = [
@@ -192,6 +195,9 @@ export function syncRoutes({ db }: AppDeps) {
           // since = 0 is the first load: never-changed settings (settings_rev 0) come too.
           ...(settingsRev > since || since === 0
             ? [{ rev: settingsRev, kind: 'settings' } as Change]
+            : []),
+          ...(peopleRev > since || since === 0
+            ? [{ rev: peopleRev, kind: 'people' } as Change]
             : []),
         ].sort((a, b) => a.rev - b.rev);
         const page = all.slice(0, SYNC_PAGE_SIZE);
@@ -220,6 +226,8 @@ export function syncRoutes({ db }: AppDeps) {
             since,
             rev,
           );
+        if (page.some((x) => x.kind === 'people'))
+          out.people = readPeople(db, userId);
         for (const x of page)
           if (x.kind === 'deleted') out.deletedMealClientIds.push(x.clientId);
           else if (x.kind === 'choice')

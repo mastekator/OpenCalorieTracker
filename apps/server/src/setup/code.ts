@@ -18,17 +18,23 @@ export function normalizeSetupCode(input: string): string | null {
 
 const sha256 = (code: string) => createHash('sha256').update(code).digest();
 
-/** Replaces any previous code (AC-1.4); only its hash is stored. Returns it as `XXXX-XXXX`. */
-export function newSetupCode(db: Database, now = Date.now()) {
+/** A new code as `XXXX-XXXX`; invitations of people use the same form (ADR-0072 §2). */
+export function randomCode() {
   const code = Array.from(
     { length: LENGTH },
     () => ALPHABET[randomInt(ALPHABET.length)],
   ).join('');
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+/** Replaces any previous code (AC-1.4); only its hash is stored. Returns it as `XXXX-XXXX`. */
+export function newSetupCode(db: Database, now = Date.now()) {
+  const code = randomCode();
   const expiresAt = now + SETUP_CODE_TTL;
   db.prepare(
     'INSERT OR REPLACE INTO setup_code (id, hash, expires_at, fail_count) VALUES (1, ?, ?, 0)',
-  ).run(sha256(code), expiresAt);
-  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt };
+  ).run(setupCodeHash(code), expiresAt);
+  return { code, expiresAt };
 }
 
 /**
@@ -64,7 +70,7 @@ export function checkSetupCode(
   return 'invalid';
 }
 
-/** The stored form of a code that checkSetupCode() accepted. */
+/** The stored form of a code; input that cannot be a code gets a hash no code has. */
 export const setupCodeHash = (input: string) =>
   sha256(normalizeSetupCode(input) ?? '');
 
