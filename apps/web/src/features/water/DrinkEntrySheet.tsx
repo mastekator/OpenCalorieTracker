@@ -12,7 +12,7 @@ import {
 } from '@oct/shared';
 import type { DrinkEditResult } from '../../data/outbox';
 import { mergePack, packAt, type Pack100 } from '../micros/pack';
-import type { PackRead } from '../micros/usePackRead';
+import type { PackResult } from '../micros/usePackRead';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
@@ -58,7 +58,7 @@ type Props = {
   onDelete: () => void;
   onClose: () => void;
   /** The micros module on: a scanned or photo drink shows its micros and «From the package» (ADR-0064 §6); `read`: AI with photos is ready. */
-  packMicros?: { read?: (file: File) => Promise<PackRead | null | undefined> };
+  packMicros?: { read?: (file: File) => Promise<PackResult> };
   /** Stories: the clock. */
   now?: () => Date;
 };

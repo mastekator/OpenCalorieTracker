@@ -626,6 +626,35 @@ describe('ManualDishSheet: the camera in «Barcode» (OCT-1025)', () => {
     expect(screen.getByRole('button', { name: 'Find' })).toBeTruthy();
   });
 
+  it.each([
+    ['server', 'The AI provider’s limit is reached. Try later'],
+    ['own_key', 'Your key’s limit is used up'],
+  ] as const)(
+    'the AI limit (%s): says so, the typed code stays and «Find» works',
+    async (aiSource, text) => {
+      await open(() =>
+        Promise.reject(new ApiError(429, 'ai_quota_exceeded', { aiSource })),
+      );
+      fireEvent.change(screen.getByLabelText('Barcode'), {
+        target: { value: '400638' },
+      });
+      // Typed digits swap the camera for «Find»; the picker may still answer.
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+      });
+      await screen.findByText(text);
+      expect(barcode()).toBe('400638');
+      fireEvent.change(screen.getByLabelText('Barcode'), {
+        target: { value: '4006381333931' },
+      });
+      expect(screen.queryByText(text)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+      await screen.findByText(
+        'Not in your products or Open Food Facts. Fill it in — we’ll remember the product with this barcode.',
+      );
+    },
+  );
+
   it('read but not in the base: the code stays in the field, the package fields open', async () => {
     const { shoot } = await open(async () => ({
       items: [],

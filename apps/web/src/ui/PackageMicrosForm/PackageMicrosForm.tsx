@@ -15,7 +15,8 @@ import {
   type PackUnit,
 } from '../../features/micros/pack';
 import { microNum, microUnit } from '../../features/micros/share';
-import type { PackRead } from '../../features/micros/usePackRead';
+import type { AiLimitKey } from '../../api/client';
+import type { PackResult } from '../../features/micros/usePackRead';
 import { useT } from '../../i18n';
 import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
@@ -42,7 +43,7 @@ type Props = {
   /** The dish has a barcode: the values are remembered for it (OCT-1088). */
   barcode?: boolean;
   /** Reads a photo of the table; none: no AI with photos, no button. */
-  read?: (file: File) => Promise<PackRead | null | undefined>;
+  read?: (file: File) => Promise<PackResult>;
   /** The filled fields per 100 g/ml in the module's units; never empty. */
   onSave: (per100: Pack100) => void;
   /** «Back» and an empty «Save»: nothing changes. */
@@ -75,6 +76,7 @@ export function PackageMicrosForm({
   const [state, setState] = useState<'idle' | 'reading' | 'read' | 'failed'>(
     'idle',
   );
+  const [limit, setLimit] = useState<AiLimitKey>();
   const fileRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -134,9 +136,14 @@ export function PackageMicrosForm({
     setState('reading');
     const r = await read(file);
     if (r === undefined) return setState('idle');
-    if (!r) {
-      flushSync(() => setState('failed'));
-      return bodyRef.current?.querySelector('input')?.focus();
+    if (!r || 'limit' in r) {
+      flushSync(() => {
+        setLimit(r?.limit);
+        setState('failed');
+      });
+      return bodyRef.current
+        ?.querySelector<HTMLInputElement>('input:not([type=file])')
+        ?.focus();
     }
     const keys = MICRO_KEYS.filter((k) => r.micros[k] !== undefined);
     // The read keys only; what was typed by hand stays (OCT-920 §7).
@@ -181,7 +188,9 @@ export function PackageMicrosForm({
           />
         )}
         {read && state === 'failed' && (
-          <Banner tone="warning">{t('micros.pack.unreadable')}</Banner>
+          <Banner tone="warning" title={limit && t(limit)}>
+            {t('micros.pack.unreadable')}
+          </Banner>
         )}
         {read &&
           (reading ? (

@@ -577,7 +577,6 @@ describe('AgentChat errors and exits (OCT-91)', () => {
 
   it.each([
     'ai_unavailable',
-    'ai_quota_exceeded',
     'ai_not_configured',
     'ai_consent_required', // «Not now» in the consent sheet (OCT-178 2.4)
   ] as const)(
@@ -609,6 +608,16 @@ describe('AgentChat errors and exits (OCT-91)', () => {
       'Your key’s limit is used up. We’ll continue once it resets — or set your goal with the form.',
     ],
     ['server', 'ai_unavailable', 'Server AI is unavailable'],
+    [
+      'server',
+      'ai_quota_exceeded',
+      'The AI provider’s limit is reached. Try later',
+    ],
+    [
+      undefined,
+      'ai_quota_exceeded',
+      'The AI provider’s limit is reached. Try later',
+    ],
   ] as const)(
     '%s %s: says whose AI failed (ADR-0031 §2)',
     async (aiSource, code, text) => {
@@ -617,14 +626,14 @@ describe('AgentChat errors and exits (OCT-91)', () => {
           throw new ApiError(503, code, { aiSource });
         },
       });
-      await setup();
+      const { onForm } = await setup();
       await screen.findByRole('button', { name: 'Male' });
 
       send('male');
       expect(await screen.findByText(text)).toBeTruthy();
-      expect(
-        screen.getByRole('button', { name: 'Fill in the form' }),
-      ).toBeTruthy();
+      expect(screen.getByText('male')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Fill in the form' }));
+      expect(onForm).toHaveBeenCalledWith(full);
       const settings = screen.queryByRole('button', { name: 'AI settings' });
       expect(!!settings).toBe(
         aiSource === 'own_key' && code === 'ai_unavailable',

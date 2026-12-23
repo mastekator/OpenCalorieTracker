@@ -17,6 +17,7 @@ import type { BarcodeResult } from '../../data/products';
 import { renderLoaded } from '../../test-utils';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { SALAD } from './fixtures';
+import { IngredientPhotoSheet } from './IngredientPhotoSheet';
 import { RecipeEditor } from './RecipeEditor';
 
 // jsdom has no canvas: the photo is taken as is.
@@ -169,6 +170,16 @@ const more = async () => {
 };
 const fail = () =>
   Response.json({ error: { code: 'ai_failed' } }, { status: 502 });
+
+const quota = (aiSource: string) => () =>
+  Response.json(
+    { error: { code: 'ai_quota_exceeded', details: { aiSource } } },
+    { status: 429 },
+  );
+const LIMITS = [
+  ['server', 'The AI provider’s limit is reached. Try later'],
+  ['own_key', 'Your key’s limit is used up'],
+] as const;
 
 describe('Photograph the ingredients (ADR-0040 §6)', () => {
   it('«Add\u00a0· N» appends the found rows with barcode, pack and edible, keeping the recipe’s own (AC-C1)', async () => {
@@ -507,6 +518,71 @@ describe('Photograph the ingredients (ADR-0040 §6)', () => {
     expect(await screen.findByText(CURD.name!)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add\u00a0· 3' })).toBeTruthy();
   });
+
+  it.each(LIMITS)(
+    'the AI limit (%s) on the first photo: says so, the recipe and «Enter manually» stay',
+    async (aiSource, text) => {
+      stub([quota(aiSource), fail]);
+      await view();
+      await shoot();
+      expect((await screen.findByRole('alert')).textContent).toContain(text);
+      expect(screen.getByText('Tomatoes')).toBeTruthy();
+      // The retry fails for another reason: that one is shown.
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() =>
+        expect(screen.getByRole('alert').textContent).not.toContain(text),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+      await waitFor(() =>
+        expect(screen.queryByText('Ingredients from photo')).toBeNull(),
+      );
+    },
+  );
+
+  it.each(LIMITS)(
+    'the AI limit (%s) on photo 2: photo 1’s rows stay, the reason is in its line',
+    async (aiSource, text) => {
+      stub([found(FLOUR, RYE), quota(aiSource), fail, found(CHEESE)]);
+      await view();
+      await shoot();
+      await screen.findByText('Wheat flour');
+      await more();
+      const line = await screen.findByRole('alert');
+      expect(line.textContent).toContain('Couldn’t recognize photo 2');
+      expect(line.textContent).toContain(text);
+      expect(screen.getByRole('button', { name: 'Add\u00a0· 2' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() =>
+        expect(screen.getByRole('alert').textContent).not.toContain(text),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText(CURD.name!)).toBeTruthy();
+      expect(screen.getByText('Wheat flour')).toBeTruthy();
+    },
+  );
+
+  it.each(LIMITS)(
+    'the AI limit (%s) in the fridge: says so, «Enter manually» works',
+    async (aiSource, text) => {
+      stub([quota(aiSource)]);
+      const onManual = vi.fn();
+      await renderLoaded(
+        <I18nProvider>
+          <IngredientPhotoSheet
+            file={new File(['x'], 'a.jpg', { type: 'image/jpeg' })}
+            units="metric"
+            fridge={{ items: [], onAdd: vi.fn() }}
+            onRetake={() => {}}
+            onManual={onManual}
+            onClose={() => {}}
+          />
+        </I18nProvider>,
+      );
+      expect((await screen.findByRole('alert')).textContent).toContain(text);
+      fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+      expect(onManual).toHaveBeenCalled();
+    },
+  );
 
   it('50 at most: «won’t fit» rows, «Add the first N», then no «+ Ingredient» (AC-C2)', async () => {
     const big = {

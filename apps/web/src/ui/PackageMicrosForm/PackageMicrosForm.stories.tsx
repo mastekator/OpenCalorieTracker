@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fireEvent, within } from 'storybook/test';
 import { largeText } from '../../../.storybook/largeText';
-import type { PackRead } from '../../features/micros/usePackRead';
+import type { PackRead, PackResult } from '../../features/micros/usePackRead';
 import { PackageMicrosForm } from './PackageMicrosForm';
 
 const READ: PackRead = {
@@ -18,7 +18,7 @@ const meta = {
     grams: 140,
     micros: { fiberG: 0, calciumMg: 168, vitCMg: 1.2 },
     barcode: true,
-    read: (): Promise<PackRead | null> => Promise.resolve(READ),
+    read: (): Promise<PackResult> => Promise.resolve(READ),
     onSave: () => {},
     onBack: () => {},
   },
@@ -62,6 +62,20 @@ export const ReadRussian: Story = { play: shoot, globals: ru };
 const unreadable = { args: { read: () => Promise.resolve(null) }, play: shoot };
 export const Unreadable: Story = unreadable;
 export const UnreadableDark: Story = { ...unreadable, globals: dark };
+
+/** The AI limit is used up: the server's or the user's own key's. */
+const quota: Story = {
+  args: { read: () => Promise.resolve({ limit: 'errors.ai_quota_exceeded' }) },
+  play: shoot,
+};
+export const Quota: Story = quota;
+export const QuotaDark: Story = { ...quota, globals: dark };
+export const QuotaOwnKey: Story = {
+  args: {
+    read: () => Promise.resolve({ limit: 'recog.err.key_quota.title' }),
+  },
+  play: shoot,
+};
 
 /** Offline: the button off with its hint; typing still works. */
 const offline = {

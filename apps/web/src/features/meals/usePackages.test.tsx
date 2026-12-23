@@ -108,6 +108,27 @@ describe('usePackages: onLabel', () => {
     }
   });
 
+  it.each([
+    ['server', 'The AI provider’s limit is reached. Try later'],
+    ['own_key', 'Your key’s limit is used up'],
+  ] as const)(
+    'the AI limit (%s): says so, the rows stay',
+    async (aiSource, text) => {
+      const { result, read, onReplace, rows } = setup(async () =>
+        Response.json(
+          { error: { code: 'ai_quota_exceeded', details: { aiSource } } },
+          { status: 429 },
+        ),
+      );
+      await read();
+      await screen.findByText(text);
+      expect(screen.queryByText(/Couldn’t read the label/)).toBeNull();
+      expect(onReplace).not.toHaveBeenCalled();
+      expect(rows()[0]!.original.kcal).toBe(120);
+      expect(result.current.reading).toBe(false);
+    },
+  );
+
   it('offline: «Couldn’t upload the photo», the rows stay', async () => {
     const { result, read, rows } = setup(() =>
       Promise.reject(new TypeError('Failed to fetch')),

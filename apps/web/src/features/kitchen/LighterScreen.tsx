@@ -13,7 +13,7 @@ import {
   type RecipeInput,
   type Units,
 } from '@oct/shared';
-import { api, isDemoOff } from '../../api/client';
+import { aiLimitKey, api, isDemoOff, type AiLimitKey } from '../../api/client';
 import {
   isRecipeChanged,
   saveRecipe,
@@ -77,7 +77,7 @@ export function LighterScreen({ id }: { id: string }) {
 
 type State =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; limit?: AiLimitKey }
   | { status: 'done'; variants: LighterVariant[] };
 
 type Props = {
@@ -119,7 +119,8 @@ export function LighterView({
     setState({ status: 'loading' });
     load().then(
       (r) => live && setState({ status: 'done', variants: r.variants }),
-      () => live && setState({ status: 'error' }),
+      (err: unknown) =>
+        live && setState({ status: 'error', limit: aiLimitKey(err) }),
     );
     return () => {
       live = false;
@@ -199,7 +200,7 @@ export function LighterView({
               </button>
             }
           >
-            {t('lighter.error.body')}
+            {t(state.limit ?? 'lighter.error.body')}
           </Banner>
         )}
         {state.status === 'done' &&

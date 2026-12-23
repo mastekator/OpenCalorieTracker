@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import type { Recipe, RecipeInput } from '@oct/shared';
+import { ApiError } from '../../api/client';
 import { LighterView } from './LighterScreen';
 import { PILAF, SALAD } from './fixtures';
 import { PILAF_LIGHTER } from './lighterFixtures';
@@ -74,5 +75,12 @@ export const LoadingDark: Story = { args: { load: never }, globals: dark };
 /** E-10.6: the banner with «Try again». */
 export const Failed: Story = { args: { load: fail } };
 export const FailedDark: Story = { args: { load: fail }, globals: dark };
+/** The AI limit is used up: the server's or the user's own key's. */
+const quota = (aiSource: 'server' | 'own_key') => async () => {
+  throw new ApiError(429, 'ai_quota_exceeded', { aiSource });
+};
+export const Quota: Story = { args: { load: quota('server') } };
+export const QuotaDark: Story = { ...Quota, globals: dark };
+export const QuotaOwnKey: Story = { args: { load: quota('own_key') } };
 /** Offline: the options stay, saving is disabled. */
 export const Offline: Story = { args: { online: false } };
