@@ -34,6 +34,8 @@ type Props = {
   onAllow: () => void;
   /** «Not now», Esc, swipe down, tap outside. */
   onClose: () => void;
+  /** «Continue without it» (`body: 'only'`): a refusal, unlike closing the sheet. */
+  onSkip?: () => void;
 };
 
 type Row = [
@@ -62,6 +64,7 @@ export function ConsentSheet({
   busy,
   onAllow,
   onClose,
+  onSkip,
 }: Props) {
   const { t } = useT();
   const { privacyUrl } = AI_PROVIDERS[details.provider];
@@ -115,7 +118,11 @@ export function ConsentSheet({
           <Button onClick={onAllow} disabled={busy}>
             {t('ai.consent.allow')}
           </Button>
-          <Button variant="plain" onClick={onClose}>
+          <Button
+            variant="plain"
+            onClick={onSkip ?? onClose}
+            disabled={busy && !!body}
+          >
             {t(body === 'only' ? 'ai.consent.body_skip' : 'ai.consent.not_now')}
           </Button>
         </>

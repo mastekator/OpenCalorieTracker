@@ -107,6 +107,8 @@ type Props = {
   /** The manual goal in force: applying replaces it, so 9.5 asks first. */
   manualKcal: number | null;
   disclaimerHidden: boolean;
+  /** Body fat has been measured: the chat may ask to send body composition (ADR-0071 §2). */
+  hasFat?: boolean;
   /** The saved profile from POST /apply; the screen closes the chat. */
   onApplied: (profile: ProfileResponse) => void;
   /** 9.8 «Set my own goal». */
@@ -128,6 +130,7 @@ export function AgentChat({
   today,
   manualKcal,
   disclaimerHidden,
+  hasFat = false,
   onApplied,
   onManual,
   onForm,
@@ -222,11 +225,14 @@ export function AgentChat({
     }
     setTyping(true);
     try {
-      const r = await withConsent('agent', () =>
-        api('/api/norm-agent/messages', agentResponse, {
-          method: 'POST',
-          body: body === null ? { retry: true } : { text: body },
-        }),
+      const r = await withConsent(
+        'agent',
+        () =>
+          api('/api/norm-agent/messages', agentResponse, {
+            method: 'POST',
+            body: body === null ? { retry: true } : { text: body },
+          }),
+        { hasFat },
       );
       // A new turn's messages start with the saved copy of the user's one.
       setMessages((m) => [
