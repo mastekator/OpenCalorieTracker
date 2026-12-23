@@ -238,6 +238,15 @@ it.each([
   expect(screen.queryByRole('button', ACTION)).toBeNull();
 });
 
+it('the card is there for a photo dish with only fiber', async () => {
+  const plov = dish('Plov', { micros: { fiberG: 2, photo: {} } });
+  page = [syncPage(1, [meal(1, DAY, [plov])])];
+  render(app(DAY));
+  await open();
+  await screen.findByRole('button', ACTION);
+  expect(screen.getByText(/1.photo dish without data/)).toBeTruthy();
+});
+
 it('a closed sheet: the estimate goes on, and the next opening shows how it ended', async () => {
   const release = hold();
   render(app(DAY));
