@@ -141,9 +141,10 @@ export function PackageMicrosForm({
         setLimit(r?.limit);
         setState('failed');
       });
+      // No scroll: the banner above says why it was not read.
       return bodyRef.current
         ?.querySelector<HTMLInputElement>('input:not([type=file])')
-        ?.focus();
+        ?.focus({ preventScroll: true });
     }
     const keys = MICRO_KEYS.filter((k) => r.micros[k] !== undefined);
     // The read keys only; what was typed by hand stays (OCT-920 §7).

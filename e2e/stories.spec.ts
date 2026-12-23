@@ -175,3 +175,19 @@ for (const locale of ['en', 'ru'])
     }));
     expect(scroll, 'table width').toBeLessThanOrEqual(client);
   });
+
+// OCT-1300: focus goes to the first field, but the reason above it stays on a small screen.
+for (const name of ['quota', 'unreadable'])
+  test(`package table ${name}: the banner stays in view at 320x568`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    // The banner grows from zero height: at full height at once, focus would scroll it away.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(
+      `iframe.html?id=${stories.find((e) => e.id.endsWith(`packagemicrosform--${name}`))!.id}&viewMode=story&globals=locale:ru`,
+    );
+    const form = page.locator('.pack-form');
+    await expect(form.locator('input:not([type=file])').first()).toBeFocused();
+    await expect(form.locator('.banner')).toBeInViewport({ ratio: 1 });
+  });
