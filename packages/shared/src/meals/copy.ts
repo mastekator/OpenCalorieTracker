@@ -73,7 +73,11 @@ const MIN_MS = 60_000;
  * refuses the future). Clamped to `now`, the meal takes the device's zone: the server checks
  * `localDate` (the device's today) against the day of `eatenAt` in `tzOffsetMin`.
  */
-function movedTime(source: Meal, toDate: string, now: number) {
+export function movedTime(
+  source: Pick<Meal, 'eatenAt' | 'tzOffsetMin'>,
+  toDate: string,
+  now: number,
+) {
   const offset = source.tzOffsetMin * MIN_MS;
   const time = new Date(Date.parse(source.eatenAt) + offset)
     .toISOString()

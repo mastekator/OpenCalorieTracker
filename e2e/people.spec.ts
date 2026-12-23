@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { ADMIN, register } from './app';
+import { ADMIN, addMeal, register } from './app';
 
 test('two people connect by a link through the sign-in, then one removes the connection (OCT-1259)', async ({
   page: anna,
@@ -49,5 +50,94 @@ test('two people connect by a link through the sign-in, then one removes the con
   await expect(
     anna.getByRole('heading', { name: 'Share food with people you know' }),
   ).toBeVisible();
+  await other.close();
+});
+
+test('a part of a meal arrives on Today: accepted, declined, withdrawn while on screen (OCT-1263)', async ({
+  page: boris,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const anna = await other.newPage();
+  await register(anna);
+  await register(boris);
+  const post = async (
+    page: typeof anna,
+    path: string,
+    data: object = {},
+  ): Promise<unknown> => {
+    const res = await page.request.post(path, { data });
+    expect(res.ok()).toBe(true);
+    return res.json();
+  };
+  for (const [page, name] of [
+    [anna, 'Anna'],
+    [boris, 'Boris'],
+  ] as const)
+    expect(
+      (await page.request.put('/api/account/name', { data: { name } })).ok(),
+    ).toBe(true);
+  const { code } = (await post(anna, '/api/people/invites')) as {
+    code: string;
+  };
+  await post(boris, '/api/people/invites/accept', { code });
+  await anna.goto('/');
+  await addMeal(anna, 'Shared pie');
+
+  /** Half of what Anna has left goes to Boris. */
+  const send = async () => {
+    const { meals, people } = (await (
+      await anna.request.get('/api/sync?since=0')
+    ).json()) as {
+      meals: { clientId: string; editRev: number }[];
+      people: { id: number }[];
+    };
+    const { split } = (await post(anna, '/api/splits', {
+      clientId: randomUUID(),
+      personId: people[0]!.id,
+      mealClientId: meals[0]!.clientId,
+      baseRev: meals[0]!.editRev,
+      parts: 2,
+      mine: 1,
+      withPhoto: false,
+    })) as { split: { id: number } };
+    return split.id;
+  };
+  const card = boris.getByRole('region', { name: 'Offer: Anna' });
+  const accept = card.getByRole('button', { name: 'Accept' });
+
+  await send();
+  await boris.goto('/');
+  await expect(card.getByText('Shared pie')).toBeVisible();
+  await expect(card.getByText(/125\sg/)).toBeVisible();
+  await accept.click();
+  await expect(boris.getByText(/^Logged: /)).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await boris.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(
+    boris.getByRole('textbox', { name: 'Weight of Shared pie' }),
+  ).toHaveValue('125');
+
+  await send();
+  await boris.goto('/');
+  await card.getByRole('button', { name: 'Decline' }).click();
+  await boris
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Decline' })
+    .click();
+  await expect(card).toHaveCount(0);
+
+  const id = await send();
+  await boris.reload();
+  await expect(accept).toBeVisible();
+  await post(anna, `/api/splits/${id}/recall`, { restore: true });
+  await accept.click();
+  await expect(card.getByText('Offer withdrawn')).toBeVisible();
+  await card.getByRole('button', { name: 'Got it' }).click();
+  await expect(card).toHaveCount(0);
+  const { meals } = (await (
+    await boris.request.get('/api/sync?since=0')
+  ).json()) as { meals: unknown[] };
+  expect(meals).toHaveLength(1);
   await other.close();
 });

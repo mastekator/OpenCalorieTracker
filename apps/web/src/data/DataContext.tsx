@@ -42,6 +42,7 @@ import {
   type ReadyDish,
   type ReadyDishInput,
   type ReadyDishPatch,
+  type Offer,
   type Person,
   type Recipe,
   type RecipeInput,
@@ -425,6 +426,13 @@ export const usePeople = () =>
     async (db) =>
       ((await db.get('kv', 'people')) as Person[] | undefined) ??
       ((await db.get('kv', 'fullSyncAt')) ? [] : undefined),
+  );
+
+/** Offers waiting for the user's answer, the oldest first (ADR-0073 §4). */
+export const useOffers = () =>
+  useLocal(
+    'offers',
+    async (db) => ((await db.get('kv', 'offers')) as Offer[] | undefined) ?? [],
   );
 
 /** The weekly check-in's explanation row from sync or the last POST/GET (ADR-0058 §2). */

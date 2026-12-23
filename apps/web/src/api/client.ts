@@ -118,6 +118,8 @@ type Options = {
   signal?: AbortSignal;
   /** Whose local copy the request works with; by default the user on screen. */
   userId?: number;
+  /** Gets the status of a good answer, where 200 and 201 mean different things. */
+  onStatus?: (status: number) => void;
 };
 
 /**
@@ -127,7 +129,7 @@ type Options = {
 export async function api<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, signal, userId }: Options = {},
+  { method = 'GET', body, signal, userId, onStatus }: Options = {},
 ): Promise<T> {
   // Inline, not DEMO from demo/flag: Rollup drops a dead dynamic import only when the test is in place.
   if (import.meta.env.MODE === 'demo') {
@@ -194,5 +196,6 @@ export async function api<T>(
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new ApiError(res.status, 'internal');
   if (method !== 'GET') onWriteOk();
+  onStatus?.(res.status);
   return parsed.data;
 }

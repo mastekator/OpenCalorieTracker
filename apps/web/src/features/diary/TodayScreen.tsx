@@ -86,6 +86,7 @@ import { AmountSheet } from '../water/AmountSheet';
 import { CustomDrinkSheet } from '../water/CustomDrinkSheet';
 import { useDeleteDrink } from '../water/useDeleteDrink';
 import { drinkTiles } from '../water/drinkTiles';
+import { SplitOffers } from '../people/SplitOffers';
 import { useDrinkEdit } from '../water/useDrinkEdit';
 import { WaterCard, type DrinkTileInfo } from '../water/WaterCard';
 import { WaterDaySheet } from '../water/WaterDaySheet';
@@ -140,6 +141,8 @@ type ViewProps = {
   onSetNorm: () => void;
   /** The weight card: last on the phone, above the drop zone on desktop (OCT-189 §1). */
   weight?: ReactNode;
+  /** A dish someone offers the user, right under «Remaining» (OCT-1221 §4). */
+  splitOffers?: ReactNode;
   /** The weekly check-in card under «Remaining» (ADR-0057 §3). */
   offer?: ReactNode;
   /** The water card, module on: under the day total on the phone, atop the side column on desktop (OCT-147). */
@@ -181,6 +184,7 @@ export function TodayView({
   onOpen,
   onSetNorm,
   weight,
+  splitOffers,
   offer,
   water,
   supplements,
@@ -243,6 +247,7 @@ export function TodayView({
           burned={burned}
           micros={micros}
         />
+        {splitOffers}
         {offer}
         {!desktop && water}
         {!desktop && supplements}
@@ -486,6 +491,7 @@ export function TodayScreen() {
             />
           )
         }
+        splitOffers={<SplitOffers today={today} units={units} />}
         offer={
           <>
             <TodayCheckin today={today} />
