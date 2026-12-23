@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { authMethodSchema } from './auth.js';
 
 /** Raised only on a breaking API change; older web clients then get 409 client_outdated (ADR-0012). */
-export const API_VERSION = 22;
+export const API_VERSION = 23;
 
 /**
  * The oldest native app this server works with; raised only when the native part breaks
@@ -141,6 +141,7 @@ export * from './ai-consent.js';
 export * from './meals.js';
 export * from './meals/content.js';
 export * from './meals/copy.js';
+export * from './meals/split.js';
 export * from './nutrition.js';
 export * from './micros/micros.js';
 export * from './micros/withSupplements.js';

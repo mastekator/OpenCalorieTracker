@@ -35,6 +35,7 @@ export const inputItem = (i: MealItem): MealItemInput =>
         ...(i.source === 'recipe' && i.recipeId && { recipeId: i.recipeId }),
         ...(i.source === 'recipe' &&
           i.readyDishId && { readyDishId: i.readyDishId }),
+        ...(i.givenG && { givenG: i.givenG }),
         ...(i.source === 'food' && i.foodId && { foodId: i.foodId }),
         ...(i.micros && { micros: i.micros }),
         ...(i.barcode && { barcode: i.barcode }),
@@ -45,13 +46,14 @@ export const inputItem = (i: MealItem): MealItemInput =>
 /**
  * A copied dish: a snapshot without AI fields. An AI dish becomes `history`, or the server
  * would credit the copy to the current model and set `recognized` (ADR-0044 §2).
- * A copy does not take from the ready dish's leftovers: no `readyDishId` (OCT-669).
+ * A copy does not take from the ready dish's leftovers: no `readyDishId` (OCT-669),
+ * and nothing of it was given away: no `givenG` (ADR-0073 §2).
  */
 export function copyItem(i: MealItem): MealItemInput {
   const input = inputItem(i);
   if (input.source === 'quick') return input;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { readyDishId, ...item } = input;
+  const { readyDishId, givenG, ...item } = input;
   if (item.source !== 'ai') return item;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { confidence, aiGrams, mayContain, ...rest } = item;

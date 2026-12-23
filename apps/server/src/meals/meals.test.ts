@@ -142,6 +142,63 @@ describe('meals', () => {
     expect(t.db.prepare('SELECT COUNT(*) FROM meals').pluck().get()).toBe(2);
   });
 
+  it('stores `split` and `givenG`; a split entry is not «logged by photo» by an edit (ADR-0073 §2)', async () => {
+    const t = await setup();
+    const [ai, tea] = input().items;
+    const manual = { ...tea!, givenG: 120.5 };
+    const send = async (method: string, path: string, body: object) => {
+      const res = await t.call(t.cookie, method, path, body);
+      expect(res.status).toBeLessThan(300);
+      return (await res.json()) as Meal;
+    };
+    // As a client without the new fields sends it.
+    const plain = await send('POST', '/meals', input({ items: [tea!] }));
+    expect(plain).toMatchObject({ split: false, items: [{ givenG: null }] });
+
+    const meal = await send(
+      'POST',
+      '/meals',
+      input({ items: [manual], split: true }),
+    );
+    expect(meal).toMatchObject({
+      split: true,
+      recognized: false,
+      items: [{ givenG: 120.5 }],
+    });
+    const path = `/meals/${meal.id}`;
+    const { items, ...rest } = await send('PATCH', path, {
+      items: [ai, manual],
+    });
+    expect(rest).toMatchObject({ split: true, recognized: false });
+    expect(items.map((i) => i.givenG)).toEqual([null, 120.5]);
+    expect(await send('PATCH', path, { mealType: 'snack' })).toMatchObject({
+      split: true,
+    });
+
+    // Not a repeat of what is stored: the grams given differ.
+    const stale = await t.call(t.cookie, 'PATCH', path, {
+      items: [ai, tea],
+      baseRev: 0,
+    });
+    expect(stale.status).toBe(409);
+
+    // A recount from the photo: the whole again.
+    expect(
+      await send('PATCH', path, { items: [ai], split: false }),
+    ).toMatchObject({ split: false, recognized: true });
+
+    // Split before it left the queue: still the user's own entry by photo.
+    expect(
+      await send('POST', '/meals', input({ items: [ai!], split: true })),
+    ).toMatchObject({ split: true, recognized: true });
+
+    for (const givenG of [0, -1, 0.05])
+      expect(
+        (await t.call(t.cookie, 'PATCH', path, { items: [{ ...tea, givenG }] }))
+          .status,
+      ).toBe(400);
+  });
+
   it('keeps record marks: sticky recognized, clamped loggedAt, aiGrams for AI dishes (ADR-0032 §2)', async () => {
     const t = await setup();
     const base = input();
@@ -955,6 +1012,7 @@ describe('meals', () => {
       micros: null,
       recipeId: null,
       readyDishId: null,
+      givenG: null,
       barcode: null,
       foodId: null,
       illustration: 'quick',
