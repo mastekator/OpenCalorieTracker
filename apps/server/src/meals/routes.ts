@@ -21,6 +21,7 @@ import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
+import { mealReadyIds, touchReady } from '../recipes/ready.js';
 import { bumpRev } from '../sync/rev.js';
 import { CHOICE_JOIN, resolveIllustration } from '../illustrations/routes.js';
 import { labelChanged, rememberer } from '../barcodes/remember.js';
@@ -296,6 +297,7 @@ export function mealStore({
           currentAi(userId),
       );
       touchRecipes(userId, id, eatenAt);
+      touchReady(db, userId, mealReadyIds(db, id));
       enqueueMealSaved(db, config, userId, 'created', () => readMeal(db, id));
       // Re-created after a delete: the newer rev of the meal must not sit next to a tombstone.
       db.prepare(
@@ -419,6 +421,7 @@ export function mealStore({
           grams: number;
           micros: string | null;
         }[];
+        const readyBefore = mealReadyIds(db, meal.id);
         db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
         insertItems(
           userId,
@@ -428,6 +431,7 @@ export function mealStore({
           prev,
           !!meal.split && patch.split !== false,
         );
+        touchReady(db, userId, [...readyBefore, ...mealReadyIds(db, meal.id)]);
       }
       touchRecipes(userId, meal.id, eatenAt);
       enqueueMealSaved(db, config, userId, 'updated', () =>

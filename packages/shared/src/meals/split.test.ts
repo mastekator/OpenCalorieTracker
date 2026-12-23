@@ -141,7 +141,7 @@ describe('splitItems (ADR-0073 §1)', () => {
   );
 
   it('a repeated split adds up what was given; the leftovers do not move (AC-I.2)', () => {
-    const dish = { id: 3, initialG: 1000, adjustG: 0, discardedAt: null };
+    const dish = { id: 3, poolG: 1000, discardedAt: null };
     const stew = {
       ...pizza,
       grams: 57.1,
@@ -158,7 +158,7 @@ describe('splitItems (ADR-0073 §1)', () => {
   });
 
   it('all of a ready dish split leaves nothing in leftovers, no float tail', () => {
-    const dish = { id: 3, initialG: 0.9, adjustG: 0, discardedAt: null };
+    const dish = { id: 3, poolG: 0.9, discardedAt: null };
     const all = { ...pizza, grams: 0.9, readyDishId: 3 };
     const { mine } = splitItems([all], 4, 1)!;
     const left = readyLeftG(dish, mine);

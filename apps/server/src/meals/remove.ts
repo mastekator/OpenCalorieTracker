@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import type { Database } from 'better-sqlite3';
 import { photoPath } from '../photos/store.js';
 import type { Config } from '../config.js';
+import { mealReadyIds, touchReady } from '../recipes/ready.js';
 import { bumpRev } from '../sync/rev.js';
 import { enqueueMealSaved } from '../webhooks/outbox.js';
 import type { MealRow } from './read.js';
@@ -31,6 +32,7 @@ export async function deleteMeals(
      ON CONFLICT (user_id, client_id) DO UPDATE SET rev = excluded.rev`,
   );
   db.transaction(() => {
+    const ready = meals.flatMap((m) => mealReadyIds(db, m.id));
     for (const m of meals) {
       remove.run(m.id);
       if (m.photo_id) forgetAi.run(userId, m.photo_id);
@@ -43,6 +45,7 @@ export async function deleteMeals(
           mealType: m.meal_type,
         }));
     }
+    touchReady(db, userId, ready);
   })();
   // After the commit: a crash in between leaves orphan files for the cleanup job (OCT-52).
   await Promise.all(

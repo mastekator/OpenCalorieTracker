@@ -494,9 +494,22 @@ describe('MCP read tools (ADR-0062 §2)', () => {
     t.db
       .prepare(
         `INSERT INTO ready_dishes (user_id, name, kcal_100, protein_100, fat_100, carbs_100, serving_g, initial_g, cooked_at, rev)
-         VALUES (?, 'Stew', 120, 8, 6, 9, 300, 900, 1, 1)`,
+         VALUES (?, 'Stew', 120, 8, 6, 9, 300, 1200, 1, 1)`,
       )
       .run(userId);
+    // Another person took 300 g of it (ADR-0075 §5).
+    t.db
+      .prepare(
+        `INSERT INTO meals (id, user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type, created_at, updated_at)
+         SELECT 900, id, 'theirs', 0, 0, '2024-01-01', 'lunch', 0, 0 FROM users WHERE id <> ? LIMIT 1`,
+      )
+      .run(userId);
+    t.db
+      .prepare(
+        `INSERT INTO meal_items (meal_id, position, name, name_key, grams, kcal, protein_g, fat_g, carbs_g, source, ready_dish_id)
+         SELECT 900, 0, 'x', 'x', 300, 0, 0, 0, 0, 'recipe', id FROM ready_dishes WHERE name = 'Stew'`,
+      )
+      .run();
     t.db
       .prepare(
         `INSERT INTO weighings (user_id, date, weight_kg, rev, updated_at) VALUES (?, '2026-03-01', 80.25, 1, 0), (?, '2026-04-01', 79, 1, 0)`,

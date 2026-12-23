@@ -23,6 +23,7 @@ import { ensureAdmin } from '../auth/admin.js';
 import { hashPassword } from '../auth/password.js';
 import { photoPath } from '../photos/store.js';
 import { setCookie, testApp } from '../test/app.js';
+import { readyRows, toDish, touchReady } from './ready.js';
 
 const PASSWORD = 'Correct-horse-battery-9';
 const dirs: string[] = [];
@@ -106,8 +107,9 @@ async function setup() {
     (['full', 'preview'] as const).map((s) =>
       existsSync(photoPath(dataDir, userId, photoId, s)!),
     );
-  const sync = async (since: number) =>
-    (await call('GET', `/sync?since=${since}`)).body as SyncResponse;
+  const sync = async (since: number, c = cookie) =>
+    (await call('GET', `/sync?since=${since}`, undefined, c))
+      .body as SyncResponse;
   const count = (table: string) =>
     t.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
   return {
@@ -858,8 +860,7 @@ describe('ready dishes (ADR-0047)', () => {
       name: 'Плов домашний',
       per100: per100(recipe),
       servingG: 300, // 1800 g cooked this time over 6 servings
-      initialG: 1800,
-      adjustG: 0,
+      poolG: 1800,
       discardedAt: null,
     });
     expect(Date.parse(dish.cookedAt)).toBeGreaterThan(0);
@@ -974,7 +975,7 @@ describe('ready dishes (ADR-0047)', () => {
         meals.flatMap((m) => m.items),
       ),
     ).toBe(900);
-    expect(left.adjustG).toBe(-400);
+    expect(left.poolG).toBe(1400);
     // More than cooked is fine: someone added to the pot.
     const more = (
       await t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG: 2000 })
@@ -1023,6 +1024,113 @@ describe('ready dishes (ADR-0047)', () => {
       await t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG: 900 })
     ).body as ReadyDish;
     expect(await left(edited)).toBe(900);
+  });
+
+  it('counts the portions of two people without telling whose they are (ADR-0075 §5)', async () => {
+    const t = await setup();
+    const other = await t.addUser('b@example.com');
+    const me = t.adminId;
+    const them = other.id;
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const { id } = (await cook(t, recipe.id, 1200)).body as ReadyDish;
+    const mine = (await t.call('POST', '/meals', meal([portion(300, id)])))
+      .body as Meal;
+    // Another user's dish cannot be linked over the API yet, so the link is set in the database.
+    const link = (mealId: number) =>
+      t.db
+        .prepare('UPDATE meal_items SET ready_dish_id = ? WHERE meal_id = ?')
+        .run(id, mealId);
+    const eats = async (grams: number) => {
+      const saved = (
+        await t.call('POST', '/meals', meal([portion(grams)]), other.cookie)
+      ).body as Meal;
+      link(saved.id);
+      return saved;
+    };
+    const dishFor = (viewer: number) =>
+      toDish(readyRows(t.db, viewer, 'd.id = ?', id)[0]!);
+    const left = async () => {
+      const of = async (viewer: number, cookie?: string) =>
+        readyLeftG(
+          dishFor(viewer),
+          (await t.sync(0, cookie)).meals.flatMap((m) => m.items),
+        );
+      return [await of(me), await of(them, other.cookie)];
+    };
+    const theirs = await eats(400);
+    expect(await left()).toEqual([500, 500]);
+
+    // What the owner gets: one number, nothing about the other's portions (AC-C.34).
+    const [sent] = (await t.sync(0)).readyDishes!;
+    expect(sent!.poolG).toBe(800);
+    expect(Object.keys(sent!).sort()).toEqual([
+      'cookedAt',
+      'discardedAt',
+      'id',
+      'name',
+      'per100',
+      'poolG',
+      'recipeId',
+      'servingG',
+    ]);
+
+    // The other's edit drops the link for now, and the owner hears of it.
+    let since = (await t.sync(0)).rev;
+    await t.call(
+      'PATCH',
+      `/meals/${theirs.id}`,
+      { items: [portion(250)] },
+      other.cookie,
+    );
+    expect((await t.sync(since)).readyDishes).toMatchObject([{ poolG: 1200 }]);
+    link(theirs.id);
+    expect(await left()).toEqual([650, 650]);
+
+    // So with a delete; put back, the portion counts again.
+    since = (await t.sync(0)).rev;
+    await t.call('DELETE', `/meals/${theirs.id}`, undefined, other.cookie);
+    expect((await t.sync(since)).readyDishes).toMatchObject([{ poolG: 1200 }]);
+    expect(await left()).toEqual([900, 900]);
+    await eats(250);
+    expect(await left()).toEqual([650, 650]);
+
+    // «Left» set by the owner counts everybody's portions.
+    await t.call('PATCH', `/ready-dishes/${id}`, { leftG: 500 });
+    expect(await left()).toEqual([500, 500]);
+
+    // Own portions do not send the dish again: the device counts them itself.
+    since = (await t.sync(0)).rev;
+    await t.call('PATCH', `/meals/${mine.id}`, { items: [portion(200, id)] });
+    expect((await t.sync(since)).readyDishes).toBeUndefined();
+    expect(await left()).toEqual([600, 600]);
+
+    // Eaten more than there was: nothing left, the diary stays (AC-C.35).
+    const big = await eats(3000);
+    expect(dishFor(me).poolG).toBe(0);
+    expect(await left()).toEqual([0, 0]);
+    expect(
+      (
+        (await t.call('GET', `/meals/${big.id}`, undefined, other.cookie))
+          .body as Meal
+      ).items[0]!.grams,
+    ).toBe(3000);
+    expect(
+      ((await t.call('GET', `/meals/${mine.id}`)).body as Meal).items[0]!.grams,
+    ).toBe(200);
+  });
+
+  it('touchReady sends the dish to its owner once, unless the owner wrote', async () => {
+    const t = await setup();
+    const { id: them } = await t.addUser('b@example.com');
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const { id } = (await cook(t, recipe.id)).body as ReadyDish;
+    const { rev } = await t.sync(0);
+    touchReady(t.db, t.adminId, [id]);
+    expect((await t.sync(0)).rev).toBe(rev);
+    touchReady(t.db, them, [id, id, 999]);
+    const after = await t.sync(rev);
+    expect(after.rev).toBe(rev + 1);
+    expect(after.readyDishes).toMatchObject([{ id }]);
   });
 
   it('links only own ready dishes, without an error otherwise', async () => {

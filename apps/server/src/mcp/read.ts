@@ -54,7 +54,7 @@ import {
   readPublicProfile,
 } from '../public-api/routes.js';
 import { selectRecipes } from '../recipes/read.js';
-import { toDish, type ReadyDishRow } from '../recipes/ready.js';
+import { toDish, readyRows } from '../recipes/ready.js';
 import { listReports, readReport } from '../reports/routes.js';
 import {
   toDose,
@@ -298,12 +298,11 @@ const dayModules = (
 
 /** Ready dishes still in leftovers with grams left, counted from the diary (ADR-0047). */
 const leftovers = (db: Database, userId: number) => {
-  const dishes = (
-    db
-      .prepare(
-        'SELECT * FROM ready_dishes WHERE user_id = ? AND discarded_at IS NULL ORDER BY cooked_at DESC, id DESC',
-      )
-      .all(userId) as ReadyDishRow[]
+  const dishes = readyRows(
+    db,
+    userId,
+    'd.user_id = ? AND d.discarded_at IS NULL ORDER BY d.cooked_at DESC, d.id DESC',
+    userId,
   ).map(toDish);
   const items = db
     .prepare(

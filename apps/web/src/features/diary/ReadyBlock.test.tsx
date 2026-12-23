@@ -36,7 +36,7 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   const dish = (await db!.get('readyDishes', 7))!;
   return Response.json({
     ...dish,
-    ...(body.leftG !== undefined && { adjustG: body.leftG - dish.initialG }),
+    ...(body.leftG !== undefined && { poolG: body.leftG }),
     ...(body.discarded !== undefined && {
       discardedAt: body.discarded ? '2026-11-18T09:00:00.000Z' : null,
     }),
@@ -73,13 +73,12 @@ function Today({ online = true }: { online?: boolean }) {
 }
 
 async function show(
-  initialG?: number,
+  poolG?: number,
   { online = true, cookedAt = PILAF_READY.cookedAt } = {},
 ) {
   db = await openUserDb(7);
   await db.put('recipes', PILAF);
-  if (initialG)
-    await db.put('readyDishes', { ...PILAF_READY, initialG, cookedAt });
+  if (poolG) await db.put('readyDishes', { ...PILAF_READY, poolG, cookedAt });
   // Only the ready-dish PATCH answers: meals stay in the outbox, «Left» counts them anyway.
   vi.stubGlobal('fetch', fetchMock);
   render(
