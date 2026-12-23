@@ -35,6 +35,7 @@ export function useLinkShare(url: string) {
       // Missing outside a secure context (plain HTTP): falls to the manual path.
       await navigator.clipboard.writeText(url);
       setSaved(true);
+      setFailed(0);
       toast({ text: t('link_ready.copied') });
     } catch {
       setFailed((n) => n + 1);

@@ -11,6 +11,7 @@ export function useValidUntil() {
     const days = Math.round((dayOf(at) - dayOf(Date.now())) / 86_400_000);
     const day = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
-    return `${day.format(days, 'day')}, ${time.format(at)}`;
+    // «10:51 PM» stays on one line.
+    return `${day.format(days, 'day')}, ${time.format(at).replace(/\s/g, '\u00a0')}`;
   };
 }
