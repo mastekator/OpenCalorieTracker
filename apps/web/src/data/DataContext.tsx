@@ -42,6 +42,7 @@ import {
   type ReadyDish,
   type ReadyDishInput,
   type ReadyDishPatch,
+  type Person,
   type Recipe,
   type RecipeInput,
   type ReportListItem,
@@ -415,6 +416,15 @@ export const useSettings = () =>
     'settings',
     async (db) =>
       (await db.get('kv', 'settings')) as AccountSettings | undefined,
+  );
+
+/** Linked people (ADR-0072); undefined while loading and until the first full sync. */
+export const usePeople = () =>
+  useLocal(
+    'people',
+    async (db) =>
+      ((await db.get('kv', 'people')) as Person[] | undefined) ??
+      ((await db.get('kv', 'fullSyncAt')) ? [] : undefined),
   );
 
 /** The weekly check-in's explanation row from sync or the last POST/GET (ADR-0058 §2). */

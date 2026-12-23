@@ -108,6 +108,8 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
   }
   if (page.settings && !(await settingsQueued(pending)))
     await kv.put(page.settings, 'settings');
+  // The whole list each time, an empty one too: whoever is gone from it is gone here (ADR-0072 §4).
+  if (page.people) await kv.put(page.people, 'people');
   // A save answered while this page was in flight is newer: keep it.
   const profile = (await kv.get('profile')) as ProfileResponse | undefined;
   if (page.profile && !(profile && profile.rev > page.profile.rev))

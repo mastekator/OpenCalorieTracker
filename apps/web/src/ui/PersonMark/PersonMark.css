@@ -1,0 +1,32 @@
+.person-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-subhead-size);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.person-mark--large {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  font-size: var(--text-title-size);
+}
+
+/* In a ListRow the mark replaces the icon tile, and the separator starts at the name. */
+.list-row__icon:has(> .person-mark) {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+.list__item + .list__item .list-row--icon:has(.person-mark)::before {
+  inset-inline-start: calc(
+    var(--space-4) + var(--dish-illo-size) + var(--space-3)
+  );
+}
