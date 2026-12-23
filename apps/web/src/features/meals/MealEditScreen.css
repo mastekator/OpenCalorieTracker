@@ -118,14 +118,13 @@
   background: var(--color-carbs);
 }
 
-/* Plain button flush with the column's left edge (OCT-62 design). */
-.meal-edit__recalc {
-  display: block;
-  margin-inline-start: calc(-1 * var(--space-4));
-}
-
-.meal-edit__recalc .button {
-  width: auto;
+/* «Split» and «Recalculate from photo» under the photo and the totals. */
+.meal-edit__sum-actions {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
 }
 
 .meal-edit__estimate-row {

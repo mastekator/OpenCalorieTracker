@@ -43,7 +43,13 @@ export function WeightStepper({
           value,
         )
       : String(value);
-  const toText = (g: number) => show(us ? w.show(g) : Math.round(g));
+  // A small part of a split dish is under 1 g (ADR-0073): «0.4», not «0».
+  const toText = (g: number) =>
+    us
+      ? show(w.show(g))
+      : g < 1
+        ? new Intl.NumberFormat(locale).format(g)
+        : show(Math.round(g));
   const [text, setText] = useState(() => (grams === null ? '' : toText(grams)));
 
   /** Value in the user's units, rounded to the input step, or null if not a number. */
@@ -66,8 +72,9 @@ export function WeightStepper({
     }
   });
 
-  // Opened empty (a recipe's found product, OCT-1025): no error before the first entry.
-  const typed = useRef(grams !== null);
+  // Opened empty (a recipe's found product, OCT-1025) or below the minimum (a part of a split
+  // dish): no error before the first entry.
+  const typed = useRef(grams !== null && grams >= DISH_GRAMS.min);
   function commit(next: string) {
     typed.current = true;
     setText(next);

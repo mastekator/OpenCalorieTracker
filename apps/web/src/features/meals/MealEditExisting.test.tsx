@@ -1027,6 +1027,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         Response.json({ error: { code: 'ai_no_vision' } }, { status: 409 }),
       upload = (): Response | Promise<Response> =>
         Response.json({ photoId: 'p1' }, { status: 201 }),
+      offline = false,
     } = {},
   ) {
     sent = [];
@@ -1038,6 +1039,7 @@ describe('recalculation from the photo (OCT-62)', () => {
         if (url.startsWith('/api/meals')) {
           const body = init?.body && JSON.parse(String(init.body));
           sent.push({ method, url, body });
+          if (offline) throw new TypeError('offline');
           // The offer as sent: the local copy keeps «Not now».
           return Response.json({ ...meal, recalcOffer: !!body?.recalcOffer });
         }
@@ -1128,6 +1130,12 @@ describe('recalculation from the photo (OCT-62)', () => {
   const recalcButton = () =>
     screen.queryByRole('button', { name: 'Recalculate from photo' });
   const banner = () => screen.queryByText('AI is back');
+  const confirmWhole = () => {
+    expect(within(dialog()!).getByText('Recalculate the whole?')).toBeTruthy();
+    fireEvent.click(
+      within(dialog()!).getByRole('button', { name: 'Recalculate' }),
+    );
+  };
 
   afterEach(() => clearLocal(9));
 
@@ -1428,6 +1436,7 @@ describe('recalculation from the photo (OCT-62)', () => {
       Response.json({ dishes: [porridge], questions: [], left: null });
     await setup(withPhoto({ split: true }));
     fireEvent.click(button('Recalculate'));
+    confirmWhole();
     await screen.findByText('Porridge');
     fireEvent.click(button('Save'));
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -1447,6 +1456,9 @@ describe('recalculation from the photo (OCT-62)', () => {
           name: again ? 'Recognize again' : 'Refine',
         })[0]!,
       );
+      // The text «Refine» keeps the part, so it does not ask.
+      if (again) confirmWhole();
+      else expect(dialog()).toBeNull();
       await screen.findByText('Porridge');
       fireEvent.click(button('Save'));
       await waitFor(() => expect(sent).toHaveLength(1));
@@ -1480,5 +1492,222 @@ describe('recalculation from the photo (OCT-62)', () => {
     fireEvent.click(button('Back to the entry'));
     expect(await screen.findByText('Buckwheat')).toBeTruthy();
     expect(sent).toEqual([]);
+  });
+
+  it('a part asks before the recalculation, «Cancel» starts nothing (AC-I.3)', async () => {
+    const recognize = vi.fn(() => Response.json({ dishes: [porridge] }));
+    const refine = vi.fn(() =>
+      Response.json({ dishes: [porridge], questions: [], left: null }),
+    );
+    // The banner, then «Recognize again».
+    for (const recalcOffer of [true, false]) {
+      await setup(withPhoto({ split: true, recalcOffer }), {
+        recognize,
+        refine,
+      });
+      fireEvent.click(button(recalcOffer ? 'Recalculate' : 'Recognize again'));
+      fireEvent.click(
+        within(dialog()!).getByRole('button', { name: 'Cancel' }),
+      );
+      expect(dialog()).toBeNull();
+      expect(screen.getByText('Buckwheat')).toBeTruthy();
+      if (!recalcOffer) break;
+      cleanup();
+      await clearLocal(9);
+    }
+    expect(recognize).not.toHaveBeenCalled();
+    expect(refine).not.toHaveBeenCalled();
+
+    // Read again and not saved yet: it is the whole already, the second time does not ask.
+    fireEvent.click(button('Recognize again'));
+    confirmWhole();
+    await screen.findByText('Porridge');
+    fireEvent.click(button('Recognize again'));
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(refine).toHaveBeenCalledTimes(2));
+  });
+
+  describe('«Split» → «Keep my share» (OCT-1257)', () => {
+    /** An AI dish with every field a split touches, and a serving of a ready dish. */
+    const dinner = (over: Partial<Meal> = {}) => {
+      const [rice] = saved().items;
+      return withPhoto({
+        recalcOffer: false,
+        photo: null,
+        items: [
+          {
+            ...rice!,
+            grams: 201,
+            source: 'ai',
+            confidence: 0.6,
+            aiGrams: 180,
+            givenG: 50,
+            micros: { fiberG: 5.5 },
+          },
+          {
+            ...rice!,
+            name: 'Pilaf',
+            grams: 300,
+            kcal: 501,
+            source: 'recipe',
+            recipeId: PILAF_READY.recipeId,
+            readyDishId: PILAF_READY.id,
+          },
+        ],
+        ...over,
+      });
+    };
+    const stored = async () => {
+      const db = await openUserDb(9);
+      const meal = await db.get('meals', 'm5');
+      db.close();
+      return meal!;
+    };
+    const taken = (meal: Meal) =>
+      meal.items[1]!.grams! + (meal.items[1]!.givenG ?? 0);
+    const keep = async () => {
+      await act(async () => fireEvent.click(button('Keep my share')));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Split' })).toBeNull(),
+      );
+    };
+    const undo = () => screen.findByRole('button', { name: 'Undo' });
+
+    it('the whole meal offline, with unsaved edits; «Undo» brings the dishes back exactly (AC-C.2)', async () => {
+      const meal = dinner();
+      await setup(meal, { offline: true });
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      fireEvent.click(button('Split'));
+      expect(screen.getByText(/^Lunch · 751/)).toBeTruthy();
+      await keep();
+      const half = await stored();
+      expect(half).toMatchObject({
+        split: true,
+        mealType: 'lunch',
+        items: [
+          { grams: 100.5, givenG: 150.5, aiGrams: 90, kcal: 125 },
+          { grams: 150, givenG: 150, kcal: 250.5, readyDishId: PILAF_READY.id },
+        ],
+      });
+      expect(half.items[0]!.micros).toEqual({ fiberG: 2.75 });
+      // What is left in the pot does not change (AC-I.2).
+      expect(taken(half)).toBe(300);
+      expect(isDirty()).toBe(false);
+
+      fireEvent.click(await undo());
+      await waitFor(async () => expect((await stored()).split).toBe(false));
+      const back = await stored();
+      expect(back.items).toEqual(meal.items);
+      expect(taken(back)).toBe(300);
+      expect(back.mealType).toBe('lunch');
+      await waitFor(() =>
+        expect((weight() as HTMLInputElement).value).toBe('201'),
+      );
+      expect(isDirty()).toBe(false);
+      expect(sent.at(-1)!.body).toMatchObject({ mealType: 'lunch' });
+    });
+
+    it('one dish from its sheet, then again; the others stay (AC-B.1, AC-B.10)', async () => {
+      const meal = dinner();
+      await setup(meal, { offline: true });
+      for (const grams of [150, 75]) {
+        fireEvent.click(screen.getByRole('button', { name: /^Pilaf/ }));
+        fireEvent.click(button('Split this dish'));
+        expect(await screen.findByText(/^Pilaf · /)).toBeTruthy();
+        await keep();
+        const { items } = await stored();
+        expect(items[1]).toMatchObject({ grams, givenG: 300 - grams });
+        expect(items[0]).toEqual(meal.items[0]);
+      }
+    });
+
+    it('a dish recognized again and split before «Save» is a part; «Undo» makes it the whole', async () => {
+      await setup(dinner({ photo: { id: 'p1', full: true }, split: true }), {
+        offline: true,
+        refine: () =>
+          Response.json({ dishes: [porridge], questions: [], left: null }),
+      });
+      fireEvent.click(button('Recognize again'));
+      confirmWhole();
+      await screen.findByText('Porridge');
+      fireEvent.click(button('Split'));
+      await keep();
+      expect(await stored()).toMatchObject({
+        split: true,
+        items: [{ grams: 150 }, { name: 'Porridge', grams: 150 }],
+      });
+      // The refinement's own «Undo» would bring the whole back under `split`.
+      expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+      fireEvent.click(await undo());
+      await waitFor(async () =>
+        expect(await stored()).toMatchObject({
+          split: false,
+          items: [{ grams: 300 }, { name: 'Porridge', grams: 300 }],
+        }),
+      );
+    });
+
+    it('«Undo» works from the day page and goes away with the next edit', async () => {
+      const meal = dinner();
+      await setup(meal, { offline: true });
+      fireEvent.click(button('Split'));
+      await keep();
+      await undo();
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: 'Dinner' }));
+
+      fireEvent.click(button('Split'));
+      await keep();
+      const toast = await undo();
+      await act(async () => fireEvent.click(button('Close')));
+      expect(screen.getByText('Day page')).toBeTruthy();
+      fireEvent.click(toast);
+      await waitFor(async () =>
+        expect(await stored()).toMatchObject({
+          split: true,
+          items: [{ grams: 100.5 }, { grams: 150 }],
+        }),
+      );
+    });
+
+    it('«Undo» goes away once the AI refines the part', async () => {
+      await setup(dinner({ photo: { id: 'p1', full: true } }), {
+        offline: true,
+        refine: () => new Promise<Response>(() => {}) as never,
+      });
+      fireEvent.click(button('Split'));
+      await keep();
+      await undo();
+      fireEvent.click(button('Recognize again'));
+      confirmWhole();
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+      );
+    });
+
+    it('a part under 1 g keeps the entry valid', async () => {
+      const [salt] = saved().items;
+      await setup(dinner({ items: [{ ...salt!, grams: 0.4 }] }));
+      expect((weight() as HTMLInputElement).value).toBe('0.4');
+      expect(weight().getAttribute('aria-invalid')).toBe('false');
+      expect((button('Save') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('off with an invalid weight and while the AI refines', async () => {
+      await setup(dinner({ photo: { id: 'p1', full: true } }), {
+        refine: () => new Promise<Response>(() => {}) as never,
+      });
+      const off = () => (button('Split') as HTMLButtonElement).disabled;
+      expect(off()).toBe(false);
+      fireEvent.change(weight(), { target: { value: '' } });
+      expect(off()).toBe(true);
+      fireEvent.change(weight(), { target: { value: '200' } });
+      expect(off()).toBe(false);
+      fireEvent.click(button('Recognize again'));
+      expect(off()).toBe(true);
+    });
   });
 });

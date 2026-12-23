@@ -16,6 +16,7 @@ import {
   Bookmark,
   Calendar,
   Camera,
+  ChartPie,
   ChefHat,
   CookingPot,
   Copy,
@@ -40,6 +41,7 @@ import {
   matchIllustration,
   mealTypeAt,
   scaleItem,
+  splitItems,
   nameKey,
   per100,
   recipePortion,
@@ -160,6 +162,7 @@ import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
 import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
 import { CopyMeal } from './CopyMeal';
 import { copyToastKey } from './useCopy';
+import { SplitSheet } from '../../ui/SplitSheet/SplitSheet';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
 import { showOffSuggest } from './offSuggest';
@@ -210,6 +213,10 @@ export type MealDraftState = MealEditState & {
   /** «Log» on a meal idea: its name for the draft notice (OCT-783 K). */
   idea?: string;
 };
+
+/** The saved dishes in the form the screen compares its own with. */
+const keyOf = (meal: Meal) =>
+  JSON.stringify(meal.items.map(savedRow).map(itemOf));
 
 /** The unsaved edits of a saved meal, kept across its recalculation (5.6). */
 export type Draft = { rows: Row[]; mealType: MealType; when: string };
@@ -268,6 +275,9 @@ const sameAsPrevious = (row: Row, prev: Previous) => {
   );
 };
 
+/** Hides the split's «Undo»: a later edit or a delete must not be undone with it. */
+const splitToastKey = (clientId: string) => `split:${clientId}`;
+
 /** A saved dish as the screen edits it: its stored values are the base for recalculation (AC-2.8). */
 const savedRow = (item: Meal['items'][number]): Row =>
   item.source === 'quick'
@@ -294,6 +304,8 @@ const savedRow = (item: Meal['items'][number]): Row =>
           },
           item.source,
         ),
+        // A part of a split dish may be under 1 g (ADR-0073): valid until edited.
+        grams: item.grams,
         ...(item.recipeId && { recipeId: item.recipeId }),
         ...(item.readyDishId && { readyDishId: item.readyDishId }),
         ...(item.givenG && { givenG: item.givenG }),
@@ -350,6 +362,8 @@ type Props = {
   /** Who recognized the new meal's photo (ADR-0052 §5): a fallback gets a note under the dishes. */
   answeredBy?: AnsweredBy;
   onPatch?: (patch: Omit<MealPatch, 'editedAt'> | null) => Promise<void>;
+  /** A saved meal: «Split» saves my share and stays here; resolves with the meal as stored (ADR-0073 §1). */
+  onSplit?: (patch: Omit<MealPatch, 'editedAt'>) => Promise<Meal | undefined>;
   onDelete?: () => void;
   /** The code the server refused the saved meal with (OCT-206): a banner says what to fix. */
   refused?: string | null;
@@ -416,6 +430,7 @@ export function MealEditScreen({
   choices,
   onChoice,
   onPatch,
+  onSplit,
   onDelete,
   refused,
   recalc,
@@ -652,10 +667,10 @@ export function MealEditScreen({
   // What a saved meal compares against: the screen is dirty once any of it differs (AC-2.10).
   const itemsKey = JSON.stringify(items);
   // Against the saved meal, not a draft brought back from a recalculation.
-  const [initial] = useState(() =>
+  const [initial, setInitial] = useState(() =>
     meal
       ? {
-          itemsKey: JSON.stringify(meal.items.map(savedRow).map(itemOf)),
+          itemsKey: keyOf(meal),
           mealType: meal.mealType,
           when: savedWhen,
         }
@@ -671,6 +686,34 @@ export function MealEditScreen({
   };
   const dirty =
     changed.items || changed.mealType || changed.when || !!changed.photoId;
+
+  // The whole meal or one dish in the «Split» sheet, by row id.
+  const [splitting, setSplitting] = useState<string | null>(null);
+  // «Recalculate» waiting for an answer: the photo shows the whole, the entry is a part (AC-I.3).
+  const [wholeAsk, setWholeAsk] = useState<(() => void) | null>(null);
+  const isPart = !!meal?.split && !rescanned;
+  const ifWhole = (run: () => void) =>
+    isPart ? setWholeAsk(() => run) : run();
+  const toSplit =
+    splitting === 'meal' ? rows : rows.filter((r) => r.id === splitting);
+  /** Shows the dishes as stored; the rows keep their ids, so focus and an open sheet stay. */
+  const showSaved = (saved: Meal) => {
+    const next = saved.items.map(savedRow);
+    setRows((rs) =>
+      next.length === rs.length
+        ? next.map((r, i) => ({ ...r, id: rs[i]!.id }))
+        : next,
+    );
+    setInitial({ itemsKey: keyOf(saved), mealType, when });
+  };
+  // The dishes changed under an unedited screen: the split's «Undo», or another device.
+  useEffect(() => {
+    if (meal && !dirty && keyOf(meal) !== initial.itemsKey) showSaved(meal);
+  }, [meal]);
+  const dismissToast = useDismissToast();
+  useEffect(() => {
+    if (meal && dirty) dismissToast(splitToastKey(meal.clientId));
+  }, [dirty]);
 
   /** A typed weight puts a product dish into «Grams» (AC-3.6). */
   const setGrams = (index: number, grams: number | null, amount?: Amount) => {
@@ -1047,6 +1090,8 @@ export function MealEditScreen({
   async function sendRefine(input: RefineInput) {
     lastRefine.current = input;
     setApplied(null);
+    // Its «Undo» would put the whole back under the answer about the part.
+    if (meal) dismissToast(splitToastKey(meal.clientId));
     const before = rows;
     const res = await refine.run(input, { rows, recalced, rescanned });
     if (!res) return;
@@ -1173,6 +1218,62 @@ export function MealEditScreen({
       saving.current = false;
       setStatus('error');
       return false;
+    }
+  }
+
+  /** Where focus goes after «Split»: its button, or the dish's pencil. */
+  const splitOpener = (target: string) => ({
+    selector:
+      target === 'meal'
+        ? '.meal-edit__split button'
+        : `[data-row="${target}"] .dish-row__edit`,
+  });
+
+  /** «Keep my share»: saved at once with the screen's other edits; «Undo» brings the dishes back (AC-C.2). */
+  async function keepShare(parts: number, mine: number) {
+    const target = splitting;
+    const share = splitItems(toSplit.map(itemOf), parts, mine);
+    if (!share || !target || !onSplit || saving.current) return;
+    const kept = new Map(toSplit.map((r, i) => [r.id, share.mine[i]!]));
+    const before = { items, split: isPart };
+    saving.current = true;
+    try {
+      const saved = await onSplit({
+        ...patchOf(),
+        items: rows.map((r, i) => kept.get(r.id) ?? items[i]!),
+        split: true,
+      });
+      if (!saved) return;
+      // The sheet closes first, or the toast lands in it and goes with it.
+      flushSync(() => {
+        showSaved(saved);
+        // An older «Undo» would bring the whole back into an entry marked as a part.
+        refine.undo();
+        setApplied(null);
+        setRecalced(false);
+        setRescanned(false);
+        setStatus('idle');
+        setSplitting(null);
+      });
+      toast({
+        text: t('split.done'),
+        key: splitToastKey(saved.clientId),
+        ms: UNDO_MS,
+        action: {
+          label: t('common.undo'),
+          onClick: () => {
+            setFocusOn(splitOpener(target));
+            // Rejects only when the database is closed by a sign-out or user switch.
+            onSplit(before).catch(() => {});
+          },
+        },
+      });
+    } catch {
+      setStatus('error');
+    } finally {
+      saving.current = false;
+      setSplitting(null);
+      setFocusOn(splitOpener(target));
     }
   }
 
@@ -1358,6 +1459,13 @@ export function MealEditScreen({
         ? t('edit.ai_server_backup', { model: by.model })
         : null);
   const refineOff = !online || locked || refine.limitReached;
+  // An answer of the AI on its way would overwrite the split dishes; an invalid weight has no share.
+  const splitOff = locked || uploading || busy;
+  /** From a dish's sheet, which replaces that dish's own invalid weight. */
+  const splitOffFor = (row: Row) =>
+    splitOff ||
+    !when ||
+    rows.some((r) => r !== row && r.grams === null && forAi(r));
   // A question with a deleted recipe may be gone: shown ones only (E-2.b).
   const shown = rows.map((r) => shownQuestion(r, recipes));
   const asked = shown.filter((q) => q && q.chosen === undefined).length;
@@ -1385,12 +1493,15 @@ export function MealEditScreen({
     setFocusOn({ selector: '.refine__input' });
   };
   const again = () =>
-    void sendRefine({
-      mode: 'again',
-      photoId: serverPhoto,
-      text: refineText.trim(),
-      dishes: requestDishes('again', rows),
-    });
+    ifWhole(
+      () =>
+        void sendRefine({
+          mode: 'again',
+          photoId: serverPhoto,
+          text: refineText.trim(),
+          dishes: requestDishes('again', rows),
+        }),
+    );
   const refineErrorBanner = refineError && (
     <RefineError
       code={refineError}
@@ -1407,7 +1518,7 @@ export function MealEditScreen({
       }
     />
   );
-  const startRecalc = () => onRecalc?.({ rows, mealType, when });
+  const startRecalc = () => ifWhole(() => onRecalc?.({ rows, mealType, when }));
   const pickingRow = rows.find((r) => r.id === picking);
   // A meal with a photo has one (AC-4.3); a saved one takes it online only (OCT-126).
   const photoActions = !photo && !uploading && (!meal || online);
@@ -1631,18 +1742,36 @@ export function MealEditScreen({
                   </span>
                 ))}
               </p>
-              {onRecalc && !offer && !canAgain && (
-                <span className="meal-edit__recalc">
-                  <Button variant="plain" onClick={startRecalc} disabled={busy}>
-                    <Sparkle
-                      aria-hidden="true"
-                      className="meal-edit__add-icon"
-                    />
-                    {t('recalc.action_photo')}
-                  </Button>
-                </span>
-              )}
             </div>
+            {(onSplit || (onRecalc && !offer && !canAgain)) && (
+              <div className="meal-edit__sum-actions">
+                {onSplit && (
+                  <span className="meal-edit__split">
+                    <Button
+                      variant="tonal"
+                      small
+                      disabled={splitOff || !valid}
+                      onClick={() => setSplitting('meal')}
+                    >
+                      <ChartPie aria-hidden="true" />
+                      {t('split.action')}
+                    </Button>
+                  </span>
+                )}
+                {onRecalc && !offer && !canAgain && (
+                  <span>
+                    <Button
+                      variant="plain"
+                      small
+                      onClick={startRecalc}
+                      disabled={busy}
+                    >
+                      {t('recalc.action_photo')}
+                    </Button>
+                  </span>
+                )}
+              </div>
+            )}
           </aside>
           <div className="meal-edit__main">
             <MealTypeSegment value={mealType} onChange={setMealType} />
@@ -2061,6 +2190,34 @@ export function MealEditScreen({
         </footer>
       </div>
       <ConfirmDialog
+        open={!!wholeAsk}
+        tone="primary"
+        title={t('recalc.whole.title')}
+        body={t('recalc.whole.body')}
+        confirmLabel={t('recalc.action')}
+        onConfirm={() => {
+          setWholeAsk(null);
+          wholeAsk?.();
+        }}
+        onCancel={() => setWholeAsk(null)}
+      />
+      {toSplit.length > 0 && (
+        <SplitSheet
+          subject={
+            splitting === 'meal'
+              ? t(`meal.type.${mealType}`)
+              : toSplit[0]!.original.name || t('quick.untitled')
+          }
+          items={toSplit.map(itemOf)}
+          units={units}
+          onKeep={(parts, mine) => void keepShare(parts, mine)}
+          onClose={() => {
+            setFocusOn(splitOpener(splitting!));
+            setSplitting(null);
+          }}
+        />
+      )}
+      <ConfirmDialog
         open={unsent}
         tone="primary"
         stack
@@ -2252,6 +2409,14 @@ export function MealEditScreen({
               ),
             );
           }}
+          onSplit={
+            onSplit &&
+            (() => {
+              setEditing(null);
+              setSplitting(editingRow.id);
+            })
+          }
+          splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
             remove(editingRow.id);
@@ -2320,6 +2485,14 @@ export function MealEditScreen({
               micros100,
             )
           }
+          onSplit={
+            onSplit &&
+            (() => {
+              setEditing(null);
+              setSplitting(editingRow.id);
+            })
+          }
+          splitDisabled={splitOffFor(editingRow)}
           onDelete={() => {
             setEditing(null);
             remove(editingRow.id);
@@ -2693,7 +2866,15 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         choices={choices}
         onChoice={(name, id) => void putIllustrationChoice(db, name, id)}
         onSave={async () => {}}
+        onSplit={async (patch) => {
+          dismissToast(copyToastKey(clientId));
+          await patchMeal(db, clientId, patch);
+          // The whole read off the photo before the split must not come back on a reload.
+          if (recalcState()) history.replaceState(null, '');
+          return db.get('meals', clientId);
+        }}
         onPatch={async (patch) => {
+          if (patch) dismissToast(splitToastKey(clientId));
           // An edited copy is the user's now: «Undo» would take the edit with it.
           if (patch) dismissToast(copyToastKey(clientId));
           // A refused meal is sent again even unchanged: the server may take it now.
@@ -2719,6 +2900,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
         }}
         onDelete={() => {
           dismissToast(copyToastKey(clientId));
+          dismissToast(splitToastKey(clientId));
           navigate(back, { replace: true });
           undo.remove(meal);
         }}

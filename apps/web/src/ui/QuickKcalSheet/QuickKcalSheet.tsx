@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { CircleAlert, Info, Plus, Trash2, Zap } from 'lucide-react';
+import { ChartPie, CircleAlert, Info, Plus, Trash2, Zap } from 'lucide-react';
 import {
   entryDay,
   macrosDiverge,
@@ -13,6 +13,7 @@ import { Button } from '../Button/Button';
 import { Field } from '../Field/Field';
 import { parseDecimal } from '../FormList/FormList';
 import { MealTypeSegment } from '../MealTypeSegment/MealTypeSegment';
+import { List, ListRow } from '../List/List';
 import { Segment } from '../Segment/Segment';
 import { Sheet } from '../Sheet/Sheet';
 import './QuickKcalSheet.css';
@@ -48,6 +49,8 @@ type Props = {
       onAdd?: never;
       initial?: never;
       onDelete?: never;
+      onSplit?: never;
+      splitDisabled?: never;
     }
   /** Inside a meal being edited (AC-2.7): its type and day are the meal's, the sheet asks neither. */
   | {
@@ -56,6 +59,9 @@ type Props = {
       /** Editing a quick dish of the meal (OCT-615): its values, the source line and «Delete entry». */
       initial?: QuickItemInput;
       onDelete?: () => void;
+      /** A quick dish of a saved meal: «Split this dish» saves the sheet into the meal, then calls this. */
+      onSplit?: () => void;
+      splitDisabled?: boolean;
     }
 );
 
@@ -73,6 +79,8 @@ export function QuickKcalSheet({
   label: initialLabel = '',
   initial,
   onDelete,
+  onSplit,
+  splitDisabled = false,
 }: Props) {
   const { t, num, locale } = useT();
   const formId = useId();
@@ -138,8 +146,7 @@ export function QuickKcalSheet({
   };
 
   // Enter submits without a blur: the number is rounded here too.
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const save = () => {
     if (!valid) return;
     const item = {
       source: 'quick' as const,
@@ -149,6 +156,10 @@ export function QuickKcalSheet({
     };
     if (onAdd) onAdd(item);
     else onSave({ item, mealType, day: late ? day : 'today' });
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save();
   };
 
   return (
@@ -271,6 +282,23 @@ export function QuickKcalSheet({
             <Plus aria-hidden="true" />
             {t('quick.more')}
           </button>
+        )}
+        {onSplit && (
+          <List>
+            <ListRow
+              accent
+              chevron
+              icon={<ChartPie />}
+              disabled={splitDisabled || !valid}
+              onClick={() => {
+                if (splitDisabled || !valid) return;
+                save();
+                onSplit();
+              }}
+            >
+              {t('split.dish')}
+            </ListRow>
+          </List>
         )}
       </form>
     </Sheet>
