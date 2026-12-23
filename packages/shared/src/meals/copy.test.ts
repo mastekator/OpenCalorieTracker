@@ -74,7 +74,10 @@ describe('copyItem', () => {
       copyItem(
         dish('Soup', {
           source: 'ai',
-          micros: { fiberG: 1.5 },
+          micros: {
+            fiberG: 1.5,
+            photo: { items: [{ name: 'Oats', grams: 40, known: true }] },
+          },
           confidence: 0.4,
           aiGrams: 120,
           mayContain: { items: ['ham'], allergy: false },
@@ -90,7 +93,10 @@ describe('copyItem', () => {
       proteinG: 1,
       fatG: 2,
       carbsG: 3,
-      micros: { fiberG: 1.5 },
+      micros: {
+        fiberG: 1.5,
+        photo: { items: [{ name: 'Oats', grams: 40, known: true }] },
+      },
       source: 'history',
     });
   });

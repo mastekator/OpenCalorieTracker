@@ -3687,6 +3687,12 @@ export const en = {
       },
       src_photo:
         'How it was counted: estimated from the photo. AI identified the food; vitamins and minerals come from the food database (USDA).',
+      src_ingredients:
+        'How it was counted: estimated from the photo. AI identified the ingredients; vitamins and minerals come from the food database (USDA).',
+      from: 'Counted from ingredients',
+      not_counted: 'not counted',
+      share:
+        '{percent} of the dish is counted: the rest isn’t in the food database.',
       no_salt: 'added salt not included',
       micros_from_label: 'Vitamins and minerals: from the label',
       tag_label: 'from the label',

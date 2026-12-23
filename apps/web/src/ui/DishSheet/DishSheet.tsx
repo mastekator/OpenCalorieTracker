@@ -512,6 +512,7 @@ export function DishSheet({
               swap ? swap.source : replaced?.dish ? 'barcode' : microsSource
             }
             amount={w.text(grams ?? initial)}
+            units={units}
             onPack={packMicros && !swap ? () => setPacking(true) : undefined}
           />
         )}

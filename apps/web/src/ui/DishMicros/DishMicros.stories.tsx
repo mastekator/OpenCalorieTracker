@@ -1,7 +1,13 @@
 import type { MicroKey } from '@oct/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { largerText, largeText, textRect } from '../../../.storybook/largeText';
+import {
+  largerText,
+  largeText,
+  pastBox,
+  pastWindow,
+  textRect,
+} from '../../../.storybook/largeText';
 import { DishMicros } from './DishMicros';
 
 const meta = {
@@ -62,6 +68,68 @@ const estimate = {
 export const Estimate: Story = { args: estimate };
 export const EstimateDark: Story = { args: estimate, globals: dark };
 export const EstimateRussian: Story = { args: estimate, globals: ru };
+/** A composite dish (OCT-1270): what it was counted from; not all found — marked, with the share. */
+const ingredient = (name: string, grams: number, known = true) => ({
+  name,
+  grams,
+  known,
+});
+const composite = {
+  source: 'ai',
+  amount: '400\u00a0g',
+  micros: {
+    fiberG: 3.4,
+    sodiumMg: 68,
+    potassiumMg: 344,
+    calciumMg: 39,
+    ironMg: 3.6,
+    magnesiumMg: 52,
+    vitCMg: 50,
+    vitDMcg: 0.2,
+    photo: {
+      items: [
+        ingredient('Лапша', 230),
+        ingredient('Баранина', 110),
+        ingredient('Перец болгарский', 30),
+        ingredient('Морковь', 30),
+      ],
+    },
+  },
+};
+const compositePartial = {
+  ...composite,
+  micros: {
+    ...composite.micros,
+    known: { sodiumMg: 0.7, potassiumMg: 0.7, ironMg: 0.7, vitCMg: 0.65 },
+    photo: {
+      items: [
+        ingredient('Broth', 110, false),
+        ingredient('Noodles', 160),
+        ingredient('Lamb', 50),
+        ingredient('Bell pepper', 30),
+        ingredient('Carrot', 30),
+        ingredient('Chili sauce', 20, false),
+      ],
+    },
+  },
+};
+export const Composite: Story = { args: composite, globals: ru };
+export const CompositeDark: Story = {
+  args: composite,
+  globals: { ...ru, ...dark },
+};
+export const CompositePartial: Story = { args: compositePartial };
+export const CompositePartialDark: Story = {
+  args: compositePartial,
+  globals: dark,
+};
+export const CompositePartialRussian: Story = {
+  args: compositePartial,
+  globals: ru,
+};
+export const CompositePartialOunces: Story = {
+  args: { ...compositePartial, amount: '14.1\u00a0oz', units: 'us' },
+};
 /** Recognized from a photo: the model's fiber only, no estimate of the rest. */
 const ai = { source: 'ai', micros: { fiberG: 4 } };
 export const Photo: Story = { args: ai };
@@ -183,6 +251,56 @@ export const Estimate320LargeTextDark: Story = {
   globals: { ...narrow, theme: 'dark' },
   decorators: [largerText],
   play: noOverlap,
+};
+/** Ten ingredients, an 80-character name, a 40-letter word (OCT-1270): nothing leaves the card. */
+const compositeLong = {
+  ...composite,
+  micros: {
+    ...compositePartial.micros,
+    photo: {
+      items: [
+        ingredient(
+          'Говядина тушёная с луком и морковью в томатном соусе по-домашнему с зеленью укр.',
+          12450,
+        ),
+        ingredient('Супердлинноеназваниеингредиентабезпробел', 1200, false),
+        ...['Рис', 'Лук', 'Морковь', 'Масло', 'Чеснок', 'Зира', 'Барбарис'].map(
+          (name, i) => ingredient(name, 90 - i * 10),
+        ),
+        ingredient('Соль', 0.3, false),
+      ],
+    },
+  },
+};
+const compositeFits: Story['play'] = async (ctx) => {
+  await noOverlap(ctx);
+  const root = ctx.canvasElement;
+  await expect(root.querySelectorAll('.dish-micros li')).toHaveLength(10);
+  await expect(pastBox(root, '.dish-micros__from')).toEqual([]);
+  await expect(pastWindow(root, '.dish-micros *')).toEqual([]);
+};
+export const Composite320: Story = {
+  args: compositeLong,
+  globals: narrow,
+  play: compositeFits,
+};
+export const Composite320LargeText: Story = {
+  args: compositeLong,
+  globals: narrow,
+  decorators: [largerText],
+  play: compositeFits,
+};
+export const Composite320LargeTextEnglish: Story = {
+  args: compositeLong,
+  globals: { ...narrow, locale: 'en' },
+  decorators: [largerText],
+  play: compositeFits,
+};
+export const Composite320LargeTextDark: Story = {
+  args: compositeLong,
+  globals: { ...narrow, theme: 'dark' },
+  decorators: [largerText],
+  play: compositeFits,
 };
 export const LabelAll: Story = { args: labelAll };
 export const LabelAllDark: Story = { args: labelAll, globals: dark };
