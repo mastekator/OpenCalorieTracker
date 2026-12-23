@@ -191,3 +191,28 @@ for (const name of ['quota', 'unreadable'])
     await expect(form.locator('input:not([type=file])').first()).toBeFocused();
     await expect(form.locator('.banner')).toBeInViewport({ ratio: 1 });
   });
+
+// OCT-1262: the whole-photo warning is seen before «Send» without scrolling the sheet.
+for (const [story, width, height] of [
+  ['send-dish-three-people', 375, 667],
+  ['send-long-320-large-text', 320, 568],
+] as const)
+  for (const locale of ['en', 'ru'])
+    test(`split sheet ${story} ${locale}: the photo warning is in view at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(
+        `iframe.html?id=ui-splitsheet--${story}&viewMode=story&globals=locale:${locale}`,
+      );
+      const warning = page.locator('.split__warning');
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.split__foot button')).toBeInViewport({
+        ratio: 1,
+      });
+      // The footer leaves the content room to scroll in.
+      const body = await page.locator('.sheet__body').boundingBox();
+      expect(body!.height).toBeGreaterThan(80);
+      await page.getByRole('switch').click();
+      await expect(warning).toHaveCount(0);
+    });

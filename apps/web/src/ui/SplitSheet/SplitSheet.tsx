@@ -101,7 +101,7 @@ export function SplitSheet({
     sending?.block ? null : (sending?.people[0]?.id ?? null),
   );
   const [withPhoto, setWithPhoto] = useState(true);
-  const warned = !!sending?.partial && withPhoto;
+  const warned = !!sending?.photo && sending.partial && withPhoto;
   const warningId = useId();
   const person = sending?.people.find((p) => p.id === who);
   const error = sending?.error;
@@ -161,6 +161,13 @@ export function SplitSheet({
       footer={
         person && sending ? (
           <div className="split__foot">
+            {/* Here, not under the switch: it has to be seen before «Send» on a short screen too. */}
+            {warned && (
+              <p id={warningId} className="split__warning split__note">
+                <TriangleAlert aria-hidden="true" />
+                <span>{t('split.photo_whole', { name: person.name })}</span>
+              </p>
+            )}
             <Button
               disabled={!split || !!sending.block}
               loading={sending.busy}
@@ -301,12 +308,6 @@ export function SplitSheet({
             >
               {t('split.photo')}
             </ListRow>
-            {warned && (
-              <li id={warningId} className="split__warning split__note">
-                <TriangleAlert aria-hidden="true" />
-                <span>{t('split.photo_whole', { name: person.name })}</span>
-              </li>
-            )}
           </List>
         )}
       </div>

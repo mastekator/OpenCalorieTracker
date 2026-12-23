@@ -186,11 +186,11 @@
   object-fit: cover;
 }
 
-/* Under the row, over the whole card: beside the switch large text gets a word per line. */
 .split__warning {
   display: flex;
+  justify-content: center;
   gap: var(--space-1);
-  padding: 0 var(--space-4) var(--space-3);
+  text-align: start;
   color: var(--color-warning);
 }
 
@@ -202,6 +202,12 @@
 
 .split__warning > span {
   min-width: 0;
+}
+
+/* Large text and a long name: the note under «Send» scrolls, so the sheet keeps room for its content. */
+.sheet__footer:has(> .split__foot) {
+  max-height: 60dvh;
+  overflow-y: auto;
 }
 
 .split__foot {

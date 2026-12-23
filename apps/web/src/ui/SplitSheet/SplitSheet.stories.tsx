@@ -168,6 +168,17 @@ export const SendDish: Story = {
   },
 };
 export const SendDishDark: Story = { ...SendDish, globals: dark };
+/** Three people push the photo row out of sight; the warning stays by «Send» (e2e/stories.spec.ts). */
+export const SendDishThreePeople: Story = {
+  args: {
+    ...SendDish.args,
+    sending: {
+      ...sending,
+      partial: true,
+      people: ['Sasha', 'Mom', 'Kim'].map((n, i) => person(i + 1, n)),
+    },
+  },
+};
 export const NoPhoto: Story = {
   args: { sending: { ...sending, photo: undefined } },
 };
