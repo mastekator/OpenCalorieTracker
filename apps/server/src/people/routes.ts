@@ -66,8 +66,12 @@ export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
   const fails = new Map<number, { start: number; count: number }>();
 
   /** Runs `use` unless the user guessed too often; only a wrong code counts as a guess. */
-  const guarded = <T>(c: Context<AuthEnv>, now: number, use: () => T): T => {
-    const userId = c.var.user!.id;
+  const guarded = <T>(
+    c: Pick<Context, 'header'>,
+    userId: number,
+    now: number,
+    use: () => T,
+  ): T => {
     let w = fails.get(userId);
     if (w && now - w.start >= HOUR) {
       fails.delete(userId);
@@ -155,7 +159,7 @@ export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
       (c) => {
         const now = Date.now();
         const { code } = c.req.valid('json');
-        const { inviterId } = guarded(c, now, () =>
+        const { inviterId } = guarded(c, c.var.user.id, now, () =>
           findInvite(db, code, c.var.user.id, now),
         );
         return c.json({
@@ -190,7 +194,7 @@ export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
         });
         // Immediate: the code is read and marked used under one write lock.
         return c.json(
-          guarded(c, now, () => accept.immediate()),
+          guarded(c, userId, now, () => accept.immediate()),
           201,
         );
       },
