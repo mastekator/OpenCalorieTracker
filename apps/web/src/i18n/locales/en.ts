@@ -3743,6 +3743,41 @@ export const en = {
     low_row: 'too little data for a %',
     low_title: 'Too little data — the total is incomplete.',
     low_text: 'Micronutrients are known for {pct} of what you ate.',
+    est: {
+      dishes: {
+        one: '{count}\u00a0photo dish without data.',
+        other: '{count}\u00a0photo dishes without data.',
+      },
+      action: 'Estimate vitamins and minerals',
+      about:
+        'One AI request: names, grams and calories, no photos. Calories and macros won’t change.',
+      busy: {
+        one: 'Estimating {count}\u00a0dish…',
+        other: 'Estimating {count}\u00a0dishes…',
+      },
+      busy_note: 'You can close this. The estimate saves by itself.',
+      offline: 'You need to be online to ask AI.',
+      done: {
+        one: '{ok} of {count}\u00a0dish estimated',
+        other: '{ok} of {count}\u00a0dishes estimated',
+      },
+      name: '“{name}”',
+      more: '{names} and {n} more',
+      missed:
+        'No data: {names}. Open the dish and find a similar one in the database.',
+      edited_dish:
+        'You edited {names} during the estimate, so we left it as is.',
+      edited_dishes:
+        'You edited {names} during the estimate, so we left them as they are.',
+      edited_all:
+        'The dishes changed during the estimate. Your edits are kept.',
+      none_title: 'Couldn’t estimate these dishes',
+      none_text:
+        'No matching foods in the database. Open a dish and find a similar one yourself.',
+      failed: 'AI didn’t respond',
+      unchanged: 'Your entries haven’t changed.',
+      retry: 'Try again',
+    },
     covers: 'Data covers {pct} of what you ate.',
     covers_fiber: 'Data covers {pct} of what you ate, {fiber} for fiber.',
     sign_about: '“≈” includes photo estimates',
