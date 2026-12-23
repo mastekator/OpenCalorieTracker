@@ -159,11 +159,12 @@ export default defineConfig(({ mode }) => {
               ? []
               : [
                   {
-                    // Thumbnails only (ADR-0008); ?size=full is never cached.
+                    // Thumbnails only (ADR-0008); ?size=full and a waiting offer's photo are never cached.
                     urlPattern: ({ url, sameOrigin }) =>
                       sameOrigin &&
                       /^\/api\/photos\/[^/]+$/.test(url.pathname) &&
-                      url.searchParams.get('size') !== 'full',
+                      url.searchParams.get('size') !== 'full' &&
+                      !url.searchParams.has('offer'),
                     handler: 'CacheFirst',
                     options: {
                       cacheName: 'thumbs-v1',

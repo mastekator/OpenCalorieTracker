@@ -121,6 +121,7 @@ async function apply(
   // The server does not tell about removed rows. With the first page, not before the request: offline they stay.
   if (fullStart) await splits.clear();
   for (const split of page.splits ?? []) await splits.put(split);
+  if (page.offers) await kv.put(page.offers, 'offers');
   // A save answered while this page was in flight is newer: keep it.
   const profile = (await kv.get('profile')) as ProfileResponse | undefined;
   if (page.profile && !(profile && profile.rev > page.profile.rev))

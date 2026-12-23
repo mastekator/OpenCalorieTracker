@@ -22,11 +22,17 @@ export const photoIds = (
   ...drinks.flatMap((d) => (d.photoId ? [d.photoId] : [])),
 ];
 
+/**
+ * Which photo: `offer` is the preview of a waiting offer, an address no cache keeps, as the photo
+ * must be gone once the offer is closed (ADR-0073 §6).
+ */
+type PhotoSize = 'preview' | 'full' | 'offer';
+
 /** Photo URL; no size is the thumbnail the SW's CacheFirst route keeps (ADR-0008). */
-export const thumbUrl = (photoId: string, size?: 'preview' | 'full') =>
+export const thumbUrl = (photoId: string, size?: PhotoSize) =>
   DEMO
     ? demoPhotoUrl(photoId)
-    : `/api/photos/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`;
+    : `/api/photos/${encodeURIComponent(photoId)}${size ? `?size=${size === 'offer' ? 'preview&offer=1' : size}` : ''}`;
 
 /**
  * Fetches missing thumbnails into the service worker's cache, one at a time, so the
@@ -53,11 +59,11 @@ export const BROKEN_SRC = 'data:,';
 
 /**
  * The app build's photo (ADR-0048 §1, §3): from `thumbs-v1`, else a Bearer fetch of the saved
- * server; everything but `size=full` is kept for offline, as the SW keeps it in the web build.
+ * server; everything but `size=full` and offers is kept for offline, as the SW keeps it in the web build.
  */
 async function nativePhoto(path: string) {
   const cache =
-    path.endsWith('size=full') || typeof caches === 'undefined'
+    /size=full$|offer=1$/.test(path) || typeof caches === 'undefined'
       ? undefined
       : await caches.open(THUMBS_CACHE);
   const hit = await cache?.match(path);
@@ -79,7 +85,7 @@ async function nativePhoto(path: string) {
  */
 export function usePhotoSrc(
   photoId: string | null | undefined,
-  size?: 'preview' | 'full',
+  size?: PhotoSize,
 ) {
   // NATIVE is a build constant: the hook order never changes, other builds drop the branch.
   if (!NATIVE) return photoId ? thumbUrl(photoId, size) : undefined;

@@ -33,6 +33,7 @@ import type {
   ReportListItem,
   ReportResponse,
   ReadyDish,
+  Offer,
   Person,
   Recipe,
   Split,
@@ -65,6 +66,7 @@ export interface OctDb extends DBSchema {
      * `pulledAt`: when a pull page last landed; `freezeNoticeSeen`: Monday of the frozen week whose
      * notice was closed on this device (OCT-184 3.3, not synced).
      * `people`: the linked people, replaced as a whole by every sync that carries them (ADR-0072 §4).
+     * `offers`: what others offer the user, replaced as a whole the same way (ADR-0073 §4).
      * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
      */
     key:
@@ -82,7 +84,8 @@ export interface OctDb extends DBSchema {
       | 'pulledAt'
       | 'freezeNoticeSeen'
       | 'checkinExplanation'
-      | 'people';
+      | 'people'
+      | 'offers';
     value:
       | number
       | MeResponse
@@ -93,6 +96,7 @@ export interface OctDb extends DBSchema {
       | Integrations
       | CheckinExplanation
       | Person[]
+      | Offer[]
       | string
       | string[];
   };

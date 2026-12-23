@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type {
   Meal,
   MeResponse,
+  Offer,
   ProfileResponse,
   Split,
   SyncResponse,
@@ -154,6 +155,22 @@ describe('sent offers (ADR-0073 §5)', () => {
 });
 
 describe('pull', () => {
+  it('replaces the list of offers as a whole, an empty one too (ADR-0073 §4)', async () => {
+    await open();
+    const offer = (id: number) => ({ id }) as Offer;
+    serve(page({ rev: 1, offers: [offer(1), offer(2)] }));
+    await pull(db);
+    serve(page({ rev: 2 })); // nothing about offers: they stay
+    await pull(db);
+    expect(await db.get('kv', 'offers')).toEqual([offer(1), offer(2)]);
+    serve(page({ rev: 3, offers: [offer(2)] }));
+    await pull(db);
+    expect(await db.get('kv', 'offers')).toEqual([offer(2)]);
+    serve(page({ rev: 4, offers: [] }));
+    await pull(db);
+    expect(await db.get('kv', 'offers')).toEqual([]);
+  });
+
   it('applies weighings but keeps a day with a queued op', async () => {
     await open();
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
