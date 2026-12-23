@@ -223,6 +223,103 @@ describe('SettingsScreen', () => {
   });
 });
 
+describe('own name (OCT-1330)', () => {
+  const NAME_PATH = '/api/account/name';
+  /** Answers the name with `answer`; keeps what was sent there. */
+  const serveName = (
+    answer: (body: string) => Response | Promise<Response>,
+  ) => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url !== NAME_PATH) throw new TypeError('Failed to fetch');
+      sent.push(JSON.parse(String(init?.body)));
+      return answer(String(init?.body));
+    });
+    return sent;
+  };
+  const show = (onRenamed?: () => Promise<void>, name: string | null = 'Ana') =>
+    wrap(
+      <SettingsScreen
+        user={{ ...user, name, enabledMethods: [] }}
+        onLogout={async () => {}}
+        onRenamed={onRenamed}
+      />,
+      true,
+    );
+  const row = (name: RegExp) => screen.findByRole('button', { name });
+  const type = async (value: string) =>
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value },
+    });
+  const save = () => screen.getByRole('button', { name: 'Save' });
+
+  it('changes it: trimmed, never empty, shown at once and the focus back on the row', async () => {
+    const sent = serveName((body) => Response.json(JSON.parse(body)));
+    const onRenamed = vi.fn(async () => {});
+    await show(onRenamed);
+    const opener = await row(/^Name\s*Ana$/);
+    opener.focus();
+    fireEvent.click(opener);
+    const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
+    expect(field.value).toBe('Ana');
+    expect(field.maxLength).toBe(100);
+    await type('   ');
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    await type('  Anna ');
+    fireEvent.click(save());
+    const renamed = await row(/^Name\s*Anna$/);
+    expect(document.activeElement).toBe(renamed);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent).toEqual([{ name: 'Anna' }]);
+    expect(onRenamed).toHaveBeenCalledOnce();
+  });
+
+  it('saved, but the session was not re-read: no error, the new name shows', async () => {
+    serveName((body) => Response.json(JSON.parse(body)));
+    await show(() => Promise.reject(new TypeError('Failed to fetch')));
+    fireEvent.click(await row(/^Name/));
+    await type('Anna');
+    fireEvent.click(save());
+    expect(await row(/^Name\s*Anna$/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('not saved: the error stays in the sheet, nothing is queued', async () => {
+    serveName(() => Promise.reject(new TypeError('Failed to fetch')));
+    await show();
+    fireEvent.click(await row(/^Name/));
+    await type('Anna');
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe(
+        'true',
+      ),
+    );
+    const db = await openUserDb(user.id);
+    expect(await db.count('outbox')).toBe(0);
+    db.close();
+  });
+
+  it('offline: a tap says why and opens nothing', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false });
+    const sent = serveName(() => Response.json({}));
+    await show();
+    const name = await row(/^Name/);
+    expect(name.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(name);
+    expect(
+      await screen.findByText('Your name can only be changed online'),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('no name yet: the row has no value', async () => {
+    await show(undefined, null);
+    expect(await row(/^Name$/)).toBeTruthy();
+  });
+});
+
 describe('last sign-in method (AC-6.2)', () => {
   it('counts only enabled methods, like the server', () => {
     expect(isLastMethod(user, 1)).toBe(true);

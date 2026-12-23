@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import type { MeResponse, PeopleInvite, Person } from '@oct/shared';
-import { largeText, pastBox, pastWindow } from '../../../.storybook/largeText';
+import {
+  brokenWords,
+  largeText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider } from '../../data/DataContext';
@@ -165,6 +170,33 @@ export const List: Story = {
   beforeEach: serve({ people: PEOPLE, invites: INVITES }),
 };
 export const ListDark: Story = { ...List, ...dark };
+
+/** 320 px with the default text (OCT-1330): «Invitation» stays whole, «Withdraw» goes under it. */
+export const Narrow320: Story = {
+  ...List,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement, globals }) => {
+    const withdraw = await canvas.findByRole('button', {
+      name: new RegExp(`^${tr(globals, 'people.withdraw')}`),
+    });
+    const label = withdraw
+      .closest('.list-row')!
+      .querySelector('.list-row__label')!;
+    await expect(brokenWords(label)).toEqual([]);
+    await expect(withdraw.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      label.getBoundingClientRect().bottom,
+    );
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+  },
+};
+export const Narrow320Dark: Story = {
+  ...Narrow320,
+  globals: { ...Narrow320.globals, theme: 'dark' },
+};
+export const Narrow320Russian: Story = {
+  ...Narrow320,
+  globals: { ...Narrow320.globals, locale: 'ru' },
+};
 
 /** The stored list stays; nothing can be changed, and the note says why. */
 export const Offline: Story = {

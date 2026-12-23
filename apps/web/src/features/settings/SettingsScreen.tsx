@@ -19,6 +19,7 @@ import {
   Shield,
   Sparkle,
   UserPlus,
+  UserRound,
   Users,
   WifiOff,
 } from 'lucide-react';
@@ -58,7 +59,9 @@ import {
   patchSettings,
   putPhotoRetention,
 } from '../../data/outbox';
+import { setAccountName } from '../../api/people';
 import { PEOPLE_PATH } from '../people/joinCode';
+import { NameSheet } from '../people/PeopleSheets';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
 import { useT } from '../../i18n';
 import { useToday } from '../diary/useToday';
@@ -122,6 +125,8 @@ type Props = {
   user: MeResponse;
   /** Ends the session and clears this device; called after the confirm (4.6, 4.7). */
   onLogout: () => Promise<void>;
+  /** The name was changed on the server: re-reads the session. */
+  onRenamed?: () => Promise<void>;
   /** iPhone install sheet; detected from the browser when omitted. */
   platform?: InstallPlatform | null;
   /** The server's PUBLIC_URL for the Connect a phone QR (ADR-0048 §4); no card until it is known. */
@@ -135,6 +140,7 @@ type Props = {
 export function SettingsScreen({
   user,
   onLogout,
+  onRenamed,
   platform: given,
   publicUrl,
 }: Props) {
@@ -165,6 +171,10 @@ export function SettingsScreen({
   const theme = settings?.theme ?? user.theme;
   const units = settings?.units ?? user.units;
   const online = useOnline();
+  const [nameOpen, setNameOpen] = useState(false);
+  // The name just saved here; the session catches up with it, unless the network drops.
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const name = savedName ?? user.name;
   const water = settings?.waterEnabled ?? false;
   const supplements = settings?.supplementsEnabled ?? false;
   const micros = settings?.microsEnabled ?? false;
@@ -488,8 +498,16 @@ export function SettingsScreen({
       </div>
 
       <div className="settings__col">
-        {enabled.length > 0 && (
+        {!DEMO && (
           <List title={t('settings.group.signin', { email: user.email })}>
+            <ListRow
+              icon={<UserRound />}
+              disabled={!online}
+              value={name || undefined}
+              onClick={requireOnline('name', () => setNameOpen(true))}
+            >
+              {t('people.name_label')}
+            </ListRow>
             {enabled.includes('passkey') && (
               <ListRow
                 icon={<KeyRound />}
@@ -513,6 +531,18 @@ export function SettingsScreen({
               </ListRow>
             )}
           </List>
+        )}
+
+        {nameOpen && (
+          <NameSheet
+            initial={name ?? ''}
+            onSave={async (next) => {
+              setSavedName((await setAccountName(next)).name);
+              setNameOpen(false);
+              void onRenamed?.().catch(() => {});
+            }}
+            onClose={() => setNameOpen(false)}
+          />
         )}
 
         {!NATIVE && !DEMO && publicUrl !== undefined && (
