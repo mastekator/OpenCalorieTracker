@@ -39,13 +39,13 @@ describe('provider state (ADR-0013)', () => {
     [apiError(401, 'bad key'), 'auth_error', 'unavailable'],
     [apiError(403, 'forbidden'), 'auth_error', 'unavailable'],
     [apiError(404, 'model not found'), 'model_not_found', 'unavailable'],
-    [apiError(429, 'quota'), 'quota_exceeded', 'unavailable'],
-    [apiError(500, 'down'), 'unavailable', 'unavailable'],
-    [new TypeError('fetch failed'), 'unavailable', 'unavailable'],
+    [apiError(429, 'quota'), 'quota_exceeded', 'ready'],
+    [apiError(500, 'down'), 'unavailable', 'ready'],
+    [new TypeError('fetch failed'), 'unavailable', 'ready'],
     [
       new APICallError({ message: 'x', url: 'u', requestBodyValues: {} }),
       'unavailable',
-      'unavailable',
+      'ready',
     ],
     [apiError(400, 'model does not support image input'), 'no_vision', 'ready'],
   ])('records %s as %s, interview %s', (err, state, interview) => {
@@ -107,7 +107,7 @@ describe('callModel records the result', () => {
       state: 'timeout',
       details: { timeoutSec: 1 },
     });
-    expect(interviewStatus(model)).toBe('unavailable');
+    expect(interviewStatus(model)).toBe('ready');
   });
 
   it('nothing on a client abort or a schema mismatch', async () => {

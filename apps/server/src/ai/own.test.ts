@@ -475,8 +475,22 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
         switches24h: before.switches24h,
       });
       expect(primaryPause(t.server)).toBeNull();
+      expect(await (await t.call('GET', '/ai/status')).json()).toMatchObject({
+        interview: 'ready',
+      });
     },
   );
+
+  it('429 of the own key and of the server: the goal chat stays open (ADR-0077)', async () => {
+    const t = await withOwnKey(apiError(429));
+    expect((await t.recognize(apiError(429))).status).toBe(429);
+    expect(await (await t.call('GET', '/ai/own')).json()).toMatchObject({
+      state: 'quota_exceeded',
+    });
+    expect(await (await t.call('GET', '/ai/status')).json()).toMatchObject({
+      interview: 'ready',
+    });
+  });
 
   it.each([
     ['401', apiError(401)],
@@ -490,6 +504,9 @@ describe('own key falls back to the server’s AI (ADR-0052 §2)', () => {
       error: { details: { aiSource: 'own_key' } },
     });
     expect(t.server.doGenerateCalls).toHaveLength(0);
+    expect(await (await t.call('GET', '/ai/status')).json()).toMatchObject({
+      interview: 'unavailable',
+    });
   });
 
   it('no switch with the switch off, without consent or to a ChatGPT subscription', async () => {
