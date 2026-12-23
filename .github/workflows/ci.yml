@@ -15,6 +15,7 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # A secret, not a variable: step env is printed in public logs and only secrets are masked.
@@ -43,6 +44,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,8 +62,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - if: steps.browsers.outputs.cache-hit != 'true'
+        # The package mirrors sometimes hang; fail here, before the job limit (OCT-1319).
+        timeout-minutes: 10
         run: pnpm exec playwright install --with-deps chromium webkit
       - if: steps.browsers.outputs.cache-hit == 'true'
+        timeout-minutes: 10
         run: pnpm exec playwright install-deps chromium webkit
       - run: pnpm e2e
       - run: pnpm --filter @oct/web build:demo
@@ -78,6 +83,7 @@ jobs:
   # Every Storybook story at 320px (OCT-979); also the Storybook build check.
   stories:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +106,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - if: steps.browsers.outputs.cache-hit != 'true'
+        timeout-minutes: 10
         run: pnpm exec playwright install --with-deps chromium
       - if: steps.browsers.outputs.cache-hit == 'true'
+        timeout-minutes: 10
         run: pnpm exec playwright install-deps chromium
       - run: pnpm e2e:stories --shard ${{ matrix.shard }}/3
