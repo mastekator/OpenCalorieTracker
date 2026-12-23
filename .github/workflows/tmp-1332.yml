@@ -1,0 +1,36 @@
+name: Temporary OCT-1332 repeats
+on:
+  push:
+    branches: [oct-1332-search-press-freeze]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fixed, main]
+        lane: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - if: matrix.code == 'main'
+        run: git checkout origin/main -- apps/web/src/ui/ManualDishSheet/FoodSearch.tsx apps/web/src/ui/ManualDishSheet/FoodSearch.test.tsx
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: |
+          bad=0
+          for i in 1 2 3 4 5; do
+            pnpm exec playwright test -c pw.tmp.config.ts --project=webkit queue.spec.ts offline.spec.ts || bad=$((bad+1))
+          done
+          echo "RESULT ${{ matrix.code }}: $bad of 5 passes failed"
+          test $bad = 0
