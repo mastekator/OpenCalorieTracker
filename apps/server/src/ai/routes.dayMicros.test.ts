@@ -334,3 +334,97 @@ it('a failed call changes nothing and the next one asks again', async () => {
   expect(await t.stored(before.id)).toEqual(before);
   expect(await t.asked()).toMatchObject({ estimated: 1 });
 });
+
+/** A model whose calls each wait for their own `answer(call, value)`; an Error is thrown. */
+function manualModel() {
+  const answers: ((value: unknown) => void)[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => {
+      const value = await new Promise((r) => answers.push(r));
+      if (value instanceof Error) throw value;
+      return reply(value);
+    },
+  });
+  return {
+    model,
+    started: (n: number) =>
+      vi.waitFor(() => expect(answers).toHaveLength(n), { timeout: 5000 }),
+    answer: (call: number, value: unknown) => answers[call]!(value),
+  };
+}
+const egg = {
+  name: 'Egg',
+  grams: 50,
+  kcal: 78,
+  proteinG: 6.3,
+  fatG: 5.3,
+  carbsG: 0.6,
+  confidence: 0.96,
+  unit: 'g',
+};
+
+it('a photo is recognized during an estimate; two photos at once are still refused', async () => {
+  const { model, started, answer } = manualModel();
+  const t = await setup(model);
+  await t.add([banana]);
+  const [a, b] = [await t.upload(), await t.upload()];
+  const estimate = t.ask();
+  await started(1);
+  const photo = t.recognize(a);
+  await started(2);
+  expect((await t.recognize(b)).status).toBe(429);
+  // The end of the estimate does not free the photo's lock.
+  answer(0, { dishes: [plain(0)] });
+  expect((await estimate).status).toBe(200);
+  expect((await t.recognize(b)).status).toBe(429);
+  answer(1, { dishes: [egg] });
+  expect((await photo).status).toBe(200);
+});
+
+it('a day is estimated while a photo is being recognized', async () => {
+  const { model, started, answer } = manualModel();
+  const t = await setup(model);
+  await t.add([banana]);
+  const photo = t.recognize(await t.upload());
+  await started(1);
+  const estimate = t.ask();
+  await started(2);
+  answer(1, { dishes: [plain(0)] });
+  expect(await (await estimate).json()).toMatchObject({ estimated: 1 });
+  answer(0, { dishes: [egg] });
+  expect((await photo).status).toBe(200);
+});
+
+it.each([
+  ['success', { dishes: [plain(0)] }, 200],
+  ['failure', apiError(500), 503],
+])(
+  'another day is refused during an estimate and goes through after its %s',
+  async (_, first, status) => {
+    const { model, started, answer } = manualModel();
+    const t = await setup(model);
+    const OTHER = '2026-01-09';
+    await t.add([banana]);
+    await t.add([banana], {
+      eatenAt: `${OTHER}T12:00:00.000Z`,
+      localDate: OTHER,
+    });
+    const other = () => t.req('/api/ai/day-micros', 'POST', { date: OTHER });
+    const running = t.ask();
+    await started(1);
+    const refused = await other();
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({
+      error: { code: 'too_many_attempts' },
+    });
+    const joined = t.ask();
+    answer(0, first);
+    expect((await running).status).toBe(status);
+    expect((await joined).status).toBe(status);
+
+    const next = other();
+    await started(2);
+    answer(1, { dishes: [plain(0)] });
+    expect(await (await next).json()).toMatchObject({ estimated: 1 });
+  },
+);

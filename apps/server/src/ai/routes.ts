@@ -116,13 +116,21 @@ export function aiRoutes({
     { used: number; at: number; charged: Set<string> }
   >();
 
+  // The day estimate runs in the background, so it neither takes nor checks `running` (ADR-0074 §7).
+  const estimating = new Set<number>();
+
   /** Joins a running or finished call first, so a retry after a dropped connection never gets 429. */
-  const once = <T>(key: string, userId: number, run: () => Promise<T>) => {
+  const once = <T>(
+    key: string,
+    userId: number,
+    run: () => Promise<T>,
+    lock = running,
+  ) => {
     const cached = results.get(key) as Promise<T> | undefined;
     if (cached) return cached;
-    if (running.has(userId))
+    if (lock.has(userId))
       throw new ApiError(429, 'too_many_attempts', { retryAfterSec: 5 });
-    running.add(userId);
+    lock.add(userId);
     // No request signal: the call finishes even if the client goes away (ADR-0007).
     const result = run();
     results.set(key, result);
@@ -130,7 +138,7 @@ export function aiRoutes({
       () => setTimeout(() => results.delete(key), RESULT_TTL_MS).unref(),
       () => results.delete(key),
     );
-    void result.finally(() => running.delete(userId)).catch(() => {});
+    void result.finally(() => lock.delete(userId)).catch(() => {});
     return result;
   };
 
@@ -786,6 +794,7 @@ export function aiRoutes({
               dishes,
               await estimateDayMicros(call, dishes),
             ),
+          estimating,
         );
         return c.json(await result);
       },

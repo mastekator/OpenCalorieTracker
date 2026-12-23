@@ -49,7 +49,14 @@ export function DayEstimate({
     return (
       <Banner
         tone="danger"
-        title={noAnswer ? t('micros.est.failed') : t(`errors.${error}`)}
+        title={
+          noAnswer
+            ? t('micros.est.failed')
+            : // The server refuses only a second estimate, so the reason is known.
+              error === 'too_many_attempts'
+              ? t('micros.est.other_day')
+              : t(`errors.${error}`)
+        }
         actions={
           <button type="button" onClick={state.onRun}>
             {t('micros.est.retry')}
