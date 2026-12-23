@@ -110,8 +110,8 @@ describe('POST /api/admin/ai/check', () => {
       'model_not_found',
       'unavailable',
     ],
-    [apiError(429, `quota for Bearer ${KEY}`), 'quota_exceeded', 'unavailable'],
-    [apiError(503, `down, key=${KEY}`), 'unavailable', 'unavailable'],
+    [apiError(429, `quota for Bearer ${KEY}`), 'quota_exceeded', 'ready'],
+    [apiError(503, `down, key=${KEY}`), 'unavailable', 'ready'],
     [apiError(400, 'image input is not supported'), 'no_vision', 'ready'],
   ])(
     'records a failure %#: %s without the key anywhere (AC-6.1, AC-6.5)',

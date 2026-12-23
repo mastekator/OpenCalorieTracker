@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { photoPath } from '../photos/store.js';
 import { aiSetup, apiError, mockModel, reply } from '../test/ai.js';
+import { providerState } from './status.js';
 
 const egg = {
   name: 'Egg',
@@ -19,8 +20,8 @@ const egg = {
 const pack = { ...egg, confidence: 0.9 };
 
 let cleanup: (() => Promise<void>) | undefined;
-const setup = async (model: Parameters<typeof aiSetup>[0]) => {
-  const t = await aiSetup(model);
+const setup = async (...args: Parameters<typeof aiSetup>) => {
+  const t = await aiSetup(...args);
   cleanup = t.cleanup;
   return t;
 };
@@ -70,6 +71,45 @@ describe('GET /api/ai/status', () => {
       userKeysDisabledNotice: false,
       serverAdminOnly: false,
     });
+  });
+
+  it('keeps the interview ready after a 429 without a fallback (ADR-0077)', async () => {
+    const model = mockModel(apiError(429));
+    const t = await setup(model);
+    expect((await t.recognize(await t.upload())).status).toBe(429);
+    expect(providerState(model).state).toBe('quota_exceeded');
+    expect(await t.status()).toMatchObject({ interview: 'ready' });
+  });
+
+  it('keeps the interview ready after a 429 the fallback answered (ADR-0077)', async () => {
+    const model = mockModel(apiError(429));
+    const baseUrl = 'https://llm.example.com/v1';
+    const t = await setup(model, {
+      AI_PROVIDER: 'openai-compatible',
+      AI_MODEL: 'vision-1',
+      AI_BASE_URL: baseUrl,
+    });
+    await t.ai.applyFallback(
+      {
+        provider: 'openai-compatible',
+        model: 'v2',
+        apiKey: 'k',
+        baseUrl,
+        source: 'admin',
+      },
+      mockModel({ dishes: [egg] }),
+    );
+    try {
+      const res = await t.recognize(await t.upload());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        answeredBy: { source: 'server_fallback' },
+      });
+      expect(providerState(model).state).toBe('quota_exceeded');
+      expect(await t.status()).toMatchObject({ interview: 'ready' });
+    } finally {
+      await t.ai.applyFallback(null);
+    }
   });
 
   it('needs a session', async () => {

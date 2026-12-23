@@ -185,16 +185,13 @@ export function interviewStatus(model: AiModel | null): AiStatus['interview'] {
   return interviewOf(providerState(model).state);
 }
 
-/** Interview availability by the provider state, of the server's model or an own key. */
+/**
+ * Interview availability by the provider state, of the server's model or an own key. Transient
+ * failures stay ready: the state is only the last call's, and the chat shows its own error (ADR-0077).
+ */
 export function interviewOf(state: AiProviderState): AiStatus['interview'] {
   if (state === 'not_configured') return 'not_configured';
-  return [
-    'auth_error',
-    'quota_exceeded',
-    'unavailable',
-    'model_not_found',
-    'timeout',
-  ].includes(state)
+  return state === 'auth_error' || state === 'model_not_found'
     ? 'unavailable'
     : 'ready';
 }
