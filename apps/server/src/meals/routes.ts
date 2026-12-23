@@ -315,28 +315,21 @@ export function mealStore({
   };
 
   /**
-   * Edits a saved meal as `PATCH /meals/:id` does; `onSaved` runs in its transaction with the new
-   * revision. A stale `baseRev` is a 409 `edit_conflict` unless the result matches (ADR-0022 §2).
+   * Writes an edit already checked against `baseRev`; synchronous, so a caller can run it inside its
+   * own transaction (ADR-0073 §3). Returns a photo whose full file the caller removes after the commit.
    */
-  const patchMeal = async (
+  const savePatch = (
     userId: number,
     meal: MealRow,
     patch: MealPatch,
     onSaved?: (rev: number) => void,
-  ): Promise<Meal> => {
-    // Made on an older version (ADR-0022 §2): a repeat of what is stored is fine, else a conflict.
-    if (patch.baseRev !== undefined && patch.baseRev !== meal.edit_rev) {
-      const current = readMeal(db, meal.id);
-      if (sameMealContent(applyMealPatch(current, patch), current))
-        return current;
-      throw new ApiError(409, 'edit_conflict', { meal: current });
-    }
+  ): string | null => {
     // Attaching a photo to a saved meal (ADR-0009); a repeat of the same id changes nothing.
     const attach =
       patch.photoId !== undefined && patch.photoId !== meal.photo_id
         ? patch.photoId
         : undefined;
-    const dropFull = db.transaction(() => {
+    return db.transaction(() => {
       // Same rule as account settings: clamp to server time, an older offline edit loses.
       const now = Date.now();
       const at = Math.min(patch.editedAt ?? now, now);
@@ -348,7 +341,7 @@ export function mealStore({
         stored <= now &&
         at < stored
       )
-        return false;
+        return null;
       const rev = bumpRev(db, userId);
       onSaved?.(rev);
       let eatenAt = meal.eaten_at;
@@ -437,14 +430,35 @@ export function mealStore({
       enqueueMealSaved(db, config, userId, 'updated', () =>
         readMeal(db, meal.id),
       );
-      return attach !== undefined && !full;
+      return attach !== undefined && !full ? attach : null;
     })();
-    if (dropFull) await removePhoto(config.dataDir, userId, attach!, ['full']);
+  };
+
+  /**
+   * Edits a saved meal as `PATCH /meals/:id` does; `onSaved` runs in its transaction with the new
+   * revision. A stale `baseRev` is a 409 `edit_conflict` unless the result matches (ADR-0022 §2).
+   */
+  const patchMeal = async (
+    userId: number,
+    meal: MealRow,
+    patch: MealPatch,
+    onSaved?: (rev: number) => void,
+  ): Promise<Meal> => {
+    // Made on an older version (ADR-0022 §2): a repeat of what is stored is fine, else a conflict.
+    if (patch.baseRev !== undefined && patch.baseRev !== meal.edit_rev) {
+      const current = readMeal(db, meal.id);
+      if (sameMealContent(applyMealPatch(current, patch), current))
+        return current;
+      throw new ApiError(409, 'edit_conflict', { meal: current });
+    }
+    const dropFull = savePatch(userId, meal, patch, onSaved);
+    if (dropFull) await removePhoto(config.dataDir, userId, dropFull, ['full']);
     return readMeal(db, meal.id);
   };
 
   return {
     findMeal,
+    savePatch,
     patchMeal,
     insertItems,
     touchRecipes,

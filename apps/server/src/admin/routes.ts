@@ -64,6 +64,7 @@ import { validate } from '../http/validate.js';
 import { draftPath } from '../imports/draft.js';
 import { leavePeople } from '../people/links.js';
 import { deleteUserPhotos } from '../photos/store.js';
+import { removeSplitPhotos } from '../splits/close.js';
 
 interface TestRunRow {
   id: number;
@@ -656,11 +657,15 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
           )
           .pluck()
           .all(userId) as number[];
-        const { changes } = db.transaction(() => {
-          leavePeople(db, userId);
-          return db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+        const { changes, photos } = db.transaction(() => {
+          const photos = leavePeople(db, userId);
+          const { changes } = db
+            .prepare('DELETE FROM users WHERE id = ?')
+            .run(userId);
+          return { changes, photos };
         })();
         if (!changes) throw new ApiError(404, 'not_found');
+        await removeSplitPhotos(config.dataDir, photos);
         try {
           await deleteUserPhotos(config.dataDir, userId);
           await Promise.all(

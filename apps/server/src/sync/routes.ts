@@ -28,6 +28,7 @@ import { readPeople } from '../people/links.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
 import { readReadyDishesByRev } from '../recipes/ready.js';
+import { readSplitsByRev } from '../splits/routes.js';
 import {
   readAwardsByRev,
   readChallengeMonthsByRev,
@@ -66,6 +67,7 @@ type Change =
   | { rev: number; kind: 'recipe' }
   | { rev: number; kind: 'readyDish' }
   | { rev: number; kind: 'fridgeItem' }
+  | { rev: number; kind: 'split' }
   | { rev: number; kind: 'deletedRecipe'; recipeId: number }
   | ({ kind: 'drink' } & DrinkRow & { rev: number })
   | ({ kind: 'drink_entry' } & EntryRow & { rev: number })
@@ -116,6 +118,9 @@ export function syncRoutes({ db }: AppDeps) {
   );
   const fridgeItems = db.prepare(
     `SELECT rev, 'fridgeItem' AS kind FROM fridge_items WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
+  );
+  const splits = db.prepare(
+    `SELECT rev, 'split' AS kind FROM splits WHERE from_user = ? AND rev > ? ORDER BY rev LIMIT ${limit}`,
   );
   const recipeTombstones = db.prepare(
     `SELECT rev, 'deletedRecipe' AS kind, recipe_id AS recipeId FROM recipe_tombstones
@@ -182,6 +187,7 @@ export function syncRoutes({ db }: AppDeps) {
           ...(recipeTombstones.all(userId, since) as Change[]),
           ...(readyDishes.all(userId, since) as Change[]),
           ...(fridgeItems.all(userId, since) as Change[]),
+          ...(splits.all(userId, since) as Change[]),
           ...(drinks.all(userId, since) as Change[]),
           ...(drinkEntries.all(userId, since) as Change[]),
           ...(waterGoals.all(userId, since) as Change[]),
@@ -217,6 +223,8 @@ export function syncRoutes({ db }: AppDeps) {
           out.readyDishes = readReadyDishesByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'fridgeItem'))
           out.fridgeItems = readFridgeItemsByRev(db, userId, since, rev);
+        if (page.some((x) => x.kind === 'split'))
+          out.splits = readSplitsByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'award'))
           out.awards = readAwardsByRev(db, userId, since, rev);
         if (page.some((x) => x.kind === 'challengeMonth'))

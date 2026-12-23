@@ -9,3 +9,9 @@ export const bumpRev = (db: Database, userId: number) =>
       )
       .get(userId) as { sync_rev: number }
   ).sync_rev;
+
+/** The user's list of people changed: the next sync sends it whole (ADR-0072 §4). */
+export const bumpPeople = (db: Database, userId: number) =>
+  db
+    .prepare('UPDATE users SET people_rev = ? WHERE id = ?')
+    .run(bumpRev(db, userId), userId);
