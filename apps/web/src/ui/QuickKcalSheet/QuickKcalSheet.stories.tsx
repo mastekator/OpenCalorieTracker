@@ -75,20 +75,24 @@ export const InMeal: Story = {
 };
 export const InMealDark: Story = { ...InMeal, globals: dark };
 
-/** Editing a quick dish of the meal (OCT-615): «Quick entry», its values, the source line, «Delete entry». */
-export const Edit: Story = {
-  args: {
-    onSave: undefined,
-    onAdd: fn(),
-    onDelete: fn(),
-    initial: {
-      source: 'quick',
-      name: 'Cafe dinner',
-      kcal: 600,
-      proteinG: 30,
-      fatG: 20,
-      carbsG: 70,
-    },
+const edit = {
+  onSave: undefined,
+  onAdd: fn(),
+  onDelete: fn(),
+  initial: {
+    source: 'quick',
+    name: 'Cafe dinner',
+    kcal: 600,
+    proteinG: 30,
+    fatG: 20,
+    carbsG: 70,
   },
-};
+} satisfies Story['args'];
+/** Editing a quick dish of the meal (OCT-615): «Quick entry», its values, the source line, «Delete entry». */
+export const Edit: Story = { args: edit };
 export const EditDark: Story = { ...Edit, globals: dark };
+/** In a saved meal: «Split this dish». */
+export const EditWithSplit: Story = {
+  args: { ...edit, onSplit: fn() },
+};
+export const EditWithSplitDark: Story = { ...EditWithSplit, globals: dark };

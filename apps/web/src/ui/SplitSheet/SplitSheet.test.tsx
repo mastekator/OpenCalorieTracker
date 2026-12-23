@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import type { MealItemInput } from '@oct/shared';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { renderLoaded } from '../../test-utils';
+import { SplitSheet } from './SplitSheet';
+
+const pizza: MealItemInput = {
+  name: 'Pizza',
+  grams: 400,
+  kcal: 1001,
+  proteinG: 44,
+  fatG: 36,
+  carbsG: 124,
+  source: 'manual',
+};
+const quick = (kcal: number): MealItemInput => ({
+  source: 'quick',
+  name: '',
+  kcal,
+  proteinG: 0,
+  fatG: 0,
+  carbsG: 0,
+});
+
+beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
+afterEach(cleanup);
+
+async function setup(items: MealItemInput[]) {
+  const onKeep = vi.fn();
+  await renderLoaded(
+    <I18nProvider>
+      <SplitSheet
+        subject="Dinner"
+        items={items}
+        units="metric"
+        onKeep={onKeep}
+        onClose={() => {}}
+      />
+    </I18nProvider>,
+  );
+  return onKeep;
+}
+const counter = (name: string) => screen.getByRole('spinbutton', { name });
+const value = (name: string) => counter(name).getAttribute('aria-valuenow');
+const press = (name: string, key: string, times = 1) => {
+  for (let i = 0; i < times; i++) fireEvent.keyDown(counter(name), { key });
+};
+const button = (name: string) =>
+  screen.getByRole('button', { name }) as HTMLButtonElement;
+const sides = () =>
+  [...document.querySelectorAll('.split__side')].map((e) =>
+    e.textContent!.replaceAll('\u00a0', ' '),
+  );
+
+it('starts in half and shows both sides, adding up to the whole (AC-B.2, AC-B.3)', async () => {
+  const onKeep = await setup([pizza]);
+  expect([value('Total parts'), value('Mine')]).toEqual(['2', '1']);
+  expect(sides()).toEqual([
+    'Me501 kcal200 g · 1 of 2',
+    'The rest500 kcal200 g · 1 of 2',
+  ]);
+  expect(button('Fewer: Total parts').disabled).toBe(true);
+  expect(button('More: Mine').disabled).toBe(true);
+  fireEvent.click(button('Keep my share'));
+  expect(onKeep).toHaveBeenCalledWith(2, 1);
+});
+
+it('2–12 parts, mine up to one less and following the total down', async () => {
+  const onKeep = await setup([pizza]);
+  press('Total parts', 'ArrowUp', 20);
+  expect(value('Total parts')).toBe('12');
+  expect(button('More: Total parts').disabled).toBe(true);
+  press('Mine', 'End');
+  expect(value('Mine')).toBe('11');
+  press('Total parts', 'ArrowDown', 4);
+  expect([value('Total parts'), value('Mine')]).toEqual(['8', '7']);
+  fireEvent.click(button('Fewer: Mine'));
+  press('Mine', 'ArrowLeft', 3);
+  expect(sides()[0]).toBe('Me375 kcal150 g · 3 of 8');
+  fireEvent.click(button('Keep my share'));
+  expect(onKeep).toHaveBeenCalledWith(8, 3);
+});
+
+it('stops before a part under 0.1 g and names the dish (E-2)', async () => {
+  await setup([pizza, { ...pizza, name: 'Salt', grams: 0.5, kcal: 0 }]);
+  press('Total parts', 'End');
+  expect(value('Total parts')).toBe('5');
+  const reason = screen.getByText(/^No more than 5 parts/);
+  expect(reason.textContent).toBe(
+    'No more than 5 parts: each would have under 0.1\u00a0g (“Salt”).',
+  );
+  expect(counter('Total parts').getAttribute('aria-describedby')).toBe(
+    reason.id,
+  );
+});
+
+it('a dish with only kcal has no weight; 1 kcal cannot be split', async () => {
+  await setup([quick(501)]);
+  expect(sides()).toEqual(['Me251 kcal1 of 2', 'The rest250 kcal1 of 2']);
+  cleanup();
+  await setup([quick(1)]);
+  expect(
+    screen.getByText(/^Can’t be split: .* under 1 kcal \(“Quick entry”\)/),
+  ).toBeTruthy();
+  expect(button('Keep my share').disabled).toBe(true);
+  expect(button('More: Total parts').disabled).toBe(true);
+  expect(sides()).toEqual([]);
+});

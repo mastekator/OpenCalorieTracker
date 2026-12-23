@@ -67,6 +67,12 @@ type Story = StoryObj<typeof meta>;
 /** 4.4: clear the name and press Done to see «Enter a name»; the numbers follow the weight only. */
 export const Default: Story = {};
 export const Dark: Story = { globals: { theme: 'dark' } };
+/** A dish of a saved meal: «Split this dish». */
+export const WithSplit: Story = { args: { onSplit: fn() } };
+export const WithSplitDark: Story = {
+  args: { onSplit: fn() },
+  globals: { theme: 'dark' },
+};
 export const Ounces: Story = { args: { units: 'us' } };
 export const Desktop: Story = { globals: { viewport: { value: 'desktop' } } };
 export const DesktopDark: Story = {

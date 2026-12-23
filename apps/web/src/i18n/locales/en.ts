@@ -2381,7 +2381,28 @@ export const en = {
     offline:
       'No connection — enter the dishes manually. Once you’re back online, you can recalculate from the photo.',
   },
+  split: {
+    title: 'Split',
+    action: 'Split',
+    dish: 'Split this dish',
+    total: 'Total parts',
+    mine: 'Mine',
+    fewer: 'Fewer: {what}',
+    more: 'More: {what}',
+    me: 'Me',
+    rest: 'The rest',
+    of: '{n}\u00a0of\u00a0{total}',
+    keep: 'Keep my share',
+    limit:
+      'No more than {count} parts: each would have under {min} (“{dish}”).',
+    too_small: 'Can’t be split: each part would have under {min} (“{dish}”).',
+    done: 'Only your share is left',
+  },
   recalc: {
+    whole: {
+      title: 'Recalculate the whole?',
+      body: 'The photo shows all the food, so the result will be for all of it. You’ll need to set your share again.',
+    },
     banner: {
       title: 'AI is back',
       body: 'You can recalculate this entry from its photo.',

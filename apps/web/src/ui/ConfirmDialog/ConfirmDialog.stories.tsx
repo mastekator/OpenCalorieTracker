@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import { largerText, pastBox } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -15,6 +17,8 @@ type Props = {
   refine?: boolean;
   /** Deep link to another server: long address without spaces (OCT-733). */
   connect?: boolean;
+  /** Recalculating a split meal from its photo (OCT-1257). */
+  whole?: boolean;
 };
 
 function Demo({
@@ -26,6 +30,7 @@ function Demo({
   stack = false,
   refine = false,
   connect = false,
+  whole = false,
 }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(true);
@@ -55,6 +60,18 @@ function Demo({
           next: 'https://my-very-long-home-server-name.family-network.example.org:8443/calories/app',
         })}
         confirmLabel={t('connect.switch.ok')}
+        onConfirm={() => setOpen(false)}
+        onCancel={() => setOpen(false)}
+      />
+    );
+  if (whole)
+    return (
+      <ConfirmDialog
+        open={open}
+        tone="primary"
+        title={t('recalc.whole.title')}
+        body={t('recalc.whole.body')}
+        confirmLabel={t('recalc.action')}
         onConfirm={() => setOpen(false)}
         onCancel={() => setOpen(false)}
       />
@@ -168,4 +185,32 @@ export const ConnectLongAddressDark: Story = {
 export const ConnectLongAddressRussian: Story = {
   args: { connect: true },
   globals: { locale: 'ru' },
+};
+
+export const RecalculateWhole: Story = { args: { whole: true } };
+export const RecalculateWholeDark: Story = {
+  args: { whole: true },
+  globals: { theme: 'dark' },
+};
+export const RecalculateWholeRussian: Story = {
+  args: { whole: true },
+  globals: { locale: 'ru' },
+};
+/** 320 px with text at 175 %: the buttons move one under the other, nothing is cut. */
+export const RecalculateWhole320LargeText: Story = {
+  args: { whole: true },
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('.confirm .button')).toHaveLength(
+        2,
+      ),
+    );
+    await expect(pastBox(canvasElement, '.confirm')).toEqual([]);
+  },
+};
+export const RecalculateWhole320LargeTextRussian: Story = {
+  ...RecalculateWhole320LargeText,
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
 };
