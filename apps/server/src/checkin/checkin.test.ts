@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MockLanguageModelV4 } from 'ai/test';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays, weekOf, type CheckinExplanation } from '@oct/shared';
 import type { AiModel } from '../ai/model.js';
 import { serverToday } from '../profile/routes.js';
@@ -290,6 +290,68 @@ describe('POST /api/checkin/explanation (ADR-0058 §2, §5)', () => {
       calls: 1,
     });
     vi.restoreAllMocks();
+  });
+
+  describe("the provider's limit gives the call back (ADR-0077)", () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('429: failed with the code, one model call, not counted; the next try writes the text', async () => {
+      const model = mockModel(apiError(429), TEXT);
+      const t = await postSetup(model);
+      await t.post();
+      expect(await t.settled()).toMatchObject({
+        status: 'failed',
+        error: 'ai_quota_exceeded',
+        calls: 0,
+      });
+      expect(model.doGenerateCalls).toHaveLength(1);
+      await t.post({ refresh: true });
+      expect(await t.settled()).toMatchObject({
+        status: 'ready',
+        error: null,
+        text: TEXT,
+        calls: 1,
+      });
+    });
+
+    it('503: counted', async () => {
+      const t = await postSetup(mockModel(apiError(503), apiError(503)));
+      await t.post();
+      expect(await t.settled()).toMatchObject({
+        status: 'failed',
+        error: 'ai_unavailable',
+        calls: 1,
+      });
+    });
+
+    it('both models at the limit: the same code, one call each', async () => {
+      const model = mockModel(apiError(429));
+      const spare = mockModel(apiError(429));
+      const t = await postSetup(model);
+      await t.ai.applyFallback(
+        {
+          provider: 'openai-compatible',
+          model: 'spare-1',
+          apiKey: undefined,
+          baseUrl: undefined,
+          source: 'env',
+        },
+        spare,
+      );
+      await t.post();
+      expect(await t.settled()).toMatchObject({
+        status: 'failed',
+        error: 'ai_quota_exceeded',
+        calls: 0,
+      });
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(spare.doGenerateCalls).toHaveLength(1);
+    });
   });
 
   it('fails with invalid_response when the answer breaks the schema', async () => {

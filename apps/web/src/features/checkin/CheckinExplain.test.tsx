@@ -273,6 +273,42 @@ describe('CheckinExplain (OCT-1128)', () => {
     expect(posts[0]!.refresh).toBe(true);
   });
 
+  it.each([
+    ['en', 'The AI provider’s limit is reached. Try later', 'Try again'],
+    ['ru', 'Лимит ИИ-провайдера исчерпан. Повторите позже', 'Повторить'],
+  ])(
+    'the provider’s limit (%s): the reason and Try again',
+    async (locale, text, retry) => {
+      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+      await mount({
+        settings: { locale },
+        kept: row({
+          status: 'failed',
+          text: null,
+          error: 'ai_quota_exceeded',
+          calls: 0,
+        }),
+      });
+      await screen.findByText(text);
+      fireEvent.click(screen.getByRole('button', { name: retry }));
+      await screen.findByText(TEXT.happened);
+      expect(screen.queryByText(text)).toBeNull();
+    },
+  );
+
+  it('the provider’s limit with the week’s calls used up: the general line, no Try again', async () => {
+    await mount({
+      kept: row({
+        status: 'failed',
+        text: null,
+        error: 'ai_quota_exceeded',
+        calls: 3,
+      }),
+    });
+    await screen.findByText('Couldn’t get an explanation');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('the limit: an error without Try again; a stale text without Update', async () => {
     await mount({ kept: row({ status: 'failed', text: null, calls: 3 }) });
     await screen.findByText('Couldn’t get an explanation');
