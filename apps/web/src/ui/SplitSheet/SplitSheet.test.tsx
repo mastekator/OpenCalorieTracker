@@ -150,6 +150,18 @@ describe('sending to a person (OCT-1262)', () => {
     expect(button('Keep my share')).toBeTruthy();
   });
 
+  it('reads the whole-photo warning with the switch, only while the photo is on (AC-B.12)', async () => {
+    await setup([pizza], sending({ photo: {}, partial: true }));
+    const toggle = screen.getByRole('switch', { name: 'Include photo' });
+    const warning = () =>
+      document.getElementById(toggle.getAttribute('aria-describedby') ?? '')
+        ?.textContent;
+    expect(warning()).toMatch(/will see the whole photo/);
+    fireEvent.click(toggle);
+    expect(warning()).toBeUndefined();
+    expect(screen.queryByText(/will see the whole photo/)).toBeNull();
+  });
+
   it('the demo says why there is nobody (AC-I.7)', async () => {
     await setup(
       [pizza],
