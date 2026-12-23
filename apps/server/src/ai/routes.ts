@@ -771,6 +771,7 @@ export function aiRoutes({
             estimated: 0,
             total: 0,
             missed: [],
+            edited: [],
           } satisfies DayMicrosResponse);
         // By the meals' revisions: a retry joins the call, a changed day asks afresh.
         const revs = new Map(dishes.map((d) => [d.mealId, d.editRev]));

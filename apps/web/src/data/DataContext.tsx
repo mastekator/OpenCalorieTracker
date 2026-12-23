@@ -45,6 +45,7 @@ import {
   type Recipe,
   type RecipeInput,
   type ReportListItem,
+  type DayMicrosResponse,
 } from '@oct/shared';
 import { z } from 'zod';
 import { api, ApiError } from '../api/client';
@@ -76,7 +77,7 @@ import {
 import { refreshMyProducts } from './products';
 import { cacheReports, cachedReports } from './reports';
 import { streaks } from './streaks';
-import { pull } from './sync';
+import { pull, pullFresh } from './sync';
 import { photoIds, prefetchThumbs } from './thumbs';
 import { useDeviceAi } from './deviceAi';
 
@@ -924,6 +925,31 @@ export async function estimateRecipeMicros(db: Db, id: number) {
   await db.put('recipes', recipe);
   emitChange();
 }
+
+/**
+ * «Estimate vitamins and minerals» of a day (ADR-0074 §7): the queue goes first, as the server raises
+ * `editRev` and a late edit would become a conflict; an edit of the day still unsent — no request.
+ */
+export async function estimateDayMicros(db: Db, date: string) {
+  await flush(db).catch(() => {});
+  for (const op of await db.getAll('outbox')) {
+    if (!MEAL_OPS.includes(op.kind) || op.error || op.conflict) continue;
+    // A deleted meal has no local copy to tell its day.
+    const meal = await db.get('meals', op.clientId);
+    if (!meal || meal.localDate === date) throw new ApiError(0, 'network');
+  }
+  const done = await api(
+    '/api/ai/day-micros',
+    z.custom<DayMicrosResponse>((v) =>
+      Array.isArray((v as DayMicrosResponse | null)?.edited),
+    ),
+    { method: 'POST', body: { date } },
+  );
+  // Saved on the server: a failed pull is not a failed estimate, the next one brings it.
+  await pullFresh(db).catch(() => {});
+  return done;
+}
+const MEAL_OPS: Op['kind'][] = ['createMeal', 'patchMeal', 'deleteMeal'];
 
 /**
  * POST (new) or PUT (`base`, the version the edit started from) /api/recipes, then the

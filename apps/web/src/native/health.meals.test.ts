@@ -88,3 +88,37 @@ it('«Meals» off: nothing asked and nothing written', async () => {
   expect(health.requestAuthorization).not.toHaveBeenCalled();
   expect(health.writeMeal).not.toHaveBeenCalled();
 });
+
+it('micronutrients estimated later are written once, over the same meal (OCT-1272)', async () => {
+  meals(true);
+  const dish = { name: 'Banana', kcal: 107, grams: 120, source: 'ai' };
+  const before = { ...meal, editRev: 5, items: [{ ...dish, micros: null }] };
+  await db.put('meals', before as unknown as Meal);
+  const written: Awaited<ReturnType<HealthPlugin['listMeals']>>['meals'] = [];
+  health.listMeals.mockImplementation(async () => ({ meals: [...written] }));
+  health.writeMeal.mockImplementation(async ({ id, version }) => {
+    written.splice(0, written.length, { id, version });
+  });
+  try {
+    await syncHealthNow(db, user, false);
+    expect(health.writeMeal).toHaveBeenCalledTimes(1);
+
+    const micros = { potassiumMg: 430, photo: {} };
+    await db.put('meals', {
+      ...before,
+      editRev: 9,
+      items: [{ ...dish, micros }],
+    } as unknown as Meal);
+    await syncHealthNow(db, user, false);
+    await syncHealthNow(db, user, false);
+    expect(health.writeMeal).toHaveBeenCalledTimes(2);
+    expect(health.writeMeal.mock.lastCall![0]).toMatchObject({
+      id: 'm',
+      micros: { potassiumMg: 430 },
+    });
+    expect(health.deleteMeal).not.toHaveBeenCalled();
+  } finally {
+    health.listMeals.mockImplementation(async () => ({ meals: [] }));
+    health.writeMeal.mockImplementation(async () => {});
+  }
+});

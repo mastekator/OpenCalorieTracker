@@ -26,6 +26,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDoseText } from '../supplements/format';
 import { useVolume } from '../water/format';
 import { microsDay, type MicrosProfile } from './day';
+import { DayEstimate, type Estimate } from './DayEstimate';
 import { Signed } from './MicrosLine';
 import { coverageOf, microNum, microPct } from './share';
 import './MicrosSheet.css';
@@ -52,6 +53,8 @@ type Props = {
   onSupplement?: (id: number) => void;
   /** A drink in «Top sources»: the screen closes the sheet and opens its «Drink» sheet. */
   onDrink?: (entry: DrinkEntry) => void;
+  /** The day's dishes without data and their estimate by AI; absent with no AI or nothing to estimate. */
+  estimate?: Estimate;
 };
 
 /** «Micronutrients today» and its «Top sources» step (ADR-0053 §5, OCT-786 D–G). No judgement colours. */
@@ -69,6 +72,7 @@ export function MicrosSheet({
   supplements,
   onSupplement,
   onDrink,
+  estimate,
 }: Props) {
   const { t, num, locale } = useT();
   const volume = useVolume(units);
@@ -299,6 +303,12 @@ export function MicrosSheet({
     .filter(Boolean)
     .join('; ');
   const noSex = !profile.sex;
+  const low =
+    meals.length > 0 && cover.micros < MICRO_COVERAGE_PARTIAL
+      ? t('micros.low_text', { pct: pct(cover.micros) })
+      : undefined;
+  // The card with the button says it itself; its result or error does not.
+  const lowInCard = !!estimate && !('done' in estimate || 'error' in estimate);
   return (
     <Sheet open={open} onClose={close} title={title}>
       {empty ? (
@@ -308,24 +318,31 @@ export function MicrosSheet({
         </div>
       ) : (
         <>
-          {meals.length === 0 ? null : cover.micros < MICRO_COVERAGE_PARTIAL ? (
-            <Banner
-              tone="warning"
-              icon={<Info aria-hidden="true" />}
-              title={t('micros.low_title')}
-            >
-              {t('micros.low_text', { pct: pct(cover.micros) })}
-            </Banner>
-          ) : (
-            <p className="micros__note">
-              {cover.fiber === cover.micros
-                ? t('micros.covers', { pct: pct(cover.micros) })
-                : t('micros.covers_fiber', {
-                    pct: pct(cover.micros),
-                    fiber: pct(cover.fiber),
-                  })}
-              {hint && ` ${hint}.`}
-            </p>
+          {meals.length > 0 && (
+            <div className="micros__top">
+              {low ? (
+                !lowInCard && (
+                  <Banner
+                    tone="warning"
+                    icon={<Info aria-hidden="true" />}
+                    title={t('micros.low_title')}
+                  >
+                    {low}
+                  </Banner>
+                )
+              ) : (
+                <p className="micros__note">
+                  {cover.fiber === cover.micros
+                    ? t('micros.covers', { pct: pct(cover.micros) })
+                    : t('micros.covers_fiber', {
+                        pct: pct(cover.micros),
+                        fiber: pct(cover.fiber),
+                      })}
+                  {hint && ` ${hint}.`}
+                </p>
+              )}
+              {estimate && <DayEstimate {...estimate} low={low} />}
+            </div>
           )}
           <List>
             {MICRO_KEYS.map((k) => {

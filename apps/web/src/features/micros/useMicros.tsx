@@ -1,13 +1,20 @@
-import type { DrinkEntry, Meal } from '@oct/shared';
+import { lacksMicros, type DrinkEntry, type Meal } from '@oct/shared';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
+import { ApiError, isDemoOff } from '../../api/client';
+import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import {
+  estimateDayMicros,
+  useAiStatus,
+  useDb,
   useProfile,
   useSettings,
   useSupplementList,
   useSupplements,
 } from '../../data/DataContext';
 import { SUPPLEMENTS_PATH } from '../supplements/SupplementsList';
+import { useAiConsent } from '../ai/AiConsent';
+import type { EstimateState } from './DayEstimate';
 import { MicrosLine } from './MicrosLine';
 import { MicrosSheet } from './MicrosSheet';
 
@@ -31,6 +38,14 @@ export function useMicros(
   const doses = useSupplements(date)?.doses;
   // Every supplement, stopped ones too: a stopped one marked that day still needs its name.
   const list = useSupplementList();
+  const db = useDb();
+  const online = useOnline();
+  const withConsent = useAiConsent();
+  const ai = useAiStatus(open && !!settings?.microsEnabled).status;
+  // By date: another day of the diary neither shows nor loses this one's.
+  const [estimates, setEstimates] = useState<
+    Partial<Record<string, EstimateState>>
+  >({});
   if (!settings?.microsEnabled || !meals || !drinks)
     return { line: undefined, sheet: undefined };
   const supplements =
@@ -39,6 +54,35 @@ export function useMicros(
     sex: profile?.sex ?? null,
     birthDate: profile?.birthDate ?? null,
   };
+  const put = (state?: EstimateState) =>
+    setEstimates((all) => ({ ...all, [date]: state }));
+  const state = estimates[date];
+  const count = meals.flatMap((m) => m.items).filter(lacksMicros).length;
+  const run = async () => {
+    put({ busy: count });
+    try {
+      const done = await withConsent('text', () => estimateDayMicros(db, date));
+      // None left to estimate: another device did it, the pull brought it.
+      put(done.total ? { done } : undefined);
+    } catch (err) {
+      const error = err instanceof ApiError ? err.code : 'internal';
+      // «Not now» and the demo's own window: not a failed estimate, the button is back.
+      put(
+        error === 'ai_consent_required' || isDemoOff(err)
+          ? undefined
+          : { error },
+      );
+    }
+  };
+  const close = () => {
+    setOpen(false);
+    // Seen: the next opening offers the button again. One that ends later waits for that opening.
+    if (state && !('busy' in state)) put();
+  };
+  const estimate =
+    state || (count && ai && ai.recognition !== 'not_configured')
+      ? { ...(state ?? { idle: count }), online, onRun: () => void run() }
+      : undefined;
   return {
     line: (
       <MicrosLine
@@ -53,7 +97,7 @@ export function useMicros(
     sheet: (
       <MicrosSheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         day={today ? null : date}
         date={date}
         meals={meals}
@@ -65,6 +109,7 @@ export function useMicros(
         supplements={supplements}
         onSupplement={(id) => navigate(`${SUPPLEMENTS_PATH}?open=${id}`)}
         onDrink={onDrink}
+        estimate={estimate}
       />
     ),
   };

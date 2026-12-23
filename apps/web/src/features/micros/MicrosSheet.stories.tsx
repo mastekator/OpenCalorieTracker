@@ -175,3 +175,22 @@ export const EdgeTopSources: Story = {
     );
   },
 };
+
+const estimate = { idle: 6, online: true, onRun: fn() };
+
+/** OCT-1272: dishes without data under the coverage line; on a day with too little data the card says so itself. */
+export const EstimateCard: Story = { args: { estimate } };
+export const EstimateCardLow: Story = {
+  args: { meals: LOW_DAY, day: '2026-12-03', estimate },
+};
+export const EstimateCardLowDark: Story = { ...EstimateCardLow, globals: dark };
+export const EstimateCardDesktop: Story = {
+  ...EstimateCardLow,
+  globals: desktop,
+};
+export const EstimateFailed: Story = {
+  args: {
+    meals: LOW_DAY,
+    estimate: { error: 'ai_unavailable', online: true, onRun: fn() },
+  },
+};

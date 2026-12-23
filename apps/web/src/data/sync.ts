@@ -38,6 +38,12 @@ export function pull(db: Db): Promise<void> {
   return p;
 }
 
+/** A pull that starts after this call: one already running may have read the server before its last write. */
+export async function pullFresh(db: Db) {
+  await running.get(db)?.catch(() => {});
+  await pull(db);
+}
+
 async function pullPages(db: Db) {
   // A client from before the awards stores has rev > 0 and empty stores: one pull from 0 fills them (ADR-0032 §4).
   const full = !(await db.get('kv', 'fullSyncAt'));
