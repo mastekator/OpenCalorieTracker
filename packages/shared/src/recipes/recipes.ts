@@ -172,7 +172,9 @@ const KNOWN_MAX = 0.99;
  * A key sums over the ingredients with grams that have it; a gap is unknown, not 0. With a gap the
  * key gets `known`: the kcal share of the ingredients that have it (ADR-0063 §1).
  */
-function sumMicros(ingredients: Calc['ingredients']): Micros | undefined {
+export function sumMicros(
+  ingredients: Pick<Calc['ingredients'][number], 'grams' | 'kcal' | 'micros'>[],
+): Micros | undefined {
   const weighed = ingredients.filter((i) => i.grams > 0);
   const kcal = weighed.reduce((s, i) => s + Math.max(i.kcal, 0), 0);
   const out: Micros = {};

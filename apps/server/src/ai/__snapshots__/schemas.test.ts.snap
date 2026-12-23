@@ -943,6 +943,564 @@ exports[`model response schemas (OCT-437) > parse: no optional fields or length 
 }
 `;
 
+exports[`model response schemas (OCT-437) > recognize with diet and ingredients: no optional fields or length bounds, shallow and small > recognize with diet and ingredients 1`] = `
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "dishes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "carbsG": {
+            "type": "number",
+          },
+          "confidence": {
+            "type": "number",
+          },
+          "confusedWith": {
+            "type": "string",
+          },
+          "drink": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "ediblePct": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "edibleRef": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "fatG": {
+            "type": "number",
+          },
+          "fiberG": {
+            "type": "number",
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "grams": {
+            "type": "number",
+          },
+          "grossG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "ingredients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "food": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "name",
+                "food",
+                "grams",
+                "kcal",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "kcal": {
+            "type": "number",
+          },
+          "label": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "mayContain": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "name": {
+            "type": "string",
+          },
+          "packG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "pieces": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "printedBarcode": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "proteinG": {
+            "type": "number",
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "g",
+                  "ml",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "name",
+          "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "confidence",
+          "unit",
+          "drink",
+          "alcohol",
+          "grossG",
+          "edibleRef",
+          "ediblePct",
+          "fiberG",
+          "food",
+          "confusedWith",
+          "barcode",
+          "label",
+          "printedBarcode",
+          "packG",
+          "pieces",
+          "mayContain",
+          "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "questions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dish": {
+            "type": "number",
+          },
+          "guess": {
+            "type": "number",
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "carbsG": {
+                  "type": "number",
+                },
+                "fatG": {
+                  "type": "number",
+                },
+                "fiberG": {
+                  "type": "number",
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "label": {
+                  "type": "string",
+                },
+                "name": {
+                  "type": "string",
+                },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "proteinG": {
+                  "type": "number",
+                },
+                "recipe": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+              },
+              "required": [
+                "label",
+                "name",
+                "grams",
+                "kcal",
+                "proteinG",
+                "fatG",
+                "carbsG",
+                "fiberG",
+                "recipe",
+                "ownDrink",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "text": {
+            "type": "string",
+          },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "dish",
+          "text",
+          "guess",
+          "what",
+          "options",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+  },
+  "required": [
+    "dishes",
+    "questions",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`model response schemas (OCT-437) > recognize with ingredients: no optional fields or length bounds, shallow and small > recognize with ingredients 1`] = `
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "dishes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "barcode": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "carbsG": {
+            "type": "number",
+          },
+          "confidence": {
+            "type": "number",
+          },
+          "confusedWith": {
+            "type": "string",
+          },
+          "drink": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "ediblePct": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "edibleRef": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "fatG": {
+            "type": "number",
+          },
+          "fiberG": {
+            "type": "number",
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "grams": {
+            "type": "number",
+          },
+          "grossG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "ingredients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "food": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "name",
+                "food",
+                "grams",
+                "kcal",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "kcal": {
+            "type": "number",
+          },
+          "label": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "name": {
+            "type": "string",
+          },
+          "packG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "pieces": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "printedBarcode": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "proteinG": {
+            "type": "number",
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "g",
+                  "ml",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "name",
+          "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "confidence",
+          "unit",
+          "drink",
+          "alcohol",
+          "grossG",
+          "edibleRef",
+          "ediblePct",
+          "fiberG",
+          "food",
+          "confusedWith",
+          "barcode",
+          "label",
+          "printedBarcode",
+          "packG",
+          "pieces",
+          "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "questions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dish": {
+            "type": "number",
+          },
+          "guess": {
+            "type": "number",
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "carbsG": {
+                  "type": "number",
+                },
+                "fatG": {
+                  "type": "number",
+                },
+                "fiberG": {
+                  "type": "number",
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "label": {
+                  "type": "string",
+                },
+                "name": {
+                  "type": "string",
+                },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "proteinG": {
+                  "type": "number",
+                },
+                "recipe": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+              },
+              "required": [
+                "label",
+                "name",
+                "grams",
+                "kcal",
+                "proteinG",
+                "fatG",
+                "carbsG",
+                "fiberG",
+                "recipe",
+                "ownDrink",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "text": {
+            "type": "string",
+          },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "dish",
+          "text",
+          "guess",
+          "what",
+          "options",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+  },
+  "required": [
+    "dishes",
+    "questions",
+  ],
+  "type": "object",
+}
+`;
+
 exports[`model response schemas (OCT-437) > recognize: no optional fields or length bounds, shallow and small > recognize 1`] = `
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1082,6 +1640,522 @@ exports[`model response schemas (OCT-437) > recognize: no optional fields or len
           "printedBarcode",
           "packG",
           "pieces",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "questions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dish": {
+            "type": "number",
+          },
+          "guess": {
+            "type": "number",
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "carbsG": {
+                  "type": "number",
+                },
+                "fatG": {
+                  "type": "number",
+                },
+                "fiberG": {
+                  "type": "number",
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "label": {
+                  "type": "string",
+                },
+                "name": {
+                  "type": "string",
+                },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "proteinG": {
+                  "type": "number",
+                },
+                "recipe": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+              },
+              "required": [
+                "label",
+                "name",
+                "grams",
+                "kcal",
+                "proteinG",
+                "fatG",
+                "carbsG",
+                "fiberG",
+                "recipe",
+                "ownDrink",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "text": {
+            "type": "string",
+          },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "dish",
+          "text",
+          "guess",
+          "what",
+          "options",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+  },
+  "required": [
+    "dishes",
+    "questions",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`model response schemas (OCT-437) > refine with diet and ingredients: no optional fields or length bounds, shallow and small > refine with diet and ingredients 1`] = `
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "dishes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "carbsG": {
+            "type": "number",
+          },
+          "confidence": {
+            "type": "number",
+          },
+          "confusedWith": {
+            "type": "string",
+          },
+          "drink": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "ediblePct": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "edibleRef": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "fatG": {
+            "type": "number",
+          },
+          "fiberG": {
+            "type": "number",
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "grams": {
+            "type": "number",
+          },
+          "grossG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "ingredients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "food": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "name",
+                "food",
+                "grams",
+                "kcal",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "kcal": {
+            "type": "number",
+          },
+          "mayContain": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "name": {
+            "type": "string",
+          },
+          "named": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "proteinG": {
+            "type": "number",
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "g",
+                  "ml",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "name",
+          "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "confidence",
+          "unit",
+          "drink",
+          "alcohol",
+          "grossG",
+          "edibleRef",
+          "ediblePct",
+          "fiberG",
+          "food",
+          "confusedWith",
+          "ref",
+          "named",
+          "mayContain",
+          "ingredients",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+    "questions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dish": {
+            "type": "number",
+          },
+          "guess": {
+            "type": "number",
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "carbsG": {
+                  "type": "number",
+                },
+                "fatG": {
+                  "type": "number",
+                },
+                "fiberG": {
+                  "type": "number",
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "label": {
+                  "type": "string",
+                },
+                "name": {
+                  "type": "string",
+                },
+                "ownDrink": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "proteinG": {
+                  "type": "number",
+                },
+                "recipe": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+              },
+              "required": [
+                "label",
+                "name",
+                "grams",
+                "kcal",
+                "proteinG",
+                "fatG",
+                "carbsG",
+                "fiberG",
+                "recipe",
+                "ownDrink",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "text": {
+            "type": "string",
+          },
+          "what": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "dish",
+          "text",
+          "guess",
+          "what",
+          "options",
+        ],
+        "type": "object",
+      },
+      "type": "array",
+    },
+  },
+  "required": [
+    "dishes",
+    "questions",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`model response schemas (OCT-437) > refine with ingredients: no optional fields or length bounds, shallow and small > refine with ingredients 1`] = `
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "dishes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "alcohol": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "carbsG": {
+            "type": "number",
+          },
+          "confidence": {
+            "type": "number",
+          },
+          "confusedWith": {
+            "type": "string",
+          },
+          "drink": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "ediblePct": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "edibleRef": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "fatG": {
+            "type": "number",
+          },
+          "fiberG": {
+            "type": "number",
+          },
+          "food": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "grams": {
+            "type": "number",
+          },
+          "grossG": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+          "ingredients": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "food": {
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "grams": {
+                  "type": "number",
+                },
+                "kcal": {
+                  "type": "number",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "name",
+                "food",
+                "grams",
+                "kcal",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "kcal": {
+            "type": "number",
+          },
+          "name": {
+            "type": "string",
+          },
+          "named": {
+            "type": [
+              "boolean",
+              "null",
+            ],
+          },
+          "proteinG": {
+            "type": "number",
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null",
+            ],
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "g",
+                  "ml",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+        },
+        "required": [
+          "name",
+          "grams",
+          "kcal",
+          "proteinG",
+          "fatG",
+          "carbsG",
+          "confidence",
+          "unit",
+          "drink",
+          "alcohol",
+          "grossG",
+          "edibleRef",
+          "ediblePct",
+          "fiberG",
+          "food",
+          "confusedWith",
+          "ref",
+          "named",
+          "ingredients",
         ],
         "type": "object",
       },

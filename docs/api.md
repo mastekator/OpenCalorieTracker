@@ -225,7 +225,7 @@ period comes back as a tool result with `isError: true` and the error in the tex
 `get_day` adds a block for each module that is on, computed as in the app: `water` (drinks, `drunk` and `goal` in
 `unit`, `ml` or `fl oz`), `supplements` (taken today of `timesPerDay`), `micros` (the day's total and reference per
 key; `null` means no data, not zero; `estimated: true`, here and in `list_meals`, means at least part of the value is
-estimated from a photo; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and best).
+estimated from a photo, for a composite dish by summing its likely ingredients; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and best).
 With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
 (`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
 report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly.

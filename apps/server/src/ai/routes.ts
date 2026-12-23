@@ -33,6 +33,7 @@ import {
   type SupplementPhoto,
 } from '@oct/shared';
 import type { RouteDeps } from '../app.js';
+import { readSettings } from '../account/routes.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { lookupBarcode, offOff } from '../barcodes/lookup.js';
 import { foodIndex } from '../foods/search.js';
@@ -458,6 +459,7 @@ export function aiRoutes({
 
       const preview = photoPath(config.dataDir, user.id, photoId, 'preview')!;
       const photoKey = `${user.id}:${photoId}`;
+      const withIngredients = !!readSettings(db, user.id).microsEnabled;
       const result = label
         ? once(`${photoKey}:label:${code ?? ''}`, user.id, () =>
             readJpeg(jpg, preview)
@@ -468,46 +470,52 @@ export function aiRoutes({
                 return { ...r, answeredBy: by };
               }),
           )
-        : once(photoKey, user.id, async () => {
-            const bytes = await readJpeg(jpg, preview);
-            // Waits for decoding only, never for Open Food Facts (AC-4.13); a failed read means no codes.
-            const codes = await photoBarcodes(photoKey, () =>
-              readBarcodes(bytes),
-            ).catch(() => []);
-            const recognized = await recognizeMeal(
-              call,
-              bytes,
-              user.locale,
-              undefined,
-              undefined,
-              codes,
-              recipeNames(db, user.id),
-              readProfile(db, user.id).diet,
-              ownDrinks(db, user.id),
-            );
-            const by = answeredBy();
-            rememberPhotoAi(user.id, photoId, by);
-            // Printed digits left after sanitizing differ from the decoder's codes (ADR-0036 §3).
-            const dishes = await Promise.all(
-              recognized.dishes.map(async ({ printedBarcode, ...dish }) => {
-                if (!printedBarcode) return dish;
-                // A failed lookup must not fail the recognition: the dish just has no hint.
-                const result = await lookupBarcode(
-                  { db, config, askOff },
-                  user,
-                  printedBarcode,
-                ).catch(() => null);
-                return result
-                  ? { ...dish, printed: { code: printedBarcode, result } }
-                  : dish;
-              }),
-            );
-            return {
-              ...recognized,
-              dishes,
-              answeredBy: by,
-            } satisfies PackageRecognition;
-          });
+        : once(
+            photoKey + (withIngredients ? ':composition' : ''),
+            user.id,
+            async () => {
+              const bytes = await readJpeg(jpg, preview);
+              // Waits for decoding only, never for Open Food Facts (AC-4.13); a failed read means no codes.
+              const codes = await photoBarcodes(photoKey, () =>
+                readBarcodes(bytes),
+              ).catch(() => []);
+              const recognized = await recognizeMeal(
+                call,
+                bytes,
+                user.locale,
+                undefined,
+                undefined,
+                codes,
+                recipeNames(db, user.id),
+                readProfile(db, user.id).diet,
+                ownDrinks(db, user.id),
+                undefined,
+                withIngredients,
+              );
+              const by = answeredBy();
+              rememberPhotoAi(user.id, photoId, by);
+              // Printed digits left after sanitizing differ from the decoder's codes (ADR-0036 §3).
+              const dishes = await Promise.all(
+                recognized.dishes.map(async ({ printedBarcode, ...dish }) => {
+                  if (!printedBarcode) return dish;
+                  // A failed lookup must not fail the recognition: the dish just has no hint.
+                  const result = await lookupBarcode(
+                    { db, config, askOff },
+                    user,
+                    printedBarcode,
+                  ).catch(() => null);
+                  return result
+                    ? { ...dish, printed: { code: printedBarcode, result } }
+                    : dish;
+                }),
+              );
+              return {
+                ...recognized,
+                dishes,
+                answeredBy: by,
+              } satisfies PackageRecognition;
+            },
+          );
       // The user's shares go on after the cache, so a share saved meanwhile counts (ADR-0039 §4).
       const answer = await result;
       const edible = applyEdible(
@@ -549,7 +557,8 @@ export function aiRoutes({
           at: now,
           charged: new Set<string>(),
         };
-        const key = `${user.id}:refine:${requestId}`;
+        const withIngredients = !!readSettings(db, user.id).microsEnabled;
+        const key = `${user.id}:refine:${requestId}${withIngredients ? ':composition' : ''}`;
         const limit = refineLimit(db);
         // A retry of a running, finished or charged request is never refused (it costs nothing).
         if (
@@ -611,6 +620,7 @@ export function aiRoutes({
             recipes: recipeNames(db, user.id),
             drinks: ownDrinks(db, user.id),
             diet: readProfile(db, user.id).diet,
+            withIngredients,
           });
           // Thrown inside the call so an empty answer is never cached (ADR-0020 §5).
           if (!refined.dishes.length)

@@ -1,8 +1,11 @@
 import {
   BASE_MAX_DIFF,
   MICRO_MAX_100,
+  round1,
   scaleMicros,
+  sumMicros,
   type BaseHint,
+  type DishIngredient,
   type Locale,
   type Micros,
   type PackageDish,
@@ -81,9 +84,62 @@ export function aiMicros(
 }
 
 /**
- * Micronutrients of the plain foods and drinks of a photo answer (ADR-0074 §3): the built-in food's
- * for the dish's own grams, marked `photo`; a key the food lacks stays unknown. `dishes` and `model`
- * are as in `withBase`. A package never gets an estimate; kcal, macros and grams never change.
+ * Micronutrients of a composite dish from the ingredients the model named (ADR-0074 §3): their grams
+ * are scaled to the dish's, the found ones summed. Undefined when less than half of the kcal is found
+ * or the ingredients' kcal are more than 40 % off the dish's.
+ */
+function ingredientMicros(
+  dish: RecognizedDish,
+  rows: DishIngredient[],
+  index: IndexedFood[],
+): Micros | undefined {
+  const k = dish.grams / rows.reduce((s, r) => s + r.grams, 0);
+  const items = rows.map((r) => {
+    const grams = r.grams * k;
+    const food =
+      r.food && matchIngredient(index, r.food, (r.kcal / r.grams) * 100, 'g');
+    return {
+      name: r.name.trim().slice(0, 80).trim(),
+      grams,
+      // Not scaled: only the shares of it count below.
+      kcal: r.kcal,
+      micros: food
+        ? scaleMicros(food.micros, (v) => (v * grams) / 100)
+        : undefined,
+    };
+  });
+  const kcal = items.reduce((s, i) => s + i.kcal, 0);
+  const found = items.reduce((s, i) => s + (i.micros ? i.kcal : 0), 0);
+  // Rounded like the dish's kcal, so exactly 40 % is not lost to float noise.
+  if (!(dish.kcal > 0) || !baseReliable(round1(kcal * k), dish.kcal))
+    return undefined;
+  if (kcal === 0 || found / kcal < 0.5) return undefined;
+  const sum: Micros = {
+    ...sumMicros(items),
+    photo: {
+      items: items.map((i) => ({
+        name: i.name,
+        grams: i.grams,
+        known: !!i.micros,
+      })),
+    },
+  };
+  // The model's fiber is for the whole dish, so it is not partial.
+  if (typeof dish.fiberG === 'number') {
+    sum.fiberG = dish.fiberG;
+    delete sum.known?.fiberG;
+  }
+  // A key above the per-100 cap would make the meal impossible to save (OCT-856).
+  return scaleMicros(sum, (v, key) =>
+    v > (MICRO_MAX_100[key] * dish.grams) / 100 ? undefined : v,
+  );
+}
+
+/**
+ * Micronutrients of the dishes of a photo answer (ADR-0074 §3), marked `photo`: a plain food's or
+ * drink's from the built-in food for the dish's own grams, where a key the food lacks stays unknown;
+ * otherwise from the ingredients. `dishes` and `model` are as in `withBase`. A package never gets an
+ * estimate; kcal, macros and grams never change.
  */
 export function photoMicros<
   D extends RecognizedDish &
@@ -94,16 +150,23 @@ export function photoMicros<
   index: IndexedFood[],
 ): (D & { micros?: Micros })[] {
   return dishes.map((dish, i) => {
-    const named = model[i]?.food;
-    if (!named || !(dish.grams > 0)) return dish;
+    const { food: named, ingredients } = model[i] ?? {};
+    if (!(dish.grams > 0)) return dish;
     if (dish.barcode || dish.label || dish.printed || dish.micros) return dish;
-    const food = matchIngredient(
-      index,
-      named,
-      (dish.kcal / dish.grams) * 100,
-      dish.unit === 'ml' ? 'ml' : 'g',
-    );
-    const micros = scaleMicros(food?.micros, (v) => (v * dish.grams) / 100);
-    return micros ? { ...dish, micros: { ...micros, photo: {} } } : dish;
+    const food =
+      named &&
+      matchIngredient(
+        index,
+        named,
+        (dish.kcal / dish.grams) * 100,
+        dish.unit === 'ml' ? 'ml' : 'g',
+      );
+    const plain = food
+      ? scaleMicros(food.micros, (v) => (v * dish.grams) / 100)
+      : undefined;
+    if (plain) return { ...dish, micros: { ...plain, photo: {} } };
+    const micros =
+      ingredients?.length && ingredientMicros(dish, ingredients, index);
+    return micros ? { ...dish, micros } : dish;
   });
 }
