@@ -71,25 +71,30 @@ const item = (grams: number, readyDishId: number) => ({
   readyDishId,
 });
 
+/** A base of an older version with the stores of today. */
+async function openOld(version: number) {
+  const now = await openUserDb(7);
+  const stores = [...now.objectStoreNames].map((name) => {
+    const { keyPath, autoIncrement, indexNames } = now
+      .transaction(name)
+      .objectStore(name);
+    return { name, keyPath, autoIncrement, indexes: [...indexNames] };
+  });
+  now.close();
+  await clearLocal(7);
+  return openDB(dbName(7), version, {
+    upgrade(raw) {
+      for (const { name, keyPath, autoIncrement, indexes } of stores) {
+        const store = raw.createObjectStore(name, { keyPath, autoIncrement });
+        for (const i of indexes) store.createIndex(i, i);
+      }
+    },
+  });
+}
+
 describe('ready dishes on the device (ADR-0047 §5)', () => {
   it('the upgrade from version 11 keeps what is left, offline too (ADR-0075 §5)', async () => {
-    db = await openUserDb(7);
-    const stores = [...db.objectStoreNames].map((name) => {
-      const { keyPath, autoIncrement, indexNames } = db!
-        .transaction(name)
-        .objectStore(name);
-      return { name, keyPath, autoIncrement, indexes: [...indexNames] };
-    });
-    db.close();
-    await clearLocal(7);
-    const v11 = await openDB(dbName(7), 11, {
-      upgrade(raw) {
-        for (const { name, keyPath, autoIncrement, indexes } of stores) {
-          const store = raw.createObjectStore(name, { keyPath, autoIncrement });
-          for (const i of indexes) store.createIndex(i, i);
-        }
-      },
-    });
+    const v11 = await openOld(11);
     const { poolG, ...old } = OLD;
     await v11.put('readyDishes', { ...old, initialG: poolG, adjustG: -200 });
     // Synced from a new server by the app before the update: left as it is.
@@ -117,6 +122,33 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
       </I18nProvider>,
     );
     await screen.findByText('left: 1=550,2=640');
+  });
+
+  it('the upgrade from version 12 pulls the people and leaves ready dishes as they are (ADR-0072 §4)', async () => {
+    const v12 = await openOld(12);
+    // `initialG` is here only to show a second count: it would turn 640 into 1000.
+    const counted = { ...OLD, poolG: 640, initialG: 1000 };
+    await v12.put('readyDishes', counted);
+    await v12.put('kv', 5, 'rev');
+    await v12.put('kv', 1, 'fullSyncAt');
+    v12.close();
+
+    db = await openUserDb(7);
+    expect(await db.getAll('readyDishes')).toEqual([counted]);
+    const anna = {
+      id: 1,
+      name: 'Anna',
+      shares: { dishes: true },
+      sharesWithMe: { dishes: true },
+      lastSharedAt: null,
+    };
+    const fetch = vi.fn();
+    fetch.mockResolvedValue(Response.json(page({ rev: 5, people: [anna] })));
+    vi.stubGlobal('fetch', fetch);
+    await pull(db);
+    // From 0: `rev` of version 12 is already past the people.
+    expect(fetch.mock.calls[0]![0]).toBe('/api/sync?since=0');
+    expect(await db.get('kv', 'people')).toEqual([anna]);
   });
 
   it('a pull stores ready dishes', async () => {

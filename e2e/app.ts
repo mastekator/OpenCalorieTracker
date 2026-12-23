@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
@@ -15,6 +16,37 @@ export async function signIn(page: Page) {
   await page.getByRole('textbox', { name: 'Password' }).fill(ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+}
+
+/** Signs the context in through the API, as a sign-in in another tab does: the open app is not told. */
+export async function login(page: Page, email: string) {
+  const res = await page.request.post('/api/auth/login', {
+    data: { email, password: ADMIN.password },
+  });
+  expect(res.ok()).toBe(true);
+}
+
+/** A new user; the context is left signed in as them. */
+export async function register(page: Page) {
+  const email = `switch-${randomUUID()}@example.com`;
+  await login(page, ADMIN.email);
+  const invite = await page.request.post('/api/admin/invites', {
+    data: { email },
+  });
+  expect(invite.ok()).toBe(true);
+  const { url } = (await invite.json()) as { url: string };
+  const res = await page.request.post('/api/auth/register', {
+    data: {
+      token: url
+        .split('#')
+        .pop()!
+        .replace(/^token=/, ''),
+      password: ADMIN.password,
+      locale: 'en',
+    },
+  });
+  expect(res.ok()).toBe(true);
+  return email;
 }
 
 /** Adds a meal by hand; with `sent`, waits until the server has it. */

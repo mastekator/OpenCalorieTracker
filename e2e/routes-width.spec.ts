@@ -192,6 +192,17 @@ const ROUTES: Row[] = [
   ['REPORT_SETTINGS_PATH', settings('report')],
   ['/settings/passkeys', settings('passkeys', '.settings', WORD)],
   ['/settings/password', settings('password', 'form.settings')],
+  ['PEOPLE_PATH', settings('people', '.settings', LONG)],
+  // Without a code it is the same list.
+  ['JOIN_PATH', { open: '/people/join', ready: '.settings', text: LONG }],
+  [
+    '`${PEOPLE_PATH}/:id`',
+    {
+      open: () => `/settings/people/${seeded.person}`,
+      ready: '.people-head',
+      text: LONG,
+    },
+  ],
   ['INTEGRATIONS_PATH', settings('integrations', '.settings__lead')],
   ['BARCODE_PATH', settings('integrations/barcode')],
   ['IMPORT_PATH', settings('integrations/import', '.import__note')],
@@ -368,6 +379,13 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
     { token: (await invite()).slice(1), name: LONG, password: 'Width-pass!7' },
     anon,
   );
+  // They are connected, and an invitation is open.
+  const { code } = await post<{ code: string }>('/people/invites', {}, anon);
+  await send('PUT', '/account/name', { name: LONG });
+  const { id: person } = await post<{ id: number }>('/people/invites/accept', {
+    code,
+  });
+  await post('/people/invites');
   const users = (await (await api.get('/api/admin/users')).json()) as {
     id: string | number;
     name: string | null;
@@ -381,6 +399,7 @@ async function seed(api: APIRequestContext, anon: APIRequestContext) {
     meal,
     recipe,
     webhook,
+    person,
     invite: await invite(),
     recover: new URL(link.url).hash,
   };

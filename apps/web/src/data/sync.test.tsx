@@ -232,6 +232,31 @@ describe('pull', () => {
     expect(await db.get('kv', 'profile')).toMatchObject({ rev: 9 });
   });
 
+  it('people: replaced as a whole, by an empty list too; kept when absent (ADR-0072)', async () => {
+    await open();
+    const anna = {
+      id: 1,
+      name: 'Anna',
+      shares: { dishes: true },
+      sharesWithMe: { dishes: true },
+      lastSharedAt: null,
+    };
+    const boris = { ...anna, id: 2, name: 'Boris' };
+    serve(
+      page({ people: [anna, boris] }),
+      page({ rev: 2 }),
+      page({ rev: 3, people: [boris] }),
+      page({ rev: 4, people: [] }),
+    );
+    await pull(db);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([anna, boris]);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([boris]);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([]);
+  });
+
   it('sets fullSyncAt only after the last page of a pull from 0', async () => {
     await open();
     serve(page({ rev: 5, more: true }), page({ rev: 6, more: true }));

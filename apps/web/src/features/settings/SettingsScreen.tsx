@@ -48,6 +48,7 @@ import {
   useAiStatus,
   useCustomDrinks,
   useDb,
+  usePeople,
   useSettings,
   useStreaks,
 } from '../../data/DataContext';
@@ -57,6 +58,7 @@ import {
   patchSettings,
   putPhotoRetention,
 } from '../../data/outbox';
+import { PEOPLE_PATH } from '../people/joinCode';
 import { DESKTOP_MEDIA } from '../../styles/breakpoints';
 import { useT } from '../../i18n';
 import { useToday } from '../diary/useToday';
@@ -166,6 +168,7 @@ export function SettingsScreen({
   const water = settings?.waterEnabled ?? false;
   const supplements = settings?.supplementsEnabled ?? false;
   const micros = settings?.microsEnabled ?? false;
+  const people = usePeople();
   const custom = useCustomDrinks();
   // Tiles in the Today row: built-ins not hidden and own drinks (drinkRowOrder).
   const rowCount =
@@ -397,6 +400,16 @@ export function SettingsScreen({
             }
           >
             {t('settings.micros.switch')}
+          </ListRow>
+        </List>
+
+        <List footer={t('people.hint')}>
+          <ListRow
+            icon={<Users />}
+            value={people?.length ? num(people.length) : undefined}
+            onClick={go(PEOPLE_PATH)}
+          >
+            {t('people.title')}
           </ListRow>
         </List>
 

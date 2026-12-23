@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog/ConfirmDialog';
 import { Sheet } from '../../ui/Sheet/Sheet';
-import { useToast } from '../../ui/Toast/Toast';
+import { useLinkShare } from '../../ui/useLinkShare';
 import './admin.css';
 
 type Props = {
@@ -16,36 +16,8 @@ type Props = {
 /** 4.3 Link ready (OCT-13 §7): the only time the link is shown; closing before it is saved asks first. */
 export function LinkReadySheet({ url, body, onClose }: Props) {
   const { t } = useT();
-  const toast = useToast();
-  const linkRef = useRef<HTMLParagraphElement>(null);
-  const [saved, setSaved] = useState(false);
-  const [manual, setManual] = useState(false);
+  const { canShare, linkRef, saved, manual, share, copy } = useLinkShare(url);
   const [confirm, setConfirm] = useState(false);
-  const canShare = typeof navigator.share === 'function';
-
-  async function share() {
-    try {
-      await navigator.share({ url });
-      setSaved(true);
-    } catch {
-      // Cancelled (AbortError) or refused: the link is not out yet.
-    }
-  }
-
-  async function copy() {
-    try {
-      // Missing outside a secure context (plain HTTP): falls to the manual path.
-      await navigator.clipboard.writeText(url);
-      setSaved(true);
-      toast({ text: t('link_ready.copied') });
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(linkRef.current!);
-      getSelection()?.removeAllRanges();
-      getSelection()?.addRange(range);
-      setManual(true);
-    }
-  }
 
   return (
     <>
@@ -56,14 +28,9 @@ export function LinkReadySheet({ url, body, onClose }: Props) {
         footer={
           <div className="link-ready__actions">
             {canShare && (
-              <Button onClick={() => void share()}>
-                {t('link_ready.share')}
-              </Button>
+              <Button onClick={share}>{t('link_ready.share')}</Button>
             )}
-            <Button
-              variant={canShare ? 'tonal' : 'primary'}
-              onClick={() => void copy()}
-            >
+            <Button variant={canShare ? 'tonal' : 'primary'} onClick={copy}>
               {t('link_ready.copy')}
             </Button>
           </div>
