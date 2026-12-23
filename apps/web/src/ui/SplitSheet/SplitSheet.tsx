@@ -280,7 +280,9 @@ export function SplitSheet({
                     className="split__photo"
                     src={sending.photo.src}
                     alt=""
-                    onError={(e) => (e.currentTarget.hidden = true)}
+                    onError={(e) =>
+                      (e.currentTarget.style.visibility = 'hidden')
+                    }
                   />
                 ) : (
                   <Image aria-hidden="true" />

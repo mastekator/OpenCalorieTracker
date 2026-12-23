@@ -1031,9 +1031,11 @@ describe('recalculation from the photo (OCT-62)', () => {
       upload = (): Response | Promise<Response> =>
         Response.json({ photoId: 'p1' }, { status: 201 }),
       offline = false,
-      sync = (_since: string): Partial<SyncResponse> => ({}),
-      splits = (_path: string, _body: unknown): Response | Promise<Response> =>
-        Response.json({}, { status: 500 }),
+      sync = (() => ({})) as (since: string) => Partial<SyncResponse>,
+      splits = (() => Response.json({}, { status: 500 })) as (
+        path: string,
+        body: unknown,
+      ) => Response,
     } = {},
   ) {
     sent = [];
