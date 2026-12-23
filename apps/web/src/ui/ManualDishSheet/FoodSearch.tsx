@@ -18,6 +18,7 @@ import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { List, ListRow } from '../List/List';
 import { useOnline } from '../OfflineBar/OfflineBar';
+import { useHeld } from '../useHeld';
 import { useWeight } from '../weightUnits';
 
 /** Typing pause before the database is asked; the AbortController drops what is still in flight. */
@@ -181,8 +182,8 @@ type Props = {
 export function FoodSearch({
   query,
   units,
-  recipes,
-  products,
+  recipes: liveRecipes,
+  products: liveProducts,
   history,
   foods,
   off: offSearch,
@@ -197,18 +198,18 @@ export function FoodSearch({
 }: Props) {
   const { t, num } = useT();
   const w = useWeight(units);
-  const online = useOnline();
+  const liveOnline = useOnline();
   const q = query.trim().slice(0, 100);
   const code = onBarcode ? codeOf(q) : null;
   const active = searchable(q);
   const key = searchKey(q);
-  const { base, more } = useBase(q, foods, active && online);
-  const off = useOff(
+  const db = useBase(q, foods, active && liveOnline);
+  const liveOff = useOff(
     q,
     offSearch,
-    online && !code && (key.match(/\p{L}/gu)?.length ?? 0) >= 3,
+    liveOnline && !code && (key.match(/\p{L}/gu)?.length ?? 0) >= 3,
   );
-  const [past, setPast] = useState<{ q: string; dishes: HistoryDish[] }>();
+  const [livePast, setPast] = useState<{ q: string; dishes: HistoryDish[] }>();
   useEffect(() => {
     let live = true;
     if (active && history)
@@ -220,6 +221,16 @@ export function FoodSearch({
       live = false;
     };
   }, [q, active, history]);
+
+  // What is shown; the requests above follow the live values.
+  const { base, off, past, online, recipes, products } = useHeld(q, {
+    base: db.base,
+    off: liveOff,
+    past: livePast,
+    online: liveOnline,
+    recipes: liveRecipes,
+    products: liveProducts,
+  });
 
   if (!active && !code)
     return (
@@ -372,7 +383,7 @@ export function FoodSearch({
                 <ListRow
                   icon={<ChevronDown aria-hidden="true" />}
                   accent
-                  onClick={() => more()}
+                  onClick={() => db.more()}
                 >
                   {t('manual_dish.search.more')}
                 </ListRow>

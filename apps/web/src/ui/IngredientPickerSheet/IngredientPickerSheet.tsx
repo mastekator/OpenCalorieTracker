@@ -18,6 +18,7 @@ import {
   type SearchOff,
 } from '../ManualDishSheet/FoodSearch';
 import { Sheet } from '../Sheet/Sheet';
+import { useHeld } from '../useHeld';
 import '../ManualDishSheet/ManualDishSheet.css';
 import './IngredientPickerSheet.css';
 
@@ -76,7 +77,7 @@ export function IngredientPickerSheet({
   const [scan, setScan] = useState<{ code: string; find: boolean } | null>(
     null,
   );
-  const [found, setFound] = useState<HistoryDish[]>([]);
+  const [liveFound, setFound] = useState<HistoryDish[]>([]);
   const q = query.trim();
   useEffect(() => {
     let live = true;
@@ -90,6 +91,7 @@ export function IngredientPickerSheet({
       live = false;
     };
   }, [q, search]);
+  const found = useHeld(q, liveFound);
   const key = q.toLocaleLowerCase(locale);
   const home = (fridge ?? []).filter(
     (i) =>
