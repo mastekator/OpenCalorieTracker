@@ -89,6 +89,12 @@ export type ErrorCode =
   | 'photo_in_use'
   | 'recipe_changed'
   | 'edit_conflict'
+  | 'split_too_small'
+  | 'split_not_allowed'
+  | 'split_limit'
+  | 'split_closed'
+  | 'split_meal_gone'
+  | 'photo_copy_failed'
   /** MCP: only an entry the assistant logged and nobody changed since can be deleted (ADR-0062 §4). */
   | 'not_own_entry'
   | 'agent_not_ready'
@@ -175,6 +181,7 @@ export * from './foods/foods.js';
 export * from './illustrations/dictionary.js';
 export * from './energy.js';
 export * from './people.js';
+export * from './splits.js';
 export * from './sync.js';
 export * from './weight/schemas.js';
 export * from './weight/trend.js';

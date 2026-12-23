@@ -5827,6 +5827,14 @@ export const en = {
     invite_limit:
       'You already have 10 open invitations. Revoke one or wait until it expires',
     already_linked: 'You are already connected with this person',
+    split_too_small: 'This part is too small to split',
+    split_not_allowed: 'You don’t share dishes with this person',
+    split_limit:
+      'This person already has 20 of your offers waiting for an answer',
+    split_closed: 'This offer has already been answered or closed',
+    split_meal_gone: 'This meal has been deleted, so nothing can be restored',
+    photo_copy_failed:
+      'Couldn’t send the photo, so nothing was split. Try again or send without the photo',
     name_required:
       'Enter your name first, so the other person knows who you are',
     native_code_invalid: 'Sign-in didn’t complete. Try again',

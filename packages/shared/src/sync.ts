@@ -6,6 +6,7 @@ import type { FridgeItem } from './fridge/fridge.js';
 import type { Meal } from './meals.js';
 import type { ProfileResponse } from './norm/schemas.js';
 import type { Person } from './people.js';
+import type { Split } from './splits.js';
 import type { ReadyDish } from './recipes/ready.js';
 import type { Recipe } from './recipes/recipes.js';
 import type { AccountSettings } from './settings.js';
@@ -33,6 +34,8 @@ export interface SyncResponse {
   settings?: AccountSettings;
   /** The whole list, sent when anything in it changed: replace the stored one, even with an empty one (ADR-0072 §4). */
   people?: Person[];
+  /** Offers the user sent, created or changed, by rev (ADR-0073 §5). */
+  splits?: Split[];
   /** A profile that was never saved is not sent. */
   profile?: ProfileResponse;
   /** The check-in explanation row, sent when it changed (ADR-0058 §2); null never comes from this server. */

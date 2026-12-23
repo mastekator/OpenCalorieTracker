@@ -9,7 +9,7 @@ import { photoPath, savePhoto } from './store.js';
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 /** Photo upload and owner-only download (ADR-0008 "Upload", "Serving"). */
-export function photoRoutes({ config }: AppDeps) {
+export function photoRoutes({ config, db }: AppDeps) {
   return new Hono<AuthEnv>()
     .post(
       '/photos',
@@ -43,13 +43,28 @@ export function photoRoutes({ config }: AppDeps) {
         size,
       );
       if (!path) throw new ApiError(404, 'not_found');
+      // An offered photo is readable only while the offer waits (AC-H.6); an accepted one is the meal's.
+      const offer = db
+        .prepare(
+          "SELECT status, expires_at AS expiresAt FROM splits WHERE photo_id = ? AND status <> 'accepted'",
+        )
+        .get(c.req.param('id')) as
+        { status: string; expiresAt: number } | undefined;
+      if (
+        offer &&
+        (offer.status !== 'pending' || offer.expiresAt <= Date.now())
+      )
+        throw new ApiError(404, 'not_found');
       const data = await readFile(path).catch((err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT') throw new ApiError(404, 'not_found');
         throw err;
       });
       return c.body(new Uint8Array(data), 200, {
         'Content-Type': size === 'full' ? 'image/jpeg' : 'image/webp',
-        'Cache-Control': 'private, max-age=31536000, immutable',
+        // A cached copy would outlive a declined offer.
+        'Cache-Control': offer
+          ? 'no-store'
+          : 'private, max-age=31536000, immutable',
       });
     });
 }

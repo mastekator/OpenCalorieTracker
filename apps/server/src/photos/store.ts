@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from 'better-sqlite3';
 import sharp from 'sharp';
@@ -12,7 +12,8 @@ sharp.cache(false);
 export type PhotoSize = 'full' | 'preview';
 
 /**
- * A photo already owned by a meal, another recipe or its step, or another own drink;
+ * A photo already owned by a meal, another recipe or its step, another own drink, or an offer
+ * (an accepted one's photo is the meal's, ADR-0073 §6);
  * `recipeId` / `drinkId` is the owner to skip, null for none.
  */
 export const photoTaken = (
@@ -26,7 +27,8 @@ export const photoTaken = (
       `SELECT 1 FROM meals WHERE photo_id = @p
        UNION ALL SELECT 1 FROM recipes WHERE photo_id = @p AND id IS NOT @r
        UNION ALL SELECT 1 FROM recipe_steps WHERE photo_id = @p AND recipe_id IS NOT @r
-       UNION ALL SELECT 1 FROM drinks WHERE photo_id = @p AND id IS NOT @d`,
+       UNION ALL SELECT 1 FROM drinks WHERE photo_id = @p AND id IS NOT @d
+       UNION ALL SELECT 1 FROM splits WHERE photo_id = @p AND status <> 'accepted'`,
     )
     .get({ p: photoId, r: recipeId, d: drinkId });
 
@@ -34,6 +36,8 @@ const PHOTO_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 const EXT: Record<PhotoSize, string> = { full: 'jpg', preview: 'webp' };
 // ~48-50 MP cameras fit; bigger inputs are decompression bombs.
 const MAX_INPUT_PIXELS = 100_000_000;
+
+const newPhotoId = () => randomBytes(16).toString('base64url');
 
 const userDir = (dataDir: string, userId: number) =>
   join(dataDir, 'photos', String(userId));
@@ -101,7 +105,7 @@ export async function savePhoto(
     throw new ApiError(400, 'photo_invalid');
   }
 
-  const id = randomBytes(16).toString('base64url');
+  const id = newPhotoId();
   const dir = userDir(dataDir, userId);
   await mkdir(dir, { recursive: true });
   // Temp file in the same directory so rename is atomic: no half-written photo after a crash.
@@ -120,6 +124,32 @@ export async function savePhoto(
         return [rm(p, { force: true }), rm(`${p}.tmp`, { force: true })];
       }),
     );
+    throw err;
+  }
+  return id;
+}
+
+/**
+ * Copies a stored photo into another user's folder under a new id (ADR-0073 §3); its metadata went
+ * at upload. All or nothing: a failed copy leaves no files.
+ */
+export async function copyPhoto(
+  dataDir: string,
+  from: { userId: number; photoId: string; full: boolean },
+  toUser: number,
+): Promise<string> {
+  const id = newPhotoId();
+  try {
+    await mkdir(userDir(dataDir, toUser), { recursive: true });
+    for (const size of from.full
+      ? (['preview', 'full'] as const)
+      : (['preview'] as const))
+      await copyFile(
+        photoPath(dataDir, from.userId, from.photoId, size)!,
+        photoPath(dataDir, toUser, id, size)!,
+      );
+  } catch (err) {
+    await removePhoto(dataDir, toUser, id).catch(() => {});
     throw err;
   }
   return id;

@@ -10,9 +10,9 @@ import {
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { validate } from '../http/validate.js';
-import { bumpPeople, linkedIds } from '../people/links.js';
+import { linkedIds } from '../people/links.js';
 import { sweepPhotos } from '../photos/sweep.js';
-import { bumpRev } from '../sync/rev.js';
+import { bumpPeople, bumpRev } from '../sync/rev.js';
 
 const DAY_MS = 86_400_000;
 

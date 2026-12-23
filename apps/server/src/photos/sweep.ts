@@ -1,6 +1,7 @@
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Database } from 'better-sqlite3';
+import { sweepSplits } from '../splits/close.js';
 import { bumpRev } from '../sync/rev.js';
 import { photoPath } from './store.js';
 
@@ -14,10 +15,12 @@ const FILE_RE = /^([A-Za-z0-9_-]{22})\.(jpg|webp)(\.tmp)?$/;
 const list = (dir: string) => readdir(dir).catch(() => [] as string[]);
 
 /**
- * Deletes expired full photos (keeping the preview and the meal), files no meal or recipe owns older than
- * 30 days, and the photo folders of deleted users. Only names the server itself creates are touched.
+ * Closes expired offers (ADR-0073 §5), then deletes the photos of closed ones, expired full photos
+ * (keeping the preview and the meal), files nothing owns older than 30 days, and the photo folders of
+ * deleted users. Only names the server itself creates are touched.
  */
 export async function sweepPhotos(db: Database, dataDir: string, now: number) {
+  sweepSplits(db, now);
   // DB first, files second: a crash in between leaves a stray file for the next sweep, never a meal without its photo.
   const expired = db.transaction(() => {
     const rows = db
@@ -55,6 +58,11 @@ export async function sweepPhotos(db: Database, dataDir: string, now: number) {
      WHERE r.user_id = @u AND s.photo_id = @p
      UNION ALL SELECT 1 FROM drinks WHERE user_id = @u AND photo_id = @p`,
   );
+  const offer = db
+    .prepare(
+      "SELECT status FROM splits WHERE to_user = ? AND photo_id = ? AND status <> 'accepted'",
+    )
+    .pluck();
   for (const name of await list(root)) {
     if (!/^[1-9]\d*$/.test(name)) continue;
     const dir = join(root, name);
@@ -66,6 +74,12 @@ export async function sweepPhotos(db: Database, dataDir: string, now: number) {
     for (const file of await list(dir)) {
       const m = FILE_RE.exec(file);
       if (!m) continue;
+      const offered = offer.get(userId, m[1]) as string | undefined;
+      if (offered) {
+        // Closed: the removal right after closing failed, no need to wait 30 days.
+        if (offered !== 'pending') await rm(join(dir, file), { force: true });
+        continue;
+      }
       const row = meal.get(userId, m[1]) as { photo_full: number } | undefined;
       const kept =
         !m[3] &&

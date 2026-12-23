@@ -1,6 +1,11 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { splitItems, type MealItemInput, type Units } from '@oct/shared';
+import {
+  splitItems,
+  SPLIT_PARTS_MAX as MAX_PARTS,
+  type MealItemInput,
+  type Units,
+} from '@oct/shared';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
 import { Sheet } from '../Sheet/Sheet';
@@ -10,7 +15,6 @@ import '../WeightStepper/WeightStepper.css';
 import './SplitSheet.css';
 
 const MIN_PARTS = 2;
-const MAX_PARTS = 12;
 
 type Props = {
   /** What is split, e.g. «Dinner» or the dish's name. */
