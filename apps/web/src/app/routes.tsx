@@ -127,6 +127,13 @@ import { AppShell } from './AppShell';
 import { AwardCelebration } from '../features/streaks/AwardCelebration';
 import { AuthGate } from './AuthGate';
 import type { AuthSessionPlugin } from '@oct/auth-session';
+import {
+  JOIN_PATH,
+  PEOPLE_PATH,
+  useJoinCapture,
+} from '../features/people/joinCode';
+import { PeopleScreen } from '../features/people/PeopleScreen';
+import { PersonScreen } from '../features/people/PersonScreen';
 import { NATIVE } from '../native/flag';
 import { authSession } from '../native/server';
 import { AuthLayout } from './AuthLayout';
@@ -465,6 +472,28 @@ export function AppScreens() {
         >
           <WhatsNewScreen />
         </Screen>
+      </Route>
+      <Route path={PEOPLE_PATH}>
+        <Screen title={t('people.title')} back={toSettings}>
+          <PeopleScreen />
+        </Screen>
+      </Route>
+      {/* An invitation link: the same screen, which asks about the code (ADR-0072 §2). */}
+      <Route path={JOIN_PATH}>
+        <Screen title={t('people.title')} back={toSettings}>
+          <PeopleScreen />
+        </Screen>
+      </Route>
+      <Route path={`${PEOPLE_PATH}/:id`}>
+        {({ id }) => (
+          <Screen
+            title={t('people.person')}
+            titleHidden
+            back={{ href: PEOPLE_PATH, label: t('people.title') }}
+          >
+            <PersonScreen key={id} id={Number(id)} />
+          </Screen>
+        )}
       </Route>
       <Route path={ABOUT_PATH}>
         <Screen title={t('about.title')} back={toSettings}>
@@ -869,6 +898,7 @@ function Setup() {
 }
 
 function SignedIn() {
+  useJoinCapture();
   const { user } = useSession();
   return (
     <AuthGate>

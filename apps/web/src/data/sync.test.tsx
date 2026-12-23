@@ -10,7 +10,8 @@ import { useRef, type ReactNode } from 'react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import { ToastProvider } from '../ui/Toast/Toast';
 import { DataProvider, useMeals, useNorm } from './DataContext';
-import { openUserDb, type Db } from './db';
+import { openDB } from 'idb';
+import { dbName, openUserDb, type Db } from './db';
 import {
   flush,
   patchSettings,
@@ -230,6 +231,43 @@ describe('pull', () => {
     serve(page({ rev: 4, profile: { ...PROFILE, rev: 4 } }));
     await pull(db);
     expect(await db.get('kv', 'profile')).toMatchObject({ rev: 9 });
+  });
+
+  it('people: replaced as a whole, by an empty list too; kept when absent (ADR-0072)', async () => {
+    await open();
+    const anna = {
+      id: 1,
+      name: 'Anna',
+      shares: { dishes: true },
+      sharesWithMe: { dishes: true },
+      lastSharedAt: null,
+    };
+    const boris = { ...anna, id: 2, name: 'Boris' };
+    serve(
+      page({ people: [anna, boris] }),
+      page({ rev: 2 }),
+      page({ rev: 3, people: [boris] }),
+      page({ rev: 4, people: [] }),
+    );
+    await pull(db);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([anna, boris]);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([boris]);
+    await pull(db);
+    expect(await db.get('kv', 'people')).toEqual([]);
+  });
+
+  it('a base of version 11 pulls everything once: its rev is past the people (ADR-0072 §4)', async () => {
+    const old = await openDB(dbName(7), 11, {
+      upgrade: (d) => void d.createObjectStore('kv'),
+    });
+    await old.put('kv', 5, 'rev');
+    await old.put('kv', 1, 'fullSyncAt');
+    old.close();
+    await open();
+    expect(await db.get('kv', 'rev')).toBe(5);
+    expect(await db.get('kv', 'fullSyncAt')).toBeUndefined();
   });
 
   it('sets fullSyncAt only after the last page of a pull from 0', async () => {

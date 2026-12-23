@@ -1,37 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, addMeal, serverMeals, shellCached, todayShows } from './app';
-
-/** Signs the context in through the API, as a sign-in in another tab does: the open app is not told. */
-async function login(page: Page, email: string) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email, password: ADMIN.password },
-  });
-  expect(res.ok()).toBe(true);
-}
-
-/** A new user; the context is left signed in as them. */
-async function register(page: Page) {
-  const email = `switch-${randomUUID()}@example.com`;
-  await login(page, ADMIN.email);
-  const invite = await page.request.post('/api/admin/invites', {
-    data: { email },
-  });
-  expect(invite.ok()).toBe(true);
-  const { url } = (await invite.json()) as { url: string };
-  const res = await page.request.post('/api/auth/register', {
-    data: {
-      token: url
-        .split('#')
-        .pop()!
-        .replace(/^token=/, ''),
-      password: ADMIN.password,
-      locale: 'en',
-    },
-  });
-  expect(res.ok()).toBe(true);
-  return email;
-}
+import {
+  addMeal,
+  login,
+  register,
+  serverMeals,
+  shellCached,
+  todayShows,
+} from './app';
 
 const dialog = (page: Page) =>
   page.getByRole('alertdialog', { name: 'Sign in with another account?' });

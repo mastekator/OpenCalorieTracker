@@ -27,6 +27,7 @@ import type {
   ReportListItem,
   ReportResponse,
   ReadyDish,
+  Person,
   Recipe,
   StoredAward,
   Supplement,
@@ -36,7 +37,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 11;
+export const DB_VERSION = 12;
 
 /** A day's active energy with when the phone sent it. */
 export type StoredEnergyDay = EnergyDay & { updatedAt: string };
@@ -56,6 +57,7 @@ export interface OctDb extends DBSchema {
      * import was committed; `awardsQuiet`: keys granted retro here, never congratulated.
      * `pulledAt`: when a pull page last landed; `freezeNoticeSeen`: Monday of the frozen week whose
      * notice was closed on this device (OCT-184 3.3, not synced).
+     * `people`: the linked people, replaced as a whole by every sync that carries them (ADR-0072 §4).
      * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
      */
     key:
@@ -72,7 +74,8 @@ export interface OctDb extends DBSchema {
       | 'awardsQuiet'
       | 'pulledAt'
       | 'freezeNoticeSeen'
-      | 'checkinExplanation';
+      | 'checkinExplanation'
+      | 'people';
     value:
       | number
       | MeResponse
@@ -82,6 +85,7 @@ export interface OctDb extends DBSchema {
       | AiStatus
       | Integrations
       | CheckinExplanation
+      | Person[]
       | string
       | string[];
   };
@@ -232,6 +236,9 @@ export function openUserDb(userId: number) {
         db.createObjectStore('energyDays', { keyPath: 'date' });
         if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
       }
+      // People (kv): the version before ignored them but moved `rev` past them.
+      if (oldVersion >= 1 && oldVersion < 12)
+        void tx.objectStore('kv').delete('fullSyncAt');
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

@@ -1,0 +1,476 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+import type { MeResponse, Person } from '@oct/shared';
+import { SessionContext } from '../../app/SessionContext';
+import { DataProvider } from '../../data/DataContext';
+import { openUserDb } from '../../data/db';
+import { clearLocal } from '../../data/user';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
+import { ToastProvider } from '../../ui/Toast/Toast';
+import { JOIN_CODE_KEY } from './joinCode';
+import { PeopleDemo, PeopleScreen } from './PeopleScreen';
+import { PersonScreen } from './PersonScreen';
+
+const USER = 41;
+const CODE = 'K7M4-9QXD';
+const person = (id: number, name: string, dishes = true): Person => ({
+  id,
+  name,
+  shares: { dishes },
+  sharesWithMe: { dishes: true },
+  lastSharedAt: null,
+});
+const fail = (status: number, code: string) =>
+  Response.json({ error: { code } }, { status });
+
+type Call = { url: string; method: string; body?: unknown };
+type Answer = (call: Call) => Response | Promise<Response> | undefined;
+let calls: Call[];
+/** The server's list, sent by every sync. */
+let people: Person[];
+
+/** `answer` goes first; then an empty list of invitations, the sync and a made invitation. */
+function serve(answer: Answer = () => undefined) {
+  calls = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const call = {
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      };
+      calls.push(call);
+      const own = await answer(call);
+      if (own) return own;
+      if (url.startsWith('/api/sync'))
+        return Response.json({
+          rev: 1,
+          more: false,
+          meals: [],
+          deletedMealClientIds: [],
+          people,
+        });
+      if (url === '/api/people/invites')
+        return call.method === 'POST'
+          ? Response.json(
+              { id: 1, code: CODE, expiresAt: inHours(24) },
+              { status: 201 },
+            )
+          : Response.json([]);
+      if (url === '/api/account/name') return Response.json(call.body);
+      return new Promise<Response>(() => {});
+    }),
+  );
+}
+const inHours = (h: number) =>
+  new Date(Date.now() + h * 3600_000).toISOString();
+const sent = (url: string, method = 'POST') =>
+  calls.filter((c) => c.url === url && c.method === method);
+
+const me = { id: USER, locale: 'en', name: 'Alex' } as MeResponse;
+
+function Session({
+  user,
+  children,
+}: {
+  user: MeResponse;
+  children: ReactNode;
+}) {
+  return (
+    <SessionContext
+      value={{
+        user,
+        refresh: async () => {},
+        signedIn: async () => {},
+        logout: async () => {},
+      }}
+    >
+      {children}
+    </SessionContext>
+  );
+}
+
+async function open(node: ReactNode, user = me) {
+  const location = memoryLocation({ path: '/settings/people', record: true });
+  render(
+    <I18nProvider>
+      <ToastProvider>
+        <Session user={user}>
+          <DataProvider user={user}>
+            <Router hook={location.hook}>
+              <div data-testid="ready">{node}</div>
+            </Router>
+          </DataProvider>
+        </Session>
+      </ToastProvider>
+    </I18nProvider>,
+  );
+  await screen.findByTestId('ready');
+  return location;
+}
+
+/** Until the first sync the screen is not empty yet: its button is another one. */
+async function openEmpty(user = me) {
+  await open(<PeopleScreen />, user);
+  await screen.findByText('Share food with people you know');
+}
+
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const click = async (name: string | RegExp) =>
+  fireEvent.click(await button(name));
+async function typeCode(code: string) {
+  await click('I have a code');
+  fireEvent.change(await screen.findByLabelText('Invitation code'), {
+    target: { value: code },
+  });
+  await click('Continue');
+}
+const goOffline = () =>
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+beforeEach(async () => {
+  localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
+  people = [];
+  serve();
+});
+afterEach(async () => {
+  cleanup();
+  await clearLocal(USER);
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('PeopleScreen: inviting', () => {
+  it('makes an invitation: the code, its 24 hours and the lasting connection', async () => {
+    await openEmpty();
+    await click('Add a person');
+    await click(/^Invite/);
+    expect(await screen.findByText(CODE)).toBeTruthy();
+    expect(
+      screen.getByText(/^Valid for 24 hours, until (today|tomorrow), /),
+    ).toBeTruthy();
+    expect(screen.getByText(/the connection stays until/)).toBeTruthy();
+    // The code is not kept anywhere: closing asks first.
+    fireEvent.click(await button('Close'));
+    expect(
+      await screen.findByText('Close? The code and link won’t be shown again.'),
+    ).toBeTruthy();
+  });
+
+  it('copies a link with the address of the open app and the code after #', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      onLine: true,
+      share: undefined,
+      clipboard: { writeText },
+    });
+    await openEmpty();
+    await click('Add a person');
+    await click(/^Invite/);
+    await click('Copy link');
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        `${location.origin}/people/join#${CODE}`,
+      ),
+    );
+  });
+
+  it('asks for a name first when the account has none', async () => {
+    await openEmpty({ ...me, name: null });
+    await click('Add a person');
+    await click(/^Invite/);
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: '  Sasha ' },
+    });
+    expect(sent('/api/people/invites')).toEqual([]);
+    await click('Continue');
+    expect(await screen.findByText(CODE)).toBeTruthy();
+    expect(sent('/api/account/name', 'PUT')[0]!.body).toEqual({
+      name: 'Sasha',
+    });
+  });
+
+  it('says that 10 invitations are open already', async () => {
+    serve((c) =>
+      c.url === '/api/people/invites' && c.method === 'POST'
+        ? fail(409, 'invite_limit')
+        : undefined,
+    );
+    await openEmpty();
+    await click('Add a person');
+    await click(/^Invite/);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'You already have 10 open invitations',
+    );
+  });
+
+  it('withdraws an open invitation', async () => {
+    let open10 = [{ id: 5, expiresAt: inHours(3) }];
+    serve((c) => {
+      if (c.url === '/api/people/invites') return Response.json(open10);
+      if (c.url !== '/api/people/invites/5') return;
+      open10 = [];
+      return new Response(null, { status: 204 });
+    });
+    await open(<PeopleScreen />);
+    await click(/^Withdraw/);
+    expect(await screen.findByText('Invitation withdrawn')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Pending')).toBeNull());
+    expect(sent('/api/people/invites/5', 'DELETE')).toHaveLength(1);
+  });
+});
+
+describe('PeopleScreen: a code typed by hand', () => {
+  const answers =
+    (check: () => Response, accept = () => fail(500, 'internal')): Answer =>
+    (c) =>
+      c.url.endsWith('/check')
+        ? check()
+        : c.url.endsWith('/accept')
+          ? accept()
+          : undefined;
+
+  it('shows who invites, connects only on «Connect», and lists the person', async () => {
+    serve(
+      answers(
+        () => Response.json({ name: 'Anna' }),
+        () => {
+          people = [person(3, 'Anna')];
+          return Response.json(people[0], { status: 201 });
+        },
+      ),
+    );
+    await openEmpty();
+    await typeCode(' k7m4 9qxd ');
+    const sheet = await screen.findByRole('dialog', { name: 'Connect?' });
+    expect(within(sheet).getByText('Anna')).toBeTruthy();
+    // How the user will be seen.
+    expect(within(sheet).getByText('Alex')).toBeTruthy();
+    expect(sent('/api/people/invites/accept')).toEqual([]);
+    await click('Connect');
+    expect(
+      await screen.findByText('You’re now connected with Anna'),
+    ).toBeTruthy();
+    expect(await button(/^Anna\s*You share: dishes/)).toBeTruthy();
+    expect(sent('/api/people/invites/accept')[0]!.body).toEqual({
+      code: 'k7m4 9qxd',
+    });
+  });
+
+  it('takes the code out of a pasted link', async () => {
+    serve(answers(() => Response.json({ name: 'Anna' })));
+    await openEmpty();
+    await typeCode(`https://food.example.com/people/join#${CODE}`);
+    await screen.findByRole('dialog', { name: 'Connect?' });
+    expect(sent('/api/people/invites/check')[0]!.body).toEqual({ code: CODE });
+  });
+
+  it.each([
+    [
+      404,
+      'invite_invalid',
+      'That code didn’t work. Check it or ask for a new one.',
+    ],
+    [409, 'invite_own', 'This is your own invitation. Send it to someone else'],
+    [409, 'already_linked', 'You are already connected with this person'],
+    [429, 'too_many_attempts', 'Too many attempts. Try again later'],
+  ])('%i %s: its own text by the field', async (status, code, text) => {
+    serve(answers(() => fail(status, code)));
+    await openEmpty();
+    await typeCode(CODE);
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(
+      screen.getByLabelText('Invitation code').getAttribute('aria-invalid'),
+    ).toBe('true');
+  });
+});
+
+describe('PeopleScreen: an opened link', () => {
+  const link = (check: () => Response | Promise<Response>) => {
+    sessionStorage.setItem(JOIN_CODE_KEY, CODE);
+    serve((c) => (c.url.endsWith('/check') ? check() : undefined));
+  };
+  const stored = () => sessionStorage.getItem(JOIN_CODE_KEY);
+
+  it('opens the confirmation; «Not now» forgets the code', async () => {
+    link(() => Response.json({ name: 'Anna' }));
+    await open(<PeopleScreen />);
+    await screen.findByRole('dialog', { name: 'Connect?' });
+    expect(stored()).toBe(CODE);
+    await click('Not now');
+    expect(stored()).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks for a name before the confirmation', async () => {
+    link(() => Response.json({ name: 'Anna' }));
+    await open(<PeopleScreen />, { ...me, name: null });
+    fireEvent.change(await screen.findByLabelText('Name'), {
+      target: { value: 'Sasha' },
+    });
+    await click('Continue');
+    const sheet = await screen.findByRole('dialog', { name: 'Connect?' });
+    expect(within(sheet).getByText('Sasha')).toBeTruthy();
+  });
+
+  it.each([
+    [404, 'invite_invalid', 'This link is invalid or has been revoked'],
+    [409, 'invite_own', 'This is your own invitation. Send it to someone else'],
+    [409, 'already_linked', 'You are already connected with this person'],
+  ])('%i %s: says so and forgets the code', async (status, code, text) => {
+    link(() => fail(status, code));
+    await open(<PeopleScreen />);
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(stored()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it.each([
+    ['too many attempts', () => fail(429, 'too_many_attempts')],
+    ['a network error', () => Promise.reject(new TypeError('Failed'))],
+  ])('%s: keeps the code and offers to try again', async (_, answer) => {
+    let first = true;
+    link(() => {
+      if (!first) return Response.json({ name: 'Anna' });
+      first = false;
+      return answer();
+    });
+    await open(<PeopleScreen />);
+    const again = await button(/Try again|Retry/);
+    expect(stored()).toBe(CODE);
+    fireEvent.click(again);
+    expect(
+      await screen.findByRole('dialog', { name: 'Connect?' }),
+    ).toBeTruthy();
+  });
+});
+
+describe('without a network and in the demo', () => {
+  it('shows the stored people, sends nothing and says why', async () => {
+    const db = await openUserDb(USER);
+    await db.put('kv', [person(3, 'Anna')], 'people');
+    db.close();
+    sessionStorage.setItem(JOIN_CODE_KEY, CODE);
+    goOffline();
+    serve(() => Promise.reject(new TypeError('offline')));
+    await open(<PeopleScreen />);
+    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect(((await button('Add a person')) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      screen.getByText(
+        'You can add people and change access once you’re online.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('The invitation will open once you’re online.'),
+    ).toBeTruthy();
+    expect(calls.filter((c) => c.url.includes('people'))).toEqual([]);
+  });
+
+  it('PersonScreen: the switch and removing do nothing', async () => {
+    const db = await openUserDb(USER);
+    await db.put('kv', [person(3, 'Anna')], 'people');
+    db.close();
+    goOffline();
+    serve(() => Promise.reject(new TypeError('offline')));
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(await button('Remove connection'));
+    expect(screen.queryByText('Remove connection?')).toBeNull();
+    expect(calls.filter((c) => c.url.includes('people'))).toEqual([]);
+    const after = await openUserDb(USER);
+    expect(await after.count('outbox')).toBe(0);
+    after.close();
+  });
+
+  it('the demo explains the section and asks the server nothing', async () => {
+    await open(<PeopleDemo />);
+    expect(
+      await screen.findByText(/You can’t add people in the demo/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('PersonScreen', () => {
+  it('turns my «Dishes» off; theirs is read-only; no other switches', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) => {
+      if (c.url !== '/api/people/3') return;
+      people = [person(3, 'Anna', false)];
+      return Response.json(people[0]);
+    });
+    await open(<PersonScreen id={3} />);
+    const own = await screen.findByRole('switch', {
+      name: 'What I share: Dishes',
+    });
+    expect(own.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(own);
+    expect(
+      await screen.findByText(/^Anna won’t appear when you split a dish/),
+    ).toBeTruthy();
+    expect(sent('/api/people/3', 'PATCH')[0]!.body).toEqual({
+      shareDishes: false,
+    });
+    await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('false'));
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(screen.queryByText(/Recipes|Fridge/)).toBeNull();
+  });
+
+  it('goes back when a refused switch is answered with an error', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) =>
+      c.url === '/api/people/3' ? fail(500, 'internal') : undefined,
+    );
+    await open(<PersonScreen id={3} />);
+    const own = await screen.findByRole('switch');
+    fireEvent.click(own);
+    await waitFor(() => expect(sent('/api/people/3', 'PATCH')).toHaveLength(1));
+    await waitFor(() => expect(own.getAttribute('aria-checked')).toBe('true'));
+  });
+
+  it('removes after a question and returns to the list', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) => {
+      if (c.url !== '/api/people/3') return;
+      people = [];
+      return new Response(null, { status: 204 });
+    });
+    const location = await open(<PersonScreen id={3} />);
+    await click('Remove connection');
+    expect(sent('/api/people/3', 'DELETE')).toEqual([]);
+    await click('Remove');
+    expect(await screen.findByText('Connection removed')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Anna')).toBeNull());
+    expect(location.history.at(-1)).toBe('/settings/people');
+  });
+
+  it('404: the other person was first — the same end', async () => {
+    people = [person(3, 'Anna')];
+    serve((c) => {
+      if (c.url !== '/api/people/3') return;
+      people = [];
+      return fail(404, 'not_found');
+    });
+    await open(<PersonScreen id={3} />);
+    fireEvent.click(await screen.findByRole('switch'));
+    expect(await screen.findByText('Connection removed')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Anna')).toBeNull());
+  });
+});
