@@ -3775,6 +3775,7 @@ export const en = {
       none_text:
         'No matching foods in the database. Open a dish and find a similar one yourself.',
       failed: 'AI didn’t respond',
+      other_day: 'Already estimating another day. Try again in a few seconds.',
       unchanged: 'Your entries haven’t changed.',
       retry: 'Try again',
     },

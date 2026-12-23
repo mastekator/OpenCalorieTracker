@@ -69,6 +69,9 @@ export const FailedDark = inDark(Failed);
 /** Other errors keep their usual words. */
 export const Quota = state({ error: 'ai_quota_exceeded' });
 export const QuotaDark = inDark(Quota);
+/** The server runs one estimate at a time. */
+export const OtherDay = state({ error: 'too_many_attempts' });
+export const OtherDayDark = inDark(OtherDay);
 export const NoConnection = state({ error: 'network' });
 export const NoConnectionDark = inDark(NoConnection);
 
@@ -96,3 +99,8 @@ export const Edge: Story = {
 export const EdgeDark: Story = { ...Edge, globals: { ...phone320, ...dark } };
 export const EdgeBusy: Story = { ...Edge, ...state({ busy: 88 }) };
 export const EdgeIdle: Story = { ...Edge, ...IdleLow };
+export const EdgeOtherDay: Story = { ...Edge, ...OtherDay };
+export const EdgeOtherDayRu: Story = {
+  ...EdgeOtherDay,
+  globals: { ...phone320, locale: 'ru' },
+};
