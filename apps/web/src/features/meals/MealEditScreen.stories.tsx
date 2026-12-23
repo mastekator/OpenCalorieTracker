@@ -943,6 +943,54 @@ export const SplitAndRecalcDesktop: Story = {
   args: splitAndRecalc,
   globals: { viewport: { value: 'desktop' } },
 };
+/** After a part was sent: «Shared» above the dishes (OCT-1262). */
+const shared = {
+  ...existing,
+  meal: { ...savedMeal, split: true },
+  sharing: {
+    people: [],
+    connected: true,
+    splits: [
+      {
+        id: 1,
+        mealClientId: savedMeal.clientId,
+        toName: 'Sasha',
+        dishName: null,
+        status: 'pending',
+        parts: 2,
+        mine: 1,
+        expiresAt: new Date(Date.now() + 6.5 * 86_400_000).toISOString(),
+        restored: false,
+        seen: false,
+      },
+    ],
+    sent: fn(async () => savedMeal),
+    create: fn(),
+    recall: fn(),
+    restore: fn(),
+    onPeople: fn(),
+  },
+} satisfies Partial<Props>;
+export const Shared: Story = { args: shared };
+export const SharedDark: Story = { args: shared, globals: dark };
+export const SharedDesktop: Story = {
+  args: shared,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** «Withdraw» asks what stays in the diary. */
+export const SharedWithdraw: Story = {
+  args: shared,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^(Withdraw|Отозвать)/ }),
+    );
+    await expect(await canvas.findByRole('alertdialog')).toBeTruthy();
+  },
+};
+export const SharedWithdrawRussian: Story = {
+  ...SharedWithdraw,
+  globals: { locale: 'ru' },
+};
 /** The summary with a photo, the time, «Recalculate from photo» and long names at 320 px with text at 175 % (OCT-1182). */
 export const Summary320LargeText: Story = {
   args: splitAndRecalc,

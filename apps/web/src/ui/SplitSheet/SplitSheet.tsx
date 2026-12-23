@@ -1,20 +1,73 @@
-import { useId, useState, type KeyboardEvent } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import {
+  ChartPie,
+  ChevronRight,
+  Image,
+  Minus,
+  Plus,
+  TriangleAlert,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import {
   splitItems,
   SPLIT_PARTS_MAX as MAX_PARTS,
   type MealItemInput,
+  type Person,
   type Units,
 } from '@oct/shared';
 import { useT } from '../../i18n';
+import { Banner } from '../Banner/Banner';
 import { Button } from '../Button/Button';
+import { List, ListRow } from '../List/List';
+import { PersonMark } from '../PersonMark/PersonMark';
 import { Sheet } from '../Sheet/Sheet';
+import { Switch } from '../Switch/Switch';
 import { usePressRepeat } from '../usePressRepeat';
 import { useWeight } from '../weightUnits';
 import '../WeightStepper/WeightStepper.css';
 import './SplitSheet.css';
 
 const MIN_PARTS = 2;
+/** The most recent people; the rest under «Show all». */
+const PEOPLE_SHOWN = 3;
+
+/** Why nothing can be sent now. */
+export type SendBlock = 'demo' | 'offline' | 'unsynced' | 'conflict';
+
+/** What «Send» was pressed with. */
+export type SendChoice = {
+  person: Person;
+  parts: number;
+  mine: number;
+  withPhoto: boolean;
+};
+
+/** Sending a part to a person (OCT-1262). */
+export type Sending = {
+  /** The people I share dishes with, the last one shared with first. */
+  people: Person[];
+  /** Connected to someone, but «Dishes» may be off for everyone (E-11). */
+  connected: boolean;
+  block?: SendBlock;
+  /** The meal has a photo; its preview once loaded. */
+  photo?: { src?: string };
+  /** One dish of several: the photo shows the others too (AC-B.12). */
+  partial: boolean;
+  busy: boolean;
+  /** Why the last try failed; `photo`: it may go without the photo. */
+  error?: { text: string; photo: boolean } | null;
+  onSend: (choice: SendChoice) => void;
+  /** To the People section, `add`: with the sheet for adding open. */
+  onPeople: (add: boolean) => void;
+};
 
 type Props = {
   /** What is split, e.g. «Dinner» or the dish's name. */
@@ -24,16 +77,37 @@ type Props = {
   units: Units;
   /** «Keep my share»: how many parts, and how many of them are mine. */
   onKeep: (parts: number, mine: number) => void;
+  /** None: only my share can be kept. */
+  sending?: Sending;
   onClose: () => void;
 };
 
 /** Sheet «Split» (OCT-1221): two counters and what each side gets. The screen mounts it while open. */
-export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
+export function SplitSheet({
+  subject,
+  items,
+  units,
+  onKeep,
+  sending,
+  onClose,
+}: Props) {
   const { t, num, locale } = useT();
   const w = useWeight(units);
   const reasonId = useId();
   const [parts, setParts] = useState(MIN_PARTS);
   const [mine, setMine] = useState(1);
+  // By id: whoever leaves the list while it is open is not replaced by someone else.
+  const [who, setWho] = useState(() =>
+    sending?.block ? null : (sending?.people[0]?.id ?? null),
+  );
+  const [withPhoto, setWithPhoto] = useState(true);
+  const person = sending?.people.find((p) => p.id === who);
+  const error = sending?.error;
+  const errorRef = useRef<HTMLDivElement>(null);
+  // It is above the counters, the button that failed is under them.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
 
   // One part of every dish is the smallest share there is: the first count that fails is the limit.
   let max = MAX_PARTS;
@@ -68,6 +142,14 @@ export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
     // The rest of the rounded whole, so the two numbers add up on screen.
     { key: 'rest', n: parts - mine, kcal: whole - kept, items: split.given },
   ];
+  const send = (photo: boolean) =>
+    person &&
+    sending?.onSend({
+      person,
+      parts,
+      mine,
+      withPhoto: photo && !!sending.photo,
+    });
 
   return (
     <Sheet
@@ -75,9 +157,27 @@ export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
       onClose={onClose}
       title={t('split.title')}
       footer={
-        <Button disabled={!split} onClick={() => onKeep(parts, mine)}>
-          {t('split.keep')}
-        </Button>
+        person && sending ? (
+          <div className="split__foot">
+            <Button
+              disabled={!split || !!sending.block}
+              loading={sending.busy}
+              onClick={() => send(withPhoto)}
+            >
+              {t(sending.busy ? 'split.sending' : 'split.send')}
+            </Button>
+            <p className="split__note">
+              {t('split.notice', { name: person.name })}
+            </p>
+          </div>
+        ) : (
+          <Button
+            disabled={!split || sending?.busy}
+            onClick={() => onKeep(parts, mine)}
+          >
+            {t('split.keep')}
+          </Button>
+        )
       }
     >
       <div className="split">
@@ -86,8 +186,33 @@ export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
           {'\u00a0'}
           {t('today.kcal')}
         </p>
+        {error && (
+          <div ref={errorRef}>
+            <Banner
+              tone="danger"
+              actions={
+                error.photo &&
+                person && (
+                  <Button
+                    small
+                    variant="plain"
+                    disabled={!split || !!sending.block || sending.busy}
+                    onClick={() => send(false)}
+                  >
+                    {t('split.no_photo')}
+                  </Button>
+                )
+              }
+            >
+              {error.text}
+            </Banner>
+          </div>
+        )}
+        {sending && (
+          <Who sending={sending} selected={person?.id} onSelect={setWho} />
+        )}
         <div className="split__parts">
-          <Plate parts={parts} mine={mine} />
+          <Plate parts={parts} mine={mine} sent={!!person} />
           <div className="split__counters">
             <Counter
               label={t('split.total')}
@@ -120,11 +245,16 @@ export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
         )}
         {sides && (
           <div className="split__sides tabular-nums" aria-live="polite">
-            {sides.map((s) => (
+            {/* With people to choose from, the rest goes to one of them or is nobody's. */}
+            {(sending && !person ? sides.slice(0, 1) : sides).map((s) => (
               <div key={s.key} className="split__side">
                 <p className="split__who">
                   <i className={`split__key split__key--${s.key}`} />
-                  {t(s.key === 'mine' ? 'split.me' : 'split.rest')}
+                  <span>
+                    {s.key === 'mine'
+                      ? t('split.me')
+                      : (person?.name ?? t('split.rest'))}
+                  </span>
                 </p>
                 <p className="split__kcal">
                   {num(s.kcal)}
@@ -141,8 +271,150 @@ export function SplitSheet({ subject, items, units, onKeep, onClose }: Props) {
             ))}
           </div>
         )}
+        {person && sending?.photo && (
+          <List>
+            <ListRow
+              icon={
+                sending.photo.src ? (
+                  <img
+                    className="split__photo"
+                    src={sending.photo.src}
+                    alt=""
+                    onError={(e) => (e.currentTarget.hidden = true)}
+                  />
+                ) : (
+                  <Image aria-hidden="true" />
+                )
+              }
+              description={
+                sending.partial &&
+                withPhoto && (
+                  <span className="split__warning">
+                    <TriangleAlert aria-hidden="true" />
+                    <span>{t('split.photo_whole', { name: person.name })}</span>
+                  </span>
+                )
+              }
+              value={
+                <Switch
+                  label={t('split.photo')}
+                  checked={withPhoto}
+                  onChange={setWithPhoto}
+                />
+              }
+            >
+              {t('split.photo')}
+            </ListRow>
+          </List>
+        )}
       </div>
     </Sheet>
+  );
+}
+
+/** «Split with»: people, «Just my share», and a way to People when there is nobody to send to. */
+function Who({
+  sending: { people, connected, block, onPeople },
+  selected,
+  onSelect,
+}: {
+  sending: Sending;
+  selected?: number;
+  onSelect: (id: number | null) => void;
+}) {
+  const { t } = useT();
+  const [all, setAll] = useState(false);
+  const row = (
+    id: number | null,
+    mark: ReactNode,
+    name: string,
+    note?: string,
+    disabled?: boolean,
+  ) => (
+    <li key={id} className="list__item" role="none">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={(selected ?? null) === id}
+        aria-disabled={disabled || undefined}
+        className="list-row list-row--icon list-row--interactive"
+        onClick={() => disabled || onSelect(id)}
+      >
+        <span className="list-row__icon">{mark}</span>
+        <span className="list-row__label">
+          {name}
+          {note && <span className="list-row__description">{note}</span>}
+        </span>
+        <span className="split__radio" aria-hidden="true" />
+      </button>
+    </li>
+  );
+  const more = !all && people.length > PEOPLE_SHOWN;
+  return (
+    <section className="list">
+      <h3 className="list__title">{t('split.with')}</h3>
+      <div className="list__rows">
+        <ul
+          className="split__people"
+          role="radiogroup"
+          aria-label={t('split.with')}
+        >
+          {(more ? people.slice(0, PEOPLE_SHOWN) : people).map((p) =>
+            row(
+              p.id,
+              <PersonMark name={p.name} />,
+              p.name,
+              block && t(`split.block.${block}`),
+              !!block,
+            ),
+          )}
+          {row(
+            null,
+            <span className="person-mark split__me">
+              <ChartPie aria-hidden="true" />
+            </span>,
+            t('split.only'),
+            t('split.only_hint'),
+          )}
+        </ul>
+        {more ? (
+          <button
+            type="button"
+            className="list-row list-row--accent list-row--interactive split__more"
+            onClick={() => setAll(true)}
+          >
+            {t('split.show_all', { count: people.length })}
+          </button>
+        ) : people.length ? null : block === 'demo' ? (
+          <p className="list-row split__more split__note">
+            {t('split.block.demo')}
+          </p>
+        ) : (
+          <button
+            type="button"
+            className={`list-row list-row--interactive split__more${connected ? '' : ' list-row--accent'}`}
+            onClick={() => onPeople(!connected)}
+          >
+            {connected ? (
+              <Users aria-hidden="true" />
+            ) : (
+              <UserPlus aria-hidden="true" />
+            )}
+            <span className="list-row__label">
+              {t(connected ? 'split.open_people' : 'people.add')}
+              {connected && (
+                <span className="list-row__description">
+                  {t('split.open_people_hint')}
+                </span>
+              )}
+            </span>
+            {connected && (
+              <ChevronRight className="list-row__chevron" aria-hidden="true" />
+            )}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -223,7 +495,16 @@ function Counter({
 }
 
 /** The parts as slices; my ones are filled. The counters and the numbers say the same in words. */
-function Plate({ parts, mine }: { parts: number; mine: number }) {
+function Plate({
+  parts,
+  mine,
+  sent,
+}: {
+  parts: number;
+  mine: number;
+  /** The rest goes to someone: a solid rim. */
+  sent: boolean;
+}) {
   const at = (i: number) => {
     const a = (i / parts) * 2 * Math.PI - Math.PI / 2;
     return `${60 + 50 * Math.cos(a)} ${60 + 50 * Math.sin(a)}`;
@@ -237,7 +518,12 @@ function Plate({ parts, mine }: { parts: number; mine: number }) {
           d={`M60 60 ${at(i)}A50 50 0 0 1 ${at(i + 1)}z`}
         />
       ))}
-      <circle className="split__rim" cx="60" cy="60" r="57" />
+      <circle
+        className={`split__rim${sent ? ' split__rim--sent' : ''}`}
+        cx="60"
+        cy="60"
+        r="57"
+      />
     </svg>
   );
 }

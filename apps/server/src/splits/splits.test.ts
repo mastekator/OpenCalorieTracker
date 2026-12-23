@@ -251,6 +251,7 @@ describe('sending', () => {
       id: split.id,
       mealClientId: meal.clientId,
       toName: 'Bob',
+      dishName: null,
       status: 'pending',
       parts: 2,
       mine: 1,
@@ -285,7 +286,13 @@ describe('sending', () => {
   it('splits one dish and leaves the others', async () => {
     const t = await setup();
     const meal = await t.addMeal([pizza, tea]);
-    const { meal: mine } = await t.send(meal, { dish: 0, parts: 4 });
+    const { split, meal: mine } = await t.send(meal, { dish: 0, parts: 4 });
+    // Which dish it was, for the sender only.
+    expect(split.dishName).toBe(pizza.name);
+    expect((await t.ann.sync()).splits).toEqual([split]);
+    expect(JSON.stringify((await t.bob.sync()).offers)).not.toContain(
+      'dishName',
+    );
     expect(mine.items[0]!.givenG).toBeCloseTo(225.7, 5);
     expect(dishes(mine)[1]).toEqual(dishes(meal)[1]);
     const bad = await t.ann.call('POST', '/splits', t.input(mine, { dish: 2 }));

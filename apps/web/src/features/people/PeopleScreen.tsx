@@ -26,7 +26,12 @@ import { useToast } from '../../ui/Toast/Toast';
 import { codeOf } from '../admin/useAdminList';
 import '../settings/settings.css';
 import './people.css';
-import { clearJoinCode, PEOPLE_PATH, useJoinCode } from './joinCode';
+import {
+  clearJoinCode,
+  PEOPLE_PATH,
+  useJoinCode,
+  type PeopleState,
+} from './joinCode';
 import {
   AddPersonSheet,
   ConnectSheet,
@@ -76,7 +81,16 @@ function People() {
   const people = usePeople();
   const { invites, reload } = useInvites(people);
   const validUntil = useValidUntil();
-  const [step, setStep] = useState<Step | null>(null);
+  const [step, setStep] = useState<Step | null>(() =>
+    online && (history.state as PeopleState | null)?.add
+      ? { kind: 'add', focusCode: false }
+      : null,
+  );
+  // Asked for once: not again on a reload or «Back».
+  useEffect(() => {
+    if ((history.state as PeopleState | null)?.add)
+      history.replaceState(null, '');
+  }, []);
   // The name just saved here; the session catches up with it, unless the network drops.
   const [savedName, setSavedName] = useState<string | null>(null);
   const myName = savedName ?? user?.name;

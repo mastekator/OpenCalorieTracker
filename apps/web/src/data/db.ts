@@ -35,6 +35,7 @@ import type {
   ReadyDish,
   Person,
   Recipe,
+  Split,
   StoredAward,
   Supplement,
   WaterGoal,
@@ -43,7 +44,7 @@ import type {
 } from '@oct/shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 13;
+export const DB_VERSION = 14;
 
 /** A day's active energy with when the phone sent it. */
 export type StoredEnergyDay = EnergyDay & { updatedAt: string };
@@ -107,6 +108,8 @@ export interface OctDb extends DBSchema {
   readyDishes: { key: number; value: ReadyDish };
   /** What is at home (ADR-0055 §4), read-only offline; deleted ones dropped. */
   fridgeItems: { key: number; value: FridgeItem };
+  /** Offers the user sent (ADR-0073 §5), apart from the meals: emptied by every full pull. */
+  splits: { key: number; value: Split; indexes: { mealClientId: string } };
   /** Products found by barcode and the user's own, for the offline lookup (ADR-0034 §7). */
   products: { key: string; value: Product };
   /** Earned awards and the months' challenges (ADR-0032 §4). */
@@ -267,6 +270,13 @@ export function openUserDb(userId: number) {
       // People (kv): the version before ignored them but moved `rev` past them.
       if (oldVersion >= 1 && oldVersion < 13)
         void tx.objectStore('kv').delete('fullSyncAt');
+      if (oldVersion < 14) {
+        db.createObjectStore('splits', { keyPath: 'id' }).createIndex(
+          'mealClientId',
+          'mealClientId',
+        );
+        if (oldVersion >= 1) void tx.objectStore('kv').delete('fullSyncAt');
+      }
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

@@ -47,12 +47,14 @@ export async function pullFresh(db: Db) {
 async function pullPages(db: Db) {
   // A client from before the awards stores has rev > 0 and empty stores: one pull from 0 fills them (ADR-0032 §4).
   const full = !(await db.get('kv', 'fullSyncAt'));
+  let first = full;
   let since = full ? 0 : (((await db.get('kv', 'rev')) as number) ?? 0);
   for (;;) {
     const page = await api(`/api/sync?since=${since}`, syncResponse, {
       userId: userIdOf(db),
     });
-    await apply(db, page, full && !page.more);
+    await apply(db, page, { fullStart: first, fullDone: full && !page.more });
+    first = false;
     emitChange();
     if (!page.more) return;
     since = page.rev;
@@ -60,7 +62,11 @@ async function pullPages(db: Db) {
 }
 
 /** One page, one transaction: a broken pull never leaves `rev` ahead of the data. */
-async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
+async function apply(
+  db: Db,
+  page: SyncResponse,
+  { fullStart, fullDone }: { fullStart: boolean; fullDone: boolean },
+) {
   const tx = db.transaction(
     [
       'meals',
@@ -78,6 +84,7 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
       'energyDays',
       'supplements',
       'supplementDoses',
+      'splits',
     ],
     'readwrite',
   );
@@ -110,6 +117,10 @@ async function apply(db: Db, page: SyncResponse, fullDone: boolean) {
     await kv.put(page.settings, 'settings');
   // The whole list each time, an empty one too: whoever is gone from it is gone here (ADR-0072 §4).
   if (page.people) await kv.put(page.people, 'people');
+  const splits = tx.objectStore('splits');
+  // The server does not tell about removed rows. With the first page, not before the request: offline they stay.
+  if (fullStart) await splits.clear();
+  for (const split of page.splits ?? []) await splits.put(split);
   // A save answered while this page was in flight is newer: keep it.
   const profile = (await kv.get('profile')) as ProfileResponse | undefined;
   if (page.profile && !(profile && profile.rev > page.profile.rev))

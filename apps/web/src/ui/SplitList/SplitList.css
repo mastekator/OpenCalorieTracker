@@ -1,0 +1,40 @@
+.split-list__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.split-list__item + .split-list__item {
+  border-block-start: 1px solid var(--color-separator);
+}
+
+.split-list__item:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.split-list__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-1);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.split-list__main p {
+  margin: 0;
+}
+
+.split-list__note {
+  font-size: var(--text-footnote-size);
+  line-height: var(--text-footnote-lh);
+  color: var(--color-text-secondary);
+}
+
+/* The text of the button starts where the name does; its tap area reaches into the padding. */
+.split-list__main > .button {
+  margin-block-end: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}

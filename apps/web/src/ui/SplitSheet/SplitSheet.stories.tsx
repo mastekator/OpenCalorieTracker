@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
-import type { MealItemInput } from '@oct/shared';
+import type { MealItemInput, Person } from '@oct/shared';
 import {
   brokenWords,
   largerText,
   pastBox,
   pastWindow,
 } from '../../../.storybook/largeText';
-import { SplitSheet } from './SplitSheet';
+import { SplitSheet, type Sending } from './SplitSheet';
 
 const pizza: MealItemInput = {
   name: 'Pizza Margherita',
@@ -98,6 +98,7 @@ const fits: Story['play'] = async ({ canvas, canvasElement }) => {
   const root = canvasElement.ownerDocument.body;
   await expect(pastWindow(root, '.split *')).toEqual([]);
   await expect(pastBox(root, '.split')).toEqual([]);
+  await expect(pastBox(root, '.sheet__footer')).toEqual([]);
   for (const el of root.querySelectorAll('.split__kcal'))
     await expect(brokenWords(el)).toEqual([]);
 };
@@ -125,4 +126,130 @@ export const Long320LargeText: Story = {
 export const Long320LargeTextRussian: Story = {
   ...Long320LargeText,
   globals: { ...phone320, locale: 'ru' },
+};
+
+/* Sending a part to a person (OCT-1262). */
+const person = (id: number, name: string): Person => ({
+  id,
+  name,
+  shares: { dishes: true },
+  sharesWithMe: { dishes: true },
+  lastSharedAt: null,
+});
+const LONG_NAME =
+  'Aleksandra Konstantinovna Verkhnepokrovskaya-Zagorodnaya from the third floor, 8';
+const WORD_NAME = 'Aleksandrakonstantinovnaverkhnepokrovska';
+const sending: Sending = {
+  people: [person(1, 'Sasha')],
+  connected: true,
+  photo: { src: '/api/photos/eggs.jpg' },
+  partial: false,
+  busy: false,
+  onSend: fn(),
+  onPeople: fn(),
+};
+const args = { sending };
+const ru = { locale: 'ru' };
+
+/** Everything is chosen already: one tap on «Send». */
+export const Send: Story = { args };
+export const SendDark: Story = { args, globals: dark };
+export const SendRussian: Story = { args, globals: ru };
+export const SendDesktop: Story = {
+  args,
+  globals: { viewport: { value: 'desktop' } },
+};
+/** One dish of several: the photo shows the others too. */
+export const SendDish: Story = {
+  args: {
+    subject: pizza.name,
+    items: [pizza],
+    sending: { ...sending, partial: true },
+  },
+};
+export const SendDishDark: Story = { ...SendDish, globals: dark };
+export const NoPhoto: Story = {
+  args: { sending: { ...sending, photo: undefined } },
+};
+export const NobodyYet: Story = {
+  args: { sending: { ...sending, people: [], connected: false } },
+};
+export const NobodyYetDark: Story = { ...NobodyYet, globals: dark };
+export const DishesOff: Story = {
+  args: { sending: { ...sending, people: [] } },
+};
+export const DishesOffRussian: Story = { ...DishesOff, globals: ru };
+export const Offline: Story = {
+  args: { sending: { ...sending, block: 'offline' } },
+};
+export const OfflineDark: Story = { ...Offline, globals: dark };
+export const Unsynced: Story = {
+  args: { sending: { ...sending, block: 'unsynced' } },
+};
+export const Conflict: Story = {
+  args: { sending: { ...sending, block: 'conflict' } },
+};
+export const Demo: Story = {
+  args: {
+    sending: { ...sending, people: [], connected: false, block: 'demo' },
+  },
+};
+export const Busy: Story = { args: { sending: { ...sending, busy: true } } };
+export const PhotoFailed: Story = {
+  args: {
+    sending: {
+      ...sending,
+      error: {
+        text: 'The photo couldn’t be copied, so nothing was sent. Your entry hasn’t changed.',
+        photo: true,
+      },
+    },
+  },
+};
+export const PhotoFailedDark: Story = { ...PhotoFailed, globals: dark };
+
+const many = {
+  ...long,
+  sending: {
+    ...sending,
+    partial: true,
+    people: [LONG_NAME, WORD_NAME, 'Mom', 'Kim', 'Lee'].map((n, i) =>
+      person(i + 1, n),
+    ),
+  },
+};
+/** An 80-character name and a 40-character one; «Show all» opens the rest. */
+export const SendLong320: Story = {
+  args: many,
+  globals: phone320,
+  play: async (ctx) => {
+    await fits(ctx);
+    await ctx.userEvent.click(
+      await ctx.canvas.findByRole('button', { name: /^(Show all|Показать)/ }),
+    );
+    await expect(ctx.canvas.getAllByRole('radio')).toHaveLength(6);
+    await fits(ctx);
+  },
+};
+export const SendLong320Dark: Story = {
+  ...SendLong320,
+  globals: { ...phone320, ...dark },
+};
+export const SendLongWord320Russian: Story = {
+  args: {
+    ...many,
+    sending: { ...many.sending, people: [person(2, WORD_NAME)] },
+  },
+  globals: { ...phone320, ...ru },
+  play: fits,
+};
+export const SendLong320LargeText: Story = {
+  args: many,
+  globals: phone320,
+  decorators: [largerText],
+  play: fits,
+};
+export const SendLong320LargeTextRussian: Story = {
+  ...SendLong320LargeText,
+  globals: { ...phone320, ...ru },
 };

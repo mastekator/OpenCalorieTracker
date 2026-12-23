@@ -19,6 +19,9 @@ import {
   type Meal,
   type MealPatch,
   type MeResponse,
+  type Person,
+  type Split,
+  type SyncResponse,
   readyLeftG,
 } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
@@ -1028,6 +1031,9 @@ describe('recalculation from the photo (OCT-62)', () => {
       upload = (): Response | Promise<Response> =>
         Response.json({ photoId: 'p1' }, { status: 201 }),
       offline = false,
+      sync = (_since: string): Partial<SyncResponse> => ({}),
+      splits = (_path: string, _body: unknown): Response | Promise<Response> =>
+        Response.json({}, { status: 500 }),
     } = {},
   ) {
     sent = [];
@@ -1042,6 +1048,11 @@ describe('recalculation from the photo (OCT-62)', () => {
           if (offline) throw new TypeError('offline');
           // The offer as sent: the local copy keeps «Not now».
           return Response.json({ ...meal, recalcOffer: !!body?.recalcOffer });
+        }
+        if (url.startsWith('/api/splits')) {
+          const body = init?.body && JSON.parse(String(init.body));
+          sent.push({ method, url, body });
+          return splits(url.slice('/api/splits'.length), body);
         }
         if (url === '/api/ai/status') {
           statusCalls++;
@@ -1070,6 +1081,7 @@ describe('recalculation from the photo (OCT-62)', () => {
           // sends after its POST can land here, and must not take the meal (OCT-575).
           meals: url === '/api/sync?since=0' ? [meal] : [],
           deletedMealClientIds: [],
+          ...sync(url.split('=')[1]!),
         };
         return Response.json(page);
       }),
@@ -1525,6 +1537,435 @@ describe('recalculation from the photo (OCT-62)', () => {
     fireEvent.click(button('Recognize again'));
     expect(dialog()).toBeNull();
     await waitFor(() => expect(refine).toHaveBeenCalledTimes(2));
+  });
+
+  describe('«Split» → «Send» and the offers sent (OCT-1262)', () => {
+    const DAY_MS = 86_400_000;
+    const person = (id: number, name: string, over: Partial<Person> = {}) => ({
+      id,
+      name,
+      shares: { dishes: true },
+      sharesWithMe: { dishes: true },
+      lastSharedAt: null,
+      ...over,
+    });
+    const offer = (over: Partial<Split> = {}): Split => ({
+      id: 7,
+      mealClientId: 'm5',
+      toName: 'Sasha',
+      dishName: null,
+      status: 'pending',
+      parts: 2,
+      mine: 1,
+      expiresAt: new Date(Date.now() + 6.5 * DAY_MS).toISOString(),
+      restored: false,
+      seen: false,
+      ...over,
+    });
+    const [rice] = saved().items;
+    const whole = () =>
+      withPhoto({
+        recalcOffer: false,
+        editRev: 3,
+        items: [rice!, { ...rice!, name: 'Pilaf', grams: 300, kcal: 501 }],
+      });
+    const half = (editRev = 4) => ({
+      ...whole(),
+      editRev,
+      split: true,
+      items: whole().items.map((i) => ({
+        ...i,
+        grams: i.grams! / 2,
+        givenG: i.grams! / 2,
+        kcal: i.kcal / 2,
+      })),
+    });
+    const refuse = (code: string, status = 409, details?: unknown) =>
+      Response.json({ error: { code, details } }, { status });
+    const posts = () => sent.filter((s) => s.url.startsWith('/api/splits'));
+    const sheet = () => screen.queryByRole('dialog', { name: 'Split' });
+    const open = () => fireEvent.click(button('Split'));
+    const pick = (name: RegExp) =>
+      fireEvent.click(screen.getByRole('radio', { name }));
+    const press = (name: string) =>
+      act(async () => fireEvent.click(button(name)));
+    const people = [person(1, 'Sasha')];
+    const linked = () => ({ people });
+    const weightIs = (g: string) =>
+      waitFor(() => expect((weight() as HTMLInputElement).value).toBe(g));
+
+    it('in half with the photo in two taps; «Undo» brings the whole back (AC-B.8, AC-B.9)', async () => {
+      await setup(whole(), {
+        sync: linked,
+        splits: (path) =>
+          path
+            ? Response.json({
+                split: offer({ status: 'recalled', restored: true }),
+                meal: { ...whole(), editRev: 5 },
+              })
+            : Response.json({ split: offer(), meal: half() }, { status: 201 }),
+      });
+      open();
+      expect(
+        screen.getByText(/^Sasha will see this next time .* No notification/),
+      ).toBeTruthy();
+      await press('Send');
+      expect(await screen.findByText('Sent · Sasha')).toBeTruthy();
+      expect(sheet()).toBeNull();
+      expect(posts()[0]!.body).toEqual({
+        clientId: expect.any(String),
+        mealClientId: 'm5',
+        personId: 1,
+        baseRev: 3,
+        parts: 2,
+        mine: 1,
+        withPhoto: true,
+      });
+      await weightIs('100');
+      expect(isDirty()).toBe(false);
+      const row = await screen.findByText('Whole dinner · gave 1 of 2 parts');
+      expect(row.closest('li')!.textContent).toMatch(
+        /Waiting for a reply · 7\sdays left/,
+      );
+
+      await press('Undo');
+      await weightIs('200');
+      expect(posts()[1]).toMatchObject({
+        url: '/api/splits/7/recall',
+        body: { restore: true },
+      });
+      expect(await screen.findByText('Whole restored')).toBeTruthy();
+      expect(
+        await screen.findByText('The whole is back in your diary'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
+    });
+
+    it('one dish without the photo; the photo of several dishes warns (AC-B.11, AC-B.12)', async () => {
+      await setup(whole(), {
+        sync: linked,
+        splits: () =>
+          Response.json({ split: offer({ dishName: 'Pilaf' }), meal: half() }),
+      });
+      fireEvent.click(screen.getByRole('button', { name: /^Pilaf/ }));
+      fireEvent.click(button('Split this dish'));
+      const warning = 'Sasha will see the whole photo, not just this dish.';
+      expect(screen.getByText(warning)).toBeTruthy();
+      fireEvent.click(screen.getByRole('switch', { name: 'Include photo' }));
+      expect(screen.queryByText(warning)).toBeNull();
+      await press('Send');
+      await screen.findByText('Pilaf · gave 1 of 2 parts');
+      expect(posts()[0]!.body).toMatchObject({ dish: 1, withPhoto: false });
+    });
+
+    it('unsaved edits are saved first, then sent on the new revision', async () => {
+      await setup(whole(), {
+        sync: linked,
+        splits: () => Response.json({ split: offer(), meal: half() }),
+      });
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      open();
+      await press('Send');
+      await screen.findByText('Sent · Sasha');
+      expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+        'PATCH /api/meals/5',
+        'POST /api/splits',
+      ]);
+      expect(sent[0]!.body).toMatchObject({ mealType: 'lunch', baseRev: 3 });
+    });
+
+    it('edits that do not reach the server: nothing is sent, «Keep my share» still works (AC-G.2)', async () => {
+      await setup(whole(), { sync: linked, offline: true });
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      open();
+      await press('Send');
+      expect(
+        await screen.findByText(/^This entry hasn’t synced yet, so nothing/),
+      ).toBeTruthy();
+      expect(posts()).toEqual([]);
+      const row = await screen.findByRole('radio', { name: /^Sasha/ });
+      await waitFor(() =>
+        expect(row.textContent).toContain('This entry has to sync first'),
+      );
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect((button('Send') as HTMLButtonElement).disabled).toBe(true);
+      pick(/^Just my share/);
+      await press('Keep my share');
+      await waitFor(() => expect(sheet()).toBeNull());
+    });
+
+    it('no answer: the sync shows the split at once, the open sheet keeps its numbers and a repeat is the same request', async () => {
+      let through = false;
+      await setup(whole(), {
+        sync: (since) =>
+          through && since !== '0'
+            ? { meals: [half()], splits: [offer()], rev: 2 }
+            : linked(),
+        splits: () => {
+          if (through) return Response.json({ split: offer(), meal: half() });
+          through = true; // it reached the server, the answer did not come back
+          throw new TypeError('network');
+        },
+      });
+      open();
+      await press('Send');
+      expect(
+        await screen.findByText(/^No answer from the server/),
+      ).toBeTruthy();
+      await screen.findByText('Shared');
+      await weightIs('100');
+      expect(screen.getByText(/^Dinner · 751/)).toBeTruthy();
+      await press('Send');
+      await screen.findByText('Sent · Sasha');
+      expect(posts()[1]!.body).toEqual(posts()[0]!.body);
+    });
+
+    it('no answer, then another choice: a new request on the old revision, so it cannot split twice', async () => {
+      let through = false;
+      await setup(whole(), {
+        sync: (since) =>
+          through && since !== '0'
+            ? { meals: [half()], splits: [offer()], rev: 2 }
+            : linked(),
+        splits: () => {
+          if (through) return refuse('edit_conflict', 409, { meal: half() });
+          through = true;
+          throw new TypeError('network');
+        },
+      });
+      open();
+      await press('Send');
+      await screen.findByText(/^No answer from the server/);
+      await screen.findByText('Shared');
+      fireEvent.click(screen.getByRole('switch', { name: 'Include photo' }));
+      await press('Send');
+      expect(
+        await screen.findByText(/^This entry has changed on another device/),
+      ).toBeTruthy();
+      const [a, b] = posts().map((p) => p.body as Record<string, unknown>);
+      expect(b!.baseRev).toBe(a!.baseRev);
+      expect(b!.clientId).not.toBe(a!.clientId);
+      // From here on the numbers are the fresh ones.
+      expect(screen.getByText(/^Dinner · 376/)).toBeTruthy();
+    });
+
+    it('no answer, then «Keep my share»: the part is not halved again', async () => {
+      let through = false;
+      await setup(whole(), {
+        sync: (since) =>
+          through && since !== '0'
+            ? { meals: [half()], splits: [offer()], rev: 2 }
+            : linked(),
+        splits: () => {
+          through = true;
+          throw new TypeError('network');
+        },
+      });
+      open();
+      await press('Send');
+      await screen.findByText('Shared');
+      await weightIs('100');
+      pick(/^Just my share/);
+      await press('Keep my share');
+      expect(
+        await screen.findByText(/^This entry has changed on another device/),
+      ).toBeTruthy();
+      expect(sent.filter((s) => s.method === 'PATCH')).toEqual([]);
+    });
+
+    it('a photo that was not copied: again, or without it (E-10)', async () => {
+      await setup(whole(), {
+        sync: linked,
+        splits: (_, body) =>
+          (body as { withPhoto: boolean }).withPhoto
+            ? refuse('photo_copy_failed', 500)
+            : Response.json({ split: offer(), meal: half() }),
+      });
+      open();
+      await press('Send');
+      await screen.findByText(/^The photo couldn’t be copied/);
+      await press('Send');
+      await screen.findByText(/^The photo couldn’t be copied/);
+      expect(posts()[1]!.body).toEqual(posts()[0]!.body);
+      await press('Send without photo');
+      await screen.findByText('Sent · Sasha');
+      expect(posts()[2]!.body).toMatchObject({ withPhoto: false });
+    });
+
+    it('access closed while the sheet is open: explained, and nobody else is chosen instead', async () => {
+      let closed = false;
+      await setup(whole(), {
+        sync: () => ({
+          people: closed
+            ? [person(2, 'Mom')]
+            : [
+                person(2, 'Mom'),
+                person(1, 'Sasha', { lastSharedAt: '2026-12-20T10:00:00Z' }),
+              ],
+        }),
+        splits: () => {
+          closed = true;
+          return refuse('split_not_allowed');
+        },
+      });
+      open();
+      const radios = screen
+        .getAllByRole('radio')
+        .filter((r) => sheet()!.contains(r));
+      // The last one shared with goes first.
+      expect(radios.map((r) => r.textContent)).toEqual([
+        'SSasha',
+        'MMom',
+        'Just my shareDon’t send to anyone',
+      ]);
+      await press('Send');
+      await screen.findByText(/^Couldn’t send: the connection or access/);
+      await waitFor(() =>
+        expect(screen.queryByRole('radio', { name: 'Sasha' })).toBeNull(),
+      );
+      expect(button('Keep my share')).toBeTruthy();
+    });
+
+    it('20 unanswered offers name the person', async () => {
+      await setup(whole(), {
+        sync: linked,
+        splits: () => refuse('split_limit'),
+      });
+      open();
+      await press('Send');
+      await screen.findByText(/^Sasha already has 20 unanswered offers/);
+    });
+
+    it('nobody to send to: a way to People with the add sheet, or to turn «Dishes» on (AC-A.7, E-11)', async () => {
+      await setup(whole());
+      open();
+      expect(button('Keep my share')).toBeTruthy();
+      expect(screen.queryByRole('switch')).toBeNull();
+      fireEvent.click(button('Add a person'));
+      expect(location.pathname).toBe('/settings/people');
+      expect(history.state).toEqual({ add: true });
+      cleanup();
+      await clearLocal(9);
+      await setup(whole(), {
+        sync: () => ({
+          people: [person(1, 'Sasha', { shares: { dishes: false } })],
+        }),
+      });
+      open();
+      expect(screen.queryByRole('radio', { name: 'Sasha' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^Open People/ }));
+      expect(history.state).toBeNull();
+    });
+
+    it('offline: people and offers are off with a reason (AC-G.1)', async () => {
+      await setup(whole(), {
+        sync: () => ({ ...linked(), splits: [offer()] }),
+      });
+      await screen.findByText('Shared');
+      const onLine = vi
+        .spyOn(navigator, 'onLine', 'get')
+        .mockReturnValue(false);
+      await act(async () => window.dispatchEvent(new Event('offline')));
+      expect(
+        screen.getByText('You can change this once you’re online.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
+      open();
+      expect(
+        screen.getByRole('radio', { name: /^Sasha/ }).textContent,
+      ).toContain('Needs a connection');
+      pick(/^Sasha/);
+      expect(button('Keep my share')).toBeTruthy();
+      onLine.mockRestore();
+    });
+
+    it('«Withdraw» keeps my part, or saves the edits and brings the whole back (AC-D.3)', async () => {
+      await setup(half(), {
+        sync: () => ({ ...linked(), splits: [offer()] }),
+        splits: (_, body) => {
+          const { restore } = body as { restore: boolean };
+          return Response.json({
+            split: offer({ status: 'recalled', restored: restore }),
+            meal: restore ? { ...whole(), editRev: 6 } : half(),
+          });
+        },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /^Withdraw/ }));
+      expect(within(dialog()!).getByText('Withdraw the offer?')).toBeTruthy();
+      await press('Keep my part');
+      await screen.findByText('Withdrawn');
+      expect(posts().at(-1)!.body).toEqual({ restore: false });
+      expect((weight() as HTMLInputElement).value).toBe('100');
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
+      await press('Restore the whole: Sasha');
+      await waitFor(() =>
+        expect(posts().at(-1)!.url).toBe('/api/splits/7/restore'),
+      );
+      expect(sent.at(-2)).toMatchObject({
+        method: 'PATCH',
+        body: { mealType: 'lunch' },
+      });
+    });
+
+    it('past its time an offer is restored, not withdrawn, marked by the server or not', async () => {
+      await setup(half(), {
+        sync: () => ({
+          splits: [offer({ expiresAt: '2026-12-01T00:00:00Z' })],
+        }),
+        splits: () =>
+          Response.json({
+            split: offer({ status: 'expired', restored: true }),
+            // The dish was edited since: the part comes back on its own.
+            meal: { ...half(5), items: [...half().items, rice!] },
+          }),
+      });
+      await screen.findByText('Expired');
+      await press('Restore the whole: Sasha');
+      await screen.findByText('The part you gave was added as a separate dish');
+      expect(posts()[0]!.url).toBe('/api/splits/7/restore');
+    });
+
+    it.each([
+      [
+        { status: 'accepted', restored: false },
+        'Sasha has already accepted, so this can’t be withdrawn.',
+        'Accepted',
+      ],
+      [
+        { status: 'declined', restored: false },
+        'Sasha · Declined. Your entry hasn’t changed.',
+        'Declined',
+      ],
+    ] as const)(
+      'answered before «Withdraw»: %o (E-8)',
+      async (now, text, badge) => {
+        let answered = false;
+        await setup(half(), {
+          sync: () => ({ splits: [offer(answered ? now : {})] }),
+          splits: () => {
+            answered = true;
+            return refuse('split_closed', 409, now);
+          },
+        });
+        fireEvent.click(
+          await screen.findByRole('button', { name: /^Withdraw/ }),
+        );
+        await press('Restore the whole');
+        await screen.findByText(text);
+        expect(await screen.findByText(badge)).toBeTruthy();
+      },
+    );
+
+    it('the meal is gone on the server: says so', async () => {
+      await setup(half(), {
+        sync: () => ({ splits: [offer({ status: 'declined' })] }),
+        splits: () => refuse('split_meal_gone'),
+      });
+      await screen.findByText('Declined');
+      await press('Restore the whole: Sasha');
+      await screen.findByText(/^This meal has been deleted/);
+    });
   });
 
   describe('«Split» → «Keep my share» (OCT-1257)', () => {
