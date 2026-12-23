@@ -1706,6 +1706,17 @@ describe('MCP edit and delete (ADR-0062 §4, §6)', () => {
       dishes: [{ readyDishId: ready.id, grams: 200 }],
     });
     expect(await left()).toBe(400);
+    // 150 g of it given away in a split still came out of the pot; an edit here keeps that.
+    t.db.prepare('UPDATE meal_items SET grams = 50, given_g = 150').run();
+    expect(await left()).toBe(400);
+    const { after } = await t.tool('edit_meal', {
+      id: meal.clientId,
+      rev: meal.rev,
+      dishes: [{ index: 0, grams: 40 }],
+    });
+    expect(await left()).toBe(410);
+    t.db.prepare('UPDATE meal_items SET grams = 200, given_g = NULL').run();
+    expect(after.rev).not.toBe(meal.rev);
     await t.tool('delete_entry', { kind: 'meal', id: meal.clientId });
     expect(await left()).toBe(600);
   });

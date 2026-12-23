@@ -1014,6 +1014,27 @@ describe('demoApi: the fridge and cooking (OCT-835)', () => {
     expect(discarded.adjustG).toBe(-300);
     expect(discarded.discardedAt).not.toBeNull();
     expect((await sync(after.rev)).readyDishes).toEqual([discarded]);
+
+    // Split: 200 g of the portion given away still count as taken (ADR-0073 §2).
+    const logged = after.meals.find(
+      (m) => m.items[0]!.readyDishId === dish.id,
+    )!;
+    const half = (await patch(`/api/meals/${logged.id}`, {
+      split: true,
+      items: [
+        {
+          ...portion,
+          grams: 100,
+          recipeId: recipe.id,
+          readyDishId: dish.id,
+          givenG: 200,
+        },
+      ],
+    })) as Meal;
+    expect(half).toMatchObject({ split: true, items: [{ givenG: 200 }] });
+    expect(
+      await patch(`/api/ready-dishes/${dish.id}`, { leftG: 200 }),
+    ).toMatchObject({ adjustG: -300 });
   });
 
   it('meal ideas are not in the demo', async () => {

@@ -51,6 +51,18 @@ describe('inputItem', () => {
     ).toMatchObject({ source: 'recipe', recipeId: 7, readyDishId: 3 });
   });
 
+  it('keeps what was given away; a copy does not (ADR-0073 §2)', () => {
+    const half = dish('Stew', { source: 'recipe', readyDishId: 3, givenG: 50 });
+    expect(inputItem(half)).toMatchObject({ readyDishId: 3, givenG: 50 });
+    expect(copyItem(half)).not.toHaveProperty('givenG');
+    const [copy] = planCopy(
+      [meal({ items: [half], split: true })],
+      [],
+      '2026-11-25',
+    );
+    expect((copy as { input: object }).input).not.toHaveProperty('split');
+  });
+
   it('sends no ready dish for a dish of another source', () => {
     expect(inputItem(dish('Stew', { readyDishId: 3 }))).not.toHaveProperty(
       'readyDishId',

@@ -29,6 +29,7 @@ export interface MealRow {
   ai_source: AnsweredSource | null;
   logged_at: number | null;
   by_assistant: number;
+  split: number;
 }
 
 /** Meals matching `where` (over `meals m`) in `order`: one query for meals, one for their dishes. */
@@ -46,7 +47,7 @@ export function selectMeals(
     .prepare(
       `SELECT i.meal_id AS mealId, i.name, i.grams, i.unit, i.kcal, i.protein_g AS proteinG,
          i.fat_g AS fatG, i.carbs_g AS carbsG, i.source, i.ai_provider AS aiProvider,
-         i.ai_model AS aiModel, i.confidence, i.ai_grams AS aiGrams, i.may_contain AS mayContain, i.micros, i.recipe_id AS recipeId, i.ready_dish_id AS readyDishId, i.barcode, i.food_id AS foodId, i.illustration IS NOT NULL AS manual,
+         i.ai_model AS aiModel, i.confidence, i.ai_grams AS aiGrams, i.may_contain AS mayContain, i.micros, i.recipe_id AS recipeId, i.ready_dish_id AS readyDishId, i.given_g AS givenG, i.barcode, i.food_id AS foodId, i.illustration IS NOT NULL AS manual,
          COALESCE(i.illustration, c.illustration) AS illustration
        FROM meal_items i JOIN meals m ON m.id = i.meal_id ${CHOICE_JOIN}
        WHERE ${where} ORDER BY i.meal_id, i.position`,
@@ -99,6 +100,7 @@ export function selectMeals(
       aiSource: m.ai_source,
       loggedAt: new Date(m.logged_at ?? m.created_at).toISOString(),
       byAssistant: !!m.by_assistant,
+      split: !!m.split,
     };
   });
 }

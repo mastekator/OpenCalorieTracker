@@ -307,11 +307,15 @@ const leftovers = (db: Database, userId: number) => {
   ).map(toDish);
   const items = db
     .prepare(
-      `SELECT mi.ready_dish_id AS readyDishId, mi.grams FROM meal_items mi
+      `SELECT mi.ready_dish_id AS readyDishId, mi.grams, mi.given_g AS givenG FROM meal_items mi
        JOIN meals m ON m.id = mi.meal_id
        WHERE m.user_id = ? AND mi.ready_dish_id IS NOT NULL`,
     )
-    .all(userId) as { readyDishId: number; grams: number | null }[];
+    .all(userId) as {
+    readyDishId: number;
+    grams: number | null;
+    givenG: number | null;
+  }[];
   return dishes
     .map((d) => ({ d, leftG: readyLeftG(d, items) }))
     .filter(({ d, leftG }) => readyVisible(d, leftG))

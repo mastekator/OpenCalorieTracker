@@ -146,6 +146,7 @@ const changedDish = (old: MealItem, d: EditDish, i: number): MealItemInput => {
     }),
     recipeId: old.recipeId ?? undefined,
     readyDishId: old.readyDishId ?? undefined,
+    givenG: old.givenG ?? undefined,
     barcode: old.barcode ?? undefined,
     foodId: old.foodId,
     ...(old.illustrationManual &&

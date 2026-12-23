@@ -108,12 +108,14 @@ export function mealStore({
     } | null = photoAi(mealId) ?? currentAi(userId),
     // The meal's dishes before an edit: their label values are not remembered again (OCT-1114).
     prev: { barcode: string; grams: number; micros: string | null }[] = [],
+    // Dishes of a split entry do not make it «logged by photo» (ADR-0073 §2).
+    split = false,
   ) => {
     const insert = db.prepare(
       `INSERT INTO meal_items (meal_id, position, name, name_key, grams, unit, kcal, protein_g,
          fat_g, carbs_g, source, ai_provider, ai_model, confidence, ai_grams, illustration, recipe_id, barcode, food_id,
-         ready_dish_id, may_contain, micros)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ready_dish_id, may_contain, micros, given_g)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const remember = rememberer(db);
     const now = Date.now();
@@ -157,6 +159,7 @@ export function mealStore({
         d?.mayContain ? JSON.stringify(d.mayContain) : null,
         // An empty object is stored as unknown; scaleMicros drops `known` entries without a value.
         storedMicros(d?.micros),
+        d?.givenG ?? null,
       );
       if (d)
         remember(
@@ -175,7 +178,11 @@ export function mealStore({
     // `recognized` is sticky (ADR-0032 §2): rewriting the dishes by hand never clears it.
     db.prepare(
       'UPDATE meals SET ai_source = ?, recognized = MAX(recognized, ?) WHERE id = ?',
-    ).run(recognized ? (by?.source ?? null) : null, Number(recognized), mealId);
+    ).run(
+      recognized ? (by?.source ?? null) : null,
+      Number(recognized && !split),
+      mealId,
+    );
   };
 
   /** Moves `last_logged_at` of the meal's recipes up to `eatenAt`, never back (ADR-0023 §5). */
@@ -251,8 +258,8 @@ export function mealStore({
       const id = db
         .prepare(
           `INSERT INTO meals (user_id, client_id, eaten_at, tz_offset_min, local_date, meal_type,
-           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at, by_assistant)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_id, photo_full, photo_expires_at, recalc_offer, rev, edit_rev, logged_at, created_at, updated_at, by_assistant, split)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         )
         .pluck()
         .get(
@@ -276,6 +283,7 @@ export function mealStore({
           now,
           now,
           mcpKey === undefined ? 0 : 1,
+          input.split ? 1 : 0,
         ) as number;
       if (mcpKey !== undefined)
         markMcpWrite(db, userId, mcpKey, 'meal', input.clientId, rev);
@@ -360,7 +368,7 @@ export function mealStore({
         ));
       db.prepare(
         `UPDATE meals SET eaten_at = ?, tz_offset_min = ?, local_date = ?, meal_type = ?,
-           photo_id = ?, photo_full = ?, photo_expires_at = ?, recalc_offer = ?, rev = ?,
+           photo_id = ?, photo_full = ?, photo_expires_at = ?, recalc_offer = ?, split = ?, rev = ?,
            edit_rev = ?, edited_at = ?, updated_at = ?
            WHERE id = ?`,
       ).run(
@@ -374,6 +382,7 @@ export function mealStore({
         patch.recalcOffer === undefined
           ? meal.recalc_offer
           : Number(patch.recalcOffer),
+        patch.split === undefined ? meal.split : Number(patch.split),
         rev,
         rev,
         at,
@@ -411,7 +420,14 @@ export function mealStore({
           micros: string | null;
         }[];
         db.prepare('DELETE FROM meal_items WHERE meal_id = ?').run(meal.id);
-        insertItems(userId, meal.id, patch.items, recognizedBy, prev);
+        insertItems(
+          userId,
+          meal.id,
+          patch.items,
+          recognizedBy,
+          prev,
+          !!meal.split && patch.split !== false,
+        );
       }
       touchRecipes(userId, meal.id, eatenAt);
       enqueueMealSaved(db, config, userId, 'updated', () =>

@@ -142,7 +142,34 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
         1,
       ),
     ).toBe(450);
+    // Given away in a split before it was sent: out of the pot too (ADR-0073 §2).
+    const split = {
+      kind: 'createMeal',
+      clientId: 's',
+      body: portionMeal({ ...item(100, 1), givenG: 200 }, 'lunch', new Date()),
+    } as Op;
+    expect(unsentReadyG([split], 1)).toBe(300);
     expect(unsentReadyG([], 1)).toBe(0);
+  });
+
+  it('dishes of a split meal do not mark it as logged by photo, as on the server (ADR-0073 §2)', async () => {
+    db = await openUserDb(7);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    const meal = portionMeal(item(100, 1), 'lunch', new Date());
+    await createMeal(db, { ...meal, split: true });
+    const { name, grams, kcal, proteinG, fatG, carbsG } = item(100, 1);
+    const items = [
+      { name, grams, kcal, proteinG, fatG, carbsG, source: 'ai' as const },
+    ];
+    await patchMeal(db, meal.clientId, { items });
+    const kept = (await db.get('meals', meal.clientId))!;
+    expect(kept.split).toBe(true);
+    expect(kept.recognized).toBeFalsy();
+    await patchMeal(db, meal.clientId, { items, split: false });
+    expect(await db.get('meals', meal.clientId)).toMatchObject({
+      split: false,
+      recognized: true,
+    });
   });
 
   it('left counts unsent servings; edited grams and a deleted meal give it back; oldest first', async () => {
@@ -175,6 +202,17 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     await screen.findByText('left: 1=650,2=1000');
     // The latest portion: where a dish without servings starts.
     await screen.findByText('last: 1=350,2=null');
+
+    // Split offline: my 150 g and the 200 g given away are the same 350 g (AC-I.2).
+    await act(() =>
+      patchMeal(db!, meal.clientId, {
+        split: true,
+        items: [{ ...item(150, 1), givenG: 200 }],
+      }),
+    );
+    await screen.findByText('last: 1=150,2=null');
+    await screen.findByText('left: 1=650,2=1000');
+    expect(await db.get('meals', meal.clientId)).toMatchObject({ split: true });
 
     await act(() => patchMeal(db!, meal.clientId, { items: [item(1000, 1)] }));
     await screen.findByText('left: 2=1000');

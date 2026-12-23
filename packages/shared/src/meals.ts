@@ -116,6 +116,8 @@ export const dishItemInputSchema = z
     recipeId: z.number().int().positive().optional(),
     /** The ready dish this portion was logged from (ADR-0047 §4); recipe portions only. */
     readyDishId: z.number().int().positive().optional(),
+    /** Grams of this dish given away by splits, on top of `grams` (ADR-0073 §2); adds up, so no dish cap. */
+    givenG: z.number().positive().refine(oneDecimal).optional(),
     /** The product's barcode; stored normalized (ADR-0034 §3). */
     barcode: barcodeSchema.optional(),
     /** The food database product (ADR-0042 §5); the dish stays a snapshot. */
@@ -196,6 +198,8 @@ export const mealInputSchema = z.object({
   refineSessionId: z.uuid().optional(),
   /** When "Save" was pressed on the device; the server keeps it, never later than its now (ADR-0032 §2). */
   loggedAt: z.iso.datetime({ offset: true }).optional(),
+  /** The meal is a part of what is on the photo (ADR-0073 §2). */
+  split: z.boolean().optional(),
   items,
 });
 export type MealInput = z.infer<typeof mealInputSchema>;
@@ -204,6 +208,8 @@ const patch = {
   mealType: mealTypeSchema.optional(),
   recalcOffer: z.boolean().optional(),
   refineSessionId: z.uuid().optional(),
+  /** Omitted keeps the stored mark; a recount from the photo sends false (ADR-0073 §2). */
+  split: z.boolean().optional(),
   items: items.optional(),
   /** Attach a photo to a saved meal that has none (ADR-0009); online only. */
   photoId: z.string().optional(),
@@ -244,6 +250,8 @@ export interface MealItem {
   recipeId: number | null;
   /** Ready dish the portion was logged from; null otherwise. Absent on meals cached before v0.7. */
   readyDishId?: number | null;
+  /** Grams of the dish given away by splits; null — none. Absent on meals cached before v0.9.1. */
+  givenG?: number | null;
   /** Normalized GTIN of the packaged product, if the dish has one. */
   barcode: string | null;
   /** Food database product of a `food` dish. Absent on meals cached before v0.6. */
@@ -282,6 +290,8 @@ export interface Meal {
   loggedAt?: string;
   /** Logged through MCP `log_meal` (ADR-0062 §4); an edit keeps it. Absent on meals cached before v0.8. */
   byAssistant?: boolean;
+  /** A part of what is on the photo (ADR-0073 §2). Absent on meals cached before v0.9.1. */
+  split?: boolean;
 }
 
 /** `POST /api/dishes/previous`: the dishes on the edit screen, to look up in the user's history. */

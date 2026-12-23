@@ -191,8 +191,9 @@ function withChange(
       illustrationManual: illustration !== undefined,
     };
   });
-  // Sticky, as on the server (ADR-0032 §2).
-  if (items.some((i) => i.source === 'ai')) next.recognized = true;
+  // Sticky, as on the server (ADR-0032 §2); an edit that keeps `split` does not raise it (ADR-0073 §2).
+  if (items.some((i) => i.source === 'ai') && !(meal.split && next.split))
+    next.recognized = true;
   for (const k of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const)
     next[k] = next.items.reduce((s, i) => s + i[k], 0);
   return next;
@@ -263,7 +264,7 @@ export async function createMeal(db: Db, input: MealInput, photo?: Blob) {
 }
 
 async function create(tx: Tx, input: MealInput, stored?: StoredPhoto) {
-  const { clientId, photoId, items, recalcOffer, ...when } = input;
+  const { clientId, photoId, items, recalcOffer, split, ...when } = input;
   const meal: Meal = {
     id: 0,
     clientId,
@@ -278,7 +279,9 @@ async function create(tx: Tx, input: MealInput, stored?: StoredPhoto) {
   };
   await tx
     .objectStore('meals')
-    .put(withChange(meal, { items }, await choicesOf(tx)));
+    .put(
+      withChange(meal, { items, ...(split && { split }) }, await choicesOf(tx)),
+    );
   await rememberPacks(tx, items);
   const outbox = tx.objectStore('outbox');
   if (stored) {
@@ -1492,6 +1495,7 @@ const contentOf = (meal: Meal) => ({
   eatenAt: meal.eatenAt,
   tzOffsetMin: meal.tzOffsetMin,
   localDate: meal.localDate,
+  split: !!meal.split,
   items: meal.items.map(inputItem),
 });
 

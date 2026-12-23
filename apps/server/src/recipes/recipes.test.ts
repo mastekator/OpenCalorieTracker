@@ -1001,6 +1001,30 @@ describe('ready dishes (ADR-0047)', () => {
       ).toBe(400);
   });
 
+  it('counts what was given away as eaten: a split leaves the leftovers alone (ADR-0073 §2)', async () => {
+    const t = await setup();
+    const recipe = (await t.call('POST', '/recipes', input())).body as Recipe;
+    const dish = (await cook(t, recipe.id)).body as ReadyDish;
+    const saved = (
+      await t.call('POST', '/meals', meal([portion(300, dish.id)]))
+    ).body as Meal;
+    const left = async (d: ReadyDish) =>
+      readyLeftG(
+        d,
+        (await t.sync(0)).meals.flatMap((m) => m.items),
+      );
+    expect(await left(dish)).toBe(1500);
+    await t.call('PATCH', `/meals/${saved.id}`, {
+      split: true,
+      items: [{ ...portion(100, dish.id), givenG: 200 }],
+    });
+    expect(await left(dish)).toBe(1500);
+    const edited = (
+      await t.call('PATCH', `/ready-dishes/${dish.id}`, { leftG: 900 })
+    ).body as ReadyDish;
+    expect(await left(edited)).toBe(900);
+  });
+
   it('links only own ready dishes, without an error otherwise', async () => {
     const t = await setup();
     const other = await t.addUser('b@example.com');

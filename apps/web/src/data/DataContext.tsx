@@ -752,7 +752,9 @@ export const unsentReadyG = (ops: Op[], id: number) =>
       o.kind === 'createMeal'
         ? o.body.items.reduce(
             (s, i) =>
-              'readyDishId' in i && i.readyDishId === id ? s + i.grams : s,
+              'readyDishId' in i && i.readyDishId === id
+                ? s + i.grams + (i.givenG ?? 0)
+                : s,
             sum,
           )
         : sum,

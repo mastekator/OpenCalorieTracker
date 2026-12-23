@@ -379,6 +379,8 @@ function view(m: Stored, choices: Kv['choices']): Meal {
       mayContain: d?.mayContain ?? null,
       micros: d?.micros ?? null,
       recipeId: d?.recipeId ?? null,
+      readyDishId: d?.readyDishId ?? null,
+      givenG: d?.givenG ?? null,
       barcode: d?.barcode ?? null,
       foodId: d?.foodId ?? null,
       illustration: d
@@ -404,6 +406,7 @@ function view(m: Stored, choices: Kv['choices']): Meal {
     editedAt: m.editedAt,
     recognized: m.recognized,
     loggedAt: m.loggedAt,
+    split: !!m.split,
   };
 }
 
@@ -890,7 +893,9 @@ async function route(
         editRev: rev,
         editedAt: editedAt ?? Date.now(),
         recognized:
-          meal.recognized || !!fields.items?.some((i) => i.source === 'ai'),
+          meal.recognized ||
+          (!(meal.split && fields.split !== false) &&
+            !!fields.items?.some((i) => i.source === 'ai')),
       };
       await db.put('meals', next);
       return view(next, await get(db, 'choices'));
@@ -1304,14 +1309,14 @@ async function route(
       if (!old) throw new ApiError(404, 'not_found');
       const dish = strip<ReadyDish>(old);
       if ('leftG' in patch) {
-        // Grams logged from it; the client counts its unsent ones itself (ADR-0047 §3).
+        // Grams logged from it and given away; the client counts its unsent ones itself (ADR-0047 §3).
         const logged = (await db.getAll('meals'))
           .filter((m) => !m.deleted)
           .flatMap((m) => m.items)
           .reduce(
             (sum, i) =>
               'readyDishId' in i && i.readyDishId === dish.id
-                ? sum + i.grams
+                ? sum + i.grams + (i.givenG ?? 0)
                 : sum,
             0,
           );
