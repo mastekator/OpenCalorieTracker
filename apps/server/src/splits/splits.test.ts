@@ -9,6 +9,7 @@ import {
   type Meal,
   type MealItemInput,
   type NewPeopleInvite,
+  type Offer,
   type Person,
   type ReadyDish,
   type Split,
@@ -194,6 +195,39 @@ async function setup() {
     copyId,
     count,
   };
+}
+
+/** A ready dish of Ann's, 1000 g. */
+async function cookStew(t: Awaited<ReturnType<typeof setup>>) {
+  const recipe = await t.ann.call<{ id: number }>('POST', '/recipes', {
+    name: 'Stew',
+    cookedG: 1000,
+    servings: 4,
+    note: null,
+    photoId: null,
+    ingredients: [
+      {
+        name: 'Beef',
+        grams: 1000,
+        kcal: 1500,
+        proteinG: 200,
+        fatG: 80,
+        carbsG: 0,
+        source: 'manual',
+      },
+    ],
+    steps: [],
+    per100: null,
+    servingG: null,
+  });
+  expect(recipe.status).toBe(201);
+  const ready = (
+    await t.ann.call<ReadyDish>('POST', '/ready-dishes', {
+      recipeId: recipe.body.id,
+      cookedG: 1000,
+    })
+  ).body;
+  return { recipeId: recipe.body.id, ready };
 }
 
 const code = (c: string) => ({ error: { code: c } });
@@ -433,34 +467,7 @@ describe('getting the whole back', () => {
     ['second, then first', [1, 0]],
   ])('undoes two splits of a ready dish: %s', async (_, order) => {
     const t = await setup();
-    const recipe = await t.ann.call<{ id: number }>('POST', '/recipes', {
-      name: 'Stew',
-      cookedG: 1000,
-      servings: 4,
-      note: null,
-      photoId: null,
-      ingredients: [
-        {
-          name: 'Beef',
-          grams: 1000,
-          kcal: 1500,
-          proteinG: 200,
-          fatG: 80,
-          carbsG: 0,
-          source: 'manual',
-        },
-      ],
-      steps: [],
-      per100: null,
-      servingG: null,
-    });
-    expect(recipe.status).toBe(201);
-    const ready = (
-      await t.ann.call<ReadyDish>('POST', '/ready-dishes', {
-        recipeId: recipe.body.id,
-        cookedG: 1000,
-      })
-    ).body;
+    const { recipeId, ready } = await cookStew(t);
     const meal = await t.addMeal([
       {
         name: 'Stew',
@@ -471,7 +478,7 @@ describe('getting the whole back', () => {
         fatG: 32,
         carbsG: 0,
         source: 'recipe',
-        recipeId: recipe.body.id,
+        recipeId,
         readyDishId: ready.id,
       },
     ]);
@@ -728,5 +735,427 @@ describe('a deleted account (AC-H.7)', () => {
     expect(
       (await readFile(photoPath(t.dataDir, t.bob.id, kept, 'full')!)).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('the recipient', () => {
+  const when = {
+    eatenAt: '2026-05-01T12:00:00.000Z',
+    tzOffsetMin: 0,
+    localDate: '2026-05-01',
+    mealType: 'dinner',
+  };
+  type T = Awaited<ReturnType<typeof setup>>;
+  const offers = async (t: T) => (await t.bob.sync()).offers!;
+  const accept = (t: T, id: number, over: object = {}, who = t.bob) =>
+    who.call<Meal>('POST', `/offers/${id}/accept`, { ...when, ...over });
+  const decline = (t: T, id: number, who = t.bob) =>
+    who.call('POST', `/offers/${id}/decline`);
+  const closed = (status: string) => ({
+    status: 409,
+    body: { error: { code: 'offer_closed', details: { status } } },
+  });
+  const retention = (t: T, days: number | null) =>
+    t.db
+      .prepare('UPDATE users SET photo_retention_days = ? WHERE id = ?')
+      .run(days, t.bob.id);
+  const hook = (t: T) =>
+    t.db
+      .prepare(
+        `INSERT INTO webhooks (user_id, name, url, secret_enc, events, created_at)
+         VALUES (?, 'x', 'https://example.com', 'x', '["meal.saved"]', 0)`,
+      )
+      .run(t.bob.id);
+  const hooked = (t: T) =>
+    (
+      t.db.prepare('SELECT body FROM webhook_outbox').pluck().all() as string[]
+    ).map((b) => JSON.parse(b) as { data: { action: string } });
+
+  /** Everything the sender's diary can know about a dish. */
+  const rich = async (t: T) => {
+    const { recipeId, ready } = await cookStew(t);
+    return t.addMeal(
+      [
+        {
+          ...pizza,
+          confidence: 0.7,
+          mayContain: { items: ['gluten'], allergy: false },
+          micros: {
+            fiberG: 7,
+            photo: { items: [{ name: 'Hidden', grams: 301, known: true }] },
+          },
+        },
+        {
+          ...tea,
+          source: 'barcode',
+          barcode: '4006381333931',
+          micros: { sodiumMg: 10, label: ['sodiumMg'] },
+        },
+        {
+          ...tea,
+          name: 'Stew',
+          source: 'recipe',
+          recipeId,
+          readyDishId: ready.id,
+        },
+        quick,
+      ],
+      true,
+    );
+  };
+
+  it('gets exactly the listed fields (AC-E.2, H.1, H.3, H.4)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await rich(t), { parts: 4 });
+    const list = await offers(t);
+    expect(list).toEqual([
+      {
+        id: split.id,
+        fromName: 'Ann',
+        eatenAt: when.eatenAt,
+        mealType: 'lunch',
+        prevDay: false,
+        photo: { id: t.copyId(split.id), full: true },
+        expiresAt: split.expiresAt,
+        items: [
+          {
+            name: 'Secret pizza',
+            grams: 225.7,
+            unit: 'g',
+            kcal: expect.closeTo((800 * 225.7) / 301, 6),
+            proteinG: expect.closeTo((33 * 225.7) / 301, 6),
+            fatG: expect.closeTo((30 * 225.7) / 301, 6),
+            carbsG: expect.closeTo((95 * 225.7) / 301, 6),
+            micros: {
+              fiberG: expect.closeTo((7 * 225.7) / 301, 6),
+              photo: {},
+            },
+            illustration: 'pizza',
+            estimated: true,
+          },
+          {
+            name: 'Tea',
+            grams: 150,
+            unit: 'ml',
+            kcal: 1.5,
+            proteinG: 0,
+            fatG: 0,
+            carbsG: 0,
+            micros: { sodiumMg: 7.5, label: ['sodiumMg'] },
+            illustration: expect.any(String),
+            estimated: false,
+          },
+          {
+            name: 'Stew',
+            grams: 150,
+            unit: 'ml',
+            kcal: 1.5,
+            proteinG: 0,
+            fatG: 0,
+            carbsG: 0,
+            micros: null,
+            illustration: expect.any(String),
+            estimated: false,
+          },
+          {
+            name: 'Cake',
+            grams: null,
+            unit: null,
+            kcal: 375,
+            proteinG: 3.75,
+            fatG: 4.5,
+            carbsG: 5.25,
+            micros: null,
+            illustration: 'quick',
+            estimated: false,
+          },
+        ],
+      } satisfies Offer,
+    ]);
+    // Nobody else has it, the sender included.
+    expect((await t.ann.sync()).offers).toEqual([]);
+    expect((await t.eve.sync()).offers).toEqual([]);
+
+    const { body: meal } = await accept(t, split.id);
+    expect(meal.items.map((i) => i.source)).toEqual([
+      'ai',
+      'manual',
+      'manual',
+      'quick',
+    ]);
+    expect(meal.items[0]).toMatchObject({
+      aiProvider: null,
+      aiModel: null,
+      confidence: null,
+      aiGrams: null,
+      mayContain: null,
+      givenG: null,
+      illustrationManual: false,
+      micros: { photo: {} },
+    });
+    expect(meal.items[1]!.barcode).toBeNull();
+    expect(meal.items[2]).toMatchObject({ recipeId: null, readyDishId: null });
+    expect(JSON.stringify(meal)).not.toContain('Hidden');
+  });
+
+  it('is not told of a photo that was not sent (AC-H.2)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza], true), {
+      withPhoto: false,
+    });
+    expect((await offers(t))[0]!.photo).toBeNull();
+    expect((await accept(t, split.id)).body.photo).toBeNull();
+  });
+
+  it("sees the sender's picture and keeps it, own choices untouched", async () => {
+    const t = await setup();
+    await t.ann.call('PUT', '/illustrations/choices', {
+      name: 'Tea',
+      illustration: 'soup',
+    });
+    const { split } = await t.send(
+      await t.addMeal([tea, { ...pizza, illustration: 'coffee' }]),
+    );
+    expect((await offers(t))[0]!.items.map((i) => i.illustration)).toEqual([
+      'soup',
+      'coffee',
+    ]);
+    const { body } = await accept(t, split.id);
+    expect(body.items).toMatchObject([
+      { illustration: 'soup', illustrationManual: true },
+      { illustration: 'coffee', illustrationManual: true },
+    ]);
+    expect((await t.bob.sync()).illustrationChoices).toBeUndefined();
+  });
+
+  it('has nothing in the diary before accepting, an ordinary entry after (AC-E.4, I.4, I.6)', async () => {
+    const t = await setup();
+    hook(t);
+    const { split } = await t.send(await t.addMeal([pizza], true));
+    const before = await t.bob.sync();
+    expect(before.meals).toEqual([]);
+    expect(before.awards).toBeUndefined();
+    expect(hooked(t)).toEqual([]);
+    expect(await (await t.bob.raw('GET', '/export')).text()).not.toContain(
+      'Secret pizza',
+    );
+
+    const sent = (await t.ann.sync()).rev;
+    const res = await accept(t, split.id);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      mealType: 'dinner',
+      localDate: '2026-05-01',
+      split: true,
+      recognized: false,
+      aiSource: null,
+      byAssistant: false,
+    });
+    expect(hooked(t).map((h) => h.data.action)).toEqual(['created']);
+    const after = await t.bob.sync(before.rev);
+    expect(after.offers).toEqual([]);
+    expect(after.meals).toEqual([res.body]);
+    expect((await t.ann.sync(sent)).splits).toMatchObject([
+      { id: split.id, status: 'accepted' },
+    ]);
+    expect(t.db.prepare('SELECT items FROM splits').pluck().get()).toBeNull();
+    // Editing it later does not make it a meal logged by photo either.
+    const edited = await t.bob.call<Meal>('PATCH', `/meals/${res.body.id}`, {
+      items: [pizza],
+    });
+    expect(edited.body.recognized).toBe(false);
+  });
+
+  it('puts it on the day of their own clock (AC-F.1-F.3)', async () => {
+    const t = await setup();
+    const night = {
+      eatenAt: '2026-05-01T17:30:00.000Z',
+      tzOffsetMin: 480,
+      localDate: '2026-05-01',
+    };
+    // 01:30 on May 2 at the sender's, logged on the day before.
+    const meal = await t.addMeal([tea]);
+    const moved = await t.ann.call<Meal>('PATCH', `/meals/${meal.id}`, night);
+    const { split } = await t.send(moved.body);
+    expect(await offers(t)).toMatchObject([
+      { eatenAt: night.eatenAt, prevDay: true },
+    ]);
+    // 20:30 on May 1 at the recipient's.
+    const own = { ...night, tzOffsetMin: 180 };
+    expect((await accept(t, split.id, own)).body).toMatchObject(own);
+  });
+
+  it('refuses a wrong day whole: the offer and its photo go on waiting', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza], true));
+    const before = await t.bob.sync();
+    for (const over of [
+      { localDate: '2026-05-03' },
+      { eatenAt: '2099-05-01T12:00:00.000Z', localDate: '2099-05-01' },
+      { mealType: 'brunch' },
+    ])
+      expect(await accept(t, split.id, over)).toMatchObject({
+        status: 400,
+        body: code('validation_failed'),
+      });
+    expect(await t.bob.sync()).toEqual(before);
+    expect(await t.bob.files()).toHaveLength(2);
+    expect((await accept(t, split.id)).status).toBe(201);
+  });
+
+  it('gets one meal from two devices and a repeat (AC-E.6)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza], true));
+    const both = await Promise.all([accept(t, split.id), accept(t, split.id)]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(both[0]!.body).toEqual(both[1]!.body);
+    // The day of the first answer stays.
+    const late = await accept(t, split.id, { mealType: 'snack' });
+    expect(late).toEqual({ status: 200, body: both[0]!.body });
+    expect((await t.bob.sync()).meals).toHaveLength(1);
+    // Deleted since: a late repeat does not bring it back.
+    await t.bob.call('DELETE', `/meals/${late.body.id}`);
+    expect(await accept(t, split.id)).toMatchObject(closed('accepted'));
+    expect((await t.bob.sync()).meals).toEqual([]);
+  });
+
+  it('keeps an own meal that already has the number the sender chose', async () => {
+    const t = await setup();
+    const clientId = uuid();
+    const own = await t.bob.call<Meal>('POST', '/meals', {
+      ...when,
+      clientId,
+      items: [tea],
+    });
+    const { split } = await t.send(await t.addMeal([pizza], true), {
+      clientId,
+    });
+    expect((await accept(t, split.id)).status).toBe(400);
+    expect((await t.bob.sync()).meals).toEqual([own.body]);
+    expect(await offers(t)).toHaveLength(1);
+    expect(await t.bob.files()).toHaveLength(2);
+  });
+
+  it.each(['recall', 'accept'])(
+    'and the sender agree on the outcome when %s comes first (E-8)',
+    async (first) => {
+      const t = await setup();
+      const { split } = await t.send(await t.addMeal([pizza], true));
+      const recall = () => t.act(split.id, 'recall', { restore: true });
+      const [a, r] =
+        first === 'accept'
+          ? await Promise.all([accept(t, split.id), recall()])
+          : await Promise.all([recall(), accept(t, split.id)]).then(
+              ([r, a]) => [a, r] as const,
+            );
+      const { status } = (await t.ann.sync()).splits![0]!;
+      if (status === 'accepted') {
+        expect(a.status).toBe(201);
+        expect(r).toMatchObject({
+          status: 409,
+          body: { error: { details: { status } } },
+        });
+      } else {
+        expect(r.status).toBe(200);
+        expect(a).toMatchObject(closed('recalled'));
+      }
+      const taken = status === 'accepted';
+      expect((await t.bob.sync()).meals).toHaveLength(taken ? 1 : 0);
+      expect(await t.bob.files()).toHaveLength(taken ? 1 : 0);
+      expect(await offers(t)).toEqual([]);
+    },
+  );
+
+  it('is told how a closed offer ended (AC-E.7)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza], true));
+    t.db.prepare('UPDATE splits SET expires_at = 1').run();
+    // Overdue, not swept yet.
+    expect(await offers(t)).toEqual([]);
+    expect(await accept(t, split.id)).toMatchObject(closed('expired'));
+    expect(await decline(t, split.id)).toMatchObject(closed('expired'));
+    expect(await t.bob.files()).toEqual([]);
+    const next = await t.send(await t.addMeal([pizza]));
+    await t.act(next.split.id, 'recall', { restore: false });
+    expect(await accept(t, next.split.id)).toMatchObject(closed('recalled'));
+    expect(await decline(t, next.split.id)).toMatchObject(closed('recalled'));
+  });
+
+  it('is the only one who can answer (AC-H.5)', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza]));
+    for (const who of [t.ann, t.eve]) {
+      expect((await accept(t, split.id, {}, who)).status).toBe(404);
+      expect((await decline(t, split.id, who)).status).toBe(404);
+    }
+    expect((await t.bob.call('POST', '/offers/x/decline')).status).toBe(404);
+    expect(await offers(t)).toHaveLength(1);
+  });
+
+  it('declines: the photo is gone, the sender knows and can take it back (AC-H.6)', async () => {
+    const t = await setup();
+    const meal = await t.addMeal([pizza], true);
+    const { split } = await t.send(meal);
+    const id = t.copyId(split.id);
+    const { rev } = await t.bob.sync();
+    expect((await decline(t, split.id)).status).toBe(204);
+    expect((await t.bob.raw('GET', `/photos/${id}`)).status).toBe(404);
+    expect(await t.bob.files()).toEqual([]);
+    expect(await t.bob.sync(rev)).toMatchObject({ meals: [], offers: [] });
+    expect(await decline(t, split.id)).toMatchObject(closed('declined'));
+    expect(await accept(t, split.id)).toMatchObject(closed('declined'));
+    const back = await t.act(split.id, 'restore');
+    expect(dishes(back.body.meal!)).toEqual(dishes(meal));
+  });
+
+  it("keeps the photo after the sender's meal and account are deleted (AC-E.8, H.7)", async () => {
+    const t = await setup();
+    retention(t, null);
+    const meal = await t.addMeal([pizza], true);
+    const { split } = await t.send(meal);
+    const { body } = await accept(t, split.id);
+    expect(body.photo).toEqual({ id: t.copyId(split.id), full: true });
+    await t.ann.call('DELETE', `/meals/${meal.id}`);
+    t.db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(t.eve.id);
+    await t.eve.call('DELETE', `/admin/users/${t.ann.id}`);
+    await sweepPhotos(t.db, t.dataDir, Date.now() + 90 * DAY);
+    expect((await t.bob.sync()).meals).toEqual([body]);
+    const photo = await t.bob.raw('GET', `/photos/${body.photo!.id}?size=full`);
+    expect(photo.status).toBe(200);
+  });
+
+  // Eaten on 2026-05-01: ten days are over, ten thousand are not (AC-E.9).
+  it.each([
+    [null, true, true],
+    [10_000, true, true],
+    [10, true, false],
+    [0, true, false],
+    [null, false, false],
+  ])(
+    'keeps the photo for %s days, sent full: %s -> full: %s',
+    async (days, sentFull, full) => {
+      const t = await setup();
+      retention(t, days);
+      const meal = await t.addMeal([pizza], true);
+      if (!sentFull) t.db.prepare('UPDATE meals SET photo_full = 0').run();
+      const { split } = await t.send(meal);
+      expect((await accept(t, split.id)).body.photo).toMatchObject({ full });
+      expect(await t.bob.files()).toHaveLength(full ? 2 : 1);
+      expect(
+        t.db
+          .prepare('SELECT photo_expires_at FROM meals WHERE user_id = ?')
+          .pluck()
+          .get(t.bob.id),
+      ).toBe(full && days ? Date.parse(when.eatenAt) + days * DAY : null);
+    },
+  );
+
+  it('can accept when the photo is lost from the disk', async () => {
+    const t = await setup();
+    const { split } = await t.send(await t.addMeal([pizza], true));
+    await rm(join(t.dataDir, 'photos', String(t.bob.id)), { recursive: true });
+    const res = await accept(t, split.id);
+    expect(res.status).toBe(201);
+    expect(res.body.photo).toBeNull();
   });
 });

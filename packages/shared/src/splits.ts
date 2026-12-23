@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { Meal } from './meals.js';
+import type { IllustrationId } from './illustrations/dictionary.js';
+import type { Micros } from './micros/micros.js';
+import { mealInputSchema, type Meal, type MealType } from './meals.js';
+import type { DishUnit } from './units.js';
 
 /** Most parts a dish is split into (AC-B.2). */
 export const SPLIT_PARTS_MAX = 12;
@@ -51,4 +54,44 @@ export interface SplitResult {
   split: Split;
   /** The sender's meal now; null when it is deleted. */
   meal: Meal | null;
+}
+
+/** `POST /api/offers/:id/accept`: the recipient's own day and time (ADR-0073 §4). */
+export const offerAcceptSchema = mealInputSchema.pick({
+  eatenAt: true,
+  tzOffsetMin: true,
+  localDate: true,
+  mealType: true,
+});
+export type OfferAccept = z.infer<typeof offerAcceptSchema>;
+
+/** A dish of an offer: only the given part, nothing about the whole. */
+export interface OfferItem {
+  name: string;
+  /** Null only for a dish with kcal alone. */
+  grams: number | null;
+  unit: DishUnit | null;
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+  micros: Micros | null;
+  /** As the sender saw it. */
+  illustration: IllustrationId | 'quick';
+  /** Estimated from a photo. */
+  estimated: boolean;
+}
+
+/** A waiting offer as its recipient sees it (ADR-0073 §4). */
+export interface Offer {
+  id: number;
+  fromName: string;
+  eatenAt: string;
+  mealType: MealType;
+  /** The sender logged this night meal on the day before. */
+  prevDay: boolean;
+  /** Null also when the sender chose not to send it. */
+  photo: Meal['photo'];
+  expiresAt: string;
+  items: OfferItem[];
 }
