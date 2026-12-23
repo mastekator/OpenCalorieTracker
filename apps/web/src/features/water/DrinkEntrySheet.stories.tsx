@@ -182,6 +182,27 @@ export const MicrosPhotoRussian: Story = {
   ...MicrosPhoto,
   globals: { locale: 'ru' },
 };
+/** A mixed drink (OCT-1270): what the estimate was counted from. */
+const LATTE = entry({
+  ...PHOTO,
+  name: 'Latte',
+  micros: {
+    ...PHOTO.micros,
+    known: { calciumMg: 0.8, potassiumMg: 0.8 },
+    photo: {
+      items: [
+        { name: 'Milk', grams: 190, known: true },
+        { name: 'Coffee', grams: 45, known: true },
+        { name: 'Caramel syrup', grams: 15, known: false },
+      ],
+    },
+  },
+});
+export const MicrosComposite: Story = { args: { entry: LATTE, ...micros } };
+export const MicrosCompositeDark: Story = {
+  ...MicrosComposite,
+  globals: dark,
+};
 /** The «From the package» step of the sheet. */
 export const MicrosPackage: Story = {
   ...MicrosNone,

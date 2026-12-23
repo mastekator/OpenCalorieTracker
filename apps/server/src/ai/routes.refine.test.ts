@@ -508,3 +508,54 @@ it('adds micronutrients of a plain food for its grams, without another AI call (
   expect(dishes[1]).not.toHaveProperty('micros');
   expect(model.doGenerateCalls).toHaveLength(1);
 });
+
+it('asks for ingredients only with the micros module on; a retry joins its own answer (ADR-0074 §1)', async () => {
+  const bowl = {
+    ...egg,
+    name: 'Banana bowl',
+    grams: 200,
+    kcal: 178,
+    ref: 'd1',
+  };
+  const model = mockModel(
+    { dishes: [bowl] },
+    {
+      dishes: [
+        {
+          ...bowl,
+          ingredients: [
+            { name: 'Banana', food: 'banana, raw', grams: 100, kcal: 89 },
+          ],
+        },
+      ],
+    },
+  );
+  const t = await setup(model);
+  const ids = { requestId: randomUUID(), sessionId: randomUUID() };
+  const ask = async () =>
+    ((await (await t.refine(ids)).json()) as { dishes: object[] }).dishes[0];
+  const asked = (call: number) => {
+    const { prompt, responseFormat } = model.doGenerateCalls[call]!;
+    return [
+      JSON.stringify(prompt).includes('heaviest first'),
+      JSON.stringify(responseFormat).includes('ingredients'),
+    ];
+  };
+  expect(await ask()).not.toHaveProperty('micros');
+  expect(asked(0)).toEqual([false, false]);
+
+  t.db.prepare('UPDATE users SET micros_enabled = 1').run();
+  for (let i = 0; i < 2; i++) {
+    const dish = await ask();
+    expect(dish).toMatchObject({
+      grams: 200,
+      kcal: 178,
+      micros: {
+        photo: { items: [{ name: 'Banana', grams: 200, known: true }] },
+      },
+    });
+    expect(dish).not.toHaveProperty('ingredients');
+  }
+  expect(asked(1)).toEqual([true, true]);
+  expect(model.doGenerateCalls).toHaveLength(2);
+});

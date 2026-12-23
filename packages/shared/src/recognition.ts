@@ -66,6 +66,8 @@ export const recognizedDishSchema = z.object({
   fiberG: z.number().nullable().optional(),
   /** From the model (ADR-0056 §1): a plain food in English with its state, "buckwheat, boiled". Never leaves the server. */
   food: z.string().nullable().optional(),
+  /** From the model (ADR-0074 §1): what a composite dish is made of. Never leaves the server. */
+  ingredients: z.array(z.custom<DishIngredient>()).optional(),
   /** From the server: the gross weight and the edible share `grams` was computed from. */
   edible: edibleSchema.optional(),
   /** From the server (ADR-0056 §3): the built-in food this dish matches; the dish's own numbers stay the model's. */
@@ -339,6 +341,56 @@ export const refineModelDietSchema = refineModelSchema.extend({
         ...mayContainField,
       }),
     )
+    .refine(lengthIn(0, 20)),
+});
+
+/** One ingredient of a composite dish, for its grams in the dish (ADR-0074 §1). */
+const dishIngredientSchema = z.object({
+  name: z.string().refine((s) => s.trim() !== ''),
+  food: looseFood,
+  grams: z.number().refine((g) => g > 0),
+  kcal: z.number().refine((k) => k >= 0),
+});
+export type DishIngredient = z.infer<typeof dishIngredientSchema>;
+const MAX_INGREDIENTS = 10;
+
+/** Bad rows are dropped and anything but an array is an empty list, so it never fails the answer. */
+const ingredientsField = {
+  ingredients: z.preprocess(
+    (v) =>
+      Array.isArray(v)
+        ? v
+            .filter((r) => dishIngredientSchema.safeParse(r).success)
+            .slice(0, MAX_INGREDIENTS)
+        : [],
+    z.array(dishIngredientSchema),
+  ),
+};
+
+/** The four schemas with `ingredients` on each dish, sent only with the micronutrients module on; without it they stay byte for byte. */
+export const packageModelIngredientsSchema = packageModelSchema.extend({
+  dishes: z
+    .array(packageModelDishSchema.extend(ingredientsField))
+    .refine(lengthIn(0, 20)),
+});
+export const packageModelDietIngredientsSchema = packageModelSchema.extend({
+  dishes: z
+    .array(
+      packageModelDishSchema.extend({
+        ...mayContainField,
+        ...ingredientsField,
+      }),
+    )
+    .refine(lengthIn(0, 20)),
+});
+export const refineModelIngredientsSchema = refineModelSchema.extend({
+  dishes: z
+    .array(refineModelSchema.shape.dishes.element.extend(ingredientsField))
+    .refine(lengthIn(0, 20)),
+});
+export const refineModelDietIngredientsSchema = refineModelSchema.extend({
+  dishes: z
+    .array(refineModelDietSchema.shape.dishes.element.extend(ingredientsField))
     .refine(lengthIn(0, 20)),
 });
 

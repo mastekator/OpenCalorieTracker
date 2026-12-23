@@ -60,6 +60,55 @@
   font-style: italic;
 }
 
+/* What a composite dish's estimate was counted from (ADR-0074). */
+.dish-micros__from {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-separator);
+}
+
+.dish-micros__from h4 {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dish-micros__from ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dish-micros__from li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.dish-micros__from li[data-out] {
+  color: var(--color-text-secondary);
+}
+
+.dish-micros__from li > :first-child {
+  flex: 999 1 7em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.dish-micros__from li > :last-child {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+  text-align: end;
+}
+
 .dish-micros__tag {
   display: inline-block;
   padding: 0 var(--space-2);

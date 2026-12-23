@@ -154,6 +154,16 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
     return row;
   };
 
+  /** 0 when a set of the model test cannot be read: the settings screen must open without it. */
+  const caseCount = (cases: Promise<unknown[]>[]) =>
+    Promise.all(cases).then(
+      (sets) => sets.flat().length,
+      (err) => {
+        console.error('[error] model test cases:', err);
+        return 0;
+      },
+    );
+
   const aiStatus = async (): Promise<AdminAiStatus> => {
     const { settings = null, model = null } = ai.current() ?? {};
     const saved = savedAiRow(db, secrets);
@@ -183,9 +193,8 @@ export function adminRoutes({ config, db, ai, secrets, chatgpt }: RouteDeps) {
       fallback: fallbackStatus(),
       fallbackStats: fallbackStats(),
       state,
-      testPhotoCount: (await readExpected()).photos.length,
-      reportCaseCount:
-        (await readReportCases()).length + (await readCheckinCases()).length,
+      testPhotoCount: await caseCount([readExpected().then((e) => e.photos)]),
+      reportCaseCount: await caseCount([readReportCases(), readCheckinCases()]),
       checkedAt,
       ...redacted(details, settings?.apiKey),
     };

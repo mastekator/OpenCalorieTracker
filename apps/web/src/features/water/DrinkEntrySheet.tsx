@@ -397,6 +397,7 @@ function Form({
           micros={preview.micros}
           source={entry.barcode ? 'barcode' : 'manual'}
           amount={volume(preview.ml)}
+          units={units}
           onPack={locked ? undefined : () => setPacking(true)}
         />
       )}

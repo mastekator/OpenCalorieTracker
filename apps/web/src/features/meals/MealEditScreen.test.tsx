@@ -1275,6 +1275,32 @@ describe('MealEditScreen: recipes (OCT-160 §5, ADR-0023 §5–6)', () => {
     });
   });
 
+  it('OCT-1270: «Use the recipe» drops the photo’s ingredients, «Undo» brings them back', async () => {
+    const micros = {
+      ironMg: 2,
+      photo: { items: [{ name: 'Groats', grams: 150, known: true }] },
+    };
+    const onSave = await open({
+      dishes: [{ ...buckwheat, micros }],
+      microsEnabled: true,
+    });
+    const listed = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Buckwheat' }));
+      const sheet = within(screen.getByRole('dialog'));
+      const found = !!sheet.queryByText('Counted from ingredients');
+      fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+      return found;
+    };
+    expect(listed()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Use the recipe' }));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    expect(listed()).toBe(false);
+    fireEvent.click(undo);
+    expect(listed()).toBe(true);
+    await save();
+    expect(onSave.mock.calls[0]![0].items[0]).toMatchObject({ micros });
+  });
+
   it('AC-4.5: «Manually» → recipe → «Add» → «Save», four taps', async () => {
     const onSave = await open({ dishes: [], manual: 'user', recipes: [PILAF] });
     expect(screen.getByText('My recipes · recent')).toBeTruthy();
@@ -2017,6 +2043,42 @@ describe('MealEditScreen: «Cooked at home» in manual entry (OCT-634)', () => {
     expect(item).toMatchObject({ micros: { fiberG: expect.closeTo(5) } });
   });
 
+  it('OCT-1270: «Earlier» repeats a photo dish with its ingredients', async () => {
+    const micros = {
+      ironMg: 2,
+      photo: { items: [{ name: 'Lentils', grams: 90, known: true }] },
+    };
+    const { save } = await open(
+      [
+        {
+          name: 'Lentil soup',
+          grams: 300,
+          kcal: 240,
+          proteinG: 15,
+          fatG: 6,
+          carbsG: 30,
+          micros,
+          eatenAt: '2026-11-14T12:00:00.000Z',
+        } as HistoryDish,
+      ],
+      true,
+    );
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'lentil' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Lentil soup/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const [item] = await save();
+    expect(item).toMatchObject({
+      micros: {
+        ironMg: expect.closeTo(2),
+        photo: {
+          items: [{ name: 'Lentils', grams: expect.closeTo(90), known: true }],
+        },
+      },
+    });
+  });
+
   it('«Earlier» repeats a dish without the cooked link (AC-12)', async () => {
     const { save } = await open([
       {
@@ -2251,6 +2313,51 @@ describe('MealEditScreen: «Find in database» in the dish sheet (OCT-604)', () 
     await pickBuckwheat();
     expect(estimate()).toBeNull();
     expect(within(sheet()).queryByText(/[≈≥]/)).toBeNull();
+    done();
+    open('Buckwheat, boiled');
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));
+    const [item] = await save();
+    expect(item).toMatchObject({ source: 'ai', micros });
+  });
+
+  it('OCT-1270: a composite dish’s ingredients follow the weight, go with «Find in database», come back with «Undo»', async () => {
+    const micros = {
+      fiberG: 3,
+      ironMg: 2,
+      known: { ironMg: 0.8 },
+      photo: {
+        items: [
+          { name: 'Stock', grams: 50, known: false },
+          { name: 'Oats', grams: 150, known: true },
+        ],
+      },
+    };
+    const { save } = await setup({
+      dishes: [{ ...oatmeal, micros }],
+      microsEnabled: true,
+    });
+    const rows = () => {
+      const from = within(sheet()).queryByText('Counted from ingredients');
+      return from
+        ? within(from.parentElement!)
+            .getAllByRole('listitem')
+            .map((li) => li.textContent)
+        : null;
+    };
+    const full = ['Oats150\u00a0g', 'Stock50\u00a0g\u00a0· not counted'];
+    open('Oatmeal');
+    expect(rows()).toEqual(full);
+    const weight = within(sheet()).getByRole('textbox', { name: /^Weight/ });
+    fireEvent.change(weight, { target: { value: '' } });
+    expect(rows()).toEqual(full);
+    fireEvent.change(weight, { target: { value: '100' } });
+    expect(rows()).toEqual([
+      'Oats75\u00a0g',
+      'Stock25\u00a0g\u00a0· not counted',
+    ]);
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await pickBuckwheat();
+    expect(rows()).toBeNull();
     done();
     open('Buckwheat, boiled');
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Undo' }));

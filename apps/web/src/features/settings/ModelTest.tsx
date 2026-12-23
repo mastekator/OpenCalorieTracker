@@ -224,6 +224,9 @@ export function ModelTest({
     AI_PROVIDERS[id].name ?? t('ai.compatible');
   const otherStatus = { ...status, source: null, savedInactive: false };
 
+  // The server could read neither set.
+  if (!status.testPhotoCount && !status.reportCaseCount) return null;
+
   const notes = [
     report && !draft.reportModel && t('ai.test.report_same'),
     !fallback && (env ? t('ai.test.current') : dirty && t('ai.test.unsaved')),

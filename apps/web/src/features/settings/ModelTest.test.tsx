@@ -112,17 +112,17 @@ function serve(
   return fetch;
 }
 
-async function mount(onFinished?: () => void, d = draft, dirty = false) {
+async function mount(
+  onFinished?: () => void,
+  d = draft,
+  dirty = false,
+  s = status,
+) {
   render(
     <I18nProvider>
       <ToastProvider>
         <div data-testid="ready">
-          <Harness
-            status={status}
-            draft={d}
-            dirty={dirty}
-            onFinished={onFinished}
-          />
+          <Harness status={s} draft={d} dirty={dirty} onFinished={onFinished} />
         </div>
       </ToastProvider>
     </I18nProvider>,
@@ -139,6 +139,35 @@ afterEach(() => {
 });
 
 describe('Model test', () => {
+  it.each([
+    ['photos', { testPhotoCount: 0 }, 'Photos', 'Reports'],
+    ['reports', { reportCaseCount: 0 }, 'Reports', 'Photos'],
+  ])(
+    'no %s to test: only the switch, the other kind still runs',
+    async (_, patch, empty, other) => {
+      serve({ 'GET /api/admin/ai/tests': [] });
+      await mount(undefined, draft, false, { ...status, ...patch });
+      const start = () =>
+        screen.queryByRole('button', { name: /^(Test model|Check reports)$/ });
+      fireEvent.click(screen.getByRole('radio', { name: empty }));
+      expect(start()).toBeNull();
+      expect(screen.getByText('Model test')).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: other }));
+      expect(start()).toBeTruthy();
+    },
+  );
+
+  it('neither set: no block', async () => {
+    serve({ 'GET /api/admin/ai/tests': [] });
+    await mount(undefined, draft, false, {
+      ...status,
+      testPhotoCount: 0,
+      reportCaseCount: 0,
+    });
+    expect(screen.queryByText('Model test')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
   it.each(['', '   '])(
     'no model (%j): the target has no empty segment',
     async (model) => {

@@ -98,6 +98,12 @@ const calls: [string, () => Promise<unknown>][] = [
         [],
         [],
         { ...NO_DIET, avoid: ['gluten_free'] },
+        [],
+        undefined,
+        true,
+      );
+      console.log(
+        `live-contract recognize diet ingredients=${dishes.map((d) => d.ingredients?.length ?? 0)}`,
       );
       // Prompt 26 lost this mark before the diet rule was fixed (OCT-1236).
       if (!dishes.some((d) => d.mayContain?.items.includes('gluten')))
@@ -128,6 +134,7 @@ const calls: [string, () => Promise<unknown>][] = [
             ],
             text: 'it is two bananas',
             locale: 'en',
+            withIngredients: true,
           },
         ),
       ),

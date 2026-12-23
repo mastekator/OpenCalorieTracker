@@ -5,11 +5,13 @@ import {
   microSign,
   type MicroKey,
   type Micros,
+  type Units,
 } from '@oct/shared';
 import { Signed } from '../../features/micros/MicrosLine';
 import { microNum, microUnit } from '../../features/micros/share';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
+import { useWeight } from '../weightUnits';
 import './DishMicros.css';
 
 /** Sources with a «How it was counted» line; others show the list only (OCT-819). */
@@ -22,6 +24,8 @@ type Props = {
   source: string;
   /** The current weight as text, e.g. «250 g». */
   amount: string;
+  /** For the grams of a composite dish's ingredients. */
+  units?: Units;
   /** Opens «From the package» (ADR-0064 §6); none: the module's entry isn't offered here. */
   onPack?: () => void;
 };
@@ -30,8 +34,9 @@ type Props = {
 const PACK_SOURCES: readonly string[] = ['barcode', 'label', 'manual'];
 
 /** «Dish» sheet with the micros module on: fiber and micronutrients for the current weight (ADR-0053 §8). */
-export function DishMicros({ micros, source, amount, onPack }: Props) {
+export function DishMicros({ micros, source, amount, units, onPack }: Props) {
   const { t, locale } = useT();
+  const w = useWeight(units);
   const value = (k: MicroKey, v: number, estimated: boolean) =>
     `${microNum(locale, v, estimated)}\u00a0${t(`micros.unit.${microUnit(k)}`)}`;
   const noData = (
@@ -58,10 +63,30 @@ export function DishMicros({ micros, source, amount, onPack }: Props) {
       : undefined;
   // The model's fiber alone is no estimate of vitamins and minerals.
   const found = estimated.some((k) => k !== 'fiberG');
+  // A value from the package: the ingredients no longer tell where the numbers come from.
+  const items = label.length ? [] : (micros?.photo?.items ?? []);
+  const ingredients = [...items].sort(
+    (a, b) => Number(b.known) - Number(a.known) || b.grams - a.grams,
+  );
+  // The best covered nutrient's share; one without a share (the model's fiber) says nothing of it.
+  const share = items.some((i) => !i.known)
+    ? Math.max(0, ...Object.values(micros?.known ?? {}))
+    : 0;
+  const least = w.us ? 0.1 : 1;
+  const weight = (g: number) =>
+    w.show(g) < least / 2 ? `<${w.text(w.toG(least))}` : w.text(g);
   return (
     <section className="dish-micros">
       {src && (
-        <p>{t(found ? 'micros.dish.src_photo' : `micros.dish.src.${src}`)}</p>
+        <p>
+          {t(
+            !found
+              ? `micros.dish.src.${src}`
+              : micros?.photo?.items?.length
+                ? 'micros.dish.src_ingredients'
+                : 'micros.dish.src_photo',
+          )}
+        </p>
       )}
       <h3 className="dish-micros__title">
         {t('micros.dish.title', { amount })}
@@ -107,6 +132,37 @@ export function DishMicros({ micros, source, amount, onPack }: Props) {
           </div>
         ))}
       </dl>
+      {ingredients.length > 0 && (
+        <div className="dish-micros__from">
+          <h4>{t('micros.dish.from')}</h4>
+          <ul role="list">
+            {ingredients.map((i, n) => (
+              <li key={n} data-out={!i.known || undefined}>
+                <span>{i.name}</span>
+                <span>
+                  {weight(i.grams)}
+                  {!i.known && (
+                    <>
+                      {'\u00a0· '}
+                      <i>{t('micros.dish.not_counted')}</i>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {share > 0 && (
+            <p>
+              {t('micros.dish.share', {
+                // Never «100 %» while something is not counted.
+                percent: new Intl.NumberFormat(locale, {
+                  style: 'percent',
+                }).format(Math.min(share, 0.99)),
+              })}
+            </p>
+          )}
+        </div>
+      )}
       {photo && !found && !allLabel && <p>{t('micros.dish.photo_none')}</p>}
       {pack && (
         <Button variant="plain" small onClick={onPack}>
