@@ -65,10 +65,11 @@ const INVITES =
 /** What is wrong with the question in a reply, or null. */
 const askError = (reply: string, want: RegExp | null | undefined) => {
   if (want === undefined) return null;
-  const questions = reply.match(/[^.!?]*\?/g) ?? [];
-  if (want === null)
-    return questions.length || INVITES.test(reply) ? 'asks again' : null;
-  return questions.some((q) => want.test(q)) ? null : `does not ask ${want}`;
+  const asked = (reply.match(/[^.!?]+[.!?]*/g) ?? []).filter(
+    (q) => q.includes('?') || INVITES.test(q),
+  );
+  if (want === null) return asked.length ? 'asks again' : null;
+  return asked.some((q) => want.test(q)) ? null : `does not ask ${want}`;
 };
 
 const cases: Case[] = [
