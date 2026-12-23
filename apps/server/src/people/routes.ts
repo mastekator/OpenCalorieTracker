@@ -14,7 +14,9 @@ import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { randomCode, setupCodeHash } from '../setup/code.js';
-import { bumpPeople, readPeople, removeLink } from './links.js';
+import { removeSplitPhotos } from '../splits/close.js';
+import { bumpPeople } from '../sync/rev.js';
+import { readPeople, removeLink } from './links.js';
 
 const HOUR = 60 * 60 * 1000;
 export const PEOPLE_INVITE_TTL = 24 * HOUR;
@@ -61,7 +63,7 @@ function findInvite(db: Database, code: string, userId: number, now: number) {
 }
 
 /** Links between users (ADR-0072 §3): session only, absent from API v1 and MCP. */
-export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
+export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
   // shortcut: per-process fixed window; fine for one container, a restart resets it.
   const fails = new Map<number, { start: number; count: number }>();
 
@@ -222,17 +224,18 @@ export function peopleRoutes({ db }: Pick<AppDeps, 'db'>) {
         return c.json(person);
       },
     )
-    .delete('/people/:id', requireUser, (c) => {
+    .delete('/people/:id', requireUser, async (c) => {
       const userId = c.var.user.id;
       const id = rowId(c.req.param('id'));
-      db.transaction(() => {
+      const photos = db.transaction(() => {
         const personId = db
           .prepare('SELECT person_id FROM people WHERE id = ? AND user_id = ?')
           .pluck()
           .get(id, userId) as number | undefined;
         if (personId === undefined) throw new ApiError(404, 'not_found');
-        removeLink(db, userId, personId);
+        return removeLink(db, userId, personId);
       })();
+      await removeSplitPhotos(config.dataDir, photos);
       return c.body(null, 204);
     });
 }

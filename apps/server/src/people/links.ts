@@ -1,6 +1,11 @@
 import type { Database } from 'better-sqlite3';
 import type { Person } from '@oct/shared';
-import { bumpRev } from '../sync/rev.js';
+import {
+  closeSplits,
+  forgetRecipient,
+  type SplitPhoto,
+} from '../splits/close.js';
+import { bumpPeople } from '../sync/rev.js';
 
 const SHARE_COLUMNS = { dishes: 'share_dishes' } as const;
 
@@ -17,12 +22,6 @@ export const sharesWith = (
     )
     .pluck()
     .get(ownerId, viewerId) === 1;
-
-/** The user's list of people changed: the next sync sends it whole (ADR-0072 §4). */
-export const bumpPeople = (db: Database, userId: number) =>
-  db
-    .prepare('UPDATE users SET people_rev = ? WHERE id = ?')
-    .run(bumpRev(db, userId), userId);
 
 export const linkedIds = (db: Database, userId: number) =>
   db
@@ -57,8 +56,15 @@ export function readPeople(db: Database, userId: number): Person[] {
   }));
 }
 
-/** Removes both sides of a link; call inside a transaction. */
-export function removeLink(db: Database, userId: number, personId: number) {
+/**
+ * Removes both sides of a link and closes the offers between them; call inside a transaction, then
+ * `removeSplitPhotos` with what it returns.
+ */
+export function removeLink(
+  db: Database,
+  userId: number,
+  personId: number,
+): SplitPhoto[] {
   db.prepare(
     `DELETE FROM people
      WHERE (user_id = @userId AND person_id = @personId)
@@ -66,10 +72,22 @@ export function removeLink(db: Database, userId: number, personId: number) {
   ).run({ userId, personId });
   bumpPeople(db, userId);
   bumpPeople(db, personId);
+  return closeSplits(
+    db,
+    'canceled',
+    '(from_user = @userId AND to_user = @personId) OR (from_user = @personId AND to_user = @userId)',
+    { userId, personId },
+  );
 }
 
-/** Before a user is deleted, in the same transaction: the cascade alone tells the others nothing. */
-export function leavePeople(db: Database, userId: number) {
-  for (const personId of linkedIds(db, userId))
-    removeLink(db, userId, personId);
+/**
+ * Before a user is deleted, in the same transaction: the cascade alone tells the others nothing.
+ * Returns the photos to remove, read before their rows cascade away.
+ */
+export function leavePeople(db: Database, userId: number): SplitPhoto[] {
+  const photos = linkedIds(db, userId).flatMap((personId) =>
+    removeLink(db, userId, personId),
+  );
+  forgetRecipient(db, userId);
+  return photos;
 }
