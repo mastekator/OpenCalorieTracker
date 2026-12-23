@@ -235,6 +235,17 @@ describe('MealEditScreen: a saved meal (OCT-19 §3.1)', () => {
     expect(Object.keys(patch)).toEqual(['items']);
   });
 
+  it('an edit keeps what was given away and leaves the split mark alone (ADR-0073 §2)', async () => {
+    const { onPatch } = await setup(
+      saved({ split: true, items: [{ ...saved().items[0]!, givenG: 100 }] }),
+    );
+    fireEvent.change(weight(), { target: { value: '400' } });
+    await act(async () => fireEvent.click(button('Save')));
+    const patch = onPatch.mock.calls[0]![0]!;
+    expect(patch.items?.[0]).toMatchObject({ grams: 400, givenG: 100 });
+    expect(Object.keys(patch)).toEqual(['items']);
+  });
+
   it('a drink keeps its ml: shown as ml, saved with unit ml (ADR-0038 §4)', async () => {
     const juice = { ...saved().items[0]!, name: 'Juice', grams: 500 };
     const { onPatch } = await setup(
@@ -1410,6 +1421,38 @@ describe('recalculation from the photo (OCT-62)', () => {
         items: [expect.objectContaining({ name: 'Porridge', source: 'ai' })],
       },
     });
+  });
+
+  it('a split entry recalculated from the photo is the whole again; the text «Refine» keeps the part (ADR-0073 §2)', async () => {
+    const refine = () =>
+      Response.json({ dishes: [porridge], questions: [], left: null });
+    await setup(withPhoto({ split: true }));
+    fireEvent.click(button('Recalculate'));
+    await screen.findByText('Porridge');
+    fireEvent.click(button('Save'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({ recalcOffer: false, split: false });
+
+    for (const again of [true, false]) {
+      cleanup();
+      await clearLocal(9);
+      await setup(withPhoto({ split: true, recalcOffer: false }), { refine });
+      fireEvent.change(
+        screen.getByRole('textbox', { name: 'What should I fix?' }),
+        { target: { value: 'porridge' } },
+      );
+      // With a text typed there are two «Recognize again».
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: again ? 'Recognize again' : 'Refine',
+        })[0]!,
+      );
+      await screen.findByText('Porridge');
+      fireEvent.click(button('Save'));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      const { split } = sent[0]!.body as MealPatch;
+      expect(split).toBe(again ? false : undefined);
+    }
   });
 
   it('leaving after a recalculation asks, and the entry stays (AC-10.9)', async () => {

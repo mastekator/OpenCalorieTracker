@@ -6,9 +6,17 @@ export type MealContent = Pick<
   'mealType' | 'eatenAt' | 'tzOffsetMin' | 'localDate'
 > & {
   photo: { id: string } | null;
+  split?: boolean;
   items: Pick<
     Meal['items'][number],
-    'name' | 'grams' | 'unit' | 'kcal' | 'proteinG' | 'fatG' | 'carbsG'
+    | 'name'
+    | 'grams'
+    | 'unit'
+    | 'kcal'
+    | 'proteinG'
+    | 'fatG'
+    | 'carbsG'
+    | 'givenG'
   >[];
 };
 
@@ -23,6 +31,7 @@ export function applyMealPatch(
     tzOffsetMin: 'eatenAt' in patch ? patch.tzOffsetMin : meal.tzOffsetMin,
     localDate: 'eatenAt' in patch ? patch.localDate : meal.localDate,
     photo: patch.photoId !== undefined ? { id: patch.photoId } : meal.photo,
+    split: patch.split ?? meal.split,
     items: patch.items
       ? patch.items.map((i) =>
           i.source === 'quick'
@@ -33,7 +42,7 @@ export function applyMealPatch(
   };
 }
 
-/** Same type, time, photo and dishes in order: a repeat of an applied edit, not a conflict. */
+/** Same type, time, photo, split mark and dishes in order: a repeat of an applied edit, not a conflict. */
 export function sameMealContent(a: MealContent, b: MealContent): boolean {
   return (
     a.mealType === b.mealType &&
@@ -41,6 +50,7 @@ export function sameMealContent(a: MealContent, b: MealContent): boolean {
     a.tzOffsetMin === b.tzOffsetMin &&
     a.localDate === b.localDate &&
     (a.photo?.id ?? null) === (b.photo?.id ?? null) &&
+    !!a.split === !!b.split &&
     a.items.length === b.items.length &&
     a.items.every((x, i) => sameDish(x, b.items[i]!))
   );
@@ -55,7 +65,8 @@ const sameDish = (x: Dish, y: Dish) =>
   x.kcal === y.kcal &&
   x.proteinG === y.proteinG &&
   x.fatG === y.fatG &&
-  x.carbsG === y.carbsG;
+  x.carbsG === y.carbsG &&
+  (x.givenG ?? 0) === (y.givenG ?? 0);
 
 /** One dish of two versions: null on a side that lacks it (added or removed). */
 export type DishDiff<D extends Dish = Dish> = {

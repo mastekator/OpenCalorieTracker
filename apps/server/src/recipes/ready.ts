@@ -141,10 +141,10 @@ export function readyDishRoutes({ db }: AppDeps) {
           if (!dish) throw new ApiError(404, 'not_found');
           const rev = bumpRev(db, userId);
           if ('leftG' in body) {
-            // Grams logged from it on the server; the client counts its unsent ones itself (ADR-0047 §3).
+            // Grams logged from it and given away on the server; the client counts its unsent ones itself (ADR-0047 §3).
             const logged = db
               .prepare(
-                'SELECT COALESCE(SUM(grams), 0) FROM meal_items WHERE ready_dish_id = ?',
+                'SELECT COALESCE(SUM(grams + COALESCE(given_g, 0)), 0) FROM meal_items WHERE ready_dish_id = ?',
               )
               .pluck()
               .get(id) as number;

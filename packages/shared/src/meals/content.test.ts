@@ -43,6 +43,8 @@ describe('applyMealPatch + sameMealContent', () => {
     { items: [{ ...input, grams: 250 }] },
     { items: [input, input] },
     { photoId: 'p1' },
+    { split: true },
+    { items: [{ ...input, givenG: 50 }] },
     {
       eatenAt: '2026-11-20T09:00:00.000Z',
       tzOffsetMin: 180,
@@ -50,6 +52,15 @@ describe('applyMealPatch + sameMealContent', () => {
     },
   ])('a different edit is not the same: %o', (patch) => {
     expect(sameMealContent(applyMealPatch(meal, patch), meal)).toBe(false);
+  });
+
+  it('no split mark and `false` are the same, as no `givenG` and null (ADR-0073 §2)', () => {
+    expect(sameMealContent(applyMealPatch(meal, { split: false }), meal)).toBe(
+      true,
+    );
+    expect(
+      sameMealContent(meal, { ...meal, items: [{ ...dish, givenG: null }] }),
+    ).toBe(true);
   });
 
   it('dishes compare in order', () => {

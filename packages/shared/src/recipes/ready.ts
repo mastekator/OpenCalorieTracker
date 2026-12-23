@@ -39,14 +39,20 @@ export const readyDishPatchSchema = z.union([
 ]);
 export type ReadyDishPatch = z.infer<typeof readyDishPatchSchema>;
 
-/** Grams left: initial + adjustment − grams logged from this dish, never below 0. */
+/** Grams left: initial + adjustment − grams logged from this dish and given away with it, never below 0. */
 export function readyLeftG(
   dish: Pick<ReadyDish, 'id' | 'initialG' | 'adjustG'>,
-  items: { readyDishId?: number | null; grams: number | null }[],
+  items: {
+    readyDishId?: number | null;
+    grams: number | null;
+    givenG?: number | null;
+  }[],
 ) {
   let left = dish.initialG + dish.adjustG;
-  for (const i of items) if (i.readyDishId === dish.id) left -= i.grams ?? 0;
-  return Math.max(0, left);
+  for (const i of items)
+    if (i.readyDishId === dish.id) left -= (i.grams ?? 0) + (i.givenG ?? 0);
+  // Float tails go: a dish eaten whole must be 0, not 1e-16, or it stays in leftovers.
+  return Math.max(0, Math.round(left * 1e6) / 1e6);
 }
 
 /** Servings left rounded to ½, or null for a dish without servings. */

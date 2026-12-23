@@ -296,6 +296,7 @@ const savedRow = (item: Meal['items'][number]): Row =>
         ),
         ...(item.recipeId && { recipeId: item.recipeId }),
         ...(item.readyDishId && { readyDishId: item.readyDishId }),
+        ...(item.givenG && { givenG: item.givenG }),
         ...(item.foodId && { foodId: item.foodId }),
       };
 
@@ -467,6 +468,8 @@ export function MealEditScreen({
   );
   // The AI's dishes replace the entry's: saved with the offer cleared, «Restore my numbers» undoes it.
   const [recalced, setRecalced] = useState(!!recalc?.dishes);
+  // The dishes were read off the photo again, so they are the whole, not a part (ADR-0073 §2); a text «Refine» is not that.
+  const [rescanned, setRescanned] = useState(!!recalc?.dishes);
   const [mealType, setMealType] = useState<MealType>(
     () =>
       recalc?.draft.mealType ??
@@ -532,8 +535,12 @@ export function MealEditScreen({
   const capture = useCapture();
   // Pending history lookups by key; a new one with the same key cancels the old (AC-11.6).
   const lookups = useRef(new Map<string, AbortController>());
-  // «Refine» / «Recognize again» (ADR-0020 §9); «Undo» brings back the list and `recalced`.
-  const refine = useRefine<{ rows: Row[]; recalced: boolean }>();
+  // «Refine» / «Recognize again» (ADR-0020 §9); «Undo» brings back the list and both marks.
+  const refine = useRefine<{
+    rows: Row[];
+    recalced: boolean;
+    rescanned: boolean;
+  }>();
   const [refineText, setRefineText] = useState('');
   /** Save was pressed with text still in Refine (OCT-776). */
   const [unsent, setUnsent] = useState(false);
@@ -1041,7 +1048,7 @@ export function MealEditScreen({
     lastRefine.current = input;
     setApplied(null);
     const before = rows;
-    const res = await refine.run(input, { rows, recalced });
+    const res = await refine.run(input, { rows, recalced, rescanned });
     if (!res) return;
     const next = (input.mode === 'again' ? applyAgain : applyRefine)(
       before,
@@ -1052,6 +1059,7 @@ export function MealEditScreen({
     setApplied(next);
     // Saved with the current model on its AI dishes, like a recalculation (AC-4.3).
     setRecalced(true);
+    if (input.mode === 'again') setRescanned(true);
     setRefineText('');
     // Hints work for the dishes the AI added or changed too (AC-3.5).
     const fresh = next.rows.filter((r) => next.marks[r.id]).slice(0, 20);
@@ -1059,7 +1067,7 @@ export function MealEditScreen({
   }
   // Local, no request: works offline and costs no refinement (ADR-0020 §4).
   const answerRow = (row: Row, shown: ShownQuestion, option: number) => {
-    refine.remember({ rows, recalced });
+    refine.remember({ rows, recalced, rescanned });
     answeredRow.current = row.id;
     const recipe = shown.options[option]!.recipe;
     const next = answer(rows, row.id, shown.at[option]!, recipe);
@@ -1089,6 +1097,7 @@ export function MealEditScreen({
     });
     setRows(before.rows);
     setRecalced(before.recalced);
+    setRescanned(before.rescanned);
     setApplied(null);
   };
 
@@ -1105,6 +1114,7 @@ export function MealEditScreen({
         recalcOffer: false,
         refineSessionId: refine.sessionId,
       }),
+      ...(rescanned && meal?.split && { split: false }),
       ...(changed.photoId && { photoId: changed.photoId }),
       ...(changed.when && {
         eatenAt: at.toISOString(),
@@ -1195,6 +1205,7 @@ export function MealEditScreen({
         onClick: () => {
           setRows(recalc.draft.rows);
           setRecalced(false);
+          setRescanned(false);
         },
       },
     });
