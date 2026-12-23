@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type {
   FoodHit,
   FoodSearchResponse,
@@ -12,7 +18,7 @@ import type { BarcodeResult } from '../../data/products';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import { ManualDishSheet } from './ManualDishSheet';
-import type { SearchFoods, SearchOff } from './FoodSearch';
+import { CLICK_WAIT_MS, type SearchFoods, type SearchOff } from './FoodSearch';
 
 beforeEach(() => {
   localStorage.clear();
@@ -581,5 +587,59 @@ describe('Open Food Facts by name (OCT-603)', () => {
     pending.apples!({ products: [], off: 'found' });
     await screen.findByRole('button', { name: 'Fill in manually' });
     expect(screen.queryByRole('button', { name: /Buckwheat bar/ })).toBeNull();
+  });
+});
+
+describe('an answer while a row is pressed (OCT-1332)', () => {
+  /** «Fill in yourself» is pressed, then the database finds nothing. */
+  async function pressed() {
+    let respond!: (r: FoodSearchResponse) => void;
+    const foods = vi.fn<SearchFoods>(
+      () => new Promise((resolve) => (respond = resolve)),
+    );
+    const { search } = await setup({ foods });
+    search('syrniki');
+    await waitFor(() => expect(foods).toHaveBeenCalled());
+    const row = screen.getByRole('button', { name: /^Fill in yourself/ });
+    fireEvent.pointerDown(row);
+    await act(async () => respond(answer()));
+    expect(row.isConnected).toBe(true);
+    expect(screen.queryByText('Nothing found')).toBeNull();
+    return row;
+  }
+
+  it('the row stays until the click, which opens the form', async () => {
+    const row = await pressed();
+    fireEvent.pointerUp(row);
+    fireEvent.click(row);
+    expect(screen.getByLabelText(/^Weight/)).toBeTruthy();
+  });
+
+  it('a cancelled press (scrolling) shows the answer at once', async () => {
+    fireEvent.pointerCancel(await pressed());
+    expect(screen.getByText('Nothing found')).toBeTruthy();
+  });
+
+  it('a release outside the sheet, without a click, shows the answer', async () => {
+    await pressed();
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerUp(document.body);
+      expect(screen.queryByText('Nothing found')).toBeNull();
+      act(() => vi.advanceTimersByTime(CLICK_WAIT_MS));
+      expect(screen.getByText('Nothing found')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('new text while pressed is not held back', async () => {
+    await pressed();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'kefir' },
+    });
+    expect(
+      screen.getByRole('button', { name: /^Fill in yourself.*kefir/ }),
+    ).toBeTruthy();
   });
 });
