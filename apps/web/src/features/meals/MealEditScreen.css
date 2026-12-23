@@ -127,10 +127,6 @@
   gap: var(--space-1) var(--space-2);
 }
 
-.meal-edit__recalc .button {
-  width: auto;
-}
-
 .meal-edit__estimate-row {
   display: flex;
   flex-wrap: wrap;

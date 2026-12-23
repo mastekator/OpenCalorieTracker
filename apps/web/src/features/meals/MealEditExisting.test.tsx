@@ -1673,6 +1673,21 @@ describe('recalculation from the photo (OCT-62)', () => {
       );
     });
 
+    it('«Undo» goes away once the AI refines the part', async () => {
+      await setup(dinner({ photo: { id: 'p1', full: true } }), {
+        offline: true,
+        refine: () => new Promise<Response>(() => {}) as never,
+      });
+      fireEvent.click(button('Split'));
+      await keep();
+      await undo();
+      fireEvent.click(button('Recognize again'));
+      confirmWhole();
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(),
+      );
+    });
+
     it('a part under 1 g keeps the entry valid', async () => {
       const [salt] = saved().items;
       await setup(dinner({ items: [{ ...salt!, grams: 0.4 }] }));

@@ -924,13 +924,28 @@ const fitsLargeText: Story['play'] = async ({ canvasElement }) => {
     brokenWords(canvasElement.querySelector('.meal-edit__kcal')!),
   ).toEqual([]);
 };
+const splitAndRecalc = {
+  ...byAssistant,
+  meal: { ...byAssistant.meal, photo: { id: 'p1', full: true } },
+  onRecalc: fn(),
+} satisfies Partial<Props>;
+/** «Split» and «Recalculate from photo» share a row on a phone (OCT-1257). */
+export const SplitAndRecalc: Story = { args: splitAndRecalc };
+export const SplitAndRecalcDark: Story = {
+  args: splitAndRecalc,
+  globals: dark,
+};
+export const SplitAndRecalcRussian: Story = {
+  args: splitAndRecalc,
+  globals: { locale: 'ru' },
+};
+export const SplitAndRecalcDesktop: Story = {
+  args: splitAndRecalc,
+  globals: { viewport: { value: 'desktop' } },
+};
 /** The summary with a photo, the time, «Recalculate from photo» and long names at 320 px with text at 175 % (OCT-1182). */
 export const Summary320LargeText: Story = {
-  args: {
-    ...byAssistant,
-    meal: { ...byAssistant.meal, photo: { id: 'p1', full: true } },
-    onRecalc: fn(),
-  },
+  args: splitAndRecalc,
   globals: { viewport: { value: 'phone320' } },
   decorators: [largerText],
   play: async (ctx) => {

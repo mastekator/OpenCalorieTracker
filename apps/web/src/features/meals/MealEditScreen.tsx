@@ -1090,6 +1090,8 @@ export function MealEditScreen({
   async function sendRefine(input: RefineInput) {
     lastRefine.current = input;
     setApplied(null);
+    // Its «Undo» would put the whole back under the answer about the part.
+    if (meal) dismissToast(splitToastKey(meal.clientId));
     const before = rows;
     const res = await refine.run(input, { rows, recalced, rescanned });
     if (!res) return;
@@ -1757,16 +1759,13 @@ export function MealEditScreen({
                   </span>
                 )}
                 {onRecalc && !offer && !canAgain && (
-                  <span className="meal-edit__recalc">
+                  <span>
                     <Button
                       variant="plain"
+                      small
                       onClick={startRecalc}
                       disabled={busy}
                     >
-                      <Sparkle
-                        aria-hidden="true"
-                        className="meal-edit__add-icon"
-                      />
                       {t('recalc.action_photo')}
                     </Button>
                   </span>
