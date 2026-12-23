@@ -28,6 +28,7 @@ import { readPeople } from '../people/links.js';
 import { readProfile } from '../profile/norm.js';
 import { readRecipesByRev } from '../recipes/read.js';
 import { readReadyDishesByRev } from '../recipes/ready.js';
+import { readOffers } from '../splits/offers.js';
 import { readSplitsByRev } from '../splits/routes.js';
 import {
   readAwardsByRev,
@@ -234,8 +235,10 @@ export function syncRoutes({ db }: AppDeps) {
             since,
             rev,
           );
-        if (page.some((x) => x.kind === 'people'))
+        if (page.some((x) => x.kind === 'people')) {
           out.people = readPeople(db, userId);
+          out.offers = readOffers(db, userId, Date.now());
+        }
         for (const x of page)
           if (x.kind === 'deleted') out.deletedMealClientIds.push(x.clientId);
           else if (x.kind === 'choice')

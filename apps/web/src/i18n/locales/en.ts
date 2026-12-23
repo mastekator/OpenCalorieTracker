@@ -5833,6 +5833,7 @@ export const en = {
       'This person already has 20 of your offers waiting for an answer',
     split_closed: 'This offer has already been answered or closed',
     split_meal_gone: 'This meal has been deleted, so nothing can be restored',
+    offer_closed: 'This offer is no longer available',
     photo_copy_failed:
       'Couldn’t send the photo, so nothing was split. Try again or send without the photo',
     name_required:

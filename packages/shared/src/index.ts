@@ -94,6 +94,7 @@ export type ErrorCode =
   | 'split_limit'
   | 'split_closed'
   | 'split_meal_gone'
+  | 'offer_closed'
   | 'photo_copy_failed'
   /** MCP: only an entry the assistant logged and nobody changed since can be deleted (ADR-0062 §4). */
   | 'not_own_entry'

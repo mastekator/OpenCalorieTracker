@@ -227,15 +227,18 @@ export function mealStore({
 
   /**
    * Saves a new meal; a repeat of `clientId` returns the saved one with `created: false`
-   * before any other check (E-4.1). `mcpKey`: logged by the assistant (ADR-0062 §4), the
-   * meal is marked and the key kept for repeats in the same transaction.
+   * before any other check (E-4.1). Synchronous, so a caller can run it inside its own transaction
+   * (ADR-0073 §4); with `dropFull` the caller removes the photo's full file after the commit.
+   * `mcpKey`: logged by the assistant (ADR-0062 §4), the meal is marked and the key kept for
+   * repeats in the same transaction. `offer`: an accepted part of someone's meal, never credited
+   * to the user's model or counted as recognized; `offer.full`: its photo has the full file.
    */
-  const createMeal = async (
+  const insertMeal = (
     userId: number,
     input: MealInput,
-    mcpKey?: string,
-  ) => {
-    const result = db.transaction(() => {
+    { mcpKey, offer }: { mcpKey?: string; offer?: { full: boolean } } = {},
+  ) =>
+    db.transaction(() => {
       // A repeat (double tap, offline queue) returns the saved meal before any other check,
       // so a retry with a photo is not refused as photo_in_use (E-4.1).
       const existing = db
@@ -250,11 +253,13 @@ export function mealStore({
         input.tzOffsetMin,
         input.localDate,
       );
-      const { full, expiresAt } =
+      const now = Date.now();
+      let { full, expiresAt } =
         input.photoId === undefined
           ? { full: 0, expiresAt: null }
           : photoTerms(userId, input.photoId, eatenAt);
-      const now = Date.now();
+      if (offer && (!offer.full || (expiresAt !== null && expiresAt <= now)))
+        ({ full, expiresAt } = { full: 0, expiresAt: null });
       const rev = bumpRev(db, userId);
       const id = db
         .prepare(
@@ -292,9 +297,13 @@ export function mealStore({
         userId,
         id,
         input.items,
-        photoAi(id) ??
-          sessionAi(userId, input.refineSessionId) ??
-          currentAi(userId),
+        offer
+          ? null
+          : (photoAi(id) ??
+              sessionAi(userId, input.refineSessionId) ??
+              currentAi(userId)),
+        [],
+        !!offer,
       );
       touchRecipes(userId, id, eatenAt);
       touchReady(db, userId, mealReadyIds(db, id));
@@ -309,6 +318,14 @@ export function mealStore({
         dropFull: input.photoId !== undefined && !full,
       };
     })();
+
+  /** `insertMeal` for a request of its own. */
+  const createMeal = async (
+    userId: number,
+    input: MealInput,
+    mcpKey?: string,
+  ) => {
+    const result = insertMeal(userId, input, { mcpKey });
     if (result.dropFull)
       await removePhoto(config.dataDir, userId, input.photoId!, ['full']);
     return { meal: readMeal(db, result.id), created: result.created };
@@ -463,6 +480,7 @@ export function mealStore({
     insertItems,
     touchRecipes,
     photoTerms,
+    insertMeal,
     createMeal,
     currentAi,
     photoAi,
