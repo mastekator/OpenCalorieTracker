@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { APICallError } from 'ai';
 import { NO_DIET, type Recipe } from '@oct/shared';
 import { failureNote } from '../src/ai/common.js';
+import { estimateDayMicros } from '../src/ai/dayMicros.js';
 import { normInterview } from '../src/ai/interview.js';
 import { lighterRecipe } from '../src/ai/lighter.js';
 import { TEST_PHOTOS_DIR } from '../src/ai/model-test/compare.js';
@@ -149,6 +150,18 @@ const calls: [string, () => Promise<unknown>][] = [
     },
   ],
   ['lighter', () => lighterRecipe({ model }, recipe, 'en')],
+  [
+    'day micros',
+    async () => {
+      const dish = { mealId: 1, editRev: 1, unit: null, micros: null };
+      const filled = await estimateDayMicros({ model }, [
+        { ...dish, id: 1, name: 'Гречка', grams: 200, kcal: 220 },
+        { ...dish, id: 2, name: 'Cheeseburger', grams: 220, kcal: 560 },
+      ]);
+      console.log(`live-contract day micros filled=${[...filled.keys()]}`);
+      if (!filled.size) throw new Error('day micros: nothing was estimated');
+    },
+  ],
   [
     'interview',
     () =>
