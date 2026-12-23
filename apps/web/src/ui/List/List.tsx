@@ -4,6 +4,7 @@ import {
   useId,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useRouter } from 'wouter';
@@ -69,6 +70,8 @@ type RowProps = {
   action?: ReactNode;
   /** A separate button at the row's start, its own tap zone, e.g. a drag handle (OCT-144 2.1). */
   lead?: ReactNode;
+  /** The button of a row with `onClick`, to move focus to it. */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function ListRow({
@@ -87,6 +90,7 @@ export function ListRow({
   action,
   lead,
   current,
+  ref,
 }: RowProps) {
   const descriptionId = useId();
   const router = useRouter();
@@ -166,7 +170,7 @@ export function ListRow({
     );
   else if (onClick)
     row = (
-      <button {...common} type="button" onClick={onClick}>
+      <button {...common} ref={ref} type="button" onClick={onClick}>
         {content}
       </button>
     );

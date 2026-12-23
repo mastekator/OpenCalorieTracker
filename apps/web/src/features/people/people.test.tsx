@@ -136,6 +136,7 @@ async function typeCode(code: string) {
   });
   await click('Continue');
 }
+const focused = () => document.activeElement?.textContent;
 const goOffline = () =>
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 
@@ -241,6 +242,59 @@ describe('PeopleScreen: inviting', () => {
     expect(await screen.findByText('Invitation withdrawn')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Pending')).toBeNull());
     expect(sent('/api/people/invites/5', 'DELETE')).toHaveLength(1);
+    // The list is empty now: the empty screen's own button.
+    await waitFor(() => expect(focused()).toBe('Add a person'));
+  });
+
+  /** One open invitation, id 5; withdrawing it answers with `answer`. */
+  const oneInvite = (answer: () => Response) => {
+    let list = [{ id: 5, expiresAt: inHours(3) }];
+    serve((c) => {
+      if (c.url === '/api/people/invites') return Response.json(list);
+      if (c.url !== '/api/people/invites/5') return;
+      const res = answer();
+      if (res.status !== 500) list = [];
+      return res;
+    });
+  };
+  /** By keyboard: the pressed button has the focus. */
+  const pressWithdraw = async () => {
+    const withdraw = await button(/^Withdraw/);
+    withdraw.focus();
+    fireEvent.click(withdraw);
+    return withdraw;
+  };
+
+  it('moves the focus to «Add a person» when people stay in the list', async () => {
+    people = [person(3, 'Anna')];
+    oneInvite(() => new Response(null, { status: 204 }));
+    await open(<PeopleScreen />);
+    await screen.findByText('Anna');
+    await pressWithdraw();
+    await waitFor(() => expect(focused()).toBe('Add a person'));
+    expect(screen.getByText('Anna')).toBeTruthy();
+  });
+
+  it('used meanwhile: the row goes, the focus stays on «Add a person» as the person appears', async () => {
+    oneInvite(() => {
+      people = [person(3, 'Anna')];
+      return fail(404, 'not_found');
+    });
+    await open(<PeopleScreen />);
+    await pressWithdraw();
+    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect(screen.queryByText('Pending')).toBeNull();
+    await waitFor(() => expect(focused()).toBe('Add a person'));
+  });
+
+  it('a failed withdrawal keeps the row and its focus', async () => {
+    oneInvite(() => fail(500, 'internal'));
+    await open(<PeopleScreen />);
+    const withdraw = await pressWithdraw();
+    await waitFor(() =>
+      expect(sent('/api/people/invites', 'GET').length).toBeGreaterThan(1),
+    );
+    expect(document.activeElement).toBe(withdraw);
   });
 });
 
@@ -275,7 +329,8 @@ describe('PeopleScreen: a code typed by hand', () => {
     expect(
       await screen.findByText('You’re now connected with Anna'),
     ).toBeTruthy();
-    expect(await button(/^Anna\s*You share: dishes/)).toBeTruthy();
+    const row = await button(/^Anna\s*You share: dishes/);
+    await waitFor(() => expect(document.activeElement).toBe(row));
     expect(sent('/api/people/invites/accept')[0]!.body).toEqual({
       code: 'k7m4 9qxd',
     });
@@ -324,6 +379,21 @@ describe('PeopleScreen: an opened link', () => {
     await click('Not now');
     expect(stored()).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('moves the focus to the new person among the others', async () => {
+    people = [person(2, 'Boris')];
+    sessionStorage.setItem(JOIN_CODE_KEY, CODE);
+    serve((c) => {
+      if (c.url.endsWith('/check')) return Response.json({ name: 'Anna' });
+      if (!c.url.endsWith('/accept')) return;
+      people = [person(3, 'Anna'), person(2, 'Boris')];
+      return Response.json(people[0], { status: 201 });
+    });
+    await open(<PeopleScreen />);
+    await click('Connect');
+    const row = await button(/^Anna/);
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it('asks for a name before the confirmation', async () => {

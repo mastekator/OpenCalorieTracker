@@ -16,6 +16,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { useLinkShare } from '../../ui/useLinkShare';
 import { codeOf } from '../admin/useAdminList';
 import { JOIN_PATH } from './joinCode';
+import './people.css';
 import type { Found } from './PeopleScreen';
 import { useValidUntil } from './validUntil';
 
@@ -116,20 +117,20 @@ export function AddPersonSheet({
   );
 }
 
-/** «What's your name?», before the first invitation or connection. */
+/** «What's your name?»: before the first invitation or connection, and in Settings. */
 export function NameSheet({
-  initial = '',
+  initial,
   onSave,
   onClose,
 }: {
-  /** The current name when it is being changed. */
+  /** Settings: the current name, empty when there is none. */
   initial?: string;
   onSave: (name: string) => Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useT();
   const { busy, error, run } = useSubmit();
-  const [name, setName] = useState(initial);
+  const [name, setName] = useState(initial ?? '');
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
 
@@ -154,7 +155,7 @@ export function NameSheet({
           enterKeyHint="go"
         />
         <Button type="submit" disabled={!name.trim()} loading={busy}>
-          {t('people.continue')}
+          {t(initial === undefined ? 'people.continue' : 'people.name_save')}
         </Button>
       </form>
     </Sheet>

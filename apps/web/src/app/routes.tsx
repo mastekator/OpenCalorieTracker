@@ -456,7 +456,7 @@ export function AppScreens() {
           title={t('settings.title')}
           back={{ href: '/profile', label: t('nav.profile'), mobileOnly: true }}
         >
-          <SettingsRoute user={user} onLogout={logout} />
+          <SettingsRoute user={user} onLogout={logout} onRenamed={refresh} />
         </Screen>
       </Route>
       <Route path={AI_SETTINGS_PATH}>

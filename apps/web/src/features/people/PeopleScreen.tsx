@@ -22,6 +22,7 @@ import { List, ListRow } from '../../ui/List/List';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PersonMark } from '../../ui/PersonMark/PersonMark';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
+import { restore } from '../../ui/useModalDialog';
 import { useToast } from '../../ui/Toast/Toast';
 import { codeOf } from '../admin/useAdminList';
 import '../settings/settings.css';
@@ -79,7 +80,7 @@ function People() {
   const [, navigate] = useLocation();
   const { user, refresh } = useSession();
   const people = usePeople();
-  const { invites, reload } = useInvites(people);
+  const { invites, reload, drop } = useInvites(people);
   const validUntil = useValidUntil();
   const [step, setStep] = useState<Step | null>(() =>
     online && (history.state as PeopleState | null)?.add
@@ -94,6 +95,23 @@ function People() {
   // The name just saved here; the session catches up with it, unless the network drops.
   const [savedName, setSavedName] = useState<string | null>(null);
   const myName = savedName ?? user?.name;
+  const empty = people?.length === 0 && !invites.length;
+
+  // A withdrawn invitation takes the focused button with it; the empty screen has its own «Add».
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [withdrawn, setWithdrawn] = useState(0);
+  useEffect(() => {
+    if (withdrawn && document.activeElement === document.body)
+      if (addButton.current) restore(addButton.current);
+  }, [withdrawn, empty]);
+  // The new person's row comes from the local database, after the sheet has returned its focus.
+  const [joined, setJoined] = useState<number | null>(null);
+  const joinedRow = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!joinedRow.current) return;
+    restore(joinedRow.current);
+    setJoined(null);
+  }, [joined, people]);
 
   /** Both sides see the other's name, so it comes first (ADR-0072 §3). */
   const connect = (found: Found) =>
@@ -124,19 +142,25 @@ function People() {
     try {
       await withdrawPeopleInvite(invite.id);
       toast({ text: t('people.invite_withdrawn') });
+      gone(invite);
     } catch (err) {
       const code = codeOf(err);
       // Used or expired meanwhile; a used one has brought a person.
-      if (code === 'not_found') void pullFresh(db).catch(() => {});
+      if (code === 'not_found') {
+        void pullFresh(db).catch(() => {});
+        gone(invite);
+      } else reload();
       toast({
         text:
           code === 'not_found' ? t('people.invite_gone') : t(`errors.${code}`),
       });
     }
-    reload();
   }
+  const gone = (invite: PeopleInvite) => {
+    drop(invite.id);
+    setWithdrawn((n) => n + 1);
+  };
 
-  const empty = people?.length === 0 && !invites.length;
   const add = (focusCode: boolean) => () => setStep({ kind: 'add', focusCode });
 
   return (
@@ -148,7 +172,7 @@ function People() {
           title={t('people.empty_title')}
           action={
             <>
-              <Button disabled={!online} onClick={add(false)}>
+              <Button ref={addButton} disabled={!online} onClick={add(false)}>
                 <UserPlus aria-hidden="true" />
                 {t('people.add')}
               </Button>
@@ -168,6 +192,7 @@ function People() {
               {people.map((p) => (
                 <ListRow
                   key={p.id}
+                  ref={p.id === joined ? joinedRow : undefined}
                   icon={<PersonMark name={p.name} />}
                   description={t(
                     p.shares.dishes
@@ -209,7 +234,12 @@ function People() {
               })}
             </List>
           )}
-          <Button variant="tonal" disabled={!online} onClick={add(false)}>
+          <Button
+            ref={addButton}
+            variant="tonal"
+            disabled={!online}
+            onClick={add(false)}
+          >
             <UserPlus aria-hidden="true" />
             {t('people.add')}
           </Button>
@@ -252,6 +282,7 @@ function People() {
           myName={myName ?? ''}
           onConnected={(person) => {
             dismiss(step.found);
+            setJoined(person.id);
             void storePerson(db, person.id, person);
             toast({ text: t('people.connected', { name: person.name }) });
           }}
@@ -280,7 +311,12 @@ function useInvites(people: Person[] | undefined) {
       live = false;
     };
   }, [online, reads, ids]);
-  return { invites, reload: () => setReads((n) => n + 1) };
+  const reload = () => setReads((n) => n + 1);
+  const drop = (id: number) => {
+    setInvites((list) => list.filter((i) => i.id !== id));
+    reload();
+  };
+  return { invites, reload, drop };
 }
 
 /** Checks the code of an opened link once there is a network; returns the banner about it. */

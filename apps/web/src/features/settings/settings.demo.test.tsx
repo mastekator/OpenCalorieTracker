@@ -57,6 +57,7 @@ it('the demo hides sign-in, admin, integrations, install and sign-out, and shows
   ])
     expect(screen.queryByText(name, { exact: false })).toBeNull();
   expect(screen.queryByText(/Sign-in/)).toBeNull();
+  expect(screen.queryByText('Name')).toBeNull();
   expect(
     screen.getByText(new RegExp(`^Demo ${__APP_VERSION__} · `)),
   ).toBeTruthy();
