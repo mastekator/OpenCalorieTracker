@@ -26,6 +26,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { ToastProvider } from '../../ui/Toast/Toast';
 import { supp } from '../supplements/fixtures';
 import { FRIDGE, PILAF, SALAD } from '../kitchen/fixtures';
+import { AiConsentProvider } from '../ai/AiConsent';
 import { ProfileScreen } from './ProfileScreen';
 
 const USER = { id: 7, units: 'metric' } as MeResponse;
@@ -409,6 +410,106 @@ describe('ProfileScreen, goal applied in the chat (OCT-225)', () => {
         date: today,
         weightKg: 78,
       }),
+    );
+    db.close();
+  });
+});
+
+describe('ProfileScreen, body composition in the chat (ADR-0071 §2)', () => {
+  it('with a body fat reading asks before the message goes out', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const consents = {
+      consents: [{ providerKey: 'openai', grantedAt: 1, body: null }],
+      server: {
+        providerKey: 'openai',
+        provider: 'openai',
+        host: null,
+        local: false,
+      },
+    };
+    localStorage.setItem(`oct.aiConsents.${USER.id}`, JSON.stringify(consents));
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/ai/status')
+        return Response.json({
+          recognition: 'ready',
+          interview: 'ready',
+          providerName: 'x',
+          baseUrlHost: null,
+          refineLimit: null,
+          userKeysDisabledNotice: false,
+          serverAdminOnly: false,
+        });
+      if (url === '/api/ai/consents') return Response.json(consents);
+      if (url === '/api/norm-agent')
+        return Response.json({
+          messages: [{ role: 'assistant', kind: 'text', text: 'Hello' }],
+          state: 'active',
+          draft: { profile: PROFILE.profile, unknown: [], paceWarned: null },
+          userTurns: 1,
+        });
+      if (url.startsWith('/api/sync'))
+        return Response.json({
+          rev: 3,
+          more: false,
+          meals: [],
+          deletedMealClientIds: [],
+          weighings: [],
+        });
+      throw new TypeError(`no ${url} in this test`);
+    });
+    vi.stubGlobal('fetch', fetch);
+    const db = await openUserDb(USER.id);
+    await db.put('kv', PROFILE, 'profile');
+    await db.put('kv', 3, 'rev');
+    await db.put('weighings', {
+      date: '2026-01-01',
+      weightKg: 80,
+      bodyFatPct: 21,
+    });
+    render(
+      <I18nProvider>
+        <ToastProvider>
+          <SessionContext
+            value={{
+              user: USER,
+              refresh: async () => {},
+              signedIn: async () => {},
+              logout: async () => {},
+            }}
+          >
+            <AiConsentProvider>
+              <DataProvider user={USER}>
+                <ProfileScreen />
+              </DataProvider>
+            </AiConsentProvider>
+          </SessionContext>
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Recalculate with the assistant',
+      }),
+    );
+    await screen.findByText('Hello');
+    const field = screen.getByRole('textbox', {
+      name: 'Answer in your own words',
+    });
+    fireEvent.change(field, { target: { value: '73 kg and 15 %' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByText('Add body composition data?')).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalledWith(
+      '/api/norm-agent/messages',
+      expect.anything(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue without it' }),
+    );
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/norm-agent/messages',
+        expect.anything(),
+      ),
     );
     db.close();
   });

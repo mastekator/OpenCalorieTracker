@@ -264,6 +264,7 @@ export function ProfileScreen() {
         today={today}
         manualKcal={profile.manual?.kcal ?? null}
         disclaimerHidden={disclaimerHidden}
+        hasFat={weighings?.some((w) => w.bodyFatPct != null)}
         onApplied={(applied) => {
           setChat(false);
           void storeProfile(db, applied).catch(() => {}); // closed by a user switch

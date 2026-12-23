@@ -51,6 +51,25 @@ export function fallbackToAsk(
   return fb;
 }
 
+/**
+ * Whom to ask about body composition (ADR-0071 §2), the main model first: allowed providers not
+ * asked about it yet. Nobody when either model already refused, or while the main model itself
+ * still waits for its first consent: that sheet asks about both.
+ */
+export function bodyToAsk(value: AiConsentsResponse | null): FallbackModel[] {
+  if (!value?.server) return [];
+  const { server, fallback, consents } = value;
+  const find = (m: FallbackModel) =>
+    consents.find((c) => c.providerKey === m.providerKey);
+  if (!server.local && !find(server)) return [];
+  const models = [server];
+  if (fallback && fallback.providerKey !== server.providerKey)
+    models.push(fallback);
+  const remote = models.filter((m) => !m.local && find(m));
+  if (remote.some((m) => find(m)!.body === false)) return [];
+  return remote.filter((m) => find(m)!.body == null);
+}
+
 /** null before the first load on this device, or when the copy is unreadable. */
 export function readConsents(userId: number): AiConsentsResponse | null {
   try {

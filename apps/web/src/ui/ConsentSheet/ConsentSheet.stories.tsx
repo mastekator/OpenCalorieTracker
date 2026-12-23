@@ -144,3 +144,32 @@ export const BodyOnlyLongNameDark: Story = {
   ...BodyOnlyLongName,
   globals: { theme: 'dark' },
 };
+/** Both rows long: the user's own server with a fallback on another one. */
+const longFallback = {
+  ...fallback,
+  providerKey: 'openai-compatible:long',
+  provider: 'openai-compatible',
+  host: 'fallbackrecognitionandgoalchatmodels.internal.example.com',
+} as const;
+export const WithBodyLongFallback: Story = {
+  args: { ...WithBodyLongName.args, fallback: longFallback },
+};
+export const WithBodyLongFallbackDark: Story = {
+  ...WithBodyLongFallback,
+  globals: { theme: 'dark' },
+};
+export const BodyOnlyLongFallback: Story = {
+  args: { ...BodyOnlyLongName.args, fallback: longFallback },
+};
+export const BodyOnlyLongFallbackDark: Story = {
+  ...BodyOnlyLongFallback,
+  globals: { theme: 'dark' },
+};
+/** The answer is being stored: neither button works. */
+export const BodyOnlySaving: Story = {
+  args: { ...BodyOnly.args, busy: true },
+};
+export const BodyOnlySavingDark: Story = {
+  ...BodyOnlySaving,
+  globals: { theme: 'dark' },
+};

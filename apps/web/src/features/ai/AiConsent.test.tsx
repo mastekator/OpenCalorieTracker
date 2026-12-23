@@ -17,6 +17,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
 import {
   AiConsentProvider,
+  resetBodyPostponed,
   resetFallbackDeclined,
   useAiConsent,
 } from './AiConsent';
@@ -296,5 +297,353 @@ describe('the fallback model (ADR-0052 §7)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'call a' }));
     expect(await screen.findByText('a: ok')).toBeTruthy();
     expect(readConsents(user.id)?.fallback?.local).toBe(true);
+  });
+});
+
+describe('body composition in the goal chat (ADR-0071 §2)', () => {
+  const google = {
+    providerKey: 'google',
+    provider: 'google',
+    host: null,
+    local: false,
+  };
+  const openai = { ...google, providerKey: 'openai', provider: 'openai' };
+  const granted = (providerKey: string, body?: boolean | null) => ({
+    providerKey,
+    grantedAt: 1,
+    body,
+  });
+  const TITLE = 'Add body composition data?';
+  const ok = () => json(200, { ok: true });
+
+  type Served = {
+    /** The copy on this device; `fresh` is what GET answers, null: it fails. */
+    copy: object;
+    fresh?: object | null;
+    ai?: (() => Response)[];
+    postFails?: string;
+    post?: Promise<void>;
+  };
+  function serveBody({ copy, fresh = copy, ai = [], ...rest }: Served) {
+    localStorage.setItem(`oct.aiConsents.${user.id}`, JSON.stringify(copy));
+    let calls = 0;
+    const posts: unknown[] = [];
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === CONSENTS && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)));
+        await rest.post;
+        return String(init.body).includes(`"${rest.postFails}"`)
+          ? json(500, { error: { code: 'internal' } })
+          : json(204, null);
+      }
+      if (url === CONSENTS)
+        return fresh
+          ? json(200, fresh)
+          : json(500, { error: { code: 'internal' } });
+      return (ai[calls++] ?? ok)();
+    });
+    vi.stubGlobal('fetch', fetch);
+    return { fetch, posts };
+  }
+
+  /** Sends one message; `n` counts the finished ones. */
+  function Chat({ hasFat = true }: { hasFat?: boolean }) {
+    const withConsent = useAiConsent();
+    const [log, setLog] = useState<string[]>([]);
+    const add = (s: string) => setLog((l) => [...l, s]);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            withConsent('agent', () => api(AI, z.object({ ok: z.boolean() })), {
+              hasFat,
+            }).then(
+              () => add('ok'),
+              (err: Error) => add(err.message),
+            )
+          }
+        >
+          send
+        </button>
+        <output>{log.join(' ')}</output>
+      </>
+    );
+  }
+  const send = () => fireEvent.click(screen.getByText('send'));
+  const click = async (name: string) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  const sent = (log: string) => screen.findByText(log);
+  const noSheet = () => expect(screen.queryByRole('dialog')).toBeNull();
+
+  beforeEach(() => resetBodyPostponed());
+
+  describe('the first consent', () => {
+    it('names body composition and the fallback, Allow stores both with body', async () => {
+      const { posts } = serveBody({
+        copy: { consents: [], server: google, fallback: openai },
+        ai: [denied],
+      });
+      await wrap(<Chat />);
+      send();
+      expect(await screen.findByText('Body composition data')).toBeTruthy();
+      expect(screen.getByText('If it’s down')).toBeTruthy();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([
+        { providerKey: 'google', body: true },
+        { providerKey: 'openai', body: true },
+      ]);
+      expect(readConsents(user.id)!.consents.map((c) => c.body)).toEqual([
+        true,
+        true,
+      ]);
+      send();
+      await sent('ok ok');
+      expect(posts).toHaveLength(2);
+    });
+
+    it('main not allowed, the fallback allowed but not asked: one sheet names both', async () => {
+      const { posts } = serveBody({
+        copy: {
+          consents: [granted('openai', null)],
+          server: google,
+          fallback: openai,
+        },
+        ai: [denied],
+      });
+      await wrap(<Chat />);
+      send();
+      expect(
+        await screen.findByText('Send data to Google Gemini?'),
+      ).toBeTruthy();
+      expect(screen.getByText('OpenAI')).toBeTruthy();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([
+        { providerKey: 'google', body: true },
+        { providerKey: 'openai', body: true },
+      ]);
+    });
+
+    it.each([
+      [
+        'the fallback refused',
+        {
+          consents: [granted('openai', false)],
+          server: google,
+          fallback: openai,
+        },
+      ],
+      ['the consents did not load', null],
+    ])('%s: the plain sheet, stored without body', async (_, fresh) => {
+      const { posts } = serveBody({
+        copy: { consents: [], server: google },
+        fresh,
+        ai: [denied],
+      });
+      await wrap(<Chat />);
+      send();
+      expect(
+        await screen.findByText('Send data to Google Gemini?'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Body composition data')).toBeNull();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'google' }]);
+    });
+
+    it('other AI calls keep the plain sheet', async () => {
+      serveBody({ copy: { consents: [], server: google }, ai: [denied] });
+      await wrap(<Caller id="a" />);
+      fireEvent.click(screen.getByRole('button', { name: 'call a' }));
+      expect(
+        await screen.findByText('Send data to Google Gemini?'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Body composition data')).toBeNull();
+    });
+  });
+
+  describe('the provider is already allowed', () => {
+    const both = {
+      consents: [granted('google', null), granted('openai')],
+      server: google,
+      fallback: openai,
+    };
+
+    it.each([
+      ['Allow', true],
+      ['Continue without it', false],
+    ])('«%s» is stored for both and not asked again', async (name, body) => {
+      const { fetch, posts } = serveBody({ copy: both });
+      await wrap(<Chat />);
+      send();
+      expect(await screen.findByText(TITLE)).toBeTruthy();
+      expect(screen.getByText('If it’s down')).toBeTruthy();
+      expect(aiCalls(fetch)).toBe(0);
+      await click(name);
+      await sent('ok');
+      expect(posts).toEqual([
+        { providerKey: 'google', body },
+        { providerKey: 'openai', body },
+      ]);
+      resetBodyPostponed(); // as after a reload: the stored answer alone must be enough
+      send();
+      await sent('ok ok');
+      expect(posts).toHaveLength(2);
+    });
+
+    it('closing stores nothing; asked again only after a reload', async () => {
+      const { posts } = serveBody({ copy: both });
+      await wrap(<Chat />);
+      send();
+      await screen.findByText(TITLE);
+      await click('Close');
+      await sent('ok');
+      send();
+      await sent('ok ok');
+      expect(posts).toEqual([]);
+      resetBodyPostponed();
+      send();
+      expect(await screen.findByText(TITLE)).toBeTruthy();
+    });
+
+    it.each([
+      ['no body fat readings', both, false],
+      [
+        'a local model',
+        { consents: [], server: { ...google, local: true } },
+        true,
+      ],
+      [
+        'the main model refused',
+        { ...both, consents: [granted('google', false), granted('openai')] },
+        true,
+      ],
+      [
+        'the fallback refused',
+        { ...both, consents: [granted('google'), granted('openai', false)] },
+        true,
+      ],
+    ])('%s: not asked', async (_, copy, hasFat) => {
+      const { posts } = serveBody({ copy });
+      await wrap(<Chat hasFat={hasFat} />);
+      send();
+      await sent('ok');
+      noSheet();
+      expect(posts).toEqual([]);
+    });
+
+    it('a local main model: only the fallback is asked about', async () => {
+      const { posts } = serveBody({
+        copy: {
+          consents: [granted('openai', null)],
+          server: { ...google, local: true },
+          fallback: openai,
+        },
+      });
+      await wrap(<Chat />);
+      send();
+      expect(await screen.findByText(TITLE)).toBeTruthy();
+      expect(screen.queryByText('Google Gemini')).toBeNull();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'openai', body: true }]);
+    });
+
+    it('the fallback allowed on its own sheet is then asked about with the main one', async () => {
+      const copy = { ...both, consents: [granted('google', null)] };
+      const { fetch, posts } = serveBody({ copy });
+      await wrap(<Chat />);
+      send();
+      expect(
+        await screen.findByText('Allow the fallback, OpenAI?'),
+      ).toBeTruthy();
+      fetch.mockImplementation(async (url, init) => {
+        if (url !== CONSENTS) return ok();
+        if (init?.method !== 'POST') return json(200, both);
+        posts.push(JSON.parse(String(init.body)));
+        return json(204, null);
+      });
+      await click('Allow');
+      expect(await screen.findByText(TITLE)).toBeTruthy();
+      await click('Allow');
+      await sent('ok');
+      expect(posts).toEqual([
+        { providerKey: 'openai' },
+        { providerKey: 'google', body: true },
+        { providerKey: 'openai', body: true },
+      ]);
+    });
+
+    it('stored for one of the two only: the message goes, not asked again', async () => {
+      const { posts } = serveBody({ copy: both, postFails: 'google' });
+      await wrap(<Chat />);
+      send();
+      await screen.findByText(TITLE);
+      await click('Allow');
+      await sent('ok');
+      send();
+      await sent('ok ok');
+      expect(posts).toHaveLength(2);
+      const [main, spare] = readConsents(user.id)!.consents;
+      expect([main!.body, spare!.body]).toEqual([null, true]);
+    });
+
+    it('the consents did not load: the message goes, the next one asks', async () => {
+      const { fetch, posts } = serveBody({ copy: both, fresh: null });
+      await wrap(<Chat />);
+      send();
+      await sent('ok');
+      noSheet();
+      fetch.mockImplementation(async (url) =>
+        url === CONSENTS ? json(200, both) : ok(),
+      );
+      send();
+      expect(await screen.findByText(TITLE)).toBeTruthy();
+      expect(posts).toEqual([]);
+    });
+
+    it('revoked on another device: not asked about body, the consent stays revoked', async () => {
+      const { fetch, posts } = serveBody({ copy: both });
+      await wrap(<Chat />);
+      // The copy still has the consent, the server no longer does.
+      fetch.mockImplementation(async (url) =>
+        url === CONSENTS
+          ? json(200, { consents: [], server: google })
+          : denied(),
+      );
+      send();
+      expect(
+        await screen.findByText('Send data to Google Gemini?'),
+      ).toBeTruthy();
+      expect(screen.queryByText(TITLE)).toBeNull();
+      await click('Not now');
+      await sent('ai_consent_required');
+      expect(posts).toEqual([]);
+      expect(hasConsent(user.id, 'google')).toBe(false);
+    });
+
+    it('while the answer is stored neither the buttons nor closing change it', async () => {
+      let stored = () => {};
+      const { fetch, posts } = serveBody({
+        copy: { consents: [granted('google', null)], server: google },
+        post: new Promise((resolve) => (stored = resolve)),
+      });
+      await wrap(<Chat />);
+      send();
+      await screen.findByText(TITLE);
+      await click('Allow');
+      const skip = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Continue without it',
+      });
+      expect(skip.disabled).toBe(true);
+      await click('Close');
+      expect(aiCalls(fetch)).toBe(0);
+      stored();
+      await sent('ok');
+      expect(posts).toEqual([{ providerKey: 'google', body: true }]);
+      expect(readConsents(user.id)!.consents[0]!.body).toBe(true);
+    });
   });
 });
