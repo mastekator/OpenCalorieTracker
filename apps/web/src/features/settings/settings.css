@@ -675,3 +675,8 @@
   inline-size: var(--icon-size-xs);
   block-size: var(--icon-size-xs);
 }
+
+/* An added hyphen would read as part of a double surname (OCT-1330). */
+.settings__name {
+  hyphens: manual;
+}

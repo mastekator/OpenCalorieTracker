@@ -503,7 +503,9 @@ export function SettingsScreen({
             <ListRow
               icon={<UserRound />}
               disabled={!online}
-              value={name || undefined}
+              description={
+                name && <span className="settings__name">{name}</span>
+              }
               onClick={requireOnline('name', () => setNameOpen(true))}
             >
               {t('people.name_label')}

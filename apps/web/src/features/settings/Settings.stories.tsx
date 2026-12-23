@@ -185,6 +185,18 @@ export const NameLongWord: Story = longName(
   'Superlongnamewithoutanyspacesatallforty0',
 );
 export const NameLongWordDark: Story = inDark(NameLongWord);
+/** An ordinary long name wraps between words only, with no hyphen added. */
+const doubleName = longName('Анна-Мария Константинова');
+export const NameDouble: Story = {
+  ...doubleName,
+  play: async (context) => {
+    await doubleName.play!(context);
+    const name = context.canvas.getByText('Анна-Мария Константинова');
+    await expect(brokenWords(name)).toEqual([]);
+    await expect(getComputedStyle(name).hyphens).toBe('manual');
+  },
+};
+export const NameDoubleDark: Story = inDark(NameDouble);
 export const NameLongLargeText: Story = {
   ...NameLong,
   decorators: [largeText],
