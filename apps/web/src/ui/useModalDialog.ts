@@ -50,10 +50,10 @@ function pass(next: Handoff) {
   });
 }
 
-// Focus returned to where the user was. iOS Safari rings a programmatically
+// Focus moved by the app, e.g. returned to where the user was. iOS Safari rings a programmatically
 // focused button even after a tap: base.css hides it while data-pointer-focus is
 // set (until blur).
-function restore(el: HTMLElement) {
+export function restore(el: HTMLElement) {
   if (!viaKeyboard) {
     el.dataset.pointerFocus = '';
     el.addEventListener('blur', () => delete el.dataset.pointerFocus, {

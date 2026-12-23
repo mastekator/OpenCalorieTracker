@@ -1215,6 +1215,7 @@ const ru: DeepPartial<typeof en> = {
     name_title: 'Как вас подписать?',
     name_hint: 'Имя увидят только люди, с которыми вы связаны.',
     name_label: 'Имя',
+    name_save: 'Сохранить',
     ready_title: 'Приглашение готово',
     code: 'Код',
     valid_24h: 'Действует 24 часа, до {when}',
@@ -1345,6 +1346,7 @@ const ru: DeepPartial<typeof en> = {
       auth: 'Passkey и пароль меняются только с сетью',
       admin: 'Раздел администратора работает только с сетью',
       ai: 'Нужна сеть',
+      name: 'Имя меняется только с сетью',
     },
   },
   nav: {

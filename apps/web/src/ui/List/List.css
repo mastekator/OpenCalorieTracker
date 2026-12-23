@@ -278,7 +278,29 @@
     margin-inline-start: auto;
   }
 
-  /* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248). */
+  /* The value reserves the chevron's room, so the chevron never wraps alone. */
+  .list-row__value:has(+ .list-row__chevron) {
+    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
+    /* A value longer than the line (a name) wraps inside it, not the chevron; 1px less for rounding. */
+    max-width: calc(100% - var(--icon-size-sm) - var(--space-3) - 1px);
+  }
+
+  .list-row__value + .list-row__chevron {
+    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
+  }
+}
+
+/* A text button («Revoke») goes under the label, which wraps by words in the whole width (OCT-1248):
+   from the default text size at 320 px, where the list is 18rem wide (OCT-1330). */
+@container list (max-width: 19rem) {
+  .list-row:has(> .list-row__value > .button) {
+    flex-wrap: wrap;
+  }
+
+  .list-row__value:has(> .button) {
+    margin-inline-start: auto;
+  }
+
   .list-row__label:has(+ .list-row__value > .button) {
     flex-basis: 100%;
     hyphens: manual;
@@ -287,15 +309,6 @@
   /* Beside the icon; 1px less, so rounding never leaves the icon alone on its line. */
   .list-row--icon > .list-row__label:has(+ .list-row__value > .button) {
     flex-basis: calc(100% - var(--icon-size) * 1.25 - var(--space-3) - 1px);
-  }
-
-  /* The value reserves the chevron's room, so the chevron never wraps alone. */
-  .list-row__value:has(+ .list-row__chevron) {
-    margin-inline-end: calc(var(--icon-size-sm) + var(--space-3));
-  }
-
-  .list-row__value + .list-row__chevron {
-    margin-inline-start: calc(-1 * (var(--icon-size-sm) + var(--space-3)));
   }
 }
 

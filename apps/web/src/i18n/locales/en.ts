@@ -1136,6 +1136,7 @@ export const en = {
     name_title: 'What’s your name?',
     name_hint: 'Only people you’re connected with will see it.',
     name_label: 'Name',
+    name_save: 'Save',
     ready_title: 'Invitation ready',
     code: 'Code',
     valid_24h: 'Valid for 24 hours, until {when}',
@@ -1270,6 +1271,7 @@ export const en = {
       auth: 'Passkeys and password can only be changed online',
       admin: 'Admin settings need a connection',
       ai: 'Needs a connection',
+      name: 'Your name can only be changed online',
     },
   },
   nav: {

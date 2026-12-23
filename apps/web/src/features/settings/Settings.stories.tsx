@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
+import { expect, within } from 'storybook/test';
 import {
   isLocale,
   type AiStatus,
@@ -8,6 +9,12 @@ import {
 } from '@oct/shared';
 import { DataProvider } from '../../data/DataContext';
 import { openUserDb } from '../../data/db';
+import {
+  brokenWords,
+  largeText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
 import { tr } from '../../../.storybook/tr';
 import { atPath } from '../../ui/navStory';
 import { ToastProvider } from '../../ui/Toast/Toast';
@@ -153,6 +160,60 @@ export const User: Story = {
   render: () => settings(user),
 };
 export const UserDark: Story = { ...User, ...dark };
+/** 80 characters and a 40-character word at 320 px: the whole name shows, «Name» stays a word (OCT-1330). */
+const longName = (name: string): Story => ({
+  beforeEach: serve([]),
+  render: () => settings({ ...user, name }),
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement, globals }) => {
+    const label = await canvas.findByText(tr(globals, 'people.name_label'));
+    await expect(await canvas.findByText(name)).toBeVisible();
+    await expect(brokenWords(label)).toEqual([]);
+    await expect(pastWindow(canvasElement, '.list__rows *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+  },
+});
+const inDark = (story: Story): Story => ({
+  ...story,
+  globals: { ...story.globals, theme: 'dark' },
+});
+export const NameLong: Story = longName(
+  'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside',
+);
+export const NameLongDark: Story = inDark(NameLong);
+export const NameLongWord: Story = longName(
+  'Superlongnamewithoutanyspacesatallforty0',
+);
+export const NameLongWordDark: Story = inDark(NameLongWord);
+/** An ordinary long name wraps between words only, with no hyphen added. */
+const doubleName = longName('Анна-Мария Константинова');
+export const NameDouble: Story = {
+  ...doubleName,
+  play: async (context) => {
+    await doubleName.play!(context);
+    const name = context.canvas.getByText('Анна-Мария Константинова');
+    await expect(brokenWords(name)).toEqual([]);
+    await expect(getComputedStyle(name).hyphens).toBe('manual');
+  },
+};
+export const NameDoubleDark: Story = inDark(NameDouble);
+export const NameLongLargeText: Story = {
+  ...NameLong,
+  decorators: [largeText],
+};
+/** The sheet with the current name in it. */
+export const NameEdit: Story = {
+  ...User,
+  play: async ({ canvas, canvasElement, globals, userEvent }) => {
+    const label = tr(globals, 'people.name_label');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: new RegExp(`^${label}`) }),
+    );
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByLabelText(label)).toHaveValue('Anna');
+  },
+};
+export const NameEditDark: Story = inDark(NameEdit);
 /** iPhone in Safari, not installed: the «Add to Home Screen» row opens the steps sheet. */
 export const UserInstall: Story = {
   beforeEach: serve([]),
