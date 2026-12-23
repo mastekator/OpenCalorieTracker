@@ -134,6 +134,7 @@ it('asks only for ai and history dishes with kcal and nothing but fiber (E-3, E-
     estimated: 0,
     total: 3,
     missed: ['Yes ai', 'Yes history', 'Yes fiber'],
+    edited: [],
   });
 });
 
@@ -178,6 +179,7 @@ it('fills a plain and a composite dish; everything else stays, revisions grow, n
     estimated: 2,
     total: 3,
     missed: ['Odd'],
+    edited: [],
   });
   expect(outbox()).toBe(1);
 
@@ -230,6 +232,7 @@ it('a bad composition leaves only its own dish without an estimate', async () =>
     estimated: 1,
     total: 2,
     missed: ['Fruit salad'],
+    edited: [],
   });
 });
 
@@ -238,7 +241,10 @@ it('skips meals edited or deleted while the model answers (AC-F.6)', async () =>
   const t = await setup(model);
   const edited = await t.add([{ ...banana, name: 'Edited' }]);
   const deleted = await t.add([{ ...banana, name: 'Deleted' }]);
-  const kept = await t.add([{ ...banana, name: 'Kept' }]);
+  const kept = await t.add([
+    { ...banana, name: 'Kept' },
+    { ...banana, name: 'Unknown' },
+  ]);
   const pending = t.ask();
   await vi.waitFor(() => expect(model.doGenerateCalls).toHaveLength(1));
   expect(
@@ -249,8 +255,9 @@ it('skips meals edited or deleted while the model answers (AC-F.6)', async () =>
   release();
   expect(await (await pending).json()).toEqual({
     estimated: 1,
-    total: 3,
-    missed: ['Edited', 'Deleted'],
+    total: 4,
+    missed: ['Unknown'],
+    edited: ['Edited', 'Deleted'],
   });
   const now = await t.stored(edited.id);
   expect(now.mealType).toBe('dinner');
@@ -274,7 +281,12 @@ it('saves after the client is gone; a repeat joins the running call', async () =
   const saved = await t.stored(id);
   expect(saved.items[0]!.micros).not.toBeNull();
   // Nothing left to ask about: no second call and no new revision.
-  expect(await t.asked()).toEqual({ estimated: 0, total: 0, missed: [] });
+  expect(await t.asked()).toEqual({
+    estimated: 0,
+    total: 0,
+    missed: [],
+    edited: [],
+  });
   expect(model.doGenerateCalls).toHaveLength(1);
   expect((await t.stored(id)).editRev).toBe(saved.editRev);
 });

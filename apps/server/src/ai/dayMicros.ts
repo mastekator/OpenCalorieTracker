@@ -2,8 +2,9 @@ import type { Database } from 'better-sqlite3';
 import { generateText, Output } from 'ai';
 import {
   dayMicrosModelSchema,
-  MICRO_KEYS,
+  lacksMicros,
   type DayMicrosResponse,
+  type MealItem,
   type Micros,
 } from '@oct/shared';
 import { foodIndex } from '../foods/search.js';
@@ -44,23 +45,19 @@ export function readDayDishes(
 ): DayDish[] {
   const rows = db
     .prepare(
-      `SELECT i.id, i.meal_id AS mealId, m.edit_rev AS editRev, i.name, i.grams, i.unit, i.kcal, i.micros
+      `SELECT i.id, i.meal_id AS mealId, m.edit_rev AS editRev, i.name, i.grams, i.unit, i.kcal, i.source, i.barcode, i.micros
        FROM meal_items i JOIN meals m ON m.id = i.meal_id
-       WHERE m.user_id = ? AND m.local_date = ? AND i.source IN ('ai', 'history')
-         AND i.kcal > 0 AND i.grams > 0 AND i.barcode IS NULL
+       WHERE m.user_id = ? AND m.local_date = ?
        ORDER BY m.eaten_at, m.id, i.position`,
     )
     .all(userId, date) as (Omit<DayDish, 'micros'> & {
+    source: MealItem['source'];
+    barcode: string | null;
     micros: string | null;
   })[];
   return rows
     .map((r) => ({ ...r, micros: parseMicros(r.micros) }))
-    .filter(
-      ({ micros: m }) =>
-        !m?.label &&
-        !m?.photo &&
-        MICRO_KEYS.every((k) => k === 'fiberG' || m?.[k] === undefined),
-    );
+    .filter(lacksMicros);
 }
 
 /** The estimate with the saved fiber, whole or partial, kept; undefined when it adds nothing. */
@@ -157,9 +154,10 @@ export function saveDayMicros(
     const setMeal = db.prepare(
       'UPDATE meals SET rev = ?, edit_rev = ?, updated_at = ? WHERE id = ?',
     );
-    const ready = dishes.filter(
-      (d) => filled.has(d.id) && editRev.get(d.mealId, userId) === d.editRev,
+    const same = dishes.filter(
+      (d) => editRev.get(d.mealId, userId) === d.editRev,
     );
+    const ready = same.filter((d) => filled.has(d.id));
     for (const d of ready) setItem.run(storedMicros(filled.get(d.id)), d.id);
     for (const mealId of new Set(ready.map((d) => d.mealId))) {
       const rev = bumpRev(db, userId);
@@ -168,7 +166,8 @@ export function saveDayMicros(
     return {
       estimated: ready.length,
       total: dishes.length,
-      missed: dishes.filter((d) => !ready.includes(d)).map((d) => d.name),
+      missed: same.filter((d) => !filled.has(d.id)).map((d) => d.name),
+      edited: dishes.filter((d) => !same.includes(d)).map((d) => d.name),
     };
   })();
 }
