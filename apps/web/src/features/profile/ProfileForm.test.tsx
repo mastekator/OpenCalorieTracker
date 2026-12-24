@@ -88,6 +88,25 @@ async function type(name: string, value: string) {
   fireEvent.blur(input);
 }
 const save = () => screen.getByRole('button', { name: 'Save' });
+/** Save is active, sends nothing and leads to the field. */
+function expectSaveLeadsTo(el: Element, sent = echo) {
+  const before = sent.mock.calls.length;
+  (document.activeElement as HTMLElement | null)?.blur();
+  expect((save() as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(save());
+  expect(document.activeElement).toBe(el);
+  expect(sent.mock.calls.length).toBe(before);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+}
+/** Every save is refused with these errors. */
+const refuse = (...errors: [keyof Profile, string][]) =>
+  vi.fn(async (): Promise<never> => {
+    throw new ApiError(
+      400,
+      'validation_failed',
+      errors.map(([f, code]) => ({ path: ['profile', f], code })),
+    );
+  });
 /** The big number in the norm card. */
 const kcal = (n: number) => new Intl.NumberFormat('en').format(n);
 
@@ -183,7 +202,7 @@ describe('ProfileForm: a field reads its own error (OCT-1251)', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(3);
     await type('Protein', '26');
     await type('Carbs', '44');
-    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    expectSaveLeadsTo(kcalField);
     await type(kcalLabel, '2100');
     expect(screen.queryByRole('alert')).toBeNull();
     expect((save() as HTMLButtonElement).disabled).toBe(false);
@@ -363,13 +382,16 @@ describe('ProfileForm', () => {
     await screen.findByText('Add your height and activity to see your goal');
   });
 
-  it('shows a range error at the field and blocks saving', async () => {
+  it('shows a range error at the field, Save leads to it', async () => {
     setup(base);
     await type('Height', '300');
     await screen.findByText('Height: 100 to 250 cm');
     expect((await field('Height')).getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Fix height to see your goal')).toBeTruthy();
-    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    expectSaveLeadsTo(await field('Height'));
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    expect(echo).toHaveBeenCalledOnce();
   });
 
   it('shows a field the server rejected at the field', async () => {
@@ -445,7 +467,7 @@ describe('ProfileForm', () => {
     setup(base, { units: 'us' });
     await type('Height, inches', '12');
     await screen.findByText('Height: inches must be 0 to 11');
-    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    expectSaveLeadsTo(await field('Height, inches'));
   });
 
   it('shows the pace under the goal for a target weight', async () => {
@@ -754,7 +776,7 @@ describe('ProfileForm', () => {
     // No calculation for under-18s: default shares, kcal to fill in.
     expect((await field('Protein')).value).toBe('20');
     expect((await field('Kcal a day')).value).toBe('');
-    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    expectSaveLeadsTo(await field('Kcal a day'));
     await type('Kcal a day', '2200');
     await screen.findByText(kcal(2200));
     expect((save() as HTMLButtonElement).disabled).toBe(false);
@@ -1092,7 +1114,6 @@ describe('ProfileForm: body fat goal (OCT-1239)', () => {
       bodyFatPct,
     }));
   const text = () => document.body.textContent!.replaceAll('\u00a0', ' ');
-  const canSave = () => !(save() as HTMLButtonElement).disabled;
   const sent = () => echo.mock.calls.at(-1)![0].profile;
 
   it('«Use 76 kg» fills the weight, moves focus there and the hint goes', async () => {
@@ -1125,22 +1146,23 @@ describe('ProfileForm: body fat goal (OCT-1239)', () => {
     // Below the safe minimum: a warning only.
     await type(NAME, '6');
     screen.getByText('Body fat this low can harm your health');
-    expect(canSave()).toBe(true);
+    expect(screen.queryByRole('alert')).toBeNull();
     await type(NAME, '21.2');
     expect(text()).toContain(
       'the target body fat must be below your current level — 21.2%',
     );
-    expect(canSave()).toBe(false);
+    expectSaveLeadsTo(await field(NAME));
     expect(screen.queryByText(/^Losing/)).toBeNull();
     await type(NAME, '61');
     expect(text()).toContain('Target body fat: 3 to 60 %');
-    expect(canSave()).toBe(false);
+    expectSaveLeadsTo(await field(NAME));
   });
 
   it('a reached body fat goal does not block another edit', async () => {
     setup(lose, { weighings: readings(82, 14) });
     await type('Target weight', '74');
-    expect(canSave()).toBe(true);
+    await act(async () => fireEvent.click(save()));
+    expect(echo).toHaveBeenCalledOnce();
   });
 
   it('clears with null and rounds to 0.1', async () => {
@@ -1285,5 +1307,117 @@ describe('ProfileForm at «Goal»: /profile?goal (OCT-1324)', () => {
     const title = await goalTitle();
     expect(scroll).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(title);
+  });
+});
+
+describe('ProfileForm: Save leads to the first error (OCT-1325)', () => {
+  const own: ManualNorm = {
+    kcal: 2000,
+    proteinPct: 26,
+    fatPct: 30,
+    carbsPct: 44,
+  };
+  const lose: Profile = { ...base, goal: 'lose', targetWeightKg: 75 };
+
+  it('several errors: in the order on the screen, not the order of typing', async () => {
+    setup(lose, { manual: own });
+    await type('Fat', '102');
+    await type('Protein', '101');
+    await type('Kcal a day', '');
+    await type('Target body fat', '70');
+    await type('Height', '300');
+    expectSaveLeadsTo(await field('Height'));
+    await type('Height', '181');
+    expectSaveLeadsTo(await field('Target body fat'));
+    await type('Target body fat', '');
+    // Empty kcal are above the wrong shares.
+    expectSaveLeadsTo(await field('Kcal a day'));
+    await type('Kcal a day', '2000');
+    expectSaveLeadsTo(await field('Protein'));
+    await type('Protein', '26');
+    expectSaveLeadsTo(await field('Fat'));
+  });
+
+  it('a diet-only edit with an error elsewhere leads there too', async () => {
+    setup({ ...base, heightCm: 260 });
+    const height = await field('Height');
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Vegetarian' }));
+    expectSaveLeadsTo(height);
+  });
+
+  it('refused by the server: a field without an error mark keeps its place in the order', async () => {
+    const onSave = refuse(['targetWeightKg', 'too_big'], ['activity', 'x']);
+    setup(lose, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    expectSaveLeadsTo(
+      screen.getByRole('button', { name: /^Activity/ }),
+      onSave,
+    );
+  });
+
+  it.each([
+    ['sex', () => screen.getByRole('radio', { name: 'Male' })],
+    ['goal', () => screen.getByRole('radio', { name: 'Lose' })],
+    ['weightKg', () => screen.getByRole('button', { name: /weigh/i })],
+  ] as const)('refused by the server: %s', async (name, el) => {
+    const onSave = refuse([name, 'x']);
+    setup(lose, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    expectSaveLeadsTo(el(), onSave);
+  });
+
+  it('a new weighing clears the server’s weight error', async () => {
+    const onSave = refuse(['weightKg', 'x']);
+    const { setInitial } = setup(lose, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    screen.getByRole('alert');
+    setInitial({ ...response({ ...lose, weightKg: 79 }), manual: null });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a field hidden by the new goal does not hold the form', async () => {
+    const onSave = refuse(['targetWeightKg', 'x'], ['deadline', 'x']);
+    setup({ ...lose, deadline: '2026-06-01' }, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('radio', { name: 'Maintain' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => fireEvent.click(save()));
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('an emptied target weight takes the deadline’s error with it', async () => {
+    const onSave = refuse(['deadline', 'x']);
+    setup({ ...lose, deadline: '2026-06-01' }, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    screen.getByRole('alert');
+    await type('Target weight', '');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('«Try again» after a failed save does not send a wrong value', async () => {
+    const onSave = vi.fn(async (): Promise<never> => {
+      throw new ApiError(0, 'internal');
+    });
+    setup(base, { onSave });
+    await type('Height', '181');
+    await act(async () => fireEvent.click(save()));
+    const retry = await screen.findByRole('button', { name: /again|retry/i });
+    await type('Height', '300');
+    fireEvent.click(retry);
+    expect(document.activeElement).toBe(await field('Height'));
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it('offline there is no Save, whatever the errors', async () => {
+    setup({ ...base, heightCm: 260 }, { readOnly: true });
+    await field('Height');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

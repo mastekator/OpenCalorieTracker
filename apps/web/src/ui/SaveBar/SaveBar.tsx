@@ -7,7 +7,7 @@ type Props = {
   /** The new goal as text («1 810 kcal»); null when there's none yet (8.3). */
   preview: string | null;
   onSave: () => void;
-  /** A field has an error (8.11). */
+  /** No edits to save. A field with an error keeps it active: the press leads there. */
   disabled?: boolean;
   loading?: boolean;
   /** Only the dietary restrictions changed: «Your goal stays the same» with the current goal (OCT-150 P.2). */
