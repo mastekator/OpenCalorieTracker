@@ -471,7 +471,7 @@ export const FatGoalRussianDark: Story = {
   ...FatGoal,
   globals: { locale: 'ru', theme: 'dark' },
 };
-/** E: not below the current body fat, the only error that blocks Save. */
+/** E: not below the current body fat, the only fat error that stops a save. */
 export const FatGoalError: Story = {
   ...FatGoal,
   play: async ({ canvas, userEvent }) => {
@@ -486,6 +486,37 @@ export const FatGoalError: Story = {
 export const FatGoalErrorRussianDark: Story = {
   ...FatGoalError,
   globals: { locale: 'ru', theme: 'dark' },
+};
+/** E: Save stays active and leads to the first field with an error, clear of the bar. */
+export const SaveLeadsToError: Story = {
+  ...FatGoal,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    for (const [name, value] of [
+      [/^(Target body fat|Целевой % жира)$/, '23'],
+      [/^(Height|Рост)$/, '260'],
+    ] as const) {
+      const input = await canvas.findByRole('textbox', { name });
+      await userEvent.clear(input);
+      await userEvent.type(input, value);
+    }
+    window.scrollTo(0, document.body.scrollHeight);
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^(Save|Сохранить)$/ }),
+    );
+    const height = canvas.getByRole('textbox', { name: /^(Height|Рост)$/ });
+    await expect(height).toHaveFocus();
+    const bar = canvasElement.querySelector('.save-bar')!;
+    await waitFor(() => {
+      const { top, bottom } = height.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
+    });
+  },
+};
+export const SaveLeadsToErrorRussianDark: Story = {
+  ...SaveLeadsToError,
+  globals: { ...SaveLeadsToError.globals, locale: 'ru', theme: 'dark' },
 };
 export const FatGoal320LargeTextRussian: Story = {
   ...FatGoal,
