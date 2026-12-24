@@ -12,13 +12,17 @@ import { readOp, saveOp } from '../db/clientOps.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
 import { parseMicros } from '../meals/read.js';
+import { fridgeOwner, personQuery, whoFor } from '../people/links.js';
 import { bumpRev } from '../sync/rev.js';
-import { readRecipe } from './read.js';
+import { readRecipe, visibleRecipeId } from './read.js';
 import { findRecipe } from './shared.js';
 
 export interface ReadyDishRow {
   id: number;
   recipe_id: number | null;
+  /** `recipe_id` when the recipe is the viewer's own. */
+  own_recipe_id: number | null;
+  added_by: number | null;
   name: string;
   kcal_100: number;
   protein_100: number;
@@ -32,11 +36,12 @@ export interface ReadyDishRow {
   discarded_at: number | null;
 }
 
+/** Names only the viewer's own recipe and no one else: for export and MCP (ADR-0081). */
 export const toDish = (r: ReadyDishRow): ReadyDish => {
   const micros = parseMicros(r.micros_100);
   return {
     id: r.id,
-    recipeId: r.recipe_id,
+    recipeId: r.own_recipe_id,
     name: r.name,
     per100: {
       kcal: r.kcal_100,
@@ -53,6 +58,16 @@ export const toDish = (r: ReadyDishRow): ReadyDish => {
   };
 };
 
+/** Dishes as `viewerId`'s app gets them; `r` comes from `readyRows` of the same viewer. */
+export function dishFor(db: Database, viewerId: number) {
+  const who = whoFor(db, viewerId);
+  return (r: ReadyDishRow): ReadyDish => ({
+    ...toDish(r),
+    recipeId: visibleRecipeId(db, viewerId, r.recipe_id),
+    addedBy: who(r.added_by),
+  });
+}
+
 /**
  * Ready dishes as `viewerId` sees them: `pool_g` is without the portions of everyone else, so the
  * viewer's own meals are all it takes to count what is left (ADR-0075 §5). `where` is on `d`.
@@ -68,16 +83,32 @@ export const readyRows = (
       `SELECT d.*, MAX(0, d.initial_g + d.adjust_g - (
          SELECT COALESCE(SUM(i.grams + COALESCE(i.given_g, 0)), 0)
          FROM meal_items i JOIN meals m ON m.id = i.meal_id
-         WHERE i.ready_dish_id = d.id AND m.user_id <> ?)) AS pool_g
+         WHERE i.ready_dish_id = d.id AND m.user_id <> ?)) AS pool_g,
+         (SELECT id FROM recipes WHERE id = d.recipe_id AND user_id = ?) AS own_recipe_id
        FROM ready_dishes d WHERE ${where}`,
     )
-    .all(viewerId, ...params) as ReadyDishRow[];
+    .all(viewerId, viewerId, ...params) as ReadyDishRow[];
 
 /** Pools closer than this are the same amount. */
 const POOL_TOLERANCE_G = 0.01;
 
-const readReadyDish = (db: Database, userId: number, id: number) =>
-  toDish(readyRows(db, userId, 'd.id = ?', id)[0]!);
+/** The dish of `ownerId`'s fridge for `userId`; a 404 if it is in another one. */
+function readReadyDish(
+  db: Database,
+  userId: number,
+  ownerId: number,
+  id: number,
+) {
+  const [row] = readyRows(
+    db,
+    userId,
+    'd.id = ? AND d.user_id = ?',
+    id,
+    ownerId,
+  );
+  if (!row) throw new ApiError(404, 'not_found');
+  return dishFor(db, userId)(row);
+}
 
 /** Ready dishes the meal takes from; read before its items are deleted or replaced. */
 export const mealReadyIds = (db: Database, mealId: number) =>
@@ -122,23 +153,30 @@ export const readReadyDishesByRev = (
     userId,
     since,
     upTo,
-  ).map(toDish);
+  ).map(dishFor(db, userId));
 
-/** Keep a cooked recipe as leftovers and edit or discard them, online only (ADR-0047 §3). */
+/**
+ * Keep a cooked recipe as leftovers and edit or discard them, online only (ADR-0047 §3). With
+ * `?person=` — in another person's fridge (ADR-0075 §4).
+ */
 export function readyDishRoutes({ db }: AppDeps) {
   return new Hono<AuthEnv>()
     .post(
       '/ready-dishes',
       requireUser,
+      validate('query', personQuery),
       validate('json', readyDishInputSchema),
       (c) => {
         const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
         const { recipeId, recipePersonId, cookedG, clientId } =
           c.req.valid('json');
-        const { id, created } = db.transaction(() => {
+        const { dish, created } = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
+          const read = (id: number) => readReadyDish(db, userId, ownerId, id);
           // Before the recipe: a repeat still answers what it did after the recipe is gone.
           const done = clientId && readOp<{ id: number }>(db, userId, clientId);
-          if (done) return { ...done, created: false };
+          if (done) return { dish: read(done.id), created: false };
           findRecipe(db, userId, recipeId, recipePersonId);
           const recipe = readRecipe(db, recipeId);
           const n = per100(recipe);
@@ -148,15 +186,18 @@ export function readyDishRoutes({ db }: AppDeps) {
             : recipe.servingG;
           const id = db
             .prepare(
-              `INSERT INTO ready_dishes (user_id, recipe_id, name, kcal_100, protein_100, fat_100,
+              `INSERT INTO ready_dishes (user_id, added_by, recipe_id, name, kcal_100, protein_100, fat_100,
                  carbs_100, micros_100, serving_g, initial_g, cooked_at, rev)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
             )
             .pluck()
             .get(
+              ownerId,
               userId,
-              // The app opens this id among the user's own recipes.
-              recipePersonId === undefined ? recipeId : null,
+              // In one's own fridge the app opens this id among one's own recipes (ADR-0081).
+              recipePersonId === undefined || ownerId !== userId
+                ? recipeId
+                : null,
               recipe.name,
               n.kcal,
               n.proteinG,
@@ -169,33 +210,36 @@ export function readyDishRoutes({ db }: AppDeps) {
               servingG,
               cookedG,
               Date.now(),
-              bumpRev(db, userId),
+              bumpRev(db, ownerId),
             ) as number;
           if (clientId) saveOp(db, userId, clientId, { id });
-          return { id, created: true };
+          return { dish: read(id), created: true };
         })();
-        return c.json(readReadyDish(db, userId, id), created ? 201 : 200);
+        return c.json(dish, created ? 201 : 200);
       },
     )
     .patch(
       '/ready-dishes/:id',
       requireUser,
+      validate('query', personQuery),
       validate('json', readyDishPatchSchema),
       (c) => {
         const userId = c.var.user.id;
+        const { person } = c.req.valid('query');
         const body = c.req.valid('json');
         const param = c.req.param('id');
         const id = /^\d+$/.test(param) ? Number(param) : 0;
-        db.transaction(() => {
+        const updated = db.transaction(() => {
+          const ownerId = fridgeOwner(db, userId, person);
           const [dish] = readyRows(
             db,
             userId,
             'd.id = ? AND d.user_id = ?',
             id,
-            userId,
+            ownerId,
           );
           if (!dish) throw new ApiError(404, 'not_found');
-          const rev = bumpRev(db, userId);
+          const rev = bumpRev(db, ownerId);
           if ('leftG' in body) {
             // Grams logged from it and given away on the server; the client counts its unsent ones itself (ADR-0047 §3).
             const { logged, own } = db
@@ -214,7 +258,11 @@ export function readyDishRoutes({ db }: AppDeps) {
               differs(basePoolG) &&
               differs(body.leftG + own)
             )
-              throw new ApiError(409, 'fridge_conflict', toDish(dish));
+              throw new ApiError(
+                409,
+                'fridge_conflict',
+                dishFor(db, userId)(dish),
+              );
             db.prepare(
               'UPDATE ready_dishes SET adjust_g = ?, rev = ? WHERE id = ?',
             ).run(body.leftG - dish.initial_g + logged, rev, id);
@@ -223,8 +271,9 @@ export function readyDishRoutes({ db }: AppDeps) {
               'UPDATE ready_dishes SET discarded_at = ?, rev = ? WHERE id = ?',
             ).run(body.discarded ? Date.now() : null, rev, id);
           }
+          return readReadyDish(db, userId, ownerId, id);
         })();
-        return c.json(readReadyDish(db, userId, id));
+        return c.json(updated);
       },
     );
 }

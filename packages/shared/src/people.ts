@@ -22,6 +22,17 @@ export const personPatchSchema = z
 /** `POST /api/people/:id/decline`: the recipient gives up what was opened to them (ADR-0075 §1). */
 export const personDeclineSchema = z.object({ kind: z.literal('recipes') });
 
+/**
+ * Who did it, as the reader may know: themselves, their own link id as in `Person`, or null for
+ * someone they are not linked with or a deleted account (ADR-0075 §4).
+ */
+export const whoSchema = z.union([
+  z.literal('me'),
+  z.number().int().positive(),
+  z.null(),
+]);
+export type Who = z.infer<typeof whoSchema>;
+
 /** What one person opened to another. */
 export interface PersonShares {
   dishes: boolean;

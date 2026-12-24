@@ -228,7 +228,8 @@ key; `null` means no data, not zero; `estimated: true`, here and in `list_meals`
 estimated from a photo, for a composite dish by summing its likely ingredients; `coverage` is the share of kcal with data) and `streak` (logged weeks, current and best).
 With **Food restrictions and active kcal** on it also has `activeKcal`, the kcal burned that day from the phone
 (`null` without a value). It is never taken off `remaining`: the remainder stays as in the app. Recipe, fridge and
-report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly.
+report lists are cut at 100 items with `truncated: true` and a hint to ask more narrowly. Recipes, the fridge and ready
+dishes are the user's own only: what other people opened to them is not available through MCP or `/api/v1`.
 
 ### Connecting Claude on the web and on a phone
 

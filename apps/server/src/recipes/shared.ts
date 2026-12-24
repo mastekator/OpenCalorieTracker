@@ -3,7 +3,7 @@ import {
   SHARED_PAGE_SIZE,
   type Recipe,
   type SharedRecipe,
-  type SharedResponse,
+  type SharedRecipes,
 } from '@oct/shared';
 import { ApiError } from '../http/errors.js';
 import { ownerOf } from '../people/links.js';
@@ -60,7 +60,7 @@ export function readSharedRecipes(
   db: Database,
   ownerId: number,
   cursor: number,
-): SharedResponse['recipes'] {
+): SharedRecipes {
   const last = db
     .prepare('SELECT recipes_rev FROM users WHERE id = ?')
     .pluck()

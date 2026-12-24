@@ -61,6 +61,7 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
     minute: '2-digit',
   });
   const times = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const name = (c: Cook) => c.name ?? t('fridge.history.unnamed');
   let body;
   if (cooks === undefined) body = <p role="status">{t('common.loading')}</p>;
   else if (cooks === null)
@@ -98,9 +99,9 @@ export function CookHistory({ open, onClose, load, onUndo }: Props) {
             }
           >
             {c.undoneAt ? (
-              <span className="fridge-history__undone">{c.name}</span>
+              <span className="fridge-history__undone">{name(c)}</span>
             ) : (
-              c.name
+              name(c)
             )}
           </ListRow>
         ))}

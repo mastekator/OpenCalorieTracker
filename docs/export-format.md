@@ -183,7 +183,7 @@ A cooked dish kept as leftovers: a snapshot of the recipe at cooking time. Recip
 | Key                   | Notes                                                                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`, `name`          |                                                                                                                                              |
-| `recipeId`            | Points nowhere in the file; `null` once the recipe is deleted.                                                                               |
+| `recipeId`            | Points nowhere in the file; `null` once the recipe is deleted or when it is another person's.                                                |
 | `per100`              | `{ kcal, proteinG, fatG, carbsG }` per 100 g and, when known, `micros`.                                                                      |
 | `servingG`            | Grams in a serving, or `null`.                                                                                                               |
 | `initialG`, `adjustG` | Cooked weight and the user's correction of what is left. What is left also drops by meals logged from the dish; the file does not link them. |

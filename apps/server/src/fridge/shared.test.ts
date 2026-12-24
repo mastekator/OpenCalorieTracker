@@ -1,0 +1,935 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  FRIDGE_ITEMS_LIMIT,
+  type Cook,
+  type FridgeItem,
+  type Meal,
+  type ReadyDish,
+  type Recipe,
+  type SharedFridge,
+  type SharedResponse,
+  type SyncResponse,
+} from '@oct/shared';
+import { createSession } from '../auth/session.js';
+import { mockModel } from '../test/ai.js';
+import { testApp } from '../test/app.js';
+
+const dirs: string[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true })));
+});
+
+const NOT_FOUND = [404, { error: { code: 'not_found' } }];
+const DAY = 86_400_000;
+
+const milk = (over: object = {}) => ({
+  name: 'Milk',
+  qty: 1000,
+  unit: 'ml',
+  source: 'manual',
+  ...over,
+});
+const stew = (name = 'Stew') => ({
+  name,
+  cookedG: 1200,
+  servings: 4,
+  note: '',
+  photoId: null,
+  ingredients: [
+    {
+      name: 'Beans',
+      grams: 500,
+      kcal: 600,
+      proteinG: 40,
+      fatG: 5,
+      carbsG: 90,
+      source: 'manual',
+    },
+  ],
+  steps: [],
+  per100: null,
+  servingG: null,
+});
+
+/**
+ * Ann owns the fridge and opened it to Bob and Carl; Bob and Carl are not linked. Eve is linked to
+ * Ann and to Bob, and nothing is open to her.
+ */
+async function setup(model: Parameters<typeof testApp>[1] = null) {
+  const dataDir = await mkdtemp(join(tmpdir(), 'oct-fridge-'));
+  dirs.push(dataDir);
+  const t = testApp({ DATA_DIR: dataDir }, model);
+  const addUser = (name: string) => {
+    const id = t.db
+      .prepare(
+        "INSERT INTO users (email, name, role, webauthn_user_id, created_at) VALUES (?, ?, 'user', randomblob(16), 0) RETURNING id",
+      )
+      .pluck()
+      .get(`${name}@example.com`, name) as number;
+    const token = createSession(
+      { req: { header: () => undefined } } as unknown as Parameters<
+        typeof createSession
+      >[0],
+      t.db,
+      id,
+    );
+    const call = async <T = unknown>(
+      method: string,
+      path: string,
+      body?: unknown,
+      headers: Record<string, string> = {},
+    ) => {
+      const res = await t.app.request(
+        path.startsWith('/mcp') ? path : `/api${path}`,
+        {
+          method,
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://localhost:3000',
+            cookie: `oct_session=${token}`,
+            ...headers,
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        },
+      );
+      const text = await res.text();
+      return {
+        status: res.status,
+        body: (text ? JSON.parse(text) : null) as T,
+      };
+    };
+    const sync = async (since = 0) =>
+      (await call<SyncResponse>('GET', `/sync?since=${since}`)).body;
+    return { id, call, sync };
+  };
+  const [ann, bob, carl, eve] = [
+    addUser('Ann'),
+    addUser('Bob'),
+    addUser('Carl'),
+    addUser('Eve'),
+  ];
+  const link = (a: number, b: number, fridge = 0) =>
+    t.db
+      .prepare(
+        'INSERT INTO people (user_id, person_id, share_fridge, created_at) VALUES (?, ?, ?, 0) RETURNING id',
+      )
+      .pluck()
+      .get(a, b, fridge) as number;
+  // The ids of links differ from each other and from the ids of users.
+  link(eve.id, bob.id);
+  link(bob.id, eve.id);
+  const ids = {
+    annToBob: link(ann.id, bob.id, 1),
+    bobToAnn: link(bob.id, ann.id),
+    annToCarl: link(ann.id, carl.id, 1),
+    carlToAnn: link(carl.id, ann.id),
+    annToEve: link(ann.id, eve.id),
+    eveToAnn: link(eve.id, ann.id),
+  };
+  const share = (on: boolean) =>
+    t.db
+      .prepare('UPDATE people SET share_fridge = ? WHERE id = ?')
+      .run(+on, ids.annToBob);
+  const q = `?person=${ids.bobToAnn}`;
+  const add = async (
+    who: typeof ann,
+    item: object = milk(),
+    query = '',
+  ): Promise<FridgeItem> => {
+    const res = await who.call<FridgeItem[]>('POST', `/fridge/items${query}`, {
+      items: [item],
+    });
+    expect(res.status).toBe(201);
+    return res.body[0]!;
+  };
+  const recipe = async (who: typeof ann, name?: string) =>
+    (await who.call<Recipe>('POST', '/recipes', stew(name))).body;
+  const keep = async (who: typeof ann, recipeId: number, query = '') => {
+    const res = await who.call<ReadyDish>('POST', `/ready-dishes${query}`, {
+      recipeId,
+      cookedG: 1200,
+    });
+    expect(res.status).toBe(201);
+    return res.body;
+  };
+  const read = async (cursor = 0, who = bob, person = ids.bobToAnn) => {
+    const res = await who.call<SharedResponse>(
+      'GET',
+      `/people/${person}/shared?fridge=${cursor}`,
+    );
+    expect(res.status).toBe(200);
+    return res.body.fridge as SharedFridge;
+  };
+  /** Everything a refused request could have changed. */
+  const dump = () =>
+    [
+      'fridge_items',
+      'ready_dishes',
+      'cooks',
+      'cook_writeoffs',
+      'client_ops',
+      'recipe_ingredients',
+    ]
+      .map((table) => t.db.prepare(`SELECT * FROM ${table}`).all())
+      .concat(t.db.prepare('SELECT id, sync_rev, fridge_rev FROM users').all());
+  return {
+    ...t,
+    ann,
+    bob,
+    carl,
+    eve,
+    ids,
+    share,
+    q,
+    add,
+    recipe,
+    keep,
+    read,
+    dump,
+  };
+}
+type T = Awaited<ReturnType<typeof setup>>;
+
+const portion = (dish: ReadyDish, grams: number) => ({
+  name: dish.name,
+  grams,
+  kcal: 100,
+  proteinG: 1,
+  fatG: 1,
+  carbsG: 1,
+  source: 'recipe',
+  readyDishId: dish.id,
+});
+const mealBody = (items: object[]) => ({
+  clientId: randomUUID(),
+  eatenAt: '2026-05-01T12:00:00.000Z',
+  tzOffsetMin: 0,
+  localDate: '2026-05-01',
+  mealType: 'lunch',
+  items,
+});
+const eat = async (who: T['ann'], dish: ReadyDish, grams: number) => {
+  const res = await who.call<Meal>(
+    'POST',
+    '/meals',
+    mealBody([portion(dish, grams)]),
+  );
+  expect(res.status).toBe(201);
+  return res.body;
+};
+
+describe('another person’s fridge', () => {
+  it('lets them do all the owner can (AC-C.5)', async () => {
+    const t = await setup();
+    const item = await t.add(t.bob, milk(), t.q);
+    const at = `/fridge/items/${item.id}`;
+    const put = await t.bob.call<FridgeItem>('PUT', at + t.q, {
+      ...milk({ name: 'Oat milk' }),
+      baseRev: item.fridgeRev,
+    });
+    expect(put).toMatchObject({ status: 200, body: { name: 'Oat milk' } });
+    expect(
+      await t.bob.call('PUT', at + t.q, { ...milk(), baseRev: 0 }),
+    ).toMatchObject({
+      status: 409,
+      body: {
+        error: { code: 'fridge_conflict', details: { addedBy: 'me' } },
+      },
+    });
+    expect(
+      await t.bob.call('POST', `${at}/add${t.q}`, { qty: 500 }),
+    ).toMatchObject({ status: 200, body: { qty: 1500 } });
+    expect((await t.bob.call('DELETE', at + t.q)).status).toBe(204);
+    expect((await t.ann.sync()).fridgeItems![0]!.deletedAt).not.toBeNull();
+    expect(await t.bob.call('POST', `${at}/restore${t.q}`)).toMatchObject({
+      status: 200,
+      body: { qty: 1500, deletedAt: null },
+    });
+
+    const recipe = await t.recipe(t.bob);
+    const cook = await t.bob.call<Cook>('POST', `/cooks${t.q}`, {
+      recipeId: recipe.id,
+      times: 1,
+      writeoffs: [{ fridgeItemId: item.id, qty: 200, unit: 'ml' }],
+    });
+    expect(cook).toMatchObject({
+      status: 201,
+      body: {
+        by: 'me',
+        name: 'Stew',
+        items: [{ status: 'done', qty: 200 }],
+        products: [{ name: 'Oat milk', qty: 200, unit: 'ml' }],
+      },
+    });
+    expect((await t.ann.sync()).fridgeItems).toMatchObject([
+      { id: item.id, qty: 1300, addedBy: t.ids.annToBob },
+    ]);
+    expect(
+      await t.bob.call('POST', `/cooks/${cook.body.id}/undo${t.q}`),
+    ).toMatchObject({ status: 200, body: { undoneAt: expect.any(String) } });
+
+    const dish = await t.keep(t.bob, recipe.id, t.q);
+    expect(
+      await t.bob.call('PATCH', `/ready-dishes/${dish.id}${t.q}`, {
+        leftG: 700,
+        basePoolG: 1200,
+      }),
+    ).toMatchObject({ status: 200, body: { poolG: 700, addedBy: 'me' } });
+    expect(
+      await t.bob.call('PATCH', `/ready-dishes/${dish.id}${t.q}`, {
+        discarded: true,
+      }),
+    ).toMatchObject({ body: { discardedAt: expect.any(String) } });
+
+    const annNow = await t.ann.sync();
+    expect(annNow.fridgeItems).toMatchObject([{ qty: 1500 }]);
+    expect(annNow.readyDishes).toMatchObject([
+      { id: dish.id, poolG: 700, addedBy: t.ids.annToBob },
+    ]);
+    // Nothing of it is in Bob's own fridge.
+    const bobNow = await t.bob.sync();
+    expect([bobNow.fridgeItems, bobNow.readyDishes]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect((await t.bob.call('GET', '/cooks')).body).toEqual([]);
+  });
+
+  it('counts the limit by the fridge, not by the person (AC-C.9)', async () => {
+    const t = await setup();
+    const fill = (userId: number, n: number) =>
+      t.db
+        .prepare(
+          `WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
+           INSERT INTO fridge_items (user_id, added_by, name, name_key, qty, unit, source, created_at, rev)
+           SELECT ?, ?, 'x', 'x', 1, 'g', 'manual', 0, 0 FROM k`,
+        )
+        .run(n, userId, userId);
+    fill(t.bob.id, FRIDGE_ITEMS_LIMIT);
+    fill(t.ann.id, FRIDGE_ITEMS_LIMIT - 1);
+    // Bob's own is full, Ann's takes one more.
+    const last = await t.add(t.bob, milk(), t.q);
+    const full = { status: 409, body: { error: { code: 'limit_reached' } } };
+    expect(
+      await t.bob.call('POST', `/fridge/items${t.q}`, { items: [milk()] }),
+    ).toMatchObject(full);
+    await t.bob.call('DELETE', `/fridge/items/${last.id}${t.q}`);
+    await t.add(t.ann);
+    expect(
+      await t.bob.call('POST', `/fridge/items/${last.id}/restore${t.q}`),
+    ).toMatchObject(full);
+  });
+
+  it('names who added only to people linked with them (AC-C.6, E-2)', async () => {
+    const t = await setup();
+    await t.add(t.ann, milk({ name: 'A' }));
+    await t.add(t.bob, milk({ name: 'B' }), t.q);
+    await t.keep(t.bob, (await t.recipe(t.bob)).id, t.q);
+    const by = (xs: { addedBy?: unknown }[]) => xs.map((x) => x.addedBy);
+    const { ann, carl, ids } = t;
+    const annNow = await ann.sync();
+    expect(by(annNow.fridgeItems!)).toEqual(['me', ids.annToBob]);
+    expect(by(annNow.readyDishes!)).toEqual([ids.annToBob]);
+    const bobs = await t.read();
+    expect(by(bobs.items)).toEqual([ids.bobToAnn, 'me']);
+    expect(by(bobs.ready)).toEqual(['me']);
+    const carls = await t.read(0, carl, ids.carlToAnn);
+    expect(by(carls.items)).toEqual([ids.carlToAnn, null]);
+    expect(by(carls.ready)).toEqual([null]);
+    expect(JSON.stringify(carls)).not.toContain('Bob');
+
+    t.db.prepare('DELETE FROM users WHERE id = ?').run(t.bob.id);
+    expect(by((await ann.sync()).fridgeItems!)).toEqual(['me', null]);
+  });
+
+  it('is 404 on every route without the access, and nothing changes (AC-D.2, D.3)', async () => {
+    const t = await setup();
+    const item = await t.add(t.bob, milk(), t.q);
+    const own = await t.recipe(t.bob);
+    const eves = await t.recipe(t.eve);
+    const dish = await t.keep(t.bob, own.id, t.q);
+    const writeoffs = [
+      { fridgeItemId: item.id, qty: 100, unit: 'ml', ingredientIndex: 0 },
+    ];
+    const clientId = randomUUID();
+    const cook = await t.bob.call<Cook>('POST', `/cooks${t.q}`, {
+      recipeId: own.id,
+      times: 1,
+      writeoffs,
+      clientId,
+    });
+    expect(cook.status).toBe(201);
+    const refused = async (who: T['ann'], person: number, recipeId: number) => {
+      const p = `?person=${person}`;
+      const before = t.dump();
+      const all: [string, string, unknown?][] = [
+        ['POST', `/fridge/items${p}`, { items: [milk()] }],
+        ['PUT', `/fridge/items/${item.id}${p}`, milk()],
+        ['POST', `/fridge/items/${item.id}/add${p}`, { qty: 1 }],
+        ['POST', `/fridge/items/${item.id}/restore${p}`],
+        ['DELETE', `/fridge/items/${item.id}${p}`],
+        ['POST', `/cooks${p}`, { recipeId, times: 1, writeoffs }],
+        // A repeat does not answer what the first request did.
+        ['POST', `/cooks${p}`, { recipeId, times: 1, writeoffs, clientId }],
+        ['POST', `/cooks/${cook.body.id}/undo${p}`],
+        ['GET', `/cooks${p}`],
+        ['POST', `/ready-dishes${p}`, { recipeId, cookedG: 100 }],
+        ['PATCH', `/ready-dishes/${dish.id}${p}`, { leftG: 1 }],
+        ['PATCH', `/ready-dishes/${dish.id}${p}`, { discarded: true }],
+        ['GET', `/people/${person}/shared?fridge=0`],
+      ];
+      for (const [method, path, body] of all) {
+        const res = await who.call(method, path, body);
+        expect([path, res.status, res.body]).toEqual([path, ...NOT_FOUND]);
+      }
+      expect(t.dump()).toEqual(before);
+    };
+    // Eve is linked to Ann but sees nothing; other links, ids of users and missing ones are no better.
+    for (const id of [t.ids.eveToAnn, t.ids.bobToAnn, t.ids.annToBob, 9999])
+      await refused(t.eve, id, eves.id);
+    t.share(false);
+    await refused(t.bob, t.ids.bobToAnn, own.id);
+    // The number of an item without its person.
+    const before = t.dump();
+    t.share(true);
+    for (const [method, path, body] of [
+      ['PUT', `/fridge/items/${item.id}`, milk()],
+      ['POST', `/fridge/items/${item.id}/add`, { qty: 1 }],
+      ['DELETE', `/fridge/items/${item.id}`],
+      ['POST', `/cooks/${cook.body.id}/undo`],
+      ['PATCH', `/ready-dishes/${dish.id}`, { leftG: 1 }],
+    ] as const) {
+      const res = await t.bob.call(method, path, body);
+      expect([path, res.status, res.body]).toEqual([path, ...NOT_FOUND]);
+    }
+    expect(t.dump()).toEqual(before);
+    expect((await t.bob.call('GET', '/cooks?person=x')).status).toBe(400);
+  });
+
+  it('answers a repeat only for the same fridge, without doing it twice', async () => {
+    const t = await setup();
+    const mine = await t.add(t.bob);
+    const item = await t.add(t.ann);
+    const recipe = await t.recipe(t.bob);
+    const cases: [string, object, number][] = [
+      ['/fridge/items', { items: [milk()] }, 201],
+      [`/fridge/items/${item.id}/add`, { qty: 5 }, 200],
+      ['/ready-dishes', { recipeId: recipe.id, cookedG: 500 }, 201],
+      [
+        '/cooks',
+        {
+          recipeId: recipe.id,
+          times: 1,
+          writeoffs: [{ fridgeItemId: item.id, qty: 5, unit: 'ml' }],
+        },
+        201,
+      ],
+    ];
+    for (const [path, input, status] of cases) {
+      const body = { ...input, clientId: randomUUID() };
+      const first = await t.bob.call('POST', path + t.q, body);
+      expect(first.status).toBe(status);
+      const before = t.dump();
+      const again = await t.bob.call('POST', path + t.q, body);
+      expect([again.status, again.body]).toEqual([200, first.body]);
+      const elsewhere = await t.bob.call('POST', path, body);
+      expect([elsewhere.status, elsewhere.body]).toEqual(NOT_FOUND);
+      expect(t.dump()).toEqual(before);
+    }
+    expect((await t.bob.sync()).fridgeItems).toMatchObject([
+      { id: mine.id, qty: 1000 },
+    ]);
+  });
+
+  it('cannot be opened through the API yet', async () => {
+    const t = await setup();
+    t.share(false);
+    await t.ann.call('PATCH', `/people/${t.ids.annToBob}`, {
+      shareDishes: true,
+      shareFridge: true,
+    });
+    expect(
+      (await t.bob.call('GET', `/people/${t.ids.bobToAnn}/shared?fridge=0`))
+        .status,
+    ).toBe(404);
+  });
+});
+
+describe('reading a shared fridge', () => {
+  it('gives exactly the listed fields (AC-C.31, C.34)', async () => {
+    const t = await setup();
+    await t.add(t.ann);
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    await eat(t.ann, dish, 300);
+    const page = await t.read();
+    expect(Object.keys(page).sort()).toEqual(['cursor', 'items', 'ready']);
+    expect(Object.keys(page.items[0]!).sort()).toEqual([
+      'addedBy',
+      'barcode',
+      'createdAt',
+      'deletedAt',
+      'foodId',
+      'fridgeRev',
+      'id',
+      'name',
+      'per100',
+      'pieceG',
+      'qty',
+      'source',
+      'unit',
+    ]);
+    expect(Object.keys(page.ready[0]!).sort()).toEqual([
+      'addedBy',
+      'cookedAt',
+      'discardedAt',
+      'id',
+      'name',
+      'per100',
+      'poolG',
+      'recipeId',
+      'servingG',
+    ]);
+    // The recipe itself is not open.
+    expect(page.ready[0]).toMatchObject({ poolG: 900, recipeId: null });
+  });
+
+  it('gives live items first, then what changed; all again when the cursor is ahead', async () => {
+    const t = await setup();
+    const a = await t.add(t.ann, milk({ name: 'A' }));
+    const b = await t.add(t.ann, milk({ name: 'B' }));
+    await t.ann.call('DELETE', `/fridge/items/${a.id}`);
+    const names = (f: SharedFridge) => f.items.map((i) => i.name);
+    const first = await t.read();
+    expect(names(first)).toEqual(['B']);
+    expect((await t.read(first.cursor)).items).toEqual([]);
+    // Eating does not move the cursor: it would show when the owner eats.
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    await eat(t.ann, dish, 100);
+    expect((await t.read(first.cursor)).cursor).toBe(first.cursor);
+    await t.ann.call('DELETE', `/fridge/items/${b.id}`);
+    const next = await t.read(first.cursor);
+    expect(next.items).toMatchObject([
+      { name: 'B', deletedAt: expect.any(String) },
+    ]);
+    const restored = await t.read(next.cursor + 100);
+    expect(restored).toMatchObject({ cursor: next.cursor, items: [] });
+  });
+
+  it('gives only the open parts, 404 when none, 400 when none is asked', async () => {
+    const t = await setup();
+    const path = `/people/${t.ids.bobToAnn}/shared`;
+    const parts = async (query: string) => {
+      const res = await t.bob.call('GET', path + query);
+      return res.status === 200 ? Object.keys(res.body as object) : res.status;
+    };
+    expect(await parts('?recipes=0&fridge=0')).toEqual(['fridge']);
+    expect(await parts('?recipes=0')).toBe(404);
+    await t.ann.call('PATCH', `/people/${t.ids.annToBob}`, {
+      shareRecipes: true,
+    });
+    expect(await parts('?recipes=0&fridge=0')).toEqual(['recipes', 'fridge']);
+    t.share(false);
+    expect(await parts('?recipes=0&fridge=0')).toEqual(['recipes']);
+    expect(await parts('?fridge=0')).toBe(404);
+    for (const bad of ['', '?fridge=', '?fridge=-1', '?fridge=x'])
+      expect(await parts(bad)).toBe(400);
+  });
+
+  it('keeps a dish the reader ate up, drops empty, discarded and old ones', async () => {
+    const t = await setup();
+    const recipe = await t.recipe(t.ann);
+    const [eaten, gone, thrown, old] = [
+      await t.keep(t.ann, recipe.id),
+      await t.keep(t.ann, recipe.id),
+      await t.keep(t.ann, recipe.id),
+      await t.keep(t.ann, recipe.id),
+    ];
+    await eat(t.bob, eaten, 1200);
+    await eat(t.ann, gone, 1200);
+    await t.ann.call('PATCH', `/ready-dishes/${thrown.id}`, {
+      discarded: true,
+    });
+    t.db
+      .prepare('UPDATE ready_dishes SET cooked_at = ? WHERE id = ?')
+      .run(Date.now() - 31 * DAY, old.id);
+    expect((await t.read()).ready).toMatchObject([
+      { id: eaten.id, poolG: 1200 },
+    ]);
+  });
+});
+
+describe('a portion of a shared dish', () => {
+  /** Grams left as each app counts them: the pool minus one's own portions. */
+  const left = async (t: T, dish: ReadyDish) => {
+    const own = async (who: T['ann']) =>
+      t.db
+        .prepare(
+          `SELECT COALESCE(SUM(i.grams + COALESCE(i.given_g, 0)), 0) FROM meal_items i
+           JOIN meals m ON m.id = i.meal_id WHERE m.user_id = ? AND i.ready_dish_id = ?`,
+        )
+        .pluck()
+        .get(who.id, dish.id) as number;
+    const annPool = (await t.ann.sync()).readyDishes!.find(
+      (d) => d.id === dish.id,
+    )!.poolG;
+    const bobPool = (await t.read()).ready.find((d) => d.id === dish.id)!.poolG;
+    return [annPool - (await own(t.ann)), bobPool - (await own(t.bob))];
+  };
+  const moved = async (t: T, dish: ReadyDish, act: () => Promise<unknown>) => {
+    const since = (await t.ann.sync()).rev;
+    await act();
+    return ((await t.ann.sync(since)).readyDishes ?? []).some(
+      (d) => d.id === dish.id,
+    );
+  };
+
+  it('is taken from both; created, edited, deleted and undone through the API (AC-C.32, C.33)', async () => {
+    const t = await setup();
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    await eat(t.ann, dish, 300);
+    let meal!: Meal;
+    expect(
+      await moved(t, dish, async () => {
+        meal = await eat(t.bob, dish, 400);
+      }),
+    ).toBe(true);
+    expect(meal.items[0]!.readyDishId).toBe(dish.id);
+    expect(await left(t, dish)).toEqual([500, 500]);
+
+    let edited!: Meal;
+    expect(
+      await moved(t, dish, async () => {
+        edited = (
+          await t.bob.call<Meal>('PATCH', `/meals/${meal.id}`, {
+            baseRev: meal.editRev,
+            items: [portion(dish, 100)],
+          })
+        ).body;
+      }),
+    ).toBe(true);
+    expect(edited.items[0]!.readyDishId).toBe(dish.id);
+    expect(await left(t, dish)).toEqual([800, 800]);
+
+    expect(
+      await moved(t, dish, () => t.bob.call('DELETE', `/meals/${meal.id}`)),
+    ).toBe(true);
+    expect(await left(t, dish)).toEqual([900, 900]);
+    // Undo of the delete: the app sends the meal again.
+    expect(await moved(t, dish, () => eat(t.bob, dish, 100))).toBe(true);
+    expect(await left(t, dish)).toEqual([800, 800]);
+  });
+
+  it('comes back from «Split» still linked', async () => {
+    const t = await setup();
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    const meal = await eat(t.bob, dish, 400);
+    const eveId = t.db
+      .prepare('SELECT id FROM people WHERE user_id = ? AND person_id = ?')
+      .pluck()
+      .get(t.bob.id, t.eve.id) as number;
+    t.db.prepare('UPDATE people SET share_dishes = 1').run();
+    const sent = await t.bob.call<{ split: { id: number }; meal: Meal }>(
+      'POST',
+      '/splits',
+      {
+        clientId: randomUUID(),
+        personId: eveId,
+        mealClientId: meal.clientId,
+        baseRev: meal.editRev,
+        parts: 2,
+        mine: 1,
+        withPhoto: false,
+      },
+    );
+    expect(sent.status).toBe(201);
+    expect(sent.body.meal.items).toMatchObject([
+      { grams: 200, givenG: 200, readyDishId: dish.id },
+    ]);
+    expect(await left(t, dish)).toEqual([800, 800]);
+    const back = await t.bob.call<{ meal: Meal }>(
+      'POST',
+      `/splits/${sent.body.split.id}/recall`,
+      { restore: true },
+    );
+    expect(back.body.meal.items).toMatchObject([
+      { grams: 400, givenG: null, readyDishId: dish.id },
+    ]);
+    expect(await left(t, dish)).toEqual([800, 800]);
+  });
+
+  it('is saved without the link after the access ended (D.3)', async () => {
+    const t = await setup();
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    t.share(false);
+    const since = (await t.ann.sync()).rev;
+    const meal = await eat(t.bob, dish, 400);
+    expect(meal.items).toMatchObject([{ grams: 400, readyDishId: null }]);
+    expect((await t.ann.sync(since)).readyDishes).toBeUndefined();
+    expect((await t.ann.sync()).readyDishes).toMatchObject([{ poolG: 1200 }]);
+    // Nor for someone who never had it.
+    expect((await eat(t.eve, dish, 1)).items[0]!.readyDishId).toBeNull();
+  });
+});
+
+describe('cooking from a shared fridge', () => {
+  const cookOf =
+    (t: T, who: T['ann'], query: string) =>
+    async (recipeId: number, itemId: number, extra: object = {}) => {
+      const res = await who.call<Cook>('POST', `/cooks${query}`, {
+        recipeId,
+        times: 1,
+        writeoffs: [
+          { fridgeItemId: itemId, qty: 100, unit: 'ml', ingredientIndex: 0 },
+        ],
+        ...extra,
+      });
+      expect(res.status).toBe(201);
+      return res.body;
+    };
+
+  it('shows everyone who and what, the recipe only to those who see it (AC-C.20)', async () => {
+    const t = await setup();
+    const item = await t.add(t.ann);
+    const recipe = await t.recipe(t.bob, 'Secret stew');
+    const cook = await cookOf(t, t.bob, t.q)(recipe.id, item.id);
+    const history = async (who: T['ann'], query = '') =>
+      (await who.call<Cook[]>('GET', `/cooks${query}`)).body;
+    const [seen] = await history(t.ann);
+    expect(seen).toEqual({
+      id: cook.id,
+      recipeId: null,
+      name: null,
+      times: 1,
+      cookedAt: cook.cookedAt,
+      undoneAt: null,
+      writeoffs: 1,
+      by: t.ids.annToBob,
+      products: [{ name: 'Milk', qty: 100, unit: 'ml' }],
+    });
+    expect(await history(t.carl, `?person=${t.ids.carlToAnn}`)).toMatchObject([
+      { name: null, recipeId: null, by: null },
+    ]);
+    expect(await history(t.bob, t.q)).toMatchObject([
+      { name: 'Secret stew', recipeId: recipe.id, by: 'me' },
+    ]);
+    await t.bob.call('PATCH', `/people/${t.ids.bobToAnn}`, {
+      shareRecipes: true,
+    });
+    expect(await history(t.ann)).toMatchObject([
+      { name: 'Secret stew', recipeId: recipe.id },
+    ]);
+  });
+
+  it('is undone only by who cooked, while they have the access (AC-C.21)', async () => {
+    const t = await setup();
+    const item = await t.add(t.ann);
+    const cook = await cookOf(
+      t,
+      t.bob,
+      t.q,
+    )((await t.recipe(t.bob)).id, item.id);
+    const undo = (who: T['ann'], query = '') =>
+      who.call('POST', `/cooks/${cook.id}/undo${query}`);
+    const before = t.dump();
+    for (const res of [
+      await undo(t.ann),
+      await undo(t.carl, `?person=${t.ids.carlToAnn}`),
+    ])
+      expect([res.status, res.body]).toEqual(NOT_FOUND);
+    expect(t.dump()).toEqual(before);
+    await t.ann.call('POST', `/fridge/items/${item.id}/add`, { qty: 50 });
+    expect((await undo(t.bob, t.q)).status).toBe(200);
+    expect((await undo(t.bob, t.q)).status).toBe(200);
+    expect((await t.read()).items).toMatchObject([{ qty: 1050 }]);
+  });
+
+  it('remembers the item in one’s own recipe, by one’s own counter (AC-C.13)', async () => {
+    const t = await setup();
+    const item = await t.add(t.ann);
+    const recipe = await t.recipe(t.bob);
+    const since = (await t.bob.sync()).rev;
+    await cookOf(t, t.bob, t.q)(recipe.id, item.id);
+    const linked = (await t.bob.sync(since)).recipes!;
+    expect(linked[0]!.ingredients[0]!.fridgeItemId).toBe(item.id);
+    const save = async () =>
+      (
+        await t.bob.call<Recipe>('PUT', `/recipes/${recipe.id}`, {
+          ...stew(),
+          ingredients: [{ ...stew().ingredients[0], fridgeItemId: item.id }],
+          updatedAt: (await t.bob.sync()).recipes![0]!.updatedAt,
+        })
+      ).body.ingredients[0]!.fridgeItemId;
+    expect(await save()).toBe(item.id);
+    t.share(false);
+    expect(await save()).toBeNull();
+  });
+
+  it('keeps the recipe of a dish for those who see it, never in the export or MCP (ADR-0081)', async () => {
+    const t = await setup();
+    const recipe = await t.recipe(t.bob);
+    const dish = await t.keep(t.bob, recipe.id, t.q);
+    expect(dish.recipeId).toBe(recipe.id);
+    const anns = async () => (await t.ann.sync()).readyDishes![0]!.recipeId;
+    expect(await anns()).toBeNull();
+    await t.bob.call('PATCH', `/people/${t.ids.bobToAnn}`, {
+      shareRecipes: true,
+    });
+    expect(await anns()).toBe(recipe.id);
+
+    const file = (
+      await t.ann.call<{ readyDishes: object[]; fridgeItems: object[] }>(
+        'GET',
+        '/export?format=json&tz=UTC',
+      )
+    ).body;
+    expect(file.readyDishes).toMatchObject([{ name: 'Stew', recipeId: null }]);
+    expect(file.readyDishes[0]).not.toHaveProperty('addedBy');
+    expect((await mcp(t, t.ann, 'get_kitchen')).readyDishes).toMatchObject([
+      { name: 'Stew', recipeId: null },
+    ]);
+  });
+});
+
+/** Calls a tool as the user's assistant, with writing on. */
+async function mcp(t: T, who: T['ann'], name: string, args: object = {}) {
+  t.db
+    .prepare('UPDATE users SET mcp_enabled = 1, mcp_write = 1 WHERE id = ?')
+    .run(who.id);
+  const { token } = (
+    await who.call<{ token: string }>('POST', '/tokens', {
+      name: 'MCP',
+      scope: 'write',
+    })
+  ).body;
+  const res = await who.call<{
+    result: { isError?: boolean; structuredContent: Record<string, unknown> };
+  }>(
+    'POST',
+    '/mcp',
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    },
+    {
+      authorization: `Bearer ${token}`,
+      accept: 'application/json, text/event-stream',
+    },
+  );
+  const { isError, structuredContent } = res.body.result;
+  return { ...structuredContent, isError };
+}
+
+describe('export and MCP', () => {
+  it('have only one’s own fridge (AC-E.3, E.4)', async () => {
+    const t = await setup();
+    const item = await t.add(t.ann);
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    const file = (
+      await t.bob.call<{ readyDishes?: []; fridgeItems?: [] }>(
+        'GET',
+        '/export?format=json&tz=UTC',
+      )
+    ).body;
+    expect([file.fridgeItems ?? [], file.readyDishes ?? []]).toEqual([[], []]);
+    expect(await mcp(t, t.bob, 'get_kitchen')).toMatchObject({
+      fridge: [],
+      readyDishes: [],
+    });
+    const before = t.dump();
+    expect(
+      await mcp(t, t.bob, 'update_fridge', {
+        key: 'fridge-0001',
+        set: [{ id: item.id, qty: 0 }],
+      }),
+    ).toMatchObject({ isError: true });
+    expect(
+      await mcp(t, t.bob, 'log_meal', {
+        key: 'meal-0001',
+        dishes: [{ readyDishId: dish.id, grams: 100 }],
+      }),
+    ).toMatchObject({ isError: true });
+    expect(t.dump()).toEqual(before);
+  });
+
+  it('an edit by the assistant keeps the link of a portion', async () => {
+    const t = await setup();
+    const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+    const meal = await eat(t.bob, dish, 400);
+    const res = await mcp(t, t.bob, 'edit_meal', {
+      id: meal.clientId,
+      rev: meal.editRev,
+      dishes: [{ index: 0, grams: 100 }],
+    });
+    expect(res.isError).toBeFalsy();
+    expect(
+      (await t.bob.call<Meal>('GET', `/meals/${meal.id}`)).body.items,
+    ).toMatchObject([{ grams: 100, readyDishId: dish.id }]);
+    expect((await t.ann.sync()).readyDishes).toMatchObject([{ poolG: 1100 }]);
+  });
+});
+
+describe('ideas from a shared fridge', () => {
+  it('sends only the food, and nothing about whose it is (AC-C.23, C.24)', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const idea = {
+      name: 'Pudding',
+      steps: ['Boil'],
+      servings: 1,
+      ingredients: [
+        {
+          name: 'Milk',
+          grams: 200,
+          fridge: 0,
+          per100: { kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 },
+        },
+      ],
+    };
+    const model = mockModel({ ideas: [idea] }, { ideas: [idea] });
+    const t = await setup(model);
+    t.db
+      .prepare(
+        'INSERT INTO ai_consents (user_id, provider_key, granted_at) VALUES (?, ?, 0)',
+      )
+      .run(t.bob.id, t.ai.forUser({ id: t.bob.id })!.providerKey);
+    const item = await t.add(t.ann);
+    await t.keep(t.ann, (await t.recipe(t.ann, 'Leftover stew')).id);
+    const annBefore = await t.ann.sync();
+    const ask = (fromFridge: unknown) =>
+      t.bob.call<{ ideas: { ingredients: object[] }[] }>(
+        'POST',
+        '/ai/meal-ideas',
+        { fromFridge, mealType: 'dinner', chips: [], history: [], exclude: [] },
+      );
+    const theirs = { person: t.ids.bobToAnn };
+    const res = await ask(theirs);
+    expect(res.status).toBe(200);
+    expect(res.body.ideas[0]!.ingredients).toMatchObject([
+      { fridgeItemId: item.id },
+    ]);
+    const prompts = () =>
+      model.doGenerateCalls.map((c) => JSON.stringify(c.prompt));
+    expect(prompts()[0]).toContain('\\"name\\":\\"Milk\\"');
+    for (const word of ['\\"person', 'Ann', 'Bob', 'Leftover', 'addedBy'])
+      expect(prompts()[0]).not.toContain(word);
+    expect(await t.ann.sync()).toEqual(annBefore);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/Milk|stew|Pudding/);
+
+    // The same prompt as from one's own fridge with the same food.
+    await t.add(t.bob);
+    expect((await ask(true)).status).toBe(200);
+    expect(prompts()[1]).toBe(prompts()[0]);
+
+    // Not even the earlier answer after the access ended.
+    t.share(false);
+    const late = await ask(theirs);
+    expect([late.status, late.body]).toEqual(NOT_FOUND);
+    expect(model.doGenerateCalls).toHaveLength(2);
+  });
+});
