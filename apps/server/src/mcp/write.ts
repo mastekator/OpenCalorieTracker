@@ -766,7 +766,7 @@ export const writeTools = (deps: AppDeps): Record<string, Tool> => {
           );
           return { before, after: mcpRecipe(db, userId, id) };
         }
-        const id = createRecipe(userId, input.data, a.key);
+        const id = createRecipe(userId, input.data, { mcpKey: a.key });
         return { created: true, ...shown(id) };
       },
     },

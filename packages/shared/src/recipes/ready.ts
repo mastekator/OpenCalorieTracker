@@ -28,6 +28,8 @@ export type ReadyDish = z.infer<typeof readyDishSchema>;
 /** `POST /api/ready-dishes` (ADR-0047 §3). */
 export const readyDishInputSchema = z.object({
   recipeId: z.number().int().positive(),
+  /** Whose recipe it is: the user's own link id, as in `Person`; omitted = the user's (ADR-0075 §3). */
+  recipePersonId: z.number().int().positive().optional(),
   cookedG: z.number().positive().max(COOKED_G_MAX),
 });
 export type ReadyDishInput = z.infer<typeof readyDishInputSchema>;

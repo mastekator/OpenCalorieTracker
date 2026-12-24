@@ -12,6 +12,7 @@ import {
   setupErrorMessages,
   setupErrors,
 } from './config.js';
+import { sweepClientOps } from './db/clientOps.js';
 import { migrate } from './db/migrate.js';
 import { openDb } from './db/open.js';
 import { backfillFoodMicros } from './foods/backfill.js';
@@ -67,6 +68,11 @@ const sweep = () =>
       .then(() => sweepOauth(db, Date.now()))
       .catch((err) =>
         console.error(`[oauth] sweep failed: ${(err as Error).message}`),
+      ),
+    Promise.resolve()
+      .then(() => sweepClientOps(db, Date.now()))
+      .catch((err) =>
+        console.error(`[client ops] sweep failed: ${(err as Error).message}`),
       ),
   ]);
 if (config.dataDirWritable) {

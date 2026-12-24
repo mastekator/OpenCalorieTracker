@@ -1,3 +1,4 @@
+import type { Database } from 'better-sqlite3';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { COOK_UNDO_MS, cookInputSchema, type Cook } from '@oct/shared';
@@ -5,10 +6,13 @@ import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
+import { visibleRecipeId } from '../recipes/read.js';
+import { findRecipe } from '../recipes/shared.js';
 import { bumpRev } from '../sync/rev.js';
 
 interface Row {
   id: number;
+  user_id: number;
   recipe_id: number | null;
   name: string;
   times: number;
@@ -17,9 +21,9 @@ interface Row {
   writeoffs: number;
 }
 
-const toCook = (r: Row): Cook => ({
+const toCook = (db: Database, r: Row): Cook => ({
   id: r.id,
-  recipeId: r.recipe_id,
+  recipeId: visibleRecipeId(db, r.user_id, r.recipe_id),
   name: r.name,
   times: r.times,
   cookedAt: new Date(r.cooked_at).toISOString(),
@@ -37,17 +41,15 @@ const historySchema = z.object({
 /** Cooking writes off fridge items, undo within 7 days, history (ADR-0055 §3); online only. */
 export function cookRoutes({ db }: AppDeps) {
   const read = (id: number) =>
-    toCook(db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as Row);
+    toCook(db, db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as Row);
 
   return new Hono<AuthEnv>()
     .post('/cooks', requireUser, validate('json', cookInputSchema), (c) => {
       const userId = c.var.user.id;
-      const { recipeId, times, writeoffs } = c.req.valid('json');
+      const { recipeId, recipePersonId, times, writeoffs } =
+        c.req.valid('json');
       const id = db.transaction(() => {
-        const recipe = db
-          .prepare('SELECT name FROM recipes WHERE id = ? AND user_id = ?')
-          .get(recipeId, userId) as { name: string } | undefined;
-        if (!recipe) throw new ApiError(404, 'not_found');
+        const recipe = findRecipe(db, userId, recipeId, recipePersonId);
         const now = Date.now();
         const cookId = db
           .prepare(
@@ -81,7 +83,8 @@ export function cookRoutes({ db }: AppDeps) {
             'INSERT INTO cook_writeoffs (cook_id, fridge_item_id, qty, unit) VALUES (?, ?, ?, ?)',
           ).run(cookId, w.fridgeItemId, off, item.unit);
           const ingredient =
-            w.ingredientIndex === undefined
+            // Another person's recipe is not changed by cooking it.
+            w.ingredientIndex === undefined || recipePersonId !== undefined
               ? undefined
               : ingredients[w.ingredientIndex];
           if (ingredient !== undefined) {
@@ -147,6 +150,6 @@ export function cookRoutes({ db }: AppDeps) {
           `${SELECT} WHERE c.user_id = ? AND c.cooked_at >= ? ORDER BY c.cooked_at DESC, c.id DESC`,
         )
         .all(c.var.user.id, since) as Row[];
-      return c.json(rows.map(toCook));
+      return c.json(rows.map((r) => toCook(db, r)));
     });
 }

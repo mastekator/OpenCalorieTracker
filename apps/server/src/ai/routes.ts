@@ -51,7 +51,7 @@ import {
   removePhoto,
 } from '../photos/store.js';
 import { readProfile } from '../profile/norm.js';
-import { readRecipe, recipeNames } from '../recipes/read.js';
+import { readOwnRecipe, readRecipe, recipeNames } from '../recipes/read.js';
 import { bumpShared } from '../recipes/shared.js';
 import { ownDrinks } from '../drinks/routes.js';
 import { mealIdeas } from './ideas.js';
@@ -762,7 +762,7 @@ export function aiRoutes({
             );
             bumpShared(db, user.id, recipe.id);
           })();
-          return readRecipe(db, recipe.id);
+          return readOwnRecipe(db, user.id, recipe.id);
         },
       );
       return c.json(await result);
