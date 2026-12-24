@@ -119,7 +119,10 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
                 return (
                   <Badge key={`${status} ${name}`} tone={tone}>
                     <Icon aria-hidden="true" />
-                    <span>{t(`split.badge.${status}`, { name })}</span>
+                    <span className="meal-row__split">
+                      <span className="meal-row__split-name">{name}:</span>{' '}
+                      {t(`split.badge.${status}`)}
+                    </span>
                   </Badge>
                 );
               })}
