@@ -63,7 +63,7 @@ type Props = {
   onLogIdea: (idea: MealIdea) => void;
   /** «To recipes» on an AI idea. */
   onRecipe: (idea: MealIdea) => void;
-  /** The last AI request, shown under the ideas. */
+  /** The last AI request; with ideas shown, its message sits in the footer, in sight. */
   ai: AiIdeas;
   /** Every AI idea so far; stays through loading and errors of «More ideas». */
   ideas: readonly MealIdea[];
@@ -107,16 +107,15 @@ export function IdeasSheet({
   const restOk = !!remaining && remaining.kcal >= IDEA_MIN_KCAL;
   const r = (n: number) => num(Math.round(n));
   const titleRef = useRef<HTMLParagraphElement>(null);
-  const moreRef = useRef<HTMLButtonElement>(null);
   const fullRef = useRef<HTMLParagraphElement>(null);
-  // Outdated ideas: only «Update ideas», or ideas for two different requests would mix.
-  const retry = stale ? undefined : (
+  // With ideas shown the footer button is «Try again» itself.
+  const retry = ideas.length ? undefined : (
     <button
       type="button"
       onClick={() => {
         onRetry();
         // The message goes away with this button.
-        (moreRef.current ?? titleRef.current)?.focus({ preventScroll: true });
+        titleRef.current?.focus({ preventScroll: true });
       }}
     >
       {t('common.retry')}
@@ -211,29 +210,40 @@ export function IdeasSheet({
     if (full && document.activeElement === document.body)
       fullRef.current?.focus({ preventScroll: true });
   }, [full]);
-  const footer = !ideas.length ? undefined : stale ? (
-    <Button
-      onClick={() => {
-        onUpdate();
-        // The button goes away with the ideas.
-        titleRef.current?.focus({ preventScroll: true });
-      }}
-    >
-      {t('ideas.update')}
-    </Button>
-  ) : full ? (
-    <p ref={fullRef} className="ideas__hint" tabIndex={-1}>
-      {t('ideas.full')}
-    </p>
-  ) : (
-    <Button
-      ref={moreRef}
-      variant="plain"
-      loading={ai.state === 'busy'}
-      onClick={onMore}
-    >
-      {t('ideas.more')}
-    </Button>
+  // Asking again can help; the other errors need another wish or foods.
+  const again =
+    ai.state === 'offline' ||
+    ai.state === 'declined' ||
+    (ai.state === 'error' && ai.code !== 'empty' && ai.code !== 'fridge_empty');
+  const footer = ideas.length > 0 && (
+    <>
+      {/* Outdated ideas: only «Update ideas», or ideas for two different requests would mix. */}
+      {!stale && ai.state !== 'busy' && aiBlock()}
+      {stale ? (
+        <Button
+          onClick={() => {
+            onUpdate();
+            // The button goes away with the ideas.
+            titleRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          {t('ideas.update')}
+        </Button>
+      ) : full ? (
+        <p ref={fullRef} className="ideas__hint" tabIndex={-1}>
+          {t('ideas.full')}
+        </p>
+      ) : (
+        // One button for both labels, so it keeps the focus.
+        <Button
+          variant="plain"
+          loading={ai.state === 'busy'}
+          onClick={again ? onRetry : onMore}
+        >
+          {t(again ? 'common.retry' : 'ideas.more')}
+        </Button>
+      )}
+    </>
   );
 
   return (
@@ -435,7 +445,7 @@ export function IdeasSheet({
                 ))}
               </div>
             )}
-            {aiBlock()}
+            {(!ideas.length || ai.state === 'busy') && aiBlock()}
             {/* Always here, so a screen reader hears the changes. */}
             <p
               role="status"

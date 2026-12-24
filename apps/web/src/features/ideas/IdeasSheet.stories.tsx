@@ -72,18 +72,35 @@ export const MoreLoading: Story = { args: { ai: { state: 'busy' } } };
 export const MoreLoadingDark: Story = { ...MoreLoading, globals: dark };
 export const MoreLoadingDesktop: Story = { ...MoreLoading, globals: desktop };
 
-/** «More ideas» failed: the message and «Try again» under the ideas. */
+/** «More ideas» failed: the message in the footer, the button turns into «Try again». */
 export const MoreFailed: Story = {
   args: { ai: { state: 'error', code: 'ai_unavailable' } },
 };
 export const MoreFailedDark: Story = { ...MoreFailed, globals: dark };
 export const MoreFailedDesktop: Story = { ...MoreFailed, globals: desktop };
+export const MoreFailed320: Story = {
+  ...MoreFailed,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MoreOffline: Story = { args: { ai: { state: 'offline' } } };
+export const MoreOfflineDark: Story = { ...MoreOffline, globals: dark };
 
-/** «More ideas» brought nothing new. */
+/** Nothing at home after all: «Add foods» in the message, «More ideas» under it. */
+export const MoreFridgeEmpty: Story = {
+  args: {
+    fridge: 9,
+    form: { ...FORM, fridge: true },
+    ai: { state: 'error', code: 'fridge_empty' },
+  },
+};
+export const MoreFridgeEmptyDark: Story = { ...MoreFridgeEmpty, globals: dark };
+
+/** «More ideas» brought nothing new: the message in the footer. */
 export const NoMore: Story = {
   args: { ai: { state: 'error', code: 'empty' } },
 };
 export const NoMoreDark: Story = { ...NoMore, globals: dark };
+export const NoMoreDesktop: Story = { ...NoMore, globals: desktop };
 
 /** 15 ideas: a hint instead of «More ideas». */
 export const Full: Story = { args: { ideas: manyIdeas(15) } };

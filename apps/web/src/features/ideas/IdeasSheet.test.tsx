@@ -355,17 +355,51 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
     expect(said()).toBe('1 idea added');
   });
 
-  it('failed: the message after the ideas; «Try again» hands the focus to «More ideas»', async () => {
-    const onRetry = vi.fn();
-    await live({ ai: { state: 'error', code: 'ai_unavailable' }, onRetry });
-    const alert = screen.getByRole('alert');
-    const last = screen.getAllByRole('article').at(-1)!;
-    expect(
-      last.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(onRetry).toHaveBeenCalledOnce();
-    expect(document.activeElement).toBe(more());
+  it.each([
+    [{ state: 'error', code: 'ai_unavailable' }, /unavailable/],
+    [{ state: 'error', code: 'ai_invalid_response' }, /^Couldn’t come up/],
+    [{ state: 'offline' }, /^Needs internet/],
+    [{ state: 'declined' }, /permission/],
+  ] as const)(
+    '%o: the message in the footer, «More ideas» turns into «Try again» and keeps the focus',
+    async (ai, text) => {
+      const onRetry = vi.fn();
+      const onMore = vi.fn();
+      const set = await live({ onRetry, onMore });
+      const button = more();
+      button.focus();
+      set({ ai });
+      expect(
+        screen.getByText(text).closest('.sheet__footer')!.contains(button),
+      ).toBe(true);
+      expect(screen.getAllByRole('article')).toHaveLength(3);
+      // The same button, and the only one.
+      expect(screen.getByRole('button', { name: 'Try again' })).toBe(button);
+      expect(document.activeElement).toBe(button);
+      fireEvent.click(button);
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(onMore).not.toHaveBeenCalled();
+      set({ ai: { state: 'busy' } });
+      expect(screen.queryByText(text)).toBeNull();
+      expect(more()).toBe(button);
+      expect(document.activeElement).toBe(button);
+    },
+  );
+
+  it('«fridge_empty»: «Add foods» in the footer, «More ideas» stays', async () => {
+    const onAddFood = vi.fn();
+    await live({ ai: { state: 'error', code: 'fridge_empty' }, onAddFood });
+    const add = screen.getByRole('button', { name: 'Add foods' });
+    expect(add.closest('.sheet__footer')!.contains(more())).toBe(true);
+    fireEvent.click(add);
+    expect(onAddFood).toHaveBeenCalledOnce();
+  });
+
+  it('what is left changed under a focused «More ideas»: «Update ideas» keeps the focus', async () => {
+    const set = await live({});
+    more().focus();
+    set({ stale: true });
+    expect(document.activeElement!.textContent).toBe('Update ideas');
   });
 
   it('failed and stale: only «Update ideas», the focus goes to the heading of the block', async () => {
@@ -376,6 +410,7 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
       onUpdate,
     });
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     const update = screen.getByRole('button', { name: 'Update ideas' });
     update.focus();
     fireEvent.click(update);
@@ -384,11 +419,15 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
     expect(document.activeElement!.textContent).toBe('AI ideas');
   });
 
-  it('nothing new: says so under the ideas', async () => {
+  it('nothing new: says so over «More ideas»', async () => {
     await live({ ai: { state: 'error', code: 'empty' } });
-    expect(screen.getByText(/^No other ideas found/)).toBeTruthy();
+    expect(
+      screen
+        .getByText(/^No other ideas found/)
+        .closest('.sheet__footer')!
+        .contains(more()),
+    ).toBe(true);
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(more()).toBeTruthy();
   });
 
   it('«More ideas» up to 12 ideas, then a hint that takes its focus', async () => {
