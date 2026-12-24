@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useMemo,
   useId,
   useRef,
@@ -16,6 +15,7 @@ import {
   Sparkle,
   Sparkles,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
 import { useLocation } from 'wouter';
 import {
@@ -36,19 +36,21 @@ import {
   deleteFridgeItem,
   findHistoryDishes,
   listCooks,
+  restoreFridgeItem,
   saveFridgeItem,
   saveReadyDish,
   undoCook,
   useAiStatus,
   useDb,
   useDrinkEntries,
-  useFridge,
   useNorm,
   usePeriod,
   useReadyDishes,
   useRecipes,
   useSettings,
+  type FridgeChoice,
   type HistoryDish,
+  type OtherFridge,
 } from '../../data/DataContext';
 import { deleteMeal } from '../../data/outbox';
 import { lookupProduct, type BarcodeResult } from '../../data/products';
@@ -66,15 +68,16 @@ import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
 import { List, ListRow } from '../../ui/List/List';
 import { MealPickerSheet } from '../../ui/MealPickerSheet/MealPickerSheet';
 import { NavBar } from '../../ui/NavBar/NavBar';
-import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { RecipeRow } from '../../ui/RecipeRow/RecipeRow';
 import { Segment } from '../../ui/Segment/Segment';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { ReadyBlock } from '../diary/ReadyBlock';
+import { UNDO_MS } from '../diary/undoDelete';
 import { useToday } from '../diary/useToday';
 import { useIdeas } from '../ideas/useIdeas';
+import { PEOPLE_PATH } from '../people/joinCode';
 import {
   FridgeItemSheet,
   type SaveFridgeItem,
@@ -84,13 +87,14 @@ import {
   type FridgeDraft,
 } from './FridgeItemSheet';
 import { CookHistory } from './CookHistory';
-import { FridgeList, IDEAS_WHY_ID } from './FridgeList';
+import { FridgeList, FridgeWait, IDEAS_WHY_ID } from './FridgeList';
 import {
   IngredientPhotoSheet,
   useBarcodePhoto,
   useIngredientPhoto,
 } from './IngredientPhotoSheet';
 import { logPortion } from './portion';
+import { isGone, useChosenFridge } from './useChosenFridge';
 import { recipeFromMeal } from './recipeFromMeal';
 import './KitchenScreen.css';
 
@@ -103,20 +107,12 @@ export function KitchenScreen() {
   const today = useToday();
   const period = usePeriod(addDays(today, -29), today);
   const db = useDb();
-  const online = useOnline();
   const recipes = useRecipes();
   const ready = useReadyDishes();
   const settings = useSettings();
   const units = settings?.units;
-  const fridgeItems = useFridge();
-  const [syncedAt, setSyncedAt] = useState<number>();
-  // Read when the connection drops: the offline banner says how fresh the copy is (OCT-872).
-  useEffect(() => {
-    if (!online)
-      void (db.get('kv', 'pulledAt') as Promise<number | undefined>).then(
-        setSyncedAt,
-      );
-  }, [db, online]);
+  const chosen = useChosenFridge();
+  const { online, person } = chosen;
   const toast = useToast();
   const { t } = useT();
   // «Fit today's budget» in the ideas sheet: today's totals from the local copy, no request.
@@ -130,13 +126,38 @@ export function KitchenScreen() {
   const search = useCallback((q: string) => findHistoryDishes(db, q), [db]);
   const photo = useIngredientPhoto();
   const barcodePhoto = useBarcodePhoto(photo);
+  const remove = async (item: FridgeItem) => {
+    try {
+      await deleteFridgeItem(db, item.id, person);
+    } catch (err) {
+      const closed = person !== undefined && isGone(err);
+      return toast({
+        text: t(closed ? 'fridge.closed' : 'fridge.delete_error'),
+      });
+    }
+    toast({
+      text: t('fridge.removed', { name: item.name }),
+      ms: UNDO_MS,
+      action: {
+        label: t('common.undo'),
+        onClick: () =>
+          void restoreFridgeItem(db, item.id, person).catch((err) =>
+            toast({
+              text: isLimitError(err)
+                ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+                : person !== undefined && isGone(err)
+                  ? t('fridge.closed')
+                  : t('fridge.restore_error'),
+            }),
+          ),
+      },
+    });
+  };
   return (
     <KitchenView
       recipes={recipes}
       fridge={{
-        items: fridgeItems,
-        online,
-        syncedAt,
+        ...chosen,
         units: units ?? 'metric',
         search,
         foods: searchFoods,
@@ -144,13 +165,14 @@ export function KitchenScreen() {
         lookup: (code) => lookupProduct(db, code),
         photo,
         barcodePhoto,
-        onSave: (...a) => saveFridgeItem(db, ...a),
-        onAddMany: (creates, adds) => addFridgeItems(db, creates, adds),
-        onDelete: (id) =>
-          deleteFridgeItem(db, id).catch(() =>
-            toast({ text: t('fridge.delete_error') }),
-          ),
-        cooks: () => listCooks(),
+        onSave: (...a) =>
+          a.length === 2
+            ? saveFridgeItem(db, a[0], a[1], person)
+            : saveFridgeItem(db, a[0], undefined, person),
+        onAddMany: (creates, adds) => addFridgeItems(db, creates, adds, person),
+        onDelete: remove,
+        // The history and the ideas of another person's fridge: OCT-1286, OCT-1287.
+        cooks: person === undefined ? () => listCooks() : undefined,
         onUndoCook: (id) => undoCook(db, id),
       }}
       ready={
@@ -169,7 +191,7 @@ export function KitchenScreen() {
         )
       }
       ai={!!ai.status && ai.status.recognition !== 'not_configured'}
-      ideas={ideas}
+      ideas={person === undefined ? ideas : { sheet: ideas?.sheet }}
       // «From a meal»: the last 20 meals with dishes, newest first (OCT-160 1.5).
       meals={period
         ?.filter((m) => m.items.length)
@@ -179,11 +201,23 @@ export function KitchenScreen() {
   );
 }
 
-/** The fridge from the local copy; changes are online only (ADR-0055 §4). */
+/** The chosen fridge from the local copy; changes are online only (ADR-0055 §4). */
 export type FridgeData = {
   items: FridgeItem[] | undefined;
+  /** Whose it is, when not the user's own; its first load is shown until there are `items`. */
+  person?: number;
+  /** The fridges opened to the user, for the choice; none: no choice (AC-C.2). */
+  others?: Pick<OtherFridge, 'id' | 'name'>[];
+  onChoose?: (choice: FridgeChoice) => void;
+  /** The first load failed. */
+  failed?: boolean;
+  onRetry?: () => void;
+  /** Who else runs the user's own fridge (AC-C.4). */
+  together?: string[];
+  /** Linked people by id, for «Added by» (AC-C.6). */
+  names?: Map<number, string>;
   online: boolean;
-  /** Last successful sync (kv `pulledAt`), shown in the offline banner. */
+  /** When `items` were last read, shown in the offline banner. */
   syncedAt?: number;
   units: Units;
   /** History dishes for the item picker (findHistoryDishes). */
@@ -203,7 +237,7 @@ export type FridgeData = {
     creates: FridgeItemInput[],
     adds: { id: number; qty: number }[],
   ) => Promise<unknown>;
-  onDelete: (id: number) => Promise<unknown>;
+  onDelete: (item: FridgeItem) => Promise<unknown>;
   /** «Cooking, last 7 days» (OCT-791 M); none: no row. */
   cooks?: () => Promise<Cook[]>;
   onUndoCook?: (id: number) => Promise<Cook>;
@@ -266,12 +300,22 @@ export function KitchenView({
     draft?: FridgeDraft;
   } | null>(null);
   const onFridge = tab === 'fridge' && fridge;
+  /** The fridge an add or an edit was started in: closed meanwhile, it must not go into another one. */
+  const [started, setStarted] = useState(fridge);
+  const target = started?.person === fridge?.person ? fridge : started;
+  const start = () => setStarted(fridge);
+  const editable = !!fridge?.online && !!fridge.items;
+  const addedBy = (item?: FridgeItem) =>
+    typeof item?.addedBy === 'number'
+      ? fridge?.names?.get(item.addedBy)
+      : undefined;
   const changeTab = (next: Tab) => {
     setTab(next);
     remember({ kitchenTab: next });
   };
   const [filter, setFilter] = useState(savedFilter);
   const filterId = useId();
+  const whoseId = useId();
   const items = fridge?.items;
   const home = useMemo(
     () => items?.filter((i) => !i.deletedAt && i.qty > 0) ?? [],
@@ -286,7 +330,10 @@ export function KitchenView({
   const canCount = found ? found.all.length + found.almost.length : 0;
   // K = 0 would be a dead end: no chips, and a saved «can» shows everything.
   const cook = canCount ? found : undefined;
-  const addItem = () => setPicker(true);
+  const addItem = () => {
+    start();
+    setPicker(true);
+  };
   const fromMeal = () => {
     setAdd(false);
     setPick(true);
@@ -304,7 +351,7 @@ export function KitchenView({
                 icon: Plus,
                 label: t('fridge.add'),
                 onClick: addItem,
-                disabled: !fridge.online,
+                disabled: !editable,
                 mobileOnly: true,
               }
             : {
@@ -331,7 +378,7 @@ export function KitchenView({
                   {t('fridge.invent')}
                 </Button>
               )}
-              <Button small disabled={!fridge.online} onClick={addItem}>
+              <Button small disabled={!editable} onClick={addItem}>
                 <Plus aria-hidden="true" />
                 {t('fridge.add')}
               </Button>
@@ -352,15 +399,72 @@ export function KitchenView({
             onChange={changeTab}
           />
         )}
+        {onFridge && !!fridge.others?.length && (
+          <div>
+            <span id={whoseId} hidden>
+              {t('fridge.whose')}
+            </span>
+            <ChoiceChips
+              labelledBy={whoseId}
+              options={[
+                { value: 'mine', label: t('fridge.mine') },
+                ...fridge.others.map((o) => ({
+                  value: String(o.id),
+                  label: o.name,
+                  person: true,
+                })),
+              ]}
+              value={String(fridge.person ?? 'mine')}
+              onChange={(v) =>
+                fridge.onChoose?.(v === 'mine' ? 'mine' : Number(v))
+              }
+            />
+          </div>
+        )}
+        {onFridge &&
+          fridge.person === undefined &&
+          !!fridge.together?.length && (
+            <List>
+              <ListRow
+                icon={<Users />}
+                href={PEOPLE_PATH}
+                description={fridge.together.join(', ')}
+                descriptionNowrap
+              >
+                {t('fridge.together')}
+              </ListRow>
+            </List>
+          )}
         {onFridge ? (
-          fridge.items && (
+          !fridge.items ? (
+            fridge.person !== undefined && (
+              <FridgeWait
+                online={fridge.online}
+                failed={fridge.failed}
+                onRetry={fridge.onRetry}
+              />
+            )
+          ) : (
             <FridgeList
+              key={fridge.person ?? 'mine'}
               items={fridge.items}
+              theirs={fridge.person !== undefined}
+              addedBy={addedBy}
               online={fridge.online}
               onAdd={addItem}
-              onPhoto={ai ? pickPhoto : undefined}
-              onOpen={(item) => setEdit({ item })}
-              onDelete={(item) => void fridge.onDelete(item.id)}
+              onPhoto={
+                ai
+                  ? () => {
+                      start();
+                      pickPhoto();
+                    }
+                  : undefined
+              }
+              onOpen={(item) => {
+                start();
+                setEdit({ item });
+              }}
+              onDelete={(item) => void fridge.onDelete(item)}
               onHistory={fridge.cooks && (() => setCooks(true))}
               ideas={ideas?.card}
               syncedAt={fridge.syncedAt}
@@ -562,7 +666,7 @@ export function KitchenView({
           setPhoto((p) => ({ file, n: (p?.n ?? 0) + 1 }));
         }}
       />
-      {photo && fridge && (
+      {photo && fridge && target && (
         <IngredientPhotoSheet
           key={photo.n}
           file={photo.file}
@@ -589,19 +693,21 @@ export function KitchenView({
             });
           }}
           fridge={{
-            items: fridge.items ?? [],
+            items: target.items ?? [],
             onAdd: (rows) => {
               setPhoto(null);
-              const { creates, adds } = photoToFridge(rows, fridge.items ?? []);
+              const { creates, adds } = photoToFridge(rows, target.items ?? []);
               const count = rows.filter((r) => !r.skip).length;
               // Saved rows land in the list as they go; a failure leaves them (ADR-0055 §4).
-              fridge.onAddMany(creates, adds).then(
+              target.onAddMany(creates, adds).then(
                 () => toast({ text: t('fridge.photo.added', { count }) }),
                 (err) =>
                   toast({
                     text: isLimitError(err)
                       ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
-                      : t('fridge.photo.error'),
+                      : target.person !== undefined && isGone(err)
+                        ? t('fridge.gone')
+                        : t('fridge.photo.error'),
                   }),
               );
             },
@@ -622,21 +728,23 @@ export function KitchenView({
           onUndo={fridge.onUndoCook}
         />
       )}
-      {edit && fridge && (
+      {edit && fridge && target && (
         <FridgeItemSheet
           item={edit.item}
           draft={edit.draft}
           online={fridge.online}
           syncedAt={fridge.syncedAt}
+          theirs={target.person !== undefined}
+          addedBy={addedBy(edit.item)}
           onSave={async (...a) => {
-            await fridge.onSave(...a);
+            await target.onSave(...a);
             setEdit(null);
           }}
           onDelete={
             edit.item &&
             (() => {
               setEdit(null);
-              void fridge.onDelete(edit.item!.id);
+              void target.onDelete(edit.item!);
             })
           }
           onClose={() => setEdit(null)}

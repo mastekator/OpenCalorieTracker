@@ -1,8 +1,14 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Users } from 'lucide-react';
 import './ChoiceChips.css';
 
-type Option<T extends string> = { value: T; label: string; disabled?: boolean };
+type Option<T extends string> = {
+  value: T;
+  label: string;
+  disabled?: boolean;
+  /** The label is someone's name: marked with an icon, a long one is cut on one line (OCT-1233). */
+  person?: boolean;
+};
 
 type Props<T extends string> = {
   /** Id of the visible label of the group. */
@@ -74,8 +80,17 @@ export function ChoiceChips<T extends string>(props: Props<T>) {
             disabled={o.disabled}
             onClick={() => pick(o.value)}
           >
-            {on && <Check aria-hidden="true" />}
-            {o.label}
+            {o.person ? (
+              <>
+                <Users aria-hidden="true" />
+                <span className="choice-chips__name">{o.label}</span>
+              </>
+            ) : (
+              <>
+                {on && <Check aria-hidden="true" />}
+                {o.label}
+              </>
+            )}
           </button>
         );
       })}

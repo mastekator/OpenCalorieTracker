@@ -44,12 +44,16 @@ import type {
   HealthWeighing,
   Weighing,
 } from '@oct/shared';
+import type { FridgeReads } from './shared';
 
 /** Bump with a new `oldVersion` branch in `upgrade` when the stores change. */
-export const DB_VERSION = 15;
+export const DB_VERSION = 16;
 
 /** Another person's recipe; `personId` is the user's own link, as `Person.id`. */
 export type StoredSharedRecipe = SharedRecipe & { personId: number };
+/** What is in another person's fridge, the same way. */
+export type StoredSharedItem = FridgeItem & { personId: number };
+export type StoredSharedReady = ReadyDish & { personId: number };
 
 /** A day's active energy with when the phone sent it. */
 export type StoredEnergyDay = EnergyDay & { updatedAt: string };
@@ -72,6 +76,7 @@ export interface OctDb extends DBSchema {
      * `people`: the linked people, replaced as a whole by every sync that carries them (ADR-0072 §4).
      * `offers`: what others offer the user, replaced as a whole the same way (ADR-0073 §4).
      * `sharedCursors`: how far each person's open recipes were read (ADR-0075 §2).
+     * `fridgeReads`: the same for their open fridges; `fridgeChoice`: the chosen one (data/shared).
      * `checkinExplanation`: the weekly check-in's AI explanation row (ADR-0058 §2).
      */
     key:
@@ -91,7 +96,9 @@ export interface OctDb extends DBSchema {
       | 'checkinExplanation'
       | 'people'
       | 'offers'
-      | 'sharedCursors';
+      | 'sharedCursors'
+      | 'fridgeReads'
+      | 'fridgeChoice';
     value:
       | number
       | MeResponse
@@ -104,6 +111,7 @@ export interface OctDb extends DBSchema {
       | Person[]
       | Offer[]
       | Record<number, number>
+      | FridgeReads
       | string
       | string[];
   };
@@ -117,6 +125,9 @@ export interface OctDb extends DBSchema {
   recipes: { key: number; value: Recipe };
   /** Recipes others opened to the user, apart from the own ones (ADR-0075 §2); see data/shared. */
   sharedRecipes: { key: [number, number]; value: StoredSharedRecipe };
+  /** The items and the cooked dishes of the fridges opened to the user, likewise. */
+  sharedFridge: { key: [number, number]; value: StoredSharedItem };
+  sharedReady: { key: [number, number]; value: StoredSharedReady };
   /** Cooked leftovers (ADR-0047); never deleted, a discarded one keeps `discardedAt`. */
   readyDishes: { key: number; value: ReadyDish };
   /** What is at home (ADR-0055 §4), read-only offline; deleted ones dropped. */
@@ -292,6 +303,10 @@ export function openUserDb(userId: number) {
       }
       if (oldVersion < 15)
         db.createObjectStore('sharedRecipes', { keyPath: ['personId', 'id'] });
+      if (oldVersion < 16) {
+        db.createObjectStore('sharedFridge', { keyPath: ['personId', 'id'] });
+        db.createObjectStore('sharedReady', { keyPath: ['personId', 'id'] });
+      }
     },
     // Another tab (or clearLocal) deletes or upgrades the base: let it through.
     blocking(_current, _blocked, event) {

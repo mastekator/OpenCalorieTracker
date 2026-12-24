@@ -1,7 +1,9 @@
 import { openDB } from 'idb';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  FridgeItem,
   Person,
+  ReadyDish,
   Recipe,
   SharedRecipe,
   SharedResponse,
@@ -10,15 +12,20 @@ import type {
 import { onChange } from './changes';
 import { dbName, openUserDb, type Db } from './db';
 import { storePerson } from './people';
-import { pullShared } from './shared';
+import {
+  dropSharedItem,
+  pullShared,
+  storeSharedItem,
+  type FridgeReads,
+} from './shared';
 import { pull } from './sync';
 import { clearLocal } from './user';
 
-const person = (id: number, recipes?: boolean): Person => ({
+const person = (id: number, recipes?: boolean, fridge?: boolean): Person => ({
   id,
   name: `P${id}`,
   shares: { dishes: true },
-  sharesWithMe: { dishes: true, recipes },
+  sharesWithMe: { dishes: true, recipes, fridge },
   lastSharedAt: null,
 });
 const recipe = (id: number, name = `R${id}`) => ({ id, name }) as SharedRecipe;
@@ -229,4 +236,154 @@ it('a sync that ends during the load is not lost: one more pass with the new lis
   slow.answer(shared(4, [1], [recipe(1)]));
   await settled();
   expect(await names()).toEqual(['1:R1', '2:R1']);
+});
+
+describe('the fridge part (ADR-0081)', () => {
+  const item = (id: number, fridgeRev: number, name = `I${id}`) =>
+    ({ id, name, qty: 1, deletedAt: null, fridgeRev }) as FridgeItem;
+  const gone = (id: number, fridgeRev: number) => ({
+    ...item(id, fridgeRev),
+    deletedAt: '2026-12-02T08:00:00.000Z',
+  });
+  const dish = (id: number) =>
+    ({ id, name: `D${id}`, poolG: 100 }) as ReadyDish;
+  const fridge = (
+    cursor: number,
+    items: FridgeItem[] = [],
+    ready: ReadyDish[] = [],
+  ): SharedResponse => ({ fridge: { cursor, items, ready } });
+  const items = async () =>
+    (await db.getAll('sharedFridge')).map((i) => `${i.personId}:${i.name}`);
+  const ready = async () =>
+    (await db.getAll('sharedReady')).map((d) => `${d.personId}:${d.name}`);
+  const reads = async () =>
+    (await db.get('kv', 'fridgeReads')) as FridgeReads | undefined;
+
+  beforeEach(() => (people = [person(1, false, true)]));
+
+  it('one request for both parts, each with its own cursor; the own fridge stays apart', async () => {
+    people = [person(1, true, true)];
+    await db.put('fridgeItems', item(100, 1, 'Mine'));
+    serve((url) => ({
+      ...shared(4, [1], url.includes('recipes=0') ? [recipe(1)] : []),
+      ...(url.endsWith('fridge=0')
+        ? fridge(7, [item(1, 0), item(2, 3)], [dish(1)])
+        : fridge(9, [gone(1, 8), item(3, 9)], [dish(2)])),
+    }));
+    await sync();
+    expect(await items()).toEqual(['1:I1', '1:I2']);
+    expect(await ready()).toEqual(['1:D1']);
+    await sync();
+    expect(urls).toEqual([
+      '/api/people/1/shared?recipes=0&fridge=0',
+      '/api/people/1/shared?recipes=4&fridge=7',
+    ]);
+    expect(await items()).toEqual(['1:I2', '1:I3']);
+    expect(await ready()).toEqual(['1:D2']);
+    expect(await names()).toEqual(['1:R1']);
+    expect((await db.getAll('fridgeItems')).map((i) => i.name)).toEqual([
+      'Mine',
+    ]);
+  });
+
+  it('a cursor behind the one sent: the whole list is replaced', async () => {
+    serve(() => fridge(7, [item(1, 1), item(2, 2)]));
+    await sync();
+    serve(() => fridge(3, [item(2, 2, 'Restored')]));
+    await sync();
+    expect(await items()).toEqual(['1:Restored']);
+  });
+
+  it.each<[string, Person, string[], string[]]>([
+    ['the fridge', person(1, true), ['1:R1'], []],
+    ['the recipes', person(1, false, true), [], ['1:I1']],
+  ])(
+    'closed %s: only that part goes',
+    async (_, after, wantRecipes, wantItems) => {
+      people = [person(1, true, true)];
+      serve(() => ({
+        ...shared(4, [1], [recipe(1)]),
+        ...fridge(4, [item(1, 1)], [dish(1)]),
+      }));
+      await sync();
+      await storePerson(db, 1, after);
+      people = [after];
+      expect(await names()).toEqual(wantRecipes);
+      expect(await items()).toEqual(wantItems);
+      expect(await db.count('sharedReady')).toBe(wantItems.length);
+    },
+  );
+
+  it('a part missing in the answer is cleared, the other one is stored', async () => {
+    people = [person(1, true, true)];
+    serve(() => ({
+      ...shared(4, [1], [recipe(1)]),
+      ...fridge(4, [item(1, 1)]),
+    }));
+    await sync();
+    serve(() => shared(5, [1, 2], [recipe(2)]));
+    await sync();
+    expect(await names()).toEqual(['1:R1', '1:R2']);
+    expect(await items()).toEqual([]);
+  });
+
+  it.each([
+    ['the closed one was open: «Mine»', 1, 'mine'],
+    ['another one is open: it stays', 2, 2],
+    ['«Mine» stays', 'mine', 'mine'],
+    ['not chosen: «Mine», not the last one left', undefined, 'mine'],
+  ] as const)('the choice when a fridge closes: %s', async (_, was, now) => {
+    people = [person(1, false, true), person(2, false, true)];
+    serve(() => fridge(4, [item(1, 1)]));
+    await sync();
+    if (was) await db.put('kv', was, 'fridgeChoice');
+    await storePerson(db, 1, null);
+    expect(await db.get('kv', 'fridgeChoice')).toBe(now);
+  });
+
+  it('an answer that comes after the access was closed brings nothing back', async () => {
+    const late = deferred();
+    serve(() => late.promise);
+    await pull(db);
+    await vi.waitFor(() => expect(urls).toHaveLength(1));
+    people = [person(1)];
+    await pull(db);
+    late.answer(fridge(4, [item(1, 1)], [dish(1)]));
+    await settled();
+    await storeSharedItem(db, 1, item(5, 9));
+    expect(await items()).toEqual([]);
+    expect(await ready()).toEqual([]);
+    expect(await reads()).toBeUndefined();
+  });
+
+  it('a list read before a removal or an edit here is asked for again', async () => {
+    serve(() => fridge(4, [item(1, 1), item(2, 2)]));
+    await sync();
+    const late = deferred();
+    serve(() =>
+      urls.length === 1
+        ? late.promise
+        : fridge(7, [gone(1, 6), item(2, 7, 'Edited')]),
+    );
+    await pull(db);
+    await vi.waitFor(() => expect(urls).toHaveLength(1));
+    await dropSharedItem(db, 1, 1);
+    await storeSharedItem(db, 1, item(2, 7, 'Edited'), true);
+    late.answer(fridge(5, [item(1, 5, 'Back'), item(2, 5, 'Old')]));
+    await vi.waitFor(() => expect(urls).toHaveLength(2));
+    expect(await items()).toEqual(['1:Edited']);
+    await settled();
+    expect(urls[1]).toBe('/api/people/1/shared?fridge=4');
+    expect(await items()).toEqual(['1:Edited']);
+  });
+
+  it('a late answer to a write does not undo what was read since', async () => {
+    serve(() => fridge(8, [item(2, 8, 'Newer')]));
+    await sync();
+    await storeSharedItem(db, 1, item(1, 6), true); // removed in 7
+    await storeSharedItem(db, 1, item(2, 5, 'Old'), true);
+    await storeSharedItem(db, 1, item(3, 9), true); // removed here meanwhile
+    await storeSharedItem(db, 1, item(4, 9)); // a new one
+    expect(await items()).toEqual(['1:Newer', '1:I4']);
+  });
 });

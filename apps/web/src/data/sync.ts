@@ -90,6 +90,8 @@ async function apply(
       'supplementDoses',
       'splits',
       'sharedRecipes',
+      'sharedFridge',
+      'sharedReady',
     ],
     'readwrite',
   );
