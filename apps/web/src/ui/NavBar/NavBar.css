@@ -1,3 +1,16 @@
+/* The `scroll-margin` of what a screen scrolls to: clear of the sticky bar. NavBar measures its own
+   height: the large title's row grows with the text and wraps. */
+:root {
+  --under-navbar: calc(
+    var(--offline-bar-height, 0px) +
+      var(
+        --navbar-measured,
+        calc(var(--navbar-height) + var(--safe-top, env(safe-area-inset-top)))
+      ) +
+      var(--space-4)
+  );
+}
+
 .navbar {
   position: sticky;
   top: var(--offline-bar-height, 0px);

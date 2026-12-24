@@ -65,6 +65,7 @@ const meta = {
     onMaintain: () => {},
     onContinue: () => {},
     onLogWeight: () => {},
+    onSetGoal: () => {},
     onProfile: () => {},
     onReport: () => {},
   },

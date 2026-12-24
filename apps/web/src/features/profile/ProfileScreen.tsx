@@ -66,9 +66,8 @@ export function ProfileScreen() {
   const [agentDown, setAgentDown] = useState(false);
   const weighings = useWeighings();
   const recipes = useRecipes();
-  const homeCount = useFridge()?.filter(
-    (i) => !i.deletedAt && i.qty > 0,
-  ).length;
+  const fridge = useFridge();
+  const homeCount = fridge?.filter((i) => !i.deletedAt && i.qty > 0).length;
   const supplements = useSupplementList()?.filter((s) => s.stoppedOn === null);
   const [, navigate] = useLocation();
   const [weighIn, setWeighIn] = useState(false);
@@ -141,6 +140,10 @@ export function ProfileScreen() {
         agentDraft={agentDraft}
         weighedOn={weighings?.at(-1)?.date}
         onWeighIn={() => setWeighIn(true)}
+        // Empty lists and hidden sections count as read: only undefined is «still loading».
+        sectionsReady={
+          !!(recipes && fridge && supplements && goals && expenditure)
+        }
         sections={
           <>
             {/* Not for minors, like the card and the goal (ADR-0045 §4). */}

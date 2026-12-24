@@ -14,6 +14,7 @@ const meta = {
     onEnableWeight: fn(),
     onOpenWeight: fn(),
     onSetGoal: fn(),
+    onProfile: fn(),
   },
 } satisfies Meta<typeof WeightWhyCard>;
 export default meta;

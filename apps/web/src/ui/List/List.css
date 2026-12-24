@@ -13,6 +13,11 @@
   color: var(--color-text-secondary);
 }
 
+/* A title that takes focus (`titleRef`). */
+.list__title[tabindex] {
+  scroll-margin-block-start: var(--under-navbar);
+}
+
 /* The title and its action; the button's tap area overlaps the gap, not the rows.
    With large text on a narrow screen the action wraps under the title (OCT-1181). */
 .list__head {
