@@ -25,6 +25,15 @@ const meal = { dishes: [egg] };
 const draft = { provider: 'openai', model: 'gpt-x', apiKey: KEY };
 // The size of the test set, not a fixed 9 (AC-10).
 const N = (await readExpected()).photos.length;
+// Valid v2 shape, but the ref is unknown: every case has a problem to store.
+const review = {
+  v: 2,
+  takeaway: 'Fine.',
+  weight: null,
+  good: [{ ref: { finding: 'nope' }, text: 'Good.', step: null }],
+  improve: [],
+  gaps: [],
+};
 const every = () => Array.from({ length: N }, () => meal);
 
 let cleanup: (() => Promise<void>) | undefined;
@@ -80,15 +89,6 @@ describe('model test', () => {
   it('runs the report cases on reportModel ?? model (ADR-0059 §5)', async () => {
     const t = await setup();
     const cases = await readReportCases();
-    // Valid v2 shape, but the ref is unknown: every case has a problem to store.
-    const review = {
-      v: 2,
-      takeaway: 'Fine.',
-      weight: null,
-      good: [{ ref: { finding: 'nope' }, text: 'Good.', step: null }],
-      improve: [],
-      gaps: [],
-    };
     const checkins = await readCheckinCases();
     const answers = () => [
       ...cases.map(() => review),
@@ -244,6 +244,49 @@ describe('model test', () => {
     expect(run.modelsMdRow).toBeUndefined();
     expect(run.report).toBeUndefined();
   });
+
+  it('stops the photos on 429 after one request', async () => {
+    const t = await setup();
+    const model = mockModel(apiError(429));
+    vi.mocked(createModel).mockResolvedValue(model);
+    const run = await t.finished(await t.startId());
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(run).toMatchObject({
+      status: 'stopped',
+      stopReason: 'quota_exceeded',
+    });
+    expect(run.photos[0]!.result).toMatch(/^error /);
+    expect(run.photos.slice(1).map((p) => p.result)).toEqual(
+      Array(N - 1).fill('not_run'),
+    );
+  });
+
+  it.each(['report', 'check-in'])(
+    'stops the reports on 429 at the first %s case after one request',
+    async (at) => {
+      const t = await setup();
+      const before = at === 'report' ? 0 : (await readReportCases()).length;
+      const model = mockModel(
+        ...Array.from({ length: before }, () => review),
+        apiError(429),
+      );
+      vi.mocked(createModel).mockResolvedValue(model);
+      const run = await t.finished(
+        await t.startId({ ...draft, target: 'report' }),
+      );
+      expect(model.doGenerateCalls).toHaveLength(before + 1);
+      expect(run).toMatchObject({
+        status: 'stopped',
+        stopReason: 'quota_exceeded',
+      });
+      const results = run.photos.map((p) => p.result);
+      expect(results.slice(0, before).join()).not.toMatch(/error|not_run/);
+      expect(results[before]).toBe('error quota_exceeded');
+      expect(results.slice(before + 1)).toEqual(
+        Array(run.total - before - 1).fill('not_run'),
+      );
+    },
+  );
 
   it('goes on after a timeout or a bad answer on one photo', async () => {
     const t = await setup();

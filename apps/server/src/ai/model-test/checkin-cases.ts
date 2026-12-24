@@ -99,6 +99,7 @@ export async function testCheckinCase(
     model,
     ...checkinRequest(input),
     output: Output.object({ schema: checkinTextSchema }),
+    maxRetries: 0,
     abortSignal: opts.signal,
   });
   opts.onUsage?.({

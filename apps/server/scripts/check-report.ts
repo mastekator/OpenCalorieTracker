@@ -10,6 +10,7 @@ import {
   REPORT_CASES_SET,
   testReportCase,
 } from '../src/ai/model-test/report-cases.js';
+import { fatalReason } from '../src/ai/model-test/runner.js';
 import { CHECKIN_PROMPT_VERSION } from '../src/ai/checkin.js';
 import { REPORT_PROMPT_VERSION } from '../src/ai/report.js';
 import { appVersion } from '../src/version.js';
@@ -31,6 +32,7 @@ const runs = [
 const startedAt = Date.now();
 const rows = [];
 let errors = 0;
+let stopped: ReturnType<typeof fatalReason>;
 for (const c of runs) {
   const started = Date.now();
   let result;
@@ -40,17 +42,29 @@ for (const c of runs) {
     result = problems.join('; ') || 'ok';
   } catch (err) {
     errors++;
-    result = `error ${(err as { code?: string }).code ?? err}`;
+    stopped = fatalReason(err);
+    result = `error ${stopped ?? (err as { code?: string }).code ?? err}`;
   }
   rows.push({ case: c.name, result, ms: Date.now() - started });
+  if (stopped) break;
 }
 
 console.table(rows);
 const ok = rows.filter((r) => r.result === 'ok').length;
 const promptVersion = `${REPORT_PROMPT_VERSION}, check-in ${CHECKIN_PROMPT_VERSION}`;
 console.log(
-  `\n${ok}/${rows.length} ok · ${settings.provider} ${model.modelId} · report prompt ${promptVersion}`,
+  `\n${ok}/${runs.length} ok · ${settings.provider} ${model.modelId} · report prompt ${promptVersion}`,
 );
+if (stopped) {
+  const at = `stopped at ${rows.at(-1)!.case} (${stopped}), ${runs.length - rows.length} case(s) not run`;
+  if (stopped !== 'quota_exceeded')
+    fail('check-report', `${at}; check the model name, key and base URL.`);
+  // Not fail(): its hint about the AI_* variables is wrong here.
+  console.error(
+    `check-report: ${at}; the provider's limit is used up, try again later.`,
+  );
+  process.exit(1);
+}
 console.log(
   modelsMdRow({
     provider: settings.provider,
