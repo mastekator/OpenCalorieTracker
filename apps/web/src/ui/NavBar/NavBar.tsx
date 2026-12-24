@@ -1,5 +1,5 @@
 import { ChevronLeft, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import './NavBar.css';
 
@@ -68,8 +68,25 @@ export function NavBar({
 }: Props) {
   const right = action ? <ActionButton {...action} /> : null;
   const bar = !large || !!back;
+  const ref = useRef<HTMLElement>(null);
+  // Layout effect: a screen that scrolls on mount needs the height already (--under-navbar).
+  // By title: React keeps the same bar from one screen to the next.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = document.documentElement.style;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () =>
+      root.setProperty('--navbar-measured', `${el.offsetHeight}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeProperty('--navbar-measured');
+    };
+  }, [title, large]);
   return (
-    <header className={`navbar${large ? ' navbar--large' : ''}`}>
+    <header ref={ref} className={`navbar${large ? ' navbar--large' : ''}`}>
       {/* Root screens have nothing for the bar: the action sits in the title's row (OCT-303). */}
       {bar && (
         <div className="navbar__bar">

@@ -30,7 +30,7 @@ export async function login(page: Page, email: string) {
 }
 
 /** A new user; the context is left signed in as them. */
-export async function register(page: Page) {
+export async function register(page: Page, locale: 'en' | 'ru' = 'en') {
   const email = `switch-${randomUUID()}@example.com`;
   await login(page, ADMIN.email);
   const invite = await page.request.post('/api/admin/invites', {
@@ -45,7 +45,7 @@ export async function register(page: Page) {
         .pop()!
         .replace(/^token=/, ''),
       password: ADMIN.password,
-      locale: 'en',
+      locale,
     },
   });
   expect(res.ok()).toBe(true);

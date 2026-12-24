@@ -100,7 +100,7 @@
     grid-column: 2;
     grid-row: 1;
     position: sticky;
-    top: var(--space-4);
+    top: var(--under-navbar);
   }
 
   .profile__form {
