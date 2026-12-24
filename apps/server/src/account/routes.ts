@@ -29,7 +29,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
        checkin_explain_enabled AS checkinExplainEnabled,
        norm_snoozed_until AS normSnoozedUntil,
        checkin_seen_week AS checkinSeenWeek, goal_kept_at_kg AS goalKeptAtKg,
-       burned_chart_style AS burnedChartStyle
+       burned_chart_style AS burnedChartStyle, fridge_ended AS fridgeEnded
        FROM users WHERE id = ?`,
     )
     .get(userId) as Omit<
@@ -50,6 +50,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     | 'streaksEnabled'
     | 'normSuggestEnabled'
     | 'checkinExplainEnabled'
+    | 'fridgeEnded'
   > & {
     normDisclaimerHidden: 0 | 1;
     offEnabled: 0 | 1;
@@ -67,6 +68,7 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
     streaksEnabled: 0 | 1 | null;
     normSuggestEnabled: 0 | 1 | null;
     checkinExplainEnabled: 0 | 1 | null;
+    fridgeEnded: string | null;
   };
   return {
     ...row,
@@ -95,6 +97,10 @@ export const readSettings = (db: Database, userId: number): AccountSettings => {
       row.checkinExplainEnabled === null
         ? null
         : row.checkinExplainEnabled === 1,
+    fridgeEnded:
+      row.fridgeEnded === null
+        ? null
+        : (JSON.parse(row.fridgeEnded) as AccountSettings['fridgeEnded']),
   };
 };
 
@@ -202,8 +208,13 @@ export function accountRoutes({ db, config }: AppDeps) {
       validate('json', accountSettingsPatchSchema),
       (c) => {
         const userId = c.var.user.id;
-        const { editedAt, normDisclaimerHidden, timeZone, ...fields } =
-          c.req.valid('json');
+        const {
+          editedAt,
+          normDisclaimerHidden,
+          fridgeEnded,
+          timeZone,
+          ...fields
+        } = c.req.valid('json');
         const changes = Object.entries(fields)
           .filter(([, v]) => v !== undefined)
           // SQLite has no booleans or arrays.
@@ -227,6 +238,11 @@ export function accountRoutes({ db, config }: AppDeps) {
           if (normDisclaimerHidden)
             db.prepare(
               'UPDATE users SET norm_disclaimer_hidden = 1, settings_rev = ? WHERE id = ? AND norm_disclaimer_hidden = 0',
+            ).run(bumpRev(db, userId), userId);
+          // Only ever cleared here, so the same goes for it (ADR-0082).
+          if (fridgeEnded === null)
+            db.prepare(
+              'UPDATE users SET fridge_ended = NULL, settings_rev = ? WHERE id = ? AND fridge_ended IS NOT NULL',
             ).run(bumpRev(db, userId), userId);
           if (!changes.length) return;
           const { settings_edited_at: stored } = db

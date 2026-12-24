@@ -241,8 +241,8 @@ describe('links', () => {
     expect(anns).toEqual({
       id: expect.any(Number),
       name: 'Bob',
-      shares: { dishes: true, recipes: false },
-      sharesWithMe: { dishes: true, recipes: false },
+      shares: { dishes: true, recipes: false, fridge: false },
+      sharesWithMe: { dishes: true, recipes: false, fridge: false },
       lastSharedAt: null,
     });
     expect(bobs).toEqual({ ...anns, id: expect.any(Number), name: 'Ann' });
@@ -282,10 +282,13 @@ describe('links', () => {
     });
     expect(res.body).toEqual({
       ...anns,
-      shares: { dishes: false, recipes: false },
+      shares: { dishes: false, recipes: false, fridge: false },
     });
     expect((await t.bob.sync(rev)).people).toEqual([
-      { ...bobs, sharesWithMe: { dishes: false, recipes: false } },
+      {
+        ...bobs,
+        sharesWithMe: { dishes: false, recipes: false, fridge: false },
+      },
     ]);
     const shares = (a: { id: number }, b: { id: number }) =>
       sharesWith(t.db, a.id, b.id, 'dishes');

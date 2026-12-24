@@ -16,11 +16,15 @@ export const personPatchSchema = z
   .object({
     shareDishes: z.boolean().optional(),
     shareRecipes: z.boolean().optional(),
+    /** `false` also leaves each their own (ADR-0075 §7). */
+    shareFridge: z.boolean().optional(),
   })
-  .refine((p) => p.shareDishes !== undefined || p.shareRecipes !== undefined);
+  .refine((p) => Object.values(p).some((on) => on !== undefined));
 
 /** `POST /api/people/:id/decline`: the recipient gives up what was opened to them (ADR-0075 §1). */
-export const personDeclineSchema = z.object({ kind: z.literal('recipes') });
+export const personDeclineSchema = z.object({
+  kind: z.enum(['recipes', 'fridge']),
+});
 
 /**
  * Who did it, as the reader may know: themselves, their own link id as in `Person`, or null for
@@ -38,6 +42,8 @@ export interface PersonShares {
   dishes: boolean;
   /** Read-only access to the recipes (ADR-0075); absent on people cached before v0.9.1 = not open. */
   recipes?: boolean;
+  /** Full access to the fridge (ADR-0075 §4); absent on people cached before v0.9.1 = not open. */
+  fridge?: boolean;
 }
 
 /** A linked person as the user sees them; `id` is the user's own link, not a user id. */
