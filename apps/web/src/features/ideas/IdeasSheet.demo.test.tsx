@@ -17,8 +17,13 @@ describe('«What to eat?» in the demo (OCT-882)', () => {
   it('sends no AI request: «Not in the demo» would pop over the sheet', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    const { result } = renderHook(() => useAiIdeas(true, FORM, LEFT, []));
+    const { result, rerender } = renderHook(
+      (form) => useAiIdeas(true, form, LEFT, []),
+      { initialProps: FORM },
+    );
     expect(result.current.ai).toEqual({ state: 'demo' });
+    rerender({ ...FORM, wish: 'fish' });
+    expect(result.current.stale).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
   });
 

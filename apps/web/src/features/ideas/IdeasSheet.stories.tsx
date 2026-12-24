@@ -153,6 +153,23 @@ export const NoFit: Story = {
 };
 export const NoFitDark: Story = { ...NoFit, globals: dark };
 
+/** No idea fit, then a long wish was typed: «Update ideas» in the footer, at 320 px (OCT-1346). */
+export const NoFitStale: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  args: {
+    ...NoFit.args,
+    stale: true,
+    form: {
+      ...FORM,
+      wish: 'something warm with chicken, rice and Donaudampfschifffahrtselektrizitaetenxyz',
+    },
+  },
+};
+export const NoFitStaleDark: Story = {
+  ...NoFitStale,
+  globals: { ...dark, viewport: { value: 'phone320' } },
+};
+
 /** Offline: nothing sent, the wish kept. */
 export const Offline: Story = { args: { ai: { state: 'offline' }, ideas: [] } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
