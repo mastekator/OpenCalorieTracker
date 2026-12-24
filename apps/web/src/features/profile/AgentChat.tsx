@@ -382,10 +382,9 @@ export function AgentChat({
       return to ? t('chat.summary.goal_to', { goal, weight: to }) : goal;
     const fat = fat01(p.targetFatPct);
     if (to) return t('chat.known_goal_both', { goal, weight: to, fat });
-    return t(
-      kind === 'maintain' ? 'chat.known_goal_hold' : 'chat.known_goal_fat',
-      { goal, fat },
-    );
+    return kind === 'maintain'
+      ? t('chat.known_goal_hold', { fat })
+      : t('chat.known_goal_fat', { goal, fat });
   };
   const known = (p: Profile, diet: string | null) =>
     [

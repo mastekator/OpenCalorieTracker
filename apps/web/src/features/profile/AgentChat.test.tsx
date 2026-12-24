@@ -237,7 +237,7 @@ describe('AgentChat (container)', () => {
     [
       'en',
       { goal: 'maintain', targetFatPct: 24 },
-      'goal — maintain, 24% body fat.',
+      'goal — maintain weight, 24% body fat.',
     ],
     ['en', { goal: 'lose', targetFatPct: 15 }, 'goal — lose to 15% body fat.'],
     [
@@ -259,7 +259,7 @@ describe('AgentChat (container)', () => {
     [
       'ru',
       { goal: 'maintain', targetFatPct: 24 },
-      'цель\u00a0— держать, 24\u00a0% жира.',
+      'цель\u00a0— держать вес, 24\u00a0% жира.',
     ],
     ['ru', { goal: 'gain', targetWeightKg: 90 }, 'до 90\u00a0кг.'],
   ])('names the saved goal (OCT-1326): %s %j', async (locale, goal, text) => {

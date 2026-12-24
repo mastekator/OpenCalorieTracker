@@ -1493,7 +1493,7 @@ const ru: DeepPartial<typeof en> = {
     known_goal: 'цель\u00a0— {name}',
     known_goal_both: '{goal} до {weight} и {fat} жира',
     known_goal_fat: '{goal} до {fat} жира',
-    known_goal_hold: '{goal}, {fat} жира',
+    known_goal_hold: 'держать вес, {fat} жира',
     known_ok: 'Всё верно',
     known_weight: 'Изменился вес',
     known_goal_change: 'Другая цель',

@@ -1418,7 +1418,7 @@ export const en = {
     known_goal: 'goal — {name}',
     known_goal_both: '{goal} to {weight} and {fat} body fat',
     known_goal_fat: '{goal} to {fat} body fat',
-    known_goal_hold: '{goal}, {fat} body fat',
+    known_goal_hold: 'maintain weight, {fat} body fat',
     known_ok: 'All correct',
     known_weight: 'My weight changed',
     known_goal_change: 'Different goal',
