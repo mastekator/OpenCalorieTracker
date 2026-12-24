@@ -6041,6 +6041,7 @@ export const en = {
     export_too_large:
       'The export is over 4 GB. Choose a shorter period or leave out photos',
     photo_in_use: 'This photo is already attached to another meal',
+    already_copied: 'You already have a copy of this recipe',
     recipe_changed: 'The recipe changed on another device',
     cook_undo_expired: 'Cooking can only be undone within 7 days',
     edit_conflict: 'The meal was changed on another device',

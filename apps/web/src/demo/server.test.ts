@@ -274,6 +274,7 @@ describe('demoApi', () => {
       ['GET', '/api/people/1/shared?recipes=0'],
       ['POST', '/api/people/1/decline'],
       ['PUT', '/api/recipes/1/hidden'],
+      ['POST', '/api/people/1/recipes/1/copy'],
     ] as const)
       await expect(
         demoApi(path, any, {

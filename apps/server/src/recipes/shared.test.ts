@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,21 +7,45 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SHARED_PAGE_SIZE,
+  type Cook,
   type FridgeItem,
   type Person,
+  type ReadyDish,
   type Recipe,
   type RecipeInput,
   type SharedResponse,
   type SyncResponse,
 } from '@oct/shared';
 import { createSession } from '../auth/session.js';
+import { CLIENT_OP_TTL_MS, sweepClientOps } from '../db/clientOps.js';
+import type * as Store from '../photos/store.js';
 import { photoPath, savePhoto } from '../photos/store.js';
 import { testApp } from '../test/app.js';
-import { recipeNames } from './read.js';
+import { mcpRecipe } from '../mcp/read.js';
+import { readRecipe, recipeNames } from './read.js';
 import { bumpShared } from './shared.js';
+
+/** Runs once, right after the next photo is copied: what happens in the middle of a copy. */
+const midCopy = vi.hoisted(() => ({
+  run: undefined as undefined | (() => unknown),
+}));
+vi.mock('../photos/store.js', async (original) => {
+  const store = await original<typeof Store>();
+  return {
+    ...store,
+    copyPhoto: async (...args: Parameters<typeof store.copyPhoto>) => {
+      const id = await store.copyPhoto(...args);
+      const { run } = midCopy;
+      midCopy.run = undefined;
+      await run?.();
+      return id;
+    },
+  };
+});
 
 const dirs: string[] = [];
 afterEach(async () => {
+  midCopy.run = undefined;
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true })));
 });
@@ -572,5 +596,387 @@ describe('photos of shared recipes', () => {
     expect(status).toBe(201);
     for (const id of [other, 'x', '..%2F..%2Fx', 'A'.repeat(22)])
       expect((await t.photo(id)).status).toBe(404);
+  });
+});
+
+describe('saving a copy', () => {
+  /** An open recipe of Ann's with two photos, and Bob's requests to copy it. */
+  async function open(patch: Partial<RecipeInput> = {}) {
+    const t = await setup();
+    const [cover, stepPhoto] = [await t.upload(), await t.upload()];
+    const recipe = await t.create({
+      photoId: cover,
+      steps: [
+        { text: 'Boil', photoId: null },
+        { text: 'Serve', photoId: stepPhoto },
+      ],
+      ...patch,
+    });
+    await t.share();
+    const copy = (body: { clientId?: string; again?: boolean } = {}) =>
+      t.bob.call('POST', `/people/${t.annId}/recipes/${recipe.id}/copy`, {
+        clientId: randomUUID(),
+        ...body,
+      });
+    const bobs = async () => (await t.bob.sync()).recipes ?? [];
+    const bobFiles = () => {
+      const dir = join(t.dataDir, 'photos', String(t.bob.id));
+      return existsSync(dir) ? readdirSync(dir) : [];
+    };
+    return { ...t, cover, recipe, copy, bobs, bobFiles };
+  }
+  const code = (c: string, details?: unknown) => ({
+    error: { code: c, ...(details !== undefined && { details }) },
+  });
+
+  it('makes an independent recipe with its own photos (AC-B.5, E-6)', async () => {
+    const t = await open();
+    const [item] = (
+      await t.ann.call('POST', '/fridge/items', {
+        items: [{ name: 'Beans', qty: 900, unit: 'g', source: 'manual' }],
+      })
+    ).body as [FridgeItem];
+    t.db
+      .prepare('UPDATE recipe_ingredients SET fridge_item_id = ?')
+      .run(item.id);
+    const annBefore = await t.ann.sync();
+    const sharedBefore = await t.read();
+
+    const res = await t.copy();
+    expect(res.status).toBe(201);
+    const [mine] = await t.bobs();
+    expect(res.body).toEqual({ recipeId: mine!.id });
+    expect(mine).toMatchObject({
+      name: 'Stew',
+      cookedG: 900,
+      servings: 3,
+      note: 'Slowly',
+      hidden: false,
+      lastLoggedAt: null,
+      copiedFrom: t.recipe.id,
+      ingredients: [{ ...t.recipe.ingredients[0], fridgeItemId: null }],
+      steps: [{ text: 'Boil', photoId: null }, { text: 'Serve' }],
+    });
+    const photos = [mine!.photoId!, mine!.steps[1]!.photoId!];
+    expect(photos).not.toContain(t.cover);
+    expect(t.bobFiles().sort()).toEqual(
+      photos.flatMap((p) => [`${p}.jpg`, `${p}.webp`]).sort(),
+    );
+    // Ann learns nothing.
+    expect(await t.ann.sync()).toEqual(annBefore);
+    expect(await t.read()).toEqual(sharedBefore);
+
+    await t.ann.call(
+      'PUT',
+      `/recipes/${t.recipe.id}`,
+      update(t.recipe, { name: 'Other' }),
+    );
+    expect(await t.bobs()).toEqual([mine]);
+    await t.ann.call('DELETE', `/recipes/${t.recipe.id}`);
+    expect(await t.bobs()).toEqual([{ ...mine, copiedFrom: null }]);
+    expect(t.bobFiles()).toHaveLength(4);
+  });
+
+  it('outlives the account of the author', async () => {
+    const t = await open();
+    await t.copy();
+    t.db.prepare('DELETE FROM users WHERE id = ?').run(t.ann.id);
+    expect(await t.bobs()).toMatchObject([{ name: 'Stew', copiedFrom: null }]);
+  });
+
+  it('does not take over the author’s habits', async () => {
+    const t = await open({
+      ingredients: [
+        {
+          name: 'Rice',
+          grams: 130,
+          kcal: 450,
+          proteinG: 9,
+          fatG: 1,
+          carbsG: 100,
+          source: 'food',
+          foodId: 'usda:168878',
+        },
+      ],
+    });
+    const prefs = t.db.prepare('SELECT user_id FROM product_prefs').pluck();
+    expect(prefs.all()).toEqual([t.ann.id]);
+    expect((await t.copy()).status).toBe(201);
+    expect(prefs.all()).toEqual([t.ann.id]);
+  });
+
+  it('asks before a second copy', async () => {
+    const t = await open();
+    const first = (await t.copy()).body as { recipeId: number };
+    expect(await t.copy()).toEqual({
+      status: 409,
+      body: code('already_copied', first),
+    });
+    expect(t.bobFiles()).toHaveLength(4);
+    const second = await t.copy({ again: true });
+    expect(second.status).toBe(201);
+    expect(second.body).not.toEqual(first);
+    // The latest copy is the one to open.
+    expect((await t.copy()).body).toEqual(code('already_copied', second.body));
+    expect(await t.bobs()).toHaveLength(2);
+  });
+
+  it('answers a repeated request as before, even after a revocation', async () => {
+    const t = await open();
+    const clientId = randomUUID();
+    const first = await t.copy({ clientId });
+    expect(await t.copy({ clientId })).toEqual({
+      status: 200,
+      body: first.body,
+    });
+    await t.share(false);
+    expect(await t.copy({ clientId })).toEqual({
+      status: 200,
+      body: first.body,
+    });
+    expect(await t.bobs()).toHaveLength(1);
+    expect(t.bobFiles()).toHaveLength(4);
+    // Only the id is kept.
+    expect(t.db.prepare('SELECT result FROM client_ops').pluck().all()).toEqual(
+      [JSON.stringify(first.body)],
+    );
+  });
+
+  it('is made once by parallel requests', async () => {
+    const t = await open();
+    const clientId = randomUUID();
+    const same = await Promise.all([
+      t.copy({ clientId }),
+      t.copy({ clientId }),
+    ]);
+    expect(same.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(same[0].body).toEqual(same[1].body);
+    expect(t.bobFiles()).toHaveLength(4);
+
+    const other = await open();
+    const two = await Promise.all([other.copy(), other.copy()]);
+    expect(two.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await other.bobs()).toHaveLength(1);
+    expect(other.bobFiles()).toHaveLength(4);
+  });
+
+  it('keeps the request ids of two users apart', async () => {
+    const t = await open();
+    const clientId = randomUUID();
+    // Eve is linked to Bob, who opens his copy to her.
+    t.db
+      .prepare(
+        'UPDATE people SET share_recipes = 1 WHERE user_id = ? AND person_id = ?',
+      )
+      .run(t.bob.id, t.eve.id);
+    const { recipeId } = (await t.copy({ clientId })).body as {
+      recipeId: number;
+    };
+    const eveLink = t.db
+      .prepare('SELECT id FROM people WHERE user_id = ?')
+      .pluck()
+      .get(t.eve.id) as number;
+    const res = await t.eve.call(
+      'POST',
+      `/people/${eveLink}/recipes/${recipeId}/copy`,
+      { clientId },
+    );
+    expect(res.status).toBe(201);
+    expect(res.body).not.toEqual({ recipeId });
+  });
+
+  it.each([
+    ['closed', 404, 'not_found', (t) => t.share(false)],
+    ['hidden', 404, 'not_found', (t) => t.hide(t.recipe.id)],
+    [
+      'deleted',
+      404,
+      'not_found',
+      (t) => t.ann.call('DELETE', `/recipes/${t.recipe.id}`),
+    ],
+    [
+      'edited',
+      409,
+      'recipe_changed',
+      (t) =>
+        t.ann.call(
+          'PUT',
+          `/recipes/${t.recipe.id}`,
+          update(t.recipe, { name: 'Other' }),
+        ),
+    ],
+  ] as [
+    string,
+    number,
+    string,
+    (t: Awaited<ReturnType<typeof open>>) => Promise<{ status: number }>,
+  ][])(
+    'leaves nothing when the recipe is %s meanwhile',
+    async (_, status, error, change) => {
+      const t = await open();
+      let changed = 0;
+      midCopy.run = async () => (changed = (await change(t)).status);
+      expect(await t.copy()).toEqual({ status, body: code(error) });
+      expect([200, 204]).toContain(changed);
+      expect(await t.bobs()).toEqual([]);
+      expect(t.bobFiles()).toEqual([]);
+      expect(t.db.prepare('SELECT * FROM client_ops').all()).toEqual([]);
+    },
+  );
+
+  it('leaves nothing when a file cannot be copied', async () => {
+    const t = await open();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // The cover is copied first, then the step's photo is missing.
+    await rm(
+      photoPath(t.dataDir, t.ann.id, t.recipe.steps[1]!.photoId!, 'full')!,
+    );
+    expect(await t.copy()).toEqual({
+      status: 500,
+      body: code('photo_copy_failed'),
+    });
+    expect(await t.bobs()).toEqual([]);
+    expect(t.bobFiles()).toEqual([]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('Stew');
+  });
+
+  it('shows the source only while it can be seen, and only to the app', async () => {
+    const t = await open();
+    const { recipeId } = (await t.copy()).body as { recipeId: number };
+    const from = async () => (await t.bobs())[0]!.copiedFrom;
+    expect(await from()).toBe(t.recipe.id);
+    await t.hide(t.recipe.id);
+    expect(await from()).toBeNull();
+    await t.hide(t.recipe.id, false);
+    expect(await from()).toBe(t.recipe.id);
+    const saved = await t.bob.call('PUT', `/recipes/${recipeId}/hidden`, {
+      hidden: true,
+    });
+    expect(saved.body).toMatchObject({ copiedFrom: t.recipe.id });
+    await t.share(false);
+    expect(await from()).toBeNull();
+    await t.share();
+
+    expect(readRecipe(t.db, recipeId)).not.toHaveProperty('copiedFrom');
+    expect(mcpRecipe(t.db, t.bob.id, recipeId)).not.toHaveProperty(
+      'copiedFrom',
+    );
+    const file = await t.bob.raw('/export?format=json');
+    expect(await file.text()).not.toContain('copiedFrom');
+  });
+
+  it('forgets a request after 30 days', async () => {
+    const t = await open();
+    await t.copy();
+    const count = t.db.prepare('SELECT COUNT(*) FROM client_ops').pluck();
+    sweepClientOps(t.db, Date.now() + CLIENT_OP_TTL_MS - 60_000);
+    expect(count.get()).toBe(1);
+    sweepClientOps(t.db, Date.now() + CLIENT_OP_TTL_MS + 60_000);
+    expect(count.get()).toBe(0);
+  });
+});
+
+describe('cooking another person’s recipe', () => {
+  async function kitchen() {
+    const t = await setup();
+    const recipe = await t.create();
+    await t.share();
+    const [item] = (
+      await t.bob.call('POST', '/fridge/items', {
+        items: [{ name: 'Beans', qty: 900, unit: 'g', source: 'manual' }],
+      })
+    ).body as [FridgeItem];
+    const cook = (recipePersonId?: number, recipeId = recipe.id) =>
+      t.bob.call('POST', '/cooks', {
+        recipeId,
+        recipePersonId,
+        times: 1,
+        writeoffs: [{ fridgeItemId: item.id, qty: 500, ingredientIndex: 0 }],
+      });
+    const keep = (recipePersonId?: number, recipeId = recipe.id) =>
+      t.bob.call('POST', '/ready-dishes', {
+        recipeId,
+        recipePersonId,
+        cookedG: 900,
+      });
+    return { ...t, recipe, item, cook, keep };
+  }
+
+  it('takes from one’s own fridge and leaves the recipe as it was (AC-B.6)', async () => {
+    const t = await kitchen();
+    const before = [await t.ann.sync(), await t.read()];
+    const cooked = await t.cook(t.annId);
+    expect(cooked.status).toBe(201);
+    expect(cooked.body).toMatchObject({ recipeId: t.recipe.id, name: 'Stew' });
+    const kept = await t.keep(t.annId);
+    expect(kept.status).toBe(201);
+    // Without the id: the app would look for it among Bob's own recipes.
+    expect(kept.body as ReadyDish).toMatchObject({
+      recipeId: null,
+      name: 'Stew',
+      servingG: 300,
+      poolG: 900,
+    });
+    expect((await t.bob.sync()).fridgeItems).toMatchObject([{ qty: 400 }]);
+    expect([await t.ann.sync(), await t.read()]).toEqual(before);
+    expect(
+      t.db
+        .prepare('SELECT fridge_item_id FROM recipe_ingredients')
+        .pluck()
+        .all(),
+    ).toEqual([null]);
+  });
+
+  it('keeps the recipe id in the history only while the recipe is visible', async () => {
+    const t = await kitchen();
+    await t.cook(t.annId);
+    const history = async () =>
+      ((await t.bob.call('GET', '/cooks')).body as Cook[]).map((c) => [
+        c.recipeId,
+        c.name,
+      ]);
+    expect(await history()).toEqual([[t.recipe.id, 'Stew']]);
+    await t.hide(t.recipe.id);
+    expect(await history()).toEqual([[null, 'Stew']]);
+    await t.hide(t.recipe.id, false);
+    await t.share(false);
+    expect(await history()).toEqual([[null, 'Stew']]);
+  });
+
+  it('is 404 without the access on every route, and changes nothing', async () => {
+    const t = await kitchen();
+    const all = async (personId?: number, recipeId = t.recipe.id) => [
+      await t.cook(personId, recipeId),
+      await t.keep(personId, recipeId),
+      ...(personId === undefined
+        ? []
+        : [
+            await t.bob.call(
+              'POST',
+              `/people/${personId}/recipes/${recipeId}/copy`,
+              { clientId: randomUUID() },
+            ),
+          ]),
+    ];
+    const refused = async (...args: Parameters<typeof all>) => {
+      for (const res of await all(...args))
+        expect([res.status, res.body]).toEqual(NOT_FOUND);
+    };
+    // The id of the recipe alone is not enough; nor is another link, Ann's own one or a missing one.
+    await refused();
+    const eveLink = t.db
+      .prepare('SELECT id FROM people WHERE user_id = ? AND person_id = ?')
+      .pluck()
+      .get(t.bob.id, t.eve.id) as number;
+    for (const id of [eveLink, t.bobId, 9999]) await refused(id);
+    await refused(t.annId, 9999);
+    await t.hide(t.recipe.id);
+    await refused(t.annId);
+    await t.hide(t.recipe.id, false);
+    await t.share(false);
+    await refused(t.annId);
+    expect((await t.bob.sync()).fridgeItems).toMatchObject([{ qty: 900 }]);
+    for (const table of ['cooks', 'ready_dishes', 'client_ops'])
+      expect(t.db.prepare(`SELECT * FROM ${table}`).all()).toEqual([]);
   });
 });

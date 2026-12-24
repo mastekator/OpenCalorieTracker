@@ -42,6 +42,7 @@ import { peopleRoutes } from './people/routes.js';
 import { photoRoutes } from './photos/routes.js';
 import { profileRoutes } from './profile/routes.js';
 import { publicApiRoutes } from './public-api/routes.js';
+import { recipeCopyRoutes } from './recipes/copy.js';
 import { recipeRoutes } from './recipes/routes.js';
 import { readyDishRoutes } from './recipes/ready.js';
 import { setupRoutes } from './setup/routes.js';
@@ -164,6 +165,7 @@ export function createApp(appDeps: AppDeps) {
   app.route('/api', profileRoutes(deps));
   app.route('/api', accountRoutes(deps));
   app.route('/api', peopleRoutes(deps));
+  app.route('/api', recipeCopyRoutes(deps));
   app.route('/api', splitRoutes(deps));
   app.route('/api', offerRoutes(deps));
   app.route('/api', checkinRoutes(deps));

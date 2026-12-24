@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import type { Recipe } from '@oct/shared';
 import { parseMicros } from '../meals/read.js';
+import { sharesWith } from '../people/links.js';
 
 interface RecipeRow {
   id: number;
@@ -90,6 +91,54 @@ export function selectRecipes(
 export const readRecipe = (db: Database, id: number) =>
   selectRecipes(db, 'r.id = ?', id)[0]!;
 
+/**
+ * A recipe id the user keeps in their own data, or null when they cannot see that recipe now:
+ * deleted, hidden and closed must look the same (ADR-0075 §2).
+ */
+export function visibleRecipeId(
+  db: Database,
+  userId: number,
+  id: number | null,
+) {
+  const r =
+    id === null
+      ? undefined
+      : (db
+          .prepare(
+            'SELECT user_id AS ownerId, hidden FROM recipes WHERE id = ?',
+          )
+          .get(id) as { ownerId: number; hidden: 0 | 1 } | undefined);
+  return r &&
+    (r.ownerId === userId ||
+      (!r.hidden && sharesWith(db, r.ownerId, userId, 'recipes')))
+    ? id
+    : null;
+}
+
+/** For the owner's app only: `selectRecipes` also feeds the AI and MCP, which must not get `copiedFrom`. */
+function withCopiedFrom(
+  db: Database,
+  userId: number,
+  recipes: Recipe[],
+): Recipe[] {
+  const from = new Map(
+    db
+      .prepare(
+        'SELECT id, copied_from FROM recipes WHERE user_id = ? AND copied_from IS NOT NULL',
+      )
+      .raw()
+      .all(userId) as [number, number][],
+  );
+  return recipes.map((r) => ({
+    ...r,
+    copiedFrom: visibleRecipeId(db, userId, from.get(r.id) ?? null),
+  }));
+}
+
+/** The user's recipe as their app gets it. */
+export const readOwnRecipe = (db: Database, userId: number, id: number) =>
+  withCopiedFrom(db, userId, [readRecipe(db, id)])[0]!;
+
 /** The user's recipes with `rev` in `(since, upTo]`, by `rev` (ADR-0011 §3). */
 export const readRecipesByRev = (
   db: Database,
@@ -97,12 +146,16 @@ export const readRecipesByRev = (
   since: number,
   upTo: number,
 ) =>
-  selectRecipes(
+  withCopiedFrom(
     db,
-    'r.user_id = ? AND r.rev > ? AND r.rev <= ?',
     userId,
-    since,
-    upTo,
+    selectRecipes(
+      db,
+      'r.user_id = ? AND r.rev > ? AND r.rev <= ?',
+      userId,
+      since,
+      upTo,
+    ),
   );
 
 /** Names sent to the model for recipe options: last logged first, at most 100 (ADR-0035 §4). */
