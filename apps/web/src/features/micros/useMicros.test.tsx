@@ -333,6 +333,28 @@ it('an error is an alert with its usual words; «Try again» asks again', async 
   await screen.findByText(/^1 of 2.dishes/);
 });
 
+it('focus stays in the card: error, «Try again», result', async () => {
+  answers = [() => fail(503, 'ai_unavailable')];
+  render(app(DAY));
+  await open();
+  const button = await screen.findByRole('button', ACTION);
+  button.focus();
+  fireEvent.click(button);
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  expect(document.activeElement).toBe(retry);
+
+  const release = hold();
+  page = [syncPage(2, [ESTIMATED])];
+  fireEvent.click(retry);
+  const busy = await screen.findByRole('button', { name: /^Estimating 2/ });
+  expect(document.activeElement).toBe(busy);
+  await release();
+  const title = await screen.findByText(/^1 of 2.dishes/);
+  expect(document.activeElement).toBe(
+    title.closest('[role=status]')!.parentElement,
+  );
+});
+
 it('sends the queue first; with an edit of the day unsent AI is not asked', async () => {
   render(app(DAY));
   await open();
