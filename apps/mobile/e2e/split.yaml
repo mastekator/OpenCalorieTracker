@@ -1,0 +1,108 @@
+# A split dish on two accounts (OCT-1264, ADR-0073): the app's user Anna types Boris's code, sends him a half of
+# her pie and accepts a half of his soup. Boris acts through the API: scripts/split.js, which also makes both accounts.
+appId: io.github.mastekator.opencalorietracker
+# On WebView 113 the system tree of the page sometimes freezes on a cold start (OCT-994); Maestro reads the page itself.
+androidWebViewHierarchy: devtools
+---
+- runScript:
+    file: scripts/split.js
+    env:
+      STEP: people
+- stopApp
+- launchApp:
+    clearState: true
+    # On iOS the token is in the Keychain, which clearState keeps.
+    clearKeychain: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: 'Connect your server'
+    timeout: 60000
+- runFlow:
+    file: common/login.yaml
+    env:
+      ADMIN_EMAIL: ${output.anna.email}
+      ADMIN_PASSWORD: ${output.anna.password}
+- extendedWaitUntil:
+    visible: 'Eaten today'
+    timeout: 30000
+- waitForAnimationToEnd
+
+# iOS reads a row as one text, so the patterns below start with «.*».
+# The tab bar covers the bottom of the page: a tap on a row just scrolled in hits the camera, so rows are centered.
+# The code, typed by hand.
+- tapOn: 'Profile'
+- runFlow:
+    file: common/tap-label.yaml
+    env:
+      LABEL: 'Settings'
+- scrollUntilVisible:
+    element: '.*Who you split dishes with.*'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'People'
+- extendedWaitUntil:
+    visible: 'Share food with people you know'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'I have a code'
+- extendedWaitUntil:
+    visible: 'Invitation code'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Invitation code'
+- inputText: ${output.code}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Connect\?'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: '.*You share: dishes'
+    timeout: 15000
+
+# A half of the pie goes to Boris.
+- tapOn: 'Today'
+- scrollUntilVisible:
+    element: '.*Shared pie.*'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: '.*Shared pie.*'
+- scrollUntilVisible:
+    element: 'Split'
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Split'
+- extendedWaitUntil:
+    visible: 'Send'
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: 'Send'
+- extendedWaitUntil:
+    visible: '.*Waiting for a reply.*'
+    timeout: 15000
+
+# A half of his soup comes back: a cold start brings it.
+- runScript:
+    file: scripts/split.js
+    env:
+      STEP: offer
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: '.*Shared soup.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Accept'
+- extendedWaitUntil:
+    visible: '.*Logged: .*'
+    timeout: 15000
+- assertNotVisible: 'Accept'

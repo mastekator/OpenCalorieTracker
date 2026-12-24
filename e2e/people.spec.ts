@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
-import { ADMIN, addMeal, register } from './app';
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, addMeal, connect, register, serverMeals } from './app';
+
+const PHOTO = resolve('apps/server/test-photos/crepes-salad.jpg');
 
 test('two people connect by a link through the sign-in, then one removes the connection (OCT-1259)', async ({
   page: anna,
@@ -57,28 +60,9 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
   page: anna,
   browser,
 }) => {
-  await register(anna);
   const other = await browser.newContext();
   const boris = await other.newPage();
-  await register(boris);
-  for (const [page, name] of [
-    [anna, 'Anna'],
-    [boris, 'Boris'],
-  ] as const) {
-    const named = await page.request.put('/api/account/name', {
-      data: { name },
-    });
-    expect(named.ok()).toBe(true);
-  }
-  const invite = await anna.request.post('/api/people/invites', {
-    data: {},
-  });
-  expect(invite.ok()).toBe(true);
-  const { code } = (await invite.json()) as { code: string };
-  const accepted = await boris.request.post('/api/people/invites/accept', {
-    data: { code },
-  });
-  expect(accepted.ok()).toBe(true);
+  await connect(anna, boris);
 
   await anna.goto('/');
   await addMeal(anna, 'Shared pie');
@@ -127,8 +111,7 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
 }) => {
   const other = await browser.newContext();
   const anna = await other.newPage();
-  await register(anna);
-  await register(boris);
+  await connect(anna, boris);
   const post = async (
     page: typeof anna,
     path: string,
@@ -138,17 +121,6 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
     expect(res.ok()).toBe(true);
     return res.json();
   };
-  for (const [page, name] of [
-    [anna, 'Anna'],
-    [boris, 'Boris'],
-  ] as const)
-    expect(
-      (await page.request.put('/api/account/name', { data: { name } })).ok(),
-    ).toBe(true);
-  const { code } = (await post(anna, '/api/people/invites')) as {
-    code: string;
-  };
-  await post(boris, '/api/people/invites/accept', { code });
   await anna.goto('/');
   await addMeal(anna, 'Shared pie');
 
@@ -222,5 +194,156 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
   await inSheet.getByRole('button', { name: 'Accept' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(title).toBeFocused();
+  await other.close();
+});
+
+/** What waits for the person's answer, as the server has it. */
+async function offersOf(page: Page) {
+  const res = await page.request.get('/api/sync?since=0');
+  expect(res.ok()).toBe(true);
+  const { offers } = (await res.json()) as {
+    offers: { photo: { id: string } | null }[];
+  };
+  return offers;
+}
+
+/** The answer to the photo's address, as a preview of an offer and whole. */
+const photoStatus = (page: Page, id: string) =>
+  Promise.all(
+    ['?size=preview&offer=1', '?size=full'].map(async (size) =>
+      (await page.request.get(`/api/photos/${id}${size}`)).status(),
+    ),
+  );
+
+test('from the code to the diary: a part with a photo is accepted and outlives the meal it came from (OCT-1264)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await register(anna);
+  await register(boris);
+
+  const title = 'Share food with people you know';
+  await anna.goto('/settings/people');
+  // The first sync redraws the screen, and an earlier click would hit a button that is gone.
+  await expect(anna.getByRole('heading', { name: title })).toBeVisible();
+  await anna.getByRole('button', { name: 'Add a person' }).click();
+  await anna.getByRole('button', { name: /^Invite/ }).click();
+  await anna.getByRole('textbox', { name: 'Name' }).fill('Anna');
+  await anna.getByRole('button', { name: 'Continue' }).click();
+  const code = await anna.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/).innerText();
+
+  await boris.goto('/settings/people');
+  await expect(boris.getByRole('heading', { name: title })).toBeVisible();
+  await boris.getByRole('button', { name: 'Add a person' }).click();
+  await boris.getByRole('textbox', { name: 'Invitation code' }).fill(code);
+  await boris.getByRole('button', { name: 'Continue' }).click();
+  await boris.getByRole('textbox', { name: 'Name' }).fill('Boris');
+  await boris.getByRole('button', { name: 'Continue' }).click();
+  await boris.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(boris.getByRole('button', { name: /^Anna/ })).toBeVisible();
+
+  await anna.goto('/');
+  await addMeal(anna, 'Shared pie', true, PHOTO);
+  await anna.getByText('Shared pie').click();
+  await anna.getByRole('button', { name: 'Split', exact: true }).click();
+  await anna.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(anna.getByText('Sent · Boris')).toBeVisible();
+
+  await boris.goto('/');
+  const card = boris.getByRole('region', { name: 'Offer: Anna' });
+  await expect(card.getByText(/125\sg/)).toBeVisible();
+  await expect(card.locator('.split-offer__photo img')).toBeVisible();
+  await card.getByRole('button', { name: 'Accept' }).click();
+  await expect(boris.getByText(/^Logged: /)).toBeVisible();
+
+  await anna.reload();
+  await expect(anna.getByText('Accepted', { exact: true })).toBeVisible();
+  await anna.getByRole('button', { name: 'Delete entry' }).click();
+  await expect
+    .poll(() => serverMeals(anna), { timeout: 20_000 })
+    .toHaveLength(0);
+
+  const [meal, ...rest] = await serverMeals(boris);
+  expect(rest).toHaveLength(0);
+  expect(meal!.items).toMatchObject([{ name: 'Shared pie', grams: 125 }]);
+  const full = await boris.request.get(
+    `/api/photos/${meal!.photo!.id}?size=full`,
+  );
+  expect(full.status()).toBe(200);
+  await boris.reload();
+  await boris.getByText('Shared pie').click();
+  await expect(
+    boris.getByRole('textbox', { name: 'Weight of Shared pie' }),
+  ).toHaveValue('125');
+  await other.close();
+});
+
+test('the photo goes with a declined and a withdrawn offer, and is not sent when switched off (OCT-1264)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  await anna.goto('/');
+  await addMeal(anna, 'Shared pie', true, PHOTO);
+  const weight = anna.getByRole('textbox', { name: 'Weight of Shared pie' });
+  const openMeal = () => anna.getByText('Shared pie').click();
+  const send = async (photo = true) => {
+    await anna.getByRole('button', { name: 'Split', exact: true }).click();
+    const withPhoto = anna.getByRole('switch', { name: 'Include photo' });
+    await expect(withPhoto).toBeChecked();
+    if (!photo) {
+      await withPhoto.click();
+      await expect(withPhoto).not.toBeChecked();
+    }
+    await anna.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(weight).toHaveValue('125');
+  };
+  /** The address of the photo Boris was offered; it works while the offer waits. */
+  const offered = async () => {
+    const offers = await offersOf(boris);
+    expect(offers).toHaveLength(1);
+    const { id } = offers[0]!.photo!;
+    expect(await photoStatus(boris, id)).toEqual([200, 200]);
+    return id;
+  };
+  const card = boris.getByRole('region', { name: 'Offer: Anna' });
+  const photo = card.locator('.split-offer__photo img');
+
+  await openMeal();
+  await send();
+  const declined = await offered();
+  await boris.goto('/');
+  await expect(photo).toBeVisible();
+  await card.getByRole('button', { name: 'Decline' }).click();
+  await boris
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Decline' })
+    .click();
+  await expect(card).toHaveCount(0);
+  expect(await photoStatus(boris, declined)).toEqual([404, 404]);
+
+  await anna.goto('/');
+  const news = anna.getByRole('region', { name: 'Boris · offer declined' });
+  await news.getByRole('button', { name: 'Restore the whole' }).click();
+  await expect(news).toHaveCount(0);
+  await openMeal();
+  await expect(weight).toHaveValue('250');
+
+  await send();
+  const withdrawn = await offered();
+  await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
+  await anna.getByRole('button', { name: 'Restore the whole' }).click();
+  await expect(weight).toHaveValue('250');
+  expect(await photoStatus(boris, withdrawn)).toEqual([404, 404]);
+
+  await send(false);
+  expect(await offersOf(boris)).toMatchObject([{ photo: null }]);
+  await boris.reload();
+  await expect(card.getByText('Shared pie')).toBeVisible();
+  await expect(photo).toHaveCount(0);
   await other.close();
 });
