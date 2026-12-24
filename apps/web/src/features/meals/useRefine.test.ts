@@ -109,6 +109,7 @@ describe('useRefine', () => {
     expect(result.current.state).toEqual({
       status: 'error',
       code: 'ai_empty_result',
+      keyRejected: false,
     });
     expect(result.current.canUndo).toBe(false);
   });
@@ -133,7 +134,11 @@ describe('useRefine', () => {
     // The second drop is an error, not another retry.
     await act(async () => calls[1]!.settle(new TypeError('Failed to fetch')));
     expect(await done).toBeNull();
-    expect(result.current.state).toEqual({ status: 'error', code: 'network' });
+    expect(result.current.state).toEqual({
+      status: 'error',
+      code: 'network',
+      keyRejected: false,
+    });
   });
 
   it('«Cancel» while waiting for the network ends the request', async () => {
