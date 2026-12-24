@@ -6,6 +6,7 @@
 
 .choice-chips__chip {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-height);
@@ -24,6 +25,13 @@
   hyphens: auto;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.choice-chips__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .choice-chips__chip svg {

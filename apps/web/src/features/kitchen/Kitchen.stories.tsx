@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fireEvent, fn, within } from 'storybook/test';
+import { expect, fireEvent, fn, within } from 'storybook/test';
+import { largerText, pastWindow } from '../../../.storybook/largeText';
 import { ReadyBlock } from '../diary/ReadyBlock';
 import { KitchenView, type FridgeData } from './KitchenScreen';
 import {
@@ -245,3 +246,152 @@ export const CanCookNone: Story = {
   },
 };
 export const CanCookNoneDark: Story = { ...CanCookNone, globals: dark };
+
+/** OCT-1233 B2: another person's fridge — the choice, and who added what the user did not. */
+const NAME_80 =
+  'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside';
+const WORD_40 = 'Superlongnamewithoutanyspacesatallforty0';
+const PEOPLE = [
+  { id: 1, name: 'Anna' },
+  { id: 2, name: 'Sasha' },
+];
+const names = (people: { id: number; name: string }[]) =>
+  new Map(people.map((p) => [p.id, p.name]));
+const THEIRS = FRIDGE.map((item, i) => ({
+  ...item,
+  addedBy: i % 2 ? ('me' as const) : 1,
+}));
+const shared = (p: Partial<FridgeData> = {}) =>
+  fridge({
+    items: THEIRS,
+    person: 1,
+    others: PEOPLE,
+    names: names(PEOPLE),
+    onChoose: fn(),
+    onRetry: fn(),
+    ...p,
+  });
+const SHARED: Story = { ...FRIDGE_TAB, args: { fridge: shared() } };
+export const SharedFridge: Story = SHARED;
+export const SharedFridgeDark: Story = { ...SHARED, globals: dark };
+export const SharedFridgeRussian: Story = {
+  ...SHARED,
+  globals: { locale: 'ru' },
+};
+export const SharedFridgeDesktop: Story = { ...SHARED, globals: desktop };
+
+/** The owner sees who else runs the fridge; the row leads to «People» (AC-C.4). */
+const OWNER: Story = {
+  ...FRIDGE_TAB,
+  args: {
+    fridge: fridge({
+      items: THEIRS,
+      together: ['Anna', 'Sasha'],
+      names: names(PEOPLE),
+      cooks: async () => [],
+    }),
+  },
+};
+export const SharedFridgeOwner: Story = OWNER;
+export const SharedFridgeOwnerDark: Story = { ...OWNER, globals: dark };
+export const SharedFridgeOwnerRussian: Story = {
+  ...OWNER,
+  globals: { locale: 'ru' },
+};
+
+const sharedState = (p: Partial<FridgeData>): Story => ({
+  ...FRIDGE_TAB,
+  args: { fridge: shared(p) },
+});
+export const SharedFridgeEmpty = sharedState({ items: [] });
+export const SharedFridgeLoading = sharedState({ items: undefined });
+export const SharedFridgeLoadingDark: Story = {
+  ...SharedFridgeLoading,
+  globals: dark,
+};
+export const SharedFridgeError = sharedState({
+  items: undefined,
+  failed: true,
+});
+export const SharedFridgeErrorDark: Story = {
+  ...SharedFridgeError,
+  globals: dark,
+};
+export const SharedFridgeErrorRussian: Story = {
+  ...SharedFridgeError,
+  globals: { locale: 'ru' },
+};
+/** Never loaded and no network: the reason, «Try again» greyed. */
+export const SharedFridgeErrorOffline = sharedState({
+  items: undefined,
+  online: false,
+});
+export const SharedFridgeOffline = sharedState({
+  online: false,
+  syncedAt: new Date(new Date().setHours(14, 20)).getTime(),
+});
+
+/** An 80-character and a 40-letter name of people and items at 320 px: names are cut, numbers stay. */
+const LONG_PEOPLE = [
+  { id: 1, name: NAME_80 },
+  { id: 2, name: WORD_40 },
+  { id: 3, name: 'Mom' },
+];
+const LONG_ITEMS = [
+  'Slow-cooked vegetable stew with aubergine, courgette, sweet pepper and basil, 80',
+  WORD_40,
+  'Milk',
+].map((name, i) => ({
+  ...FRIDGE[0]!,
+  id: i + 1,
+  name,
+  qty: 9999,
+  addedBy: i + 1,
+}));
+const LONG: Story = {
+  args: {
+    fridge: shared({
+      items: LONG_ITEMS,
+      others: LONG_PEOPLE,
+      names: names(LONG_PEOPLE),
+    }),
+  },
+  globals: { viewport: { value: 'phone320' } },
+  play: async (context) => {
+    await FRIDGE_TAB.play!(context);
+    const root = context.canvasElement;
+    await within(root).findByRole('radio', { name: NAME_80 });
+    await expect(
+      pastWindow(root, '.choice-chips__chip, .fridge-row *, .list-row *'),
+    ).toEqual([]);
+  },
+};
+export const SharedFridgeLong320: Story = LONG;
+export const SharedFridgeLong320LargeText: Story = {
+  ...LONG,
+  decorators: [largerText],
+};
+export const SharedFridgeLong320LargeTextDark: Story = {
+  ...SharedFridgeLong320LargeText,
+  globals: { ...LONG.globals, ...dark },
+};
+const LONG_OWNER: Story = {
+  ...LONG,
+  args: {
+    fridge: fridge({
+      items: LONG_ITEMS,
+      together: LONG_PEOPLE.map((p) => p.name),
+      names: names(LONG_PEOPLE),
+    }),
+  },
+  play: async (context) => {
+    await FRIDGE_TAB.play!(context);
+    await within(context.canvasElement).findByText(
+      /You run it together|Ведёте вместе/,
+    );
+    await expect(
+      pastWindow(context.canvasElement, '.fridge-row *, .list-row *'),
+    ).toEqual([]);
+  },
+};
+export const SharedFridgeOwnerLong320: Story = LONG_OWNER;

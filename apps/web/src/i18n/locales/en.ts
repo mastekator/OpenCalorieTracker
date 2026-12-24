@@ -5083,6 +5083,15 @@ export const en = {
     swipe_note:
       'Swipe left to delete. The fridge doesn’t affect your diary or target.',
     no_effect: 'The fridge doesn’t affect your diary or target.',
+    whose: 'Whose fridge',
+    mine: 'Mine',
+    together: 'You run it together',
+    added_by: 'Added by: {name}',
+    removed: 'Removed: {name}',
+    restore_error: 'Couldn’t bring the item back. Try again.',
+    load_error: 'Couldn’t load the fridge',
+    closed: 'That didn’t work: this fridge is no longer open to you.',
+    gone: 'That didn’t work: the item was removed or this fridge is no longer open to you.',
     history: {
       row: 'Cooking, last 7 days',
       title: 'Cooking, last 7 days',
@@ -5099,7 +5108,9 @@ export const en = {
       'Offline\u00a0· fridge as of {time}, editing when you’re back online',
     empty: {
       title: 'Your fridge is empty',
+      title_theirs: 'The fridge is empty',
       body: 'Add what you have at home: we’ll show what you can cook, and “I cooked it” will use up ingredients for you.',
+      body_theirs: 'Add what you have at home.',
     },
     kcal_a11y: '{k} kcal per 100 g',
     ran_out: 'ran out',

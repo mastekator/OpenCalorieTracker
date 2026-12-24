@@ -81,6 +81,13 @@ import {
 } from './outbox';
 import { refreshMyProducts } from './products';
 import { cacheReports, cachedReports } from './reports';
+import {
+  dropSharedItem,
+  loadFailed,
+  storeSharedItem,
+  type FridgeChoice,
+  type FridgeReads,
+} from './shared';
 import { streaks } from './streaks';
 import { pull, pullFresh } from './sync';
 import { photoIds, prefetchThumbs } from './thumbs';
@@ -735,6 +742,53 @@ export const useFridge = () =>
     ),
   );
 
+export type { FridgeChoice };
+
+/** A fridge opened to the user; no `items`: not loaded yet, `failed`: the last try did not bring it. */
+export type OtherFridge = {
+  id: number;
+  name: string;
+  items?: FridgeItem[];
+  failed: boolean;
+};
+
+/**
+ * The own fridge and the ones opened to the user, by name, in one read (ADR-0075 §4). `synced`: the
+ * own one is complete; `with`: who else runs the own one; `names`: everyone linked, by their id.
+ */
+export const useFridges = () =>
+  useLocal('fridges', async (db) => {
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name);
+    const people = ((await db.get('kv', 'people')) as Person[]) ?? [];
+    const reads = ((await db.get('kv', 'fridgeReads')) ?? {}) as FridgeReads;
+    const shared = await db.getAll('sharedFridge');
+    return {
+      choice: (await db.get('kv', 'fridgeChoice')) as FridgeChoice | undefined,
+      synced: !!(await db.get('kv', 'fullSyncAt')),
+      own: (await db.getAll('fridgeItems')).sort(byName),
+      others: people
+        .filter((p) => p.sharesWithMe.fridge)
+        .sort(byName)
+        .map((p): OtherFridge => ({
+          id: p.id,
+          name: p.name,
+          items: reads[p.id]
+            ? shared.filter((i) => i.personId === p.id).sort(byName)
+            : undefined,
+          failed: loadFailed(db, p.id),
+        })),
+      with: people.filter((p) => p.shares.fridge).map((p) => p.name),
+      names: new Map(people.map((p) => [p.id, p.name])),
+    };
+  });
+
+/** Remembers which fridge is open, on this device. */
+export async function chooseFridge(db: Db, choice: FridgeChoice) {
+  await db.put('kv', choice, 'fridgeChoice');
+  emitChange();
+}
+
 /** Products kept on this device (ADR-0034 §7) by code: own ones carry `savedAt`. */
 export const useProducts = () =>
   useLocal(
@@ -878,15 +932,46 @@ export async function saveReadyDish(
   return dish;
 }
 
-/** The server's item into the local copy; a repeated request may answer with one removed since. */
-async function storeFridgeItem(db: Db, item: FridgeItem) {
+/** `person`: whose fridge, by the user's link; none: the own one (ADR-0075 §4). */
+const fridgePath = (person: number | undefined, path = '') =>
+  `/api/fridge/items${path}${person === undefined ? '' : `?person=${person}`}`;
+
+/**
+ * The server's item into the local copy of the fridge it is in; a repeated request may answer with
+ * one removed since. `edit`: the item was there before the request.
+ */
+async function storeFridgeItem(
+  db: Db,
+  item: FridgeItem,
+  person?: number,
+  edit = false,
+) {
+  if (person !== undefined) return storeSharedItem(db, person, item, edit);
   if (item.deletedAt) await db.delete('fridgeItems', item.id);
   else await db.put('fridgeItems', item);
 }
 
-const postFridgeItems = (db: Db, items: FridgeItemInput[]) =>
-  once(db, 'items', { items }, (body) =>
-    api('/api/fridge/items', z.array(fridgeItemSchema).length(items.length), {
+/**
+ * Runs a write in a fridge. In another person's one a failure may mean that the access was closed
+ * (a 404) or that the answer was lost: the list of people and what they opened are read anew.
+ */
+async function inFridge<T>(
+  db: Db,
+  person: number | undefined,
+  write: () => Promise<T>,
+) {
+  try {
+    return await write();
+  } catch (err) {
+    if (person !== undefined) void pullFresh(db).catch(() => {});
+    throw err;
+  }
+}
+
+// The path is the slot of `once`: the same items for two fridges are two requests.
+const postFridgeItems = (db: Db, items: FridgeItemInput[], person?: number) =>
+  once(db, fridgePath(person), { items }, (body) =>
+    api(fridgePath(person), z.array(fridgeItemSchema).length(items.length), {
       method: 'POST',
       body,
     }),
@@ -897,9 +982,10 @@ async function putFridgeItem(
   db: Db,
   input: FridgeItemUpdate,
   base: FridgeItem,
+  person?: number,
 ) {
   const put = (body: FridgeItemUpdate, from: FridgeItem) =>
-    api(`/api/fridge/items/${from.id}`, fridgeItemSchema, {
+    api(fridgePath(person, `/${from.id}`), fridgeItemSchema, {
       method: 'PUT',
       body: { ...body, baseRev: from.fridgeRev ?? 0 },
     });
@@ -908,7 +994,7 @@ async function putFridgeItem(
   } catch (err) {
     const now = fridgeConflict(err);
     if (!now) throw err;
-    await storeFridgeItem(db, now);
+    await storeFridgeItem(db, now, person, true);
     emitChange();
     const { update, conflicts } = mergeFridgeEdit(base, input, now);
     if (conflicts.length) throw err;
@@ -924,15 +1010,18 @@ async function putFridgeItem(
 export async function saveFridgeItem(
   db: Db,
   // A new item needs its amount; an edit of an item, as it was opened, sends it only when changed (OCT-885).
-  ...[input, base]:
-    [FridgeItemInput, undefined?] | [FridgeItemUpdate, FridgeItem]
+  ...[input, base, person]:
+    | [FridgeItemInput, undefined?, number?]
+    | [FridgeItemUpdate, FridgeItem, number?]
 ) {
-  const item = base
-    ? await putFridgeItem(db, input, base)
-    : (await postFridgeItems(db, [input]))[0]!;
-  await storeFridgeItem(db, item);
-  emitChange();
-  return item;
+  return inFridge(db, person, async () => {
+    const item = base
+      ? await putFridgeItem(db, input, base, person)
+      : (await postFridgeItems(db, [input], person))[0]!;
+    await storeFridgeItem(db, item, person, !!base);
+    emitChange();
+    return item;
+  });
 }
 
 /**
@@ -944,25 +1033,28 @@ export async function addFridgeItems(
   db: Db,
   creates: FridgeItemInput[],
   adds: { id: number; qty: number }[],
+  person?: number,
 ) {
-  try {
-    if (creates.length) {
-      for (const item of await postFridgeItems(db, creates))
-        await storeFridgeItem(db, item);
-      emitChange();
+  return inFridge(db, person, async () => {
+    try {
+      if (creates.length) {
+        for (const item of await postFridgeItems(db, creates, person))
+          await storeFridgeItem(db, item, person);
+        emitChange();
+      }
+      for (const a of adds) {
+        const path = fridgePath(person, `/${a.id}/add`);
+        const item = await once(db, path, { qty: a.qty }, (body) =>
+          api(path, fridgeItemSchema, { method: 'POST', body }),
+        );
+        await storeFridgeItem(db, item, person, true);
+        emitChange();
+      }
+    } catch (err) {
+      if (person === undefined) await pull(db).catch(() => {});
+      throw err;
     }
-    for (const a of adds) {
-      const path = `/api/fridge/items/${a.id}/add`;
-      const item = await once(db, path, { qty: a.qty }, (body) =>
-        api(path, fridgeItemSchema, { method: 'POST', body }),
-      );
-      await storeFridgeItem(db, item);
-      emitChange();
-    }
-  } catch (err) {
-    await pull(db).catch(() => {});
-    throw err;
-  }
+  });
 }
 
 /**
@@ -991,15 +1083,34 @@ export async function undoCook(db: Db, id: number) {
   return done;
 }
 
-/** DELETE /api/fridge/items/:id, then out of the local copy; 404 is already gone. */
-export async function deleteFridgeItem(db: Db, id: number) {
-  try {
-    await api(`/api/fridge/items/${id}`, z.unknown(), { method: 'DELETE' });
-  } catch (err) {
-    if (!(err instanceof ApiError && err.status === 404)) throw err;
-  }
-  await db.delete('fridgeItems', id);
-  emitChange();
+/**
+ * DELETE /api/fridge/items/:id, then out of the local copy. In the own fridge a 404 is already gone;
+ * in another person's it means that the access was closed, as an item removed there answers 204.
+ */
+export function deleteFridgeItem(db: Db, id: number, person?: number) {
+  return inFridge(db, person, async () => {
+    try {
+      await api(fridgePath(person, `/${id}`), z.unknown(), {
+        method: 'DELETE',
+      });
+    } catch (err) {
+      const gone = err instanceof ApiError && err.status === 404;
+      if (!gone || person !== undefined) throw err;
+    }
+    if (person !== undefined) await dropSharedItem(db, person, id);
+    else await db.delete('fridgeItems', id);
+    emitChange();
+  });
+}
+
+/** «Undo» after a delete: the item comes back with the amount it had. */
+export function restoreFridgeItem(db: Db, id: number, person?: number) {
+  return inFridge(db, person, async () => {
+    const path = fridgePath(person, `/${id}/restore`);
+    const item = await api(path, fridgeItemSchema, { method: 'POST' });
+    await storeFridgeItem(db, item, person);
+    emitChange();
+  });
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { Person } from '@oct/shared';
 import { emitChange } from './changes';
 import type { Db } from './db';
-import { dropClosed } from './shared';
+import { dropClosed, SHARED_STORES } from './shared';
 import { pullFresh } from './sync';
 
 /**
@@ -9,7 +9,7 @@ import { pullFresh } from './sync';
  * for the sync; then pulls the whole list, which wins (ADR-0072 §4). `person: null` removes.
  */
 export async function storePerson(db: Db, id: number, person: Person | null) {
-  const tx = db.transaction(['kv', 'sharedRecipes'], 'readwrite');
+  const tx = db.transaction([...SHARED_STORES], 'readwrite');
   const kv = tx.objectStore('kv');
   const list = ((await kv.get('people')) as Person[] | undefined) ?? [];
   const next = person

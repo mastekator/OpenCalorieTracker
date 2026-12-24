@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { DIET_AVOIDS, DIET_TYPES } from '@oct/shared';
-import { largerText, pastBox } from '../../../.storybook/largeText';
+import { largerText, pastBox, pastWindow } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { ChoiceChips } from './ChoiceChips';
 
@@ -71,6 +71,36 @@ export const OptionOff: Story = { args: { optionOff: true } };
 export const OptionOffDark: Story = {
   args: { optionOff: true },
   globals: { theme: 'dark' },
+};
+
+/** OCT-1233: people — an icon instead of the tick, a long name is cut on one line. */
+export const People: Story = {
+  render: () => (
+    <>
+      <p id="people">Whose fridge</p>
+      <ChoiceChips
+        labelledBy="people"
+        options={[
+          { value: 'mine', label: 'Mine' },
+          { value: '1', label: 'Anna', person: true },
+          { value: '2', label: 'Without spaces '.repeat(6), person: true },
+        ]}
+        value="1"
+        onChange={() => {}}
+      />
+    </>
+  ),
+};
+export const PeopleDark: Story = { ...People, globals: { theme: 'dark' } };
+export const People320LargeText: Story = {
+  ...People,
+  globals: { viewport: { value: 'phone320' } },
+  decorators: [largerText],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('radio', { name: 'Anna' });
+    // Not `pastBox`: it counts the cut end of the name too.
+    await expect(pastWindow(canvasElement, '.choice-chips *')).toEqual([]);
+  },
 };
 
 /** OCT-1292: a 40-letter word and an 80-character label, both picked, at 320 px and 175 %. */

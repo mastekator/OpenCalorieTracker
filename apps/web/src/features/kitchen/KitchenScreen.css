@@ -1,6 +1,8 @@
 /* «Cooked» and «Recipes» spaced like the sections on Today (OCT-681). */
 .kitchen {
   display: grid;
+  /* A long name in a one-line label must not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-content: start;
 }

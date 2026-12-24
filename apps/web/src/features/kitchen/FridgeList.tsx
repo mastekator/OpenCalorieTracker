@@ -1,20 +1,24 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Camera,
   Ellipsis,
   History,
   Refrigerator,
+  RotateCw,
   Sparkles,
   Trash2,
+  Users,
   WifiOff,
 } from 'lucide-react';
 import type { FridgeItem } from '@oct/shared';
 import { useT } from '../../i18n';
+import { SEP } from '../../i18n/translate';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
 import { List, ListRow } from '../../ui/List/List';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
 import './FridgeList.css';
 
@@ -23,6 +27,10 @@ const SHORT = 6;
 
 type Props = {
   items: FridgeItem[];
+  /** Another person's fridge (ADR-0075 §4). */
+  theirs?: boolean;
+  /** Who added the item, when it is someone else the user is linked with (AC-C.6). */
+  addedBy?: (item: FridgeItem) => string | undefined;
   /** Offline: from the local copy, rows don't open, nothing is changed (OCT-791 D). */
   online: boolean;
   onAdd: () => void;
@@ -34,7 +42,7 @@ type Props = {
   onHistory?: () => void;
   /** «Ideas from what I have» → the ideas sheet; none: no AI, no button (OCT-791 B, D). */
   ideas?: { onOpen: () => void; offline: boolean };
-  /** Last successful sync (kv `pulledAt`): the offline banner says how fresh the copy is. */
+  /** When the items were last read: the offline banner says how fresh the copy is. */
   syncedAt?: number;
 };
 
@@ -52,9 +60,65 @@ export function cacheTime(locale: string, at: number) {
   }).format(d);
 }
 
+/** Instead of the list while another person's fridge is loaded for the first time, or after a failure. */
+export function FridgeWait({
+  online,
+  failed,
+  onRetry,
+}: {
+  online: boolean;
+  failed?: boolean;
+  onRetry?: () => void;
+}) {
+  const { t } = useT();
+  const wait = useRef<HTMLDivElement>(null);
+  return (
+    // Focus stays here when «Try again» gives way to the loading rows.
+    <div ref={wait} tabIndex={-1} className="fridge-wait">
+      {online && !failed ? (
+        <Delayed>
+          <div role="status" className="fridge-wait">
+            <span className="sr-only">{t('common.loading')}</span>
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
+        </Delayed>
+      ) : (
+        <>
+          {!online && (
+            <Banner tone="warning" icon={<WifiOff aria-hidden="true" />}>
+              {t('fridge.offline')}
+            </Banner>
+          )}
+          <div role="alert">
+            <List>
+              <ListRow>{t('fridge.load_error')}</ListRow>
+              <ListRow
+                icon={<RotateCw />}
+                accent
+                disabled={!online}
+                onClick={() => {
+                  if (!online) return;
+                  wait.current?.focus();
+                  onRetry?.();
+                }}
+              >
+                {t('common.retry')}
+              </ListRow>
+            </List>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The «Fridge» tab of the kitchen (OCT-791 B–D): what is at home, then what ran out. */
 export function FridgeList({
   items,
+  theirs,
+  addedBy,
   online,
   onAdd,
   onPhoto,
@@ -81,6 +145,7 @@ export function FridgeList({
     <FridgeRow
       key={item.id}
       item={item}
+      by={addedBy?.(item)}
       online={online}
       onOpen={() => onOpen(item)}
       onMenu={() => setMenu(item)}
@@ -94,7 +159,7 @@ export function FridgeList({
         {offline}
         <ScreenState
           icon={<Refrigerator aria-hidden="true" />}
-          title={t('fridge.empty.title')}
+          title={t(theirs ? 'fridge.empty.title_theirs' : 'fridge.empty.title')}
           action={
             <>
               <Button disabled={!online} onClick={onAdd}>
@@ -109,7 +174,7 @@ export function FridgeList({
             </>
           }
         >
-          {t('fridge.empty.body')}
+          {t(theirs ? 'fridge.empty.body_theirs' : 'fridge.empty.body')}
         </ScreenState>
         <p className="fridge__note">{t('fridge.no_effect')}</p>
       </>
@@ -209,12 +274,14 @@ export function useQtyText() {
 
 function FridgeRow({
   item,
+  by,
   online,
   onOpen,
   onMenu,
   onDelete,
 }: {
   item: FridgeItem;
+  by?: string;
   online: boolean;
   onOpen: () => void;
   onMenu: () => void;
@@ -232,6 +299,7 @@ function FridgeRow({
     qty,
     kcal != null && t('fridge.kcal_a11y', { k: num(kcal) }),
     !item.qty && t('fridge.ran_out'),
+    by && t('fridge.added_by', { name: by }),
   ]
     .filter(Boolean)
     .join(', ');
@@ -252,10 +320,23 @@ function FridgeRow({
           >
             <span className="list-row__label">
               {item.name}
-              {kcal != null && (
-                <span className="list-row__description">
-                  {t('recipes.per100', { k: num(kcal) })}
+              {by ? (
+                <span className="list-row__description fridge-row__by">
+                  <Users aria-hidden="true" />
+                  <span className="fridge-row__name">{by}</span>
+                  {kcal != null && (
+                    <span>
+                      {SEP}
+                      {t('recipes.per100', { k: num(kcal) })}
+                    </span>
+                  )}
                 </span>
+              ) : (
+                kcal != null && (
+                  <span className="list-row__description">
+                    {t('recipes.per100', { k: num(kcal) })}
+                  </span>
+                )
               )}
             </span>
             <span className="list-row__value">{qty}</span>
