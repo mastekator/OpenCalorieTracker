@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { photoToFridge, type SyncResponse } from '@oct/shared';
+import { photoToFridge, type Person, type SyncResponse } from '@oct/shared';
 import { FRIDGE } from '../features/kitchen/fixtures';
 import {
   addFridgeItems,
   cook,
   deleteFridgeItem,
+  restoreFridgeItem,
   saveFridgeItem,
 } from './DataContext';
 import { openUserDb, type Db } from './db';
@@ -290,5 +291,133 @@ describe('fridge conflicts and retries (ADR-0075 §4)', () => {
     );
     await addFridgeItems(db, [], [{ id: BASE.id, qty: 5 }]);
     expect(await db.get('fridgeItems', BASE.id)).toBeUndefined();
+  });
+});
+
+describe("another person's fridge (ADR-0075 §4)", () => {
+  const ITEM = { ...CHICKEN, fridgeRev: 4, addedBy: 1 };
+  const NEW = { ...EGGS, fridgeRev: 9, addedBy: 'me' as const };
+  const input = {
+    name: 'Eggs',
+    qty: 6,
+    unit: 'pcs' as const,
+    source: 'manual' as const,
+  };
+  const anna: Person = {
+    id: 1,
+    name: 'Anna',
+    shares: { dishes: true },
+    sharesWithMe: { dishes: true, fridge: true },
+    lastSharedAt: null,
+  };
+  type Sent = { method: string; url: string; body?: Record<string, unknown> };
+  /** Anna's fridge is on the device; writes get `answers` in turn, a sync brings `people`. */
+  const open = async (people: Person[], ...answers: (() => Response)[]) => {
+    db = await openUserDb(7);
+    await db.put('kv', [anna], 'people');
+    await db.put('kv', { 1: { cursor: 5, edits: 0, at: 1 } }, 'fridgeReads');
+    await db.put('sharedFridge', { ...ITEM, personId: 1 });
+    const sent: Sent[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/sync')) return Response.json(page({ people }));
+      if (url.includes('/shared?'))
+        return Response.json({ fridge: { cursor: 5, items: [], ready: [] } });
+      sent.push({
+        method: init!.method!,
+        url,
+        body: init?.body
+          ? (JSON.parse(init.body as string) as Sent['body'])
+          : undefined,
+      });
+      return answers.shift()!();
+    });
+    return sent;
+  };
+  const theirs = async () =>
+    (await db!.getAll('sharedFridge')).map((i) => [i.personId, i.id, i.qty]);
+  const fail = (status: number, code: string, details?: unknown) =>
+    Response.json({ error: { code, details } }, { status });
+
+  it('adds, tops up, edits, removes and brings back there; the own list and the queue stay empty', async () => {
+    const sent = await open(
+      [anna],
+      () => Response.json([NEW], { status: 201 }),
+      () => Response.json({ ...ITEM, qty: 900, fridgeRev: 10 }),
+      () => Response.json({ ...ITEM, qty: 5, fridgeRev: 11 }),
+      () => new Response(null, { status: 204 }),
+      () => Response.json({ ...ITEM, qty: 5, fridgeRev: 13 }),
+    );
+    await saveFridgeItem(db!, input, undefined, 1);
+    await addFridgeItems(db!, [], [{ id: ITEM.id, qty: 300 }], 1);
+    expect(await theirs()).toEqual([
+      [1, ITEM.id, 900],
+      [1, NEW.id, NEW.qty],
+    ]);
+    await saveFridgeItem(db!, { ...input, qty: 5 }, ITEM, 1);
+    await deleteFridgeItem(db!, ITEM.id, 1);
+    expect(await theirs()).toEqual([[1, NEW.id, NEW.qty]]);
+    await restoreFridgeItem(db!, ITEM.id, 1);
+    expect(await theirs()).toEqual([
+      [1, ITEM.id, 5],
+      [1, NEW.id, NEW.qty],
+    ]);
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      'POST /api/fridge/items?person=1',
+      `POST /api/fridge/items/${ITEM.id}/add?person=1`,
+      `PUT /api/fridge/items/${ITEM.id}?person=1`,
+      `DELETE /api/fridge/items/${ITEM.id}?person=1`,
+      `POST /api/fridge/items/${ITEM.id}/restore?person=1`,
+    ]);
+    expect(await db!.count('fridgeItems')).toBe(0);
+    expect(await db!.count('outbox')).toBe(0);
+  });
+
+  it('the same addition to two fridges is two requests; each retry keeps its own clientId', async () => {
+    const lost = () => {
+      throw new TypeError('offline');
+    };
+    const made = () => Response.json([NEW], { status: 201 });
+    const sent = await open([anna], lost, lost, made, made);
+    await expect(saveFridgeItem(db!, input, undefined, 1)).rejects.toThrow();
+    await expect(saveFridgeItem(db!, input)).rejects.toThrow();
+    await saveFridgeItem(db!, input, undefined, 1);
+    await saveFridgeItem(db!, input);
+    const ids = sent.map((s) => s.body!.clientId);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(ids.slice(2)).toEqual(ids.slice(0, 2));
+  });
+
+  it('a 404 on a removal is not a success: the people and their data are read anew', async () => {
+    const closed = { ...anna, sharesWithMe: { dishes: true } };
+    await open([closed], () => fail(404, 'not_found'));
+    await expect(deleteFridgeItem(db!, ITEM.id, 1)).rejects.toMatchObject({
+      status: 404,
+    });
+    await vi.waitFor(async () => expect(await theirs()).toEqual([]));
+    expect(await db!.get('kv', 'people')).toEqual([closed]);
+  });
+
+  it('a conflict is settled in the same fridge', async () => {
+    const now = { ...ITEM, qty: 50, fridgeRev: 7 };
+    const sent = await open(
+      [anna],
+      () => fail(409, 'fridge_conflict', now),
+      () => Response.json({ ...now, name: 'Thigh', fridgeRev: 8 }),
+    );
+    await saveFridgeItem(
+      db!,
+      { ...CHICKEN, name: 'Thigh', qty: undefined },
+      ITEM,
+      1,
+    );
+    expect(sent[1]).toMatchObject({
+      url: `/api/fridge/items/${ITEM.id}?person=1`,
+      body: { name: 'Thigh', baseRev: 7 },
+    });
+    expect(await db!.count('fridgeItems')).toBe(0);
+    expect(await db!.get('sharedFridge', [1, ITEM.id])).toMatchObject({
+      name: 'Thigh',
+      qty: 50,
+    });
   });
 });

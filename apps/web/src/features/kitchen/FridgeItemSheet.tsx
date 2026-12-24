@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FRIDGE_ITEMS_LIMIT } from '@oct/shared';
 import { flushSync } from 'react-dom';
-import { WifiOff } from 'lucide-react';
+import { Users, WifiOff } from 'lucide-react';
 import type {
   FoodHit,
   FridgeItem,
@@ -26,6 +26,7 @@ import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { isLimitError } from '../supplements/LimitBanner';
 import { cacheTime, useQtyText } from './FridgeList';
+import { isGone } from './useChosenFridge';
 import { SEP } from '../../i18n/translate';
 import './FridgeItemSheet.css';
 
@@ -50,6 +51,10 @@ type Props = {
   online: boolean;
   /** Last successful sync, shown in the offline banner (OCT-872). */
   syncedAt?: number;
+  /** Another person's fridge: a 404 may mean that it is closed. */
+  theirs?: boolean;
+  /** Who added the item, when not the user (AC-C.6). */
+  addedBy?: string;
   /** Resolves when saved; a rejection keeps the sheet open with an error. */
   onSave: SaveFridgeItem;
   onDelete?: () => void;
@@ -92,6 +97,8 @@ export function FridgeItemSheet({
   draft,
   online,
   syncedAt,
+  theirs,
+  addedBy,
   onSave,
   onDelete,
   onClose,
@@ -106,7 +113,9 @@ export function FridgeItemSheet({
   const [open, setOpen] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Fields, boolean>>>({});
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<false | 'limit' | 'error'>(false);
+  const [failed, setFailed] = useState<false | 'limit' | 'gone' | 'error'>(
+    false,
+  );
   /** What was changed meanwhile, with the values it has now. */
   const [conflict, setConflict] = useState<string | null>(null);
   const qtyText = useQtyText();
@@ -232,7 +241,14 @@ export function FridgeItemSheet({
     } catch (err) {
       const now = base && fridgeConflict(err);
       if (now) showConflict(input, now);
-      else setFailed(isLimitError(err) ? 'limit' : 'error');
+      else
+        setFailed(
+          isLimitError(err)
+            ? 'limit'
+            : theirs && isGone(err)
+              ? 'gone'
+              : 'error',
+        );
       setSaving(false);
     }
   };
@@ -264,7 +280,9 @@ export function FridgeItemSheet({
               <Banner tone="danger">
                 {failed === 'limit'
                   ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
-                  : t('fridge.item.error')}
+                  : failed === 'gone'
+                    ? t('fridge.gone')
+                    : t('fridge.item.error')}
               </Banner>
             )}
             {conflict !== null && (
@@ -312,6 +330,12 @@ export function FridgeItemSheet({
             inputMode="decimal"
             suffix={t('unit.g')}
           />
+        )}
+        {addedBy && (
+          <p className="fridge-item__by">
+            <Users aria-hidden="true" />
+            <span>{t('fridge.added_by', { name: addedBy })}</span>
+          </p>
         )}
         <List>
           <ListRow

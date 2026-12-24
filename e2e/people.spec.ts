@@ -472,3 +472,92 @@ test('the photo goes with a declined and a withdrawn offer, and is not sent when
   await expect(photo).toHaveCount(0);
   await other.close();
 });
+
+test('a shared fridge is run by two: added, edited, removed and undone there, gone when closed (OCT-1361)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await connect(anna, boris);
+  const item = (name: string) => ({
+    items: [{ name, qty: 500, unit: 'g', source: 'manual' }],
+  });
+  expect(
+    (await anna.request.post('/api/fridge/items', { data: item('Milk') })).ok(),
+  ).toBe(true);
+  const synced = (await (
+    await anna.request.get('/api/sync?since=0')
+  ).json()) as { people: { id: number }[] };
+  const share = async (shareFridge: boolean) => {
+    const res = await anna.request.patch(
+      `/api/people/${synced.people[0]!.id}`,
+      {
+        data: { shareFridge },
+      },
+    );
+    expect(res.ok()).toBe(true);
+  };
+  await share(true);
+
+  const row = (page: Page, name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name}, `) });
+  const openFridge = async (page: Page) => {
+    await page.goto('/kitchen');
+    await page.getByRole('radio', { name: 'Fridge', exact: true }).click();
+  };
+  // The own one is empty and there is one other: it opens by itself.
+  await openFridge(boris);
+  await expect(boris.getByRole('radio', { name: 'Anna' })).toBeChecked();
+  await expect(row(boris, 'Milk')).toHaveAccessibleName(/Added by: Anna$/);
+
+  await boris.getByRole('button', { name: 'Add an item' }).first().click();
+  await boris.getByRole('button', { name: /^(Enter|Fill in) / }).click();
+  await boris.getByLabel('Name').fill('Rice');
+  await boris.getByLabel('How much you have').fill('900');
+  await boris.getByRole('button', { name: 'Save' }).click();
+  await expect(row(boris, 'Rice')).toBeVisible();
+
+  await row(boris, 'Milk').click();
+  await boris.getByLabel('How much you have').fill('400');
+  await boris.getByRole('button', { name: 'Save' }).click();
+  await expect(row(boris, 'Milk')).toHaveAccessibleName(/400\sg/);
+
+  await row(boris, 'Milk').click();
+  await boris.getByRole('button', { name: 'Delete item' }).click();
+  await expect(boris.getByText('Removed: Milk')).toBeVisible();
+  await expect(row(boris, 'Milk')).toHaveCount(0);
+  await boris.getByRole('button', { name: 'Undo' }).click();
+  await expect(row(boris, 'Milk')).toHaveAccessibleName(/400\sg/);
+
+  // The owner sees the same list, who added what and who else runs it.
+  await openFridge(anna);
+  await expect(row(anna, 'Milk')).toHaveAccessibleName(/400\sg$/);
+  await expect(row(anna, 'Rice')).toHaveAccessibleName(/Added by: Boris$/);
+  await expect(
+    anna.getByRole('link', { name: /together.*Boris/ }),
+  ).toBeVisible();
+
+  // Nothing went into the own one; the choice is remembered.
+  await boris.getByRole('radio', { name: 'Mine' }).click();
+  await expect(boris.getByText('Your fridge is empty')).toBeVisible();
+  await boris.getByRole('radio', { name: 'Anna' }).click();
+  await expect(row(boris, 'Milk')).toBeVisible();
+  await openFridge(boris);
+  await expect(boris.getByRole('radio', { name: 'Anna' })).toBeChecked();
+
+  // Offline: read only, with the reason.
+  await other.setOffline(true);
+  await expect(boris.getByText(/fridge as of/)).toBeVisible();
+  await expect(row(boris, 'Milk')).toHaveAttribute('aria-disabled', 'true');
+  await other.setOffline(false);
+  await expect(row(boris, 'Milk')).not.toHaveAttribute('aria-disabled');
+
+  // Closed: «Mine» with a copy of what he added, no choice any more.
+  await share(false);
+  await openFridge(boris);
+  await expect(row(boris, 'Rice')).toBeVisible();
+  await expect(row(boris, 'Milk')).toHaveCount(0);
+  await expect(boris.getByRole('radio', { name: 'Anna' })).toHaveCount(0);
+  await other.close();
+});

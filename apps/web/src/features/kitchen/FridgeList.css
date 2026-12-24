@@ -24,6 +24,38 @@
   min-width: 0;
 }
 
+/* Who added it: a long name is cut, the numbers after it stay (OCT-1233). */
+.fridge-row__by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.fridge-row__by svg {
+  flex: none;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  margin-inline-end: var(--space-1);
+}
+
+.fridge-row__name {
+  /* Room for « · 113 kcal/100 g»; with large text the numbers go to the next line instead. */
+  max-width: max(4em, 100% - 12em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fridge-row__name + span {
+  min-width: 0;
+}
+
+.fridge-wait {
+  display: grid;
+  outline: none;
+  gap: var(--space-2);
+}
+
 /* Offline: rows keep their colours, only «+» and the swipe are off (OCT-872). */
 .fridge-row--offline .list-row[aria-disabled] {
   color: var(--color-text);

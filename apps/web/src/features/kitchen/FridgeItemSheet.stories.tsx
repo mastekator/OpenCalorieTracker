@@ -175,3 +175,16 @@ export const ConflictLongName: Story = {
     await canvas.findByText(/Supercali/);
   },
 };
+
+/** OCT-1233 B2: who added it, under the amount; a long name wraps in full. */
+const addedBy = { item: FRIDGE[2]!, draft: undefined, theirs: true };
+export const AddedBy: Story = { args: { ...addedBy, addedBy: 'Anna' } };
+export const AddedByDark: Story = { ...AddedBy, globals: dark };
+export const AddedByRussian: Story = { ...AddedBy, globals: { locale: 'ru' } };
+export const AddedByLong320: Story = {
+  args: {
+    ...addedBy,
+    addedBy: 'Superlongnamewithoutanyspacesatallforty0 '.repeat(2).trim(),
+  },
+  globals: { viewport: { value: 'phone320' } },
+};
