@@ -261,6 +261,11 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
       true,
     ],
     [
+      { state: 'error', code: 'ai_quota_exceeded' },
+      'The AI provider’s limit is reached. Try later',
+      true,
+    ],
+    [
       { state: 'error', code: 'weird' },
       'Something went wrong. Try again',
       true,
@@ -357,6 +362,7 @@ describe('«More ideas» under the shown ones (OCT-1345)', () => {
 
   it.each([
     [{ state: 'error', code: 'ai_unavailable' }, /unavailable/],
+    [{ state: 'error', code: 'ai_quota_exceeded' }, /limit is reached/],
     [{ state: 'error', code: 'ai_invalid_response' }, /^Couldn’t come up/],
     [{ state: 'offline' }, /^Needs internet/],
     [{ state: 'declined' }, /permission/],

@@ -10,6 +10,7 @@ export default tseslint.config(
       'test-results/**',
       '.e2e-data/**',
       '.e2e-data-width/**',
+      '.e2e-data-ai-limit/**',
       'graphify-out/**',
       'apps/mobile/ios/**',
       'apps/mobile/android/**',
