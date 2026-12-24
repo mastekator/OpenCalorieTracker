@@ -47,6 +47,12 @@ const RUNS_PER_HOUR = 10;
 // Every next photo fails the same way: stop early (ADR-0019 §3, AC-2.8).
 const FATAL = ['auth_error', 'model_not_found', 'quota_exceeded'] as const;
 
+/** Why a test run must stop after this provider error; undefined: go on with the next case. */
+export function fatalReason(err: unknown) {
+  const { state } = aiResultOf(err);
+  return FATAL.find((s) => s === state);
+}
+
 /**
  * A raw-products photo like `?mode=ingredients` (ADR-0040 §7): barcodes read, the weight picked
  * and the edible part applied as in the app, but no product lookup: it tests the model, not the network.
@@ -167,8 +173,7 @@ export async function testPhotos(
       let result: string;
       if (err instanceof ApiError) {
         result = err.code;
-        const { state } = aiResultOf(err.cause);
-        fatal = FATAL.find((s) => s === state);
+        fatal = fatalReason(err.cause);
       } else
         result = redactSecrets(String((err as Error)?.message), opts.apiKey);
       photos[i] = { ...photo, result: `error ${result}` };
@@ -225,8 +230,7 @@ export async function testReports(
       rows[i] = { ...row, result: problems.join('; ') || 'ok', problems };
     } catch (err) {
       if (opts.signal?.aborted) return 'user';
-      const { state } = aiResultOf(err);
-      fatal = FATAL.find((s) => s === state);
+      fatal = fatalReason(err);
       const result =
         fatal ?? redactSecrets(String((err as Error)?.message), opts.apiKey);
       rows[i] = { ...row, result: `error ${result}` };
