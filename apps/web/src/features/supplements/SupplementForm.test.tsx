@@ -398,12 +398,18 @@ describe('SupplementForm draft from a label photo (OCT-144 4.3–4.8)', () => {
     expect(screen.queryByText('From the label — please check')).toBeNull();
   });
 
-  it('AI error: the reason above an empty form (4.8)', async () => {
-    serve();
-    await renderForm(undefined, [], { mode: 'error', error: 'ai_unavailable' });
-    await screen.findByText('The AI provider is unavailable. Try later');
-    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('');
-  });
+  it.each([
+    ['ai_unavailable', 'The AI provider is unavailable. Try later'],
+    ['ai_quota_exceeded', 'The AI provider’s limit is reached. Try later'],
+  ] as const)(
+    'AI error %s: the reason above an empty form (4.8)',
+    async (error, text) => {
+      serve();
+      await renderForm(undefined, [], { mode: 'error', error });
+      await screen.findByText(text);
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('');
+    },
+  );
 
   it('a label photo from the form fails: the reason shows, the fields stay', async () => {
     serve();

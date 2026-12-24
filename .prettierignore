@@ -5,6 +5,7 @@ apps/web/src/styles/tokens.css
 storybook-static
 .e2e-data
 .e2e-data-width
+.e2e-data-ai-limit
 playwright-report
 test-results
 graphify-out

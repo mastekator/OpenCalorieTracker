@@ -171,6 +171,19 @@ describe('RecipeView', () => {
     ).toBeTruthy();
     cleanup();
 
+    await view({
+      onMicros: async () => {
+        throw new ApiError(429, 'ai_quota_exceeded');
+      },
+    }).result;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Estimate fiber and vitamins' }),
+    );
+    expect(
+      await screen.findByText('The AI provider’s limit is reached. Try later'),
+    ).toBeTruthy();
+    cleanup();
+
     await view({ onMicros, online: false }).result;
     expect(
       (

@@ -299,15 +299,16 @@ describe('SupplementPhotoFlow (OCT-931)', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
-  it('AI error: the form with the reason', async () => {
-    serve(
-      Response.json({ error: { code: 'ai_unavailable' } }, { status: 502 }),
-    );
+  it.each([
+    ['ai_unavailable', 502],
+    ['ai_quota_exceeded', 429],
+  ])('AI error %s: the form with the reason', async (code, status) => {
+    serve(Response.json({ error: { code } }, { status }));
     const { onDone } = renderFlow();
     await waitFor(() =>
       expect(onDone).toHaveBeenCalledWith({
         mode: 'error',
-        error: 'ai_unavailable',
+        error: code,
       }),
     );
   });
