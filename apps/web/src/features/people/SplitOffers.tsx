@@ -13,8 +13,16 @@ import {
 } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { acceptOffer, declineOffer } from '../../api/offers';
-import { useDb, useOffers, useProfile } from '../../data/DataContext';
+import { seenSplit } from '../../api/splits';
+import {
+  useDb,
+  useOffers,
+  useProfile,
+  useSplitNews,
+  type SplitNews,
+} from '../../data/DataContext';
 import { settleOffer } from '../../data/offers';
+import { withSplit } from '../../data/splits';
 import { usePhotoSrc } from '../../data/thumbs';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
@@ -27,11 +35,15 @@ import { MealTypeSegment } from '../../ui/MealTypeSegment/MealTypeSegment';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { PhotoViewer } from '../../ui/PhotoViewer/PhotoViewer';
 import { Sheet } from '../../ui/Sheet/Sheet';
+import { statusOf } from '../../ui/SplitList/SplitList';
 import { useToast } from '../../ui/Toast/Toast';
 import { restore } from '../../ui/useModalDialog';
 import { useWeight } from '../../ui/weightUnits';
 import { isLate, localClock } from '../diary/mealTime';
+import { refusalText, restoreWhole, splitActions } from '../meals/splitActions';
 import { offerDays, offerWhen, type OfferChoice } from './offerWhen';
+import { SplitNewsCard, type NewsAct } from './SplitNewsCard';
+import { useExpiry } from './useExpiry';
 import './SplitOffers.css';
 
 type Act = 'accept' | 'decline';
@@ -68,14 +80,34 @@ function outcomeOf(err: unknown): Outcome | undefined {
   return OUTCOMES.find((o) => o === status) ?? 'canceled';
 }
 
-/** Dishes others offer the user (OCT-1221 §4): one card on Today, the rest in a sheet. */
-export function SplitOffers({ today, units }: { today: string; units: Units }) {
+/** Nothing to restore any more: accepted or restored elsewhere, or the meal is gone. */
+const isOver = (err: unknown) =>
+  err instanceof ApiError &&
+  (err.code === 'split_meal_gone' ||
+    (err.code === 'split_closed' &&
+      (err.details as { status?: unknown } | undefined)?.status !== 'pending'));
+
+/**
+ * Dishes others offer the user (OCT-1221 §4), then news of the user's own offers that came to
+ * nothing (§3): one card on Today, the rest in a sheet.
+ */
+export function SplitOffers({
+  today,
+  units,
+  hidden,
+}: {
+  today: string;
+  units: Units;
+  /** Meals just deleted, still with «Undo». */
+  hidden: ReadonlySet<string>;
+}) {
   const { t } = useT();
   const db = useDb();
   const toast = useToast();
   const [, navigate] = useLocation();
   const { dayName } = useWords(today);
   const offers = useOffers();
+  const splits = useSplitNews();
   const diet = useProfile()?.diet;
   const limited = !!diet && (dietKeys(diet).length > 0 || !!diet.custom);
   const [held, setHeld] = useState<Record<number, Held>>({});
@@ -83,10 +115,14 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
   const [all, setAll] = useState(false);
   const [detailsId, setDetailsId] = useState<number>();
   const [declineId, setDeclineId] = useState<number>();
+  const [newsActs, setNewsActs] = useState<
+    Record<number, NewsAct | 'done' | undefined>
+  >({});
   // A ref, not the state: a double tap lands before the re-render.
   const busy = useRef(new Set<number>());
   const root = useRef<HTMLDivElement>(null);
   useExpiry(offers);
+  useExpiry(splits);
 
   // A passed deadline does not move the sync counter, so it is checked here too.
   const list = [
@@ -99,7 +135,18 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
   ].sort((a, b) => a.id - b.id);
   const details = list.find((o) => o.id === detailsId);
   const declining = list.find((o) => o.id === declineId);
-  if (all && !list.length) setAll(false);
+  // Not before the offers are read: they go first.
+  const news = (offers && splits ? splits : []).flatMap((split) => {
+    const outcome = statusOf(split);
+    return (outcome === 'declined' ||
+      outcome === 'expired' ||
+      outcome === 'canceled') &&
+      newsActs[split.id] !== 'done' &&
+      !hidden.has(split.mealClientId)
+      ? [{ split, outcome }]
+      : [];
+  });
+  if (all && !list.length && !news.length) setAll(false);
 
   /** The pressed button is gone: on to the next offer, in the sheet when it is open, else to the screen's title. */
   const focusNext = () => {
@@ -107,7 +154,7 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
     if (!root.current) return;
     const next = (
       root.current.querySelector('dialog[open]') ?? root.current
-    ).querySelector<HTMLElement>('.split-offer button');
+    ).querySelector<HTMLElement>('.split-offer button:not(:disabled)');
     if (next) return restore(next);
     const title = document.querySelector('h1');
     if (title) restore(title, true);
@@ -185,18 +232,75 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
       busy.current.delete(offer.id);
     }
   };
+
+  const sendNews = async (split: SplitNews, act: NewsAct) => {
+    if (busy.current.has(split.id)) return;
+    busy.current.add(split.id);
+    const show = (state?: NewsAct | 'done') =>
+      setNewsActs((acts) => ({ ...acts, [split.id]: state }));
+    /** The card goes now, so a toast does not go into its closing sheet. */
+    const finish = () => {
+      flushSync(() => show('done'));
+      focusNext();
+    };
+    show(act);
+    try {
+      if (act === 'restore') {
+        const { done } = await restoreWhole(
+          splitActions(db, split.mealClientId),
+          split,
+        );
+        finish();
+        toast({ text: t(done) });
+      } else if ((await withSplit(db, seenSplit(split.id))).split.seen)
+        finish();
+      else {
+        // This device's clock is ahead: for the server the offer still waits.
+        show();
+        toast({ text: t('split.news.keep_failed') });
+      }
+    } catch (err) {
+      if (act === 'restore' && isOver(err)) finish();
+      else show();
+      toast({
+        text:
+          act === 'restore'
+            ? refusalText(t, err, split)
+            : t('split.news.keep_failed'),
+      });
+    } finally {
+      busy.current.delete(split.id);
+    }
+  };
   const openMeal = (clientId: string) =>
     navigate(`/meal/${encodeURIComponent(clientId)}`);
 
-  const first = list[0];
   // Not null: the ref tells focusNext that the screen is still open.
-  if (!first) return <div ref={root} hidden />;
+  if (!list.length && !news.length) return <div ref={root} hidden />;
 
   const actsOf = (offer: Offer) => ({
     reply: held[offer.id]?.reply,
     onAccept: () => void send(offer, 'accept'),
     onDecline: () => setDeclineId(offer.id),
   });
+  const newsCard = ({ split, outcome }: (typeof news)[number], more = 0) => {
+    const act = newsActs[split.id];
+    return (
+      <SplitNewsCard
+        key={split.id}
+        news={split}
+        outcome={outcome}
+        day={
+          split.meal.localDate === today
+            ? undefined
+            : dayName(split.meal.localDate)
+        }
+        act={act === 'done' ? undefined : act}
+        onAct={(a) => void sendNews(split, a)}
+        more={<More count={more} news onClick={() => setAll(true)} />}
+      />
+    );
+  };
   const card = (offer: Offer, more = 0) => {
     const reply = held[offer.id]?.reply;
     return reply?.state === 'closed' ? (
@@ -206,6 +310,7 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
         outcome={reply.outcome}
         tried={held[offer.id]!.tried}
         more={more}
+        news={news.length > 0}
         onMore={() => setAll(true)}
         onOpen={reply.mealId ? () => openMeal(reply.mealId!) : undefined}
         onClose={() => {
@@ -227,6 +332,7 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
         units={units}
         limited={limited}
         more={more}
+        news={news.length > 0}
         onMore={() => setAll(true)}
         onDetails={() => setDetailsId(offer.id)}
         {...actsOf(offer)}
@@ -236,14 +342,19 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
 
   return (
     <div ref={root}>
-      {card(first, list.length - 1)}
+      {list[0]
+        ? card(list[0], list.length + news.length - 1)
+        : newsCard(news[0]!, news.length - 1)}
       {all && (
         <Sheet
           open
-          title={t('split_offer.title')}
+          title={t(news.length ? 'split.news.title' : 'split_offer.title')}
           onClose={() => setAll(false)}
         >
-          <div className="split-offers">{list.map((o) => card(o))}</div>
+          <div className="split-offers">
+            {list.map((o) => card(o))}
+            {news.map((n) => newsCard(n))}
+          </div>
         </Sheet>
       )}
       {details && (
@@ -280,19 +391,6 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
       />
     </div>
   );
-}
-
-/** Draws again when the next offer expires. */
-function useExpiry(offers: Offer[] | undefined) {
-  const [passed, setPassed] = useState(0);
-  useEffect(() => {
-    const left = (offers ?? [])
-      .map((o) => Date.parse(o.expiresAt) - Date.now())
-      .filter((ms) => ms > 0);
-    if (!left.length) return;
-    const timer = setTimeout(() => setPassed((n) => n + 1), Math.min(...left));
-    return () => clearTimeout(timer);
-  }, [offers, passed]);
 }
 
 /** Days, times and amounts of an offer in the user's words and units. */
@@ -374,12 +472,14 @@ function OfferCard({
   units,
   limited,
   more,
+  news,
   onMore,
   onDetails,
   ...acts
 }: ViewProps & {
   when: OfferAccept;
   more: number;
+  news: boolean;
   onMore: () => void;
   onDetails: () => void;
 }) {
@@ -419,16 +519,25 @@ function OfferCard({
         <ChevronRight aria-hidden="true" />
       </button>
       <Acts {...acts} small />
-      <More count={more} onClick={onMore} />
+      <More count={more} news={news} onClick={onMore} />
     </section>
   );
 }
 
-function More({ count, onClick }: { count: number; onClick: () => void }) {
+function More({
+  count,
+  news,
+  onClick,
+}: {
+  count: number;
+  /** Not only offers to answer: news of the user's own ones too. */
+  news: boolean;
+  onClick: () => void;
+}) {
   const { t } = useT();
   return count > 0 ? (
     <button type="button" className="split-offer__more" onClick={onClick}>
-      <span>{t('split_offer.more', { count })}</span>
+      <span>{t(news ? 'split.news.more' : 'split_offer.more', { count })}</span>
       <ChevronRight aria-hidden="true" />
     </button>
   ) : null;
@@ -483,6 +592,7 @@ function ClosedCard({
   outcome,
   tried,
   more,
+  news,
   onMore,
   onOpen,
   onClose,
@@ -491,6 +601,7 @@ function ClosedCard({
   outcome: Outcome;
   tried: boolean;
   more: number;
+  news: boolean;
   onMore: () => void;
   onOpen?: () => void;
   onClose: () => void;
@@ -530,7 +641,7 @@ function ClosedCard({
           {t(onOpen ? 'split_offer.open_entry' : 'common.got_it')}
         </Button>
       </div>
-      <More count={more} onClick={onMore} />
+      <More count={more} news={news} onClick={onMore} />
     </section>
   );
 }

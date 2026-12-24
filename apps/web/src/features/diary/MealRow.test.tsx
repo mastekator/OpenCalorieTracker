@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { Meal, MealInput, MeResponse } from '@oct/shared';
-import { DataProvider } from '../../data/DataContext';
-import { openUserDb } from '../../data/db';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import type { Meal, MealInput, MeResponse, Split } from '@oct/shared';
+import { DataContext, DataProvider } from '../../data/DataContext';
+import { openUserDb, type Db } from '../../data/db';
 import { createMeal, flush } from '../../data/outbox';
 import { clearLocal } from '../../data/user';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
@@ -230,5 +236,69 @@ describe('MealRow', () => {
       );
       expect(rows[0]!.querySelector('.badge--err svg')).toBeTruthy();
     });
+  });
+});
+
+describe('the badge of an offer (OCT-1333)', () => {
+  const split = (over: Partial<Split>) =>
+    ({
+      toName: 'Sasha',
+      status: 'pending',
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      restored: false,
+      seen: false,
+      ...over,
+    }) as Split;
+  const past = '2026-12-01T00:00:00Z';
+  const badges = async (...splits: Partial<Split>[]) => {
+    const db = {
+      getAllFromIndex: async (store: string) =>
+        store === 'splits' ? splits.map(split) : [],
+    } as unknown as Db;
+    const { container } = render(
+      <DataContext value={db}>
+        <I18nProvider>
+          <MealRow meal={meal()} onOpen={() => {}} />
+        </I18nProvider>
+      </DataContext>,
+    );
+    await screen.findByRole('button');
+    await act(async () => {});
+    return [...container.querySelectorAll('.badge')].map((b) => b.textContent);
+  };
+
+  it('says who and what for a waiting, declined and expired one', async () => {
+    expect(
+      await badges(
+        {},
+        { toName: 'Lee', status: 'declined' },
+        { toName: null, status: 'expired' },
+        { toName: 'Mom', expiresAt: past },
+      ),
+    ).toEqual([
+      'Sasha: waiting for a reply',
+      'Lee: declined',
+      'Deleted account: expired',
+      'Mom: expired',
+    ]);
+  });
+
+  it('the same twice is one badge', async () => {
+    expect(await badges({}, {}, { status: 'declined' })).toEqual([
+      'Sasha: waiting for a reply',
+      'Sasha: declined',
+    ]);
+  });
+
+  it('nothing once it is over for the sender', async () => {
+    expect(
+      await badges(
+        { status: 'declined', seen: true },
+        { status: 'expired', restored: true },
+        { status: 'accepted' },
+        { status: 'recalled' },
+        { status: 'canceled' },
+      ),
+    ).toEqual([]);
   });
 });

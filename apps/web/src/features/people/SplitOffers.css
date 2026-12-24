@@ -65,6 +65,8 @@
   line-height: var(--text-footnote-lh);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .split-offer__photo {
   flex: none;

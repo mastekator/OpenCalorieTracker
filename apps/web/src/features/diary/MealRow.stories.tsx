@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { largeText } from '../../../.storybook/largeText';
-import { matchIllustration, type Meal } from '@oct/shared';
+import {
+  largerText,
+  largeText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
+import { matchIllustration, type Meal, type Split } from '@oct/shared';
 import { DataContext } from '../../data/DataContext';
 import type { Db, Op } from '../../data/db';
 import { useT } from '../../i18n';
@@ -151,9 +156,32 @@ const OPS: Record<string, Partial<Op>[]> = {
     { kind: 'patchMeal', conflict: { kind: 'deleted', deletedAt: 0 } },
   ],
 };
+const at = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString();
+const split = (toName: string | null, over: Partial<Split> = {}) =>
+  ({
+    toName,
+    status: 'pending',
+    expiresAt: at(3),
+    restored: false,
+    seen: false,
+    ...over,
+  }) as Split;
+const NAME_80 =
+  'Maximiliana Konstantinopolskaya-Rozhdestvenskaya and her sister from the seaside';
+const WORD_40 = 'Superlongnamewithoutanyspacesatallforty0';
+// Offers by clientId.
+const SPLITS: Record<string, Split[]> = {
+  waiting: [split('Sasha')],
+  over: [
+    split('Sasha', { status: 'declined' }),
+    split(null, { status: 'expired' }),
+  ],
+  long: [split(NAME_80), split(WORD_40, { status: 'declined' })],
+};
 const stubDb = {
-  getAllFromIndex: async (_store: string, _index: string, id: string) =>
-    OPS[id] ?? [],
+  getAllFromIndex: async (store: string, _index: string, id: string) =>
+    (store === 'splits' ? SPLITS : OPS)[id] ?? [],
 } as unknown as Db;
 
 /** OCT-206: «waiting to sync», «not saved» (before «late»), «Choose version» (OCT-157 1.1), a saved meal without a badge. */
@@ -278,4 +306,38 @@ export const Narrow320LargeTextDark: Story = {
 export const Narrow320LargeTextRussian: Story = {
   ...Narrow320LargeText,
   globals: { ...Narrow320LargeText.globals, locale: 'ru' },
+};
+
+/** OCT-1333: who was offered a part and what became of it. */
+export const Shared: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {['waiting', 'over', 'long'].map((clientId) => (
+          <MealRow
+            key={clientId}
+            meal={meal({ clientId, items: dishes('Pizza'), kcal: 501 })}
+            onOpen={() => {}}
+          />
+        ))}
+      </List>
+    </DataContext>
+  ),
+};
+export const SharedDark: Story = { ...Shared, globals: { theme: 'dark' } };
+export const Shared320: Story = {
+  ...Shared,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText(new RegExp(NAME_80));
+    const root = canvasElement.ownerDocument.body;
+    await waitFor(() =>
+      expect(pastWindow(root, '*:not(.sr-only)')).toEqual([]),
+    );
+    await expect(pastBox(root, '.meal-row__main, .badge')).toEqual([]);
+  },
+};
+export const SharedLargeText: Story = {
+  ...Shared320,
+  decorators: [largerText],
 };

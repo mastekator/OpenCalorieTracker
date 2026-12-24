@@ -26,7 +26,7 @@ export const statusOf = (split: Split): SplitStatus | 'restored' =>
       ? 'expired'
       : split.status;
 
-const LOOK: Record<
+export const LOOK: Record<
   ReturnType<typeof statusOf>,
   { icon: LucideIcon; tone?: 'ok' | 'warn' }
 > = {

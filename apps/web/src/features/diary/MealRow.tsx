@@ -1,11 +1,13 @@
-import { mealIllustration, type Meal } from '@oct/shared';
+import { mealIllustration, type Meal, type Split } from '@oct/shared';
 import { useState } from 'react';
 import { CircleAlert, CloudOff, GitCompare, Moon, Trash2 } from 'lucide-react';
-import { useMealStatus } from '../../data/DataContext';
+import { useMealSplits, useMealStatus } from '../../data/DataContext';
 import { useT } from '../../i18n';
 import { Badge } from '../../ui/Badge/Badge';
 import { DishIllustration } from '../../ui/DishIllustration/DishIllustration';
+import { LOOK, statusOf } from '../../ui/SplitList/SplitList';
 import { useSwipeDelete } from '../../ui/useSwipeDelete';
+import { useExpiry } from '../people/useExpiry';
 import { useConflictSheet } from './conflicts';
 import { isLate, localClock } from './mealTime';
 import './MealRow.css';
@@ -21,6 +23,25 @@ type Props = {
   highlight?: boolean;
 };
 
+/** Offers still waiting or ended without an answer the sender has closed; the same twice is one badge. */
+function badgesOf(splits: Split[], noName: string) {
+  const badges = new Map<
+    string,
+    { name: string; status: 'pending' | 'declined' | 'expired' }
+  >();
+  for (const s of splits) {
+    const status = statusOf(s);
+    if (
+      status === 'pending' ||
+      (!s.seen && (status === 'declined' || status === 'expired'))
+    ) {
+      const name = s.toName ?? noName;
+      badges.set(`${status} ${name}`, { name, status });
+    }
+  }
+  return [...badges.values()];
+}
+
 /** A meal in a `List` on Today / Diary: thumbnail, type, time, dishes, kcal. */
 export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
   const { t, num, locale } = useT();
@@ -30,6 +51,9 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
   const { offset, dragging, remove, bind, confirm } = useSwipeDelete(onDelete);
   const status = useMealStatus(meal.clientId);
   const queued = status !== undefined && status !== 'synced';
+  const splits = useMealSplits(meal.clientId);
+  useExpiry(splits);
+  const shared = badgesOf(splits ?? [], t('split.no_name'));
   const conflicts = useConflictSheet();
   // Waiting for a version choice: the tap opens the choice, not the editor (OCT-157 1.1).
   const choose = conflicts?.ids.has(meal.clientId);
@@ -70,7 +94,7 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
           <span className="meal-row__dishes">
             {meal.items.map((item) => item.name).join(', ')}
           </span>
-          {(queued || isLate(meal)) && (
+          {(queued || shared.length > 0 || isLate(meal)) && (
             <span className="meal-row__badges">
               {status === 'pending' && (
                 <Badge>
@@ -90,6 +114,15 @@ export function MealRow({ meal, onOpen, onDelete, highlight }: Props) {
                   {t('meal.status.error')}
                 </Badge>
               )}
+              {shared.map(({ name, status }) => {
+                const { icon: Icon, tone } = LOOK[status];
+                return (
+                  <Badge key={`${status} ${name}`} tone={tone}>
+                    <Icon aria-hidden="true" />
+                    <span>{t(`split.badge.${status}`, { name })}</span>
+                  </Badge>
+                );
+              })}
               {isLate(meal) && (
                 <Badge>
                   <Moon aria-hidden="true" />

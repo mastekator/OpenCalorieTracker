@@ -8,15 +8,19 @@ import {
   type Split,
   type SplitInput,
   type SplitResult,
-  type SplitStatus,
 } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import { MealNotSent } from '../../data/splits';
 import { useT } from '../../i18n';
-import { statusOf } from '../../ui/SplitList/SplitList';
 import type { SendBlock, SendChoice } from '../../ui/SplitSheet/SplitSheet';
 import { useToast } from '../../ui/Toast/Toast';
 import { UNDO_MS } from '../diary/undoDelete';
+import {
+  refusalText,
+  restoreWhole,
+  unanswered,
+  type splitActions,
+} from './splitActions';
 
 /** A saved meal's offers to people (ADR-0073) and the requests about them; online only. */
 export type Sharing = {
@@ -27,13 +31,9 @@ export type Sharing = {
   /** This meal's offers, newest first. */
   splits: Split[];
   block?: SendBlock;
-  /** The meal once its queue is sent; throws `MealNotSent`. */
-  sent: () => Promise<Meal>;
   create: (input: Omit<SplitInput, 'mealClientId'>) => Promise<SplitResult>;
-  recall: (id: number, restore: boolean) => Promise<SplitResult>;
-  restore: (id: number) => Promise<SplitResult>;
   onPeople: (add: boolean) => void;
-};
+} & ReturnType<typeof splitActions>;
 
 type Deps = {
   sharing?: Sharing;
@@ -55,12 +55,6 @@ type Frozen = {
   /** Set once the request went out: with `clientId` a repeat finds the first split. */
   attempt?: { choice: string; clientId: string; baseRev: number };
 };
-
-/** The server gave no answer of its own: whether the request went through is unknown. */
-const unanswered = (err: unknown) =>
-  !(err instanceof ApiError) ||
-  err.status === 0 ||
-  (err.status >= 500 && err.code !== 'photo_copy_failed');
 
 /** Sending a part of the meal, withdrawing it and bringing the whole back (OCT-1262). */
 export function useShare({
@@ -177,45 +171,18 @@ export function useShare({
       },
     );
 
-  const closed = (err: unknown, split: Split) => {
-    if (err instanceof MealNotSent) return t('split.restore_unsynced');
-    if (unanswered(err)) return t('split.restore_no_answer');
-    const { code, details } = err as ApiError;
-    if (code !== 'split_closed') return t(`errors.${code}`);
-    const name = split.toName ?? t('split.no_name');
-    const { status, restored } = details as {
-      status: SplitStatus;
-      restored: boolean;
-    };
-    if (status === 'accepted') return t('split.accepted', { name });
-    if (status === 'pending') return t('errors.split_closed');
-    return t('split.closed', {
-      name,
-      status: t(`split.status.${restored ? 'restored' : status}`),
-    });
-  };
-
   const restore = (asked: Split) =>
     run(
       async () => {
         await saveEdits();
-        const before = await sharing!.sent();
         // Answered since the toast or the question appeared.
         const split = sharing!.splits.find((s) => s.id === asked.id) ?? asked;
-        const { meal } = await (statusOf(split) === 'pending'
-          ? sharing!.recall(split.id, true)
-          : sharing!.restore(split.id));
+        const { meal, done } = await restoreWhole(sharing!, split);
         if (meal) show(meal);
         focusSplit(split.id);
-        toast({
-          text: t(
-            meal && meal.items.length > before.items.length
-              ? 'split.restored_dish'
-              : 'split.restored',
-          ),
-        });
+        toast({ text: t(done) });
       },
-      (err) => toast({ text: closed(err, asked) }),
+      (err) => toast({ text: refusalText(t, err, asked) }),
     );
   // «Undo» is pressed long after the render that sent: with the screen's edits and offers of now.
   const undo = useRef(restore);
@@ -231,7 +198,7 @@ export function useShare({
         focusSplit(split.id);
         toast({ text: t('split.recalled') });
       },
-      (err) => toast({ text: closed(err, split) }),
+      (err) => toast({ text: refusalText(t, err, split) }),
     );
 
   return {
