@@ -100,6 +100,15 @@ export const IDEAS: MealIdea[] = [
   },
 ];
 
+/** `n` ideas with names of their own, one «Most protein»: «More ideas» pressed a few times. */
+export const manyIdeas = (n: number): MealIdea[] =>
+  Array.from({ length: n }, (_, i) => {
+    const idea = IDEAS[i % IDEAS.length]!;
+    return i < IDEAS.length
+      ? idea
+      : { ...idea, name: `${idea.name} ${i + 1}`, topProtein: false };
+  });
+
 /** A fridge idea (ADR-0055 §5): 2 servings, grams for both, totals per one; the lemon is not at home. */
 export const FRIDGE_IDEA: MealIdea = {
   name: 'Chicken and buckwheat with lemon',

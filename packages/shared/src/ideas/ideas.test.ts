@@ -5,6 +5,7 @@ import {
   mealIdeasRequestSchema,
   rankIdeas,
   rankOwn,
+  topProteinOf,
   type MealIdeaModel,
 } from './ideas.js';
 
@@ -543,5 +544,23 @@ describe('rankIdeas: the named dish (ADR-0069 §2)', () => {
         rankIdeas([named('Bad', 100, 1000), idea('ok', 300)], { kcal: 500 }),
       ),
     ).toEqual(['ok']);
+  });
+});
+
+describe('topProteinOf (ADR-0054 §2a)', () => {
+  const idea = (kcal: number, proteinG: number, named?: object) => ({
+    totals: { kcal, proteinG, fatG: 0, carbsG: 0 },
+    named,
+  });
+  it('one idea of the whole list; the dish of the wish and ideas under the floor never', () => {
+    const [soup, first, better, small] = [
+      idea(400, 60, {}),
+      idea(400, 30),
+      idea(400, 40),
+      idea(60, 15),
+    ];
+    expect(topProteinOf([soup, first])).toBe(first);
+    expect(topProteinOf([soup, first, better, small])).toBe(better);
+    expect(topProteinOf([soup, small])).toBeUndefined();
   });
 });
