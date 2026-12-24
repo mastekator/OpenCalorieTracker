@@ -1,9 +1,11 @@
 import type { DayMicrosResponse } from '@oct/shared';
 import { Check } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ClientErrorCode } from '../../api/client';
 import { useT } from '../../i18n';
 import { Banner } from '../../ui/Banner/Banner';
 import { Button } from '../../ui/Button/Button';
+import { restore } from '../../ui/useModalDialog';
 import './DayEstimate.css';
 
 /** `idle` and `busy` hold the number of dishes. */
@@ -18,14 +20,33 @@ export type Estimate = ({ idle: number } | EstimateState) & {
 /** Names shown before «and N more». */
 const NAMES = 3;
 
-/** «Estimate vitamins and minerals» of a day (ADR-0074 §7, OCT-1228 §3): the button, then its result. */
-export function DayEstimate({
-  low,
-  ...state
-}: Estimate & {
+type Props = Estimate & {
   /** Too little data: the share known, said here instead of the sheet's own notice. */
   low?: string;
-}) {
+};
+
+/**
+ * «Estimate vitamins and minerals» of a day (ADR-0074 §7, OCT-1228 §3): the button, then its result.
+ * Each replaces the other, so focus held by the old one moves to the new one (OCT-1313).
+ */
+export function DayEstimate(props: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const view = 'error' in props ? 'error' : 'done' in props ? 'done' : 'ask';
+  // Read while rendering: by the time an effect runs, the focused button is gone and focus is on <body>.
+  const held = !!ref.current?.contains(document.activeElement);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (held && card) restore(card.querySelector('button') ?? card, true);
+    // Only `view`: another render of the same view must not move focus.
+  }, [view]);
+  return (
+    <div ref={ref} tabIndex={-1}>
+      <Card {...props} />
+    </div>
+  );
+}
+
+function Card({ low, ...state }: Props) {
   const { t } = useT();
   const names = (list: string[]) => {
     const shown = list
