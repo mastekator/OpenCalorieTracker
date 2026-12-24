@@ -78,16 +78,8 @@
   display: none;
 }
 
-.report {
-  /* Under the sticky bar, where an item of the review scrolls to. */
-  --report-scroll-margin: calc(
-    var(--offline-bar-height, 0px) + var(--navbar-height) +
-      var(--safe-top, env(safe-area-inset-top)) + var(--space-4)
-  );
-}
-
 .report__calendar {
-  scroll-margin-block-start: var(--report-scroll-margin);
+  scroll-margin-block-start: var(--under-navbar);
 }
 
 /* Desktop (OCT-925 §9): the conclusion and the review on the left, the calendar and the numbers

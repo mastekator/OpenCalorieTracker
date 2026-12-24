@@ -165,6 +165,8 @@ type Props = {
   onWeighIn?: () => void;
   /** First group of the form column: «Kitchen» (OCT-160 §1). */
   sections?: ReactNode;
+  /** False while data shown above «Goal» loads: /profile?goal scrolls once it is all in place. */
+  sectionsReady?: boolean;
   /** Actual expenditure (ADR-0045): recalculates a target from expenditure for a new goal. */
   expenditure?: Expenditure;
   /** Photo recognition is on: the diet note mentions the AI provider (OCT-150 P.6). */
@@ -193,6 +195,7 @@ export function ProfileForm({
   weighedOn,
   onWeighIn,
   sections,
+  sectionsReady = true,
   expenditure,
   aiEnabled = false,
   weighings,
@@ -231,10 +234,13 @@ export function ProfileForm({
   const weighId = useId();
   const wf = useWeightFormat(units);
   // 8.20 opens as /profile?how: the form stays mounted, so the draft survives the trip.
-  const how = new URLSearchParams(useSearch()).has('how');
+  const search = new URLSearchParams(useSearch());
+  const how = search.has('how');
+  const toGoal = search.has('goal');
   const [, navigate] = useLocation();
   const asideRef = useRef<HTMLDivElement>(null);
   const wasHow = useRef(how);
+  const goalRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => setFtIn(null), [units]);
   // A weigh-in («+») moves the local profile's weight without a new rev: take it, or Save would send the old one back as a new weighing.
@@ -249,6 +255,13 @@ export function ProfileForm({
       asideRef.current?.querySelector<HTMLElement>('.norm-card__how')?.focus();
     wasHow.current = how;
   }, [how]);
+  // /profile?goal: once. The form is remounted after a save, so the mark leaves the address.
+  useEffect(() => {
+    if (!toGoal || !sectionsReady) return;
+    goalRef.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
+    goalRef.current?.focus({ preventScroll: true });
+    navigate('/profile', { replace: true });
+  }, [toGoal, sectionsReady, navigate]);
 
   const set = <K extends Field>(field: K, value: Profile[K]) => {
     setDraft((d) => ({ ...d, [field]: value }));
@@ -1148,7 +1161,11 @@ export function ProfileForm({
             </ListRow>
           </List>
 
-          <List title={t('goal.title')} footer={groupErrors(false) || paceText}>
+          <List
+            title={t('goal.title')}
+            titleRef={goalRef}
+            footer={groupErrors(false) || paceText}
+          >
             <li className="list__item">
               <div className="list-row form-row--stacked profile__goal">
                 <Segment

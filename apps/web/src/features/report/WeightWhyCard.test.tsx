@@ -9,6 +9,7 @@ afterEach(cleanup);
 
 const card = (data: (typeof BY_WEIGHT)[keyof typeof BY_WEIGHT]) => {
   const onSetGoal = vi.fn();
+  const onProfile = vi.fn();
   return renderLoaded(
     <I18nProvider>
       <WeightWhyCard
@@ -18,25 +19,29 @@ const card = (data: (typeof BY_WEIGHT)[keyof typeof BY_WEIGHT]) => {
         onEnableWeight={vi.fn()}
         onOpenWeight={vi.fn()}
         onSetGoal={onSetGoal}
+        onProfile={onProfile}
       />
     </I18nProvider>,
-  ).then(() => onSetGoal);
+  ).then(() => ({ onSetGoal, onProfile }));
 };
 
 it('a goal without the pace: asks for the profile, not for the goal (OCT-971)', async () => {
-  const open = await card(BY_WEIGHT.noPace);
+  const { onSetGoal, onProfile } = await card(BY_WEIGHT.noPace);
   expect(
     screen.getByText(
       'Fill in your profile to compare your weight with the plan',
     ),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Fill in profile' }));
-  expect(open).toHaveBeenCalledOnce();
+  expect(onProfile).toHaveBeenCalledOnce();
+  expect(onSetGoal).not.toHaveBeenCalled();
 });
 
 it('no goal: still asks for the goal', async () => {
-  await card(BY_WEIGHT.noGoal);
-  expect(screen.getByRole('button', { name: 'Set a goal' })).toBeTruthy();
+  const { onSetGoal, onProfile } = await card(BY_WEIGHT.noGoal);
+  fireEvent.click(screen.getByRole('button', { name: 'Set a goal' }));
+  expect(onSetGoal).toHaveBeenCalledOnce();
+  expect(onProfile).not.toHaveBeenCalled();
 });
 
 it('under 18: no block', async () => {

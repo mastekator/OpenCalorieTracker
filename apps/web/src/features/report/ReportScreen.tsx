@@ -49,6 +49,7 @@ import { useToday } from '../diary/useToday';
 import { periodOf } from '../week/period';
 import { reportSettingsFrom } from '../settings/ReportSettingsScreen';
 import { NormInvite } from '../diary/NormInvite';
+import { GOAL_PATH } from '../profile/goalPath';
 import { AiReportCard, ReportBar, type AiCardState } from './AiReportCard';
 import { PeriodCalendar } from './PeriodCalendar';
 import { RangePickerSheet } from './RangePickerSheet';
@@ -472,7 +473,8 @@ function Draft({
               navigate(reportSettingsFrom(reportPath(from, to)))
             }
             onOpenWeight={() => navigate('/weight')}
-            onSetGoal={() => navigate('/profile')}
+            onSetGoal={() => navigate(GOAL_PATH)}
+            onProfile={() => navigate('/profile')}
           />
         )
       }
@@ -483,7 +485,7 @@ function Draft({
             weighings={weighings}
             units={units}
             onOpenWeight={() => navigate('/weight')}
-            onSetGoal={() => navigate('/profile')}
+            onSetGoal={() => navigate(GOAL_PATH)}
           />
         )
       }
@@ -896,7 +898,8 @@ export function SavedReportScreen({ id }: { id: number }) {
               off || card.kind === 'busy' || error === 'report_limit_reached'
             }
             onOpenWeight={() => navigate('/weight')}
-            onSetGoal={() => navigate('/profile')}
+            onSetGoal={() => navigate(GOAL_PATH)}
+            onProfile={() => navigate('/profile')}
           />
         )
       }
@@ -909,7 +912,7 @@ export function SavedReportScreen({ id }: { id: number }) {
             units={units}
             text={text?.weight}
             onOpenWeight={() => navigate('/weight')}
-            onSetGoal={() => navigate('/profile')}
+            onSetGoal={() => navigate(GOAL_PATH)}
           />
         )
       }

@@ -14,6 +14,8 @@ import './List.css';
 type ListProps = {
   /** Group title above the rows (footnote, secondary). */
   title?: ReactNode;
+  /** The title, to scroll and move focus to it. */
+  titleRef?: Ref<HTMLHeadingElement>;
   /** Caption under the group: explains the rows or why they are disabled. */
   footer?: ReactNode;
   /** A small plain button at the title's end, e.g. «Copy day» (OCT-592 5.1). */
@@ -22,8 +24,16 @@ type ListProps = {
 };
 
 /** Grouped list (OCT-13 §3): a surface card of ListRow items. */
-export function List({ title, footer, action, children }: ListProps) {
-  const heading = title && <h2 className="list__title">{title}</h2>;
+export function List({ title, titleRef, footer, action, children }: ListProps) {
+  const heading = title && (
+    <h2
+      ref={titleRef}
+      className="list__title"
+      tabIndex={titleRef ? -1 : undefined}
+    >
+      {title}
+    </h2>
+  );
   return (
     <section className="list">
       {action ? (

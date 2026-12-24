@@ -321,6 +321,7 @@ export const SavedV2: StoryObj<typeof ReportSavedView> = {
         onEnableWeight={fn()}
         onOpenWeight={fn()}
         onSetGoal={fn()}
+        onProfile={fn()}
       />
     ),
     weight: (
@@ -363,6 +364,7 @@ const WHY_TEMPLATE = (
     onEnableWeight={fn()}
     onOpenWeight={fn()}
     onSetGoal={fn()}
+    onProfile={fn()}
   />
 );
 /** The AI is writing: the numbers are here, the text is not. */

@@ -110,6 +110,7 @@ import { PendingConflicts } from './PendingConflicts';
 import { useMicros } from '../micros/useMicros';
 import { BurnedLine, StepsLine } from './BurnedLine';
 import { useHealthSteps } from '../../native/health';
+import { GOAL_PATH } from '../profile/goalPath';
 import { RemainingCard } from './RemainingCard';
 import { useToday } from './useToday';
 import { useUndoDelete } from './undoDelete';
@@ -514,7 +515,7 @@ export function TodayScreen() {
               online={online}
               onAdd={() => setWeighIn(true)}
               onOpen={() => navigate('/weight')}
-              onSetGoal={() => navigate('/profile')}
+              onSetGoal={() => navigate(GOAL_PATH)}
               maintenance={maintenance}
               keptGoal={keptGoal}
               onRetry={(w) =>

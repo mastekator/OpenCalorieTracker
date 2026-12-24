@@ -1,3 +1,22 @@
+/* The `scroll-margin` of what a screen scrolls to: clear of the sticky bar. */
+:root {
+  --under-navbar: calc(
+    var(--offline-bar-height, 0px) + var(--navbar-row, var(--navbar-height)) +
+      var(--safe-top, env(safe-area-inset-top)) + var(--space-4)
+  );
+}
+
+/* A tab screen: the bar is the large title's row, which grows with the text size. */
+:root:has(.navbar__large-row:first-child) {
+  --navbar-row: calc(
+    max(
+        var(--tap-min),
+        var(--text-large-title-size) * var(--text-large-title-lh)
+      ) +
+      var(--space-2) * 2
+  );
+}
+
 .navbar {
   position: sticky;
   top: var(--offline-bar-height, 0px);
