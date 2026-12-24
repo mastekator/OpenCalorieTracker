@@ -56,14 +56,18 @@ function copyDishes(db: Database, ownerId: number, viewerId: number) {
   return dishes.length;
 }
 
-/** The viewer's recipes point at the copies; at nothing where there is no copy (AC-C.28). */
-function relinkRecipes(
+/**
+ * The viewer's recipes linked to items of `ownerId`'s fridge point at the copies; where there is no
+ * copy — at nothing (AC-C.28), or with `keepRest` as before.
+ */
+export function relinkRecipes(
   db: Database,
   ownerId: number,
   viewerId: number,
   copies: Map<number, number>,
+  keepRest = false,
 ) {
-  const links = db
+  const all = db
     .prepare(
       `SELECT i.id, i.recipe_id AS recipeId, i.fridge_item_id AS itemId
        FROM recipes r JOIN recipe_ingredients i ON i.recipe_id = r.id
@@ -75,6 +79,7 @@ function relinkRecipes(
     recipeId: number;
     itemId: number;
   }[];
+  const links = keepRest ? all.filter((l) => copies.has(l.itemId)) : all;
   const relink = db.prepare(
     'UPDATE recipe_ingredients SET fridge_item_id = ? WHERE id = ?',
   );
