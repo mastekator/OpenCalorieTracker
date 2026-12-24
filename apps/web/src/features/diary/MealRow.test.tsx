@@ -283,6 +283,14 @@ describe('the badge of an offer (OCT-1333)', () => {
     ]);
   });
 
+  it('a long name is whole in the name of the row (OCT-1355)', async () => {
+    const toName = 'Maximiliana '.repeat(5).trim();
+    await badges({ toName });
+    expect(screen.getByRole('button').textContent).toContain(
+      `${toName}: waiting for a reply`,
+    );
+  });
+
   it('the same twice is one badge', async () => {
     expect(await badges({}, {}, { status: 'declined' })).toEqual([
       'Sasha: waiting for a reply',

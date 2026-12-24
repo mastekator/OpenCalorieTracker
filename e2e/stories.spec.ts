@@ -157,6 +157,33 @@ for (const locale of ['en', 'ru'])
       });
     });
 
+// OCT-1355: the row height with a long name in the badge, checked by the story's play, at both widths and languages.
+for (const width of [320, 390])
+  for (const locale of ['en', 'ru'])
+    test(`meal row, long name in the badge, ${width} px ${locale}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(listen);
+      await page.goto(
+        `iframe.html?id=diary-mealrow--shared-long-name&viewMode=story&globals=locale:${locale}`,
+      );
+      await page.waitForFunction(
+        () =>
+          (window as unknown as { __octStory: { finished: boolean } })
+            .__octStory.finished,
+        undefined,
+        { timeout: 20_000 },
+      );
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as { __octStory: { errors: string[] } })
+              .__octStory.errors,
+        ),
+      ).toEqual([]);
+    });
+
 // OCT-1173: the desktop weight table with a row of last year and the Source column fits its card at 1024 px.
 for (const locale of ['en', 'ru'])
   test(`weight table fits 1024 px ${locale}`, async ({ page }) => {

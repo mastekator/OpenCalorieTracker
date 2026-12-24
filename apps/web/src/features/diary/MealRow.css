@@ -73,10 +73,26 @@
 }
 
 .meal-row__badges {
+  /* No intrinsic width, like the dishes: a long name in a badge is cut, it does not widen the column. */
+  contain: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-block-start: 2px;
+}
+
+.meal-row__split {
+  min-width: 0;
+}
+
+/* The name is cut on one line; the status after it stays whole and wraps under it (OCT-1355). */
+.meal-row__split-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 .meal-row__kcal {

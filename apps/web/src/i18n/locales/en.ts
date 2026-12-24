@@ -2621,9 +2621,9 @@ export const en = {
       more: 'Show {count} more',
     },
     badge: {
-      pending: '{name}: waiting for a reply',
-      declined: '{name}: declined',
-      expired: '{name}: expired',
+      pending: 'waiting for a reply',
+      declined: 'declined',
+      expired: 'expired',
     },
   },
   recalc: {
