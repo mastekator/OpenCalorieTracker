@@ -47,6 +47,7 @@ import {
   type Recipe,
   type RecipeInput,
   type ReportListItem,
+  type Split,
   type DayMicrosResponse,
 } from '@oct/shared';
 import { z } from 'zod';
@@ -436,6 +437,32 @@ export const useMealSharing = (clientId: string) =>
     ).reverse(),
     people: ((await db.get('kv', 'people')) as Person[] | undefined) ?? [],
   }));
+
+/** The meal's offers for its row's badge; none outside DataProvider. */
+export const useMealSplits = (clientId: string) =>
+  useLocal(
+    `splits:${clientId}`,
+    (db) => db.getAllFromIndex('splits', 'mealClientId', clientId),
+    true,
+  );
+
+export type SplitNews = Split & { meal: Meal };
+
+/**
+ * The user's offers that end or may end without being accepted, with their meals, the oldest
+ * first. A waiting one is news once its time is over: check it with `statusOf` (ADR-0073 §5).
+ */
+export const useSplitNews = () =>
+  useLocal('splitNews', async (db) => {
+    const list: SplitNews[] = [];
+    for (const split of await db.getAll('splits')) {
+      if (split.seen || split.restored) continue;
+      if (split.status === 'accepted' || split.status === 'recalled') continue;
+      const meal = await db.get('meals', split.mealClientId);
+      if (meal) list.push({ ...split, meal });
+    }
+    return list;
+  });
 
 /** Offers waiting for the user's answer, the oldest first (ADR-0073 §4). */
 export const useOffers = () =>

@@ -2579,6 +2579,22 @@ export const en = {
     closed: '{name} · {status}. Your entry hasn’t changed.',
     restore_unsynced: 'This entry hasn’t synced yet. Try again a bit later.',
     restore_no_answer: 'No answer from the server. Try again.',
+    news: {
+      declined: '{name} · offer declined',
+      expired: '{name} · offer expired',
+      canceled: '{name} · offer canceled',
+      kept: 'Your part is still in your diary.',
+      kept_kcal: 'Your part is still in your diary: {kcal}.',
+      keep: 'Leave as is',
+      keep_failed: 'Couldn’t save this. Try again a bit later.',
+      title: 'Shared dishes',
+      more: 'Show {count} more',
+    },
+    badge: {
+      pending: '{name}: waiting for a reply',
+      declined: '{name}: declined',
+      expired: '{name}: expired',
+    },
   },
   recalc: {
     whole: {

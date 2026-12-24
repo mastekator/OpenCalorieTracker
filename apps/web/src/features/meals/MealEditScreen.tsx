@@ -75,7 +75,7 @@ import { ReadyBlock } from '../diary/ReadyBlock';
 import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
-import { createSplit, recallSplit, restoreSplit } from '../../api/splits';
+import { createSplit } from '../../api/splits';
 import { searchFoods, searchOff } from '../../api/foods';
 import {
   findHistoryDishes,
@@ -85,7 +85,6 @@ import {
   useMeal,
   useMealError,
   useMealSharing,
-  useMealStatus,
   useProducts,
   saveDrink,
   saveReadyDish,
@@ -110,8 +109,7 @@ import {
   patchSettings,
   putIllustrationChoice,
 } from '../../data/outbox';
-import { sentMeal, withSplit } from '../../data/splits';
-import { DEMO } from '../../demo/flag';
+import { withSplit } from '../../data/splits';
 import { useT } from '../../i18n';
 import { useWeight } from '../../ui/weightUnits';
 import { useBarVariant } from '../../app/connection';
@@ -172,6 +170,7 @@ import { CopyMeal } from './CopyMeal';
 import { copyToastKey } from './useCopy';
 import { SplitList } from '../../ui/SplitList/SplitList';
 import { SplitSheet } from '../../ui/SplitSheet/SplitSheet';
+import { splitActions, useSendBlock } from './splitActions';
 import { useShare, type Sharing } from './useShare';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
@@ -3036,8 +3035,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
 function useSharing(clientId: string): Sharing | undefined {
   const db = useDb();
   const [, navigate] = useLocation();
-  const online = useOnline();
-  const status = useMealStatus(clientId);
+  const block = useSendBlock(clientId);
   const local = useMealSharing(clientId);
   if (!local) return undefined;
   const linked = local.people;
@@ -3046,20 +3044,10 @@ function useSharing(clientId: string): Sharing | undefined {
     people: linked.filter((p) => p.shares.dishes).sort((a, b) => at(b) - at(a)),
     connected: linked.length > 0,
     splits: local.splits,
-    block: DEMO
-      ? 'demo'
-      : !online
-        ? 'offline'
-        : status === 'conflict'
-          ? 'conflict'
-          : status === 'pending' || status === 'error'
-            ? 'unsynced'
-            : undefined,
-    sent: () => sentMeal(db, clientId),
+    block,
+    ...splitActions(db, clientId),
     create: (input) =>
       withSplit(db, createSplit({ ...input, mealClientId: clientId })),
-    recall: (id, whole) => withSplit(db, recallSplit(id, whole)),
-    restore: (id) => withSplit(db, restoreSplit(id)),
     onPeople: (add) =>
       navigate(PEOPLE_PATH, {
         state: add ? ({ add } satisfies PeopleState) : null,

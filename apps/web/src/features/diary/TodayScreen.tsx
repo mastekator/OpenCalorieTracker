@@ -491,7 +491,9 @@ export function TodayScreen() {
             />
           )
         }
-        splitOffers={<SplitOffers today={today} units={units} />}
+        splitOffers={
+          <SplitOffers today={today} units={units} hidden={hidden} />
+        }
         offer={
           <>
             <TodayCheckin today={today} />
