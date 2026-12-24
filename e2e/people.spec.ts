@@ -53,6 +53,74 @@ test('two people connect by a link through the sign-in, then one removes the con
   await other.close();
 });
 
+test('a part of a meal goes to a person: undone, withdrawn, declined and brought back (OCT-1262)', async ({
+  page: anna,
+  browser,
+}) => {
+  await register(anna);
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  await register(boris);
+  for (const [page, name] of [
+    [anna, 'Anna'],
+    [boris, 'Boris'],
+  ] as const) {
+    const named = await page.request.put('/api/account/name', {
+      data: { name },
+    });
+    expect(named.ok()).toBe(true);
+  }
+  const invite = await anna.request.post('/api/people/invites', {
+    data: {},
+  });
+  expect(invite.ok()).toBe(true);
+  const { code } = (await invite.json()) as { code: string };
+  const accepted = await boris.request.post('/api/people/invites/accept', {
+    data: { code },
+  });
+  expect(accepted.ok()).toBe(true);
+
+  await anna.goto('/');
+  await addMeal(anna, 'Shared pie');
+  await anna.getByText('Shared pie').click();
+  const weight = anna.getByRole('textbox', { name: 'Weight of Shared pie' });
+  await expect(weight).toHaveValue('250');
+
+  const send = async () => {
+    await anna.getByRole('button', { name: 'Split', exact: true }).click();
+    await anna.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(anna.getByText('Sent · Boris')).toBeVisible();
+    await expect(weight).toHaveValue('125');
+  };
+  await send();
+  await anna.getByRole('button', { name: 'Undo' }).click();
+  await expect(weight).toHaveValue('250');
+  await expect(anna.getByText('Whole restored')).toBeVisible();
+
+  await send();
+  await anna.getByRole('button', { name: 'Withdraw: Boris' }).click();
+  await anna.getByRole('button', { name: 'Keep my part' }).click();
+  await expect(anna.getByText('Withdrawn', { exact: true })).toBeVisible();
+  await expect(weight).toHaveValue('125');
+  await anna.getByRole('button', { name: 'Restore the whole: Boris' }).click();
+  await expect(weight).toHaveValue('250');
+
+  await send();
+  const sync = await boris.request.get('/api/sync?since=0');
+  const { offers } = (await sync.json()) as { offers: { id: number }[] };
+  expect(offers).toHaveLength(1);
+  const declined = await boris.request.post(
+    `/api/offers/${offers[0]!.id}/decline`,
+    { data: {} },
+  );
+  expect(declined.ok()).toBe(true);
+  await anna.reload();
+  await expect(anna.getByText('Declined', { exact: true })).toBeVisible();
+  await anna.getByRole('button', { name: 'Restore the whole: Boris' }).click();
+  await expect(weight).toHaveValue('250');
+  await other.close();
+});
+
 test('a part of a meal arrives on Today: accepted, declined, withdrawn while on screen (OCT-1263)', async ({
   page: boris,
   browser,

@@ -64,6 +64,8 @@ import {
   type Amount,
   type PhotoBarcodesResponse,
   type AiSource,
+  type Person,
+  type Split,
   type AnsweredBy,
   barcodeLookupSchema,
   uuid,
@@ -73,6 +75,7 @@ import { ReadyBlock } from '../diary/ReadyBlock';
 import { useLeftText } from '../kitchen/FinishSheet';
 import { api, ApiError, type ClientErrorCode } from '../../api/client';
 import { AI_SETTINGS_PATH } from '../settings/AiScreen';
+import { createSplit, recallSplit, restoreSplit } from '../../api/splits';
 import { searchFoods, searchOff } from '../../api/foods';
 import {
   findHistoryDishes,
@@ -81,6 +84,8 @@ import {
   useIllustrationChoices,
   useMeal,
   useMealError,
+  useMealSharing,
+  useMealStatus,
   useProducts,
   saveDrink,
   saveReadyDish,
@@ -105,6 +110,8 @@ import {
   patchSettings,
   putIllustrationChoice,
 } from '../../data/outbox';
+import { sentMeal, withSplit } from '../../data/splits';
+import { DEMO } from '../../demo/flag';
 import { useT } from '../../i18n';
 import { useWeight } from '../../ui/weightUnits';
 import { useBarVariant } from '../../app/connection';
@@ -157,12 +164,15 @@ import {
   useBarcodePhoto,
   useIngredientPhoto,
 } from '../kitchen/IngredientPhotoSheet';
+import { PEOPLE_PATH, type PeopleState } from '../people/joinCode';
 import type { TodayState } from '../diary/TodayScreen';
 import { UNDO_MS, useUndoDelete } from '../diary/undoDelete';
 import { MEAL_NEW_PATH, useCapture } from './CaptureContext';
 import { CopyMeal } from './CopyMeal';
 import { copyToastKey } from './useCopy';
+import { SplitList } from '../../ui/SplitList/SplitList';
 import { SplitSheet } from '../../ui/SplitSheet/SplitSheet';
+import { useShare, type Sharing } from './useShare';
 import { RecognitionScreen, type MealEditState } from './RecognitionScreen';
 import { ImageDecodeError, prepareImage } from './prepareImage';
 import { showOffSuggest } from './offSuggest';
@@ -364,6 +374,8 @@ type Props = {
   onPatch?: (patch: Omit<MealPatch, 'editedAt'> | null) => Promise<void>;
   /** A saved meal: «Split» saves my share and stays here; resolves with the meal as stored (ADR-0073 §1). */
   onSplit?: (patch: Omit<MealPatch, 'editedAt'>) => Promise<Meal | undefined>;
+  /** A saved meal: sending a part to a person, and the offers sent (ADR-0073 §3, §5). */
+  sharing?: Sharing;
   onDelete?: () => void;
   /** The code the server refused the saved meal with (OCT-206): a banner says what to fix. */
   refused?: string | null;
@@ -431,6 +443,7 @@ export function MealEditScreen({
   onChoice,
   onPatch,
   onSplit,
+  sharing,
   onDelete,
   refused,
   recalc,
@@ -689,6 +702,8 @@ export function MealEditScreen({
 
   // The whole meal or one dish in the «Split» sheet, by row id.
   const [splitting, setSplitting] = useState<string | null>(null);
+  // «Withdraw» waiting for an answer: keep my part or bring the whole back (AC-D.3).
+  const [recallAsk, setRecallAsk] = useState<Split | null>(null);
   // «Recalculate» waiting for an answer: the photo shows the whole, the entry is a part (AC-I.3).
   const [wholeAsk, setWholeAsk] = useState<(() => void) | null>(null);
   const isPart = !!meal?.split && !rescanned;
@@ -1229,30 +1244,68 @@ export function MealEditScreen({
         : `[data-row="${target}"] .dish-row__edit`,
   });
 
+  const openSplit = (target: string) => {
+    share.setOpen(true);
+    setSplitting(target);
+  };
+  const closeSplit = () => {
+    share.setOpen(false);
+    setFocusOn(splitOpener(splitting!));
+    setSplitting(null);
+  };
+
+  /** The meal as stored in place of the screen's own state, which was saved or undone. */
+  const showStored = (saved: Meal) => {
+    showSaved(saved);
+    // An older «Undo» would bring the whole back into an entry marked as a part.
+    refine.undo();
+    setApplied(null);
+    setRecalced(false);
+    setRescanned(false);
+    setStatus('idle');
+  };
+
+  const share = useShare({
+    sharing,
+    saving,
+    saveEdits: async () => {
+      const patch = patchOf();
+      const saved = patch && (await onSplit?.(patch));
+      if (saved) flushSync(() => showStored(saved));
+    },
+    show: (saved) => flushSync(() => showStored(saved)),
+    close: (saved) => {
+      flushSync(() => {
+        if (saved) showStored(saved);
+        setSplitting(null);
+      });
+      if (splitting) setFocusOn(splitOpener(splitting));
+    },
+    focusSplit: (id) => setFocusOn({ selector: `[data-split="${id}"]` }),
+    toastKey: meal ? splitToastKey(meal.clientId) : '',
+  });
+
   /** «Keep my share»: saved at once with the screen's other edits; «Undo» brings the dishes back (AC-C.2). */
   async function keepShare(parts: number, mine: number) {
     const target = splitting;
-    const share = splitItems(toSplit.map(itemOf), parts, mine);
-    if (!share || !target || !onSplit || saving.current) return;
-    const kept = new Map(toSplit.map((r, i) => [r.id, share.mine[i]!]));
+    const kept = splitItems(toSplit.map(itemOf), parts, mine);
+    if (!kept || !target || !onSplit || saving.current) return;
+    // A try without an answer went through after all, or the meal was edited elsewhere: not twice.
+    const { attempt } = share.frozen ?? {};
+    if (attempt && meal?.editRev !== attempt.baseRev) return share.changed();
+    const mineOf = new Map(toSplit.map((r, i) => [r.id, kept.mine[i]!]));
     const before = { items, split: isPart };
     saving.current = true;
     try {
       const saved = await onSplit({
         ...patchOf(),
-        items: rows.map((r, i) => kept.get(r.id) ?? items[i]!),
+        items: rows.map((r, i) => mineOf.get(r.id) ?? items[i]!),
         split: true,
       });
       if (!saved) return;
       // The sheet closes first, or the toast lands in it and goes with it.
       flushSync(() => {
-        showSaved(saved);
-        // An older «Undo» would bring the whole back into an entry marked as a part.
-        refine.undo();
-        setApplied(null);
-        setRecalced(false);
-        setRescanned(false);
-        setStatus('idle');
+        showStored(saved);
         setSplitting(null);
       });
       toast({
@@ -1384,7 +1437,7 @@ export function MealEditScreen({
           day: t('day.today'),
           time: timeOf(opened),
         });
-  const busy = status === 'saving';
+  const busy = status === 'saving' || share.busy;
   const editingRow = rows.find((r) => r.id === editing);
   const offer = !!meal?.recalcOffer && !!onRecalc && !recalced;
   // A photo the server keeps: a slot photo too (AC-4.1); a queued one is not there yet.
@@ -1652,7 +1705,8 @@ export function MealEditScreen({
             </Banner>
           </div>
         )}
-        <div className="meal-edit__body">
+        {/* An edit made while an offer changes the meal would be lost under the answer. */}
+        <div className="meal-edit__body" inert={share.busy}>
           <aside
             className={`meal-edit__summary${!meal || photo || uploading ? ' meal-edit__summary--photo' : ''}`}
           >
@@ -1751,7 +1805,7 @@ export function MealEditScreen({
                       variant="tonal"
                       small
                       disabled={splitOff || !valid}
-                      onClick={() => setSplitting('meal')}
+                      onClick={() => openSplit('meal')}
                     >
                       <ChartPie aria-hidden="true" />
                       {t('split.action')}
@@ -1774,6 +1828,16 @@ export function MealEditScreen({
             )}
           </aside>
           <div className="meal-edit__main">
+            {!!sharing?.splits.length && (
+              <SplitList
+                splits={sharing.splits}
+                mealType={mealType}
+                block={share.busy ? undefined : sharing.block}
+                disabled={splitOff || !valid}
+                onRecall={setRecallAsk}
+                onRestore={(s) => void share.restore(s)}
+              />
+            )}
             <MealTypeSegment value={mealType} onChange={setMealType} />
             {late && (
               <div className="meal-edit__day">
@@ -2208,13 +2272,67 @@ export function MealEditScreen({
               ? t(`meal.type.${mealType}`)
               : toSplit[0]!.original.name || t('quick.untitled')
           }
-          items={toSplit.map(itemOf)}
+          items={share.frozen?.items ?? toSplit.map(itemOf)}
           units={units}
           onKeep={(parts, mine) => void keepShare(parts, mine)}
-          onClose={() => {
-            setFocusOn(splitOpener(splitting!));
-            setSplitting(null);
-          }}
+          sending={
+            sharing && {
+              people: sharing.people,
+              connected: sharing.connected,
+              block: share.busy ? undefined : sharing.block,
+              photo: serverId ? { src: previewSrc } : undefined,
+              partial: splitting !== 'meal' && rows.length > 1,
+              busy: share.busy,
+              error: share.error,
+              onSend: (choice) =>
+                void share.send(
+                  choice,
+                  toSplit.map(itemOf),
+                  splitting === 'meal'
+                    ? undefined
+                    : rows.findIndex((r) => r.id === splitting),
+                ),
+              onPeople: (add) => {
+                closeSplit();
+                sharing.onPeople(add);
+              },
+            }
+          }
+          onClose={closeSplit}
+        />
+      )}
+      {recallAsk && (
+        <ConfirmDialog
+          open
+          tone="primary"
+          title={t('split.ask.title')}
+          cancelLabel={t('split.ask.cancel')}
+          onCancel={() => setRecallAsk(null)}
+          {...(sharing?.block && sharing.block !== 'demo'
+            ? {
+                // The whole cannot come back into an entry the server does not have as it is here.
+                stack: true,
+                body: t(`split.later.${sharing.block}`),
+                confirmLabel: t('split.ask.keep'),
+                onConfirm: () => {
+                  setRecallAsk(null);
+                  void share.keepMine(recallAsk);
+                },
+              }
+            : {
+                body: t('split.ask.body'),
+                confirmLabel: t('split.restore'),
+                onConfirm: () => {
+                  setRecallAsk(null);
+                  void share.restore(recallAsk);
+                },
+                secondaryVariant: 'tonal' as const,
+                secondaryLabel: t('split.ask.keep'),
+                onSecondary: () => {
+                  setRecallAsk(null);
+                  void share.keepMine(recallAsk);
+                },
+              })}
         />
       )}
       <ConfirmDialog
@@ -2413,7 +2531,7 @@ export function MealEditScreen({
             onSplit &&
             (() => {
               setEditing(null);
-              setSplitting(editingRow.id);
+              openSplit(editingRow.id);
             })
           }
           splitDisabled={splitOffFor(editingRow)}
@@ -2489,7 +2607,7 @@ export function MealEditScreen({
             onSplit &&
             (() => {
               setEditing(null);
-              setSplitting(editingRow.id);
+              openSplit(editingRow.id);
             })
           }
           splitDisabled={splitOffFor(editingRow)}
@@ -2818,8 +2936,9 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
   const products = useProducts();
   const [copying, setCopying] = useState(false);
   const dismissToast = useDismissToast();
+  const sharing = useSharing(clientId);
   // The local copy answers within a frame.
-  if (meal === undefined || recipes === undefined) return null;
+  if (meal === undefined || recipes === undefined || !sharing) return null;
   if (!meal || undo.hidden.has(clientId)) return <Redirect to="/" replace />;
   const from = meal.localDate;
   const back = from === localToday() ? '/' : `/diary/${from}`;
@@ -2873,6 +2992,7 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
           if (recalcState()) history.replaceState(null, '');
           return db.get('meals', clientId);
         }}
+        sharing={sharing}
         onPatch={async (patch) => {
           if (patch) dismissToast(splitToastKey(clientId));
           // An edited copy is the user's now: «Undo» would take the edit with it.
@@ -2910,6 +3030,41 @@ export function MealEditExisting({ clientId }: { clientId: string }) {
       />
     </>
   );
+}
+
+/** What the meal's screen needs to share it; the requests go around the queue, online only. */
+function useSharing(clientId: string): Sharing | undefined {
+  const db = useDb();
+  const [, navigate] = useLocation();
+  const online = useOnline();
+  const status = useMealStatus(clientId);
+  const local = useMealSharing(clientId);
+  if (!local) return undefined;
+  const linked = local.people;
+  const at = (p: Person) => (p.lastSharedAt ? Date.parse(p.lastSharedAt) : 0);
+  return {
+    people: linked.filter((p) => p.shares.dishes).sort((a, b) => at(b) - at(a)),
+    connected: linked.length > 0,
+    splits: local.splits,
+    block: DEMO
+      ? 'demo'
+      : !online
+        ? 'offline'
+        : status === 'conflict'
+          ? 'conflict'
+          : status === 'pending' || status === 'error'
+            ? 'unsynced'
+            : undefined,
+    sent: () => sentMeal(db, clientId),
+    create: (input) =>
+      withSplit(db, createSplit({ ...input, mealClientId: clientId })),
+    recall: (id, whole) => withSplit(db, recallSplit(id, whole)),
+    restore: (id) => withSplit(db, restoreSplit(id)),
+    onPeople: (add) =>
+      navigate(PEOPLE_PATH, {
+        state: add ? ({ add } satisfies PeopleState) : null,
+      }),
+  };
 }
 
 const recalcState = () => {

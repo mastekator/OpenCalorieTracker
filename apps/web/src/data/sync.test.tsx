@@ -5,6 +5,7 @@ import type {
   MeResponse,
   Offer,
   ProfileResponse,
+  Split,
   SyncResponse,
 } from '@oct/shared';
 import { useRef, type ReactNode } from 'react';
@@ -14,12 +15,14 @@ import { DataProvider, useMeals, useNorm } from './DataContext';
 import { openUserDb, type Db } from './db';
 import {
   flush,
+  patchMeal,
   patchSettings,
   putAwards,
   putChallengeMonth,
   putWeighing,
 } from './outbox';
 import { AWARDS_CATALOG, streaks } from './streaks';
+import { MealNotSent, sentMeal, withSplit } from './splits';
 import { pull, storeProfile } from './sync';
 import { clearLocal } from './user';
 
@@ -92,6 +95,63 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   db?.close();
   await clearLocal(7);
+});
+
+describe('sent offers (ADR-0073 §5)', () => {
+  const split = (id: number, over: Partial<Split> = {}): Split => ({
+    id,
+    mealClientId: 'a',
+    toName: 'Sasha',
+    dishName: null,
+    status: 'pending',
+    parts: 2,
+    mine: 1,
+    expiresAt: '2026-12-31T00:00:00.000Z',
+    restored: false,
+    seen: false,
+    ...over,
+  });
+
+  it('a full pull starts from an empty store with its first page; a broken one loses nothing', async () => {
+    await open();
+    await db.put('splits', split(1));
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    await expect(pull(db)).rejects.toThrow();
+    expect(await db.getAll('splits')).toEqual([split(1)]);
+
+    // 1 was removed on the server, which does not tell; the second page adds, not empties.
+    serve(
+      page({ rev: 1, more: true, splits: [split(2)] }),
+      page({ rev: 2, splits: [split(3)] }),
+    );
+    await pull(db);
+    expect(await db.getAllKeys('splits')).toEqual([2, 3]);
+
+    serve(page({ rev: 3, splits: [split(2, { status: 'declined' })] }));
+    await pull(db);
+    expect(await db.getAll('splits')).toEqual([
+      split(2, { status: 'declined' }),
+      split(3),
+    ]);
+  });
+
+  it('an answer about an offer is stored with its meal, except over an unsent edit', async () => {
+    await open();
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    await db.put('meals', meal('a'));
+    const answer = (mealType: Meal['mealType']) =>
+      withSplit(
+        db,
+        Promise.resolve({ split: split(1), meal: { ...meal('a'), mealType } }),
+      );
+    await answer('snack');
+    expect((await db.get('meals', 'a'))!.mealType).toBe('snack');
+    expect(await db.getAll('splits')).toEqual([split(1)]);
+    await patchMeal(db, 'a', { mealType: 'lunch' });
+    await answer('dinner');
+    expect((await db.get('meals', 'a'))!.mealType).toBe('lunch');
+    await expect(sentMeal(db, 'a')).rejects.toBeInstanceOf(MealNotSent);
+  });
 });
 
 describe('pull', () => {

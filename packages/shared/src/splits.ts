@@ -40,6 +40,8 @@ export interface Split {
   mealClientId: string;
   /** The recipient's name when it was sent; null once their account is deleted. */
   toName: string | null;
+  /** The only dish that was split, as named then; null = the whole meal. */
+  dishName: string | null;
   status: SplitStatus;
   parts: number;
   mine: number;

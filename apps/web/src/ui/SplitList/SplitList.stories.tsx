@@ -1,0 +1,108 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn } from 'storybook/test';
+import type { Split } from '@oct/shared';
+import {
+  brokenWords,
+  largerText,
+  pastBox,
+  pastWindow,
+} from '../../../.storybook/largeText';
+import { SplitList } from './SplitList';
+
+const HOUR_MS = 3_600_000;
+const offer = (id: number, over: Partial<Split> = {}): Split => ({
+  id,
+  mealClientId: 'm1',
+  toName: 'Sasha',
+  dishName: null,
+  status: 'pending',
+  parts: 2,
+  mine: 1,
+  expiresAt: new Date(Date.now() + 160 * HOUR_MS).toISOString(),
+  restored: false,
+  seen: false,
+  ...over,
+});
+/** Every state there is; a meal usually has one row. */
+const all = [
+  offer(9),
+  offer(8, { expiresAt: new Date(Date.now() + HOUR_MS).toISOString() }),
+  offer(7, { status: 'accepted', dishName: 'Pizza Margherita', parts: 8 }),
+  offer(6, { status: 'declined' }),
+  offer(5, { status: 'expired', dishName: '' }),
+  offer(4, { status: 'recalled' }),
+  offer(3, { status: 'canceled' }),
+  offer(2, { status: 'canceled', toName: null }),
+  offer(1, { status: 'declined', restored: true }),
+];
+
+const meta = {
+  title: 'UI/SplitList',
+  component: SplitList,
+  parameters: { layout: 'padded' },
+  args: {
+    splits: [offer(1)],
+    mealType: 'dinner',
+    onRecall: fn(),
+    onRestore: fn(),
+  },
+} satisfies Meta<typeof SplitList>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const dark = { theme: 'dark' };
+const phone320 = { viewport: { value: 'phone320' } };
+
+export const Waiting: Story = {};
+export const All: Story = { args: { splits: all } };
+export const AllDark: Story = { ...All, globals: dark };
+export const AllRussian: Story = { ...All, globals: { locale: 'ru' } };
+/** Offline: the reason in place of the buttons. */
+export const Offline: Story = {
+  args: { splits: all.slice(0, 4), block: 'offline' },
+};
+export const OfflineDark: Story = { ...Offline, globals: dark };
+/** Not on the server yet: an offer can be withdrawn, the whole cannot come back. */
+export const Unsynced: Story = {
+  args: { splits: all.slice(0, 4), block: 'unsynced' },
+};
+
+const long: Story = {
+  args: {
+    splits: [
+      offer(3, {
+        toName:
+          'Aleksandra Konstantinovna Verkhnepokrovskaya-Zagorodnaya from the third floor, 8',
+        dishName:
+          'Thin crust pizza with tomatoes, mozzarella, basil, arugula and black olives, 32',
+        parts: 12,
+      }),
+      offer(2, {
+        toName: 'Aleksandrakonstantinovnaverkhnepokrovska',
+        dishName: 'Superlongdishnamewithoutanyspacesatall40',
+        status: 'canceled',
+      }),
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findAllByRole('button');
+    await expect(pastWindow(canvasElement, '.list *')).toEqual([]);
+    await expect(pastBox(canvasElement, '.list__rows')).toEqual([]);
+    for (const el of canvasElement.querySelectorAll('.button, .badge span'))
+      await expect(brokenWords(el)).toEqual([]);
+  },
+};
+/** Names of 80 characters and words of 40 at 320 px. */
+export const Long320: Story = { ...long, globals: phone320 };
+export const Long320Dark: Story = {
+  ...long,
+  globals: { ...phone320, ...dark },
+};
+export const Long320LargeText: Story = {
+  ...long,
+  globals: phone320,
+  decorators: [largerText],
+};
+export const Long320LargeTextRussian: Story = {
+  ...Long320LargeText,
+  globals: { ...phone320, locale: 'ru' },
+};
