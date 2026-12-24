@@ -98,7 +98,10 @@ export function NavBar({
       )}
       {large && (
         <div className="navbar__large-row">
-          <h1 className="navbar__large-title">{title}</h1>
+          {/* Takes the focus when the last offer card goes (OCT-1335). */}
+          <h1 tabIndex={-1} className="navbar__large-title">
+            {title}
+          </h1>
           {(aside || (!bar && right)) && (
             <div className="navbar__aside">
               {aside}

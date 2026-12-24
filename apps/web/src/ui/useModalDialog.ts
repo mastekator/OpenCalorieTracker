@@ -52,15 +52,15 @@ function pass(next: Handoff) {
 
 // Focus moved by the app, e.g. returned to where the user was. iOS Safari rings a programmatically
 // focused button even after a tap: base.css hides it while data-pointer-focus is
-// set (until blur).
-export function restore(el: HTMLElement) {
+// set (until blur). `still`: after a tap the page does not scroll to it.
+export function restore(el: HTMLElement, still = false) {
   if (!viaKeyboard) {
     el.dataset.pointerFocus = '';
     el.addEventListener('blur', () => delete el.dataset.pointerFocus, {
       once: true,
     });
   }
-  el.focus();
+  el.focus({ preventScroll: still && !viaKeyboard });
 }
 
 // Background scroll lock shared by every open modal: a nested ConfirmDialog over a

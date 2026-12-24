@@ -101,6 +101,18 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
   const declining = list.find((o) => o.id === declineId);
   if (all && !list.length) setAll(false);
 
+  /** The pressed button is gone: on to the next offer, in the sheet when it is open, else to the screen's title. */
+  const focusNext = () => {
+    // The answer may come after the user has left the screen.
+    if (!root.current) return;
+    const next = (
+      root.current.querySelector('dialog[open]') ?? root.current
+    ).querySelector<HTMLElement>('.split-offer button');
+    if (next) return restore(next);
+    const title = document.querySelector('h1');
+    if (title) restore(title, true);
+  };
+
   const send = async (offer: Offer, act: Act) => {
     if (busy.current.has(offer.id)) return;
     busy.current.add(offer.id);
@@ -116,13 +128,7 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
         show(reply);
         setDetailsId(undefined);
       });
-      if (reply.state === 'gone') {
-        // The pressed button is gone: on to the next offer, in the sheet when it is open.
-        const next = (
-          root.current?.querySelector('dialog[open]') ?? root.current
-        )?.querySelector<HTMLElement>('.split-offer button');
-        if (next) restore(next);
-      }
+      if (reply.state === 'gone') focusNext();
     };
     // The server has the answer; a failed local write only waits for the next sync.
     const settle = (meal?: Awaited<ReturnType<typeof acceptOffer>>) =>
@@ -183,7 +189,8 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
     navigate(`/meal/${encodeURIComponent(clientId)}`);
 
   const first = list[0];
-  if (!first) return null;
+  // Not null: the ref tells focusNext that the screen is still open.
+  if (!first) return <div ref={root} hidden />;
 
   const actsOf = (offer: Offer) => ({
     reply: held[offer.id]?.reply,
@@ -201,12 +208,15 @@ export function SplitOffers({ today, units }: { today: string; units: Units }) {
         more={more}
         onMore={() => setAll(true)}
         onOpen={reply.mealId ? () => openMeal(reply.mealId!) : undefined}
-        onClose={() =>
-          setHeld((s) => ({
-            ...s,
-            [offer.id]: { ...s[offer.id]!, reply: { state: 'gone' } },
-          }))
-        }
+        onClose={() => {
+          flushSync(() =>
+            setHeld((s) => ({
+              ...s,
+              [offer.id]: { ...s[offer.id]!, reply: { state: 'gone' } },
+            })),
+          );
+          focusNext();
+        }}
       />
     ) : (
       <OfferCard
