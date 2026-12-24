@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   cleanup,
@@ -19,9 +19,11 @@ import {
   type Offer,
   type OfferItem,
   type ProfileResponse,
+  type Split,
 } from '@oct/shared';
 import { SessionContext } from '../../app/SessionContext';
 import { DataProvider, useMeals } from '../../data/DataContext';
+import { emitChange } from '../../data/changes';
 import { openUserDb, type Db } from '../../data/db';
 import { pull } from '../../data/sync';
 import { clearLocal } from '../../data/user';
@@ -79,6 +81,10 @@ type Call = { url: string; body?: Partial<Meal> };
 let calls: Call[];
 /** What the server says waits; every sync sends it. */
 let offers: Offer[];
+/** The user's own offers and their meals, as the server has them. */
+let splits: Split[];
+let meals: Meal[];
+let hidden: Set<string>;
 let answer: (call: Call) => Response | Promise<Response>;
 let db: Db;
 
@@ -100,17 +106,22 @@ beforeEach(async () => {
   localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
   calls = [];
   offers = [];
+  splits = [];
+  meals = [];
+  hidden = new Set();
   answer = good;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/sync'))
       return Response.json({
         rev: 1,
         more: false,
-        meals: [],
+        meals,
         deletedMealClientIds: [],
         offers,
+        splits,
       });
-    if (!url.startsWith('/api/offers')) return new Promise<Response>(() => {});
+    if (!/^\/api\/(offers|splits)/.test(url))
+      return new Promise<Response>(() => {});
     const call = {
       url,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
@@ -158,7 +169,7 @@ async function show(list: Offer[], diet?: Diet) {
             <DataProvider user={user}>
               <h1 tabIndex={-1}>Today</h1>
               <Route path="/">
-                <SplitOffers today={today} units="metric" />
+                <SplitOffers today={today} units="metric" hidden={hidden} />
               </Route>
               <Meals />
             </DataProvider>
@@ -476,4 +487,262 @@ it('answered after the user left the screen: the focus stays', async () => {
   reply();
   await screen.findByText('Logged: dinner, yesterday');
   expect(document.activeElement).not.toBe(title());
+});
+
+describe('news of the user’s own offers (OCT-1333)', () => {
+  const dinner = (over: Partial<Meal> = {}): Meal =>
+    ({
+      id: 9,
+      clientId: 'dinner',
+      eatenAt: at(today, '08:20'),
+      tzOffsetMin: 0,
+      localDate: today,
+      mealType: 'dinner',
+      photo: null,
+      editRev: 2,
+      items: [
+        { ...dish(), kcal: 501 },
+        { ...dish({ name: 'Tuna salad' }), kcal: 155 },
+      ],
+      kcal: 656,
+      ...over,
+    }) as unknown as Meal;
+  const split = (over: Partial<Split> = {}): Split => ({
+    id: 70,
+    mealClientId: 'dinner',
+    toName: 'Sasha',
+    dishName: null,
+    status: 'declined',
+    parts: 2,
+    mine: 1,
+    expiresAt: inHours(24),
+    restored: false,
+    seen: false,
+    ...over,
+  });
+  /** Restores or closes the news as the server does. */
+  const obey = ({ url }: Call) => {
+    const [, , , id, action] = url.split('/');
+    splits = splits.map((s) =>
+      s.id !== Number(id)
+        ? s
+        : {
+            ...s,
+            status: s.status === 'pending' ? 'expired' : s.status,
+            ...(action === 'seen' ? { seen: true } : { restored: true }),
+          },
+    );
+    return Response.json({
+      split: splits.find((s) => s.id === Number(id)),
+      meal: meals[0],
+    });
+  };
+  const refuse = (code: string, details?: object) => () =>
+    Response.json({ error: { code, details } }, { status: 409 });
+  const news = (name: RegExp | string = /Sasha · offer/) =>
+    screen.findByRole('region', { name });
+  const noNews = () =>
+    waitFor(() =>
+      expect(screen.queryByRole('region', { name: /· offer/ })).toBeNull(),
+    );
+  /** The sync has landed: the meal is on the device. */
+  const synced = () =>
+    waitFor(async () => expect(await db.count('meals')).toBe(1));
+  const start = async (list: Split[], over: Partial<Meal> = {}) => {
+    splits = list;
+    meals = [dinner(over)];
+    answer = obey;
+    const shown = await show([]);
+    await synced();
+    return shown;
+  };
+
+  it.each([
+    [{ status: 'declined' }, 'Sasha · offer declined'],
+    [{ status: 'expired' }, 'Sasha · offer expired'],
+    // The server has not swept it yet.
+    [{ status: 'pending', expiresAt: inHours(-0.01) }, 'Sasha · offer expired'],
+    [{ status: 'canceled', toName: null }, 'Deleted account · offer canceled'],
+  ] as [Partial<Split>, string][])('%o: «%s»', async (over, title) => {
+    await start([split(over)]);
+    const text = (await news(title)).textContent;
+    expect(text).toMatch(/Whole dinner/);
+    expect(text).toMatch(/Your part is still in your diary: 656\s*kcal\./);
+    expect(text).not.toMatch(/today/);
+  });
+
+  it.each([
+    { status: 'pending' },
+    { status: 'accepted' },
+    { status: 'recalled' },
+    { restored: true },
+    { seen: true },
+    { mealClientId: 'deleted' },
+  ] as Partial<Split>[])('no card: %o', async (over) => {
+    // The second one shows that the first was read.
+    await start([split(over), split({ id: 71, toName: 'Lee' })]);
+    await news('Lee · offer declined');
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
+  it('no card while the meal is being deleted', async () => {
+    hidden = new Set(['dinner']);
+    await start([split()]);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('one dish: its name, day and kcal; no number when the dish is not certain', async () => {
+    await start(
+      [
+        split({ dishName: 'Tuna salad' }),
+        split({ id: 71, dishName: 'Renamed' }),
+      ],
+      { localDate: yesterday },
+    );
+    expect((await news()).textContent).toMatch(
+      /Tuna salad\s· yesterday.*diary: 155\s*kcal\./,
+    );
+    press('Leave as is');
+    await waitFor(() =>
+      expect(screen.getByRole('region').textContent).toMatch(
+        /Renamed\s· yesterday.*in your diary\./,
+      ),
+    );
+  });
+
+  it('«Restore the whole»: one request for two taps, the card goes, the focus is on the title', async () => {
+    await start([split()]);
+    await news();
+    press('Restore the whole');
+    press('Restore the whole');
+    await screen.findByText('The whole is back in your diary');
+    await noNews();
+    expect(calls.map((c) => c.url)).toEqual(['/api/splits/70/restore']);
+    expect(document.activeElement).toBe(title());
+  });
+
+  it('says that the part came back as a separate dish', async () => {
+    await start([split()]);
+    await news();
+    answer = (call) => {
+      meals = [dinner({ items: [...dinner().items, dinner().items[0]!] })];
+      return obey(call);
+    };
+    press('Restore the whole');
+    await screen.findByText('The part you gave was added as a separate dish');
+  });
+
+  it('«Leave as is»: the card goes for good, the meal stays as it was', async () => {
+    await start([split({ status: 'pending', expiresAt: inHours(-0.01) })]);
+    await news();
+    press('Leave as is');
+    await noNews();
+    expect(calls.map((c) => c.url)).toEqual(['/api/splits/70/seen']);
+    expect(document.activeElement).toBe(title());
+    expect(await db.get('splits', 70)).toMatchObject({ seen: true });
+    expect(await db.get('meals', 'dinner')).toEqual(dinner());
+  });
+
+  it('this device’s clock is ahead: the offer still waits on the server, so «Leave as is» says it failed', async () => {
+    await start([split({ status: 'pending', expiresAt: inHours(-0.01) })]);
+    await news();
+    answer = () => Response.json({ split: splits[0], meal: meals[0] });
+    press('Leave as is');
+    await screen.findByText(/^Couldn’t save this/);
+    const keep = screen.getByRole('button', { name: 'Leave as is' });
+    expect(keep.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it.each([
+    ['Leave as is', /^Couldn’t save this/],
+    ['Restore the whole', 'No answer from the server. Try again.'],
+  ])('no answer to «%s»: says so, the card stays', async (name, text) => {
+    await start([split()]);
+    await news();
+    answer = () => Promise.reject(new TypeError('offline'));
+    press(name);
+    await screen.findByText(text);
+    await news();
+    answer = obey;
+    press(name);
+    await noNews();
+  });
+
+  it.each([
+    [
+      refuse('split_closed', { status: 'declined', restored: true }),
+      'Sasha · Whole restored. Your entry hasn’t changed.',
+    ],
+    [refuse('split_meal_gone'), /^This meal has been deleted/],
+  ])(
+    'nothing left to restore: says why, the card goes',
+    async (reply, text) => {
+      await start([split()]);
+      await news();
+      answer = reply;
+      press('Restore the whole');
+      await screen.findByText(text);
+      await noNews();
+      expect(document.activeElement).toBe(title());
+    },
+  );
+
+  const off = (name: string) =>
+    (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+
+  it('offline: neither button works, and why', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await start([split()]);
+    expect((await news()).textContent).toMatch(
+      /You can change this once you’re online/,
+    );
+    expect(off('Restore the whole')).toBe(true);
+    expect(off('Leave as is')).toBe(true);
+  });
+
+  it.each([
+    [{ error: 'validation_failed' }, /once this entry has synced/],
+    [{ conflict: { kind: 'deleted', deletedAt: 0 } }, /which version to keep/],
+  ])('unsent edits %o: only «Leave as is» works', async (over, text) => {
+    await start([split()]);
+    await news();
+    await act(async () => {
+      await db.add('outbox', {
+        kind: 'patchMeal',
+        clientId: 'dinner',
+        body: {},
+        ...over,
+      } as never);
+      emitChange();
+    });
+    await screen.findByText(text);
+    expect(off('Restore the whole')).toBe(true);
+    expect(off('Leave as is')).toBe(false);
+  });
+
+  it('waits behind the offers to answer: one card, the rest in the sheet', async () => {
+    splits = [split(), split({ id: 71, toName: 'Lee' })];
+    meals = [dinner()];
+    answer = (call) => (call.url.includes('/splits/') ? obey : good)(call);
+    await show([offer(1)]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 2 more' }));
+    expect(screen.queryAllByRole('region', { hidden: true })).toHaveLength(4);
+    const sheet = screen.getByRole('dialog', { name: 'Shared dishes' });
+    const names = () =>
+      within(sheet)
+        .queryAllByRole('region')
+        .map((r) => r.textContent!.slice(0, 5));
+    expect(names()).toEqual(['Anna ', 'Sasha', 'Lee ·']);
+    press('Accept', sheet);
+    await waitFor(() => expect(names()).toEqual(['Sasha', 'Lee ·']));
+    const first = within(sheet).getAllByRole('region')[0]!;
+    expect(first.contains(document.activeElement)).toBe(true);
+    press('Leave as is', first);
+    await waitFor(() => expect(names()).toEqual(['Lee ·']));
+    press('Restore the whole', sheet);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(title());
+  });
 });

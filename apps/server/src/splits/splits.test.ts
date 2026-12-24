@@ -570,6 +570,20 @@ describe('getting the whole back', () => {
     expect((await t.ann.sync(after)).splits).toBeUndefined();
   });
 
+  it('marks an offer that expired a minute ago, before the hourly sweep', async () => {
+    const t = await setup();
+    const { split, meal } = await t.send(await t.addMeal([pizza], true));
+    const { rev } = await t.ann.sync();
+    t.db.prepare('UPDATE splits SET expires_at = ?').run(Date.now() - 60_000);
+    const res = await t.act(split.id, 'seen');
+    expect(res.body.split).toMatchObject({ status: 'expired', seen: true });
+    expect(res.body.meal).toEqual(meal);
+    expect(await t.bob.files()).toEqual([]);
+    expect((await t.ann.sync(rev)).splits).toMatchObject([
+      { status: 'expired', seen: true },
+    ]);
+  });
+
   it('answers 404 to anyone but the sender (AC-H.5)', async () => {
     const t = await setup();
     const { split } = await t.send(await t.addMeal([pizza]));

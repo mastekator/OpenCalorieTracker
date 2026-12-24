@@ -307,9 +307,10 @@ export function splitRoutes(deps: AppDeps) {
       })();
       return c.json(result(userId, findSplit(userId, String(id))));
     })
-    .post('/splits/:id/seen', requireUser, (c) => {
+    .post('/splits/:id/seen', requireUser, async (c) => {
       const userId = c.var.user.id;
       const { id } = findSplit(userId, c.req.param('id'));
+      await closeOverdue(db, config.dataDir, id, Date.now());
       db.transaction(() => {
         const split = findSplit(userId, String(id));
         if (split.status !== 'pending' && split.seen_at === null)

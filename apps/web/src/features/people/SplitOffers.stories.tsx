@@ -7,7 +7,9 @@ import {
   type MeResponse,
   type Offer,
   type OfferItem,
+  type Meal,
   type ProfileResponse,
+  type Split,
 } from '@oct/shared';
 import {
   brokenWords,
@@ -81,8 +83,36 @@ const LONG = offer(1, {
   ],
 });
 
+/** The user's own dinner after giving half away. */
+const DINNER = {
+  id: 9,
+  clientId: 'dinner',
+  eatenAt: at(today, '08:20'),
+  tzOffsetMin: 0,
+  localDate: today,
+  mealType: 'dinner',
+  photo: null,
+  items: [dish({ kcal: 501 }), SALAD],
+  kcal: 656,
+} as unknown as Meal;
+const split = (id: number, over: Partial<Split> = {}): Split => ({
+  id,
+  mealClientId: 'dinner',
+  toName: 'Sasha',
+  dishName: null,
+  status: 'declined',
+  parts: 2,
+  mine: 1,
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  restored: false,
+  seen: false,
+  ...over,
+});
+
 type Server = {
-  offers: Offer[];
+  offers?: Offer[];
+  splits?: Split[];
+  meal?: Meal;
   diet?: Diet;
   offline?: boolean;
   /** The answer to «Accept»: a refusal with this status, or no answer. */
@@ -90,7 +120,14 @@ type Server = {
 };
 
 const serve =
-  ({ offers, diet, offline = false, reply }: Server) =>
+  ({
+    offers = [],
+    splits = [],
+    meal = DINNER,
+    diet,
+    offline = false,
+    reply,
+  }: Server) =>
   () => {
     const real = globalThis.fetch;
     globalThis.fetch = async (input) => {
@@ -99,7 +136,8 @@ const serve =
         return Response.json({
           rev: 1,
           more: false,
-          meals: [],
+          meals: splits.length ? [meal] : [],
+          splits,
           deletedMealClientIds: [],
           offers,
           ...(diet && { profile: { rev: 1, diet } as ProfileResponse }),
@@ -126,7 +164,7 @@ const serve =
 const meta = {
   title: 'People/SplitOffers',
   component: SplitOffers,
-  args: { today, units: 'metric' },
+  args: { today, units: 'metric', hidden: new Set<string>() },
   decorators: [
     atPath,
     (Story) => {
@@ -284,6 +322,56 @@ export const Canceled: Story = late('canceled');
 export const AcceptedElsewhere: Story = late('accepted');
 export const DeclinedElsewhere: Story = late('declined');
 
+/** News for the sender (OCT-1221 §3): the part stays, one tap restores the whole. */
+export const NewsDeclined: Story = {
+  beforeEach: serve({ splits: [split(1)] }),
+};
+export const NewsDeclinedDark: Story = { ...NewsDeclined, ...dark };
+
+/** One dish of yesterday's meal. */
+export const NewsExpired: Story = {
+  beforeEach: serve({
+    splits: [split(1, { status: 'expired', dishName: SALAD.name })],
+    meal: { ...DINNER, localDate: addDays(today, -1) },
+  }),
+};
+
+/** The recipient's account is gone; the dish was renamed, so no number. */
+export const NewsCanceled: Story = {
+  beforeEach: serve({
+    splits: [split(1, { status: 'canceled', toName: null, dishName: 'Soup' })],
+  }),
+};
+
+export const NewsOffline: Story = {
+  beforeEach: serve({ splits: [split(1)], offline: true }),
+};
+export const NewsOfflineDark: Story = { ...NewsOffline, ...dark };
+
+/** No answer to «Leave as is»: a toast, the card stays. */
+export const NewsFailed: Story = {
+  ...NewsDeclined,
+  play: async (context) => {
+    await press(context, 'split.news.keep');
+    await within(context.canvasElement.ownerDocument.body).findByText(
+      tr(context.globals, 'split.news.keep_failed'),
+    );
+  },
+};
+
+/** An offer to answer goes first, the news waits behind it. */
+export const OffersAndNews: Story = {
+  beforeEach: serve({
+    offers: [offer(1)],
+    splits: [split(2), split(3, { status: 'expired', toName: 'Lee' })],
+  }),
+};
+export const OffersAndNewsAll: Story = {
+  ...OffersAndNews,
+  play: (context) => press(context, 'split.news.more', { count: 2 }),
+};
+export const OffersAndNewsAllDark: Story = { ...OffersAndNewsAll, ...dark };
+
 /** Nothing past the window, nor out of the card or the sheet. */
 const fits: Play = async ({ canvas, canvasElement }) => {
   await canvas.findAllByText(new RegExp(NAME_80));
@@ -320,4 +408,18 @@ export const LongDetails320: Story = { ...Long320, play: fitsDetails };
 export const LongDetailsLargeText: Story = {
   ...LongLargeText,
   play: fitsDetails,
+};
+
+export const NewsLong320: Story = {
+  ...Long320,
+  beforeEach: serve({
+    splits: [
+      split(1, { toName: NAME_80, dishName: WORD_40 }),
+      split(2, { toName: WORD_40 }),
+    ],
+  }),
+};
+export const NewsLongLargeText: Story = {
+  ...NewsLong320,
+  decorators: [largerText],
 };

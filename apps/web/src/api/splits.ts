@@ -12,3 +12,6 @@ export const recallSplit = (id: number, restore: boolean) =>
   post(`/${id}/recall`, { restore });
 
 export const restoreSplit = (id: number) => post(`/${id}/restore`);
+
+/** Closes the news that the offer was declined, expired or canceled, on all devices. */
+export const seenSplit = (id: number) => post(`/${id}/seen`);
