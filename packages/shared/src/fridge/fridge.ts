@@ -367,6 +367,8 @@ export const canCook = <R extends Cookable>(
 /** `POST /api/cooks` (ADR-0055 §3): the write-off plan the user confirmed; the server doesn't rebuild it. */
 export const cookInputSchema = z.object({
   recipeId: z.number().int().positive(),
+  /** Whose recipe it is: the user's own link id, as in `Person`; omitted = the user's (ADR-0075 §3). */
+  recipePersonId: z.number().int().positive().optional(),
   /** "× 1 recipe", step ½. */
   times: z
     .number()
@@ -394,7 +396,7 @@ export type CookInput = z.infer<typeof cookInputSchema>;
 /** A cook in API responses and "Cooking in the last 7 days". */
 export const cookSchema = z.object({
   id: z.number().int().positive(),
-  /** Null once the recipe is deleted. */
+  /** Null once the recipe is deleted or, another person's, no longer visible to the user. */
   recipeId: z.number().int().positive().nullable(),
   name: z.string(),
   times: z.number().positive(),

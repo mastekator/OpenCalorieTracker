@@ -17,7 +17,7 @@ import { rememberer } from '../barcodes/remember.js';
 import { photoPath, photoTaken, removePhoto } from '../photos/store.js';
 import { bumpRev } from '../sync/rev.js';
 import { markMcpWrite } from '../mcp/mark.js';
-import { readRecipe } from './read.js';
+import { readOwnRecipe, readRecipe } from './read.js';
 import { bumpShared, toShared } from './shared.js';
 
 /** Recipe writes shared by the routes and MCP (ADR-0062 §2). */
@@ -51,9 +51,15 @@ export function recipeStore({ config, db }: AppDeps) {
 
   /**
    * Replaces the recipe's ingredients and steps; steps go first so a photo can move between them.
-   * Ingredients' barcode, pack and edible choice are remembered like a meal's (ADR-0040 §2).
+   * Ingredients' barcode, pack and edible choice are remembered like a meal's (ADR-0040 §2),
+   * unless `learn` is off: another person's habits are not the user's.
    */
-  const write = (userId: number, recipeId: number, input: RecipeInput) => {
+  const write = (
+    userId: number,
+    recipeId: number,
+    input: RecipeInput,
+    learn = true,
+  ) => {
     db.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').run(
       recipeId,
     );
@@ -89,7 +95,7 @@ export function recipeStore({ config, db }: AppDeps) {
         // An empty object is stored as unknown, like a dish's.
         storedMicros(i.micros),
       );
-      remember(userId, i, now);
+      if (learn) remember(userId, i, now);
     });
     const step = db.prepare(
       'INSERT INTO recipe_steps (recipe_id, position, text, photo_id) VALUES (?, ?, ?, ?)',
@@ -106,8 +112,15 @@ export function recipeStore({ config, db }: AppDeps) {
     servingG,
   ];
 
-  /** A new recipe; `mcpKey` marks it as the assistant's in the same transaction (ADR-0062 §4). */
-  const createRecipe = (userId: number, input: RecipeInput, mcpKey?: string) =>
+  /**
+   * A new recipe; `mcpKey` marks it as the assistant's in the same transaction (ADR-0062 §4),
+   * `copiedFrom` — as a copy of another person's (ADR-0075 §3).
+   */
+  const createRecipe = (
+    userId: number,
+    input: RecipeInput,
+    { mcpKey, copiedFrom }: { mcpKey?: string; copiedFrom?: number } = {},
+  ) =>
     db.transaction(() => {
       checkPhotos(userId, input, null);
       const now = Date.now();
@@ -116,8 +129,8 @@ export function recipeStore({ config, db }: AppDeps) {
         .prepare(
           `INSERT INTO recipes (user_id, name, name_key, cooked_g, servings, note, photo_id,
                  per100_kcal, per100_protein_g, per100_fat_g, per100_carbs_g, serving_g, is_drink,
-                 rev, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                 copied_from, rev, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         )
         .pluck()
         .get(
@@ -130,11 +143,12 @@ export function recipeStore({ config, db }: AppDeps) {
           input.photoId,
           ...per100Cols(input),
           +(input.isDrink ?? false),
+          copiedFrom ?? null,
           rev,
           now,
           now,
         ) as number;
-      write(userId, id, input);
+      write(userId, id, input, copiedFrom === undefined);
       bumpShared(db, userId, id);
       if (mcpKey) markMcpWrite(db, userId, mcpKey, 'recipe', String(id), rev);
       return id;
@@ -215,7 +229,7 @@ export function recipeRoutes(deps: AppDeps) {
       const userId = c.var.user.id;
       const input = c.req.valid('json');
       const id = createRecipe(userId, input);
-      return c.json(readRecipe(db, id), 201);
+      return c.json(readOwnRecipe(db, userId, id), 201);
     })
     .put(
       '/recipes/:id',
@@ -238,7 +252,7 @@ export function recipeRoutes(deps: AppDeps) {
         })();
         // After the commit: a crash in between leaves orphan files for the sweep.
         await removePhotos(userId, dropped);
-        return c.json(readRecipe(db, id));
+        return c.json(readOwnRecipe(db, userId, id));
       },
     )
     .put(
@@ -264,7 +278,7 @@ export function recipeRoutes(deps: AppDeps) {
           );
           bumpShared(db, userId, id);
         })();
-        return c.json(readRecipe(db, id));
+        return c.json(readOwnRecipe(db, userId, id));
       },
     )
     .delete('/recipes/:id', requireUser, async (c) => {

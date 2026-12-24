@@ -5,6 +5,8 @@ import {
   type SharedRecipe,
   type SharedResponse,
 } from '@oct/shared';
+import { ApiError } from '../http/errors.js';
+import { ownerOf } from '../people/links.js';
 import { selectRecipes } from './read.js';
 
 /** What another person sees; listed by name so a new recipe field is not shared by accident. */
@@ -94,6 +96,29 @@ export function readSharedRecipes(
       .map(toShared)
       .sort((a, b) => a.id - b.id),
   };
+}
+
+/**
+ * The user's own recipe or, with `personId`, one that person shows them; anything else is a 404.
+ * Call it in the action's transaction.
+ */
+export function findRecipe(
+  db: Database,
+  userId: number,
+  recipeId: number,
+  personId?: number,
+) {
+  const ownerId =
+    personId === undefined ? userId : ownerOf(db, userId, personId, 'recipes');
+  const recipe = db
+    .prepare(
+      `SELECT user_id AS ownerId, name, share_rev AS shareRev FROM recipes
+       WHERE id = ? AND user_id = ? AND (hidden = 0 OR user_id = ?)`,
+    )
+    .get(recipeId, ownerId, userId) as
+    { ownerId: number; name: string; shareRev: number } | undefined;
+  if (!recipe) throw new ApiError(404, 'not_found');
+  return recipe;
 }
 
 /** Whether the photo belongs to a visible recipe of the owner or to its step. */

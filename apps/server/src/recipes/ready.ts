@@ -13,6 +13,7 @@ import { validate } from '../http/validate.js';
 import { parseMicros } from '../meals/read.js';
 import { bumpRev } from '../sync/rev.js';
 import { readRecipe } from './read.js';
+import { findRecipe } from './shared.js';
 
 export interface ReadyDishRow {
   id: number;
@@ -128,12 +129,9 @@ export function readyDishRoutes({ db }: AppDeps) {
       validate('json', readyDishInputSchema),
       (c) => {
         const userId = c.var.user.id;
-        const { recipeId, cookedG } = c.req.valid('json');
+        const { recipeId, recipePersonId, cookedG } = c.req.valid('json');
         const id = db.transaction(() => {
-          const own = db
-            .prepare('SELECT 1 FROM recipes WHERE id = ? AND user_id = ?')
-            .get(recipeId, userId);
-          if (!own) throw new ApiError(404, 'not_found');
+          findRecipe(db, userId, recipeId, recipePersonId);
           const recipe = readRecipe(db, recipeId);
           const n = per100(recipe);
           // A recipe given per 100 g has no servings but may keep a serving weight (ADR-0035).
@@ -149,7 +147,8 @@ export function readyDishRoutes({ db }: AppDeps) {
             .pluck()
             .get(
               userId,
-              recipeId,
+              // The app opens this id among the user's own recipes.
+              recipePersonId === undefined ? recipeId : null,
               recipe.name,
               n.kcal,
               n.proteinG,

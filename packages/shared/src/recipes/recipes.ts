@@ -155,6 +155,8 @@ export interface Recipe {
   updatedAt: string;
   /** "Don't show to people" (ADR-0075 §3); absent on recipes cached before v0.9.1 = not hidden. */
   hidden?: boolean;
+  /** Another person's recipe this one was copied from, while the user can see it (ADR-0075 §3). */
+  copiedFrom?: number | null;
 }
 
 /** `PUT /api/recipes/:id/hidden`; not a part of the edit, so an older client cannot reset it. */
@@ -174,6 +176,18 @@ export type SharedRecipe = Pick<
   | 'per100'
   | 'steps'
 > & { ingredients: Omit<Recipe['ingredients'][number], 'fridgeItemId'>[] };
+
+/** `POST /api/people/:id/recipes/:recipeId/copy`; without `again` a second copy → 409 `already_copied`. */
+export const recipeCopySchema = z.object({
+  /** The same in a repeated request, which then makes no second copy. */
+  clientId: z.uuid(),
+  again: z.boolean().optional(),
+});
+
+/** The user's new recipe; the recipe itself comes with the next sync. */
+export interface RecipeCopyResult {
+  recipeId: number;
+}
 
 /** Most changed recipes in one answer of `GET /api/people/:id/shared`. */
 export const SHARED_PAGE_SIZE = 500;
