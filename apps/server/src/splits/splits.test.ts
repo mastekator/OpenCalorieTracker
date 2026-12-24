@@ -450,6 +450,23 @@ describe('getting the whole back', () => {
     expect((await t.readMeal(meal.id)).items).toHaveLength(4);
   });
 
+  it('is a new revision of the same meal each time: Health writes over its entry (AC-I.1)', async () => {
+    const t = await setup();
+    const meal = await t.addMeal([pizza]);
+    const { split, meal: part } = await t.send(meal);
+    const { meal: back } = (await t.act(split.id, 'recall', { restore: true }))
+      .body;
+    for (const [before, after] of [
+      [meal, part],
+      [part, back!],
+    ] as const) {
+      expect(after.clientId).toBe(meal.clientId);
+      expect(after.editRev).toBeGreaterThan(before.editRev!);
+    }
+    const synced = (await t.ann.sync()).meals;
+    expect(synced).toMatchObject([{ editRev: back!.editRev }]);
+  });
+
   it('adds the given part as a dish when the dish was edited or deleted', async () => {
     const t = await setup();
     const meal = await t.addMeal([pizza, tea]);

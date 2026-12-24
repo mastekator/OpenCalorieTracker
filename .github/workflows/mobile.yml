@@ -195,7 +195,7 @@ jobs:
     # XCTest stops answering. iOS 18 comes with macOS 15 only.
     runs-on: macos-15
     # Room for one repeat of the flows.
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
     steps:

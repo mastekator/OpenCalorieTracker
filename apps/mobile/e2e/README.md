@@ -2,7 +2,7 @@
 
 [Maestro](https://maestro.dev) flows for the app on an Android emulator and an iOS simulator (ADR-0061).
 CI runs them in the `android` and `ios` jobs of `.github/workflows/mobile.yml`. Each top-level `*.yaml` is a flow; `common/`
-holds subflows, such as sign-in.
+holds subflows, such as sign-in, and `scripts/` the JavaScript of the flows.
 
 ## Run locally on Android
 
@@ -74,6 +74,8 @@ Run one flow alone with its file instead of the folder: `maestro test … apps/m
 - `health-profile.yaml` ends with the test samples deleted and «Profile» off; the profile keeps the height of 181 cm.
 - `health-water.yaml` turns the Water module on, logs and deletes water in the app and deletes the log from Health;
   it ends with the test samples deleted and «Water» off. Editing a log is covered by unit tests (`planWater`), not here.
+- `split.yaml` splits dishes between two accounts. `scripts/split.js` makes both through the API, new ones each run, and
+  acts for the other person.
 
 The flows share one server and run in any order, so a flow must not rely on what another one left there. To see Today,
 wait for «Eaten today»: it is at the top whatever modules are on, while the buttons below may be off the screen.

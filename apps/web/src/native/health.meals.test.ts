@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { HealthPlugin } from '@oct/health';
-import type { Meal } from '@oct/shared';
+import type { Meal, Offer, Split } from '@oct/shared';
 import { openUserDb, type Db } from '../data/db';
+import { settleOffer } from '../data/offers';
+import { withSplit } from '../data/splits';
 import { syncHealthNow } from './health';
 
 const health = vi.hoisted(() => ({
@@ -118,6 +120,66 @@ it('micronutrients estimated later are written once, over the same meal (OCT-127
     });
     expect(health.deleteMeal).not.toHaveBeenCalled();
   } finally {
+    health.listMeals.mockImplementation(async () => ({ meals: [] }));
+    health.writeMeal.mockImplementation(async () => {});
+  }
+});
+
+it('a split dish: the sender’s one entry follows the share and the whole, the other gets one of their own (AC-I.1)', async () => {
+  // The sync after each answer has no network; the answer itself is already in the copy.
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  meals(true);
+  // As in Health: one entry per id, and only a higher version replaces it.
+  type Entry = Parameters<HealthPlugin['writeMeal']>[0];
+  const store = new Map<string, Entry>();
+  health.listMeals.mockImplementation(async () => ({
+    meals: [...store.values()].map(({ id, version }) => ({ id, version })),
+  }));
+  health.writeMeal.mockImplementation(async (entry) => {
+    if (entry.version > (store.get(entry.id)?.version ?? -1))
+      store.set(entry.id, entry);
+  });
+  /** What Health shows after one more pass. */
+  const shown = async () => {
+    await syncHealthNow(db, user, false);
+    return [...store.values()].map((e) => [
+      e.id,
+      e.kcal,
+      e.proteinG,
+      e.fatG,
+      e.carbsG,
+    ]);
+  };
+  const half = { kcal: 250, proteinG: 10, fatG: 7.5, carbsG: 30 };
+  const answer = (over: Partial<Meal>, status: Split['status']) =>
+    withSplit(
+      db,
+      Promise.resolve({
+        split: { id: 1, mealClientId: 'm', status } as Split,
+        meal: { ...meal, ...over },
+      }),
+    );
+  try {
+    await db.put('meals', { ...meal, editRev: 5 });
+    expect(await shown()).toEqual([['m', 500, 20, 15, 60]]);
+    // The server raises `editRev` each time: splits.test.ts, «a new revision of the same meal».
+    await answer({ ...half, editRev: 8 }, 'pending');
+    expect(await shown()).toEqual([['m', 250, 10, 7.5, 30]]);
+    await answer({ editRev: 11 }, 'recalled');
+    expect(await shown()).toEqual([['m', 500, 20, 15, 60]]);
+
+    // The recipient's phone: nothing of the offer before «Accept», one entry after.
+    store.clear();
+    await db.clear('meals');
+    await db.put('kv', [{ id: 7 } as Offer], 'offers');
+    expect(await shown()).toEqual([]);
+    await settleOffer(db, 7, { ...meal, ...half, clientId: 'own', editRev: 3 });
+    expect(await shown()).toEqual([['own', 250, 10, 7.5, 30]]);
+    expect(await shown()).toHaveLength(1);
+    expect(health.writeMeal).toHaveBeenCalledTimes(4);
+    expect(health.deleteMeal).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
     health.listMeals.mockImplementation(async () => ({ meals: [] }));
     health.writeMeal.mockImplementation(async () => {});
   }
