@@ -2,14 +2,13 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN, addMeal, shellCached, signIn, todayShows } from './app';
+import { ADMIN, addMeal, shellCached, signIn, todayShows, unique } from './app';
 
 test('a reload and a new tab without a network show the sent meal', async ({
   page,
   context,
-  browserName,
 }) => {
-  const meal = `Offline porridge ${browserName}`;
+  const meal = unique('Offline porridge');
   await signIn(page);
   await addMeal(page, meal);
   await shellCached(page);
@@ -30,7 +29,7 @@ test('a cold start without a network opens the shell and the local user', async 
   browserName,
   baseURL,
 }) => {
-  const meal = `Cold start soup ${browserName}`;
+  const meal = unique('Cold start soup');
   const profile = await mkdtemp(join(tmpdir(), 'oct-e2e-'));
   const launch = () =>
     playwright[browserName].launchPersistentContext(profile, {

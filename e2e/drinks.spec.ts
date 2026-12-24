@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { saveToday, signIn } from './app';
+import { saveToday, signIn, unique } from './app';
 
 const AI_READY = {
   recognition: 'ready',
@@ -15,10 +15,8 @@ test.use({ serviceWorkers: 'block' });
 
 test('recognise → save to my drinks → the tile in the drinks row (OCT-660)', async ({
   page,
-  browserName,
 }) => {
-  // The server is shared by the browser projects: a name of its own per run.
-  const name = `Coconut latte ${browserName}`;
+  const name = unique('Coconut latte');
   await signIn(page);
   const on = await page.request.patch('/api/account/settings', {
     data: { waterEnabled: true },
