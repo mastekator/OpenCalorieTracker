@@ -60,6 +60,52 @@ describe('CookHistory (OCT-791 M)', () => {
     expect(screen.getAllByText('Undone')).toHaveLength(2);
   });
 
+  it('another person’s fridge: whose, who cooked, what was used up; «Undo» only for the own ones', async () => {
+    const theirs = {
+      ...COOKS[0]!,
+      id: 20,
+      by: 1 as const,
+      name: null,
+      products: [
+        { name: 'Rice', qty: 400, unit: 'g' as const },
+        { name: 'Onion', qty: 2, unit: 'pcs' as const },
+      ],
+    };
+    const load = vi
+      .fn()
+      .mockResolvedValue([
+        COOKS[0]!,
+        theirs,
+        { ...theirs, id: 21, by: null, products: [] },
+      ]);
+    const onUndo = vi.fn().mockRejectedValue(new ApiError(404, 'not_found'));
+    await renderLoaded(
+      <I18nProvider>
+        <ToastProvider>
+          <CookHistory
+            open
+            onClose={vi.fn()}
+            whose="Anna"
+            names={new Map([[1, 'Boris']])}
+            load={load}
+            onUndo={onUndo}
+          />
+        </ToastProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByText('Fridge: Anna')).toBeTruthy();
+    expect(await screen.findAllByText('Cooking')).toHaveLength(2);
+    expect(screen.getAllByText('Cooked by:')).toHaveLength(1);
+    expect(screen.getByText('Boris')).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      'Rice\u00a0400\u00a0g, Onion\u00a02\u00a0pcs',
+    );
+    expect(screen.getByText(/only your own cooking/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText(/no longer open to you/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
   it('expired undo: a toast and a reload', async () => {
     const { load } = await show(
       undefined,

@@ -24,15 +24,12 @@ import {
 } from '@oct/shared';
 import {
   deleteRecipe,
-  cook,
   estimateRecipeMicros,
   saveReadyDish,
-  undoCook,
   saveRecipe,
   useAiStatus,
   useDb,
   useDrinkEntries,
-  useFridge,
   useReadyDishes,
   useRecipe,
   useSettings,
@@ -66,6 +63,7 @@ import { useWeightFormat } from '../weight/format';
 import { useWeight } from '../../ui/weightUnits';
 import { withCookedG } from './CookMode';
 import { FinishSheet, useLeftText } from './FinishSheet';
+import { useCookFridges } from './useChosenFridge';
 import { logPortion } from './portion';
 import type { RecipeEditorState } from './RecipeEditor';
 import { useUnits } from './units';
@@ -89,7 +87,7 @@ export function RecipeScreen({ id }: { id: string }) {
   const settings = useSettings();
   const entries = useDrinkEntries(addDays(today, -29), today);
   const ready = useReadyDishes(Number(id));
-  const fridge = useFridge();
+  const cooking = useCookFridges();
   const withConsent = useAiConsent();
   if (recipe === null) return <Redirect to="/kitchen" replace />;
   if (!recipe) return null;
@@ -155,9 +153,7 @@ export function RecipeScreen({ id }: { id: string }) {
       }}
       onKeep={(cookedG) => saveReadyDish(db, { recipeId: recipe.id, cookedG })}
       onDiscard={(dishId) => saveReadyDish(db, { discarded: true }, dishId)}
-      fridge={fridge}
-      onCook={(input) => cook(db, input)}
-      onUndoCook={(cookId) => undoCook(db, cookId)}
+      {...cooking}
       onDelete={async () => {
         try {
           await deleteRecipe(db, recipe.id);

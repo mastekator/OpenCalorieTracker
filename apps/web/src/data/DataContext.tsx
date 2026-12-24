@@ -84,6 +84,7 @@ import { cacheReports, cachedReports } from './reports';
 import {
   dropSharedItem,
   loadFailed,
+  readFridge,
   storeSharedItem,
   type FridgeChoice,
   type FridgeReads,
@@ -872,7 +873,7 @@ export const unsentReadyG = (ops: Op[], id: number) =>
   );
 
 /** A press this long after a failed one is a new action, not its retry. */
-const RETRY_MS = 10 * 60_000;
+export const RETRY_MS = 10 * 60_000;
 type Attempt = { key: string; clientId: string; at: number };
 const attempts = new WeakMap<Db, Map<string, Attempt>>();
 
@@ -1057,30 +1058,52 @@ export async function addFridgeItems(
   });
 }
 
+/** The items of a fridge as they are on the server now; throws when they could not be read. */
+export async function refreshFridge(
+  db: Db,
+  person?: number,
+): Promise<FridgeItem[]> {
+  if (person !== undefined) return readFridge(db, person);
+  await pullFresh(db);
+  return db.getAll('fridgeItems');
+}
+
+const cooksPath = (person: number | undefined, path = '') =>
+  `/api/cooks${path}${person === undefined ? '' : `?person=${person}`}`;
+
 /**
  * «Use up ingredients» (ADR-0055 §3): POST /api/cooks, online only, throws on failure.
  * The new amounts come with the next sync, pulled right away.
  */
-export async function cook(db: Db, input: CookInput) {
-  const done = await once(db, 'cook', input, (body) =>
-    api('/api/cooks', cookSchema, { method: 'POST', body }),
-  );
-  void pull(db).catch(() => {});
-  return done;
+export function cook(db: Db, input: CookInput, person?: number) {
+  return inFridge(db, person, async () => {
+    // The path is the slot: the same cooking from two fridges is two requests.
+    const path = cooksPath(person);
+    const done = await once(db, path, input, (body) =>
+      api(path, cookSchema, { method: 'POST', body }),
+    );
+    void pullFresh(db).catch(() => {});
+    return done;
+  });
 }
 
 /** «Cooking, last 7 days» (OCT-791 M): online only, newest first. */
-export function listCooks(days = 7) {
-  return api(`/api/cooks?days=${days}`, z.array(cookSchema));
+export function listCooks(person?: number, days = 7) {
+  return api(
+    `/api/cooks?days=${days}${person === undefined ? '' : `&person=${person}`}`,
+    z.array(cookSchema),
+  );
 }
 
 /** Undo of a cook: the amounts come back through sync; the kept dish isn't touched. */
-export async function undoCook(db: Db, id: number) {
-  const done = await api(`/api/cooks/${id}/undo`, cookSchema, {
-    method: 'POST',
+export function undoCook(db: Db, id: number, person?: number) {
+  return inFridge(db, person, async () => {
+    const done = await api(cooksPath(person, `/${id}/undo`), cookSchema, {
+      method: 'POST',
+    });
+    void pullFresh(db).catch(() => {});
+    return done;
   });
-  void pull(db).catch(() => {});
-  return done;
 }
 
 /**

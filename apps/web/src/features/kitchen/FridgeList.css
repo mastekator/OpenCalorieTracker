@@ -50,6 +50,26 @@
   min-width: 0;
 }
 
+.fridge-history__whose {
+  margin: 0;
+  padding-inline: var(--space-4);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+.fridge-history__line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.fridge-history__by {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fridge-wait {
   display: grid;
   outline: none;

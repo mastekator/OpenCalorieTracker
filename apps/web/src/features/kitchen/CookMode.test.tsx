@@ -162,7 +162,11 @@ describe('CookMode «Done!»', () => {
       by: 'me' as const,
       products: [],
     }));
-    await done({ fridge: FRIDGE, onCook, onUndoCook: vi.fn() });
+    await done({
+      fridge: { list: [{ items: FRIDGE }] },
+      onCook,
+      onUndoCook: vi.fn(),
+    });
     fireEvent.click(screen.getByRole('button', { name: /Use up ingredients/ }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Use up 2 items' }),

@@ -82,11 +82,62 @@ export function planWithPicks(
 
 export type WriteOffRows = ReturnType<typeof planWithPicks>['rows'];
 
+/** What happened to a row's item while the list was open. */
+export type RowNotes = ReadonlyMap<number, 'gone' | 'unit'>;
+
+/**
+ * The plan on screen against the fridge as it is now. `changed`: something in the plan would be used
+ * up otherwise than shown, so the user checks the list once more: a removed item is not used up
+ * (AC-C.19), one counted in another unit waits for its amount (E-9). New items never join by themselves.
+ */
+export function recheckPlan(
+  recipe: Pick<Recipe, 'ingredients'>,
+  times: number,
+  /** The items the plan was made from. */
+  known: readonly FridgeItem[],
+  picks: Picks,
+  edits: Edits,
+  now: readonly FridgeItem[],
+) {
+  const { rows } = planWithPicks(recipe, times, known, picks, edits);
+  const live = new Map(now.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
+  const items = known.flatMap((i) => live.get(i.id) ?? []);
+  const next = { picks: new Map(picks), edits: new Map(edits) };
+  const notes = new Map<number, 'gone' | 'unit'>();
+  for (const r of rows) {
+    const item = r.item && live.get(r.item.id);
+    if (!item?.qty) {
+      next.picks.set(r.index, null);
+      next.edits.delete(r.index);
+      if (r.item && !item) notes.set(r.index, 'gone');
+      continue;
+    }
+    if (r.picked) next.picks.set(r.index, item);
+    if (item.unit !== r.item!.unit) {
+      next.edits.set(r.index, null);
+      notes.set(r.index, 'unit');
+    }
+  }
+  const after = planWithPicks(recipe, times, items, next.picks, next.edits);
+  const changed = after.rows.some((n, i) => {
+    const r = rows[i]!;
+    return (
+      (r.qty !== null || n.qty !== null) &&
+      (n.item?.id !== r.item?.id ||
+        n.item?.unit !== r.item?.unit ||
+        n.qty !== r.qty ||
+        (n.less && !r.less))
+    );
+  });
+  return { ...next, items, notes, changed };
+}
+
 type Props = {
   recipe: Recipe;
   times: number;
   onTimes: (times: number) => void;
   rows: WriteOffRows;
+  notes?: RowNotes;
   /** A tap on a row: change its item. */
   onRow: (index: number) => void;
   /** A typed amount, in the item's unit. */
@@ -99,6 +150,7 @@ export function WriteOffStep({
   times,
   onTimes,
   rows,
+  notes,
   onRow,
   onQty,
 }: Props) {
@@ -151,6 +203,8 @@ export function WriteOffStep({
         {rows.map((r) => {
           const ing = recipe.ingredients[r.index]!;
           const u = unitText(ing.unit === 'ml' ? 'ml' : 'g');
+          const note = notes?.get(r.index);
+          const unitNote = note === 'unit' && r.item && r.qty === null;
           const skip = !r.item || (r.qty === null && !r.invalid);
           return (
             <ListRow
@@ -159,7 +213,11 @@ export function WriteOffStep({
               chevron={false}
               description={
                 <>
-                  {r.item ? (
+                  {!r.item && note === 'gone' ? (
+                    <span className="writeoff__match writeoff__match--warn">
+                      {t('fridge.writeoff.removed')}
+                    </span>
+                  ) : r.item ? (
                     <span className="writeoff__match">
                       <Refrigerator aria-hidden="true" />
                       {t('fridge.writeoff.have', {
@@ -191,7 +249,12 @@ export function WriteOffStep({
                         </span>
                       </span>
                     ))}
-                  {r.invalid && (
+                  {unitNote && (
+                    <span className="writeoff__match writeoff__match--warn">
+                      {t(`fridge.writeoff.now_unit.${r.item!.unit}`)}
+                    </span>
+                  )}
+                  {r.invalid && !unitNote && (
                     <span className="writeoff__match writeoff__match--error">
                       {t('fridge.writeoff.qty_error')}
                     </span>

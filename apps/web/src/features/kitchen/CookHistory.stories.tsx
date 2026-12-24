@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { CookHistory } from './CookHistory';
 import { COOKS } from './fixtures';
 
@@ -43,3 +43,66 @@ export const Failed: Story = {
   args: { load: fn(async () => Promise.reject(new Error('offline'))) },
 };
 export const FailedDark: Story = { ...Failed, globals: dark };
+
+/** OCT-1369: another person's fridge: who cooked, what was used up, «Undo» only for the own ones. */
+const products = [
+  { name: 'Long-grain rice', qty: 400, unit: 'g' as const },
+  { name: 'Onion', qty: 2, unit: 'pcs' as const },
+  { name: 'Sunflower oil', qty: 60, unit: 'ml' as const },
+];
+const shared = {
+  args: {
+    whose: 'Anna',
+    names: new Map([[1, 'Anna']]),
+    load: fn(async () => [
+      { ...COOKS[0]!, writeoffs: 3, products },
+      { ...COOKS[0]!, id: 13, by: 1, writeoffs: 3, products },
+      { ...COOKS[0]!, id: 14, by: 1, name: null, writeoffs: 3, products },
+      { ...COOKS[0]!, id: 15, by: null, name: null, writeoffs: 3, products },
+      { ...COOKS[1]!, products },
+    ]),
+  },
+};
+export const Shared: Story = shared;
+export const SharedDark: Story = { ...shared, globals: dark };
+export const SharedRussian: Story = { ...shared, globals: { locale: 'ru' } };
+export const SharedDesktop: Story = { ...shared, globals: desktop };
+
+/** 320 px: a name of 80 characters, a word of 40, a long list of items wraps. */
+const LONG = `Unterwasserkameragehaeuseversicherungsab ${'x'.repeat(39)}`;
+export const LongPhone320: Story = {
+  args: {
+    whose: LONG,
+    names: new Map([[1, LONG]]),
+    load: fn(async () =>
+      [1, 'me' as const].map((by, id) => ({
+        ...COOKS[0]!,
+        id: id + 1,
+        name: LONG,
+        by,
+        writeoffs: 12,
+        products: Array.from({ length: 12 }, () => ({
+          ...products[0]!,
+          name: LONG,
+        })),
+      })),
+    ),
+  },
+  globals: { viewport: { value: 'phone320' }, locale: 'ru' },
+  play: async ({ canvasElement }) => {
+    const { body, documentElement } = canvasElement.ownerDocument;
+    await within(body).findByRole('button', { name: /^(Отменить|Undo)$/ });
+    await waitFor(async () => {
+      const sheet = body.querySelector('dialog[open]')!;
+      const { right } = sheet.getBoundingClientRect();
+      await expect(documentElement.scrollWidth).toBeLessThanOrEqual(
+        documentElement.clientWidth,
+      );
+      for (const el of sheet.querySelectorAll('.sheet__body *'))
+        if (!el.classList.contains('sr-only'))
+          await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(
+            right,
+          );
+    });
+  },
+};
