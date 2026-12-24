@@ -2766,9 +2766,9 @@ const ru: DeepPartial<typeof en> = {
       more: 'Показать ещё {count}',
     },
     badge: {
-      pending: '{name}: ждёт ответа',
-      declined: '{name}: отклонено',
-      expired: '{name}: срок истёк',
+      pending: 'ждёт ответа',
+      declined: 'отклонено',
+      expired: 'срок истёк',
     },
   },
   recalc: {

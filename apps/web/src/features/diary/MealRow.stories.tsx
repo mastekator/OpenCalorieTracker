@@ -3,8 +3,8 @@ import { expect, waitFor } from 'storybook/test';
 import {
   largerText,
   largeText,
-  pastBox,
   pastWindow,
+  wrapped,
 } from '../../../.storybook/largeText';
 import { matchIllustration, type Meal, type Split } from '@oct/shared';
 import { DataContext } from '../../data/DataContext';
@@ -178,6 +178,11 @@ const SPLITS: Record<string, Split[]> = {
     split(null, { status: 'expired' }),
   ],
   long: [split(NAME_80), split(WORD_40, { status: 'declined' })],
+  // One badge each, for the row height (OCT-1355).
+  pending60: [split(NAME_80.slice(0, 60))],
+  declined60: [split(NAME_80.slice(0, 60), { status: 'declined' })],
+  expired60: [split(NAME_80.slice(0, 60), { status: 'expired' })],
+  word40: [split(WORD_40, { status: 'declined' })],
 };
 const stubDb = {
   getAllFromIndex: async (store: string, _index: string, id: string) =>
@@ -308,6 +313,19 @@ export const Narrow320LargeTextRussian: Story = {
   globals: { ...Narrow320LargeText.globals, locale: 'ru' },
 };
 
+/** Badges wider than the row's text column, and statuses cut by their badge. Not pastBox: it counts the text a cut name hides. */
+const pastBadge = (root: HTMLElement) =>
+  [...root.querySelectorAll('.meal-row__split')].flatMap((el) => {
+    const badge = el.closest('.badge')!.getBoundingClientRect();
+    const main = el.closest('.meal-row__main')!.getBoundingClientRect();
+    const status = document.createRange();
+    status.selectNodeContents(el.lastChild!);
+    return badge.right > main.right + 0.5 ||
+      [...status.getClientRects()].some((r) => r.right > badge.right + 0.5)
+      ? [el.textContent]
+      : [];
+  });
+
 /** OCT-1333: who was offered a part and what became of it. */
 export const Shared: Story = {
   render: () => (
@@ -334,10 +352,45 @@ export const Shared320: Story = {
     await waitFor(() =>
       expect(pastWindow(root, '*:not(.sr-only)')).toEqual([]),
     );
-    await expect(pastBox(root, '.meal-row__main, .badge')).toEqual([]);
+    await expect(pastBadge(root)).toEqual([]);
   },
 };
 export const SharedLargeText: Story = {
   ...Shared320,
   decorators: [largerText],
+};
+
+/** OCT-1355: a long name is cut on one line, the status stays whole, the row stays low. */
+export const SharedLongName: Story = {
+  render: () => (
+    <DataContext value={stubDb}>
+      <List title="Today">
+        {['pending60', 'declined60', 'expired60', 'word40'].map((clientId) => (
+          <MealRow
+            key={clientId}
+            meal={meal({ clientId, items: dishes('Pizza'), kcal: 501 })}
+            onOpen={() => {}}
+          />
+        ))}
+      </List>
+    </DataContext>
+  ),
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.ownerDocument.body;
+    await waitFor(() =>
+      expect(root.querySelectorAll('.meal-row__split-name').length).toBe(4),
+    );
+    await expect(wrapped(root, '.meal-row__split-name')).toEqual([]);
+    for (const name of root.querySelectorAll('.meal-row__split-name'))
+      await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    await expect(pastWindow(root, '*:not(.sr-only)')).toEqual([]);
+    await expect(pastBadge(root)).toEqual([]);
+    // Measured 106 px, was 122-186. «waiting for a reply» takes two lines of its own at 320 px: 122 px.
+    const heights = [...root.querySelectorAll('.meal-row')].map(
+      (row) => row.getBoundingClientRect().height,
+    );
+    const twoLines = innerWidth < 390 && document.documentElement.lang === 'en';
+    await expect(heights[0]).toBeLessThan(twoLines ? 126 : 110);
+    await expect(Math.max(...heights.slice(1))).toBeLessThan(110);
+  },
 };
