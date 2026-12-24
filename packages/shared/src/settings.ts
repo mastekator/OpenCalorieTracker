@@ -64,6 +64,13 @@ export const burnedChartStyleSchema = z.enum([
 ]);
 export type BurnedChartStyle = z.infer<typeof burnedChartStyleSchema>;
 
+/** How much was copied to the user's own fridge when someone else's closed to them (ADR-0082). */
+export const fridgeEndedSchema = z.object({
+  items: z.number().int().nonnegative(),
+  dishes: z.number().int().nonnegative(),
+});
+export type FridgeEnded = z.infer<typeof fridgeEndedSchema>;
+
 export const accountSettingsSchema = z.object({
   locale: localeSchema,
   theme: themeSchema,
@@ -116,6 +123,8 @@ export const accountSettingsSchema = z.object({
   goalKeptAtKg: weightKgSchema.nullable().optional(),
   /** How the burned share shows on the week and month chart; null = in the bar. An unknown value (a newer client's) reads as null. Absent in settings stored by older clients. */
   burnedChartStyle: burnedChartStyleSchema.nullable().optional().catch(null),
+  /** Shown until dismissed; null = nothing to show. Absent in settings stored by older clients. */
+  fridgeEnded: fridgeEndedSchema.nullable().optional(),
 });
 export type AccountSettings = z.infer<typeof accountSettingsSchema>;
 
@@ -126,6 +135,8 @@ export const accountSettingsPatchSchema = z.object({
   units: unitsSchema.optional(),
   /** Only `true`: a hidden disclaimer cannot be shown again. Not subject to `editedAt`. */
   normDisclaimerHidden: z.literal(true).optional(),
+  /** Only `null`: dismisses the message. Not subject to `editedAt`. */
+  fridgeEnded: z.null().optional(),
   offEnabled: z.boolean().optional(),
   offHintAt: z.iso.datetime().nullable().optional(),
   mcpEnabled: z.boolean().optional(),

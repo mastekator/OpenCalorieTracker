@@ -57,6 +57,7 @@ describe('PATCH /api/account/settings', () => {
       checkinSeenWeek: null,
       goalKeptAtKg: null,
       burnedChartStyle: null,
+      fridgeEnded: null,
     });
     expect(await (await patch({ theme: 'dark' })).json()).toMatchObject({
       theme: 'dark',
@@ -90,6 +91,7 @@ describe('PATCH /api/account/settings', () => {
       checkinSeenWeek: null,
       goalKeptAtKg: null,
       burnedChartStyle: null,
+      fridgeEnded: null,
     });
     expect(syncRev()).toBe(3);
   });

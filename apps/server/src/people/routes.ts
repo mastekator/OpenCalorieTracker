@@ -16,6 +16,7 @@ import {
 } from '@oct/shared';
 import type { AppDeps } from '../app.js';
 import { requireUser, type AuthEnv } from '../auth/session.js';
+import { endFridgeAccess } from '../fridge/end.js';
 import { readSharedFridge } from '../fridge/shared.js';
 import { ApiError } from '../http/errors.js';
 import { validate } from '../http/validate.js';
@@ -234,21 +235,32 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
       (c) => {
         const userId = c.var.user.id;
         const id = rowId(c.req.param('id'));
-        const { shareDishes, shareRecipes } = c.req.valid('json');
+        const { shareDishes, shareRecipes, shareFridge } = c.req.valid('json');
         const bit = (on?: boolean) => (on === undefined ? null : +on);
         const person = db.transaction(() => {
-          const personId = db
-            .prepare(
-              `UPDATE people SET share_dishes = COALESCE(?, share_dishes),
-                 share_recipes = COALESCE(?, share_recipes)
-               WHERE id = ? AND user_id = ? RETURNING person_id`,
-            )
-            .pluck()
-            .get(bit(shareDishes), bit(shareRecipes), id, userId) as
-            number | undefined;
+          const personId = personOf(db, userId, id);
           if (personId === undefined) throw new ApiError(404, 'not_found');
-          bumpPeople(db, userId);
-          bumpPeople(db, personId);
+          // The fridge is only opened here: closing it leaves each their own.
+          const { changes } = db
+            .prepare(
+              `UPDATE people SET share_dishes = COALESCE(@dishes, share_dishes),
+                 share_recipes = COALESCE(@recipes, share_recipes),
+                 share_fridge = MAX(share_fridge, @fridge)
+               WHERE id = @id AND (share_dishes <> @dishes OR share_recipes <> @recipes
+                 OR share_fridge < @fridge)`,
+            )
+            .run({
+              id,
+              dishes: bit(shareDishes),
+              recipes: bit(shareRecipes),
+              fridge: +(shareFridge === true),
+            });
+          if (shareFridge === false) endFridgeAccess(db, userId, personId);
+          // A repeat tells the other side nothing.
+          if (changes) {
+            bumpPeople(db, userId);
+            bumpPeople(db, personId);
+          }
           return readPeople(db, userId).find((p) => p.id === id)!;
         })();
         return c.json(person);
@@ -257,7 +269,7 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
     .post(
       '/people/:id/decline',
       requireUser,
-      // The only kind so far; dishes are declined one by one (ADR-0073).
+      // Dishes are declined one by one (ADR-0073).
       validate('json', personDeclineSchema),
       (c) => {
         const userId = c.var.user.id;
@@ -265,14 +277,18 @@ export function peopleRoutes({ config, db }: Pick<AppDeps, 'config' | 'db'>) {
         const person = db.transaction(() => {
           const ownerId = personOf(db, userId, id);
           if (ownerId === undefined) throw new ApiError(404, 'not_found');
-          const { changes } = db
-            .prepare(
-              'UPDATE people SET share_recipes = 0 WHERE user_id = ? AND person_id = ? AND share_recipes = 1',
-            )
-            .run(ownerId, userId);
-          if (changes) {
-            bumpPeople(db, userId);
-            bumpPeople(db, ownerId);
+          if (c.req.valid('json').kind === 'fridge')
+            endFridgeAccess(db, ownerId, userId);
+          else {
+            const { changes } = db
+              .prepare(
+                'UPDATE people SET share_recipes = 0 WHERE user_id = ? AND person_id = ? AND share_recipes = 1',
+              )
+              .run(ownerId, userId);
+            if (changes) {
+              bumpPeople(db, userId);
+              bumpPeople(db, ownerId);
+            }
           }
           return readPeople(db, userId).find((p) => p.id === id)!;
         })();

@@ -8,6 +8,7 @@ import {
   type Cook,
   type FridgeItem,
   type Meal,
+  type Person,
   type ReadyDish,
   type Recipe,
   type SharedFridge,
@@ -446,17 +447,34 @@ describe('another person’s fridge', () => {
     ]);
   });
 
-  it('cannot be opened through the API yet', async () => {
+  it('is opened by its owner only, one way; a repeat changes nothing', async () => {
     const t = await setup();
     t.share(false);
-    await t.ann.call('PATCH', `/people/${t.ids.annToBob}`, {
-      shareDishes: true,
-      shareFridge: true,
-    });
+    const open = () =>
+      t.ann.call<Person>('PATCH', `/people/${t.ids.annToBob}`, {
+        shareFridge: true,
+      });
     expect(
-      (await t.bob.call('GET', `/people/${t.ids.bobToAnn}/shared?fridge=0`))
-        .status,
+      (
+        await t.bob.call('PATCH', `/people/${t.ids.annToBob}`, {
+          shareFridge: true,
+        })
+      ).status,
     ).toBe(404);
+    const on = await open();
+    expect(on).toMatchObject({
+      status: 200,
+      body: { shares: { fridge: true }, sharesWithMe: { fridge: false } },
+    });
+    const seen = await t.bob.sync();
+    expect(seen.people!.find((p) => p.id === t.ids.bobToAnn)).toMatchObject({
+      shares: { fridge: false },
+      sharesWithMe: { fridge: true },
+    });
+    await t.read();
+    const before = t.dump();
+    expect((await open()).body).toEqual(on.body);
+    expect(t.dump()).toEqual(before);
   });
 });
 
@@ -931,5 +949,409 @@ describe('ideas from a shared fridge', () => {
     const late = await ask(theirs);
     expect([late.status, late.body]).toEqual(NOT_FOUND);
     expect(model.doGenerateCalls).toHaveLength(2);
+  });
+});
+
+describe('ending the access', () => {
+  type Way = (t: T) => Promise<unknown>;
+  const turnOff: Way = (t) =>
+    t.ann.call('PATCH', `/people/${t.ids.annToBob}`, { shareFridge: false });
+  const decline: Way = (t) =>
+    t.bob.call('POST', `/people/${t.ids.bobToAnn}/decline`, { kind: 'fridge' });
+  const unlink: Way = (t) => t.bob.call('DELETE', `/people/${t.ids.bobToAnn}`);
+  const deleteUser = (who: 'ann' | 'bob') => (t: T) => {
+    t.db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(t.eve.id);
+    return t.eve.call('DELETE', `/admin/users/${t[who].id}`);
+  };
+  const ways: [string, Way][] = [
+    ['turned off', turnOff],
+    ['declined', decline],
+    ['unlinked', unlink],
+    ['the owner’s account deleted', deleteUser('ann')],
+    ['the other account deleted', deleteUser('bob')],
+  ];
+  const turnOn = (t: T) =>
+    t.ann.call('PATCH', `/people/${t.ids.annToBob}`, { shareFridge: true });
+  /** A user's fridge as stored, without what names a row or a change of it. */
+  const stored = (t: T, table: string, userId: number) =>
+    (
+      t.db
+        .prepare(`SELECT * FROM ${table} WHERE user_id = ? ORDER BY id`)
+        .all(userId) as Record<string, unknown>[]
+    ).map((row) => ({ ...row, rev: undefined, fridge_rev: undefined }));
+  /** What is left of each dish of Ann's fridge, by the server's count. */
+  const leftOf = (t: T, id: number) =>
+    t.db
+      .prepare(
+        `SELECT initial_g + adjust_g - (SELECT COALESCE(SUM(grams + COALESCE(given_g, 0)), 0)
+           FROM meal_items WHERE ready_dish_id = d.id) FROM ready_dishes d WHERE id = ?`,
+      )
+      .pluck()
+      .get(id) as number;
+  const ended = async (t: T) => (await t.bob.sync()).settings!.fridgeEnded;
+
+  /** Bob added four items and three dishes, Ann one of each; portions were eaten by all three. */
+  async function filled() {
+    const t = await setup();
+    const annsRecipe = await t.recipe(t.ann, 'Ann’s');
+    const bobsRecipe = await t.recipe(t.bob, 'Bob’s');
+    const kept = await t.add(
+      t.bob,
+      milk({
+        barcode: '4006381333931',
+        per100: { kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 },
+      }),
+      t.q,
+    );
+    const empty = await t.add(t.bob, milk({ name: 'Empty', qty: 0 }), t.q);
+    const removed = await t.add(t.bob, milk({ name: 'Removed' }), t.q);
+    await t.bob.call('DELETE', `/fridge/items/${removed.id}${t.q}`);
+    const anns = await t.add(t.ann, milk({ name: 'Ann’s' }));
+    const carls = await t.add(
+      t.carl,
+      milk({ name: 'Carl’s' }),
+      `?person=${t.ids.carlToAnn}`,
+    );
+    const dish = await t.keep(t.bob, bobsRecipe.id, t.q);
+    const eaten = await t.keep(t.bob, bobsRecipe.id, t.q);
+    const discarded = await t.keep(t.bob, bobsRecipe.id, t.q);
+    await t.bob.call('PATCH', `/ready-dishes/${discarded.id}${t.q}`, {
+      discarded: true,
+    });
+    const annsDish = await t.keep(t.ann, annsRecipe.id);
+    await eat(t.ann, dish, 300);
+    await eat(t.carl, dish, 100);
+    const meal = await eat(t.bob, dish, 400);
+    await eat(t.bob, eaten, 1300);
+    await eat(t.bob, annsDish, 200);
+    return {
+      ...t,
+      items: { kept, empty, removed, anns, carls },
+      dishes: { dish, eaten, discarded, annsDish },
+      bobsRecipe,
+      meal,
+    };
+  }
+
+  it.each(ways.slice(0, 4))(
+    'gives the other person a copy of what they added: %s (AC-C.25, C.26, E.1)',
+    async (_, end) => {
+      const t = await filled();
+      // Their own fridge is full: nothing may be lost to the limit.
+      t.db
+        .prepare(
+          `WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
+           INSERT INTO fridge_items (user_id, added_by, name, name_key, qty, unit, source, created_at, deleted_at, rev)
+           SELECT ?, ?, 'x', 'x', 1, 'g', 'manual', 0, NULL, 0 FROM k`,
+        )
+        .run(FRIDGE_ITEMS_LIMIT, t.bob.id, t.bob.id);
+      const item = stored(t, 'fridge_items', t.ann.id)[0]!;
+      const dish = stored(t, 'ready_dishes', t.ann.id)[0]!;
+      const since = (await t.bob.sync()).rev;
+      expect((await end(t)) as { status: number }).toMatchObject({
+        status: expect.toSatisfy((s: number) => s === 200 || s === 204),
+      });
+      const mine = { id: expect.any(Number), user_id: t.bob.id };
+      expect(
+        stored(t, 'fridge_items', t.bob.id).filter((i) => i.name !== 'x'),
+      ).toEqual([{ ...item, ...mine, added_by: t.bob.id }]);
+      // 1200 − 300 − 100 − 400, and nothing links it to the old portions.
+      expect(stored(t, 'ready_dishes', t.bob.id)).toEqual([
+        {
+          ...dish,
+          ...mine,
+          added_by: t.bob.id,
+          recipe_id: t.bobsRecipe.id,
+          initial_g: 400,
+          adjust_g: 0,
+        },
+      ]);
+      expect(await ended(t)).toEqual({ items: 1, dishes: 1 });
+      const now = await t.bob.sync(since);
+      expect(now.fridgeItems).toMatchObject([
+        { name: 'Milk', qty: 1000, addedBy: 'me' },
+      ]);
+      expect(now.readyDishes).toMatchObject([{ poolG: 400, addedBy: 'me' }]);
+      // The diary is whole.
+      expect(now.meals!.map((m) => m.items[0])).toMatchObject(
+        [400, 1300, 200].map((grams) => ({ grams, readyDishId: null })),
+      );
+    },
+  );
+
+  it.each(ways.filter((_, i) => i !== 3))(
+    'leaves the owner all of it: %s (AC-C.25, C.38, E.2)',
+    async (_, end) => {
+      const t = await filled();
+      const ids = Object.values(t.dishes).map((d) => d.id);
+      const items = stored(t, 'fridge_items', t.ann.id);
+      const left = ids.map((id) => leftOf(t, id));
+      expect(left).toEqual([400, -100, 1200, 1000]);
+      const pools = async () =>
+        (await t.ann.sync()).readyDishes!.map((d) => [d.id, d.poolG]).sort();
+      const annPools = await pools();
+      const carlSees = async () =>
+        (await t.read(0, t.carl, t.ids.carlToAnn)).ready.map((d) => [
+          d.id,
+          d.poolG,
+        ]);
+      const carl = await carlSees();
+      const since = (await t.ann.sync()).rev;
+      await end(t);
+      // Removed and empty ones too, now as the owner's; Carl's stays Carl's.
+      expect(stored(t, 'fridge_items', t.ann.id)).toEqual(
+        items.map((i) => ({
+          ...i,
+          added_by: i.added_by === t.carl.id ? t.carl.id : t.ann.id,
+        })),
+      );
+      expect(ids.map((id) => leftOf(t, id))).toEqual(left);
+      expect(await carlSees()).toEqual(carl);
+      const now = await t.ann.sync();
+      expect(await pools()).toEqual(annPools);
+      expect(now.readyDishes!.every((d) => d.addedBy === 'me')).toBe(true);
+      // Only what the owner sees is sent again.
+      const sent = await t.ann.sync(since);
+      expect(sent.fridgeItems!.map((i) => i.name).sort()).toEqual([
+        'Empty',
+        'Milk',
+      ]);
+      expect(sent.people).toBeDefined();
+    },
+  );
+
+  it('stops counting what the other person does with those meals (AC-C.38)', async () => {
+    const t = await filled();
+    const { dish } = t.dishes;
+    await turnOff(t);
+    const since = (await t.ann.sync()).rev;
+    // Sent with the revision and the link from before: no conflict, no link.
+    const edit = await t.bob.call<Meal>('PATCH', `/meals/${t.meal.id}`, {
+      baseRev: t.meal.editRev,
+      items: [portion(dish, 50)],
+    });
+    expect(edit).toMatchObject({
+      status: 200,
+      body: { items: [{ grams: 50, readyDishId: null }] },
+    });
+    expect(leftOf(t, dish.id)).toBe(400);
+    await t.bob.call('DELETE', `/meals/${t.meal.id}`);
+    expect(leftOf(t, dish.id)).toBe(400);
+    expect((await t.ann.sync(since)).readyDishes).toBeUndefined();
+  });
+
+  it('copies once: a repeat, and off, on, off (AC-C.27, E-3)', async () => {
+    const t = await filled();
+    await turnOff(t);
+    const before = t.dump();
+    const settings = (await t.bob.sync()).settings;
+    await turnOff(t);
+    await decline(t);
+    expect(t.dump()).toEqual(before);
+    expect((await t.bob.sync()).settings).toEqual(settings);
+
+    await turnOn(t);
+    // What was removed or discarded back then may come back: it is the owner's now.
+    await t.ann.call('POST', `/fridge/items/${t.items.removed.id}/restore`);
+    await t.ann.call('PATCH', `/ready-dishes/${t.dishes.discarded.id}`, {
+      discarded: false,
+    });
+    const bobs = () => [
+      stored(t, 'fridge_items', t.bob.id),
+      stored(t, 'ready_dishes', t.bob.id),
+    ];
+    const copied = bobs();
+    await turnOff(t);
+    expect(bobs()).toEqual(copied);
+    expect(await ended(t)).toEqual({ items: 1, dishes: 1 });
+  });
+
+  it('gives each their own when both were open and the link is removed', async () => {
+    const t = await setup();
+    t.db
+      .prepare('UPDATE people SET share_fridge = 1 WHERE id = ?')
+      .run(t.ids.bobToAnn);
+    await t.add(t.bob, milk({ name: 'By Bob' }), t.q);
+    await t.add(t.ann, milk({ name: 'By Ann' }), `?person=${t.ids.annToBob}`);
+    await unlink(t);
+    const names = async (who: T['ann']) =>
+      (await who.sync()).fridgeItems!.map((i) => [i.name, i.addedBy]).sort();
+    const both = [
+      ['By Ann', 'me'],
+      ['By Bob', 'me'],
+    ];
+    expect(await names(t.ann)).toEqual(both);
+    expect(await names(t.bob)).toEqual(both);
+    for (const who of [t.ann, t.bob])
+      expect((await who.sync()).settings!.fridgeEnded).toEqual({
+        items: 1,
+        dishes: 0,
+      });
+  });
+
+  it('moves the links of recipes to the copies and drops the rest (AC-C.28)', async () => {
+    const t = await filled();
+    const own = await t.add(t.bob, milk({ name: 'Own' }));
+    const link = (recipeId: number, itemId: number) =>
+      t.db
+        .prepare(
+          'UPDATE recipe_ingredients SET fridge_item_id = ? WHERE recipe_id = ?',
+        )
+        .run(itemId, recipeId);
+    const linked = async (itemId: number) => {
+      const { id } = await t.recipe(t.bob);
+      link(id, itemId);
+      return id;
+    };
+    const recipes = [
+      await linked(t.items.kept.id),
+      await linked(t.items.empty.id),
+      await linked(t.items.anns.id),
+      await linked(own.id),
+    ];
+    const annsOwn = (await t.recipe(t.ann)).id;
+    link(annsOwn, t.items.kept.id);
+    const since = (await t.bob.sync()).rev;
+    await turnOff(t);
+    const itemOf = (recipeId: number) =>
+      t.db
+        .prepare(
+          'SELECT fridge_item_id FROM recipe_ingredients WHERE recipe_id = ?',
+        )
+        .pluck()
+        .get(recipeId);
+    const copy = (await t.bob.sync(since)).fridgeItems![0]!;
+    expect(recipes.map(itemOf)).toEqual([copy.id, null, null, own.id]);
+    expect(itemOf(annsOwn)).toBe(t.items.kept.id);
+    expect((await t.bob.sync(since)).recipes!.map((r) => r.id).sort()).toEqual(
+      recipes.slice(0, 3).sort(),
+    );
+  });
+
+  it('settles a split portion whole, and undoing the split keeps it so (ADR-0082)', async () => {
+    for (const reopen of [false, true]) {
+      const t = await setup();
+      const dish = await t.keep(t.ann, (await t.recipe(t.ann)).id);
+      const meal = await eat(t.bob, dish, 400);
+      t.db.prepare('UPDATE people SET share_dishes = 1').run();
+      const bobToEve = t.db
+        .prepare('SELECT id FROM people WHERE user_id = ? AND person_id = ?')
+        .pluck()
+        .get(t.bob.id, t.eve.id) as number;
+      const sent = await t.bob.call<{ split: { id: number } }>(
+        'POST',
+        '/splits',
+        {
+          clientId: randomUUID(),
+          personId: bobToEve,
+          mealClientId: meal.clientId,
+          baseRev: meal.editRev,
+          parts: 2,
+          mine: 1,
+          withPhoto: false,
+        },
+      );
+      expect(sent.status).toBe(201);
+      await turnOff(t);
+      // 200 eaten and 200 given.
+      expect(leftOf(t, dish.id)).toBe(800);
+      if (reopen) await turnOn(t);
+      const back = await t.bob.call<{ meal: Meal }>(
+        'POST',
+        `/splits/${sent.body.split.id}/recall`,
+        { restore: true },
+      );
+      expect(back.body.meal.items).toHaveLength(1);
+      expect(back.body.meal.items).toMatchObject([
+        { grams: 400, givenG: null, readyDishId: null },
+      ]);
+      expect(leftOf(t, dish.id)).toBe(800);
+    }
+  });
+
+  it.each(ways)('changes nothing when it fails midway: %s', async (_, end) => {
+    const t = await filled();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // One of the last writes.
+    t.db.exec(
+      `CREATE TRIGGER fail BEFORE UPDATE OF fridge_ended ON users WHEN NEW.fridge_ended IS NOT NULL
+       BEGIN SELECT RAISE(ABORT, 'disk'); END`,
+    );
+    const all = () => [
+      t.dump(),
+      ...['people', 'meals', 'meal_items', 'users'].map((table) =>
+        t.db
+          .prepare(
+            `SELECT * FROM ${table}${table === 'users' ? ` WHERE id <> ${t.eve.id}` : ''}`,
+          )
+          .all(),
+      ),
+    ];
+    const before = all();
+    expect(((await end(t)) as { status: number }).status).toBe(500);
+    expect(all()).toEqual(before);
+    expect((await t.read()).items).not.toHaveLength(0);
+  });
+
+  it('tells the other person until they dismiss it, and no one else (ADR-0082)', async () => {
+    const t = await setup();
+    const patch = (body: object) =>
+      t.bob.call('PATCH', '/account/settings', body);
+    expect(await ended(t)).toBeNull();
+    // Nothing to copy: they still learn that it ended.
+    await turnOff(t);
+    expect(await ended(t)).toEqual({ items: 0, dishes: 0 });
+    await turnOn(t);
+    await t.add(t.bob, milk(), t.q);
+    await turnOff(t);
+    await turnOn(t);
+    await t.add(t.bob, milk(), t.q);
+    const editedAt = Date.now();
+    const { rev } = await t.bob.sync();
+    await decline(t);
+    expect((await t.bob.sync(rev)).settings!.fridgeEnded).toEqual({
+      items: 2,
+      dishes: 0,
+    });
+    // An edit made offline before the end still counts.
+    expect(await patch({ theme: 'dark', editedAt })).toMatchObject({
+      status: 200,
+      body: { theme: 'dark', fridgeEnded: { items: 2, dishes: 0 } },
+    });
+    expect((await t.ann.sync()).settings!.fridgeEnded).toBeNull();
+
+    // Neither in the export nor in API v1 or MCP.
+    const { token } = (
+      await t.bob.call<{ token: string }>('POST', '/tokens', {
+        name: 'v1',
+        scope: 'read',
+      })
+    ).body;
+    for (const path of [
+      '/export?format=json&tz=UTC',
+      '/v1/profile',
+      '/v1/day',
+    ]) {
+      const res = await t.bob.call('GET', path, undefined, {
+        authorization: `Bearer ${token}`,
+      });
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toMatch(/fridge_?ended/i);
+    }
+    for (const name of ['get_day', 'get_kitchen', 'get_profile']) {
+      const res = await mcp(t, t.bob, name);
+      expect(res.isError).toBeFalsy();
+      expect(JSON.stringify(res)).not.toMatch(/fridge_?ended/i);
+    }
+
+    expect((await patch({ fridgeEnded: { items: 0, dishes: 0 } })).status).toBe(
+      400,
+    );
+    // Not subject to «last edit wins».
+    expect(await patch({ fridgeEnded: null, editedAt: 1 })).toMatchObject({
+      status: 200,
+      body: { fridgeEnded: null, theme: 'dark' },
+    });
+    expect(await ended(t)).toBeNull();
   });
 });
