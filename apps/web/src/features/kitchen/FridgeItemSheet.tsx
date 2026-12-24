@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FRIDGE_ITEMS_LIMIT } from '@oct/shared';
 import { flushSync } from 'react-dom';
 import { WifiOff } from 'lucide-react';
@@ -111,6 +111,12 @@ export function FridgeItemSheet({
   const [conflict, setConflict] = useState<string | null>(null);
   const qtyText = useQtyText();
   const refs = useRef<Partial<Record<Fields, HTMLInputElement | null>>>({});
+  const answerRef = useRef<HTMLDivElement>(null);
+  // The answer is above the fields: in a scrolled sheet «Save» would seem to do nothing.
+  useLayoutEffect(() => {
+    if (failed || conflict !== null)
+      answerRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [failed, conflict]);
 
   const errors: Partial<Record<Fields, string>> = {};
   const name = text.name.trim();
@@ -150,8 +156,11 @@ export function FridgeItemSheet({
     disabled: !online,
   });
 
-  const sumOf = (p: Record<Num, number>) =>
-    t('fridge.item.per100_sum', {
+  const sumOf = (
+    p: Record<Num, number>,
+    key: 'per100_sum' | 'per100_now' = 'per100_sum',
+  ) =>
+    t(`fridge.item.${key}`, {
       k: num(Math.round(p.kcal)),
       p: num(p.proteinG),
       f: num(p.fatG),
@@ -170,8 +179,8 @@ export function FridgeItemSheet({
             if (g === 'name') return now.name;
             if (g === 'nutrition')
               return now.per100
-                ? sumOf(now.per100)
-                : t('fridge.item.per100_none');
+                ? sumOf(now.per100, 'per100_now')
+                : t('fridge.item.per100_now_none');
             return now.pieceG
               ? `${qtyText(now)}${SEP}${t('fridge.writeoff.piece', { g: num(now.pieceG) })}`
               : qtyText(now);
@@ -249,17 +258,21 @@ export function FridgeItemSheet({
               : t('fridge.offline')}
           </Banner>
         )}
-        {failed && (
-          <Banner tone="danger">
-            {failed === 'limit'
-              ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
-              : t('fridge.item.error')}
-          </Banner>
-        )}
-        {conflict !== null && (
-          <Banner tone="warning" title={t('errors.fridge_conflict')}>
-            {t('fridge.item.conflict_now', { now: conflict })}
-          </Banner>
+        {(failed || conflict !== null) && (
+          <div ref={answerRef}>
+            {failed && (
+              <Banner tone="danger">
+                {failed === 'limit'
+                  ? t('fridge.item.limit', { max: FRIDGE_ITEMS_LIMIT })
+                  : t('fridge.item.error')}
+              </Banner>
+            )}
+            {conflict !== null && (
+              <Banner tone="warning" title={t('errors.fridge_conflict')}>
+                {t('fridge.item.conflict_now', { now: conflict })}
+              </Banner>
+            )}
+          </div>
         )}
         <Field
           {...field('name')}

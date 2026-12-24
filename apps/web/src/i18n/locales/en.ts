@@ -5105,7 +5105,10 @@ export const en = {
       piece: 'Weight of one piece, g — optional',
       piece_note: 'Needed to use up “2 pcs” for a recipe in grams.',
       nutrition: 'Kcal and macros per 100 g',
-      per100_sum: '{k}\u00a0· P {p}\u00a0· F {f}\u00a0· C {c}',
+      per100_sum: '{k}\u00a0· P\u00a0{p}\u00a0· F\u00a0{f}\u00a0· C\u00a0{c}',
+      per100_now:
+        'per 100\u00a0g\u00a0— {k}\u00a0kcal\u00a0· P\u00a0{p}\u00a0· F\u00a0{f}\u00a0· C\u00a0{c}',
+      per100_now_none: 'calories and macros not set',
       per100_none: 'Not set',
       kcal: 'Calories',
       protein: 'Protein',

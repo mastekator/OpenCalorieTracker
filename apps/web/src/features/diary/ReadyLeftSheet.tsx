@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { COOKED_G_MAX, readyDishSchema, type Units } from '@oct/shared';
 import { ApiError } from '../../api/client';
 import type { ReadyLeft } from '../../data/DataContext';
@@ -42,6 +42,12 @@ export function ReadyLeftSheet({
   const [basePoolG, setBasePoolG] = useState(ready.dish.poolG);
   /** What is left by the server's pool when someone changed it meanwhile. */
   const [nowG, setNowG] = useState<number | null>(null);
+  const conflictRef = useRef<HTMLDivElement>(null);
+  // Above the field: in a scrolled sheet «Save» would seem to do nothing.
+  useLayoutEffect(() => {
+    if (nowG !== null)
+      conflictRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [nowG]);
   const valid = grams !== null && grams >= 0 && grams <= COOKED_G_MAX;
   const { name, cookedAt, servingG } = ready.dish;
 
@@ -80,9 +86,11 @@ export function ReadyLeftSheet({
       }
     >
       {nowG !== null && (
-        <Banner tone="warning" title={t('errors.fridge_conflict')}>
-          {t('ready.edit.conflict_now', { left: leftText(nowG, servingG) })}
-        </Banner>
+        <div ref={conflictRef}>
+          <Banner tone="warning" title={t('errors.fridge_conflict')}>
+            {t('ready.edit.conflict_now', { left: leftText(nowG, servingG) })}
+          </Banner>
+        </div>
       )}
       <form
         onSubmit={(e) => {

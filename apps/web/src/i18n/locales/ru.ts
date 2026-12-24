@@ -5520,7 +5520,10 @@ const ru: DeepPartial<typeof en> = {
       piece_note:
         'Нужен, чтобы списать «2 шт» по рецепту, где продукт в граммах.',
       nutrition: 'Ккал и БЖУ на 100 г',
-      per100_sum: '{k}\u00a0· Б {p}\u00a0· Ж {f}\u00a0· У {c}',
+      per100_sum: '{k}\u00a0· Б\u00a0{p}\u00a0· Ж\u00a0{f}\u00a0· У\u00a0{c}',
+      per100_now:
+        'на 100\u00a0г\u00a0— {k}\u00a0ккал\u00a0· Б\u00a0{p}\u00a0· Ж\u00a0{f}\u00a0· У\u00a0{c}',
+      per100_now_none: 'ккал и БЖУ не указаны',
       per100_none: 'Не указаны',
       kcal: 'Калории',
       protein: 'Белки',

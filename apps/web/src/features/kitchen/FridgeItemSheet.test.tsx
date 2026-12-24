@@ -169,6 +169,31 @@ describe('FridgeItemSheet (OCT-791 F, F2)', () => {
     expect(onSave.mock.calls[1]![1]).toEqual(now);
   });
 
+  it('a conflict in the nutrition says that the numbers are per 100 g', async () => {
+    const { onSave } = await open({ item: CHICKEN });
+    const per100 = { kcal: 899, proteinG: 89, fatG: 78, carbsG: 67 };
+    const conflictWith = (now: object) =>
+      onSave.mockRejectedValueOnce(
+        new ApiError(409, 'fridge_conflict', { ...CHICKEN, ...now }),
+      );
+    conflictWith({ per100, fridgeRev: 9 });
+    fireEvent.click(screen.getByText('Kcal and macros per 100 g'));
+    type('Calories', '120');
+    save();
+    expect(
+      await screen.findByText(
+        'In the fridge now: per 100 g — 899 kcal · P 89 · F 78 · C 67. To keep your version, save again.',
+      ),
+    ).toBeTruthy();
+    conflictWith({ per100: null, fridgeRev: 10 });
+    save();
+    expect(
+      await screen.findByText(
+        /^In the fridge now: calories and macros not set\./,
+      ),
+    ).toBeTruthy();
+  });
+
   it('offline: Save disabled, the reason shown', async () => {
     await open({ item: CHICKEN, online: false });
     expect(
