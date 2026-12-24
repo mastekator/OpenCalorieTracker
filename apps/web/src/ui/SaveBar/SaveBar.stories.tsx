@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 export const Preview: Story = {};
 /** 8.3: partial profile, saved without a goal. */
 export const NoGoal: Story = { args: { preview: null } };
-/** 8.11: a field has an error. */
+/** Desktop without edits; a field with an error doesn't disable it. */
 export const Disabled: Story = { args: { disabled: true } };
 export const Saving: Story = { args: { loading: true } };
 export const Dark: Story = { globals: { theme: 'dark' } };

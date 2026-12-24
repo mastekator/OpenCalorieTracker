@@ -241,6 +241,7 @@ export function ProfileForm({
   const asideRef = useRef<HTMLDivElement>(null);
   const wasHow = useRef(how);
   const goalRef = useRef<HTMLHeadingElement>(null);
+  const activityRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setFtIn(null), [units]);
   // A weigh-in («+») moves the local profile's weight without a new rev: take it, or Save would send the old one back as a new weighing.
@@ -248,6 +249,7 @@ export function ProfileForm({
   useEffect(() => {
     setDraft((d) => ({ ...d, weightKg }));
     setSaved((s) => ({ ...s, profile: { ...s.profile, weightKg } }));
+    setServerErrors((e) => ({ ...e, weightKg: undefined }));
   }, [weightKg]);
   // Back from 8.20: focus returns to the row that opened it.
   useEffect(() => {
@@ -268,8 +270,13 @@ export function ProfileForm({
     setServerErrors((e) => {
       const rest = { ...e };
       delete rest[field];
-      // The body fat goal is only checked to lose.
-      if (field === 'goal') delete rest.targetFatPct;
+      // Checked against the goal, and a field it hides must not hold the form.
+      if (field === 'goal') {
+        delete rest.targetWeightKg;
+        delete rest.targetFatPct;
+        delete rest.deadline;
+      }
+      if (field === 'targetWeightKg' && value === null) delete rest.deadline;
       return rest;
     });
   };
@@ -457,6 +464,7 @@ export function ProfileForm({
     );
     const next = { ...draft, ...filled };
     setDraft(next);
+    setServerErrors({});
     setFtIn(null);
     setStarted(true);
     // After the chat sheet has closed and handed focus back to its opener.
@@ -849,9 +857,7 @@ export function ProfileForm({
   /** «Set manually» (8.12, 9.8): switch on and bring it into view. */
   function openManual() {
     if (!manual) turnManual(true);
-    const el = document.getElementById(switchId);
-    el?.scrollIntoView?.({ block: 'center' });
-    el?.focus();
+    goTo(document.getElementById(switchId));
   }
 
   /** 8.10: no dialog, «Undo» brings the manual goal back. */
@@ -864,7 +870,18 @@ export function ProfileForm({
     );
   }
 
+  /** Every press of Save: with an error it leads to the first field to fix, in form order. */
   function onSaveClick() {
+    if (errorFields[0]) return goTo(fieldElement(errorFields[0]));
+    const wrong = manualEmpty
+      ? 'kcal'
+      : (Object.keys(manualErrors)[0] as keyof ManualDraft | undefined);
+    if (wrong)
+      return goTo(
+        formRef.current?.querySelector<HTMLElement>(
+          `input[aria-label="${t(wrong === 'kcal' ? 'manual.kcal' : `macro.${wrong}`)}"]`,
+        ),
+      );
     if (manual && pctSum !== 100) setFillOpen(true);
     else void save();
   }
@@ -874,20 +891,31 @@ export function ProfileForm({
     const first = REQUIRED_FIELDS.find((f) => from[f] === null);
     if (!first) return;
     if (first === 'activity') return setActivityOpen(true);
-    // Weight comes from a weighing: the hint leads to «+» (OCT-189 §4).
-    const el =
-      first === 'weightKg'
-        ? document.getElementById(weighId)
-        : formRef.current?.querySelector<HTMLElement>(selector(first));
+    goTo(fieldElement(first));
+  }
+
+  /** Centered: clear of the header and the save bar. */
+  function goTo(el: HTMLElement | null | undefined) {
     el?.scrollIntoView?.({ block: 'center' });
     el?.focus();
   }
 
-  function selector(first: Field) {
-    const label = t(LABEL[first]);
-    return first === 'sex' || first === 'goal'
-      ? `[role="radiogroup"][aria-label="${label}"] [tabindex="0"]`
-      : `input[aria-label^="${label}"]`;
+  function fieldElement(field: Field) {
+    // Weight comes from a weighing: the hint leads to «+» (OCT-189 §4).
+    if (field === 'weightKg') return document.getElementById(weighId);
+    if (field === 'activity') return activityRef.current;
+    const label = t(LABEL[field]);
+    if (field === 'sex' || field === 'goal')
+      return formRef.current?.querySelector<HTMLElement>(
+        `[role="radiogroup"][aria-label="${label}"] [tabindex="0"]`,
+      );
+    // Feet and inches are two inputs: the wrong one, else the first.
+    const input = `input[aria-label^="${label}"]`;
+    return (
+      formRef.current?.querySelector<HTMLElement>(
+        `${input}[aria-invalid="true"]`,
+      ) ?? formRef.current?.querySelector<HTMLElement>(input)
+    );
   }
 
   /** «Use 76 kg», «Move the date»: fills the field and moves focus there, as the button disappears. */
@@ -1023,7 +1051,7 @@ export function ProfileForm({
                 }
                 onSave={onSaveClick}
                 same={!normDirty && dietChanged}
-                disabled={!dirty || blocked}
+                disabled={!dirty}
                 loading={saving}
               />
             </div>
@@ -1154,6 +1182,7 @@ export function ProfileForm({
               description={
                 profile.activity && t(`activity.${profile.activity}.desc`)
               }
+              ref={activityRef}
               onClick={() => setActivityOpen(true)}
               chevron={!readOnly}
             >
