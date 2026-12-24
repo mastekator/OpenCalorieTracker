@@ -1,10 +1,14 @@
-/* Phone: above the tab bar. Desktop (≥ 1024px): bottom centre, in styles/layout.css. */
+/* Phone: above the tab bar, or above the screen's own bottom block (bottomBar.ts). Desktop (≥ 1024px): bottom centre, in styles/layout.css. */
 .toast {
   position: fixed;
   z-index: var(--z-toast);
   left: 50%;
   bottom: calc(
-    var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)
+    max(
+        var(--tabbar-height) + env(safe-area-inset-bottom),
+        var(--bottom-bar-offset, 0px)
+      ) +
+      var(--space-2)
   );
   width: max-content;
   max-width: min(
@@ -20,6 +24,7 @@
 
 .toast__inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control-height);
@@ -39,8 +44,12 @@
   height: var(--icon-size-sm);
 }
 
+/* With under 8em left beside it, the action goes below the text; a shorter text keeps one line. */
 .toast__text {
-  flex: 1;
+  flex: 1 1 8em;
+  min-width: 0;
+  max-width: max-content;
+  overflow-wrap: break-word;
 }
 
 .toast__action {
@@ -48,6 +57,7 @@
   min-height: var(--tap-min);
   margin-block: calc(-1 * var(--space-2));
   margin-right: calc(-1 * var(--space-2));
+  margin-left: auto;
   padding: 0 var(--space-2);
   border: none;
   background: transparent;
@@ -69,17 +79,18 @@
 
 /* Two actions: the text on its line, the actions under it on the right. */
 .toast__inner--two {
-  flex-wrap: wrap;
   row-gap: 0;
 }
 
 .toast__actions {
   flex: 1 1 100%;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
 .toast__inner--two .toast__action {
   margin-block: 0;
+  margin-left: 0;
 }

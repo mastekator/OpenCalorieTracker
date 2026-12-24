@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
+import { bottomBar } from '../Toast/bottomBar';
 import './SaveBar.css';
 
 type Props = {
@@ -20,7 +21,7 @@ type Props = {
 export function SaveBar({ preview, onSave, disabled, loading, same }: Props) {
   const { t } = useT();
   return (
-    <div className={`save-bar${same ? ' save-bar--same' : ''}`}>
+    <div className={`save-bar${same ? ' save-bar--same' : ''}`} ref={bottomBar}>
       <p className="save-bar__preview">
         <small>
           {t(
