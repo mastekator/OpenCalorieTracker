@@ -96,7 +96,7 @@ export const readFridgeForIdeas = (db: Database, userId: number) =>
   ).map(toItem);
 
 /** The columns a create or a replace writes, in `COLS` order. */
-const COLS =
+export const COLS =
   'name, name_key, qty, unit, piece_g, kcal_100, protein_100, fat_100, carbs_100, source, food_id, barcode';
 const values = (i: FridgeItemUpdate) => [
   i.name,

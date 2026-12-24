@@ -74,6 +74,15 @@ export const fridgeCreateSchema = z.object({
   clientId: clientIdSchema.optional(),
 });
 
+/** `POST /fridge/transfer` and `/fridge/transfer/undo`: the undo sends the `clientId` of the transfer. */
+export const fridgeTransferSchema = z.object({ clientId: clientIdSchema });
+
+/** How many were moved or brought back; the undo repeated answers zeros. */
+export interface FridgeTransferResult {
+  items: number;
+  dishes: number;
+}
+
 /** A fridge item in API responses and sync; deleted ones come with `deletedAt`. */
 export const fridgeItemSchema = z.object({
   id: z.number().int().positive(),
