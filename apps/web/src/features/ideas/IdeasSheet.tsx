@@ -67,7 +67,7 @@ type Props = {
   ai: AiIdeas;
   /** Every AI idea so far; stays through loading and errors of «More ideas». */
   ideas: readonly MealIdea[];
-  /** The form or what is left changed since the ideas were asked for: they dim, the footer offers «Update ideas». */
+  /** The form or what is left changed since the last request: its ideas dim, the footer offers «Update ideas». */
   stale: boolean;
   onRetry: () => void;
   /** `fridge_empty`: «Add foods» opens Kitchen › Fridge instead of «Try again» (OCT-873). */
@@ -215,7 +215,7 @@ export function IdeasSheet({
     ai.state === 'offline' ||
     ai.state === 'declined' ||
     (ai.state === 'error' && ai.code !== 'empty' && ai.code !== 'fridge_empty');
-  const footer = ideas.length > 0 && (
+  const footer = (ideas.length > 0 || stale) && (
     <>
       {/* Outdated ideas: only «Update ideas», or ideas for two different requests would mix. */}
       {!stale && ai.state !== 'busy' && aiBlock()}

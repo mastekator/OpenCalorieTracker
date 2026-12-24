@@ -376,3 +376,86 @@ describe('«More ideas» adds to the list (OCT-1345)', () => {
     );
   });
 });
+
+describe('no ideas yet, the form changed (OCT-1346)', () => {
+  const fish = { ...FORM, wish: 'fish' };
+  const props = { open: true, form: FORM, remaining: LEFT };
+  const goOffline = () =>
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const decline = () =>
+    withConsent.mockImplementationOnce(async () => {
+      throw new ApiError(403, 'ai_consent_required');
+    });
+
+  it.each([
+    ['empty', () => serve(() => json(200, { ideas: [] }))],
+    ['failed', () => serve(() => error(503, 'ai_unavailable'))],
+    ['declined', decline],
+    ['offline', goOffline],
+  ])('%s: stale until the old wish is back', async (_name, given) => {
+    given();
+    const { result, rerender } = hook();
+    await waitFor(() =>
+      expect(result.current.ai.state).toMatch(/^(error|declined|offline)$/),
+    );
+    expect(result.current.stale).toBe(false);
+    rerender({ ...props, form: fish });
+    expect(result.current.stale).toBe(true);
+    rerender(props);
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('not while the first request runs; «Update» sends the new wish', async () => {
+    const fetch = serve(
+      () => json(200, { ideas: [] }),
+      () => json(200, { ideas: IDEAS }),
+    );
+    const { result, rerender } = hook();
+    rerender({ ...props, form: fish });
+    expect(result.current.ai.state).toBe('busy');
+    expect(result.current.stale).toBe(false);
+    await waitFor(() => expect(result.current.stale).toBe(true));
+    act(() => result.current.update());
+    expect(result.current.stale).toBe(false);
+    await waitFor(() => expect(result.current.ideas).toHaveLength(3));
+    expect(bodyOf(fetch, 1)).toMatchObject({ wish: 'fish', exclude: [] });
+  });
+
+  it('still offline after «Update»: the message stays, not stale', () => {
+    goOffline();
+    const { result, rerender } = hook();
+    rerender({ ...props, form: fish });
+    act(() => result.current.update());
+    expect(result.current.ai.state).toBe('offline');
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('under 100 kcal: not stale, until more is left; the fridge alone does not need it', async () => {
+    serve(() => json(200, { ideas: [] }));
+    const low = { kcal: 70 };
+    const { result, rerender } = hook({ remaining: low });
+    rerender({ ...props, form: fish, remaining: low });
+    expect(result.current.stale).toBe(false);
+    rerender({ ...props, remaining: LEFT });
+    expect(result.current.stale).toBe(true);
+    cleanup();
+
+    const form = { ...FORM, fridge: true, rest: false };
+    const fridge = hook({ form, remaining: low });
+    await waitFor(() => expect(fridge.result.current.ai.state).toBe('error'));
+    fridge.rerender({
+      open: true,
+      form: { ...form, wish: 'fish' },
+      remaining: low,
+    });
+    expect(fridge.result.current.stale).toBe(true);
+  });
+
+  it('with ideas shown: stale even when less than 100 kcal is left', async () => {
+    serve(() => json(200, { ideas: IDEAS }));
+    const { result, rerender } = hook();
+    await waitFor(() => expect(result.current.ai.state).toBe('ok'));
+    rerender({ ...props, remaining: { kcal: 70 } });
+    expect(result.current.stale).toBe(true);
+  });
+});

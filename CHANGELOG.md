@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 - «AI provider» opens again in the Docker image: a file of the model test was missing from it since 0.8.1, and the screen no longer depends on these files
 - The goal chat asks before it sends body fat and lean mass to an AI provider: in the first consent, or once on its own when the provider is already allowed; «Continue without it» keeps the chat working
 - Body fat goal: a target percentage next to the target weight in the profile and the goal chat, a check that the two agree with your lean mass, and progress on the Body fat tab
+- «What to eat?»: when the first request brings no ideas, a changed wish or option can be sent with «Update ideas» or Return
 
 ## 0.9.0 — 2026-12-21
 
