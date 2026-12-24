@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { recognized, saveToday, serverMeals } from './app';
+import { recognized, saveToday, serverMeals, unique } from './app';
 
 // The service worker would answer /api/ai/status itself, past page.route.
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
@@ -13,12 +13,10 @@ const saved = async (page: Page, name: string) =>
     )
     .toBe(true);
 
-// The server is shared by the browser projects: names of their own per run.
 test('Save with an empty «Refine» saves at once (OCT-777)', async ({
   page,
-  browserName,
 }) => {
-  const name = `Crepes plain ${browserName}`;
+  const name = unique('Crepes plain');
   await recognized(page, name);
   await saveToday(page);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -27,9 +25,8 @@ test('Save with an empty «Refine» saves at once (OCT-777)', async ({
 
 test('Save with unsent «Refine» text asks first, «Save without it» saves (OCT-777)', async ({
   page,
-  browserName,
 }) => {
-  const name = `Crepes asked ${browserName}`;
+  const name = unique('Crepes asked');
   await recognized(page, name);
   await page
     .getByRole('textbox', { name: 'What should I fix?' })
