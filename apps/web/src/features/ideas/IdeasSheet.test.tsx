@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
-import { FORM, FRIDGE_IDEA, IDEAS, LEFT, own } from './fixtures';
+import { FORM, FRIDGE_IDEA, IDEAS, LEFT, manyIdeas, own } from './fixtures';
 import { IdeasSheet } from './IdeasSheet';
 
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
@@ -23,6 +23,7 @@ const show = (props: Partial<ComponentProps<typeof IdeasSheet>> = {}) => {
         onLogIdea={() => {}}
         onRecipe={() => {}}
         ai={{ state: 'idle' }}
+        ideas={[]}
         stale={false}
         onRetry={() => {}}
         onAddFood={() => {}}
@@ -67,7 +68,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
   it('AI idea: «Log» and «To recipes» pass the idea (ADR-0054 §4)', async () => {
     const onLogIdea = vi.fn();
     const onRecipe = vi.fn();
-    show({ ai: { state: 'ok', ideas: IDEAS }, onLogIdea, onRecipe });
+    show({ ai: { state: 'ok' }, ideas: IDEAS, onLogIdea, onRecipe });
     const name = IDEAS[1]!.name;
     fireEvent.click(
       await screen.findByRole('button', { name: `Log: ${name}` }),
@@ -103,7 +104,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
 
   it('AI ideas: kcal and P/F/C, «Left after» with «+N», ingredients, steps, the protein badge; «More ideas»', async () => {
     const onMore = vi.fn();
-    show({ own: [], ai: { state: 'ok', ideas: IDEAS }, onMore });
+    show({ own: [], ai: { state: 'ok' }, ideas: IDEAS, onMore });
     expect(
       await screen.findByText('AI ideas · new dishes you’d like'),
     ).toBeTruthy();
@@ -123,13 +124,13 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     const ideas = [
       { ...IDEAS[1]!, left: { ...IDEAS[1]!.left!, proteinG: -12 } },
     ];
-    show({ own: [], ai: { state: 'ok', ideas } });
+    show({ own: [], ai: { state: 'ok' }, ideas });
     expect((await screen.findByText('+12')).className).toBe('');
   });
 
   it('kcal-only norm: AI ideas without P/F/C and without the badge', async () => {
     const ideas = IDEAS.map((i) => ({ ...i, left: { kcal: i.left!.kcal } }));
-    show({ remaining: { kcal: 540 }, own: [], ai: { state: 'ok', ideas } });
+    show({ remaining: { kcal: 540 }, own: [], ai: { state: 'ok' }, ideas });
     expect((await screen.findByText(/^408/)).closest('p')!.textContent).toBe(
       '408\u00a0kcal',
     );
@@ -218,7 +219,8 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     const onLogIdea = vi.fn();
     show({
       form: { ...FORM, fridge: true },
-      ai: { state: 'ok', ideas: [FRIDGE_IDEA] },
+      ai: { state: 'ok' },
+      ideas: [FRIDGE_IDEA],
       onLogIdea,
     });
     expect((await screen.findByText(/^2 servings · 754/)).textContent).toBe(
@@ -239,7 +241,7 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
 
   it('stale ideas dim, «Update ideas» and Return in the wish ask again', async () => {
     const onUpdate = vi.fn();
-    show({ ai: { state: 'ok', ideas: IDEAS }, stale: true, onUpdate });
+    show({ ai: { state: 'ok' }, ideas: IDEAS, stale: true, onUpdate });
     expect((await screen.findAllByRole('article'))[0]!.className).toContain(
       'idea--dim',
     );
@@ -297,5 +299,105 @@ describe('IdeasSheet (OCT-783 D–F)', () => {
     show({ ai: { state: 'error', code: 'fridge_empty' }, onAddFood });
     fireEvent.click(await screen.findByRole('button', { name: 'Add foods' }));
     expect(onAddFood).toHaveBeenCalledOnce();
+  });
+});
+
+describe('«More ideas» under the shown ones (OCT-1345)', () => {
+  // The parent keeps the props: `set` changes them, as the hook does.
+  const live = async (props: Partial<ComponentProps<typeof IdeasSheet>>) => {
+    const ui = (p: Partial<ComponentProps<typeof IdeasSheet>>) => (
+      <I18nProvider>
+        <IdeasSheet
+          open
+          onClose={() => {}}
+          remaining={LEFT}
+          own={[]}
+          form={FORM}
+          onForm={() => {}}
+          onLog={() => {}}
+          onLogIdea={() => {}}
+          onRecipe={() => {}}
+          ai={{ state: 'ok' }}
+          ideas={IDEAS}
+          stale={false}
+          onRetry={() => {}}
+          onAddFood={() => {}}
+          onMore={() => {}}
+          onUpdate={() => {}}
+          {...p}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(ui(props));
+    await screen.findByText(/^Left 540/);
+    return (next: typeof props) => rerender(ui({ ...props, ...next }));
+  };
+  const more = () => screen.getByRole('button', { name: 'More ideas' });
+  const said = () =>
+    screen.getAllByRole('status').find((e) => e.tagName === 'P')!.textContent;
+
+  it('loading: the ideas can be logged, «More ideas» keeps the focus and does nothing; then says how many came', async () => {
+    const onMore = vi.fn();
+    const onLogIdea = vi.fn();
+    const set = await live({ onMore, onLogIdea });
+    expect(said()).toBe('');
+    more().focus();
+    set({ ai: { state: 'busy' } });
+    expect(said()).toBe('Coming up with 3 ideas…');
+    expect(document.activeElement).toBe(more());
+    fireEvent.click(more());
+    expect(onMore).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Log: ${IDEAS[0]!.name}` }),
+    );
+    expect(onLogIdea).toHaveBeenCalledWith(IDEAS[0]);
+    set({ ai: { state: 'ok', added: 1 }, ideas: manyIdeas(4) });
+    expect(said()).toBe('1 idea added');
+  });
+
+  it('failed: the message after the ideas; «Try again» hands the focus to «More ideas»', async () => {
+    const onRetry = vi.fn();
+    await live({ ai: { state: 'error', code: 'ai_unavailable' }, onRetry });
+    const alert = screen.getByRole('alert');
+    const last = screen.getAllByRole('article').at(-1)!;
+    expect(
+      last.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(more());
+  });
+
+  it('failed and stale: only «Update ideas», the focus goes to the heading of the block', async () => {
+    const onUpdate = vi.fn();
+    const set = await live({
+      ai: { state: 'error', code: 'ai_unavailable' },
+      stale: true,
+      onUpdate,
+    });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    const update = screen.getByRole('button', { name: 'Update ideas' });
+    update.focus();
+    fireEvent.click(update);
+    expect(onUpdate).toHaveBeenCalledOnce();
+    set({ ai: { state: 'busy' }, ideas: [], stale: false });
+    expect(document.activeElement!.textContent).toBe('AI ideas');
+  });
+
+  it('nothing new: says so under the ideas', async () => {
+    await live({ ai: { state: 'error', code: 'empty' } });
+    expect(screen.getByText(/^No other ideas found/)).toBeTruthy();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(more()).toBeTruthy();
+  });
+
+  it('«More ideas» up to 12 ideas, then a hint that takes its focus', async () => {
+    const set = await live({ ideas: manyIdeas(12) });
+    more().focus();
+    set({ ideas: manyIdeas(13) });
+    expect(screen.queryByRole('button', { name: 'More ideas' })).toBeNull();
+    expect(document.activeElement!.textContent).toBe(
+      'To see other ideas, change the options.',
+    );
   });
 });

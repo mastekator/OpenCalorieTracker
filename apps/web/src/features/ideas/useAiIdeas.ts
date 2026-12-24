@@ -1,5 +1,6 @@
 import {
   IDEA_MIN_KCAL,
+  topProteinOf,
   type IdeaRemaining,
   type MealIdea,
   type MealIdeasRequest,
@@ -13,20 +14,21 @@ import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { useAiConsent } from '../ai/AiConsent';
 import type { IdeasForm } from './IdeasSheet';
 
-/** The AI block of «What to eat?» (ADR-0054 §3, OCT-783 D–F). */
+/** The last request of the AI block of «What to eat?» (ADR-0054 §3, OCT-783 D–F); the ideas are apart. */
 export type AiIdeas =
   /** Nothing to show: not asked yet. */
   | { state: 'idle' }
   /** The demo has no AI: not asked, the sheet points to an own copy (OCT-882). */
   | { state: 'demo' }
   | { state: 'busy' }
-  | { state: 'ok'; ideas: MealIdea[] }
+  /** `added`: how many ideas the answer brought; none after «Back» from a draft. */
+  | { state: 'ok'; added?: number }
   /** Fewer than IDEA_MIN_KCAL left: not asked, the server would refuse. */
   | { state: 'low' }
   | { state: 'offline' }
   /** «Not now» in the consent sheet: nothing was sent. */
   | { state: 'declined' }
-  /** `empty`: no idea fits; otherwise an ApiError code. */
+  /** `empty`: no idea fits, or no new one; otherwise an ApiError code. */
   | { state: 'error'; code: string };
 
 // The server validates the ideas; the client only needs the shape.
@@ -35,15 +37,15 @@ const responseSchema = z.custom<MealIdeasResponse>((v) =>
 );
 /** Server limits of the request (mealIdeasRequestSchema). */
 const HISTORY_MAX = 20;
-const EXCLUDE_MAX = 12;
+/** With more ideas shown than this, no «More ideas»: the request takes no more names. */
+export const EXCLUDE_MAX = 12;
+/** Most ideas in the list; the model may return more than asked. */
+const IDEAS_MAX = 15;
 const NAME_MAX = 80;
 
-type Kept = {
-  ai: AiIdeas;
-  sent: IdeasForm | null;
-  shown: string[];
-  last: string[];
-};
+/** What the ideas were asked with; `left` only when it went into the request. */
+type Sent = { form: IdeasForm; left?: IdeaRemaining };
+type Kept = { ai: AiIdeas; ideas: MealIdea[]; sent: Sent | null };
 // The ideas a draft left from: «Back» shows them again instead of asking (ADR-0054 §4).
 let kept: Kept | null = null;
 /** A new sheet: the ideas a draft left from are gone. */
@@ -58,9 +60,35 @@ const sameForm = (a: IdeasForm, b: IdeasForm) =>
   a.wish.trim() === b.wish.trim() &&
   [...a.chips].sort().join() === [...b.chips].sort().join();
 
+/** Compared as shown, in whole numbers. */
+const sameLeft = (a: IdeaRemaining, b: IdeaRemaining) =>
+  (['kcal', 'proteinG', 'fatG', 'carbsG'] as const).every(
+    (k) => Math.round(a[k] ?? -1) === Math.round(b[k] ?? -1),
+  );
+
+const keyOf = (name: string) => name.slice(0, NAME_MAX).trim().toLowerCase();
+
+/** New ideas go under the shown ones: no repeated name, one dish of the wish, one «Most protein». */
+function append(shown: MealIdea[], batch: MealIdea[]): MealIdea[] {
+  const names = new Set(shown.map((i) => keyOf(i.name)));
+  let named = shown.some((i) => i.named);
+  const added = batch.filter((i) => {
+    const key = keyOf(i.name);
+    // A second `named` is the same dish under a slightly different name.
+    if (names.has(key) || (i.named && named)) return false;
+    names.add(key);
+    named ||= !!i.named;
+    return true;
+  });
+  const list = [...shown, ...added].slice(0, IDEAS_MAX);
+  const top = topProteinOf(list);
+  return list.map((i) => ({ ...i, topProtein: i === top }));
+}
+
 /**
  * Asks the AI once `open` (with what it needs loaded); closing cancels the request and drops
- * the ideas. `stale`: the form changed since the ideas came, «Update ideas» asks again.
+ * the ideas. `stale`: the form or what is left changed since the ideas were asked for, «Update
+ * ideas» asks again. `remaining`: undefined also while it loads.
  */
 export function useAiIdeas(
   open: boolean,
@@ -71,28 +99,27 @@ export function useAiIdeas(
   const withConsent = useAiConsent();
   const online = useOnline();
   const [ai, setAi] = useState<AiIdeas>(() => kept?.ai ?? { state: 'idle' });
-  const [sent, setSent] = useState<IdeasForm | null>(() => kept?.sent ?? null);
+  const [ideas, setIdeas] = useState<MealIdea[]>(() => kept?.ideas ?? []);
+  const [sent, setSent] = useState<Sent | null>(() => kept?.sent ?? null);
   const ctrl = useRef<AbortController | null>(null);
-  // Every name shown in this sheet: «More ideas» never repeats one.
-  const shown = useRef<string[]>(kept?.shown ?? []);
-  const last = useRef<string[]>(kept?.last ?? []);
 
-  const run = (f: IdeasForm, exclude: string[]) => {
+  /** `shown`: the ideas to add to; none starts the list over. */
+  const run = (f: IdeasForm, shown: MealIdea[] = [], left = remaining) => {
     // A demo request would pop «Not in the demo» over the sheet.
     if (DEMO) return setAi({ state: 'demo' });
     ctrl.current?.abort();
-    setSent(f);
-    last.current = exclude;
     // Without «Fit today's budget» the fridge alone is the input (ADR-0055 §5).
     const rest = f.rest || !f.fridge;
+    setIdeas(shown);
+    setSent({ form: f, ...(rest && { left }) });
     // No norm (from the Kitchen) counts as nothing left: the fridge chip can't be turned off then.
-    if (rest && (!remaining || remaining.kcal < IDEA_MIN_KCAL))
+    if (rest && (!left || left.kcal < IDEA_MIN_KCAL))
       return setAi({ state: 'low' });
     if (!online) return setAi({ state: 'offline' });
     const c = (ctrl.current = new AbortController());
     const wish = f.wish.trim();
     const body: MealIdeasRequest = {
-      ...(rest && remaining && { remaining }),
+      ...(rest && left && { remaining: left }),
       ...(f.fridge && { fromFridge: true as const }),
       mealType: f.mealType,
       chips: f.chips,
@@ -100,7 +127,7 @@ export function useAiIdeas(
       history: [
         ...new Set((history ?? []).map((d) => d.name.slice(0, NAME_MAX))),
       ].slice(0, HISTORY_MAX),
-      exclude: exclude.slice(-EXCLUDE_MAX),
+      exclude: shown.map((i) => i.name.slice(0, NAME_MAX)).slice(-EXCLUDE_MAX),
     };
     setAi({ state: 'busy' });
     withConsent(f.fridge ? 'fridge' : 'ideas', () =>
@@ -110,13 +137,13 @@ export function useAiIdeas(
         signal: c.signal,
       }),
     ).then(
-      ({ ideas }) => {
+      ({ ideas: batch }) => {
         if (c.signal.aborted) return;
-        shown.current.push(...ideas.map((i) => i.name.slice(0, NAME_MAX)));
+        const next = append(shown, batch);
+        const added = next.length - shown.length;
+        setIdeas(next);
         setAi(
-          ideas.length
-            ? { state: 'ok', ideas }
-            : { state: 'error', code: 'empty' },
+          added ? { state: 'ok', added } : { state: 'error', code: 'empty' },
         );
       },
       (err: unknown) => {
@@ -134,31 +161,42 @@ export function useAiIdeas(
   useEffect(() => {
     if (!open) return;
     if (kept) kept = null;
-    else run(form, []);
+    else run(form);
     return () => {
       ctrl.current?.abort();
-      shown.current = [];
+      setIdeas([]);
       setAi({ state: 'idle' });
       setSent(null);
     };
     // Once per opening: later form edits wait for «Update ideas».
   }, [open]);
 
+  /** New ideas under the shown ones, for the same form and the same rest. */
+  const more = () => run(sent?.form ?? form, ideas, sent?.left);
+
   return {
     ai,
-    stale: ai.state === 'ok' && !!sent && !sameForm(sent, form),
+    ideas,
+    stale:
+      ideas.length > 0 &&
+      !!sent &&
+      (!sameForm(sent.form, form) ||
+        (!!sent.left && !!remaining && !sameLeft(sent.left, remaining))),
     /** Before leaving for a draft: the same ideas when the sheet comes back. */
     keep: () => {
-      kept = { ai, sent, shown: shown.current, last: last.current };
+      // Leaving cancels the request: with no ideas yet the sheet asks again.
+      if (ai.state === 'busy' && !ideas.length) kept = null;
+      else
+        kept = {
+          ai: ai.state === 'busy' || ai.state === 'ok' ? { state: 'ok' } : ai,
+          ideas,
+          sent,
+        };
     },
-    /** Same request again, after an error or offline. */
-    retry: () => run(form, last.current),
-    /** New ideas, none of the shown ones. */
-    more: () => run(sent ?? form, [...shown.current]),
+    /** Again after an error or offline; adds to the ideas already shown. */
+    retry: () => (ideas.length ? more() : run(form)),
+    more,
     /** The edited form, from scratch; `next`: a chip just switched, before `form` catches up. */
-    update: (next = form) => {
-      shown.current = [];
-      run(next, []);
-    },
+    update: (next = form) => run(next),
   };
 }

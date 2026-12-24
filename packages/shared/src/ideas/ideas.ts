@@ -185,6 +185,23 @@ const restOf = (remaining: IdeaRemaining | undefined) => {
   return { rest, leftOf };
 };
 
+/** The one idea of a list for «Most protein» (ADR-0054 §2a); the dish the wish names never gets it. */
+export function topProteinOf<T extends { totals: Nutrients; named?: unknown }>(
+  items: readonly T[],
+): T | undefined {
+  const share = (n: Nutrients) => (n.kcal > 0 ? (n.proteinG * 4) / n.kcal : 0);
+  return items.reduce<T | undefined>(
+    (best, x) =>
+      !x.named &&
+      x.totals.proteinG >= TOP_PROTEIN_G &&
+      share(x.totals) >= TOP_PROTEIN_SHARE &&
+      (!best || share(x.totals) > share(best.totals))
+        ? x
+        : best,
+    undefined,
+  );
+}
+
 /** Without `remaining`: no cap, no `left`, the input order. `goal` unknown = maintain. */
 function rank<T>(
   items: readonly T[],
@@ -213,16 +230,7 @@ function rank<T>(
     .filter((x) => x !== null)
     .sort((a, b) => a.d - b.d || a.near - b.near);
 
-  const share = (n: Nutrients) => (n.kcal > 0 ? (n.proteinG * 4) / n.kcal : 0);
-  const top = kept.reduce<(typeof kept)[number] | null>(
-    (best, x) =>
-      x.totals.proteinG >= TOP_PROTEIN_G &&
-      share(x.totals) >= TOP_PROTEIN_SHARE &&
-      (!best || share(x.totals) > share(best.totals))
-        ? x
-        : best,
-    null,
-  );
+  const top = topProteinOf(kept);
   if (top) top.topProtein = true;
   for (const x of kept) {
     delete (x as { d?: number }).d;
