@@ -119,3 +119,24 @@ export const ConflictRussian: Story = {
   ...conflict,
   globals: { locale: 'ru' },
 };
+
+/** Both renamed it: a name of 80 characters with a 40-character word wraps in the banner at 320 px. */
+const LONG_NAME =
+  'Supercalifragilisticexpialidociousnessly thick yogurt from the farmers’ market 2';
+export const ConflictLongName: Story = {
+  args: {
+    item: FRIDGE[0],
+    onSave: fn(async () => {
+      throw new ApiError(409, 'fridge_conflict', {
+        ...FRIDGE[0]!,
+        name: LONG_NAME,
+        fridgeRev: 2,
+      });
+    }),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByLabelText('Name'), ' 2');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save' }));
+    await canvas.findByText(/Supercali/);
+  },
+};
