@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { ADMIN, WIDTH_ADMIN } from './e2e/app';
+import { PROVIDER_PORT } from './e2e/fake-provider';
 
 // The built server with the built web app, as in production: `pnpm build` first.
 const PORT = 3310;
@@ -46,6 +47,26 @@ const widthServer = {
   },
 };
 
+// ai-limit.spec.ts sends the server to a fake AI provider: the AI state is one for the whole
+// server, so it has its own.
+const AI_LIMIT_PORT = 3312;
+const AI_LIMIT_DIR = resolve('.e2e-data-ai-limit');
+const AI_LIMIT_SPEC = 'ai-limit.spec.ts';
+const aiLimitServer = {
+  ...webServer,
+  command: `rm -rf "${AI_LIMIT_DIR}" && node apps/server/dist/index.js`,
+  url: `http://localhost:${AI_LIMIT_PORT}/api/config`,
+  env: {
+    ...webServer.env,
+    DATA_DIR: AI_LIMIT_DIR,
+    PORT: String(AI_LIMIT_PORT),
+    PUBLIC_URL: `http://localhost:${AI_LIMIT_PORT}`,
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'fake',
+    AI_BASE_URL: `http://127.0.0.1:${PROVIDER_PORT}/v1`,
+  },
+};
+
 // README screenshots, the demo and the Storybook stories run through their own configs.
 const NOT_HERE = ['readme/**', 'demo.spec.ts', 'stories.spec.ts'];
 
@@ -63,12 +84,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [...NOT_HERE, WIDTH_SPEC],
+      testIgnore: [...NOT_HERE, WIDTH_SPEC, AI_LIMIT_SPEC],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'webkit',
-      testIgnore: [...NOT_HERE, WIDTH_SPEC],
+      testIgnore: [...NOT_HERE, WIDTH_SPEC, AI_LIMIT_SPEC],
       use: { ...devices['Desktop Safari'] },
     },
     {
@@ -79,6 +100,16 @@ export default defineConfig({
         baseURL: `http://localhost:${WIDTH_PORT}`,
       },
     },
+    {
+      name: 'ai-limit',
+      testMatch: AI_LIMIT_SPEC,
+      // One provider port, --repeat-each included.
+      workers: 1,
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://localhost:${AI_LIMIT_PORT}`,
+      },
+    },
   ],
-  webServer: [webServer, widthServer],
+  webServer: [webServer, widthServer, aiLimitServer],
 });

@@ -196,6 +196,11 @@ describe('Model test', () => {
       { status: 'stopped', stopReason: 'auth_error' },
       'Test stopped: key or access error',
     ],
+    [
+      'stopped by the limit',
+      { status: 'stopped', stopReason: 'quota_exceeded' },
+      'Test stopped: the request limit is used up',
+    ],
     ['interrupted', { status: 'interrupted' }, 'Interrupted by a restart'],
   ] as const)('a %s run has no copy buttons', async (_, patch, banner) => {
     const run = runOf({ ...patch, modelsMdRow: undefined, report: undefined });
