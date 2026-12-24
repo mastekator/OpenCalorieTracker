@@ -28,6 +28,7 @@ androidWebViewHierarchy: devtools
     timeout: 30000
 - waitForAnimationToEnd
 
+# iOS reads a row as one text, so the patterns below start with «.*».
 # The code, typed by hand.
 - tapOn: 'Profile'
 - runFlow:
@@ -35,7 +36,7 @@ androidWebViewHierarchy: devtools
     env:
       LABEL: 'Settings'
 - scrollUntilVisible:
-    element: 'Who you split dishes with.*'
+    element: '.*Who you split dishes with.*'
     direction: DOWN
     timeout: 15000
 - waitForAnimationToEnd
@@ -58,17 +59,17 @@ androidWebViewHierarchy: devtools
 - waitForAnimationToEnd
 - tapOn: 'Connect'
 - extendedWaitUntil:
-    visible: 'You share: dishes'
+    visible: '.*You share: dishes'
     timeout: 15000
 
 # A half of the pie goes to Boris.
 - tapOn: 'Today'
 - scrollUntilVisible:
-    element: 'Shared pie.*'
+    element: '.*Shared pie.*'
     direction: DOWN
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: 'Shared pie.*'
+- tapOn: '.*Shared pie.*'
 - scrollUntilVisible:
     element: 'Split'
     direction: DOWN
@@ -81,7 +82,7 @@ androidWebViewHierarchy: devtools
 - waitForAnimationToEnd
 - tapOn: 'Send'
 - extendedWaitUntil:
-    visible: 'Waiting for a reply.*'
+    visible: '.*Waiting for a reply.*'
     timeout: 15000
 
 # A half of his soup comes back: a cold start brings it.
@@ -93,11 +94,11 @@ androidWebViewHierarchy: devtools
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: 'Shared soup'
+    visible: '.*Shared soup.*'
     timeout: 60000
 - waitForAnimationToEnd
 - tapOn: 'Accept'
 - extendedWaitUntil:
-    visible: 'Logged: .*'
+    visible: '.*Logged: .*'
     timeout: 15000
 - assertNotVisible: 'Accept'
