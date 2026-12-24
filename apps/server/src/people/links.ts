@@ -6,6 +6,7 @@ import {
   forgetRecipient,
   type SplitPhoto,
 } from '../splits/close.js';
+import { endFridgeAccess } from '../fridge/end.js';
 import { ApiError } from '../http/errors.js';
 import { bumpPeople } from '../sync/rev.js';
 
@@ -94,6 +95,7 @@ export function readPeople(db: Database, userId: number): Person[] {
     .prepare(
       `SELECT mine.id, u.name, mine.share_dishes AS dishes, theirs.share_dishes AS theirDishes,
          mine.share_recipes AS recipes, theirs.share_recipes AS theirRecipes,
+         mine.share_fridge AS fridge, theirs.share_fridge AS theirFridge,
          mine.last_shared_at AS lastSharedAt
        FROM people mine
        JOIN people theirs ON theirs.user_id = mine.person_id AND theirs.person_id = mine.user_id
@@ -107,15 +109,22 @@ export function readPeople(db: Database, userId: number): Person[] {
     theirDishes: 0 | 1;
     recipes: 0 | 1;
     theirRecipes: 0 | 1;
+    fridge: 0 | 1;
+    theirFridge: 0 | 1;
     lastSharedAt: number | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
-    shares: { dishes: r.dishes === 1, recipes: r.recipes === 1 },
+    shares: {
+      dishes: r.dishes === 1,
+      recipes: r.recipes === 1,
+      fridge: r.fridge === 1,
+    },
     sharesWithMe: {
       dishes: r.theirDishes === 1,
       recipes: r.theirRecipes === 1,
+      fridge: r.theirFridge === 1,
     },
     lastSharedAt:
       r.lastSharedAt === null ? null : new Date(r.lastSharedAt).toISOString(),
@@ -123,7 +132,7 @@ export function readPeople(db: Database, userId: number): Person[] {
 }
 
 /**
- * Removes both sides of a link and closes the offers between them; call inside a transaction, then
+ * Removes both sides of a link, ends the fridge accesses and closes the offers between them; call inside a transaction, then
  * `removeSplitPhotos` with what it returns.
  */
 export function removeLink(
@@ -131,6 +140,9 @@ export function removeLink(
   userId: number,
   personId: number,
 ): SplitPhoto[] {
+  // First: they need the link, and who added what while both accounts are there.
+  endFridgeAccess(db, userId, personId);
+  endFridgeAccess(db, personId, userId);
   db.prepare(
     `DELETE FROM people
      WHERE (user_id = @userId AND person_id = @personId)
