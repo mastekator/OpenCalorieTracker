@@ -374,6 +374,18 @@ export function AgentChat({
 
   /** 9.6: what the saved profile already says. */
   const lower = (s: string) => s.toLocaleLowerCase(locale);
+  const knownGoal = (p: Profile, kind: NonNullable<Profile['goal']>) => {
+    const goal = lower(t(`goal.${kind}`));
+    const to = p.targetWeightKg === null ? null : weight(p.targetWeightKg);
+    // A dialog saved before the body fat goal existed has no such field.
+    if (p.targetFatPct == null)
+      return to ? t('chat.summary.goal_to', { goal, weight: to }) : goal;
+    const fat = fat01(p.targetFatPct);
+    if (to) return t('chat.known_goal_both', { goal, weight: to, fat });
+    return kind === 'maintain'
+      ? t('chat.known_goal_hold', { fat })
+      : t('chat.known_goal_fat', { goal, fat });
+  };
   const known = (p: Profile, diet: string | null) =>
     [
       p.sex && t(`chat.known_sex.${p.sex}`),
@@ -384,16 +396,7 @@ export function AgentChat({
         t('chat.known_activity', {
           name: lower(t(`activity.${p.activity}.name`)),
         }),
-      p.goal &&
-        t('chat.known_goal', {
-          name:
-            p.targetWeightKg === null
-              ? lower(t(`goal.${p.goal}`))
-              : t('chat.summary.goal_to', {
-                  goal: lower(t(`goal.${p.goal}`)),
-                  weight: weight(p.targetWeightKg),
-                }),
-        }),
+      p.goal && t('chat.known_goal', { name: knownGoal(p, p.goal) }),
       diet && t('chat.known_diet', { name: diet }),
     ]
       .filter((s): s is string => !!s)

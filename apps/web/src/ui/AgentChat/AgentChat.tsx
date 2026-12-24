@@ -374,7 +374,10 @@ export function NormSummary({
       day: 'numeric',
       month: 'short',
       timeZone: 'UTC',
-    }).format(new Date(iso));
+    })
+      .format(new Date(iso))
+      // Non-breaking spaces keep each date on one line.
+      .replaceAll(' ', '\u00a0');
 
   const rows: [string, string][] = [];
   if (draft.sex)
@@ -481,11 +484,10 @@ export function NormSummary({
         </Banner>
       ) : pace?.level === 'gain_fast' ? (
         <Banner tone="warning">
-          {/* Non-breaking spaces keep each date on one line. */}
           {pace.source === 'deadline' && draft.deadline && pace.etaDate
             ? t('pace.gain_fast_capped', {
-                date: date(draft.deadline).replaceAll(' ', '\u00a0'),
-                eta: date(pace.etaDate).replaceAll(' ', '\u00a0'),
+                date: date(draft.deadline),
+                eta: date(pace.etaDate),
               })
             : t('pace.gain_fast')}
         </Banner>

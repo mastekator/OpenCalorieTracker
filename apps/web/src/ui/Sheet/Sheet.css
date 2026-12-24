@@ -108,6 +108,11 @@
   padding: 0 var(--screen-gutter) var(--space-4);
 }
 
+/* A Tab stop while nothing inside takes focus (useScrollStop): the sheet would clip an outer ring. */
+.sheet__body:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 .sheet__footer {
   flex: none;
   display: grid;

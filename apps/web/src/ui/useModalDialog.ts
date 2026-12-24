@@ -5,7 +5,9 @@ import {
   type SyntheticEvent,
 } from 'react';
 
-const FOCUSABLE =
+/** Set on a Sheet's scrolling content while it is a Tab stop itself (useScrollStop). */
+export const SCROLL_STOP = 'data-scroll-stop';
+export const FOCUSABLE =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 // Safari (iOS and macOS) doesn't focus a button on click, so the opener would be
@@ -33,7 +35,8 @@ if (typeof document !== 'undefined') {
 // opener and where focus last was inside it; the next one to open in the same
 // tick takes them over. `back` is that spot of the dialog under the closing one:
 // when it reopens, focus goes there instead of data-autofocus. A spot is an index
-// among the focusables, as a Sheet remounts its content on reopen.
+// among the focusables, as a Sheet remounts its content on reopen. The scroll stop is
+// not counted: it comes and goes with the content's height.
 type Spot = { dialog: HTMLDialogElement; at: number };
 type Handoff = {
   opener: HTMLElement | null;
@@ -41,6 +44,7 @@ type Handoff = {
   back: Spot | null;
 };
 let handoff: Handoff | null = null;
+const SPOTS = `:is(${FOCUSABLE}):not([${SCROLL_STOP}])`;
 
 function pass(next: Handoff) {
   handoff = next;
@@ -129,14 +133,14 @@ export function useModalDialog(open: boolean, onClose: () => void) {
           ? event.target.closest<HTMLElement>(FOCUSABLE)
           : null;
       if (el && el !== dialog)
-        at = [...dialog.querySelectorAll(FOCUSABLE)].indexOf(el);
+        at = [...dialog.querySelectorAll(SPOTS)].indexOf(el);
     };
     dialog.addEventListener('focusin', track);
     dialog.addEventListener('pointerdown', track);
     dialog.showModal();
     lockScroll();
     const back = from?.back?.dialog === dialog ? from.back.at : -1;
-    const spot = dialog.querySelectorAll<HTMLElement>(FOCUSABLE)[back];
+    const spot = dialog.querySelectorAll<HTMLElement>(SPOTS)[back];
     if (spot) restore(spot);
     else
       // A field marked in the content (a form's main input) beats the title.

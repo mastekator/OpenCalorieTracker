@@ -232,6 +232,12 @@ export const LeanLoss320Russian: S = {
   globals: { ...phone320, ...ru },
   play: fits,
 };
+/** OCT-1326: «23 мая» stays on one line. */
+export const Summary320Russian: S = {
+  args: Summary.args,
+  globals: { ...phone320, ...ru },
+  play: fits,
+};
 export const Summary320LargeTextRussian: S = {
   args: { ...Summary.args, units: 'us' },
   decorators: [largeText],

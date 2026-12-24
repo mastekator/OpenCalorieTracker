@@ -203,9 +203,9 @@ it('the first load failed: «Try again» brings the list, «Mine» still works',
       : undefined;
   await show();
   await screen.findByText('Couldn’t load the fridge');
-  const asked = calls.length;
   await new Promise((r) => setTimeout(r, 50));
-  expect(calls.length).toBe(asked); // no loop
+  // One from the sync and at most one from the screen, no loop.
+  expect(calls.length).toBeLessThanOrEqual(2);
   down = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await row(/^Milk/);
