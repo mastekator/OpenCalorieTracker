@@ -428,6 +428,15 @@ export const usePeople = () =>
       ((await db.get('kv', 'fullSyncAt')) ? [] : undefined),
   );
 
+/** What sharing a meal needs: its offers, newest first (ADR-0073 §5), and the linked people. */
+export const useMealSharing = (clientId: string) =>
+  useLocal(`sharing:${clientId}`, async (db) => ({
+    splits: (
+      await db.getAllFromIndex('splits', 'mealClientId', clientId)
+    ).reverse(),
+    people: ((await db.get('kv', 'people')) as Person[] | undefined) ?? [],
+  }));
+
 /** Offers waiting for the user's answer, the oldest first (ADR-0073 §4). */
 export const useOffers = () =>
   useLocal(

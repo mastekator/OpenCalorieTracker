@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 export const PEOPLE_PATH = '/settings/people';
+/** `history.state` of the section: open with the sheet for adding someone. */
+export type PeopleState = { add: true };
 export const JOIN_PATH = '/people/join';
 
 /** The invitation code of the opened link: it outlives the sign-in, in this tab only (ADR-0072 §2). */

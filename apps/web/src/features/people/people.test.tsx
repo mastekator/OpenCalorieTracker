@@ -155,6 +155,16 @@ afterEach(async () => {
 });
 
 describe('PeopleScreen: inviting', () => {
+  it('opens with the add sheet when asked for, once (OCT-1262)', async () => {
+    serve();
+    history.replaceState({ add: true }, '');
+    await openEmpty();
+    expect(
+      await screen.findByRole('dialog', { name: 'Add a person' }),
+    ).toBeTruthy();
+    expect(history.state).toBeNull();
+  });
+
   it('makes an invitation: the code, its 24 hours and the lasting connection', async () => {
     await openEmpty();
     await click('Add a person');

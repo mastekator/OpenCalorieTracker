@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import type { MealItemInput } from '@oct/shared';
+import type { MealItemInput, Person } from '@oct/shared';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../../i18n';
 import { renderLoaded } from '../../test-utils';
-import { SplitSheet } from './SplitSheet';
+import { SplitSheet, type Sending } from './SplitSheet';
 
 const pizza: MealItemInput = {
   name: 'Pizza',
@@ -26,7 +26,7 @@ const quick = (kcal: number): MealItemInput => ({
 beforeEach(() => localStorage.setItem(LOCALE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
 
-async function setup(items: MealItemInput[]) {
+async function setup(items: MealItemInput[], sending?: Sending) {
   const onKeep = vi.fn();
   await renderLoaded(
     <I18nProvider>
@@ -35,6 +35,7 @@ async function setup(items: MealItemInput[]) {
         items={items}
         units="metric"
         onKeep={onKeep}
+        sending={sending}
         onClose={() => {}}
       />
     </I18nProvider>,
@@ -106,4 +107,70 @@ it('a dish with only kcal has no weight; 1 kcal cannot be split', async () => {
   expect(button('Keep my share').disabled).toBe(true);
   expect(button('More: Total parts').disabled).toBe(true);
   expect(sides()).toEqual([]);
+});
+
+describe('sending to a person (OCT-1262)', () => {
+  const person = (id: number, name: string): Person => ({
+    id,
+    name,
+    shares: { dishes: true },
+    sharesWithMe: { dishes: true },
+    lastSharedAt: null,
+  });
+  const sending = (over: Partial<Sending> = {}): Sending => ({
+    people: ['Sasha', 'Mom', 'Kim', 'Lee'].map((n, i) => person(i + 1, n)),
+    connected: true,
+    partial: false,
+    busy: false,
+    onSend: vi.fn(),
+    onPeople: vi.fn(),
+    ...over,
+  });
+  const names = () => screen.getAllByRole('radio').map((r) => r.textContent);
+
+  it('three people, the rest under «Show all»; the chosen one is named beside their part', async () => {
+    const s = sending();
+    await setup([pizza], s);
+    expect(names()).toHaveLength(4);
+    fireEvent.click(button('Show all · 4'));
+    expect(names()).toHaveLength(5);
+    fireEvent.click(screen.getByRole('radio', { name: 'Lee' }));
+    expect(sides()[1]).toMatch(/^Lee500 kcal/);
+    // No photo in the meal: no switch, and nothing is asked of the server.
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(button('Send'));
+    expect(s.onSend).toHaveBeenCalledWith({
+      person: s.people[3],
+      parts: 2,
+      mine: 1,
+      withPhoto: false,
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /^Just my share/ }));
+    expect(sides()).toHaveLength(1);
+    expect(button('Keep my share')).toBeTruthy();
+  });
+
+  it('reads the whole-photo warning with the switch, only while the photo is on (AC-B.12)', async () => {
+    await setup([pizza], sending({ photo: {}, partial: true }));
+    const toggle = screen.getByRole('switch', { name: 'Include photo' });
+    const warning = () =>
+      document.getElementById(toggle.getAttribute('aria-describedby') ?? '')
+        ?.textContent;
+    expect(warning()).toMatch(/will see the whole photo/);
+    fireEvent.click(toggle);
+    expect(warning()).toBeUndefined();
+    expect(screen.queryByText(/will see the whole photo/)).toBeNull();
+  });
+
+  it('the demo says why there is nobody (AC-I.7)', async () => {
+    await setup(
+      [pizza],
+      sending({ people: [], connected: false, block: 'demo' }),
+    );
+    expect(
+      screen.getByText('Sending isn’t available in the demo'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a person' })).toBeNull();
+    expect(button('Keep my share').disabled).toBe(false);
+  });
 });

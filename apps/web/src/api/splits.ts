@@ -1,0 +1,14 @@
+import { z } from 'zod';
+import type { SplitInput, SplitResult } from '@oct/shared';
+import { api } from './client';
+
+// Our own server: trust the shape. Session only and never queued (ADR-0073 §3, §5).
+const post = (path: string, body?: unknown) =>
+  api(`/api/splits${path}`, z.custom<SplitResult>(), { method: 'POST', body });
+
+export const createSplit = (input: SplitInput) => post('', input);
+
+export const recallSplit = (id: number, restore: boolean) =>
+  post(`/${id}/recall`, { restore });
+
+export const restoreSplit = (id: number) => post(`/${id}/restore`);

@@ -2502,11 +2502,88 @@ export const en = {
       'No more than {count} parts: each would have under {min} (“{dish}”).',
     too_small: 'Can’t be split: each part would have under {min} (“{dish}”).',
     done: 'Only your share is left',
+    with: 'Split with',
+    only: 'Just my share',
+    only_hint: 'Don’t send to anyone',
+    show_all: 'Show all · {count}',
+    open_people: 'Open People',
+    open_people_hint:
+      'You aren’t sharing dishes with anyone yet. Turn it on for the person you want.',
+    block: {
+      demo: 'Sending isn’t available in the demo',
+      offline: 'Needs a connection',
+      unsynced: 'This entry has to sync first',
+      conflict: 'First choose which version of this entry to keep',
+    },
+    photo: 'Include photo',
+    photo_whole: '{name} will see the whole photo, not just this dish.',
+    send: 'Send',
+    sending: 'Sending…',
+    notice:
+      '{name} will see this next time they open the app. No notification is sent.',
+    sent: 'Sent · {name}',
+    no_photo: 'Send without photo',
+    err: {
+      photo:
+        'The photo couldn’t be copied, so nothing was sent. Your entry hasn’t changed.',
+      limit:
+        '{name} already has 20 unanswered offers from you. Wait for a reply or withdraw some.',
+      access:
+        'Couldn’t send: the connection or access has changed. Your entry hasn’t changed.',
+      changed:
+        'This entry has changed on another device. Check the numbers and send again.',
+      unsynced: 'This entry hasn’t synced yet, so nothing was sent. Try again.',
+      no_answer:
+        'No answer from the server. Try again: nothing will be split twice.',
+      failed: 'Couldn’t send. Your entry hasn’t changed. Try again.',
+    },
+    shared: 'Shared',
+    whole: {
+      breakfast: 'Whole breakfast',
+      lunch: 'Whole lunch',
+      dinner: 'Whole dinner',
+      snack: 'Whole snack',
+    },
+    gave: 'gave {n}\u00a0of\u00a0{total}\u00a0parts',
+    no_name: 'Deleted account',
+    status: {
+      waiting: {
+        one: 'Waiting for a reply · {count}\u00a0day left',
+        other: 'Waiting for a reply · {count}\u00a0days left',
+      },
+      accepted: 'Accepted',
+      declined: 'Declined',
+      expired: 'Expired',
+      recalled: 'Withdrawn',
+      canceled: 'Canceled: no longer connected',
+      restored: 'Whole restored',
+    },
+    recall: 'Withdraw',
+    restore: 'Restore the whole',
+    later: {
+      offline: 'You can change this once you’re online.',
+      unsynced: 'You can restore the whole once this entry has synced.',
+      conflict:
+        'You can restore the whole once you choose which version to keep.',
+    },
+    ask: {
+      title: 'Withdraw the offer?',
+      body: 'What should stay in your diary?',
+      keep: 'Keep my part',
+      cancel: 'Don’t withdraw',
+    },
+    recalled: 'Offer withdrawn',
+    restored: 'The whole is back in your diary',
+    restored_dish: 'The part you gave was added as a separate dish',
+    accepted: '{name} has already accepted, so this can’t be withdrawn.',
+    closed: '{name} · {status}. Your entry hasn’t changed.',
+    restore_unsynced: 'This entry hasn’t synced yet. Try again a bit later.',
+    restore_no_answer: 'No answer from the server. Try again.',
   },
   recalc: {
     whole: {
       title: 'Recalculate the whole?',
-      body: 'The photo shows all the food, so the result will be for all of it. You’ll need to set your share again.',
+      body: 'The photo shows all the food, so the result will be for all of it. You’ll need to set your share again. Nothing is sent to the other person.',
     },
     banner: {
       title: 'AI is back',

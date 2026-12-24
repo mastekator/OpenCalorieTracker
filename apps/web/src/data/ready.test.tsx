@@ -71,10 +71,13 @@ const item = (grams: number, readyDishId: number) => ({
   readyDishId,
 });
 
-/** A base of an older version with the stores of today. */
+/** A base of an older version with the stores of today, except the ones an upgrade adds. */
 async function openOld(version: number) {
   const now = await openUserDb(7);
-  const stores = [...now.objectStoreNames].map((name) => {
+  const names = [...now.objectStoreNames].filter(
+    (name) => name !== 'splits' || version >= 14,
+  );
+  const stores = names.map((name) => {
     const { keyPath, autoIncrement, indexNames } = now
       .transaction(name)
       .objectStore(name);
@@ -149,6 +152,16 @@ describe('ready dishes on the device (ADR-0047 §5)', () => {
     // From 0: `rev` of version 12 is already past the people.
     expect(fetch.mock.calls[0]![0]).toBe('/api/sync?since=0');
     expect(await db.get('kv', 'people')).toEqual([anna]);
+  });
+
+  it('the upgrade from version 13 pulls the sent offers (ADR-0073 §5)', async () => {
+    const v13 = await openOld(13);
+    await v13.put('kv', 5, 'rev');
+    await v13.put('kv', 1, 'fullSyncAt');
+    v13.close();
+    db = await openUserDb(7);
+    expect(await db.getAll('splits')).toEqual([]);
+    expect(await db.get('kv', 'fullSyncAt')).toBeUndefined();
   });
 
   it('a pull stores ready dishes', async () => {

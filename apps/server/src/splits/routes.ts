@@ -33,6 +33,7 @@ interface SplitRow {
   id: number;
   meal_client_id: string;
   to_name: string | null;
+  dish_name: string | null;
   parts: number;
   mine: number;
   items: string | null;
@@ -49,6 +50,7 @@ const toSplit = (r: SplitRow): Split => ({
   id: r.id,
   mealClientId: r.meal_client_id,
   toName: r.to_name,
+  dishName: r.dish_name,
   status: r.status,
   parts: r.parts,
   mine: r.mine,
@@ -214,10 +216,10 @@ export function splitRoutes(deps: AppDeps) {
           }));
           const split = db
             .prepare(
-              `INSERT INTO splits (client_id, from_user, to_user, to_name, meal_client_id, eaten_at,
+              `INSERT INTO splits (client_id, from_user, to_user, to_name, meal_client_id, dish_name, eaten_at,
                  meal_type, prev_day, parts, mine, items, was_split, after_rev, photo_id, photo_full,
                  expires_at, created_at, rev)
-               VALUES (?, ?, ?, (SELECT name FROM users WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               VALUES (?, ?, ?, (SELECT name FROM users WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                RETURNING *`,
             )
             .get(
@@ -226,6 +228,7 @@ export function splitRoutes(deps: AppDeps) {
               p.toUser,
               p.toUser,
               input.mealClientId,
+              input.dish === undefined ? null : p.before[0]!.name,
               p.row.eaten_at,
               p.row.meal_type,
               Number(
