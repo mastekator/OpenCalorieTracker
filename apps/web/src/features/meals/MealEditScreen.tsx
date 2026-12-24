@@ -151,6 +151,7 @@ import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { Segment } from '../../ui/Segment/Segment';
 import { Sheet } from '../../ui/Sheet/Sheet';
 import { useDismissToast, useToast } from '../../ui/Toast/Toast';
+import { bottomBar } from '../../ui/Toast/bottomBar';
 import { PhotoViewer, ViewerMark } from '../../ui/PhotoViewer/PhotoViewer';
 import { unitOf } from '../../ui/weightUnits';
 import { diaryDay, localToday } from '../diary/day';
@@ -2154,7 +2155,7 @@ export function MealEditScreen({
             )}
           </div>
         </div>
-        <footer className="meal-edit__footer">
+        <footer className="meal-edit__footer" ref={bottomBar}>
           {canRefine && (
             <RefineBar
               value={refineText}

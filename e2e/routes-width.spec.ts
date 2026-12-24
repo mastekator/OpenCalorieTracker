@@ -693,6 +693,90 @@ test.describe('every screen fits the window', () => {
           if (problems.length) throw new Error(problems.join('\n\n'));
         });
 
+  // OCT-1334: a toast stands above the screen's bottom block, else where it always did.
+  test('a toast covers no bottom button', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('oct.locale', 'en'));
+    await mockOutside(page);
+    const login = await page.request.post('/api/auth/login', {
+      data: WIDTH_ADMIN,
+    });
+    expect(login.ok()).toBe(true);
+    const settings = await page.request.patch('/api/account/settings', {
+      data: { locale: 'en' },
+    });
+    expect(settings.ok()).toBe(true);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('.meal-row').first()).toBeVisible();
+
+    /** Where a toast would be now: drawn in the app's own live region. */
+    const toast = (selector: string) =>
+      page.evaluate((selector) => {
+        const host = document.querySelector('.toast')!;
+        host.innerHTML =
+          '<div class="toast__inner"><span class="toast__text">Copied</span></div>';
+        const { top, bottom } = host.getBoundingClientRect();
+        host.innerHTML = '';
+        const bar = document.querySelector(selector)?.getBoundingClientRect();
+        return { top, bottom, bar: bar && { top: bar.top, h: bar.height } };
+      }, selector);
+    // The tab bar's 49px and a gap of 8.
+    const tabbed = await toast('.tabbar');
+    expect(tabbed.bottom).toBeCloseTo(800 - 49 - 8, 0);
+
+    for (const [url, bar] of [
+      [`/meal/${seeded.meal}`, '.meal-edit__footer'],
+      [`/kitchen/${seeded.recipe}/cook`, '.cook__bar'],
+      [REPORT_URL, '.report-bar'],
+      ['/profile', '.save-bar'],
+      [
+        `/oauth/authorize?${new URLSearchParams({
+          client_id: 'width',
+          redirect_uri: `https://${HOST}/callback`,
+          response_type: 'code',
+          code_challenge: 'c'.repeat(43),
+          code_challenge_method: 'S256',
+        })}`,
+        '.consent__foot',
+      ],
+    ] as const) {
+      await page.goto(url);
+      if (bar === '.save-bar') {
+        await expect(page.locator('.profile__diet-custom')).toBeVisible();
+        // Nothing to save: the bar is hidden and does not lift the toast.
+        expect((await toast(bar)).bottom).toBeCloseTo(tabbed.bottom, 0);
+        await page.getByRole('radio', { name: 'Male', exact: true }).click();
+      }
+      await expect(page.locator(bar)).toBeVisible();
+      // At the top of the page and at its end, where a sticky block leaves the edge.
+      for (const end of [false, true]) {
+        await page.evaluate(
+          (end) => scrollTo(0, end ? document.body.scrollHeight : 0),
+          end,
+        );
+        await expect(async () => {
+          const at = await toast(bar);
+          expect(at.bar!.top - at.bottom, `${url}, end: ${end}`).toBeCloseTo(
+            8,
+            0,
+          );
+        }).toPass({ timeout: 3000 });
+      }
+    }
+
+    // From a screen with a block to one with tabs, without a reload.
+    await page.goto(`/meal/${seeded.meal}`);
+    await expect(page.locator('.meal-edit__footer')).toBeVisible();
+    await page.evaluate(() => {
+      history.pushState(null, '', '/');
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.locator('.tabbar')).toBeVisible();
+    expect((await toast('.tabbar')).bottom).toBeCloseTo(tabbed.bottom, 0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect((await toast('.tabbar')).bottom).toBeCloseTo(800 - 32, 0);
+  });
+
   // OCT-1034: large text on a narrow phone, «/ norm» of each macro wraps instead of overlapping.
   for (const locale of ['en', 'ru'] as const)
     test(`Today macros at 320 px with 150 % text (${locale})`, async ({

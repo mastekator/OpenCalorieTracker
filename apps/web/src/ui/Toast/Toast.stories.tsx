@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { largerText, pastBox, pastWindow } from '../../../.storybook/largeText';
 import { useT } from '../../i18n';
 import { Button } from '../Button/Button';
-import { ToastProvider, useToast } from './Toast';
+import { SaveBar } from '../SaveBar/SaveBar';
+import { ToastProvider, useToast, type ToastOptions } from './Toast';
 
 type Props = {
   icon?: boolean;
@@ -123,4 +126,161 @@ export const CopyDayDark: Story = {
 export const CopyDayDesktop: Story = {
   args: { icon: true, copy: 'day', ms: 5000 },
   globals: { viewport: { value: 'desktop' } },
+};
+
+const TEXTS = {
+  short: 'report.share.copied',
+  // 80 characters.
+  long: 'Chicken soup with homemade noodles, carrots, parsley and a spoon of sour cream!!',
+  // A name of 60 characters.
+  name: 'Sent · Alexandria Konstantinopolskaya-Wolfeschlegelstein of Riverso',
+  // A word of 40 letters.
+  word: 'Donaudampfschifffahrtselektrizitaetenhau',
+} as const;
+
+/** One toast that stays, with one or two actions. */
+function Fit({ text, two }: { text: keyof typeof TEXTS; two?: boolean }) {
+  const { t } = useT();
+  const show = useToast();
+  useEffect(() => {
+    const toast: ToastOptions = {
+      text: text === 'short' ? t(TEXTS.short) : TEXTS[text],
+      icon: check,
+      action: { label: t('copy.undo'), onClick: () => {} },
+      secondary: two ? { label: t('copy.open'), onClick: () => {} } : undefined,
+      ms: 600_000,
+    };
+    show(toast);
+  }, [show, t, text, two]);
+  return null;
+}
+
+const toastOf = () =>
+  waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.toast__inner');
+    expect(el).not.toBeNull();
+    return el!;
+  });
+
+/** 320 px: everything stays inside the toast, the text is not under an action, every action is tappable. */
+const fits = async () => {
+  const inner = await toastOf();
+  await document.fonts.ready;
+  expect(pastWindow(document.body, '.toast *')).toEqual([]);
+  expect(pastBox(document.body, '.toast__inner')).toEqual([]);
+  const text = inner.querySelector('.toast__text')!.getBoundingClientRect();
+  for (const button of inner.querySelectorAll('button')) {
+    const b = button.getBoundingClientRect();
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.left >= text.right - 0.5 || b.top >= text.bottom - 8.5).toBe(true);
+    expect(
+      document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2),
+    ).toBe(button);
+  }
+  return inner;
+};
+
+const fit = (
+  text: keyof typeof TEXTS,
+  two = false,
+  large = false,
+  globals: Record<string, string> = {},
+): Story => ({
+  render: () => <Fit text={text} two={two} />,
+  globals: { viewport: { value: 'phone320' }, ...globals },
+  decorators: large ? [largerText] : [],
+  play: async () => {
+    await fits();
+  },
+});
+
+/** OCT-1334: a short toast keeps one line, 44 px. */
+export const Short320: Story = {
+  ...fit('short'),
+  play: async () => {
+    const inner = await fits();
+    expect(inner.offsetHeight).toBe(44);
+  },
+};
+export const Short320Russian: Story = {
+  ...Short320,
+  globals: { ...Short320.globals, locale: 'ru' },
+};
+export const Short320LargeText = fit('short', false, true);
+export const Long320 = fit('long');
+export const Long320Dark = fit('long', false, false, { theme: 'dark' });
+export const Long320LargeText = fit('long', false, true);
+export const Long320LargeTextDark = fit('long', false, true, { theme: 'dark' });
+export const Name320 = fit('name', false, false, { locale: 'ru' });
+export const Name320LargeText = fit('name', false, true, { locale: 'ru' });
+export const Word320 = fit('word');
+export const Word320LargeText = fit('word', false, true, { locale: 'ru' });
+export const LongTwo320 = fit('long', true, false, { locale: 'ru' });
+export const LongTwo320Dark = fit('long', true, false, {
+  locale: 'ru',
+  theme: 'dark',
+});
+export const LongTwo320LargeText = fit('long', true, true, { locale: 'ru' });
+export const LongTwo320LargeTextDark = fit('long', true, true, {
+  locale: 'ru',
+  theme: 'dark',
+});
+export const NameTwo320LargeText = fit('name', true, true, { locale: 'ru' });
+export const WordTwo320 = fit('word', true);
+export const WordTwo320LargeText = fit('word', true, true, { locale: 'ru' });
+
+/** A screen with a bottom block that grows and goes away. */
+function WithBar() {
+  const [state, setState] = useState<'bar' | 'tall' | 'none'>('bar');
+  return (
+    <>
+      <Fit text="short" />
+      <div style={{ display: 'grid', gap: 'var(--space-2)' }}>
+        {(['bar', 'tall', 'none'] as const).map((s) => (
+          <Button key={s} variant="tonal" onClick={() => setState(s)}>
+            {s}
+          </Button>
+        ))}
+      </div>
+      {state !== 'none' && (
+        <SaveBar
+          preview={
+            state === 'tall' ? '1 810 kcal '.repeat(12).trim() : '1 810 kcal'
+          }
+          onSave={() => {}}
+        />
+      )}
+    </>
+  );
+}
+
+/** OCT-1334: the toast stands on the screen's bottom block, follows its height and comes back down. */
+export const AboveBottomBar: Story = {
+  render: () => <WithBar />,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await toastOf();
+    const bottom = () =>
+      document.querySelector('.toast__inner')!.getBoundingClientRect().bottom;
+    const above = () =>
+      waitFor(() => {
+        const bar = document.querySelector('.save-bar')!;
+        const gap = bar.getBoundingClientRect().top - bottom();
+        expect(Math.abs(gap - 8)).toBeLessThanOrEqual(1);
+      });
+    await above();
+    const low = bottom();
+    await userEvent.click(canvas.getByRole('button', { name: 'tall' }));
+    await above();
+    expect(bottom()).toBeLessThan(low - 20);
+    await userEvent.click(canvas.getByRole('button', { name: 'none' }));
+    await waitFor(() => expect(bottom()).toBeGreaterThan(low + 20));
+    await userEvent.click(canvas.getByRole('button', { name: 'bar' }));
+    await above();
+  },
+};
+export const AboveBottomBarDark: Story = {
+  ...AboveBottomBar,
+  globals: { ...AboveBottomBar.globals, theme: 'dark' },
 };

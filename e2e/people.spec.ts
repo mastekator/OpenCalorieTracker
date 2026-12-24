@@ -77,8 +77,20 @@ test('a part of a meal goes to a person: undone, withdrawn, declined and brought
     await expect(anna.getByText('Sent · Boris')).toBeVisible();
     await expect(weight).toHaveValue('125');
   };
+  // A phone: the toast stands above «Save», and both can be pressed (OCT-1334).
+  const desktop = anna.viewportSize()!;
+  await anna.setViewportSize({ width: 390, height: 844 });
   await send();
-  await anna.getByRole('button', { name: 'Undo' }).click();
+  const save = anna.getByRole('button', { name: 'Save', exact: true });
+  const undo = anna.getByRole('button', { name: 'Undo' });
+  await expect(async () => {
+    const toast = (await anna.locator('.toast__inner').boundingBox())!;
+    const footer = (await anna.locator('.meal-edit__footer').boundingBox())!;
+    expect(toast.y + toast.height).toBeLessThanOrEqual(footer.y);
+  }).toPass({ timeout: 2000 });
+  await save.click({ trial: true });
+  await undo.click();
+  await anna.setViewportSize(desktop);
   await expect(weight).toHaveValue('250');
   await expect(anna.getByText('Whole restored')).toBeVisible();
 

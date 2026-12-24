@@ -20,6 +20,7 @@ import { Mark } from '../../ui/Mark/Mark';
 import { useOnline } from '../../ui/OfflineBar/OfflineBar';
 import { ScreenState } from '../../ui/ScreenState/ScreenState';
 import { useToast } from '../../ui/Toast/Toast';
+import { bottomBar } from '../../ui/Toast/bottomBar';
 import { mcpModules } from './McpScreen';
 import '../../app/LoginScreen.css';
 import './OauthConsentScreen.css';
@@ -228,7 +229,7 @@ export function OauthConsentScreen({
         <Banner tone="warning">{t('oauth.warn')}</Banner>
         <p className="list__footer">{t('oauth.note')}</p>
       </div>
-      <div className="consent__foot">
+      <div className="consent__foot" ref={bottomBar}>
         {!online && <p className="consent__offline">{t('oauth.offline')}</p>}
         <Button
           loading={busy}
