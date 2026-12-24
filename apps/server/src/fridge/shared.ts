@@ -4,7 +4,7 @@ import { dishFor, readyRows } from '../recipes/ready.js';
 import { itemFor, type FridgeRow } from './routes.js';
 
 /** Older dishes are not sent to others, even with something left. */
-const READY_SHARED_MS = 30 * 86_400_000;
+export const READY_SHARED_MS = 30 * 86_400_000;
 
 /**
  * The owner's fridge as `viewerId` sees it (ADR-0075 §2, ADR-0081); check `sharesWith` in the same

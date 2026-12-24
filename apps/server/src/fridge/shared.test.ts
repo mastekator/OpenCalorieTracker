@@ -1355,3 +1355,377 @@ describe('ending the access', () => {
     expect(await ended(t)).toBeNull();
   });
 });
+
+describe('moving one’s own fridge to a shared one', () => {
+  type Moved = { status: number; body: { items: number; dishes: number } };
+  const move = (t: T, clientId: string, q = t.q, who = t.bob) =>
+    who.call('POST', `/fridge/transfer${q}`, { clientId }) as Promise<Moved>;
+  const undo = (t: T, clientId: string, q = t.q, who = t.bob) =>
+    who.call('POST', `/fridge/transfer/undo${q}`, {
+      clientId,
+    }) as Promise<Moved>;
+  const answer = (items: number, dishes: number) => ({
+    status: 200,
+    body: { items, dishes },
+  });
+  const FULL = { status: 409, body: { error: { code: 'limit_reached' } } };
+  /** Live items as `who`'s app gets them, by id. */
+  const items = async (who: T['ann']) =>
+    ((await who.sync()).fridgeItems ?? [])
+      .filter((i) => i.deletedAt === null)
+      .sort((a, b) => a.id - b.id);
+  /** Ready dishes with what is left after everyone's portions. */
+  const dishes = (t: T, who: T['ann']) =>
+    t.db
+      .prepare(
+        `SELECT d.id, d.name, d.added_by AS addedBy, d.recipe_id AS recipeId, d.cooked_at AS cookedAt,
+           ROUND(d.initial_g + d.adjust_g - (SELECT COALESCE(SUM(grams + COALESCE(given_g, 0)), 0)
+             FROM meal_items WHERE ready_dish_id = d.id), 6) AS leftG
+         FROM ready_dishes d WHERE d.user_id = ? AND d.discarded_at IS NULL ORDER BY d.id`,
+      )
+      .all(who.id) as {
+      id: number;
+      name: string;
+      addedBy: number;
+      recipeId: number;
+      cookedAt: number;
+      leftG: number;
+    }[];
+  const linkOf = (t: T, recipeId: number) =>
+    t.db
+      .prepare(
+        'SELECT fridge_item_id FROM recipe_ingredients WHERE recipe_id = ?',
+      )
+      .pluck()
+      .get(recipeId);
+  const setLink = (t: T, recipeId: number, itemId: number) =>
+    t.db
+      .prepare(
+        'UPDATE recipe_ingredients SET fridge_item_id = ? WHERE recipe_id = ?',
+      )
+      .run(itemId, recipeId);
+  const fill = (t: T, userId: number, n: number) =>
+    t.db
+      .prepare(
+        `WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
+         INSERT INTO fridge_items (user_id, added_by, name, name_key, qty, unit, source, created_at, rev)
+         SELECT ?, ?, 'x', 'x', 1, 'g', 'manual', 0, 0 FROM k`,
+      )
+      .run(n, userId, userId);
+
+  /** Bob's own: milk twice, an empty item, a dish with 700 g left; Ann has the same milk. */
+  async function filled() {
+    const t = await setup();
+    const anns = await t.add(t.ann);
+    const own = [
+      await t.add(
+        t.bob,
+        milk({
+          barcode: '4006381333931',
+          per100: { kcal: 60, proteinG: 3, fatG: 3, carbsG: 5 },
+        }),
+      ),
+      await t.add(t.bob, milk({ qty: 200 })),
+      await t.add(
+        t.bob,
+        milk({ name: 'Eggs', qty: 0, unit: 'pcs', pieceG: 55 }),
+      ),
+    ];
+    const recipe = await t.recipe(t.bob, 'Bob’s');
+    setLink(t, recipe.id, own[2]!.id);
+    const dish = await t.keep(t.bob, recipe.id);
+    const meal = await eat(t.bob, dish, 500);
+    return { ...t, anns, own, recipeId: recipe.id, dish, meal };
+  }
+  const editPortion = async (t: T, meal: Meal, dish: ReadyDish, g: number) =>
+    expect(
+      await t.bob.call('PATCH', `/meals/${meal.id}`, {
+        baseRev: meal.editRev,
+        items: [portion(dish, g)],
+      }),
+    ).toMatchObject({ status: 200 });
+
+  it('moves items and dishes as they are, links of one’s recipes too (AC-C.12, C.13)', async () => {
+    const t = await filled();
+    const annsRecipe = await t.recipe(t.ann);
+    setLink(t, annsRecipe.id, t.anns.id);
+    const [was] = dishes(t, t.bob);
+    const since = (await t.bob.sync()).rev;
+    expect(await move(t, randomUUID())).toEqual(answer(3, 1));
+
+    expect(await items(t.bob)).toEqual([]);
+    expect(dishes(t, t.bob)).toEqual([]);
+    const [first, ...moved] = await items(t.ann);
+    // The same product stays a row of its own, and what was there is as it was.
+    expect(first).toEqual(t.anns);
+    expect(moved).toEqual(
+      t.own.map((i) => ({
+        ...i,
+        id: expect.any(Number),
+        createdAt: expect.any(String),
+        fridgeRev: expect.any(Number),
+        addedBy: t.ids.annToBob,
+      })),
+    );
+    const seen = await t.read();
+    expect(seen.items.map((i) => i.addedBy)).toEqual([
+      t.ids.bobToAnn,
+      'me',
+      'me',
+      'me',
+    ]);
+    expect(seen.ready).toMatchObject([{ poolG: 700, addedBy: 'me' }]);
+    expect(dishes(t, t.ann)).toEqual([
+      { ...was, id: expect.any(Number), addedBy: t.bob.id, leftG: 700 },
+    ]);
+    expect(linkOf(t, t.recipeId)).toBe(moved[2]!.id);
+    expect(linkOf(t, annsRecipe.id)).toBe(t.anns.id);
+    // Bob's other devices are told of everything.
+    const sent = await t.bob.sync(since);
+    expect(sent.fridgeItems!.every((i) => i.deletedAt !== null)).toBe(true);
+    expect(sent.fridgeItems).toHaveLength(3);
+    expect(sent.readyDishes).toMatchObject([
+      { discardedAt: expect.any(String) },
+    ]);
+    expect(sent.recipes!.map((r) => r.id)).toEqual([t.recipeId]);
+  });
+
+  it('keeps the order items were added in', async () => {
+    const t = await setup();
+    const late = await t.add(t.bob, milk({ name: 'Late' }));
+    await t.add(t.bob, milk({ name: 'Early' }));
+    t.db
+      .prepare(
+        'UPDATE fridge_items SET created_at = created_at + 60000 WHERE id = ?',
+      )
+      .run(late.id);
+    await move(t, randomUUID());
+    expect((await items(t.ann)).map((i) => i.name)).toEqual(['Early', 'Late']);
+  });
+
+  it('leaves dishes that are eaten up or older than 30 days', async () => {
+    const t = await setup();
+    const { id } = await t.recipe(t.bob);
+    const eaten = await t.keep(t.bob, id);
+    const old = await t.keep(t.bob, id);
+    t.db
+      .prepare('UPDATE ready_dishes SET initial_g = 0.8 WHERE id = ?')
+      .run(eaten.id);
+    // 0.8 − (0.7 + 0.1) is a bit over zero in floats.
+    for (const g of [0.7, 0.1]) await eat(t.bob, eaten, g);
+    t.db
+      .prepare('UPDATE ready_dishes SET cooked_at = ? WHERE id = ?')
+      .run(Date.now() - 31 * DAY, old.id);
+    expect(await move(t, randomUUID())).toEqual(answer(0, 0));
+    expect(dishes(t, t.ann)).toEqual([]);
+    expect(dishes(t, t.bob).map((d) => d.id)).toEqual([eaten.id, old.id]);
+  });
+
+  it('all or nothing: the limit of either fridge, a failure (AC-C.11)', async () => {
+    const t = await filled();
+    fill(t, t.ann.id, FRIDGE_ITEMS_LIMIT - 3);
+    let before = t.dump();
+    const id = randomUUID();
+    expect(await move(t, id)).toMatchObject(FULL);
+    expect(t.dump()).toEqual(before);
+    await t.ann.call('DELETE', `/fridge/items/${t.anns.id}`);
+
+    // The last write of each: a failure there takes everything back.
+    const failing = async (act: () => Promise<Moved>) => {
+      t.db.exec(
+        `CREATE TRIGGER fail BEFORE UPDATE OF rev ON recipes BEGIN SELECT RAISE(ABORT, 'x'); END`,
+      );
+      const before = t.dump();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect((await act()).status).toBe(500);
+      expect(t.dump()).toEqual(before);
+      t.db.exec('DROP TRIGGER fail');
+    };
+    await failing(() => move(t, id));
+    expect(await move(t, id)).toEqual(answer(3, 1));
+
+    fill(t, t.bob.id, FRIDGE_ITEMS_LIMIT - 2);
+    before = t.dump();
+    expect(await undo(t, id)).toMatchObject(FULL);
+    expect(t.dump()).toEqual(before);
+    t.db
+      .prepare(
+        "DELETE FROM fridge_items WHERE id = (SELECT MAX(id) FROM fridge_items WHERE user_id = ? AND name = 'x')",
+      )
+      .run(t.bob.id);
+    await failing(() => undo(t, id));
+    expect(await undo(t, id)).toEqual(answer(3, 1));
+  });
+
+  it('undo brings back what is there now, and only that', async () => {
+    const t = await filled();
+    // One of Bob's was put there by Carl: it stays Carl's.
+    t.db
+      .prepare('UPDATE fridge_items SET added_by = ? WHERE id = ?')
+      .run(t.carl.id, t.own[0]!.id);
+    const id = randomUUID();
+    await move(t, id);
+    const [, first, second, eggs] = await items(t.ann);
+    const [dish] = dishes(t, t.ann);
+    await t.ann.call('PUT', `/fridge/items/${first!.id}`, {
+      name: 'Milk 1%',
+      qty: 3,
+      unit: 'pcs',
+      pieceG: 900,
+      source: 'manual',
+    });
+    await t.ann.call('DELETE', `/fridge/items/${second!.id}`);
+    await eat(t.ann, { ...t.dish, id: dish!.id }, 150);
+    await eat(t.bob, { ...t.dish, id: dish!.id }, 50);
+
+    expect(await undo(t, id)).toEqual(answer(2, 1));
+    expect(await items(t.bob)).toMatchObject([
+      {
+        id: t.own[0]!.id,
+        name: 'Milk 1%',
+        qty: 3,
+        unit: 'pcs',
+        pieceG: 900,
+        per100: null,
+        barcode: null,
+        createdAt: t.own[0]!.createdAt,
+        addedBy: null,
+      },
+      { id: t.own[2]!.id, name: 'Eggs', qty: 0, addedBy: 'me' },
+    ]);
+    // Portions of the old dish are counted still: 1200 − 500 and then − 150 − 50.
+    expect(dishes(t, t.bob)).toMatchObject([{ id: t.dish.id, leftG: 500 }]);
+    expect(await items(t.ann)).toEqual([t.anns]);
+    expect(dishes(t, t.ann)).toEqual([]);
+    expect(linkOf(t, t.recipeId)).toBe(t.own[2]!.id);
+    expect(eggs!.id).not.toBe(t.own[2]!.id);
+  });
+
+  it('undo leaves a dish the owner discarded or ate up', async () => {
+    const t = await setup();
+    const { id: recipeId } = await t.recipe(t.bob);
+    await t.keep(t.bob, recipeId);
+    const second = await t.keep(t.bob, recipeId);
+    const id = randomUUID();
+    expect(await move(t, id)).toEqual(answer(0, 2));
+    const [a, b] = dishes(t, t.ann);
+    await t.ann.call('PATCH', `/ready-dishes/${a!.id}`, { discarded: true });
+    await eat(t.ann, { ...second, id: b!.id }, 1200);
+    expect(await undo(t, id)).toEqual(answer(0, 0));
+    expect(dishes(t, t.bob)).toEqual([]);
+  });
+
+  it('undo skips what was brought back by hand before it', async () => {
+    const t = await filled();
+    const id = randomUUID();
+    await move(t, id);
+    await t.bob.call('POST', `/fridge/items/${t.own[0]!.id}/restore`);
+    await t.bob.call('POST', `/fridge/items/${t.own[0]!.id}/add`, { qty: 5 });
+    await t.bob.call('PATCH', `/ready-dishes/${t.dish.id}`, {
+      discarded: false,
+    });
+    await t.bob.call('PATCH', `/ready-dishes/${t.dish.id}`, { leftG: 10 });
+    expect(await undo(t, id)).toEqual(answer(2, 0));
+    expect((await items(t.bob)).map((i) => i.qty)).toEqual([1005, 200, 0]);
+    expect(dishes(t, t.bob)).toMatchObject([{ leftG: 10 }]);
+    expect(await items(t.ann)).toHaveLength(2);
+    expect(dishes(t, t.ann)).toMatchObject([{ leftG: 700 }]);
+  });
+
+  it('repeats change nothing, also after the owner restored something', async () => {
+    const t = await filled();
+    const id = randomUUID();
+    await move(t, id);
+    let before = t.dump();
+    expect(await move(t, id)).toEqual(answer(3, 1));
+    expect(t.dump()).toEqual(before);
+
+    // Removed before the undo, so it did not come back; restored after it.
+    const [, first, second] = await items(t.ann);
+    await t.ann.call('DELETE', `/fridge/items/${first!.id}`);
+    expect(await undo(t, id)).toEqual(answer(2, 1));
+    for (const i of [first!, second!])
+      await t.ann.call('POST', `/fridge/items/${i.id}/restore`);
+    before = t.dump();
+    expect(await undo(t, id)).toEqual(answer(0, 0));
+    expect(await move(t, id)).toEqual(answer(3, 1));
+    expect(t.dump()).toEqual(before);
+  });
+
+  it('is 404 without the access and through another person; nothing changes (E-4)', async () => {
+    const t = await filled();
+    const id = randomUUID();
+    const refused = async (who: T['ann'], q: string, clientId = id) => {
+      const before = t.dump();
+      for (const act of [move, undo]) {
+        const res = await act(t, clientId, q, who);
+        expect([res.status, res.body]).toEqual(NOT_FOUND);
+      }
+      expect(t.dump()).toEqual(before);
+    };
+    t.share(false);
+    await refused(t.bob, t.q);
+    t.share(true);
+    // A `clientId` never sent, or of another action.
+    expect((await undo(t, id)).status).toBe(404);
+    const other = randomUUID();
+    await t.bob.call('POST', '/fridge/items', {
+      items: [milk()],
+      clientId: other,
+    });
+    await refused(t.bob, t.q, other);
+    expect((await move(t, id, '')).status).toBe(400);
+
+    await move(t, id);
+    for (const person of [t.ids.eveToAnn, t.ids.bobToAnn, 9999])
+      await refused(t.eve, `?person=${person}`);
+    // Eve opens hers to Bob: the transfer was not there.
+    t.db
+      .prepare(
+        'UPDATE people SET share_fridge = 1 WHERE user_id = ? AND person_id = ?',
+      )
+      .run(t.eve.id, t.bob.id);
+    const toEve = t.db
+      .prepare('SELECT id FROM people WHERE user_id = ? AND person_id = ?')
+      .pluck()
+      .get(t.bob.id, t.eve.id) as number;
+    await refused(t.bob, `?person=${toEve}`);
+    t.share(false);
+    await refused(t.bob, t.q);
+  });
+
+  it('a portion from before does not change what is left of the new dish', async () => {
+    const t = await filled();
+    const id = randomUUID();
+    await move(t, id);
+    await editPortion(t, t.meal, t.dish, 100);
+    expect(dishes(t, t.ann)).toMatchObject([{ leftG: 700 }]);
+    await t.bob.call('DELETE', `/meals/${t.meal.id}`);
+    expect(dishes(t, t.ann)).toMatchObject([{ leftG: 700 }]);
+    await undo(t, id);
+    expect(dishes(t, t.bob)).toMatchObject([{ leftG: 700 }]);
+  });
+
+  it('after the access ended and began again there is nothing to undo', async () => {
+    const t = await filled();
+    const id = randomUUID();
+    await move(t, id);
+    for (const shareFridge of [false, true])
+      await t.ann.call('PATCH', `/people/${t.ids.annToBob}`, { shareFridge });
+    const before = [
+      await items(t.ann),
+      await items(t.bob),
+      dishes(t, t.ann),
+      dishes(t, t.bob),
+    ];
+    // The copies of the access that ended: the items with something left, and the dish.
+    expect(before.map((x) => x.length)).toEqual([4, 2, 1, 1]);
+    expect(await undo(t, id)).toEqual(answer(0, 0));
+    expect([
+      await items(t.ann),
+      await items(t.bob),
+      dishes(t, t.ann),
+      dishes(t, t.bob),
+    ]).toEqual(before);
+  });
+});
