@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import type { IdeaRemaining } from '@oct/shared';
+import type { IdeaRemaining, MealIdea } from '@oct/shared';
 import { ApiError } from '../../api/client';
-import { FORM, IDEAS, LEFT } from './fixtures';
+import { FORM, IDEAS, LEFT, manyIdeas, NAMED_IDEA } from './fixtures';
 import type { IdeasForm } from './IdeasSheet';
 import { forgetIdeas, useAiIdeas } from './useAiIdeas';
 
@@ -32,11 +32,11 @@ const DISHES = Array.from({ length: 25 }, (_, i) => ({ name: `Dish ${i}` }));
 type P = {
   open: boolean;
   form: IdeasForm;
-  remaining?: IdeaRemaining;
+  remaining?: IdeaRemaining | undefined;
 };
 const hook = (p: Partial<P> = {}) =>
   renderHook((q: P) => useAiIdeas(q.open, q.form, q.remaining, DISHES), {
-    initialProps: { open: true, form: FORM, remaining: LEFT, ...p },
+    initialProps: { open: true, form: FORM, remaining: LEFT, ...p } as P,
   });
 
 afterEach(() => {
@@ -76,7 +76,7 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     const fetch = serve(
       () => json(200, { ideas: IDEAS.slice(0, 2) }),
       () => json(200, { ideas: IDEAS.slice(2) }),
-      () => json(200, { ideas: IDEAS }),
+      () => json(200, { ideas: manyIdeas(4).slice(3) }),
       () => json(200, { ideas: IDEAS }),
     );
     const { result, rerender } = hook();
@@ -90,6 +90,7 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     act(() => result.current.more());
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(bodyOf(fetch, 2).exclude).toEqual(IDEAS.map((i) => i.name));
+    expect(result.current.ideas.slice(0, 3)).toEqual(IDEAS);
     await waitFor(() => expect(result.current.ai.state).toBe('ok'));
 
     expect(result.current.stale).toBe(false);
@@ -193,10 +194,8 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     first.unmount();
 
     const back = hook();
-    expect(back.result.current.ai).toEqual({
-      state: 'ok',
-      ideas: IDEAS.slice(0, 1),
-    });
+    expect(back.result.current.ai).toEqual({ state: 'ok' });
+    expect(back.result.current.ideas).toEqual(IDEAS.slice(0, 1));
     expect(fetch).toHaveBeenCalledTimes(1);
     // «More ideas» still skips what was shown before the draft.
     act(() => back.result.current.more());
@@ -219,5 +218,161 @@ describe('useAiIdeas (ADR-0054 §3)', () => {
     const again = hook();
     expect(again.result.current.ai.state).toBe('busy');
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('«More ideas» adds to the list (OCT-1345)', () => {
+  const ok = (ideas: MealIdea[]) => () => json(200, { ideas });
+  const [A, B, C] = IDEAS as [MealIdea, MealIdea, MealIdea];
+  const settled = (r: { current: ReturnType<typeof useAiIdeas> }) =>
+    waitFor(() => expect(r.current.ai.state).not.toBe('busy'));
+
+  it('under the shown ones, one «Most protein» in the list; the shown ideas stay while it loads', async () => {
+    serve(ok([{ ...B, topProtein: true }]), ok([{ ...A, topProtein: true }]));
+    const { result } = hook();
+    await settled(result);
+    act(() => result.current.more());
+    expect(result.current.ai.state).toBe('busy');
+    expect(result.current.ideas.map((i) => i.name)).toEqual([B.name]);
+    await settled(result);
+    expect(result.current.ai).toEqual({ state: 'ok', added: 1 });
+    expect(result.current.ideas.map((i) => [i.name, i.topProtein])).toEqual([
+      [B.name, false],
+      [A.name, true],
+    ]);
+  });
+
+  it('skips a shown name in another case, a repeat inside the answer and a second dish of the wish', async () => {
+    serve(
+      ok([NAMED_IDEA, A]),
+      ok([
+        { ...NAMED_IDEA, name: 'Noodle soup' },
+        { ...A, name: ` ${A.name.toUpperCase()} ` },
+        B,
+        B,
+      ]),
+      ok([A, B]),
+    );
+    const { result } = hook();
+    await settled(result);
+    act(() => result.current.more());
+    await settled(result);
+    const names = [NAMED_IDEA.name, A.name, B.name];
+    expect(result.current.ideas.map((i) => i.name)).toEqual(names);
+    act(() => result.current.more());
+    await settled(result);
+    expect(result.current.ai).toEqual({ state: 'error', code: 'empty' });
+    expect(result.current.ideas.map((i) => i.name)).toEqual(names);
+  });
+
+  it('error, «Not now», offline: the ideas stay, «Try again» adds', async () => {
+    const fetch = serve(
+      ok([A]),
+      () => error(503, 'ai_unavailable'),
+      ok([B]),
+      ok([C]),
+    );
+    const { result, rerender } = hook();
+    await settled(result);
+    act(() => result.current.more());
+    await settled(result);
+    expect(result.current.ai).toEqual({
+      state: 'error',
+      code: 'ai_unavailable',
+    });
+    expect(result.current.ideas).toHaveLength(1);
+
+    withConsent.mockImplementationOnce(async () => {
+      throw new ApiError(403, 'ai_consent_required');
+    });
+    act(() => result.current.retry());
+    await settled(result);
+    expect(result.current.ai.state).toBe('declined');
+    act(() => result.current.retry());
+    await settled(result);
+    expect(result.current.ideas).toEqual([A, B]);
+    expect(bodyOf(fetch, 2).exclude).toEqual([A.name]);
+
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+    rerender({ open: true, form: FORM, remaining: LEFT });
+    act(() => result.current.more());
+    expect(result.current.ai.state).toBe('offline');
+    expect(result.current.ideas).toEqual([A, B]);
+    onLine.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => result.current.retry());
+    await settled(result);
+    expect(result.current.ideas).toEqual([A, B, C]);
+  });
+
+  it('at most 15 ideas', async () => {
+    const all = manyIdeas(20);
+    const fetch = serve(ok(all.slice(0, 12)), ok(all.slice(12)));
+    const { result } = hook();
+    await settled(result);
+    act(() => result.current.more());
+    await settled(result);
+    expect(bodyOf(fetch, 1).exclude).toHaveLength(12);
+    expect(result.current.ai).toEqual({ state: 'ok', added: 3 });
+    expect(result.current.ideas).toHaveLength(15);
+  });
+
+  it('what is left changed: stale in whole numbers, not while it loads; «Update» starts over with it', async () => {
+    const fetch = serve(ok([A]), ok([B]));
+    const { result, rerender } = hook();
+    await settled(result);
+    const props = { open: true, form: FORM };
+    rerender({ ...props, remaining: { ...LEFT, kcal: LEFT.kcal + 0.2 } });
+    expect(result.current.stale).toBe(false);
+    rerender({ ...props, remaining: undefined });
+    expect(result.current.stale).toBe(false);
+    const less = { ...LEFT, proteinG: 20 };
+    rerender({ ...props, remaining: less });
+    expect(result.current.stale).toBe(true);
+    act(() => result.current.update());
+    expect(result.current.ideas).toEqual([]);
+    await settled(result);
+    expect(bodyOf(fetch, 1)).toMatchObject({ remaining: less, exclude: [] });
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('from the fridge without «Fit today’s budget»: what is left does not matter', async () => {
+    serve(ok([A]));
+    const form = { ...FORM, fridge: true, rest: false };
+    const { result, rerender } = hook({ form });
+    await settled(result);
+    rerender({ open: true, form, remaining: { kcal: 200 } });
+    expect(result.current.stale).toBe(false);
+  });
+
+  it('left for a draft while loading: back with the ideas and no loader; with none yet, asks again', async () => {
+    const answers = [ok([A])];
+    const fetch = vi.fn(() =>
+      answers.length
+        ? Promise.resolve(answers.shift()!())
+        : new Promise<Response>(() => {}),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const first = hook();
+    await settled(first.result);
+    act(() => first.result.current.more());
+    act(() => first.result.current.keep());
+    first.unmount();
+    const back = hook();
+    expect(back.result.current.ai).toEqual({ state: 'ok' });
+    expect(back.result.current.ideas).toEqual([A]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    back.unmount();
+
+    const empty = hook();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    act(() => empty.result.current.keep());
+    empty.unmount();
+    answers.push(ok([B]));
+    const again = hook();
+    await waitFor(() =>
+      expect(again.result.current.ideas).toEqual([{ ...B, topProtein: true }]),
+    );
   });
 });

@@ -110,7 +110,7 @@ export function useIdeas(
   // No sheet without AI set up, so no request either (e.g. «/?ideas» after AI was turned off).
   // From the Kitchen a missing norm is fine: the fridge alone is the input.
   const loaded = !!remaining || (kitchen && norm === null);
-  const { ai, stale, retry, more, update, keep } = useAiIdeas(
+  const { ai, ideas, stale, retry, more, update, keep } = useAiIdeas(
     open && aiOn && loaded,
     form,
     remaining,
@@ -177,6 +177,7 @@ export function useIdeas(
             update(next);
         }}
         ai={ai}
+        ideas={ideas}
         stale={stale}
         onRetry={retry}
         onAddFood={() => {

@@ -36,6 +36,7 @@ describe('«What to eat?» in the demo (OCT-882)', () => {
           onLogIdea={() => {}}
           onRecipe={() => {}}
           ai={{ state: 'demo' }}
+          ideas={[]}
           stale={false}
           onRetry={() => {}}
           onAddFood={() => {}}

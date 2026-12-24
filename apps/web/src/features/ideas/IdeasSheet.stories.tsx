@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn, userEvent, within } from 'storybook/test';
-import { FORM, FRIDGE_IDEA, IDEAS, LEFT, own } from './fixtures';
+import { FORM, FRIDGE_IDEA, IDEAS, LEFT, manyIdeas, own } from './fixtures';
 import { IdeasSheet, type IdeasForm } from './IdeasSheet';
 
 const meta = {
@@ -17,7 +17,8 @@ const meta = {
     onLog: fn(),
     onLogIdea: fn(),
     onRecipe: fn(),
-    ai: { state: 'ok', ideas: IDEAS },
+    ai: { state: 'ok' },
+    ideas: IDEAS,
     stale: false,
     onRetry: fn(),
     onAddFood: fn(),
@@ -37,7 +38,7 @@ const dark = { theme: 'dark' };
 const desktop = { viewport: { value: 'desktop' } };
 
 /** D: opened; «From your dishes» at once, the AI still thinking. */
-export const Opened: Story = { args: { ai: { state: 'busy' } } };
+export const Opened: Story = { args: { ai: { state: 'busy' }, ideas: [] } };
 export const OpenedDark: Story = { ...Opened, globals: dark };
 export const OpenedDesktop: Story = { ...Opened, globals: desktop };
 export const OpenedDesktopDark: Story = {
@@ -66,9 +67,68 @@ export const Stale: Story = {
 };
 export const StaleDark: Story = { ...Stale, globals: dark };
 
+/** «More ideas» pressed: the shown ideas stay, the loader is under them (OCT-1345). */
+export const MoreLoading: Story = { args: { ai: { state: 'busy' } } };
+export const MoreLoadingDark: Story = { ...MoreLoading, globals: dark };
+export const MoreLoadingDesktop: Story = { ...MoreLoading, globals: desktop };
+
+/** «More ideas» failed: the message in the footer, the button turns into «Try again». */
+export const MoreFailed: Story = {
+  args: { ai: { state: 'error', code: 'ai_unavailable' } },
+};
+export const MoreFailedDark: Story = { ...MoreFailed, globals: dark };
+export const MoreFailedDesktop: Story = { ...MoreFailed, globals: desktop };
+export const MoreFailed320: Story = {
+  ...MoreFailed,
+  globals: { viewport: { value: 'phone320' } },
+};
+export const MoreOffline: Story = { args: { ai: { state: 'offline' } } };
+export const MoreOfflineDark: Story = { ...MoreOffline, globals: dark };
+
+/** Nothing at home after all: «Add foods» in the message, «More ideas» under it. */
+export const MoreFridgeEmpty: Story = {
+  args: {
+    fridge: 9,
+    form: { ...FORM, fridge: true },
+    ai: { state: 'error', code: 'fridge_empty' },
+  },
+};
+export const MoreFridgeEmptyDark: Story = { ...MoreFridgeEmpty, globals: dark };
+
+/** «More ideas» brought nothing new: the message in the footer. */
+export const NoMore: Story = {
+  args: { ai: { state: 'error', code: 'empty' } },
+};
+export const NoMoreDark: Story = { ...NoMore, globals: dark };
+export const NoMoreDesktop: Story = { ...NoMore, globals: desktop };
+
+/** 15 ideas: a hint instead of «More ideas». */
+export const Full: Story = { args: { ideas: manyIdeas(15) } };
+export const FullDark: Story = { ...Full, globals: dark };
+export const FullDesktop: Story = { ...Full, globals: desktop };
+
+/** An 80-character name and a 40-character word, the loader under them, at 320 px. */
+export const LongNames: Story = {
+  globals: { viewport: { value: 'phone320' } },
+  args: {
+    ai: { state: 'busy' },
+    ideas: [
+      {
+        ...IDEAS[0]!,
+        name: 'Chicken breast with bulgur, cucumber, tomatoes, fresh herbs and yogurt sauce 12',
+      },
+      { ...IDEAS[1]!, name: 'Donaudampfschifffahrtselektrizitaetenxyz' },
+    ],
+  },
+};
+export const LongNamesDark: Story = {
+  ...LongNames,
+  globals: { ...dark, viewport: { value: 'phone320' } },
+};
+
 /** The AI failed: the general text and «Try again»; the own dishes stay. */
 export const Failed: Story = {
-  args: { ai: { state: 'error', code: 'ai_unavailable' } },
+  args: { ai: { state: 'error', code: 'ai_unavailable' }, ideas: [] },
 };
 export const FailedDark: Story = { ...Failed, globals: dark };
 export const FailedDesktop: Story = { ...Failed, globals: desktop };
@@ -79,7 +139,7 @@ export const FailedDesktopDark: Story = {
 
 /** The model's answer was unreadable. */
 export const Invalid: Story = {
-  args: { ai: { state: 'error', code: 'ai_invalid_response' } },
+  args: { ai: { state: 'error', code: 'ai_invalid_response' }, ideas: [] },
 };
 export const InvalidDark: Story = { ...Invalid, globals: dark };
 
@@ -87,21 +147,24 @@ export const InvalidDark: Story = { ...Invalid, globals: dark };
 export const NoFit: Story = {
   args: {
     ai: { state: 'error', code: 'empty' },
+    ideas: [],
     form: { ...FORM, wish: 'pizza' },
   },
 };
 export const NoFitDark: Story = { ...NoFit, globals: dark };
 
 /** Offline: nothing sent, the wish kept. */
-export const Offline: Story = { args: { ai: { state: 'offline' } } };
+export const Offline: Story = { args: { ai: { state: 'offline' }, ideas: [] } };
 export const OfflineDark: Story = { ...Offline, globals: dark };
 
 /** «Not now» in the consent sheet. */
-export const Declined: Story = { args: { ai: { state: 'declined' } } };
+export const Declined: Story = {
+  args: { ai: { state: 'declined' }, ideas: [] },
+};
 export const DeclinedDark: Story = { ...Declined, globals: dark };
 
 /** The demo (OCT-882): no AI request, a quiet row that points to an own copy. */
-export const Demo: Story = { args: { ai: { state: 'demo' } } };
+export const Demo: Story = { args: { ai: { state: 'demo' }, ideas: [] } };
 export const DemoDark: Story = { ...Demo, globals: dark };
 export const DemoDesktop: Story = { ...Demo, globals: desktop };
 
@@ -109,6 +172,7 @@ export const DemoDesktop: Story = { ...Demo, globals: desktop };
 export const Low: Story = {
   args: {
     ai: { state: 'low' },
+    ideas: [],
     remaining: { kcal: 70, proteinG: 5, fatG: 2, carbsG: 8 },
     own: [],
   },
@@ -133,13 +197,11 @@ export const KcalOnly: Story = {
   args: {
     remaining: { kcal: 540 },
     own: own({ kcal: 540 }),
-    ai: {
-      state: 'ok',
-      ideas: IDEAS.map(({ left, ...i }) => ({
-        ...i,
-        left: { kcal: left!.kcal },
-      })),
-    },
+    ai: { state: 'ok' },
+    ideas: IDEAS.map(({ left, ...i }) => ({
+      ...i,
+      left: { kcal: left!.kcal },
+    })),
   },
 };
 export const KcalOnlyDark: Story = { ...KcalOnly, globals: dark };
@@ -155,6 +217,7 @@ export const Typing: Story = {
       rest: true,
     },
     ai: { state: 'idle' },
+    ideas: [],
   },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
@@ -174,7 +237,8 @@ export const FromFridge: Story = {
   args: {
     fridge: 9,
     form: { ...FORM, fridge: true },
-    ai: { state: 'ok', ideas: [{ ...FRIDGE_IDEA, left: IDEAS[0]!.left }] },
+    ai: { state: 'ok' },
+    ideas: [{ ...FRIDGE_IDEA, left: IDEAS[0]!.left }],
   },
 };
 export const FromFridgeDark: Story = { ...FromFridge, globals: dark };
@@ -190,6 +254,7 @@ export const FridgeEmptyError: Story = {
     fridge: 9,
     form: { ...FORM, fridge: true },
     ai: { state: 'error', code: 'fridge_empty' },
+    ideas: [],
   },
 };
 export const FridgeEmptyErrorDark: Story = {
@@ -204,7 +269,8 @@ const FROM_KITCHEN: Story = {
     form: { ...FORM, fridge: true, rest: false },
     own: [],
     canCook: { names: ['Homemade pilaf', 'Cheese omelette'], onOpen: fn() },
-    ai: { state: 'ok', ideas: [FRIDGE_IDEA] },
+    ai: { state: 'ok' },
+    ideas: [FRIDGE_IDEA],
   },
 };
 export const FromKitchen: Story = FROM_KITCHEN;

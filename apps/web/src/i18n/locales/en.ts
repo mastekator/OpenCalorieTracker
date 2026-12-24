@@ -3303,6 +3303,9 @@ export const en = {
     most_protein: 'Most protein',
     more: 'More ideas',
     update: 'Update ideas',
+    added: { one: '{count} idea added', other: '{count} ideas added' },
+    full: 'To see other ideas, change the options.',
+    no_more: 'No other ideas found — try a different wish.',
     no_fit: 'Couldn’t fit the budget — try a different wish.',
     invalid: 'Couldn’t come up with ideas — try again or change your wish.',
     offline:

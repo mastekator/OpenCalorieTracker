@@ -10,7 +10,7 @@ import {
   type Ranked,
 } from '@oct/shared';
 import { ChevronDown, CircleCheck, Lock } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { en } from '../../i18n/locales/en';
 import type { Key } from '../../i18n/translate';
@@ -26,7 +26,7 @@ import { Sheet } from '../../ui/Sheet/Sheet';
 import { Delayed, Skeleton } from '../../ui/Skeleton/Skeleton';
 import { IdeaCard, LeftAfter, MACROS } from './IdeaCard';
 import type { OwnDish } from './ownIdeas';
-import type { AiIdeas } from './useAiIdeas';
+import { EXCLUDE_MAX, type AiIdeas } from './useAiIdeas';
 import './IdeasSheet.css';
 import { SEP } from '../../i18n/translate';
 
@@ -63,9 +63,11 @@ type Props = {
   onLogIdea: (idea: MealIdea) => void;
   /** «To recipes» on an AI idea. */
   onRecipe: (idea: MealIdea) => void;
-  /** The AI ideas block below the user's own dishes. */
+  /** The last AI request; with ideas shown, its message sits in the footer, in sight. */
   ai: AiIdeas;
-  /** The form changed since the ideas came: they dim, the footer offers «Update ideas». */
+  /** Every AI idea so far; stays through loading and errors of «More ideas». */
+  ideas: readonly MealIdea[];
+  /** The form or what is left changed since the ideas were asked for: they dim, the footer offers «Update ideas». */
   stale: boolean;
   onRetry: () => void;
   /** `fridge_empty`: «Add foods» opens Kitchen › Fridge instead of «Try again» (OCT-873). */
@@ -88,6 +90,7 @@ export function IdeasSheet({
   onLogIdea,
   onRecipe,
   ai,
+  ideas,
   stale,
   onRetry,
   onAddFood,
@@ -103,8 +106,18 @@ export function IdeasSheet({
   // «Fit today's budget» needs a norm and enough left (OCT-791 P).
   const restOk = !!remaining && remaining.kcal >= IDEA_MIN_KCAL;
   const r = (n: number) => num(Math.round(n));
-  const retry = (
-    <button type="button" onClick={onRetry}>
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  const fullRef = useRef<HTMLParagraphElement>(null);
+  // With ideas shown the footer button is «Try again» itself.
+  const retry = ideas.length ? undefined : (
+    <button
+      type="button"
+      onClick={() => {
+        onRetry();
+        // The message goes away with this button.
+        titleRef.current?.focus({ preventScroll: true });
+      }}
+    >
       {t('common.retry')}
     </button>
   );
@@ -131,34 +144,16 @@ export function IdeasSheet({
         );
       case 'busy':
         return (
-          <>
-            <Delayed>
-              <div className="idea" aria-hidden="true">
-                <Skeleton width="60%" height="var(--space-3)" />
-                <Skeleton width="85%" height="var(--space-3)" />
-                <Skeleton width="40%" height="var(--space-3)" />
-              </div>
-            </Delayed>
-            <p className="ideas__hint" role="status">
-              {t('ideas.thinking')}
-            </p>
-          </>
+          <Delayed>
+            <div className="idea" aria-hidden="true">
+              <Skeleton width="60%" height="var(--space-3)" />
+              <Skeleton width="85%" height="var(--space-3)" />
+              <Skeleton width="40%" height="var(--space-3)" />
+            </div>
+          </Delayed>
         );
       case 'ok':
-        return (
-          <div className="ideas__ai">
-            {ai.ideas.map((idea) => (
-              <IdeaCard
-                key={idea.name}
-                idea={idea}
-                kcalOnly={kcalOnly}
-                dim={stale}
-                onLog={() => onLogIdea(idea)}
-                onRecipe={() => onRecipe(idea)}
-              />
-            ))}
-          </div>
-        );
+        return null;
       case 'low':
         return <Banner title={t('ideas.low', { min: num(IDEA_MIN_KCAL) })} />;
       case 'offline':
@@ -166,7 +161,12 @@ export function IdeasSheet({
       case 'declined':
         return <Banner title={t('ideas.declined')} actions={retry} />;
       case 'error':
-        if (ai.code === 'empty') return <Banner title={t('ideas.no_fit')} />;
+        if (ai.code === 'empty')
+          return (
+            <Banner
+              title={t(ideas.length ? 'ideas.no_more' : 'ideas.no_fit')}
+            />
+          );
         if (ai.code === 'ai_invalid_response')
           return (
             <Banner tone="warning" title={t('ideas.invalid')} actions={retry} />
@@ -204,14 +204,47 @@ export function IdeasSheet({
     ...(form.fridge && form.rest ? (['rest'] as const) : []),
     ...(form.fridge ? (['fridge'] as const) : []),
   ];
-  const footer =
-    ai.state !== 'ok' ? undefined : stale ? (
-      <Button onClick={onUpdate}>{t('ideas.update')}</Button>
-    ) : (
-      <Button variant="plain" onClick={onMore}>
-        {t('ideas.more')}
-      </Button>
-    );
+  const full = ideas.length > EXCLUDE_MAX;
+  // The hint took the place of a focused «More ideas»: the focus goes to it, not to the page.
+  useLayoutEffect(() => {
+    if (full && document.activeElement === document.body)
+      fullRef.current?.focus({ preventScroll: true });
+  }, [full]);
+  // Asking again can help; the other errors need another wish or foods.
+  const again =
+    ai.state === 'offline' ||
+    ai.state === 'declined' ||
+    (ai.state === 'error' && ai.code !== 'empty' && ai.code !== 'fridge_empty');
+  const footer = ideas.length > 0 && (
+    <>
+      {/* Outdated ideas: only «Update ideas», or ideas for two different requests would mix. */}
+      {!stale && ai.state !== 'busy' && aiBlock()}
+      {stale ? (
+        <Button
+          onClick={() => {
+            onUpdate();
+            // The button goes away with the ideas.
+            titleRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          {t('ideas.update')}
+        </Button>
+      ) : full ? (
+        <p ref={fullRef} className="ideas__hint" tabIndex={-1}>
+          {t('ideas.full')}
+        </p>
+      ) : (
+        // One button for both labels, so it keeps the focus.
+        <Button
+          variant="plain"
+          loading={ai.state === 'busy'}
+          onClick={again ? onRetry : onMore}
+        >
+          {t(again ? 'common.retry' : 'ideas.more')}
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <Sheet
@@ -385,9 +418,9 @@ export function IdeasSheet({
           <section className="ideas__block" aria-label={t('ideas.ai')}>
             {/* The demo row names the AI ideas itself. */}
             {ai.state !== 'demo' && (
-              <p className="list__title">
+              <p ref={titleRef} className="list__title" tabIndex={-1}>
                 {t(
-                  ai.state !== 'ok'
+                  !ideas.length
                     ? 'ideas.ai'
                     : !form.fridge
                       ? 'ideas.ai_taste'
@@ -398,7 +431,32 @@ export function IdeasSheet({
               </p>
             )}
             {lock}
-            {aiBlock()}
+            {ideas.length > 0 && (
+              <div className="ideas__ai">
+                {ideas.map((idea) => (
+                  <IdeaCard
+                    key={idea.name}
+                    idea={idea}
+                    kcalOnly={kcalOnly}
+                    dim={stale}
+                    onLog={() => onLogIdea(idea)}
+                    onRecipe={() => onRecipe(idea)}
+                  />
+                ))}
+              </div>
+            )}
+            {(!ideas.length || ai.state === 'busy') && aiBlock()}
+            {/* Always here, so a screen reader hears the changes. */}
+            <p
+              role="status"
+              className={ai.state === 'busy' ? 'ideas__hint' : 'sr-only'}
+            >
+              {ai.state === 'busy'
+                ? t('ideas.thinking')
+                : ai.state === 'ok' && ai.added
+                  ? t('ideas.added', { count: ai.added })
+                  : ''}
+            </p>
           </section>
         )}
       </div>
