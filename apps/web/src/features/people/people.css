@@ -73,3 +73,40 @@
   user-select: all;
   -webkit-user-select: all;
 }
+
+/* What an access means, before it is opened and for the one who got it. */
+.people-facts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-facts__item {
+  display: grid;
+  grid-template-columns: var(--dish-illo-size) minmax(0, 1fr);
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.people-facts__icon {
+  display: grid;
+  place-items: center;
+  width: var(--dish-illo-size);
+  height: var(--dish-illo-size);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+}
+
+.people-facts__hint {
+  font-size: var(--text-subhead-size);
+  line-height: var(--text-subhead-lh);
+  color: var(--color-text-secondary);
+}
+
+.people-sheet__name {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}

@@ -126,7 +126,14 @@ export function ListRow({
       {value !== undefined && (
         <span className="list-row__value">
           {linked
-            ? cloneElement(value, { 'aria-describedby': descriptionId })
+            ? cloneElement(value, {
+                'aria-describedby': [
+                  descriptionId,
+                  value.props['aria-describedby'],
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+              })
             : value}
         </span>
       )}

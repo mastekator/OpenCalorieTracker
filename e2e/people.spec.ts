@@ -37,11 +37,12 @@ test('two people connect by a link through the sign-in, then one removes the con
   await anna.reload();
   await anna.getByRole('button', { name: /^Boris/ }).click();
   await anna.getByRole('switch', { name: /Dishes$/ }).click();
-  await expect(anna.getByText(/^Boris won’t appear/)).toBeVisible();
+  await expect(anna.getByText('You don’t offer parts of dishes')).toBeVisible();
   // The other side sees it, but cannot change it.
   await boris.reload();
   await boris.getByRole('button', { name: /^Anna/ }).click();
-  await expect(boris.getByText('Off', { exact: true })).toBeVisible();
+  // Dishes and recipes.
+  await expect(boris.getByText('Closed', { exact: true })).toHaveCount(3);
 
   await boris.getByRole('button', { name: 'Remove connection' }).click();
   await boris.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -222,5 +223,132 @@ test('a part of a meal arrives on Today: accepted, declined, withdrawn while on 
   await inSheet.getByRole('button', { name: 'Accept' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(title).toBeFocused();
+  await other.close();
+});
+
+test('recipes are opened to a person and leave their device when closed, given up or unlinked (OCT-1277)', async ({
+  page: anna,
+  browser,
+}) => {
+  const other = await browser.newContext();
+  const boris = await other.newPage();
+  for (const [page, name] of [
+    [anna, 'Anna'],
+    [boris, 'Boris'],
+  ] as const) {
+    await register(page);
+    const named = await page.request.put('/api/account/name', {
+      data: { name },
+    });
+    expect(named.ok()).toBe(true);
+  }
+  const invite = await anna.request.post('/api/people/invites', { data: {} });
+  const { code } = (await invite.json()) as { code: string };
+  const accepted = await boris.request.post('/api/people/invites/accept', {
+    data: { code },
+  });
+  expect(accepted.ok()).toBe(true);
+  const saved = await anna.request.post('/api/recipes', {
+    data: {
+      name: 'Borscht',
+      cookedG: 1000,
+      servings: 4,
+      note: null,
+      photoId: null,
+      steps: [],
+      per100: null,
+      servingG: null,
+      ingredients: [
+        {
+          name: 'Beet',
+          grams: 1000,
+          kcal: 40,
+          proteinG: 2,
+          fatG: 0,
+          carbsG: 9,
+          source: 'manual',
+        },
+      ],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+
+  const asked: string[] = [];
+  boris.on('request', (r) => {
+    if (r.url().includes('/shared?')) asked.push(r.url());
+  });
+  /** What Boris's device keeps of other people's recipes. */
+  const kept = () =>
+    boris.evaluate(async () => {
+      const names: string[] = [];
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('oct-')) continue;
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => reject(open.error);
+        });
+        if (db.objectStoreNames.contains('sharedRecipes'))
+          names.push(
+            ...(await new Promise<string[]>((resolve) => {
+              const all = db
+                .transaction('sharedRecipes')
+                .objectStore('sharedRecipes')
+                .getAll();
+              all.onsuccess = () =>
+                resolve(all.result.map((r: { name: string }) => r.name));
+            })),
+          );
+        db.close();
+      }
+      return names;
+    });
+  const row = boris.getByRole('button', { name: /^Recipes/ });
+  const mine = anna.getByRole('switch', { name: /Recipes$/ });
+  const share = async () => {
+    await mine.click();
+    await anna.getByRole('button', { name: 'Open recipes' }).click();
+    await expect(mine).toBeChecked();
+    await boris.reload();
+    await expect(row).toBeVisible();
+    await expect.poll(kept).toEqual(['Borscht']);
+  };
+
+  await anna.goto('/settings/people');
+  await anna.getByRole('button', { name: /^Boris/ }).click();
+  await boris.goto('/settings/people');
+  await boris.getByRole('button', { name: /^Anna/ }).click();
+  await expect(boris.getByRole('heading', { name: 'Anna' })).toBeVisible();
+  expect(asked).toEqual([]);
+
+  await share();
+  await mine.click();
+  await anna.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(mine).not.toBeChecked();
+  await boris.reload();
+  await expect(boris.getByRole('heading', { name: 'Anna' })).toBeVisible();
+  await expect.poll(kept).toEqual([]);
+
+  await share();
+  await row.click();
+  await boris.getByRole('button', { name: 'Opt out' }).click();
+  await boris
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Opt out' })
+    .click();
+  await expect(row).toHaveCount(0);
+  await expect.poll(kept).toEqual([]);
+  await anna.reload();
+  await expect(mine).not.toBeChecked();
+
+  await share();
+  await anna.getByRole('button', { name: 'Remove connection' }).click();
+  await anna.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(anna.getByText('Connection removed')).toBeVisible();
+  await boris.reload();
+  await expect(
+    boris.getByRole('heading', { name: 'Share food with people you know' }),
+  ).toBeVisible();
+  await expect.poll(kept).toEqual([]);
   await other.close();
 });
