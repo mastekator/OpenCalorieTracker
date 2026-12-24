@@ -49,9 +49,36 @@ export async function register(page: Page) {
   return email;
 }
 
-/** Adds a meal by hand; with `sent`, waits until the server has it. */
-export async function addMeal(page: Page, name: string, sent = true) {
-  await page.getByRole('button', { name: 'Enter manually' }).click();
+/** Connects two new accounts through the API, named Anna and Boris; either can send the other a dish. */
+export async function connect(anna: Page, boris: Page) {
+  for (const [page, name] of [
+    [anna, 'Anna'],
+    [boris, 'Boris'],
+  ] as const) {
+    await register(page);
+    const named = await page.request.put('/api/account/name', {
+      data: { name },
+    });
+    expect(named.ok()).toBe(true);
+  }
+  const invite = await anna.request.post('/api/people/invites', { data: {} });
+  expect(invite.ok()).toBe(true);
+  const { code } = (await invite.json()) as { code: string };
+  const accepted = await boris.request.post('/api/people/invites/accept', {
+    data: { code },
+  });
+  expect(accepted.ok()).toBe(true);
+}
+
+/** Adds a meal by hand, with a photo if given; with `sent`, waits until the server has it. */
+export async function addMeal(
+  page: Page,
+  name: string,
+  sent = true,
+  photo?: string,
+) {
+  if (photo) await page.getByTestId('capture-pick').setInputFiles(photo);
+  else await page.getByRole('button', { name: 'Enter manually' }).click();
   await page.getByLabel(/^Name/).fill(name);
   // The sheet opens as a search; the form comes after «Fill in yourself» (OCT-601),
   // or «Fill in manually» once the database search has found nothing.
