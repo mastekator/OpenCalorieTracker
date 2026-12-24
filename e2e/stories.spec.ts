@@ -274,3 +274,23 @@ for (const [story, height] of [
         })
         .toBe(0);
     });
+
+// OCT-1326: a sheet with only text in it scrolls from the keyboard and follows the window's height.
+test('the consent sheet scrolls with the arrow keys', async ({ page }) => {
+  const id = stories.find((e) =>
+    e.id.endsWith('consentsheet--body-only-long-fallback'),
+  )!.id;
+  await page.goto(`iframe.html?id=${id}&viewMode=story`);
+  const body = page.locator('.sheet__body');
+  await expect(body).toHaveAttribute('tabindex', '0');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(body).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => body.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 1000, height: 1400 });
+  await expect(body).not.toHaveAttribute('tabindex');
+  await expect(page.locator('.sheet__title')).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(body).toHaveAttribute('tabindex', '0');
+});

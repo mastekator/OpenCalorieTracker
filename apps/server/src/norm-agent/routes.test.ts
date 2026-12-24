@@ -275,7 +275,7 @@ describe('body composition and the consent (ADR-0071)', () => {
     const { model, doGenerate } = scriptedModel(...turns);
     const t = await setup(model);
     await t.call('PUT', '/profile', {
-      profile: { ...EMPTY, goal: 'lose' },
+      profile: { ...EMPTY, goal: 'lose', targetFatPct: 17.5 },
       manual: null,
     });
     t.db
@@ -307,6 +307,12 @@ describe('body composition and the consent (ADR-0071)', () => {
     for (const r of requests)
       if (sent) expect(r).toMatch(/"leanMass\\":57\.5/);
       else expect(r).not.toMatch(NUMBERS);
+    // The opening names the saved goal on screen; the model gets it only as a field of the draft (OCT-1326).
+    const [first] = doGenerate.mock.calls[0] as unknown as [
+      { prompt: { role: string }[] },
+    ];
+    expect(JSON.stringify(first.prompt[0])).toContain('targetFatPct\\":17.5');
+    expect(JSON.stringify(first.prompt.slice(1))).not.toContain('17.5');
     expect(requests[2]).toContain('[showed the goal check]');
     expect(requests[2]).toContain('[said targetFatPct does not fit');
   });

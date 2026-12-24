@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { ConsentSheet } from './ConsentSheet';
 
 /** OCT-178 §2: asked before the user's data first goes to an AI provider. */
@@ -164,6 +164,22 @@ export const BodyOnlyLongFallback: Story = {
 export const BodyOnlyLongFallbackDark: Story = {
   ...BodyOnlyLongFallback,
   globals: { theme: 'dark' },
+};
+/** OCT-1326: no link inside, so the scrolling text is a Tab stop itself; shown focused. */
+export const BodyOnly320Scroll: Story = {
+  ...BodyOnlyLongFallback,
+  globals: { viewport: { value: 'phone320' } },
+  play: async ({ canvasElement }) => {
+    const { body } = canvasElement.ownerDocument;
+    const text = await within(body).findByRole('region');
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(text).toHaveFocus();
+  },
+};
+export const BodyOnly320ScrollRussianDark: Story = {
+  ...BodyOnly320Scroll,
+  globals: { ...BodyOnly320Scroll.globals, locale: 'ru', theme: 'dark' },
 };
 /** The answer is being stored: neither button works. */
 export const BodyOnlySaving: Story = {

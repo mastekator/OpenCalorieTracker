@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState, type ReactNode } from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { I18nProvider } from '../../i18n';
 import { Sheet } from './Sheet';
 
@@ -85,6 +92,109 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Done' }),
     );
+  });
+
+  describe('content that scrolls without a control (OCT-1326)', () => {
+    let height = 0;
+    beforeEach(() => {
+      height = 500;
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+        () => height,
+      );
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const sheet = (children: ReactNode, open = true) => (
+      <Sheet
+        open={open}
+        title="Terms"
+        onClose={() => {}}
+        footer={<button>Done</button>}
+      >
+        {children}
+      </Sheet>
+    );
+    const tab = (shiftKey = false) => {
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+      return document.activeElement;
+    };
+
+    it('is a named Tab stop between the header and the footer', async () => {
+      render(sheet(<p>Long</p>), { wrapper: I18nProvider });
+      const region = await screen.findByRole('region', { name: 'Terms' });
+      const close = screen.getByRole('button', { name: 'Close' });
+      const done = screen.getByRole('button', { name: 'Done' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Terms' }),
+      );
+      expect([tab(), tab(), tab(), tab()]).toEqual([
+        close,
+        region,
+        done,
+        close,
+      ]);
+      expect([tab(true), tab(true)]).toEqual([done, region]);
+    });
+
+    it('adds no stop when it fits or has a control', async () => {
+      const { rerender } = render(sheet(<input />), { wrapper: I18nProvider });
+      await screen.findByText('Terms');
+      expect(screen.queryByRole('region')).toBeNull();
+      height = 0;
+      rerender(sheet(<p>Short</p>));
+      await act(async () => {});
+      expect(screen.queryByRole('region')).toBeNull();
+    });
+
+    it('follows the content and keeps the focus in the sheet', async () => {
+      const { rerender } = render(sheet(<p>Loading</p>), {
+        wrapper: I18nProvider,
+      });
+      (await screen.findByRole('region')).focus();
+      rerender(sheet(<button>Agree</button>));
+      await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Terms' }),
+      );
+      rerender(sheet(<button disabled>Agree</button>));
+      expect(await screen.findByRole('region')).toBeTruthy();
+    });
+
+    it('returns to the same button after another sheet took its place', async () => {
+      function Two() {
+        const [step, setStep] = useState(1);
+        return (
+          <>
+            <Sheet
+              open={step === 1}
+              title="First"
+              onClose={() => {}}
+              footer={
+                <>
+                  <button>Skip</button>
+                  <button onClick={() => setStep(2)}>More</button>
+                </>
+              }
+            >
+              <p>Long</p>
+            </Sheet>
+            <Sheet open={step === 2} title="Second" onClose={() => setStep(1)}>
+              <p>Long</p>
+            </Sheet>
+          </>
+        );
+      }
+      render(<Two />, { wrapper: I18nProvider });
+      const more = await screen.findByRole('button', { name: 'More' });
+      more.focus();
+      // The stop is gone when the first sheet comes back.
+      fireEvent.click(more);
+      height = 0;
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'More' }),
+      );
+    });
   });
 
   it('is labelled by its title', async () => {

@@ -2,6 +2,7 @@ import { useId, useRef, type PointerEvent, type ReactNode } from 'react';
 import { ChevronLeft, type LucideIcon } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useModalDialog } from '../useModalDialog';
+import { useScrollStop } from './useScrollStop';
 import './Sheet.css';
 
 type Props = {
@@ -48,6 +49,7 @@ export function Sheet({
   const { t } = useT();
   const titleId = useId();
   const { ref, onKeyDown, onCancel } = useModalDialog(open, onClose);
+  const bodyRef = useScrollStop(open, titleId);
   const startY = useRef<number | null>(null);
 
   // Swipe only from the handle and header, so scrolling the content never fights it.
@@ -143,7 +145,9 @@ export function Sheet({
               </button>
             </div>
           </div>
-          <div className="sheet__body">{children}</div>
+          <div ref={bodyRef} className="sheet__body">
+            {children}
+          </div>
           {footer && <div className="sheet__footer">{footer}</div>}
         </div>
       )}

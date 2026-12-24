@@ -223,6 +223,57 @@ describe('AgentChat (container)', () => {
     expect(screen.getByRole('button', { name: 'All correct' })).toBeTruthy();
   });
 
+  it.each<[string, Partial<Profile>, string]>([
+    [
+      'en',
+      { goal: 'lose', targetWeightKg: 76, targetFatPct: 15 },
+      'goal — lose to 76 kg and 15% body fat.',
+    ],
+    [
+      'en',
+      { goal: 'gain', targetWeightKg: 90, targetFatPct: 15.5 },
+      'goal — gain to 90 kg and 15.5% body fat.',
+    ],
+    [
+      'en',
+      { goal: 'maintain', targetFatPct: 24 },
+      'goal — maintain, 24% body fat.',
+    ],
+    ['en', { goal: 'lose', targetFatPct: 15 }, 'goal — lose to 15% body fat.'],
+    [
+      'en',
+      { goal: 'lose', targetWeightKg: 76, targetFatPct: null },
+      'goal — lose to 76 kg.',
+    ],
+    ['en', { goal: 'maintain' }, 'goal — maintain.'],
+    [
+      'ru',
+      { goal: 'lose', targetWeightKg: 76, targetFatPct: 15.5 },
+      'цель\u00a0— похудеть до 76\u00a0кг и 15,5\u00a0% жира.',
+    ],
+    [
+      'ru',
+      { goal: 'gain', targetWeightKg: 90, targetFatPct: 15 },
+      'цель\u00a0— набрать до 90\u00a0кг и 15\u00a0% жира.',
+    ],
+    [
+      'ru',
+      { goal: 'maintain', targetFatPct: 24 },
+      'цель\u00a0— держать, 24\u00a0% жира.',
+    ],
+    ['ru', { goal: 'gain', targetWeightKg: 90 }, 'до 90\u00a0кг.'],
+  ])('names the saved goal (OCT-1326): %s %j', async (locale, goal, text) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    serve([
+      { role: 'assistant', kind: 'opening', known: { ...full, ...goal } },
+    ]);
+    await setup({ disclaimerHidden: true });
+    const message = await screen.findByText(/^(I have|У меня записано): /);
+    expect(message.textContent).toContain(
+      locale === 'en' ? text.replace(' kg', '\u00a0kg') : text,
+    );
+  });
+
   it('greets with saved restrictions and offers to change them (OCT-704)', async () => {
     serve([
       {

@@ -160,6 +160,25 @@ describe('AgentChat', () => {
     expect(screen.queryByText('Target body fat')).toBeNull();
   });
 
+  it.each([
+    ['en', /around [A-Z][a-z]{2}\u00a0\d+$/],
+    ['ru', /примерно к \d+\u00a0[а-я]+\.?$/],
+  ])('keeps the estimated date on one line: %s', async (locale, date) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    render(
+      <NormSummary
+        draft={profile}
+        norm={norm}
+        units="metric"
+        onApply={() => {}}
+        onFix={() => {}}
+      />,
+      { wrapper: I18nProvider },
+    );
+    const row = await screen.findByText(/around|примерно к/);
+    expect(row.textContent).toMatch(date);
+  });
+
   it('shows the summary in pounds and feet for US units', async () => {
     render(
       <NormSummary
@@ -195,6 +214,7 @@ describe('AgentChat', () => {
     );
     const row = await screen.findByText(/^by Feb 5 · ≈ [\d.]+ kg\/wk$/);
     expect(row.textContent).not.toContain('%');
+    expect(row.textContent).toContain('Feb\u00a05');
   });
 
   it('gaining capped at gain_fast shows the deadline and the real date (OCT-173)', async () => {
